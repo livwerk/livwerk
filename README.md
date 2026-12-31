@@ -1,49 +1,48 @@
 # Livwerk
 
-**3D modeling in JavaScript.** Write a model as a program, change it in the browser, and export a GLB.
+**3D modeling in JavaScript.** Edit a model in the browser, trace a part back to its source, and export a GLB. Reuse the same parts across projects.
 
-[Open Playground](https://livwerk.org/playground) · [Read the docs](https://livwerk.org/docs) · [Browse the showcase](https://livwerk.org/showcase)
+[Playground](https://livwerk.org/playground) · [Docs](https://livwerk.org/docs) · [Showcase](https://livwerk.org/showcase) · [Install](#run-locally) · [npm](https://www.npmjs.com/package/@livwerk/cli)
 
-[![Sunlight crosses the living room of Xianchi Villa, with a suspended fireplace and a pool beyond the glass.](site/public/showcase/villa/villa-living.webp)](https://livwerk.org/showcase#villa)
+[![Sunlight falls across a double-height living room overlooking the pool.](site/public/showcase/villa/living-small.webp)](https://livwerk.org/playground?example=villa)
 
-*Xianchi Villa · A still rendered from a scene built in JavaScript, from the window frames to the shrubs outside. [See all five views →](https://livwerk.org/showcase#villa)*
+**[Xianchi Villa](https://livwerk.org/playground?example=villa)** · [Source](site/examples/villa/) · [More views](https://livwerk.org/showcase#villa)<br>
+Explore the living room and terrace in the Playground on a high-performance WebGPU device.
 
-## Change a model
+<a href="https://livwerk.org/playground?example=orrery&amp;finish=midnight"><img width="33%" src="site/public/showcase/orrery/midnight.webp" alt="Orrery in midnight enamel"></a><a href="https://livwerk.org/playground?example=orrery&amp;finish=ivory"><img width="33%" src="site/public/showcase/orrery/ivory.webp" alt="Orrery in ivory enamel"></a><a href="https://livwerk.org/playground?example=orrery&amp;finish=verdigris"><img width="33%" src="site/public/showcase/orrery/verdigris.webp" alt="Orrery in verdigris enamel"></a>
 
-Each image opens an editable project. The JavaScript builds the geometry and materials; the pictures below are renders, not model inputs.
+**[Orrery](https://livwerk.org/playground?example=orrery)** · [Source](site/examples/orrery/)<br>
+One mechanical astronomical clock, three finishes: `midnight`, `ivory` and `verdigris`. Set the time and moon phase independently.
 
-| [![Gold vine clasp](site/public/showcase/vine-clasp/clasp-1.webp)](https://livwerk.org/playground?example=vine-clasp) | [![City bicycle](site/public/showcase/bicycle/bike-1.webp)](https://livwerk.org/playground?example=bicycle) | [![Espresso machine](site/public/showcase/espresso/espresso-1.webp)](https://livwerk.org/playground?example=espresso) |
-| :--- | :--- | :--- |
-| **[Vine clasp](site/examples/vine-clasp/)** · Curl the leaves or change the alloy. | **[City bicycle](site/examples/bicycle/)** · Change the tooth count and follow the chain. | **[Espresso machine](site/examples/espresso/)** · Resize the boiler or turn the enamel red. |
-| [![Waterfall table](site/public/showcase/waterfall-table/table-1.webp)](https://livwerk.org/playground?example=waterfall-table) | [![Platform shelter](site/public/showcase/platform-shelter/shelter-1.webp)](https://livwerk.org/playground?example=platform-shelter) | [![Tide lamp](site/public/showcase/tide-lamp/tide-1.webp)](https://livwerk.org/playground?example=tide-lamp) |
-| **[Waterfall table](site/examples/waterfall-table/)** · Fold the stone grain around a corner. | **[Platform shelter](site/examples/platform-shelter/)** · Fit two benches to a changing span. | **[Tide lamp](site/examples/tide-lamp/)** · Switch between three finishes. |
+[![Gold leaves and a diamond-set vine wrap around a faceted amber-colored stone.](site/public/showcase/vine-clasp/clasp-3.webp)](https://livwerk.org/playground?example=vine-clasp)
 
-## Christmas night
+**[Vine clasp](https://livwerk.org/playground?example=vine-clasp)** · [Source](site/examples/vine-clasp/)<br>
+Change the curl of the leaves or switch from yellow gold to rose or white gold.
 
-<a href="https://livwerk.org/playground?example=christmas-night"><img align="right" width="36%" alt="Illuminated tree with a red parcel in the snow" src="site/public/showcase/christmas-night/night.webp"></a>
+## Run locally
 
-[Three JavaScript files](site/examples/christmas-night/) build the tree, garlands and wrapped present. The four tiers carry 87 lights and 29 baubles.
+Use Node.js 22.13+ or Bun on Windows x64 or Linux x64 (glibc 2.35+ and GLIBCXX_3.4.30). From the repository root:
 
-[Open the scene](https://livwerk.org/playground?example=christmas-night) and switch from **classic** to **nordic**. Run the same project locally to see the snow and glow of the `snownight` render.
-
-<br clear="right">
-
-## From a curve to a lamp
-
-[Open the Ripple lamp](https://livwerk.org/playground?example=ripple-lamp) and change **Crests around the ring** from 3 to 5. This loop places a wooden fin at each point around the base. A cosine wave sets its height.
-
-```js
-import { around, box, cosd } from "livwerk"
-
-around({ count: fins, radius }, (at, i) => {
-  const dip = wave * (0.5 - 0.5 * cosd((360 * peaks * i) / fins))
-  box("fin", { size: [0.007, height * (1 - dip), 0.022], round: 0.003 })
-    .look({ color: timber, rough: 0.5, each: { color: 0.08 } })
-    .on(base, at)
-})
+```sh
+npm install @livwerk/cli
+npx livwerk run site/examples/orrery/main.livwerk.js --var finish=ivory --out clock
 ```
 
-The [full source](site/examples/ripple-lamp/main.livwerk.js) defines the base, light, materials and controls. In the Playground, select a part to find the line that made it. Choose **Export** to save the model or the source project.
+With Bun, use `bun add @livwerk/cli` and replace `npx livwerk` with `bun --bun run livwerk`. For browser projects, use `@livwerk/wasm`.
+
+Open `clock/model.glb` in a glTF viewer, compare views in `clock/sheet.png`, or inspect dimensions and checks in `clock/report.json`.
+
+Each model file imports its tools from the built-in `livwerk` module. Alias a tool to keep its name free for a variable:
+
+```js
+import { box as makeBox } from 'livwerk'
+
+const box = makeBox('base', { size: [0.16, 0.016, 0.16] })
+```
+
+**The API is unstable.** Pin your version and expect breaking changes.
+
+[First model](https://livwerk.org/docs/first-model) · [CLI reference](https://livwerk.org/docs/command-line) · [Examples](site/examples/)
 
 ## Source build
 
@@ -51,18 +50,10 @@ This repository contains the independent Livwerk modeling runtime. The Windows a
 
 Build the CLI with `cargo build --locked --release -p engine-forge --bin livwerk`. For optional Vulkan path tracing in `film.render`, add `--features gpu`. The default build uses the CPU. The web app needs a matching WebAssembly kernel and the villa viewer uses a separately generated scene cache.
 
-## Run locally
+## License
 
-**Livwerk 0.10.0 has an unstable API.** Expect breaking changes and pin the version you use. Every model file imports the tools it needs from the built-in `livwerk` module. Use `import { box as makeBox } from "livwerk"` if you want to name a variable `box`.
+Livwerk is source-available, not OSI open source. It is dual-licensed under the Community License and a separate Commercial License.
 
-[Installation options](https://livwerk.org/#install) · [Sharing models through npm](https://livwerk.org/#community) · [Community and commercial licensing](LICENSE)
+The Community License permits commercial production up to **$10M in annual Group Revenue** (consolidated worldwide gross revenue). Above that, commercial production requires a Commercial License after any applicable 90-day transition. Learning, internal evaluation and noncommercial use have no revenue limit.
 
-With the Livwerk CLI on your path, run the same example from the repository root:
-
-```sh
-livwerk run site/examples/ripple-lamp/main.livwerk.js --var peaks=5 --out lamp
-```
-
-Open `lamp/model.glb` in a glTF viewer, inspect `lamp/sheet.png` for multiple angles, or read `lamp/report.json` for dimensions and checks.
-
-[First model](https://livwerk.org/docs/first-model) · [Command line](https://livwerk.org/docs/command-line) · [All Playground examples](site/examples/)
+Your original model code and outputs are yours to license and sell without output royalties. See [LICENSE](LICENSE) for definitions and full terms.
