@@ -1,0 +1,3177 @@
+declare module "livwerk" {
+interface LivwerkCommands {
+  "bake.ao": {
+    args: {
+      id: string;
+      uv?: string;
+      size?: number;
+      into?: string;
+      pad?: number;
+      samples?: number;
+      reach?: number;
+      with?: string[];
+      scale?: number;
+      smooth?: number;
+      attach?: boolean;
+    };
+    ret: {id: string, tex: string, size: [number, number], uv: string, mean: number, reach: number, attached: string[]};
+  };
+  "bake.card": {
+    args: {
+      into: string;
+      cells: {ids: string | string[], from?: string}[];
+      size?: number | [number, number];
+      cols?: number;
+      margin?: number;
+      cut?: number;
+      maps?: number;
+      shade?: number;
+      fine?: number;
+    };
+    ret: {mat: string, size: [number, number], covered: number, cells: {uv: [number, number, number, number], size: [number, number], at: [number, number, number], right: [number, number, number], up: [number, number, number]}[]};
+  };
+  "bake.curvature": {
+    args: {
+      id: string;
+      uv?: string;
+      size?: number;
+      into?: string;
+      pad?: number;
+      samples?: number;
+      reach?: number;
+      with?: string[];
+      scale?: number;
+      smooth?: number;
+      attach?: boolean;
+    };
+    ret: {id: string, tex: string, size: [number, number], uv: string, mean: number, reach: number, attached: string[]};
+  };
+  "bake.grime": {
+    args: {
+      id: string;
+      color?: [number, number, number] | string;
+      ao?: number;
+      cavity?: number;
+      shelter?: number;
+      streaks?: number;
+      dust?: number;
+      reach?: number;
+      scale?: number;
+      curve?: number;
+      samples?: number;
+      with?: string | string[];
+      seed?: number;
+    };
+    ret: {id: string, verts: number, mean: number, reach: number};
+  };
+  "bake.layers": {
+    args: {
+      id: string;
+      layers: {mat?: string, color?: string | [number, number, number], tile?: number, rot?: number, mix?: number, rough?: number, metal?: number, tint?: boolean, uv?: boolean, vary?: number, mask?: object | object[]}[];
+      size?: number;
+      into?: string;
+      keep_uv?: boolean;
+      ao?: boolean;
+      reach?: number;
+      samples?: number;
+      curve?: number;
+      curve_smooth?: number;
+      sharp?: number;
+      cone?: number;
+    };
+    ret: {id: string, mat: string, size: [number, number], charts: number, covered: number, texels_per_m: number};
+  };
+  "bake.pattern": {
+    args: {
+      id: string;
+      size?: number;
+      pad?: number;
+    };
+    ret: {id: string, mats: string[], size: [number, number]};
+  };
+  "bake.project": {
+    args: {
+      id: string;
+      views: {ref?: string, image?: string, eye?: [number, number, number], target?: [number, number, number], up?: [number, number, number], fov_y?: number, name?: string, depth?: string, depth_range?: [number, number], edge?: number}[];
+      size?: number;
+      power?: number;
+      cover?: number;
+      tol?: number;
+      harmonize?: boolean;
+      pad?: number;
+      with?: string[];
+      into?: string;
+      attach?: boolean;
+    };
+    ret: any;
+  };
+  "bake.relief": {
+    args: {
+      id: string;
+      tex?: string;
+      radius?: number;
+      strength?: number;
+      invert?: boolean;
+      pad?: number;
+      into?: string;
+      attach?: boolean;
+    };
+    ret: {id: string, tex: string, height_tex: string, size: [number, number], texels: number, mean_tilt: number, attached: string[]};
+  };
+  "bake.textures": {
+    args: {
+      from: string;
+      to: string;
+      size?: number;
+      pad?: number;
+      reach?: number;
+    };
+    ret: {to: string, size: number, covered: number, fallback: number, missed: number, reach_mm: number};
+  };
+  "bake.thickness": {
+    args: {
+      id: string;
+      uv?: string;
+      size?: number;
+      into?: string;
+      pad?: number;
+      samples?: number;
+      reach?: number;
+      with?: string[];
+      scale?: number;
+      smooth?: number;
+      attach?: boolean;
+    };
+    ret: {id: string, tex: string, size: [number, number], uv: string, mean: number, reach: number, attached: string[]};
+  };
+  "clean.auto": {
+    args: {
+      from: string;
+      id: string;
+      tris?: number;
+      size?: number;
+      mode?: string;
+      wrap?: boolean;
+      grid?: number;
+      offset?: number;
+      inner?: string;
+      skin?: number;
+      outer?: boolean;
+      parts?: number;
+      max_error?: number;
+      cone?: number;
+      min_tris?: number;
+      pad?: number;
+      relax?: number;
+      bleed?: number;
+      reach?: number;
+      crease?: number;
+    };
+    ret: {id: string, tris: [number, number], verts: [number, number], uv_islands: [number, number], closed: boolean, steps: object, ms: number};
+  };
+  "clean.compare": {
+    args: {
+      a: string;
+      b: string;
+      path?: string;
+      views?: string[];
+      cell?: number;
+      samples?: number;
+      bump?: boolean;
+    };
+    ret: any;
+  };
+  "clean.outer": {
+    args: {
+      id: string;
+      res?: number;
+      ring?: number;
+    };
+    ret: {id: string, verts: number, tris: number, removed: number, hidden_share: number};
+  };
+  "clean.simplify": {
+    args: {
+      id: string;
+      tris?: number;
+      ratio?: number;
+      max_error?: number;
+      crease?: number;
+      keep_uv?: boolean;
+      sel?: object;
+      uv_weight?: number;
+      seam_weight?: number;
+    };
+    ret: {id: string, verts: number, tris: number, before: number, error_mm: number, stopped_early: boolean, keep_uv?: {collapses: number, seam_edges: number, corners: [number, number]}};
+  };
+  "clip.check": {
+    args: {
+      id: string;
+    };
+    ret: {id: string, duration: number, tracks: number, loop_gap_deg: number, loop_gap_m: number, loops: boolean, fastest_deg_per_s: number, fastest_bone: string};
+  };
+  "clip.gait": {
+    args: {
+      id: string;
+      rig: string;
+      root: string;
+      legs: {end: string, bones?: number, phase?: number, pole?: [number, number, number]}[];
+      cycle?: number;
+      stride?: number;
+      lift?: number;
+      duty?: number;
+      bob?: number;
+      bob_freq?: number;
+      dir?: [number, number, number];
+      root_motion?: boolean;
+      fps?: number;
+    };
+    ret: {id: string, rig: string, frames: number, speed_m_s: number, worst_miss_mm: number};
+  };
+  "clip.ik": {
+    args: {
+      id: string;
+      goals: {end: string, bones?: number, target?: [number, [number, number, number]][], pin?: number, pole?: [number, number, number], keep_rot?: boolean}[];
+      from?: string;
+      rig?: string;
+      fps?: number;
+      duration?: number;
+    };
+    ret: {id: string, rig: string, frames: number, duration: number, worst_miss_mm: number};
+  };
+  "clip.lipsync": {
+    args: {
+      id: string;
+      obj: string;
+      text?: string;
+      timeline?: [number, string][];
+      map?: {a?: string, i?: string, u?: string, e?: string, o?: string};
+      rate?: number;
+      start?: number;
+      attack?: number;
+      strength?: number;
+      rig?: string;
+      add?: boolean;
+      fps?: number;
+    };
+    ret: {id: string, obj: string, keys: string[], segments: number, duration: number};
+  };
+  "clip.make": {
+    args: {
+      id: string;
+      rig: string;
+      keys: Record<string, {rot?: [number, [number, number, number]][], pos?: [number, [number, number, number]][], scale?: [number, [number, number, number]][]}>;
+      ease?: string;
+      fps?: number;
+      duration?: number;
+    };
+    ret: {id: string, rig: string, duration: number, tracks: number, keys: number};
+  };
+  "clip.morph": {
+    args: {
+      id: string;
+      obj: string;
+      keys: {[name: string]: [number, number][]};
+      rig?: string;
+      add?: boolean;
+    };
+    ret: {id: string, obj: string, names: string[], duration: number};
+  };
+  "clip.plant": {
+    args: {
+      id: string;
+      feet: {end: string, bones?: number, pole?: [number, number, number]}[];
+      into?: string;
+      height?: number;
+      speed?: number;
+      blend?: number;
+      floor?: number;
+      fps?: number;
+    };
+    ret: {id: string, contacts: number, floor: number, slide_before_mm: number, slide_after_mm: number};
+  };
+  "clip.pose": {
+    args: {
+      ids?: string[];
+      clip?: string;
+      time?: number;
+      suffix?: string;
+    };
+    ret: {objects: object[]};
+  };
+  "clip.retarget": {
+    args: {
+      id: string;
+      from: string;
+      to: string;
+      map?: {[src: string]: string};
+      root?: [string, string];
+      scale?: number;
+      fps?: number;
+    };
+    ret: {id: string, rig: string, pairs: [string, string][], unpaired: string[], root_scale: number, frames: number};
+  };
+  "clip.sheet": {
+    args: {
+      id: string;
+      path: string;
+      ids?: string | string[];
+      frames?: number;
+      view?: string;
+      cell?: number;
+      aa?: number;
+      mode?: string;
+    };
+    ret: {path: string, size: [number, number], times: number[], objects: string[]};
+  };
+  "clip.wave": {
+    args: {
+      id: string;
+      rig: string;
+      bones: Record<string, {axis?: [number, number, number], deg?: number, cycles?: number, phase?: number, offset?: number}>;
+      duration?: number;
+      fps?: number;
+      add?: boolean;
+    };
+    ret: {id: string, rig: string, duration: number, tracks: number};
+  };
+  "figure.base": {
+    args: {
+      path: string;
+      id: string;
+      layout?: string;
+    };
+    ret: any;
+  };
+  "figure.gate": {
+    args: {
+      body: string;
+      mesh: string;
+      seam_loops?: string[];
+      allow?: string[];
+      posed?: string;
+    };
+    ret: any;
+  };
+  "figure.girth": {
+    args: {
+      id: string;
+      at?: number | number[];
+      range?: [number, number];
+      mode?: string;
+      n?: number;
+      sel?: object;
+    };
+    ret: any;
+  };
+  "figure.joint": {
+    args: {
+      body: string;
+      tests?: boolean;
+      extreme?: boolean;
+    };
+    ret: any;
+  };
+  "figure.joint_check": {
+    args: {
+      body: string;
+      joint: string;
+      side?: string;
+      mesh?: string;
+      rot?: object;
+      rest?: string;
+      pivot?: [number, number, number];
+      selfhit?: boolean;
+    };
+    ret: any;
+  };
+  "figure.load": {
+    args: {
+      path: string;
+      id: string;
+    };
+    ret: {id: string, verts: number, tris: number, bones: number, rig: string};
+  };
+  "figure.local": {
+    args: {
+      body: string;
+      mesh?: string;
+    };
+    ret: any;
+  };
+  "figure.marks": {
+    args: {
+      body: string;
+      mesh?: string;
+    };
+    ret: any;
+  };
+  "figure.pose": {
+    args: {
+      body: string;
+      id: string;
+      rot: object;
+      from?: string;
+    };
+    ret: any;
+  };
+  "figure.pose_check": {
+    args: {
+      body: string;
+      mesh?: string;
+      down?: object;
+    };
+    ret: any;
+  };
+  "figure.save": {
+    args: {
+      id: string;
+      from: string;
+      path: string;
+    };
+    ret: {id: string, path: string, bytes: number, moved_verts: number, max_move_mm: number};
+  };
+  "figure.selfhit": {
+    args: {
+      id: string;
+      rest: string;
+      reach?: number;
+      min_depth?: number;
+      sel?: object;
+    };
+    ret: any;
+  };
+  "figure.shape": {
+    args: {
+      id: string;
+      path: string;
+      name?: string;
+      weight?: number;
+    };
+    ret: {id: string, name: string, moved_verts: number, max_mm: number};
+  };
+  "file.blend_assets": {
+    args: {
+      path: string;
+    };
+    ret: any;
+  };
+  "file.blend_curves": {
+    args: {
+      path: string;
+      action: string;
+      frames: number[];
+    };
+    ret: {action: string, layered: boolean, curves: {path: string, index: number, slot: number, keys: number, samples: number, extend: number, modifiers: number, values: number[]}[]};
+  };
+  "file.blend_export": {
+    args: {
+      path: string;
+      out: string;
+      only?: string[];
+    };
+    ret: {objects: number, out: string, verts: number, faces: number};
+  };
+  "file.blend_info": {
+    args: {
+      path: string;
+      structs?: string[];
+    };
+    ret: any;
+  };
+  "file.blend_poses": {
+    args: {
+      path: string;
+      armature: string;
+      action?: string;
+      frames: number[];
+    };
+    ret: {armature: string, action: string | null, bones: string[], frames: {frame: number, pose: number[][]}[]};
+  };
+  "file.blend_rigs": {
+    args: {
+      path: string;
+    };
+    ret: any;
+  };
+  "file.blend_solve": {
+    args: {
+      path: string;
+      armature: string;
+      frames: number[];
+      action?: string;
+      truth?: string;
+      truth_frames?: number[];
+      poses?: boolean;
+      objects?: string[];
+      trace?: string[];
+      free?: boolean;
+      pin_others?: boolean;
+    };
+    ret: {armature: string, bones: string[], frames: number, compared_frames: number, deform_bones: number, off_1e3: number, off_1e4: number, off_1e3_deform: number, err: number[], tainted: number, groups: object[], worst: object[], unsupported: object, missing_targets: number, cycles: number, ik_unsolved: number, ik_trees: object[], odd_objects: string[], out: object[]};
+  };
+  "file.blend_texts": {
+    args: {
+      path: string;
+      out: string;
+    };
+    ret: {texts: number, out: string};
+  };
+  "file.check": {
+    args: {
+      path: string;
+      max_tris?: number;
+      max_tex?: number;
+      max_mats?: number;
+      strict?: boolean;
+    };
+    ret: {path: string, format: string, ok: boolean, objects: number, tris: number, mats: number, textures: number, problems: {level: string, what: string}[]};
+  };
+  "file.load": {
+    args: {
+      path: string;
+      id: string;
+      split?: boolean;
+      lights?: boolean;
+      rig?: string;
+      clips?: string | string[];
+      objects?: string[];
+      subdiv?: number;
+      spec?: string;
+      normal?: string;
+      tex_max?: number;
+      scene?: boolean;
+      hidden?: boolean;
+      sides?: boolean;
+      bones?: boolean;
+      constraints?: boolean;
+      baked?: string;
+      weld?: boolean;
+    };
+    ret: {format: string, objects: {id: string, verts: number, tris: number, size: [number, number, number]}[], materials: number, textures: number, rigs: object[], clips: object[], splats: number, bodies: number, lights: number, notes: string[], bytes: number};
+  };
+  "file.save": {
+    args: {
+      path: string;
+      units?: "mm" | "cm" | "m" | "inch";
+      fit?: number;
+      check?: boolean;
+      ids?: string | string[];
+      bake?: boolean;
+      bake_size?: number;
+      instancing?: boolean;
+      compact?: boolean;
+      budget?: string | {target?: string, tris?: number, draws?: number, tex?: number | string, file?: number | string} | false;
+      compare?: string;
+      verify?: boolean;
+      pack?: boolean;
+      lights?: boolean;
+      textures?: "png" | "jpg" | "ktx2" | "bc7";
+      cover?: boolean;
+    };
+    ret: {path: string, bytes: number, objects: number, tris: number, hash: string, budget?: {target: string, ok: boolean, want: object, was: object, now: object, did: string[], most: object, stuck?: string[], cut?: string[]}, fmesh?: {mesh_bytes: number, picture_bytes: number, pictures: number, protos: number, placed: number, error_mm: number}, warnings?: string[], engine_notes?: string[], units?: string, size?: [number, number, number]};
+  };
+  "film.frames": {
+    args: {
+      dir: string;
+      clip: string;
+      fps?: number;
+      from?: number;
+      to?: number;
+    };
+    ret: {dir: string, frames: number, fps: number, ms: number};
+  };
+  "film.render": {
+    args: {
+      path: string;
+      ids?: string | string[];
+      size?: [number, number];
+      spp?: number;
+      bounces?: number;
+      thin?: number;
+      view?: string;
+      ref?: string;
+      clip?: string;
+      time?: number;
+      transparent?: boolean;
+      catcher?: boolean | number;
+      plate?: string;
+      passes?: string[];
+      seed?: number;
+      direct?: string;
+      sampler?: string;
+      device?: "auto" | "cpu" | "gpu";
+      denoise?: boolean | number;
+      adaptive?: boolean | {min?: number, tol?: number};
+      shutter?: number;
+      blur_steps?: number;
+      style?: string;
+      bands?: number;
+      outline?: number;
+      line?: [number, number, number] | string;
+      rim?: number;
+      ambient?: number;
+      aa?: number;
+    };
+    ret: {path: string, device: string, fallback?: string, size: [number, number], spp: number, rays_per_px: number, tris: number, ms: number, covered: number, exposure: number, objects: [number, string][], passes: string[], hash: string};
+  };
+  "film.sky": {
+    args: {
+      yaw?: number;
+      pitch?: number;
+      color?: [number, number, number] | string;
+      intensity?: number;
+      size?: number;
+      sky?: [number, number, number] | string;
+      horizon?: [number, number, number] | string;
+      ground?: [number, number, number] | string;
+      ambient?: number;
+      back?: [[number, number, number] | string, [number, number, number] | string];
+    };
+    ret: {sun: object};
+  };
+  "film.video": {
+    args: {
+      dir: string;
+      path: string;
+      fps?: number;
+    };
+    ret: {path: string, bytes: number};
+  };
+  "garment.drape": {
+    args: {
+      id: string;
+      colliders?: string[];
+      ground?: number;
+      pin_above?: number;
+      pin?: number[];
+      steps?: number;
+      dt?: number;
+      iters?: number;
+      gravity?: number;
+      stretch?: number;
+      bend?: number;
+      thickness?: number;
+      friction?: number;
+      damping?: number;
+      as?: string;
+    };
+    ret: {id: string, verts: number, tris: number, speed_m_s: number, inside: number, max_stretch: number, pinned: number};
+  };
+  "garment.settle": {
+    args: {
+      id: string;
+      sheets: {name?: string, size?: [number, number], line?: [number, number, number][], down?: [number, number, number], outline?: [number, number][], cuts?: number[], at?: [number, number, number], rot?: [number, number, number], wrap?: number | [number, number], grade?: number | [number, number], cell?: number, cloth?: {weight?: number, bend?: number | [number, number], shear?: number, pull?: number | [number, number], thick?: number, grip?: number}, bands?: {side: "top" | "right" | "bottom" | "left" | number, width: number, weight?: number, bend?: number, roll?: number, stitch?: number}[], beads?: {at: [number, number], weight: number, width?: number}[], full?: number | [number, number], mess?: {loose?: number, loose_size?: [number, number], crease?: number, crease_size?: number, seed?: number}, mat?: string, tris?: number, turn?: boolean, shirr?: {side: number, to: number, each?: number, fade?: number, depth?: number, seed?: number}}[];
+      holds?: {sheet: string | number, side: "top" | "right" | "bottom" | "left" | number, depth?: number, keys?: {t: number, line: [number, number, number][]}[], hops?: {t: number, by: [number, number, number]}[], part?: [number, number], until?: number}[];
+      seams?: {from: string | number, side: string | number, to: string | number, on: string | number, turn?: boolean}[];
+      fills?: {between: [string | number, string | number], loft: number, firm?: number, lump?: number, lump_size?: number, edge?: number, flange?: number, shear?: number, seed?: number}[];
+      stops?: (string | {id: string, grip?: number, cell?: number, soft?: number, brush?: number, path?: {t: number, at: [number, number, number]}[]})[];
+      ground?: number;
+      seconds?: number;
+      step?: number;
+      damping?: number;
+      calm?: number;
+      gravity?: number;
+      gust?: number;
+      gust_end?: number;
+      keep?: {t: number, as?: string}[];
+    };
+    ret: {id: string, object: {id: string, verts: number, tris: number, size: [number, number, number]}, points: number, steps: number, speed_m_s: number, strain_p99: number, inside: number, keys: string[]};
+  };
+  "garment.sew": {
+    args: {
+      id: string;
+      panels: any;
+      seams?: any;
+      body?: string[];
+      edge?: number;
+      sew_steps?: number;
+      drape_steps?: number;
+      dt?: number;
+      iters?: number;
+      gravity?: number;
+      thickness?: number;
+      friction?: number;
+      damping?: number;
+      bend?: number;
+      passes?: number;
+      mat?: string;
+      uv_scale?: number;
+    };
+    ret: any;
+  };
+  "hair.attach": {
+    args: {
+      body: string;
+      out: string;
+      canon?: boolean;
+      canon_file?: string;
+      source?: string;
+    };
+    ret: any;
+  };
+  "hair.bake": {
+    args: {
+      style: string;
+      attach: string;
+      canon: string;
+      id?: string;
+      detail?: number;
+      swap?: object;
+      drop?: string[];
+      rig?: string;
+      bone?: string;
+      dump?: string;
+    };
+    ret: any;
+  };
+  "hair.from_strands": {
+    args: {
+      path: string;
+      id?: string;
+      w_shell_mm?: number;
+      w_strand_mm?: number;
+      w_fine_mm?: number;
+      tip_taper?: number;
+      root_taper?: number;
+      roll_deg?: number;
+      normal_blend?: number;
+      rig?: string;
+      bone?: string;
+    };
+    ret: any;
+  };
+  "head.micro": {
+    args: {
+      in: string;
+      out: string;
+      eye_mat?: string;
+      clear_mat?: string;
+      face_mat?: string;
+      lash_mat?: string;
+      iris_ratio?: number;
+      marks_out?: string;
+    };
+    ret: any;
+  };
+  "head.split_lip": {
+    args: {
+      in: string;
+      out: string;
+      mouth_mat?: string;
+      face_mat?: string;
+      lip_mat?: string;
+      rings?: number;
+    };
+    ret: any;
+  };
+  "img.compare": {
+    args: {
+      a: string;
+      b: string;
+      ref?: string;
+    };
+    ret: {size: [number, number], same_bytes: boolean, a_b: {rmse: number, mean_abs: number, max: number, differ_share: number, psnr: number}, a_ref?: object, b_ref?: object};
+  };
+  "lod.make": {
+    args: {
+      id: string;
+      method?: string;
+    };
+    ret: {id: string, method: string, parts: {mat: string, tris: number, levels: {tris: number, error_mm: number}[]}[]};
+  };
+  "mat.assign": {
+    args: {
+      id: string;
+      sel: object;
+      mat: string;
+    };
+    ret: {id: string, changed: number, selected: number, mats: string[]};
+  };
+  "mat.set": {
+    args: {
+      name: string;
+      kind?: string;
+      color?: [number, number, number] | string;
+      tex?: string;
+      normal?: string;
+      data?: string;
+      mr?: string;
+      emit_tex?: string;
+      ao?: string;
+      alpha?: string;
+      tile?: number;
+      cutoff?: number;
+      two_sided?: boolean;
+      set?: Record<string, number | number[] | string | null>;
+      game?: Record<string, number | number[]>;
+      mul?: Record<string, number>;
+      layers?: {kind?: string, scale?: number, seed?: number, color?: [number, number, number] | string, mix?: number, emit?: number, lo?: number, hi?: number, rough?: number, metal?: number}[];
+    };
+    ret: {name: string};
+  };
+  "mesh.array": {
+    args: {
+      from: string;
+      id: string;
+      count: number;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+      instance?: boolean;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.bend": {
+    args: {
+      id: string;
+      sel?: object;
+      axis?: string;
+      toward?: string;
+      deg?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.bevel": {
+    args: {
+      id: string;
+      width?: number;
+      segments?: number;
+      angle?: number;
+      crease?: number;
+      sel?: object;
+      face?: [number, number, number][];
+      along?: [number, number, number][];
+      skip?: number[][];
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], edges: number};
+  };
+  "mesh.boolean": {
+    args: {
+      id: string;
+      with: string | string[];
+      op?: string;
+      round?: number;
+      chamfer?: number;
+      segs?: number;
+      mat?: string;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], cut_tris: number, touch: number, rims: number, missed?: string[], open?: {id: string, at: [number, number, number]}, solid: {closed: boolean, open_edges: number, nonmanifold_edges: number, degenerate: number, volume: number | null}};
+  };
+  "mesh.box": {
+    args: {
+      id: string;
+      size?: number | [number, number, number];
+      bevel?: number;
+      segs?: number;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.capsule": {
+    args: {
+      id: string;
+      r?: number;
+      h?: number;
+      segs?: number;
+      rings?: number;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.check": {
+    args: {
+      ids?: string | string[];
+      tol?: number;
+      strict?: boolean;
+      solid?: boolean;
+      selfhit?: boolean;
+      limit?: number;
+    };
+    ret: {ok: boolean, objects: {id: string, verts: number, tris: number, closed: boolean, volume: number | null, self_intersections?: number | null, problems: string[]}[]};
+  };
+  "mesh.colors": {
+    args: {
+      id: string;
+      sel?: object;
+      top?: number;
+    };
+    ret: {id: string, area: number, colors: {share: number, tris: number, h: number, s: number, v: number, color: {h?: [number, number], s: [number, number], v: [number, number]}}[]};
+  };
+  "mesh.copy": {
+    args: {
+      from: string;
+      id: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+      instance?: boolean;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.cylinder": {
+    args: {
+      id: string;
+      r?: number;
+      r_top?: number;
+      h?: number;
+      segs?: number;
+      caps?: boolean;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.delete": {
+    args: {
+      ids: string | string[];
+      sel?: object;
+    };
+    ret: any;
+  };
+  "mesh.displace": {
+    args: {
+      id: string;
+      sel?: object;
+      amount?: number;
+      freq?: number;
+      kind?: string;
+      octaves?: number;
+      seed?: number;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.extrude": {
+    args: {
+      id: string;
+      outline: [number, number][];
+      holes?: [number, number][][];
+      depth?: number;
+      bevel?: number;
+      segs?: number;
+      crease?: number;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.fill": {
+    args: {
+      id: string;
+      max_edges?: number;
+      sel?: object;
+      loops?: number[];
+      dry?: boolean;
+      rings?: number;
+      flat?: boolean;
+      mat?: string;
+      name?: string;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], filled: number, skipped: number, added: {verts: number, tris: number}, solver: string, loops: {edges: number, length: number, center: [number, number, number], filled: boolean, verts: number, tris: number}[]};
+  };
+  "mesh.flip": {
+    args: {
+      id: string;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.fuse": {
+    args: {
+      ids?: string | string[];
+      id: string;
+      res?: number;
+      size?: number;
+      floor?: number;
+      fill?: boolean;
+      thin?: number;
+      thicken?: number;
+      drop?: number;
+      error?: number;
+      tris?: number;
+      mat?: string;
+      crease?: number;
+      keep?: boolean;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], cell: number, raw_tris: number, parts: number, dropped: number, cavity_cells: number, sheets: number, self_intersections: number | null, solid: {closed: boolean, volume: number | null}, warnings?: string[]};
+  };
+  "mesh.hair": {
+    args: {
+      id: string;
+      on: string;
+      count?: number;
+      length?: number;
+      segs?: number;
+      width?: number;
+      curl?: number;
+      gravity?: number;
+      jitter?: number;
+      mat?: string;
+      seed?: number;
+    };
+    ret: {id: string, verts: number, tris: number};
+  };
+  "mesh.heightfield": {
+    args: {
+      id: string;
+      path: string;
+      width: number;
+      skip?: number;
+      step?: number;
+      cols?: number[];
+      rows?: number[];
+      inset?: number;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.join": {
+    args: {
+      ids: string[];
+      id: string;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.lathe": {
+    args: {
+      id: string;
+      profile: [number, number][];
+      segs?: number;
+      caps?: boolean;
+      crease?: number;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.lattice": {
+    args: {
+      id: string;
+      res?: [number, number, number];
+      move?: any;
+      lo?: [number, number, number];
+      hi?: [number, number, number];
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.mirror": {
+    args: {
+      id: string;
+      axis?: string;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.move": {
+    args: {
+      id: string;
+      sel?: object;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.normals": {
+    args: {
+      id: string;
+      crease?: number;
+      ball?: boolean | {at?: [number, number, number], drop?: number, fit?: number, mix?: number};
+      sel?: object;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.pivot": {
+    args: {
+      id: string;
+      at?: [number, number, number];
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], pivot: [number, number, number]};
+  };
+  "mesh.place": {
+    args: {
+      from: string;
+      id: string;
+      list: ([number, number, number] | [number, number, number, number] | [number, number, number, number, number] | {at?: [number, number, number], rot?: [number, number, number], scale?: number | [number, number, number]})[];
+      instance?: boolean;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], instances?: number};
+  };
+  "mesh.plane": {
+    args: {
+      id: string;
+      w?: number;
+      d?: number;
+      cuts?: number | [number, number];
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.pull": {
+    args: {
+      id: string;
+      sel: object;
+      dist: number;
+      dir?: [number, number, number];
+    };
+    ret: any;
+  };
+  "mesh.quadify": {
+    args: {
+      id: string;
+      max_angle?: number;
+      relax?: number;
+    };
+    ret: {id: string, verts: number, tris: number, paired_quads: number, tris_left: number, quads: number, valence4: number, angle_dev_p95: number};
+  };
+  "mesh.quality": {
+    args: {
+      id: string;
+      ref?: string;
+      samples?: number;
+    };
+    ret: {id: string, quads: number, tris: number, inner_verts: number, regular: number, valence: {"3": number, "5": number, "6+": number}, angle_dev: {mean: number, p95: number, max: number}, aspect_p95: number, edge_mean: number, edge_cv: number, open_edges: number, nonmanifold_edges: number, flipped_edges: number, folded_quads: number, where?: {nonmanifold: number[][], open: number[][]}, to_ref_mm?: {mean: number, p95: number, max: number}, from_ref_mm?: {mean: number, p95: number, max: number}};
+  };
+  "mesh.rails": {
+    args: {
+      id: string;
+      rails: number[][][];
+      steps?: number;
+      closed?: boolean;
+      flip?: boolean;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.raw": {
+    args: {
+      id: string;
+      pos: [number, number, number][];
+      tris: number[];
+      uv?: [number, number][];
+      nrm?: [number, number, number][];
+      crease?: number;
+      color?: [number, number, number, number][];
+      attrs?: Record<string, number[] | number[][]>;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.realize": {
+    args: {
+      id: string;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.recipe": {
+    args: {
+      id: string;
+      steps: [string, object][];
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.relax": {
+    args: {
+      id: string;
+      sel?: object;
+      iters?: number;
+      amount?: number;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.retopo": {
+    args: {
+      id: string;
+      into?: string;
+      faces?: number;
+      edge?: number;
+      sharp?: number;
+      mats?: boolean;
+      rig?: string;
+      bones?: number;
+      iters?: number;
+      cones?: boolean;
+      smooth?: number;
+      consistent?: boolean;
+      subdivide?: boolean;
+      relax?: number;
+      seed?: number;
+      dump?: string;
+      symmetry?: string;
+    };
+    ret: {id: string, verts: number, tris: number, quality: object, edge: number, samples: number, levels: number[], crease_verts: number, corners: number, corner_kinds: {junctions: number, turns: number}, crease_ends: number, pinches: number, optimized: {turned: number, collapsed: number, unstacked: number}, polys: object, ms: object};
+  };
+  "mesh.select": {
+    args: {
+      id: string;
+      sel?: object;
+      name?: string;
+      drop?: boolean;
+      empty_ok?: boolean;
+      path?: string;
+      views?: string[];
+      cell?: number;
+    };
+    ret: any;
+  };
+  "mesh.shell": {
+    args: {
+      id: string;
+      thickness?: number;
+      sel?: object;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], opened_tris: number, solid: {closed: boolean, volume: number | null}};
+  };
+  "mesh.shrinkwrap": {
+    args: {
+      id: string;
+      target: string;
+      mode?: string;
+      offset?: number;
+      reach?: number;
+      amount?: number;
+      smooth?: number;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], moved: number};
+  };
+  "mesh.sign": {
+    args: {
+      id: string;
+      image: string;
+      w?: number;
+      h?: number;
+      depth?: number;
+      glow?: number;
+      rough?: number;
+      max?: number;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], w: number, h: number, mat: string};
+  };
+  "mesh.solidify": {
+    args: {
+      id: string;
+      sel?: object;
+      thickness?: number;
+      even?: boolean;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.sphere": {
+    args: {
+      id: string;
+      r?: number | [number, number, number];
+      segs?: number;
+      rings?: number;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.split": {
+    args: {
+      id: string;
+      sel: object;
+      into: string;
+      keep?: boolean;
+    };
+    ret: any;
+  };
+  "mesh.subdivide": {
+    args: {
+      id: string;
+      sel?: object;
+      levels?: number;
+      smooth?: boolean;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.sweep": {
+    args: {
+      id: string;
+      path: [number, number, number][];
+      section?: [number, number][];
+      radius?: number;
+      sides?: number;
+      smooth?: number;
+      scales?: number[];
+      twist?: number;
+      closed?: boolean;
+      loop?: boolean;
+      miter?: boolean;
+      caps?: boolean;
+      up?: [number, number, number];
+      crease?: number;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.taper": {
+    args: {
+      id: string;
+      sel?: object;
+      axis?: string;
+      from?: number;
+      to?: number;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.text": {
+    args: {
+      id: string;
+      text: string;
+      size?: number;
+      depth?: number;
+      font?: string;
+      align?: number | "left" | "center" | "right";
+      line?: number;
+      spacing?: number;
+      steps?: number;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number], missing: string[], solid: {closed: boolean, volume: number | null}};
+  };
+  "mesh.thread": {
+    args: {
+      id: string;
+      r?: number;
+      pitch?: number;
+      length?: number;
+      depth?: number;
+      segs?: number;
+      res?: number;
+      left?: boolean;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number], solid: {closed: boolean, volume: number | null}};
+  };
+  "mesh.tint": {
+    args: {
+      id: string;
+      sel?: object;
+      color: [number, number, number] | string;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.torus": {
+    args: {
+      id: string;
+      r?: number;
+      tube?: number;
+      segs?: number;
+      sides?: number;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number]};
+  };
+  "mesh.tree": {
+    args: {
+      id: string;
+      seed?: number;
+      height?: number;
+      stems?: {path: [number, number, number][], smooth?: number}[];
+      crown?: {at: [number, number, number], size: [number, number, number], many?: number, hollow?: number, lean?: [number, number]}[];
+      points?: number;
+      step?: number;
+      reach?: number;
+      kill?: number;
+      pull?: [number, number, number];
+      wander?: number;
+      open?: number;
+      apart?: number;
+      base?: number;
+      tip?: number;
+      power?: number;
+      taper?: number;
+      full?: number;
+      sag?: number;
+      rough?: number;
+      gaps?: {cell?: [number, number, number], keep?: number, under?: number, salt?: number, lines?: {at: [number, number, number], way: [number, number, number], wide?: number}[]};
+      light?: {cell?: number, need?: number, turn?: number};
+      bark?: string;
+      fine?: number;
+      thin?: number;
+      tile?: number;
+      flare?: number;
+      roots?: number;
+      lobes?: number;
+      tint?: {base?: [number, number, number], mottle?: number, layers?: {y: [number, number], color: [number, number, number], thick?: number, wave?: [number, number]}[]};
+      claws?: {many?: number, long?: number, thick?: number};
+      stubs?: {high: number, dir: [number, number, number], r?: number, long?: number}[];
+      leaf?: {cells?: object[], cover?: number, mat?: string, many?: number, scale?: [number, number], under?: number, spread?: number, up?: number, cross?: boolean, rows?: number, fold?: number, droop?: number, lift?: [number, number, number], dark?: [number, number], warm?: number, dim?: number, deep?: number, lump?: number, size?: number, colors?: [number, number, number][], share?: number};
+      twigs?: {mat?: string, under?: number, wide?: number, most?: number, shortest?: number, least?: number, step?: number, tint?: [number, number, number], all?: boolean};
+      wind?: boolean;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], parts: {nodes: number, wood: number, leaf: number, twigs: number}};
+  };
+  "mesh.twist": {
+    args: {
+      id: string;
+      sel?: object;
+      axis?: string;
+      deg_per_m?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
+  };
+  "mesh.uv_stretch": {
+    args: {
+      id: string;
+      res?: number;
+      sel?: object;
+    };
+    ret: any;
+  };
+  "mesh.volume": {
+    args: {
+      id: string;
+      sel?: object;
+    };
+    ret: any;
+  };
+  "mesh.weld": {
+    args: {
+      id: string;
+      tol?: number;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, repair: {}, solid: {closed: boolean, volume: number | null}};
+  };
+  "mesh.wrap": {
+    args: {
+      id: string;
+      grid?: number;
+      offset?: number;
+      skin?: number;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], cell_mm: number};
+  };
+  "phys.set": {
+    args: {
+      id: string;
+      shape?: string;
+      kind?: string;
+      mass?: number;
+      friction?: number;
+      bounce?: number;
+      off?: boolean;
+    };
+    ret: {id: string, on: boolean};
+  };
+  "print.check": {
+    args: {
+      ids?: string | string[];
+      fit?: number;
+      min_wall?: number;
+      samples?: number;
+      strict?: boolean;
+    };
+    ret: {ok: boolean, objects: {id: string, closed: boolean, size_mm: [number, number, number], volume_cm3: number | null, wall_mm: {min: number, p5: number, median: number}, thin_share: number, thinnest: {at: [number, number, number], mm: number}[]}[]};
+  };
+  "ref.compare": {
+    args: {
+      path: string;
+      ref?: string;
+      ids?: string | string[];
+      modes?: string[];
+      mix?: number;
+      points?: boolean;
+      size?: number;
+    };
+    ret: {path: string, size: [number, number], panel: [number, number], modes: string[], covered: number, model_box_px: [[number, number], [number, number]] | null};
+  };
+  "ref.grid": {
+    args: {
+      image: string;
+      path: string;
+      crop?: [number, number, number, number];
+      step?: number;
+      size?: number;
+    };
+    ret: {path: string, image_size: [number, number], step: number};
+  };
+  "ref.solve": {
+    args: {
+      image: string;
+      points?: {px: [number, number], at: [number, number, number]}[];
+      id?: string;
+      fov?: number;
+      guess?: {position?: [number, number, number], target?: [number, number, number], up?: [number, number, number], fov?: number};
+    };
+    ret: {id: string, size: [number, number], camera: {position: [number, number, number], target: [number, number, number], up: [number, number, number], fov: number}, rms_px: number, rms_share: number, points: {px: [number, number], model_px: [number, number] | null, error_px: number}[], warnings?: string[]};
+  };
+  "rig.attach": {
+    args: {
+      id: string;
+      rig: string;
+      bone: string;
+    };
+    ret: {id: string, rig: string, bone: string};
+  };
+  "rig.check": {
+    args: {
+      id: string;
+      angle?: number;
+      max_stretch?: number;
+      strict?: boolean;
+    };
+    ret: {id: string, ok: boolean, poses: number, worst_stretch: number, worst_pose: string, crushed_tris: number, volume_change: number, bad_weights: number, strayed_weight: number};
+  };
+  "rig.copy": {
+    args: {
+      from: string;
+      id: string;
+      only?: string[];
+      exclude?: string[];
+      max_dist?: number;
+      min_dot?: number;
+      from_sel?: object;
+      clip?: string;
+      time?: number;
+    };
+    ret: {id: string, rig: string, verts: number, farthest_mm: number, robust?: {points: number, trusted: number, filled: number, islands: number, bones: number, residual: number}};
+  };
+  "rig.fit": {
+    args: {
+      id: string;
+      target: string;
+      into?: string;
+      bones?: string[];
+      exclude?: string[];
+      root?: string;
+      root_rot?: boolean;
+      scale?: boolean;
+      scale_init?: number;
+      apply?: boolean;
+      align?: boolean;
+      attract?: object;
+      hinge?: object;
+      init?: {[bone: string]: [number, number, number]};
+      fixed?: {[bone: string]: [number, number, number]};
+      samples?: number;
+      iters?: number;
+      warmup?: number;
+      stiff?: number;
+      twist?: number;
+      margin?: number;
+      max_dist?: number;
+    };
+    ret: {id: string, target: string, rig: string, clip: string, scale: number, scale_init: number, root: string, root_pos: [number, number, number], bones: string[], turned_deg: {[bone: string]: number}, samples: number, attract: {n: number, median_mm: number, p95_mm: number}, hinge: {n: number, outside_share: number}, history: [number, number, number][]};
+  };
+  "rig.list": {
+    args: {
+      id: string;
+    };
+    ret: {id: string, bones: {name: string, parent: string | null, head: [number, number, number], tail: [number, number, number]}[]};
+  };
+  "rig.make": {
+    args: {
+      id: string;
+      bones: {name: string, parent?: string, head: [number, number, number], tail?: [number, number, number]}[];
+    };
+    ret: {id: string, bones: number};
+  };
+  "rig.skin": {
+    args: {
+      id: string;
+      rig: string;
+      grid?: number;
+      falloff?: number;
+      diffuse?: number;
+      smooth?: number;
+      only?: string[];
+      exclude?: string[];
+      mats?: {[mat: string]: string[]};
+      max_influences?: number;
+    };
+    ret: {id: string, verts: number, inside_cells: number, unreached: number, owned: [string, number][], bones_without_verts: string[]};
+  };
+  "rig.unpose": {
+    args: {
+      id: string;
+      clip: string;
+      time?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], rig: string, flat: number, farthest_move_mm: number};
+  };
+  "scatter.crowd": {
+    args: {
+      id: string;
+      kinds: (string | {ids: string | string[], part?: number, name?: string})[];
+      list?: {at?: [number, number, number], rot?: [number, number, number], scale?: number | [number, number, number], kind?: number}[];
+      count?: number;
+      on?: string | string[];
+      area?: [number, number] | [number, number][];
+      at?: [number, number, number];
+      along?: {path: [number, number, number][], side?: number | number[]};
+      grid?: {at: [number, number, number], right: [number, number, number], up: [number, number, number], normal: [number, number, number], size: [number, number], cols?: number, rows?: number, stagger?: number};
+      gap?: number | [number, number];
+      scale?: number | [number, number];
+      turn?: "any" | number | [number, number] | false;
+      lean?: number;
+      sink?: number;
+      follow?: number;
+      slope?: [number, number];
+      height?: [number, number];
+      face?: [number, number, number];
+      avoid?: {ids?: string[], spots?: [number, number, number][], ways?: {path: [number, number, number][], wide?: number}[]};
+      clear?: number;
+      map?: string | {w: number, v: number[]};
+      clump?: number;
+      loose?: number;
+      skip?: number;
+      eye?: [number, number, number];
+      seed?: number;
+    };
+    ret: {id: string, placed: number, kinds: Record<string, number>, objects: string[], tris: number, short?: string};
+  };
+  "scene.pack": {
+    args: {
+      id: string;
+      ids?: string[];
+      size?: number;
+      keep?: boolean;
+    };
+    ret: {id: string, verts: number, tris: number, draws: [number, number], atlas_fill: number[], kept_mats: string[]};
+  };
+  "sculpt.folds": {
+    args: {
+      id: string;
+      guides: [number, number, number][][];
+      count?: number;
+      depth?: number;
+      sag?: number;
+      closed?: boolean;
+      irregular?: number;
+      skew?: number;
+      branch?: number;
+      sharp?: number;
+      start?: number;
+      end?: number;
+      edge?: number;
+      style?: string;
+      sym?: string;
+      detail?: number;
+      melt?: number;
+      max_tris?: number;
+      crease?: number;
+      seed?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], moved_verts: number, fold_width: number, warnings?: string[]};
+  };
+  "sculpt.form": {
+    args: {
+      id: string;
+      parts: {kind: "ball" | "limb" | "lock" | "box" | "cylinder" | "torus" | "lathe" | "extrude" | "half" | "mesh", op?: "add" | "cut" | "keep", blend?: number, mat?: string, at?: [number, number, number], rot?: [number, number, number], scale?: number | [number, number, number], r?: number | number[], path?: [number, number, number][], curve?: boolean, closed?: boolean, flat?: number, up?: [number, number, number], butt?: boolean, size?: number | [number, number, number], round?: number, h?: number, r_top?: number, tube?: number, profile?: [number, number][], segs?: number, outline?: [number, number][], depth?: number, id?: string, grow?: number, strands?: number, twist?: number, wave?: {n?: number, amount?: number}, seed?: number, noise?: {amount?: number, freq?: number, octaves?: number, seed?: number}, sym?: string | string[], repeat?: {n: number, axis?: string, about?: [number, number, number], deg?: number}}[];
+      blend?: number;
+      size?: number;
+      res?: number;
+      sym?: string | string[];
+      relax?: number;
+      crease?: number;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], cell: number, solid: {closed: boolean, volume: number | null}};
+  };
+  "sculpt.hand": {
+    args: {
+      id: string;
+      side?: "right" | "left";
+      length?: number;
+      at?: [number, number, number];
+      dir?: [number, number, number];
+      palm?: [number, number, number];
+      pose?: string;
+      grip?: {at?: [number, number, number], dir?: [number, number, number], r?: number};
+      touch?: string;
+      curl?: number | (number | [number, number, number])[];
+      thumb?: string;
+      spread?: number;
+      thick?: number;
+      arm?: {path: [number, number, number][], r?: number | number[]};
+      wrinkles?: number;
+      size?: number;
+      mat?: string;
+      seed?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], wrist: [number, number, number], knuckles: [number, number, number][], tips: [number, number, number][], solid: {closed: boolean, volume: number | null}};
+  };
+  "sculpt.mask": {
+    args: {
+      id: string;
+      op?: string;
+      sel?: object;
+      value?: number;
+      iters?: number;
+    };
+    ret: {id: string, masked: number};
+  };
+  "sculpt.remesh": {
+    args: {
+      id: string;
+      size?: number;
+      error?: number;
+      min?: number;
+      sel?: object;
+      crease?: number;
+      iters?: number;
+      max_tris?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], edge: [number, number], solid: {closed: boolean, volume: number | null}};
+  };
+  "sculpt.stroke": {
+    args: {
+      id: string;
+      brush?: string;
+      path?: [number, number, number][] | [number, number][];
+      at?: [number, number, number];
+      view?: string | [number, number, number];
+      r?: number | number[];
+      depth?: number | number[];
+      strength?: number;
+      profile?: string | number[];
+      detail?: number;
+      sym?: string | string[];
+      center?: [number, number, number];
+      curve?: boolean;
+      closed?: boolean;
+      snap?: boolean;
+      through?: boolean;
+      dir?: [number, number, number];
+      move?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number;
+      tex?: string;
+      up?: [number, number, number];
+      turn?: number;
+      tile?: boolean;
+      mid?: number;
+      iters?: number;
+      pinch?: number;
+      freq?: number;
+      seed?: number;
+      value?: number;
+      strokes?: object[];
+      together?: boolean;
+      melt?: number;
+      max_tris?: number;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], touched: number, missed?: number[], warnings?: string[]};
+  };
+  "shape.wrap": {
+    args: {
+      id: string;
+      target: string;
+      mats?: string[];
+      pin_boundary?: boolean;
+      stages?: number[];
+      iters?: number;
+      min_dot?: number;
+      max_dist_mm?: number;
+      pairs?: any;
+      pair_weight?: number;
+      from?: string;
+      shape_out?: string;
+      shape_name?: string;
+      order?: number;
+      nodata?: object;
+      follow?: {sel: object, mode?: string, reach?: number}[];
+    };
+    ret: any;
+  };
+  "shapekey.bake": {
+    args: {
+      id: string;
+      weights: {[name: string]: number};
+      keep?: boolean;
+    };
+    ret: {id: string, verts: number, tris: number};
+  };
+  "shapekey.check": {
+    args: {
+      id: string;
+      names?: string[];
+      symmetric?: boolean;
+      strict?: boolean;
+    };
+    ret: {id: string, ok: boolean, bad: number, morphs: {name: string, max_mm: number, moved: number, flipped_tris: number, nan: number, asymmetry_mm: number | null}[]};
+  };
+  "shapekey.copy": {
+    args: {
+      from: string;
+      id: string;
+      names?: string[];
+      falloff?: number;
+    };
+    ret: {id: string, copied: number, farthest_mm: number, morphs: object[]};
+  };
+  "shapekey.edit": {
+    args: {
+      id: string;
+      names?: string[];
+      weight?: number;
+      rename?: string;
+      scale?: number;
+      clean?: number;
+      remove?: boolean;
+    };
+    ret: {id: string, morphs: {name: string, weight: number}[]};
+  };
+  "shapekey.list": {
+    args: {
+      id: string;
+    };
+    ret: {id: string, verts: number, morphs: {name: string, weight: number, moved: number, max_mm: number, normals: boolean}[]};
+  };
+  "shapekey.make": {
+    args: {
+      id: string;
+      name: string;
+      target?: string;
+      brush?: {kind: "grab" | "inflate" | "scale", at: [number, number, number], radius: number, offset?: [number, number, number], amount?: number, by?: number | [number, number, number]}[];
+      weight?: number;
+      normals?: boolean;
+    };
+    ret: {id: string, verts: number, tris: number, morphs: {name: string, weight: number, moved: number, max_mm: number, normals: boolean}[]};
+  };
+  "shapekey.mirror": {
+    args: {
+      id: string;
+      name: string;
+      as?: string;
+      axis?: string;
+      tol?: number;
+    };
+    ret: {id: string, unmatched: number, morphs: object[]};
+  };
+  "shapekey.normals": {
+    args: {
+      id: string;
+      names?: string[];
+    };
+    ret: {id: string, done: string[]};
+  };
+  "shapekey.split": {
+    args: {
+      id: string;
+      name: string;
+      left?: string;
+      right?: string;
+      axis?: string;
+      blend?: number;
+      remove?: boolean;
+    };
+    ret: {id: string, morphs: object[]};
+  };
+  "splat.drop": {
+    args: {
+      id: string;
+    };
+    ret: null;
+  };
+  "splat.load": {
+    args: {
+      path: string;
+      id: string;
+      up?: string;
+      at?: [number, number, number];
+      yaw?: number;
+      scale?: number;
+    };
+    ret: {id: string, count: number, degree: number};
+  };
+  "stage.list": {
+    args: {};
+    ret: {objects: {id: string, verts: number, tris: number, size: [number, number, number], min: [number, number, number], max: [number, number, number], mats: string[], instances?: number}[], materials: string[], textures: object[], rigs: object[], clips: object[]};
+  };
+  "stage.shade": {
+    args: {
+      ids?: string | string[];
+      amount?: number;
+      wear?: Record<string, number>;
+      samples?: number;
+      sparse?: boolean;
+      slack?: number;
+      coarse?: number;
+      among?: string[];
+      skip?: string[];
+    };
+    ret: {objects: number, verts?: number};
+  };
+  "stone.break": {
+    args: {
+      id: string;
+      at: [number, number, number];
+      normal?: [number, number, number];
+      rough?: number;
+      course?: number;
+      block?: number;
+      detail?: number;
+      mat?: string;
+      into?: string;
+      seed?: number;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], solid: {closed: boolean, volume: number | null}};
+  };
+  "stone.joints": {
+    args: {
+      id: string;
+      course?: number;
+      block?: number;
+      vary?: number;
+      width?: number;
+      depth?: number;
+      uneven?: number;
+      base?: number;
+      around?: [number, number];
+      detail?: number;
+      max_tris?: number;
+      tint?: number;
+      seed?: number;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], warnings?: string[]};
+  };
+  "stone.rock": {
+    args: {
+      id: string;
+      size?: number | [number, number, number];
+      facets?: number;
+      rough?: number;
+      freq?: number;
+      detail?: number;
+      crease?: number;
+      seed?: number;
+      mat?: string;
+      at?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: number | [number, number, number];
+    };
+    ret: {id: string, added: {verts: number, tris: number}, verts: number, tris: number, size: [number, number, number]};
+  };
+  "stone.weather": {
+    args: {
+      id: string;
+      wear?: number;
+      chips?: number;
+      chip?: number;
+      cracks?: number;
+      crack_width?: number;
+      crack_depth?: number;
+      crack_size?: number;
+      pits?: number;
+      pit?: number;
+      spall?: number;
+      spall_depth?: number;
+      spall_size?: number;
+      rough?: number;
+      rough_size?: number;
+      detail?: number;
+      max_tris?: number;
+      tint?: number;
+      angle?: number;
+      seed?: number;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], before: number, edges: number, chips: number, detail: number, solid: {closed: boolean, volume: number | null}, warnings?: string[]};
+  };
+  "tex.from_image": {
+    args: {
+      id: string;
+      path?: string;
+      tex?: string;
+      tile?: number;
+      size?: number;
+      seamless?: boolean;
+      band?: number;
+      flatten?: number;
+      relief?: number;
+      detail?: number;
+      invert?: boolean;
+      rough?: number | [number, number];
+      metal?: number;
+      ao?: number;
+    };
+    ret: {id: string, tile: number, size: [number, number], textures: string[]};
+  };
+  "tex.load": {
+    args: {
+      id: string;
+      path: string;
+      srgb?: boolean;
+      normal?: string;
+      max?: number;
+    };
+    ret: {id: string, size: [number, number]};
+  };
+  "tex.make": {
+    args: {
+      id: string;
+      kind?: string;
+      size?: number;
+      a?: [number, number, number] | string;
+      b?: [number, number, number] | string;
+      n?: number;
+      seed?: number;
+      srgb?: boolean;
+    };
+    ret: {id: string, size: [number, number]};
+  };
+  "tex.save": {
+    args: {
+      id: string;
+      path: string;
+      format?: string;
+      mips?: boolean;
+      zlib?: boolean;
+    };
+    ret: {id: string, path: string, bytes: number, psnr_db: number};
+  };
+  "tex.surface": {
+    args: {
+      id: string;
+      layers: {shape: string, size: number | number[], color?: string | string[], mix?: number, bump?: number, rough?: number, metal?: number, amount?: number, gap?: number, shift?: number, twill?: number, vary?: number, turn?: number, seed?: number}[];
+      over?: string;
+      color?: string | [number, number, number];
+      plain?: boolean;
+      bricks?: boolean;
+      rough?: number;
+      metal?: number;
+      tile?: number;
+      near?: number;
+      reach?: number;
+      size?: number;
+      seed?: number;
+    };
+    ret: {id: string, tile: [number, number], size: [number, number], faint: {layer: number, shape: string, finest_mm: number, tile_m: number, because: number, because_shape: string}[], lift: number, rough: boolean};
+  };
+  "uv.box": {
+    args: {
+      id: string;
+      into?: string;
+      size?: number;
+      grain?: string;
+      from?: [number, number];
+    };
+    ret: {id: string, verts: number, tris: number, into: string, size: number, faces_by_axis: [number, number, number]};
+  };
+  "uv.drop": {
+    args: {
+      id: string;
+    };
+    ret: {id: string, verts: number, tris: number};
+  };
+  "uv.picture": {
+    args: {
+      id: string;
+    };
+    ret: {id: string, verts: number, tris: number, min: [number, number, number], max: [number, number, number]};
+  };
+  "uv.swap": {
+    args: {
+      id: string;
+    };
+    ret: {id: string, verts: number, tris: number};
+  };
+  "uv.unwrap": {
+    args: {
+      id: string;
+      keep_mats?: boolean;
+      into?: string;
+      cone?: number;
+      min_tris?: number;
+      size?: number;
+      pad?: number;
+      relax?: number;
+      crease?: number;
+    };
+    ret: {id: string, verts: number, tris: number, into: string, mats: string[], charts: number, conformal: number, fill: number, texels_per_m: number, stretch: [number, number], carried: object | null};
+  };
+  "view.pick": {
+    args: {
+      at: [number, number][];
+      view?: string;
+      ref?: string;
+      ids?: string | string[];
+    };
+    ret: {hits: ({at: [number, number, number], normal: [number, number, number], id: string, mat: string, nth: number, piece?: string} | null)[]};
+  };
+  "view.sheet": {
+    args: {
+      path: string;
+      ids?: string | string[];
+      views?: string[];
+      cell?: number;
+      aa?: number;
+      mode?: string;
+    };
+    ret: {path: string, size: [number, number], cells: {view: string, rect: [number, number, number, number]}[], tris: number};
+  };
+}
+
+interface LivwerkCommands {
+  "camera.follow": {
+    args: {
+      entity?: number | string;
+      bone?: string;
+      mode?: string;
+      offset?: [number, number, number];
+      smooth?: number;
+      off?: boolean;
+      collide?: boolean;
+    };
+    ret: {eye: [number, number, number], target: [number, number, number], forward: [number, number, number], yaw: number, pitch: number, distance: number, fov: number, follow: {entity: string, bone: string | null, mode: string, offset: [number, number, number], smooth: number, at: [number, number, number], collide?: {want: number, reach: number, shown?: number}} | null, up: [number, number, number], shift: [number, number]};
+  };
+  "camera.list": {
+    args: {};
+    ret: {current: object, saved: Record<string, {yaw: number, pitch: number, distance: number, fov: number, target: [number, number, number], follow: {entity: string, bone: string | null, mode: string} | null}>};
+  };
+  "camera.look": {
+    args: {
+      position?: [number, number, number];
+      target?: [number, number, number];
+      forward?: [number, number, number];
+      heading?: number;
+      tilt?: number;
+      distance?: number;
+      fov?: number;
+      up?: [number, number, number];
+      shift?: [number, number];
+    };
+    ret: {eye: [number, number, number], target: [number, number, number], forward: [number, number, number], yaw: number, pitch: number, distance: number, fov: number, follow: {entity: string, bone: string | null, mode: string, offset: [number, number, number], smooth: number, at: [number, number, number], collide?: {want: number, reach: number, shown?: number}} | null, up: [number, number, number], shift: [number, number]};
+  };
+  "camera.remove": {
+    args: {
+      name: string;
+    };
+    ret: {saved: number};
+  };
+  "camera.save": {
+    args: {
+      name: string;
+    };
+    ret: {name: string, saved: number};
+  };
+  "camera.use": {
+    args: {
+      name: string;
+    };
+    ret: {eye: [number, number, number], target: [number, number, number], forward: [number, number, number], yaw: number, pitch: number, distance: number, fov: number, follow: {entity: string, bone: string | null, mode: string, offset: [number, number, number], smooth: number, at: [number, number, number], collide?: {want: number, reach: number, shown?: number}} | null, up: [number, number, number], shift: [number, number]};
+  };
+  "character.place": {
+    args: {
+      character: number | string;
+      position?: [number, number, number];
+      rotation?: [number, number, number];
+      yaw?: number;
+      parent?: number | string | null;
+      bone?: string;
+      reset?: boolean;
+    };
+    ret: {entity: number, id: string, position: [number, number, number], rotation: [number, number, number], scale: number, parent: string | null, bone: string | null};
+  };
+  "fog.set": {
+    args: {
+      density?: number;
+      start?: number;
+      color?: [number, number, number];
+      low?: number;
+      height?: number;
+      sun?: [number, number, number];
+      aniso?: number;
+      falloff?: number;
+      patch?: number;
+      patch_size?: number;
+      hug?: number;
+      off?: boolean;
+    };
+    ret: {density: number, start: number, color: [number, number, number], low: number, height: number, sun: [number, number, number], aniso: number, falloff: number, patch: number, patch_size: number, hug: number, on: boolean};
+  };
+  "light.ambient": {
+    args: {
+      sky?: [number, number, number];
+      ground?: [number, number, number];
+    };
+    ret: {sky: number[], ground: number[]};
+  };
+  "light.env": {
+    args: {
+      sky?: [number, number, number];
+      horizon?: [number, number, number];
+      ground?: [number, number, number];
+      reset?: boolean;
+    };
+    ret: {sky: number[], horizon: number[], ground: number[]};
+  };
+  "light.envmap": {
+    args: {
+      path?: string;
+      blob?: string;
+      url?: string;
+      rotate?: number;
+      gain?: number;
+      background?: number | false;
+      off?: boolean;
+    };
+    ret: {source: object, size: [number, number] | null, rotate: number, gain: number, background: number | null} | null;
+  };
+  "light.list": {
+    args: {};
+    ret: {key: {yaw: number, pitch: number, color: number[], intensity: number} | null, more: Record<string, {yaw: number, pitch: number, color: number[], intensity: number}>, ambient: {sky: number[], ground: number[]}, env: {sky: number[], horizon: number[], ground: number[]}};
+  };
+  "light.many": {
+    args: {
+      lights?: {position: number[], end?: number[], color?: number[], intensity?: number, range?: number, radius?: number, cone?: number, soft?: number, target?: number[]}[];
+      rings?: {center: number[], radius: number, count: number, phase?: number, color?: number[], intensity?: number, range?: number, size?: number, cone?: number, soft?: number, target?: number[]}[];
+      clear?: boolean;
+      off?: boolean;
+    };
+    ret: {count: number, added: number, bounds: number[][] | null, key: string | null};
+  };
+  "light.rig": {
+    args: {
+      name: string;
+      yaw?: number;
+    };
+    ret: {key: object | null, more: Record<string, object>, ambient: object, env: object};
+  };
+  "light.set": {
+    args: {
+      name?: string;
+      yaw?: number;
+      pitch?: number;
+      color?: [number, number, number];
+      intensity?: number;
+      size?: number;
+      aspect?: number;
+      box?: number;
+      focus?: number;
+      position?: [number, number, number] | false;
+      target?: [number, number, number] | false;
+      range?: number;
+      radius?: number;
+      cone?: number;
+      soft?: number;
+      shadow?: boolean;
+      remove?: boolean;
+    };
+    ret: {yaw: number, pitch: number, color: number[], intensity: number, size: number, aspect: number, box: number, focus: number, name?: string, position?: number[], target?: number[], range?: number, radius?: number, cone?: number, soft?: number, shadow?: false} | {name: string, removed: boolean};
+  };
+  "look.load": {
+    args: {
+      name: string;
+      text: string;
+      style?: string;
+      base?: string;
+    };
+    ret: {name: string, style: string, kinds: string[]};
+  };
+  "look.params": {
+    args: {
+      style?: string;
+    };
+    ret: {style: string, kinds: {kind: string, parent: string, doc: string}[], params: {name: string, type: string, default: number | number[], min: number, max: number, doc: string}[], styles: string[], default_style: string, presets: string[]};
+  };
+  "look.use": {
+    args: {
+      character: number | string;
+      style?: string;
+      preset?: string;
+    };
+    ret: {style: string, preset: string, fog?: Record<string, number | number[]>};
+  };
+  "material.get": {
+    args: {
+      character: number | string;
+      material?: string;
+      params?: boolean;
+    };
+    ret: {style: string, preset: string, materials: Record<string, {kind: string, params: Record<string, number | number[]>}>};
+  };
+  "material.put": {
+    args: {
+      character: number | string;
+      materials?: Record<string, object | null>;
+    };
+    ret: {character: number, id: string, materials: string[]};
+  };
+  "material.set": {
+    args: {
+      character: number | string;
+      material?: string;
+      kind?: string;
+      set?: Record<string, number | number[]>;
+      clear?: boolean;
+    };
+    ret: {materials: string[]};
+  };
+  "object.list": {
+    args: {};
+    ret: {object: number, id: string, name: string, position: [number, number, number], rotation: [number, number, number], scale: number, parent: string | null, bone: string | null}[];
+  };
+  "object.load": {
+    args: {
+      shape?: string;
+      size?: [number, number, number];
+      color?: number[];
+      recipe?: [string, object][];
+      path?: string;
+      blob?: string;
+      url?: string;
+      fnv?: string;
+      id?: string;
+      position?: [number, number, number];
+      rotation?: [number, number, number];
+      yaw?: number;
+      scale?: number;
+      parent?: number | string | null;
+      bone?: string;
+    };
+    ret: {object: number, id: string, bones: number, vertices: number, triangles: number, clips: string[], bounds: [number[], number[]], position: [number, number, number], rotation: [number, number, number], scale: number, parent: string | null, bone: string | null, notes?: string[]};
+  };
+  "object.set": {
+    args: {
+      object: number | string;
+      position?: [number, number, number];
+      rotation?: [number, number, number];
+      yaw?: number;
+      scale?: number;
+      parent?: number | string | null;
+      bone?: string;
+      reset?: boolean;
+    };
+    ret: {entity: number, id: string, position: [number, number, number], rotation: [number, number, number], scale: number, parent: string | null, bone: string | null};
+  };
+  "object.unload": {
+    args: {
+      object: number | string;
+    };
+    ret: null;
+  };
+  "render.set": {
+    args: {
+      outline?: number;
+      ground?: boolean;
+      bundles?: boolean;
+      upload_bytes?: number;
+      ao?: boolean;
+      lod?: boolean;
+      background?: [number, number, number] | [[number, number, number], [number, number, number]] | null;
+      reflect?: number;
+      reflect_long?: boolean;
+      rt_lod_share?: number;
+      rt_lod?: number;
+      reflect_half?: boolean;
+      dof?: number;
+      focus?: number;
+      motion?: number;
+      motion_far?: number;
+      shutter?: number;
+      motion_max?: number;
+      motion_hold?: {ids: (number | string)[], max?: number} | null;
+      exposure?: number;
+      adapt?: number;
+      exposure_range?: [number, number];
+      local?: [number, number];
+      reflect_sky?: number;
+      leaf?: [number, number, number];
+      shadow_hold?: number;
+      cull?: boolean;
+      lod_px?: number;
+      temporal?: {on?: boolean, scale?: number, sharpen?: number, mode?: "own" | "dlss", quality?: "quality" | "balanced" | "performance" | "ultra" | "dlaa", preset?: string, rr?: "auto" | "on" | "off"};
+    };
+    ret: {outline: number, ground: boolean, bundles: boolean, upload_bytes: number, ao: boolean, lod: boolean, background: [[number, number, number], [number, number, number]] | null, reflect: number, reflect_long: boolean, reflect_half: boolean, rt_lod: number, dof: number, focus: number, motion: number, motion_far: number, shutter: number, motion_max: number, exposure: number, adapt: number, exposure_range: [number, number], local: [number, number], reflect_sky: number, leaf: [number, number, number], shadow_hold: number, cull: boolean, lod_px: number, temporal: {on: boolean, scale: number, sharpen: number, mode?: string, quality?: string, preset?: string, rr?: string}};
+  };
+  "style.check": {
+    args: {
+      name?: string;
+      dir?: string;
+      files?: Record<string, string>;
+    };
+    ret: {ok: boolean, style?: object, checked?: string, error?: string};
+  };
+  "style.list": {
+    args: {};
+    ret: {styles: {name: string, builtin: boolean, doc: string, output: string, textures: string[], images: string[], shared: Record<string, {value: number | number[], default: number | number[], min: number, max: number, doc: string}>, dir: string | null, interface: number, params: number, entries: string[], outline: string, wgsl_lines: number, gpu: {state: string, error: string, pipelines: number, build_ms: number}, presets: string[]}[], default: string, interface: number, library: string[]};
+  };
+  "style.load": {
+    args: {
+      name: string;
+      dir?: string;
+      files?: Record<string, string>;
+    };
+    ret: {name: string, interface: number, params: number, entries: string[], outline: string, wgsl_lines: number};
+  };
+  "style.reload": {
+    args: {
+      name: string;
+    };
+    ret: {name: string, interface: number, params: number, entries: string[], outline: string, wgsl_lines: number};
+  };
+  "style.set": {
+    args: {
+      name: string;
+      set?: Record<string, number | [number, number, number]>;
+      reset?: boolean;
+    };
+    ret: {name: string, shared: Record<string, {value: number | number[], default: number | number[], min: number, max: number, doc: string}>};
+  };
+}
+
+type LivwerkName = keyof LivwerkCommands;
+type LivwerkArgs<K extends LivwerkName> = LivwerkCommands[K]["args"];
+type LivwerkRet<K extends LivwerkName> = LivwerkCommands[K]["ret"];
+interface LivwerkCheckFailed { failed: true; code: string; msg: string; ctx?: Record<string, unknown>; hint?: string }
+type LivwerkVars = Record<string, any>;
+
+interface Livwerk {
+  call<K extends LivwerkName>(name: K, ...args: {} extends LivwerkArgs<K> ? [args?: LivwerkArgs<K>] : [args: LivwerkArgs<K>]): LivwerkRet<K>;
+  call(name: string, args?: unknown): any;
+  var<T extends number | string>(name: string, dflt: T): number | string;
+  var(name: string): number | string | undefined;
+  echo(text: unknown): void;
+  vars(o?: Record<string, number | string>, base?: Record<string, string>): LivwerkVars;
+  def(vars: LivwerkVars, name: string, value: number): void;
+  repeat(vars: LivwerkVars, name: string, n: number, body: () => void): void;
+  bake: {
+    ao(args: LivwerkArgs<"bake.ao">): LivwerkRet<"bake.ao">;
+    card(args: LivwerkArgs<"bake.card">): LivwerkRet<"bake.card">;
+    curvature(args: LivwerkArgs<"bake.curvature">): LivwerkRet<"bake.curvature">;
+    grime(args: LivwerkArgs<"bake.grime">): LivwerkRet<"bake.grime">;
+    layers(args: LivwerkArgs<"bake.layers">): LivwerkRet<"bake.layers">;
+    pattern(args: LivwerkArgs<"bake.pattern">): LivwerkRet<"bake.pattern">;
+    project(args: LivwerkArgs<"bake.project">): LivwerkRet<"bake.project">;
+    relief(args: LivwerkArgs<"bake.relief">): LivwerkRet<"bake.relief">;
+    textures(args: LivwerkArgs<"bake.textures">): LivwerkRet<"bake.textures">;
+    thickness(args: LivwerkArgs<"bake.thickness">): LivwerkRet<"bake.thickness">;
+  };
+  clean: {
+    auto(args: LivwerkArgs<"clean.auto">): LivwerkRet<"clean.auto">;
+    compare(args: LivwerkArgs<"clean.compare">): LivwerkRet<"clean.compare">;
+    outer(args: LivwerkArgs<"clean.outer">): LivwerkRet<"clean.outer">;
+    simplify(args: LivwerkArgs<"clean.simplify">): LivwerkRet<"clean.simplify">;
+  };
+  clip: {
+    check(args: LivwerkArgs<"clip.check">): LivwerkRet<"clip.check">;
+    gait(args: LivwerkArgs<"clip.gait">): LivwerkRet<"clip.gait">;
+    ik(args: LivwerkArgs<"clip.ik">): LivwerkRet<"clip.ik">;
+    lipsync(args: LivwerkArgs<"clip.lipsync">): LivwerkRet<"clip.lipsync">;
+    make(args: LivwerkArgs<"clip.make">): LivwerkRet<"clip.make">;
+    morph(args: LivwerkArgs<"clip.morph">): LivwerkRet<"clip.morph">;
+    plant(args: LivwerkArgs<"clip.plant">): LivwerkRet<"clip.plant">;
+    pose(args?: LivwerkArgs<"clip.pose">): LivwerkRet<"clip.pose">;
+    retarget(args: LivwerkArgs<"clip.retarget">): LivwerkRet<"clip.retarget">;
+    sheet(args: LivwerkArgs<"clip.sheet">): LivwerkRet<"clip.sheet">;
+    wave(args: LivwerkArgs<"clip.wave">): LivwerkRet<"clip.wave">;
+  };
+  figure: {
+    base(args: LivwerkArgs<"figure.base">): LivwerkRet<"figure.base">;
+    gate(args: LivwerkArgs<"figure.gate">): LivwerkRet<"figure.gate">;
+    girth(args: LivwerkArgs<"figure.girth">): LivwerkRet<"figure.girth">;
+    joint(args: LivwerkArgs<"figure.joint">): LivwerkRet<"figure.joint">;
+    joint_check(args: LivwerkArgs<"figure.joint_check">): LivwerkRet<"figure.joint_check">;
+    load(args: LivwerkArgs<"figure.load">): LivwerkRet<"figure.load">;
+    local(args: LivwerkArgs<"figure.local">): LivwerkRet<"figure.local">;
+    marks(args: LivwerkArgs<"figure.marks">): LivwerkRet<"figure.marks">;
+    pose(args: LivwerkArgs<"figure.pose">): LivwerkRet<"figure.pose">;
+    pose_check(args: LivwerkArgs<"figure.pose_check">): LivwerkRet<"figure.pose_check">;
+    save(args: LivwerkArgs<"figure.save">): LivwerkRet<"figure.save">;
+    selfhit(args: LivwerkArgs<"figure.selfhit">): LivwerkRet<"figure.selfhit">;
+    shape(args: LivwerkArgs<"figure.shape">): LivwerkRet<"figure.shape">;
+  };
+  file: {
+    blend_assets(args: LivwerkArgs<"file.blend_assets">): LivwerkRet<"file.blend_assets">;
+    blend_curves(args: LivwerkArgs<"file.blend_curves">): LivwerkRet<"file.blend_curves">;
+    blend_export(args: LivwerkArgs<"file.blend_export">): LivwerkRet<"file.blend_export">;
+    blend_info(args: LivwerkArgs<"file.blend_info">): LivwerkRet<"file.blend_info">;
+    blend_poses(args: LivwerkArgs<"file.blend_poses">): LivwerkRet<"file.blend_poses">;
+    blend_rigs(args: LivwerkArgs<"file.blend_rigs">): LivwerkRet<"file.blend_rigs">;
+    blend_solve(args: LivwerkArgs<"file.blend_solve">): LivwerkRet<"file.blend_solve">;
+    blend_texts(args: LivwerkArgs<"file.blend_texts">): LivwerkRet<"file.blend_texts">;
+    check(args: LivwerkArgs<"file.check">): LivwerkRet<"file.check">;
+    load(args: LivwerkArgs<"file.load">): LivwerkRet<"file.load">;
+    save(args: LivwerkArgs<"file.save">): LivwerkRet<"file.save">;
+  };
+  film: {
+    frames(args: LivwerkArgs<"film.frames">): LivwerkRet<"film.frames">;
+    render(args: LivwerkArgs<"film.render">): LivwerkRet<"film.render">;
+    sky(args?: LivwerkArgs<"film.sky">): LivwerkRet<"film.sky">;
+    video(args: LivwerkArgs<"film.video">): LivwerkRet<"film.video">;
+  };
+  garment: {
+    drape(args: LivwerkArgs<"garment.drape">): LivwerkRet<"garment.drape">;
+    settle(args: LivwerkArgs<"garment.settle">): LivwerkRet<"garment.settle">;
+    sew(args: LivwerkArgs<"garment.sew">): LivwerkRet<"garment.sew">;
+  };
+  hair: {
+    attach(args: LivwerkArgs<"hair.attach">): LivwerkRet<"hair.attach">;
+    bake(args: LivwerkArgs<"hair.bake">): LivwerkRet<"hair.bake">;
+    from_strands(args: LivwerkArgs<"hair.from_strands">): LivwerkRet<"hair.from_strands">;
+  };
+  head: {
+    micro(args: LivwerkArgs<"head.micro">): LivwerkRet<"head.micro">;
+    split_lip(args: LivwerkArgs<"head.split_lip">): LivwerkRet<"head.split_lip">;
+  };
+  img: {
+    compare(args: LivwerkArgs<"img.compare">): LivwerkRet<"img.compare">;
+  };
+  lod: {
+    make(args: LivwerkArgs<"lod.make">): LivwerkRet<"lod.make">;
+  };
+  mat: {
+    assign(args: LivwerkArgs<"mat.assign">): LivwerkRet<"mat.assign">;
+    set(args: LivwerkArgs<"mat.set">): LivwerkRet<"mat.set">;
+  };
+  mesh: {
+    array(args: LivwerkArgs<"mesh.array">): LivwerkRet<"mesh.array">;
+    bend(args: LivwerkArgs<"mesh.bend">): LivwerkRet<"mesh.bend">;
+    bevel(args: LivwerkArgs<"mesh.bevel">): LivwerkRet<"mesh.bevel">;
+    boolean(args: LivwerkArgs<"mesh.boolean">): LivwerkRet<"mesh.boolean">;
+    box(args: LivwerkArgs<"mesh.box">): LivwerkRet<"mesh.box">;
+    capsule(args: LivwerkArgs<"mesh.capsule">): LivwerkRet<"mesh.capsule">;
+    check(args?: LivwerkArgs<"mesh.check">): LivwerkRet<"mesh.check">;
+    colors(args: LivwerkArgs<"mesh.colors">): LivwerkRet<"mesh.colors">;
+    copy(args: LivwerkArgs<"mesh.copy">): LivwerkRet<"mesh.copy">;
+    cylinder(args: LivwerkArgs<"mesh.cylinder">): LivwerkRet<"mesh.cylinder">;
+    delete(args: LivwerkArgs<"mesh.delete">): LivwerkRet<"mesh.delete">;
+    displace(args: LivwerkArgs<"mesh.displace">): LivwerkRet<"mesh.displace">;
+    extrude(args: LivwerkArgs<"mesh.extrude">): LivwerkRet<"mesh.extrude">;
+    fill(args: LivwerkArgs<"mesh.fill">): LivwerkRet<"mesh.fill">;
+    flip(args: LivwerkArgs<"mesh.flip">): LivwerkRet<"mesh.flip">;
+    fuse(args: LivwerkArgs<"mesh.fuse">): LivwerkRet<"mesh.fuse">;
+    hair(args: LivwerkArgs<"mesh.hair">): LivwerkRet<"mesh.hair">;
+    heightfield(args: LivwerkArgs<"mesh.heightfield">): LivwerkRet<"mesh.heightfield">;
+    join(args: LivwerkArgs<"mesh.join">): LivwerkRet<"mesh.join">;
+    lathe(args: LivwerkArgs<"mesh.lathe">): LivwerkRet<"mesh.lathe">;
+    lattice(args: LivwerkArgs<"mesh.lattice">): LivwerkRet<"mesh.lattice">;
+    mirror(args: LivwerkArgs<"mesh.mirror">): LivwerkRet<"mesh.mirror">;
+    move(args: LivwerkArgs<"mesh.move">): LivwerkRet<"mesh.move">;
+    normals(args: LivwerkArgs<"mesh.normals">): LivwerkRet<"mesh.normals">;
+    pivot(args: LivwerkArgs<"mesh.pivot">): LivwerkRet<"mesh.pivot">;
+    place(args: LivwerkArgs<"mesh.place">): LivwerkRet<"mesh.place">;
+    plane(args: LivwerkArgs<"mesh.plane">): LivwerkRet<"mesh.plane">;
+    pull(args: LivwerkArgs<"mesh.pull">): LivwerkRet<"mesh.pull">;
+    quadify(args: LivwerkArgs<"mesh.quadify">): LivwerkRet<"mesh.quadify">;
+    quality(args: LivwerkArgs<"mesh.quality">): LivwerkRet<"mesh.quality">;
+    rails(args: LivwerkArgs<"mesh.rails">): LivwerkRet<"mesh.rails">;
+    raw(args: LivwerkArgs<"mesh.raw">): LivwerkRet<"mesh.raw">;
+    realize(args: LivwerkArgs<"mesh.realize">): LivwerkRet<"mesh.realize">;
+    recipe(args: LivwerkArgs<"mesh.recipe">): LivwerkRet<"mesh.recipe">;
+    relax(args: LivwerkArgs<"mesh.relax">): LivwerkRet<"mesh.relax">;
+    retopo(args: LivwerkArgs<"mesh.retopo">): LivwerkRet<"mesh.retopo">;
+    select(args: LivwerkArgs<"mesh.select">): LivwerkRet<"mesh.select">;
+    shell(args: LivwerkArgs<"mesh.shell">): LivwerkRet<"mesh.shell">;
+    shrinkwrap(args: LivwerkArgs<"mesh.shrinkwrap">): LivwerkRet<"mesh.shrinkwrap">;
+    sign(args: LivwerkArgs<"mesh.sign">): LivwerkRet<"mesh.sign">;
+    solidify(args: LivwerkArgs<"mesh.solidify">): LivwerkRet<"mesh.solidify">;
+    sphere(args: LivwerkArgs<"mesh.sphere">): LivwerkRet<"mesh.sphere">;
+    split(args: LivwerkArgs<"mesh.split">): LivwerkRet<"mesh.split">;
+    subdivide(args: LivwerkArgs<"mesh.subdivide">): LivwerkRet<"mesh.subdivide">;
+    sweep(args: LivwerkArgs<"mesh.sweep">): LivwerkRet<"mesh.sweep">;
+    taper(args: LivwerkArgs<"mesh.taper">): LivwerkRet<"mesh.taper">;
+    text(args: LivwerkArgs<"mesh.text">): LivwerkRet<"mesh.text">;
+    thread(args: LivwerkArgs<"mesh.thread">): LivwerkRet<"mesh.thread">;
+    tint(args: LivwerkArgs<"mesh.tint">): LivwerkRet<"mesh.tint">;
+    torus(args: LivwerkArgs<"mesh.torus">): LivwerkRet<"mesh.torus">;
+    tree(args: LivwerkArgs<"mesh.tree">): LivwerkRet<"mesh.tree">;
+    twist(args: LivwerkArgs<"mesh.twist">): LivwerkRet<"mesh.twist">;
+    uv_stretch(args: LivwerkArgs<"mesh.uv_stretch">): LivwerkRet<"mesh.uv_stretch">;
+    volume(args: LivwerkArgs<"mesh.volume">): LivwerkRet<"mesh.volume">;
+    weld(args: LivwerkArgs<"mesh.weld">): LivwerkRet<"mesh.weld">;
+    wrap(args: LivwerkArgs<"mesh.wrap">): LivwerkRet<"mesh.wrap">;
+  };
+  phys: {
+    set(args: LivwerkArgs<"phys.set">): LivwerkRet<"phys.set">;
+  };
+  print: {
+    check(args?: LivwerkArgs<"print.check">): LivwerkRet<"print.check">;
+  };
+  ref: {
+    compare(args: LivwerkArgs<"ref.compare">): LivwerkRet<"ref.compare">;
+    grid(args: LivwerkArgs<"ref.grid">): LivwerkRet<"ref.grid">;
+    solve(args: LivwerkArgs<"ref.solve">): LivwerkRet<"ref.solve">;
+  };
+  rig: {
+    attach(args: LivwerkArgs<"rig.attach">): LivwerkRet<"rig.attach">;
+    check(args: LivwerkArgs<"rig.check">): LivwerkRet<"rig.check">;
+    copy(args: LivwerkArgs<"rig.copy">): LivwerkRet<"rig.copy">;
+    fit(args: LivwerkArgs<"rig.fit">): LivwerkRet<"rig.fit">;
+    list(args: LivwerkArgs<"rig.list">): LivwerkRet<"rig.list">;
+    make(args: LivwerkArgs<"rig.make">): LivwerkRet<"rig.make">;
+    skin(args: LivwerkArgs<"rig.skin">): LivwerkRet<"rig.skin">;
+    unpose(args: LivwerkArgs<"rig.unpose">): LivwerkRet<"rig.unpose">;
+  };
+  scatter: {
+    crowd(args: LivwerkArgs<"scatter.crowd">): LivwerkRet<"scatter.crowd">;
+  };
+  scene: {
+    pack(args: LivwerkArgs<"scene.pack">): LivwerkRet<"scene.pack">;
+  };
+  sculpt: {
+    folds(args: LivwerkArgs<"sculpt.folds">): LivwerkRet<"sculpt.folds">;
+    form(args: LivwerkArgs<"sculpt.form">): LivwerkRet<"sculpt.form">;
+    hand(args: LivwerkArgs<"sculpt.hand">): LivwerkRet<"sculpt.hand">;
+    mask(args: LivwerkArgs<"sculpt.mask">): LivwerkRet<"sculpt.mask">;
+    remesh(args: LivwerkArgs<"sculpt.remesh">): LivwerkRet<"sculpt.remesh">;
+    stroke(args: LivwerkArgs<"sculpt.stroke">): LivwerkRet<"sculpt.stroke">;
+  };
+  shape: {
+    wrap(args: LivwerkArgs<"shape.wrap">): LivwerkRet<"shape.wrap">;
+  };
+  shapekey: {
+    bake(args: LivwerkArgs<"shapekey.bake">): LivwerkRet<"shapekey.bake">;
+    check(args: LivwerkArgs<"shapekey.check">): LivwerkRet<"shapekey.check">;
+    copy(args: LivwerkArgs<"shapekey.copy">): LivwerkRet<"shapekey.copy">;
+    edit(args: LivwerkArgs<"shapekey.edit">): LivwerkRet<"shapekey.edit">;
+    list(args: LivwerkArgs<"shapekey.list">): LivwerkRet<"shapekey.list">;
+    make(args: LivwerkArgs<"shapekey.make">): LivwerkRet<"shapekey.make">;
+    mirror(args: LivwerkArgs<"shapekey.mirror">): LivwerkRet<"shapekey.mirror">;
+    normals(args: LivwerkArgs<"shapekey.normals">): LivwerkRet<"shapekey.normals">;
+    split(args: LivwerkArgs<"shapekey.split">): LivwerkRet<"shapekey.split">;
+  };
+  splat: {
+    drop(args: LivwerkArgs<"splat.drop">): LivwerkRet<"splat.drop">;
+    load(args: LivwerkArgs<"splat.load">): LivwerkRet<"splat.load">;
+  };
+  stage: {
+    list(args?: LivwerkArgs<"stage.list">): LivwerkRet<"stage.list">;
+    shade(args?: LivwerkArgs<"stage.shade">): LivwerkRet<"stage.shade">;
+  };
+  stone: {
+    break(args: LivwerkArgs<"stone.break">): LivwerkRet<"stone.break">;
+    joints(args: LivwerkArgs<"stone.joints">): LivwerkRet<"stone.joints">;
+    rock(args: LivwerkArgs<"stone.rock">): LivwerkRet<"stone.rock">;
+    weather(args: LivwerkArgs<"stone.weather">): LivwerkRet<"stone.weather">;
+  };
+  tex: {
+    from_image(args: LivwerkArgs<"tex.from_image">): LivwerkRet<"tex.from_image">;
+    load(args: LivwerkArgs<"tex.load">): LivwerkRet<"tex.load">;
+    make(args: LivwerkArgs<"tex.make">): LivwerkRet<"tex.make">;
+    save(args: LivwerkArgs<"tex.save">): LivwerkRet<"tex.save">;
+    surface(args: LivwerkArgs<"tex.surface">): LivwerkRet<"tex.surface">;
+  };
+  uv: {
+    box(args: LivwerkArgs<"uv.box">): LivwerkRet<"uv.box">;
+    drop(args: LivwerkArgs<"uv.drop">): LivwerkRet<"uv.drop">;
+    picture(args: LivwerkArgs<"uv.picture">): LivwerkRet<"uv.picture">;
+    swap(args: LivwerkArgs<"uv.swap">): LivwerkRet<"uv.swap">;
+    unwrap(args: LivwerkArgs<"uv.unwrap">): LivwerkRet<"uv.unwrap">;
+  };
+  view: {
+    pick(args: LivwerkArgs<"view.pick">): LivwerkRet<"view.pick">;
+    sheet(args: LivwerkArgs<"view.sheet">): LivwerkRet<"view.sheet">;
+  };
+  camera: {
+    follow(args?: LivwerkArgs<"camera.follow">): LivwerkRet<"camera.follow">;
+    list(args?: LivwerkArgs<"camera.list">): LivwerkRet<"camera.list">;
+    look(args?: LivwerkArgs<"camera.look">): LivwerkRet<"camera.look">;
+    remove(args: LivwerkArgs<"camera.remove">): LivwerkRet<"camera.remove">;
+    save(args: LivwerkArgs<"camera.save">): LivwerkRet<"camera.save">;
+    use(args: LivwerkArgs<"camera.use">): LivwerkRet<"camera.use">;
+  };
+  character: {
+    place(args: LivwerkArgs<"character.place">): LivwerkRet<"character.place">;
+  };
+  fog: {
+    set(args?: LivwerkArgs<"fog.set">): LivwerkRet<"fog.set">;
+  };
+  light: {
+    ambient(args?: LivwerkArgs<"light.ambient">): LivwerkRet<"light.ambient">;
+    env(args?: LivwerkArgs<"light.env">): LivwerkRet<"light.env">;
+    envmap(args?: LivwerkArgs<"light.envmap">): LivwerkRet<"light.envmap">;
+    list(args?: LivwerkArgs<"light.list">): LivwerkRet<"light.list">;
+    many(args?: LivwerkArgs<"light.many">): LivwerkRet<"light.many">;
+    rig(args: LivwerkArgs<"light.rig">): LivwerkRet<"light.rig">;
+    set(args?: LivwerkArgs<"light.set">): LivwerkRet<"light.set">;
+  };
+  look: {
+    load(args: LivwerkArgs<"look.load">): LivwerkRet<"look.load">;
+    params(args?: LivwerkArgs<"look.params">): LivwerkRet<"look.params">;
+    use(args: LivwerkArgs<"look.use">): LivwerkRet<"look.use">;
+  };
+  material: {
+    get(args: LivwerkArgs<"material.get">): LivwerkRet<"material.get">;
+    put(args: LivwerkArgs<"material.put">): LivwerkRet<"material.put">;
+    set(args: LivwerkArgs<"material.set">): LivwerkRet<"material.set">;
+  };
+  object: {
+    list(args?: LivwerkArgs<"object.list">): LivwerkRet<"object.list">;
+    load(args?: LivwerkArgs<"object.load">): LivwerkRet<"object.load">;
+    set(args: LivwerkArgs<"object.set">): LivwerkRet<"object.set">;
+    unload(args: LivwerkArgs<"object.unload">): LivwerkRet<"object.unload">;
+  };
+  render: {
+    set(args?: LivwerkArgs<"render.set">): LivwerkRet<"render.set">;
+  };
+  style: {
+    check(args?: LivwerkArgs<"style.check">): LivwerkRet<"style.check">;
+    list(args?: LivwerkArgs<"style.list">): LivwerkRet<"style.list">;
+    load(args: LivwerkArgs<"style.load">): LivwerkRet<"style.load">;
+    reload(args: LivwerkArgs<"style.reload">): LivwerkRet<"style.reload">;
+    set(args: LivwerkArgs<"style.set">): LivwerkRet<"style.set">;
+  };
+}
+var livwerk: Livwerk;
+var forge: Livwerk;
+type Forge = Livwerk;
+type ForgeCommands = LivwerkCommands;
+type ForgeName = LivwerkName;
+type ForgeVars = LivwerkVars;
+type ForgeCheckFailed = LivwerkCheckFailed;
+type ForgeArgs<K extends LivwerkName> = LivwerkArgs<K>;
+type ForgeRet<K extends LivwerkName> = LivwerkRet<K>;
+
+var fm: { [name: string]: (...a: number[]) => number; sin(x: number): number; cos(x: number): number; tan(x: number): number; asin(x: number): number; acos(x: number): number; atan(x: number): number; atan2(y: number, x: number): number; exp(x: number): number; log(x: number): number; pow(x: number, y: number): number; sqrt(x: number): number };
+function sind(deg: number): number;
+function cosd(deg: number): number;
+function tand(deg: number): number;
+function asind(x: number): number;
+function acosd(x: number): number;
+function atand(x: number): number;
+function atan2d(y: number, x: number): number;
+function rand(n: number): number;
+function mod(a: number, b: number): number;
+function round(x: number): number;
+function clamp(x: number, lo: number, hi: number): number;
+function lerp(a: number, b: number, t: number): number;
+function show(x: number): string;
+function num(x: number): number;
+function flag(x: number): boolean;
+function text(x: unknown): string;
+
+type V3 = [number, number, number];
+type Many<T> = T | T[];
+type Side = "left" | "right" | "up" | "down" | "front" | "back" | "ownLeft" | "ownRight";
+type Words = { [k in Side]?: number };
+type Offs = { [k in Side]?: number | `${number}%` };
+type Tuned = { readonly tune: unique symbol };
+type Param = number | string | boolean | ({ value: unknown } & ParamMore);
+interface ParamMore { role?: string; min?: number; max?: number; step?: number; unit?: string; of?: unknown[]; note?: string }
+interface SlotDef { type: string; note?: string; fallback?: string; match?: Record<string, number> }
+type PartOptions = Record<string, unknown> & { preset?: string; slots?: Record<string, PartFactory> };
+interface PartFactory { (o?: PartOptions): Piece; derive(defaults: PartOptions, target?: { slot: string }): PartFactory; theme(roles: Record<string, Look | Hex>, target?: { slot: string }): PartFactory }
+interface PartDef { provide?: string; slots?: Record<string, SlotDef>; name: string; tags?: string[]; note?: string; params: Record<string, Param>; presets?: Record<string, Record<string, unknown>>; error?: number }
+type Face = "top" | "bottom" | "left" | "right" | "front" | "back" | "upright";
+type Dot = [x: number, y: number] | { at: [x: number, y: number]; round?: number };
+type Rim = [radius: number, height: number] | { radius: number; height: number; round?: number };
+type Hex = `#${string}` | [r: number, g: number, b: number];
+type MM = number | [number, number];
+interface Layer { noise?: MM; grid?: MM; drip?: MM; top?: number; foot?: number; hollow?: number; edge?: number; from?: Many<string | Piece>; off?: boolean; color?: Hex | Hex[]; mix?: number; bump?: number; rough?: number; metal?: number; amount?: number; gap?: number; shift?: number; vary?: number; turn?: number; seed?: number }
+interface Skin { name?: string; color?: Hex; metal?: number; rough?: number; coat?: number; coat_rough?: number; clear?: number; ior?: number; alpha?: number; sheen?: number | Hex; soft?: number; soft_color?: Hex; glow?: Hex | { color?: Hex; temperature?: number; power?: number }; strand?: boolean; two_sided?: boolean; on?: Layer | Layer[]; tile?: number; seed?: number; size?: number; each?: { color?: number; rough?: number }; game?: Record<string, number | number[]> }
+interface Worn { readonly mat: string; with(o: Skin): Worn }
+type Look = Skin | { mat: string } | ((o?: object) => { mat: string }) | Stock<any, any> | Hewn;
+interface Hit { point: V3; normal: V3; distance: number; piece: string }
+type Where = Piece | Spot | V3 | Hit | typeof ground;
+interface Noise { amount: number; freq?: number; octaves?: number; seed?: number }
+interface Make { mat?: Look; round?: number | false; noise?: number | Noise; segs?: number; crease?: number; grain?: Flank | V3 | "along"; key?: string | number; tags?: Many<string>; float?: boolean; through?: boolean; grow?: unknown; sym?: unknown }
+interface Long extends Make { flat?: number; up?: V3; curve?: boolean; sag?: number; over?: Many<Piece>; lift?: number }
+interface Ray { origin: V3 | Where; direction: V3; far?: number }
+interface Around { height: number | `${number}%`; azimuth?: number; offset?: number; reach?: number; axis?: [x: number, z: number]; space?: "local" | "world"; hit?: "outermost" | "innermost" | "all"; miss?: "null" | "error" }
+interface Put { sink?: number | boolean | `${number}%`; gap?: number; lean?: Words; spin?: number; follow?: boolean; float?: boolean; through?: boolean; by?: Grip | Where }
+type Grip = "origin" | "center" | "bottom" | "top" | "left" | "right" | "front" | "back" | "tip" | "root" | (string & {});
+type At = Put & Offs & { u?: number | `${number}%`; v?: number | `${number}%` };
+interface SocketHow { at: Where; facing?: Side | V3; size?: number | [min: number, max: number]; depth?: number; turn?: [min: number, max: number]; gap?: number; by?: string; note?: string }
+interface Socket extends Spot { readonly name: string }
+interface Spot { slide(o: Offs & { u?: number | `${number}%`; v?: number | `${number}%` }): Spot; turn(o: Words): Spot }
+interface Line extends Spot { readonly radius: number }
+interface Hole extends Line { readonly depth: number; readonly size: [number, number]; readonly through: boolean; readonly far: Hole }
+type Flank = "top" | "bottom" | "left" | "right" | "front" | "back";
+type End = Where | Line;
+type Bond = { gap?: number; name?: string } & (
+  | { mate: [End, End] } | { align: [End, End] } | { coaxial: [End, End]; spin?: number } | { distance: [End, End]; value: number } | { angle: [End, End]; value: number }
+  | { tangent: [End, End]; inside?: boolean } | { on: [End, End] } | { pin: [End, End] } | { even: Many<Piece>[]; between: [End, End] } | { fix: Many<Piece>[] }
+  | { hinge: [End, End]; range?: [number, number]; value?: number; seat?: [End, End] } | { rail: [End, End]; range?: [number, number]; value?: number } | { gear: [string, string]; ratio: number; base?: number }
+  | { stair: [Where, Line]; width?: number; run?: number; steps?: number; side?: "left" | "right" | "front" | "back"; turn?: "none" | "L" | "U"; guard?: "left" | "right" | "both"; mat?: Look | Look[]; make?: (s: { rise: number; run: number; width: number; steps: number; riser: number; tread: number }) => Piece }
+  | { roof: Many<Piece>; pitch?: number; eave?: number; verge?: number; thick?: number; shape?: "gable" | "hip" | "flat"; along?: "left" | "front"; wall?: number; gutter?: number; gable?: Look; mat?: Look; make?: (s: { span: number; long: number; pitch: number; eave: number; verge: number; thick: number }) => Piece }
+  | { route: [End | string, End | string]; radius?: number; bend?: number; clear?: number; avoid?: Many<Piece>; loose?: boolean; mat?: Look; make?: (s: { points: V3[]; radius: number }) => Piece });
+type Snug = { fit: [Piece | ((room: { width: number; height: number; depth: number }) => Piece), Hole]; gap?: number | Partial<Record<Flank, number>>; name?: string; range?: [number, number]; value?: number };
+interface Piece {
+  readonly name: string;
+  readonly mid: V3;
+  readonly kids: Piece[];
+  readonly top: Spot; readonly bottom: Spot; readonly left: Spot; readonly right: Spot; readonly front: Spot; readonly back: Spot;
+  readonly above: Spot; readonly tip: Spot; readonly root: Spot;
+  along(t: number): Spot;
+  side(o: Words): Spot;
+  on(x: Where | ContourTarget, o?: At): this;
+  under(x: Where, o?: At): this;
+  hang(x: Where, o?: At): this;
+  against(x: Where, o?: At): this;
+  beside(x: Piece, side: "left" | "right" | "front" | "back", o?: At): this;
+  inside(x: Piece, o?: At): this;
+  pin(x: Where, o?: At): this;
+  at(p: Where, o?: At): this;
+  center(p: Where, o?: At): this;
+  anchor(name: string, at: Where): this; anchor(name: string): Spot;
+  socket(name: string, how: SocketHow): this; socket(name: string): Socket;
+  connect(to: Socket | Spot, o?: { by?: string; spin?: number; depth?: number; gap?: number; float?: boolean; through?: boolean }): this;
+  shift(o: Words): this;
+  lay(to: Exclude<Side, "ownLeft" | "ownRight"> | V3, spin?: number): Piece;
+  set(size: Record<string, unknown>): this;
+  look(m: Look): this;
+  material: Stock<any> | Hewn | Look;
+  noise(o: number | Noise): this;
+  round(r: number | false, where?: Many<Face>): this;
+  hinge(side: "left" | "right" | "top" | "bottom", degrees?: [number, number], opts?: { value: number }): this;
+  rail(to: "left" | "right" | "up" | "down" | "front" | "back", metres?: [number, number], opts?: { value: number }): this;
+  collide(how?: boolean | "box" | "sphere" | "cylinder" | "hull" | "mesh"): this;
+  spot(name: string): Spot;
+  grow(k: number | V3): this;
+  mirror(): this;
+  clone(name?: string, o?: { key?: string | number; tags?: Many<string> }): Piece;
+  instance(name?: string, o?: { key?: string | number; tags?: Many<string> }): Piece;
+  readonly width: number; readonly height: number; readonly depth: number; readonly key?: string;
+  tag(...tags: string[]): this;
+  adjust(patch: Skin): this;
+  bounds(): { min: V3; max: V3; size: V3; center: V3 };
+  raycast<T extends Many<Ray>>(ray: T): T extends Ray[] ? (Hit | null)[] : Hit | null;
+  closestPoint<T extends Where | Where[]>(p: T): T extends V3 ? Hit : any;
+  normalAt(p: Where): V3;
+  contains(p: Where): boolean;
+  surface<T extends Many<Around>>(o: T): T extends Around[] ? (Hit | null)[] : Hit | null;
+  freeSpace(o?: FreeAsk): Free[];
+  sampleSurface(o: { count?: number; spacing?: number; seed?: number }): Hit[];
+  volume(): number;
+  section(o: { axis?: "x" | "y" | "z"; at?: number | `${number}%` }): { loops: [number, number][][]; area: number; size: [number, number] };
+  distanceTo(x: Where): { distance: number; from: V3; to: V3; pieces: string[] };
+  overlaps(x: Piece): boolean;
+  union(...parts: (Many<Piece | Pair<Piece>> | (Cut & Melt))[]): this;
+  subtract(...cutters: (Many<Piece | Pair<Piece>> | Cut)[]): this;
+  intersect(...parts: (Many<Piece | Pair<Piece>> | Cut)[]): this;
+  tree(): string;
+  inner(name: string): Piece;
+  select(q: string | Choose): Selection;
+  bevel(r: number, where?: Many<Face>): this;
+  subdivide(levels?: number, o?: { smooth?: boolean }): this;
+  modifier(name: string | number): Modifier;
+  modifiers(): { name: string; value: unknown; on: boolean }[];
+  lock(...what: ("transform" | "geometry" | "material")[]): this;
+  state(name: string, how: Record<string, Pose> | Pose): this;
+  toggle(...states: string[]): this;
+  onClick(act: () => void): this;
+  wear(o?: { amount?: number; color?: Hex; width?: number }): this;
+  dust(o?: { amount?: number; color?: Hex; slope?: number }): this;
+  fade(o: { direction?: "top" | "bottom"; color: Hex; reach?: number; amount?: number }): this;
+  outline(side?: Flank): Contour3;
+  readonly axis: Line;
+  hole(name?: string): Hole;
+  holes(name?: string): Hole[];
+  edge(a: Flank, b: Flank): Line;
+  edge(at: Flank | Where): Rim3;
+  fillet(r: number | number[], at?: V3 | (V3 | Where)[], o?: { crease?: number; skin?: Look }): this;
+  readonly seams?: { join: 0 | 1 | 2 | "open"; gap: number; turn: number; bend: number }[]; readonly off?: { most: number; over: number; mean: number; at: V3 };
+  bend(to: number | { [k in "left" | "right" | "up" | "down" | "front" | "back"]?: number }, o?: { from?: Flank }): this;
+  twist(degrees: number, o?: { from?: Flank }): this;
+  taper(to: number | number[], o?: { from?: Flank }): this;
+  quads(cell: number): this;
+  wrap(on: Piece, o?: { at?: Where; gap?: number; spin?: number }): this;
+  corner(a: Flank, b: Flank, c: Flank): Spot;
+  pose(values: Record<string, number>): this;
+  drag(spot: Spot | Piece, to: Where, o?: { hold?: Many<string> }): { reached: boolean; miss: number; joints: Record<string, number> };
+  joints(): Record<string, number>;
+  free(): { count: number; loose: number; parts: { part: string; can: string }[] };
+  melt(blend: number): this;
+  guide(): this;
+  named(name: string): this;
+  build(): string | string[];
+}
+type Shape<O> = { (name: string, o: O): Piece; (o: O): Piece };
+interface Choose { name?: string; tag?: string; key?: string; material?: string | Look; kind?: string; part?: string; provide?: string; deep?: boolean }
+interface Selection extends Omit<Piece[], "shift"> { look(m: Look): this; adjust(patch: Skin): this; grow(k: number): this; shift(o: Words): this; tag(...tags: string[]): this; guide(): this; lock(...what: string[]): this; select(q: string | Choose): Selection; each(fn: (p: Piece, i: number) => void): this; readonly names: string[]; readonly bounds: { min: V3; max: V3; size: V3; center: V3 } | null }
+interface Modifier { set(...args: unknown[]): Piece; disable(): Piece; enable(): Piece; remove(): Piece; readonly on: boolean }
+interface Pose { left?: number; right?: number; up?: number; down?: number; front?: number; back?: number; spin?: number; lean?: Words; grow?: number; glow?: Hex | boolean; hide?: boolean }
+interface FreeAsk { size?: V3; gap?: number; count?: number; on?: Many<Piece | string> }
+interface Free { point: V3; normal: V3; size: V3; on: string }
+type Pair<T> = { left: T; right: T; each: true };
+function kit(version: number): void;
+function params<T extends Record<string, Param>>(defs: T): { [k in keyof T]: any };
+function tune(name: string, o: { value: number; min: number; max: number; step?: number }): number;
+function tune(now?: number): Tuned;
+var ball: Shape<{ radius: number | V3 } & Make>;
+var box: Shape<{ size: number | V3 } & Make>;
+var cyl: Shape<{ radius: number; height: number; top?: number } & Make>;
+var cone: Shape<{ radius: number; height: number; top?: number } & Make>;
+var rod: Shape<{ radius: number; height: number; top?: number } & Make>;
+var torus: Shape<{ radius: number; tube: number } & Make>;
+var lathe: Shape<{ profile: Rim[]; curve?: boolean; smooth?: boolean; wave?: Wave } & Make>;
+var sphere: typeof ball;
+var cylinder: typeof cyl;
+var revolve: typeof lathe;
+var extrude: typeof plate;
+var pipe: typeof tube;
+var mesh: typeof solid;
+var plate: Shape<{ outline: Dot[]; depth?: number; holes?: Dot[][] } & Make>;
+var slab: Shape<{ outline: Dot[]; depth?: number; holes?: Dot[][] } & Make>;
+var limb: Shape<{ path: (V3 | Where)[]; radius?: number | number[] } & Long>;
+var tube: Shape<{ path: (V3 | Where)[]; radius?: number | number[]; loop?: boolean; section?: Ring; scale?: number | (number | [number, number])[]; twist?: number; to?: Ring } & Long>;
+interface Wave { count: number; radius?: number; height?: number; phase?: number; twist?: number }
+var surface: Shape<{ fn: (u: number, v: number) => V3; u?: number; v?: number; closeU?: boolean; closeV?: boolean; cap?: boolean; thick?: number } & Make>;
+type ProfileName = "ogee" | "bead" | "cove" | "chamfer" | "bullnose" | "ovolo" | "astragal" | "step" | "fillet" | "scotia";
+function profile(name: ProfileName, size?: number | [width: number, height: number]): Dot[];
+var sweep: Shape<{ path: (V3 | Where)[] | Contour3 | Rim3 | (() => Contour3); profile?: Dot[] | ProfileName; size?: number | [number, number]; loop?: boolean; up?: V3 } & Make>;
+type Ring = Dot[] | number | [number, number];
+interface Rim3 { readonly points: V3[]; readonly mid: V3; offset(distance: number, lift?: number): Contour3 }
+interface Contour3 {
+  readonly length: number;
+  sample(o: { start?: number } & ({ count: number; spacing?: never } | { spacing: number; count?: never })): V3[];
+  round(radius: number, o?: { segs?: number }): Contour3;
+  segment(from: number, to: number): V3[];
+  readonly points: V3[]; readonly normal: V3; readonly rim: V3[]; offset(distance: number, lift?: number): Contour3 }
+type Slice = { at: V3 | Where; section?: Ring; turn?: number; scale?: number | [number, number]; facing?: V3; point?: boolean };
+var loft: Shape<{ sections: Slice[]; curve?: boolean; loop?: boolean; caps?: boolean; up?: V3 } & Make>;
+type Strand = (V3 | Where)[] | { path: (V3 | Where)[]; fit?: number; fold?: true | { from?: number; to?: number; round?: number | number[] } };
+var sheet: Shape<{ lines: Strand[]; thick?: number; weights?: number[][]; through?: boolean; loop?: boolean | [boolean, boolean]; fit?: number; guides?: Strand[]; both?: boolean; face?: Flank | V3 } & Make>;
+interface Trace { from: Flank; line: ([number, number] | { at: [number, number]; round?: number })[] | number | [number, number]; at?: [number, number]; curve?: boolean; both?: boolean; through?: boolean; gap?: number; hem?: number; round?: number; lip?: number; duct?: { to: V3 | V3[]; scale?: number } }
+var panel: Shape<{ base: Piece; inside?: Trace | Trace[]; outside?: Trace | Trace[]; gap?: number; hem?: number; round?: number; lip?: number; thick?: number; skin?: Look; rim?: true | { hem?: number; round?: number } } & Make>;
+var dent: Shape<{ base: Piece; from: Flank; edges: { line: [number, number][]; join?: 0 | 1 | 2 | "open" }[]; depth?: number | [number, number, number][]; both?: boolean } & Make>;
+var fill: Shape<{ edges: (Rim3 | Contour3 | Line | (V3 | Where)[])[]; smooth?: 0 | 1 | 2; thick?: number; face?: Flank | V3 } & Make>;
+var ribbon: Shape<{ path: (V3 | Where)[]; width?: number | number[]; thick?: number; side?: V3 } & Long>;
+interface Raw { pos: V3[]; tris: V3[] | number[]; uv?: [number, number][]; color?: (Hex | V3)[]; nrm?: V3[] }
+var solid: Shape<Raw & Make>;
+var words: Shape<{ text: string; size?: number; depth?: number; font?: string } & Make>;
+var cloth: Shape<{ size: number | [number, number]; cell?: number } & Make>;
+function group(name: string, list: Many<Piece | Pair<Piece>>[], o?: Make & { spots?: Record<string, Where>; slots?: Record<string, Piece> }): Piece;
+interface Cut { round?: number; chamfer?: number; skin?: Look; keep?: boolean; spots?: Record<string, Where> }
+interface Melt { blend?: number; cell?: number; relax?: number; crease?: number }
+type Join<O> = { (name: string, ...parts: (Many<Piece | Pair<Piece>> | (O & { mat?: Look; float?: boolean; through?: boolean }))[]): Piece; (...parts: (Many<Piece | Pair<Piece>> | (O & { mat?: Look; float?: boolean; through?: boolean }))[]): Piece };
+var union: Join<Cut & Melt>;
+var subtract: Join<Cut>;
+var intersect: Join<Cut>;
+function assemble(name: string, parts: Many<Piece | Pair<Piece>>[], rules: Many<Bond | Snug>[], o?: Make): Piece;
+function both<T>(fn: (side: "left" | "right", s: 1 | -1) => T): Pair<T>;
+function corners<T>(inset: number | string | [number | string, number | string], fn: (at: At, i: number) => T): T[];
+function around<T>(o: { count: number; radius?: number | string; from?: number; span?: number }, fn: (at: At, i: number, deg: number) => T): T[];
+interface Likes { plant?: Piece | string; width?: number; height?: number; sun?: [number, number]; wet?: [number, number]; back?: [number, number]; salt?: number; slope?: number; herd?: number; share?: number; apart?: number }
+function garden(name: string, plants: Record<string, Likes>, o: { area?: [number, number][] | [number, number][][]; on?: Many<Piece | string>; front?: [number, number][] | [number, number][][]; water?: unknown; sea?: unknown; avoid?: unknown; clear?: number; seed?: number; full?: number; north?: [number, number]; lat?: number; moist?: number; spray?: number; y?: number; cell?: number; path?: string }): { kind: string; at: V3; spin: number; scale: number }[];
+type RowPath = [Where, Where] | Piece;
+interface ContourTarget { slide(o: Offs): ContourTarget }
+function row<T>(o: { along: Contour3; face?: "tangent" | "out" | "in"; start?: number } & ({ count: number; spacing?: never } | { spacing: number; count?: never }), fn: (at: ContourTarget, i: number) => T): T[];
+function row<T>(o: { count: number; between: [Contour3, Contour3]; start?: number; ends?: false }, fn: (from: V3, i: number, to: V3) => T): T[];
+function row<T>(o: { count: number; between: [RowPath, RowPath]; ends?: boolean; start?: never }, fn: (from: Where, i: number, to: Where) => T): T[];
+function row<T>(o: { count: number; gap: number; along?: Side }, fn: (at: At, i: number) => T): T[];
+function scatter<T>(o: { count: number; seed?: number; radius?: number | string; apart?: number; square?: boolean }, fn: (at: At, i: number) => T): T[];
+interface Swept { ok: boolean; steps: number; most: number; who?: string; range?: [number, number]; stops?: number; joints?: Record<string, number>; part?: string; hits?: string; deep?: number; at?: V3; before?: [string, string, number][]; unchecked?: string[]; rough?: true; stuck?: string }
+type RoomGap = number | Partial<Record<Flank, number>>;
+interface RoomSize { width: number; height: number; depth: number }
+type RoomTrack = number | `${number}%` | `${number}fr` | "auto";
+interface Room {
+  face(side: Flank, thickness: number): Room;
+  inset(gap: RoomGap): Room;
+  avoid(o: { along: Side; obstacles: Many<Piece>; gap?: number }): Room[];
+  readonly width: number; readonly height: number; readonly depth: number;
+  readonly size: V3; readonly center: V3;
+  split(o: { along: Side } & (
+    | { count: number; gap?: number; tracks?: never; item?: never }
+    | { tracks: readonly RoomTrack[]; gap?: number; count?: never; item?: never }
+    | { item: number; count: "auto"; gap?: number; tracks?: never }
+    | { item: number; count: number; gap?: number | "auto"; tracks?: never }
+  )): Room[] & { readonly gaps: Room[] };
+  fit<P extends Piece>(target: P | ((size: RoomSize) => P), o?: { gap?: RoomGap }): P;
+}
+type DescribeScalar = string | number | boolean | null;
+type DescribeValue = DescribeScalar | DescribeScalar[];
+interface DescribeParam {
+  locked?: boolean;
+  type: "enum" | "int" | "number" | "bool" | "color" | "text" | "look" | "any";
+  value: DescribeValue; default: DescribeValue;
+  min?: number; max?: number; step?: number; unit?: string; note?: string; role?: string;
+  of?: DescribeScalar[]; ofCount?: number;
+}
+interface PieceSource { site?: string; path?: string; owner?: { part: string; path?: string; origin?: { package: string; file: string } }; slot?: { part: string; name: string; path?: string } }
+type PieceJoint = { path: string | null; range: [number, number]; space: "local" } & (
+  | { kind: "hinge"; side: "left" | "right" | "top" | "bottom"; unit: "deg"; value?: number }
+  | { kind: "rail"; side: "left" | "right" | "up" | "down" | "front" | "back"; unit: "m"; value?: number }
+);
+interface BoundSlotDescription {
+  part: string; derived: boolean; paramCount: number;
+  params: Record<string, DescribeParam & { locked?: true }>;
+}
+interface PieceDescription {
+  joints?: PieceJoint[]; jointCount?: number; jointsDeferred?: boolean;
+  slotCount?: number; provide?: string; slots?: Record<string, SlotDef & { inheritedFrom?: string; replacement?: string; derived?: boolean; bound?: BoundSlotDescription }>;
+  name: string; kind: string; part?: string; title?: string; note?: string;
+  preset?: string; presets?: string[]; presetCount?: number;
+  paramCount?: number; params?: Record<string, DescribeParam>;
+  spots?: string[]; spotCount?: number; childCount?: number;
+  children?: { name: string; kind: string; part?: string; provide?: string }[]; deferred?: true;
+  source?: PieceSource;
+}
+type Who = Many<Piece | string>;
+interface Near { who: string; gap: number; side: Side }
+interface SurfacePath { path?: "spiral" | "ring" | "edge" | V3[]; turns?: number; from?: number; to?: number; start?: number; wave?: number; waves?: number; count?: number; spacing?: number; offset?: number; avoid?: Who; clear?: number; dense?: number; edge?: Flank }
+interface OnSurface { point: V3; normal: V3; tangent: V3; azimuth: number; t: number; index: number; piece: string }
+function along<T>(target: Piece, o: SurfacePath, fn: (at: OnSurface, i: number) => T): T[];
+type Motif = Dot[] | "star" | "dot" | "diamond" | "heart" | "leaf" | "cross" | "snow" | Piece | ((i: number) => Piece);
+function pattern(target: Spot | Piece, o: { motif?: Motif; size?: number; mode?: "print" | "emboss" | "engrave" | "inlay" | "cutout" | "decal" | "stitch"; layout?: "grid" | "diamond" | "brick" | "row" | "ring" | "scatter"; spacing?: number | [number, number]; margin?: number; depth?: number; avoid?: Many<Piece>; area?: [width: number, height: number]; turn?: number; seed?: number; mat?: Look; name?: string }): Piece;
+function variation(o: { seed?: number; scale?: number; rotation?: number; position?: number; color?: number; roughness?: number }): <T extends Many<Piece>>(list: T) => T;
+function wear<T extends Many<Piece>>(on: T, o?: { amount?: number; color?: Hex; width?: number }): T;
+function dust<T extends Many<Piece>>(on: T, o?: { amount?: number; color?: Hex; slope?: number }): T;
+function fade<T extends Many<Piece>>(on: T, o?: { direction?: "top" | "bottom"; color?: Hex; reach?: number; amount?: number }): T;
+function theme<T extends Record<string, unknown>>(themes: Record<string, T>, pick?: string): T & { name: string };
+function proportional(base: number, ratio: number, o?: { min?: number; max?: number; step?: number }): number;
+function fitInside<P extends Piece>(object: P, container: Piece | Room, o?: { padding?: number; preserveRatio?: boolean; align?: Offs }): P;
+function distribute<T extends Piece>(objects: T[], o: { between: [Spot | V3, Spot | V3]; mode?: "equalGap" | "equalCenter" | "ends"; margin?: number }): T[];
+var gem: Shape<{ radius: number; cut?: "brilliant" | "emerald" | "princess" | "rose"; color?: Hex } & Make>;
+var mat: { [k in "gold" | "silver" | "brass" | "copper" | "steel" | "chrome" | "satin" | "silk" | "velvet" | "glass" | "frostedGlass" | "ceramic" | "pearl" | "gem" | "emissive" | "plastic" | "rubber"]: (o?: MatHow) => Look };
+interface MatHow { color?: Hex; finish?: "polished" | "satin" | "brushed" | "aged"; glaze?: number; rough?: number; temperature?: number; power?: number; alpha?: number; weave?: number }
+var scene: {
+  select(q: string | Choose): Selection;
+  nearest(who: Who | V3, o?: { n?: number; within?: number }): Near[];
+  above(who: Who, o?: { within?: number }): Near[]; below(who: Who, o?: { within?: number }): Near[];
+  inside(who: Who): string[]; touching(who: Who, o?: { gap?: number }): Near[];
+  facing(to: View | Who | V3, o?: { of?: Who; within?: number }): { who: string; off: number }[];
+  freeSpace(on: Who, o?: FreeAsk): Free[]; emptySpace(on: Who, o?: FreeAsk): Free[];
+  report(): any;
+  describe(factory: PartFactory, filter?: { param?: string; slot?: string }): PieceDescription & { kind: "factory"; derived: boolean };
+  describe(piece: Piece, filter?: { param?: string; slot?: string; source?: boolean; joints?: boolean }): PieceDescription;
+  contour(points: V3[]): Contour3;
+  between(a: Spot, b: Spot, o?: { gap?: RoomGap }): Room; between(a: Piece | string, b: Piece | string): string[];
+  manual(): void;
+  add<T extends Many<Piece | Pair<Piece> | Crowd | string>>(x: T, ...more: Many<Piece | Pair<Piece> | Crowd | string>[]): T;
+  get(name: string): Piece;
+  bounds: Piece["bounds"]; raycast: Piece["raycast"]; closestPoint: Piece["closestPoint"]; normalAt: Piece["normalAt"]; contains: Piece["contains"]; sampleSurface: Piece["sampleSurface"];
+  list(who?: Piece | string): { parts: string[]; size: V3 };
+  inspect(who: Many<Piece | string>): any;
+  neighbors(who: Many<Piece | string>, o?: { within?: number; n?: number }): { who: string; gap: number; side: Side }[];
+  seam(a: Rim3, b: Rim3): Record<"gap" | "turn" | "bend", { most: number; mean: number; at: V3 }>;
+  issues(who?: Many<Piece | string>, o?: { n?: number }): any[];
+  intersections(who?: Many<Piece | string>, o?: { n?: number; all?: boolean }): { bad: any[]; seated: any };
+  floating(who?: Many<Piece | string>, o?: { n?: number }): any[];
+  section(o?: { of?: Many<Piece | string>; axis?: "x" | "y" | "z"; at?: number | `${number}%`; full?: boolean }): any;
+  visible(cam: View | string, who?: Many<Piece | string>, o?: { aspect?: number; n?: number; deep?: number }): any;
+  sweep(who?: Many<Piece | string>): Swept[];
+  sweep(who: Many<Piece | string> | undefined, plan: Record<string, [from: number, to: number] | [from: number, to: number, start: number, end: number]>): Swept;
+  picture(path: string, o?: { of?: Many<Piece | string>; show?: string[]; from?: View["from"] | [number, number]; axis?: "x" | "y" | "z"; at?: number | string; n?: number }): any;
+};
+type Span = number | [number, number];
+interface Crowd { readonly name: string; readonly count: number; toString(): string }
+type Placed = V3 | { at: V3; spin?: number; scale?: number | V3; lean?: Words; kind?: number } | { point: V3; normal?: V3; spin?: number; scale?: number | V3 };
+interface CrowdRule { count?: number; on?: Many<Where | string>; area?: [number, number] | [number, number][]; at?: V3; along?: Piece | (Where | [number, number])[] | [number, number][][]; side?: Span; grid?: { on?: Many<Where>; cols?: number; rows?: number; stagger?: number; margin?: Span; size?: [number, number] }; gap?: Span; scale?: Span; turn?: "any" | number | [number, number] | false; lean?: number; sink?: number; follow?: number; slope?: [number, number]; height?: [number, number]; avoid?: Many<Piece | Crowd | string | V3 | { path: Piece | [number, number][]; width?: number }>; clear?: number; map?: string | ((x: number, z: number) => number); clump?: number; loose?: number; skip?: number; eye?: Where; vary?: number; seed?: number }
+function crowd(name: string, kinds: Piece | string | (Piece | string | [Piece | string, number])[] | ((k: number) => Piece), rule: CrowdRule | Placed[]): Crowd;
+type Size = number | `${number}${"KB" | "MB" | "GB"}`;
+function budget(want: "mobile-web" | "web" | "pc" | { target?: "mobile-web" | "web" | "pc"; tris?: number; draws?: number; tex?: Size; file?: Size; side?: number; near?: number }): void;
+function detail(how: "fine" | "normal" | "low" | "poly" | number): void;
+function look(skin: Skin): Worn;
+interface WoodSpec { ring?: number; contrast?: number; color?: Hex; wave?: number; pore?: number; seed?: number; log?: number; vary?: number; streak?: number; red?: number }
+interface VeinSpec { vein?: number; gap?: number; color?: Hex; dye?: Hex; contrast?: number; flow?: number; seed?: number; thread?: number; strands?: number; twigs?: number; hairs?: number; fan?: number; rust?: Hex; dark?: Hex; pale?: Hex; grit?: number; block?: V3; net?: number; shard?: number; fill?: number }
+interface PoreSpec { band?: number; contrast?: number; color?: Hex; pore?: number; holes?: number; flow?: number; seed?: number; wave?: number; dark?: Hex; pale?: Hex; grit?: number; block?: V3 }
+interface CutSpec { w?: number; h?: number; d?: number; grain?: "w" | "h" | "d" | "around"; turn?: number; depth?: number; leaf?: number; match?: "mix" | "slip" | "book"; off?: [number, number]; log?: number; fold?: boolean; tile?: [number, number]; mm?: number; tie?: [number, number]; many?: [number, number]; from?: number; wrap?: boolean }
+interface SlabCutSpec extends CutSpec { fullBack?: boolean }
+interface LaySpec { to?: Flank | V3; turn?: number; flip?: boolean; vee?: boolean }
+interface Stock<S, C = CutSpec> { with(o: S): Stock<S, C>; cut(o?: C): Hewn }
+interface Hewn { readonly mat: string; polish(k?: number): Hewn; coat(k?: number): Hewn; fill(k?: number): Hewn; rain(k?: number): Hewn; sheen(k?: number): Hewn; split(mm?: number): Hewn; wear(k?: number): Hewn; turned(k?: number): Hewn; brush(k?: number): Hewn; tarnish(k?: number): Hewn; ripe(k?: number): Hewn; bloom(k?: number): Hewn; bake(k?: number): Hewn }
+function wood(o?: WoodSpec): Stock<WoodSpec>;
+function stone(o?: VeinSpec): Stock<VeinSpec, SlabCutSpec>;
+interface RockSpec { grain?: number; color?: Hex; dark?: Hex; pale?: Hex; black?: number; white?: number; spot?: number; spots?: number; flow?: number; band?: number; layer?: number; cloud?: number; rust?: Hex; stain?: number; seed?: number; block?: V3 }
+function rock(o?: RockSpec): Stock<RockSpec, SlabCutSpec>;
+function faces(list: Hewn[], o?: { width?: number; mm?: number; tiled?: boolean }): { mat: string; size: [number, number]; at: [number, number, number, number][] };
+interface BarkSpec { color?: Hex; dark?: Hex; ridge?: number; length?: number; depth?: number; gap?: number; flake?: number; grey?: number; green?: number; moss?: Hex; seed?: number }
+function bark(o?: BarkSpec): Stock<BarkSpec>;
+interface PlasterSpec { color?: Hex; blade?: number; arc?: number; depth?: number; wave?: number; drag?: number; cloud?: number; seed?: number }
+function plaster(o?: PlasterSpec): Stock<PlasterSpec>;
+interface CastSpec { color?: Hex; cloud?: number; pock?: number; pit?: number; pits?: number; leak?: number; grit?: number; cone?: number; seed?: number }
+function cast(o?: CastSpec): Stock<CastSpec>;
+function porous(o?: PoreSpec): Stock<PoreSpec, SlabCutSpec>;
+interface MetalSpec { color?: Hex; patina?: Hex; feed?: number; line?: number; seed?: number }
+function metal(o?: MetalSpec): Stock<MetalSpec>;
+interface FabricSpec { name?: string; color?: Hex; thread?: number; weft?: Hex; twill?: number; gap?: number; slub?: number; bump?: number; metal?: number; game?: Record<string, number | number[]> }
+function fabric(o?: FabricSpec): Stock<FabricSpec, LaySpec>;
+interface HideSpec { name?: string; color?: Hex; grain?: number; bump?: number; vary?: number; game?: Record<string, number | number[]> }
+function hide(o?: HideSpec): Stock<HideSpec, {}>;
+interface RindSpec { color?: Hex; green?: Hex; flesh?: Hex; depth?: number; pore?: number; pores?: number; pit?: number; tone?: number; streak?: number; scar?: number }
+function rind(o?: RindSpec): Stock<RindSpec>;
+type Rise = number | ((x: number, z: number, rim: number) => number);
+var press: Shape<{ outline: [number, number][]; thick?: Rise; lift?: Rise; rim?: number; cell?: number; step?: number; curve?: boolean } & Make>;
+var fruit: Shape<{ outline: [number, number][]; lobes?: number; uneven?: number; segs?: number; seed?: number; sun?: number; crease?: number; many?: { at?: V3; up?: V3; size?: number; sun?: number }[] } & Make>;
+interface CrumbSpec { color?: Hex; crust?: Hex; hole?: number; holes?: number; fine?: number; flour?: number; vein?: Hex; veins?: number; depth?: number; seed?: number }
+function crumb(o?: CrumbSpec): Stock<CrumbSpec>;
+var loaf: Shape<{ width?: number; height?: number; length?: number; from?: number; to?: number; slashes?: { path: [number, number][]; depth?: number; width?: number }[]; uneven?: number; seed?: number; full?: number; segs?: number; foot?: number } & Make>;
+var book: Shape<{ width?: number; height?: number; sheets?: number; paper?: number; board?: number; round?: number; square?: number; bands?: number; lift?: number; ribbon?: Look; seed?: number; print?: (u: number, v: number, spine: [number, number]) => [number, number]; cover?: Look; pages?: Look; band?: Look } & Make>;
+var ground: { toString(): string };
+var f: Omit<typeof import("livwerk"), "f">;
+interface View { look?: Many<Piece | string> | Spot | V3; from?: "front" | "left" | "right" | "back" | "top" | Words; eye?: V3; frame?: "wide" | "full" | "medium" | "close" | "detail" | number; lens?: number; side?: "left" | "right" | "up" | "down" | Words; roll?: number; focus?: Piece | Spot | V3; f?: number }
+type Ease = "linear" | "in" | "out" | "inout" | "back" | "step";
+function render(look: "studio" | "snownight" | "miniature" | "clay" | "isometric" | "cinematic" | "architecture" | "toon" | "blueprint", o?: View & { name?: string; size?: [number, number]; spp?: number; key?: Words; light?: number; glow?: number; fog?: number; snow?: number; back?: Hex; exposure?: number; sky?: () => void }): void;
+function moss(on: Many<Piece | Crowd>, o?: { depth?: number; cover?: number; patch?: number; steep?: number; seed?: number; mat?: Look; name?: string }): Piece;
+function snow(on: Many<Piece | Crowd>, o?: Snow): Piece;
+type Snow = { depth?: number; cover?: number; patch?: number; melt?: number; press?: Many<Piece>; against?: Many<Piece>; bank?: number; lip?: number; lumps?: number; steep?: number; least?: number; cell?: number; seed?: number; mat?: Look; name?: string };
+function film(o: { size?: [number, number]; fps?: number; spp?: number; shutter?: number; sound?: string | { path: string; from?: number; gain?: number }; hdr?: boolean }): void;
+function shot(secs: number, o?: View & { to?: Many<View>; follow?: boolean; ease?: Ease; shake?: boolean | number; fade?: number; sky?: object | (() => void) }): { secs: number; start: number; end: number; at(k: number): number };
+function go<T extends Many<Piece> | string>(who: T, o: { at?: number; for?: number; ease?: Ease; [what: string]: unknown }): T;
+function settle(secs?: number): { calm: boolean };
+function wind(o: Words, gust?: number): void;
+function fire(where: Where, o?: { size?: number; at?: number; for?: number; smoke?: number; heat?: number; glow?: number; color?: string; seed?: number }): void;
+function smoke(where: Where, o?: { size?: number; at?: number; for?: number; thick?: number; color?: string; seed?: number }): void;
+type Loose = Many<Piece | string> | { of: Many<Piece | string>; at?: Where; name?: string };
+function lowpoly(what: Many<Piece> | string, o?: { name?: string; tris?: number; size?: number; bake?: boolean; tol?: number; fill?: number; parts?: Record<string, number | { tris?: number; gain?: number; keep?: boolean }>; apart?: Loose | Loose[]; eye?: V3 | Where[]; mid?: number; far?: number; textures?: "bc7" | "ktx2" | "png"; format?: "fmesh" | "glb" }): void;
+}
+declare module "forge" { export * from "livwerk"; }
+declare module "part:*" {
+  import type { PartDef, PartFactory } from "livwerk";
+  export const part: PartDef;
+  const make: PartFactory;
+  export default make;
+}
+declare module "asset:*" {
+  import type { Hex, Layer } from "livwerk";
+  const use: ((o?: { tile?: number; color?: Hex; bump?: number; rough?: number; on?: Layer | Layer[]; name?: string; [more: string]: unknown }) => any) & { readonly mat?: never };
+  export default use;
+}

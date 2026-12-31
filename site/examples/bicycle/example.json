@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 3,
+  "tags": [
+    "objects",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "City bicycle",
+      "blurb": "Change the spoke count or the chainring teeth. The chain wraps around both gears."
+    }
+  }
+}

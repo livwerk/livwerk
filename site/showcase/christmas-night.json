@@ -1,0 +1,52 @@
+{
+  "id": "christmas-night",
+  "order": 2,
+  "source": {
+    "example": "christmas-night"
+  },
+  "text": {
+    "en": {
+      "title": "Christmas night",
+      "blurb": "Four scalloped tiers carry a gold garland, 87 lights and 29 baubles. A star pattern wraps the parcel beneath them.",
+      "note": "The Playground builds the geometry from three JavaScript files. Run the project with the Livwerk CLI to render the falling snow, mist and glow."
+    }
+  },
+  "shots": [
+    {
+      "src": "/showcase/christmas-night/night.webp",
+      "w": 1200,
+      "h": 900,
+      "text": {
+        "en": {
+          "title": "The tree and the ribbon-wrapped parcel"
+        }
+      }
+    }
+  ],
+  "facts": [
+    {
+      "value": "3",
+      "text": {
+        "en": {
+          "label": "source modules"
+        }
+      }
+    },
+    {
+      "value": "216,518",
+      "text": {
+        "en": {
+          "label": "triangles"
+        }
+      }
+    },
+    {
+      "value": "34",
+      "text": {
+        "en": {
+          "label": "pieces"
+        }
+      }
+    }
+  ]
+}

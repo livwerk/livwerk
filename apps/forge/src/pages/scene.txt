@@ -1,0 +1,10 @@
+问位置(世界坐标,给一串回一串)
+  t.surface({ height, azimuth }) 从外面看到的点;height 从它最低处量,也写 "50%" 或 space: "world";azimuth 0 正面,正数往画面左;hit: "all";枝叶有缝加 reach
+  t.bounds() .raycast({ origin, direction }) .closestPoint(点) .contains(点) .distanceTo(谁) .overlaps(谁) .section({ axis, at }) .volume() .sampleSurface({ count })
+  查到的直接当位置:ball({ radius: 0.02 }).on(t.surface({ height: 0.5 }))
+问关系
+  scene.nearest(谁 | 点) above(谁) below(谁) between(甲, 乙) inside(谁) touching(谁) facing([x, y, z])
+  架子.freeSpace({ size: [0.2, 0.35, 0.2], gap }) 哪里放得下,大的在前:瓶.at(架子.freeSpace({ size })[0])
+  scene.select("Tree.Bauble") 选一批;scene.get("椅#2") 取一个
+查毛病:ask <脚本> 全部;ask <脚本> nearest 椅#2 单问;scene.issues neighbors sweep visible
+看图:help inspect。每跑一次存一步:steps <脚本>,back <脚本> 3 | good,diff <脚本>

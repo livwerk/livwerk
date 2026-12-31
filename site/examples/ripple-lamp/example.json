@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 7,
+  "tags": [
+    "basics",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Ripple lamp",
+      "blurb": "Forty-four fins around a light. Drag the wave slider first."
+    }
+  }
+}

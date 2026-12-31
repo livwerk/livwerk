@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 9,
+  "tags": [
+    "basics",
+    "objects"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Teapot",
+      "blurb": "One turned profile, a tapered spout and a bent handle."
+    }
+  }
+}

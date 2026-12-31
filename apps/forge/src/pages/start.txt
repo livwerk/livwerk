@@ -1,0 +1,11 @@
+help kit 先看:规则。查写法 help lathe .on scene.nearest(一次可多个),例子 help lathe example
+形状 ball box cyl cone rod torus lathe plate slab limb tube ribbon words gem solid
+曲面 loft sheet surface sweep profile panel dent fill press
+摆放 .on .under .hang .against .beside .inside .pin .at .center .connect distribute fitInside
+改形 .bevel .fillet .bend .twist .taper .noise .subdivide .wrap .grow .modifier .clone .instance
+组合 group union subtract intersect assemble
+排布 both corners around row scatter along pattern crowd
+材质 look mat wood stone metal fabric theme variation wear dust
+查询 scene .select .surface .bounds .freeSpace
+成片 render shot go settle snow;互动 .state .onClick;参数 params tune
+分页 place repeat look stock curvy assemble scene inspect part project export film physics asset organic building tree crowd budget print photo fit game script finish

@@ -1,0 +1,6 @@
+给游戏用的零件(写在零件文件或主脚本里):
+  leaf.against(body.front).hinge("left", [0, 100])  轴在左边,往前开 0 到 100 度;左右上下四边都行
+  drawer.against(body.front).rail("front", [0, 0.35])  往前拉 0 到 0.35 米
+  knob.pin(leaf.front).collide(false)  不参与碰撞;缺省按它本来的形状,可换 "box" "sphere" "cylinder" "hull" "mesh"
+挨着门的把手跟着走;一起转的几件先 group。
+写了任何一个,model.glb 就带刚体、关节、碰撞。

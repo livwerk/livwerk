@@ -1,0 +1,11 @@
+revolve(名, { profile, curve: true, wave: { count: 12, radius: 0.04, height: 0.05 } }) 旋转面,边上起波
+surface(名, { fn: (u, v) => [x, y, z], u: 128, v: 24, closeU, cap, thick }) 自己写函数
+loft(名, { sections: [{ at, section: 一圈 [x, y] | 半径, turn }, …], curve }) 几个截面连起来
+sweep(名, { path: 门.outline("front"), profile: "ogee", size: 0.025 }) 线脚沿边走;profile:bead cove ogee ovolo bullnose astragal chamfer step fillet scotia
+tube(名, { path, section, scale: [0.2, 1], twist: 180, to: 末端截面, loop }) 截面沿路变
+sheet(名, { lines: [[点…]…], through, thick }) 控制点拉的片;{ lines: 量来的线, fit: 0.004, guides } 照线找最顺的面,线写 { path, fold } 有折棱
+panel(名, { base, inside: 线, outside: [线…], gap, hem, round, thick }) 从底面切一块、边翻进去;线 { from: "top", line: [[x, z]…], curve, both }
+dent(名, { base, from: "left", edges: [{ line, join: 2 }, …], depth }) 压凹
+fill(名, { edges: [盖.edge("front"), 翼.edge([x, y, z])], smooth: 2 }) 2 到 4 条边补面:0 接上 1 不折 2 反光也顺
+标签.wrap(瓶, { at: 瓶.front }) 贴到弯面上;.bend({ front: 35 }) .twist(90) .taper(0.4) 全长一共多少,{ from: "left" } 那头不动
+顺不顺:inspect --show zebra;scene.seam(a.edge(…), b.edge(…)) 差几毫米、几度

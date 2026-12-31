@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 5,
+  "tags": [
+    "building",
+    "modules",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Platform shelter",
+      "blurb": "Resize the roof and watch two benches fit their bays."
+    }
+  }
+}

@@ -1,0 +1,12 @@
+mat 收数值、mat.*、料(help stock)、素材(help asset)。group、union 的 mat 给里面没写的。
+mat.gold({ finish: "polished | satin | brushed | aged" }) silver brass copper steel chrome
+mat.satin silk velvet({ color }) glass frostedGlass ceramic({ glaze: 0.8 }) pearl gem plastic rubber emissive({ temperature: 2700, power: 4 })
+数值:{ color, metal 0|1, rough 0 镜面…1 粉, coat 清漆, clear 实心透光, ior, alpha 窗玻璃 0.25, sheen 绒边, glow: { temperature, power }, image: "画.png", strand 发丝 }
+纹理 on 从下往上叠,数字是毫米:
+  { color: "#b4693c", rough: 0.28, on: [{ noise: 40, color: "#6b3a22", mix: 0.6 }, { drip: [6, 120], color: "#7fae9b" }, { edge: 3, rough: 0.15 }] }
+  形状:noise 云斑([宽, 长] 拉长)grid [宽, 高] 格子(shift 错缝 gap 缝宽)drip [宽, 长] 往下淌(from 哪件)
+  只盖一处:top 朝上几度以内 foot 从脚往上 hollow 凹处 edge 棱上
+  每层:color(几种随机)mix 盖几成 bump 鼓多少 rough metal amount 占几成 turn 度 vary off
+each: { color: 0.1 } 一件件深浅不同;.adjust({ rough: 0.6 }) 只改几项
+.wear({ amount }) 磨边 .dust 落灰 .fade({ direction: "bottom", color, reach }) 褪色
+theme({ classic: { primary, accent }, nordic: { … } }) 回选中的一套;一次出几套:vary <脚本> theme=classic,nordic

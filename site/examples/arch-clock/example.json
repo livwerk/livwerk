@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 14,
+  "tags": [
+    "objects",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Arch clock",
+      "blurb": "Set the time. The inlay follows the outline of the case."
+    }
+  }
+}

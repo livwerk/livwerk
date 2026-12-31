@@ -1,0 +1,10 @@
+先有料,再切,最后做工。料用毫米,cut 用米;.with({ … }) 换几项。
+  门.material = wood({ ring: 2.8, contrast: 0.4, color: "#543e2c" }).cut({ w: 1.74, h: 2.85 }).polish(0.3)
+wood ring 年轮宽 contrast 深浅 pore 导管;stone vein 脉宽 gap 隔多远 dye 脉色 flow 走向;porous band 层厚 pore 孔长 holes 多少
+rock grain 粒径 black white 几成 layer;cast 混凝土 cloud pock leak;plaster blade 刀宽 arc;bark ridge depth;metal patina
+fabric thread 线宽 weft 纬色 twill 2 斜纹 gap slub;hide grain。都有 color
+cut:w、h 立板,w、d 平放,三个都给是实料,不给各切各的;一组切一刀,缝两边接着
+  木 turn 0 直纹 90 山形,leaf 皮宽,match "slip" / "book" 对纹,wrap 贴弯板;石 fold 折边;cast tile tie;布 to: "front" turn vee
+做工 0…1:polish coat fill 填孔 sheen 绒光 wear(rock);metal 的 turned 车纹 brush 拉丝 tarnish 氧化;split 劈几毫米(rock)rain 淋几年(cast)
+faces([料.cut({ w, h }), …], { width: 2 }) 拼一张图,回 { mat, at }
+果皮 rind、面包 crumb;成件 fruit loaf book press:help 名字

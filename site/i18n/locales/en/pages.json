@@ -1,0 +1,45 @@
+{
+  "docs": {
+    "title": "Documentation",
+    "description": "How to write @:{'brand.ext'} files: shapes, placement, parameters, parts, packages and checks.",
+    "lead": "Build a lantern step by step, then explore how to shape parts, apply materials and assemble a scene.",
+    "section": {
+      "start": "Getting started",
+      "core": "Core concepts",
+      "advanced": "Going further",
+      "packages": "Model packages",
+      "reference": "Reference"
+    },
+    "menu": "All pages",
+    "onPage": "On this page",
+    "prev": "Previous",
+    "next": "Next",
+    "run": "Open in Playground",
+    "copy": "Copy",
+    "copied": "Copied",
+    "untranslated": "This page has not been translated yet. You are reading the English version.",
+    "empty": "The docs are being written.",
+    "start": "Build your first model",
+    "case": "Explore the source"
+  },
+  "showcase": {
+    "title": "Showcase",
+    "description": "Models built entirely from @:{'brand.ext'} source.",
+    "lead": "Every model starts as JavaScript. Select a render for a closer look, or edit the source in the Playground.",
+    "selected": "Selected work",
+    "field": {
+      "villa": "Architecture",
+      "vine-clasp": "Jewelry",
+      "tide-lamp": "Lighting"
+    },
+    "studies": "More studies",
+    "notes": "Model notes",
+    "open": "Open in Playground",
+    "zoom": "Enlarge {name}",
+    "close": "Close",
+    "prev": "Previous image",
+    "next": "Next image",
+    "empty": "No projects have been published here yet.",
+    "count": "{n} of {total}"
+  }
+}

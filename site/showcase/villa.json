@@ -1,0 +1,92 @@
+{
+  "id": "villa",
+  "order": 1,
+  "text": {
+    "en": {
+      "title": "Xianchi Villa",
+      "blurb": "A double-height living room overlooking the pool, with a suspended fireplace and a trio of glowing rings.",
+      "note": "Open the original scene in WebGPU, including the pool and grounds. A high-performance GPU is required."
+    }
+  },
+  "shots": [
+    {
+      "src": "/showcase/villa/villa-living.webp",
+      "w": 1920,
+      "h": 1200,
+      "text": {
+        "en": {
+          "title": "Looking out to the pool"
+        }
+      }
+    },
+    {
+      "src": "/showcase/villa/terrace.webp",
+      "w": 1200,
+      "h": 750,
+      "text": {
+        "en": {
+          "title": "Pool terrace at dusk"
+        }
+      }
+    },
+    {
+      "src": "/showcase/villa/hearth.webp",
+      "w": 1200,
+      "h": 750,
+      "text": {
+        "en": {
+          "title": "Suspended fireplace"
+        }
+      }
+    },
+    {
+      "src": "/showcase/villa/parlour.webp",
+      "w": 1200,
+      "h": 750,
+      "text": {
+        "en": {
+          "title": "Seating and staircase"
+        }
+      }
+    },
+    {
+      "src": "/showcase/villa/table.webp",
+      "w": 1200,
+      "h": 750,
+      "text": {
+        "en": {
+          "title": "Coffee table detail"
+        }
+      }
+    }
+  ],
+  "facts": [
+    {
+      "value": "30",
+      "text": {
+        "en": {
+          "label": "source modules (living room)"
+        }
+      }
+    },
+    {
+      "value": "12,848,129",
+      "text": {
+        "en": {
+          "label": "scene triangles"
+        }
+      }
+    },
+    {
+      "value": "256",
+      "text": {
+        "en": {
+          "label": "samples per pixel (living room)"
+        }
+      }
+    }
+  ],
+  "source": {
+    "example": "villa"
+  }
+}

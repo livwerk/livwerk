@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 0,
+  "tags": [
+    "objects",
+    "modules"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Espresso machine",
+      "blurb": "A detailed object in about seventy lines, down to the warm cups."
+    }
+  }
+}

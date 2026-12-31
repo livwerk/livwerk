@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 6,
+  "tags": [
+    "parts",
+    "modules"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Tide lamp",
+      "blurb": "One lamp, three editions. Two of them are derived, not copied."
+    }
+  }
+}

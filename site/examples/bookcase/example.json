@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 11,
+  "tags": [
+    "furniture",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Bookcase",
+      "blurb": "The shelves divide the space between two sides, so any width still fits."
+    }
+  }
+}

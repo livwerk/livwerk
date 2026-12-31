@@ -1,0 +1,103 @@
+use super::fail;
+use crate::env::env;
+use crate::script::{Core, run_src};
+use crate::talk::{Sight, differ, noted, picture, placed, question};
+use crate::voice::tell;
+use engine_api::ApiError;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+pub(super) fn single(args: &[String]) -> Result<bool, ApiError> {
+    let flag = |a: &String| matches!(a.split('=').next(), Some("--preview" | "--pick"));
+    if !args.iter().any(flag) { return Ok(false); }
+    let mut it = args.iter().map(String::as_str);
+    let bad = || ApiError::bad_args("用法:livwerk inspect 作品.livwerk.js [--preview 图.png] [--pick X,Y]… [--views iso] [--cell 1024]");
+    let mut seen = std::collections::BTreeSet::new();
+    while let Some(a) = it.next() {
+        if !a.starts_with("--") { continue; }
+        match a {
+            "--json" | "--quiet" | "--studio" | "--no-cache" | "--draft" | "--trust" => continue,
+            "--var" | "--parts" | "--assets" | "--detail" | "--budget" => {}
+            "--pick" => {}
+            "--preview" | "--views" | "--cell" if seen.insert(a) => {}
+            _ => return Err(bad()),
+        }
+        let v = it.next().filter(|v| !v.trim().is_empty() && !v.starts_with("--")).ok_or_else(bad)?;
+        if a == "--views" && v.contains(',') { return Err(bad()); }
+    }
+    Ok(true)
+}
+
+pub(super) fn query(rest: &mut Vec<String>, opts: &crate::runout::Opts) -> Result<(String, Option<String>), ApiError> {
+    let bad = || ApiError::bad_args("--preview 和 --pick 仅用于 inspect 单个可信 JS/TS 脚本");
+    let [op, src, flags @ ..] = rest.as_slice() else { return Err(bad()) };
+    if op != "inspect" || !(src.ends_with(".js") || src.ends_with(".ts")) { return Err(bad()); }
+    let cell = opts.cell;
+    if !(32..=2048).contains(&cell) { return Err(ApiError::bad_args("--cell 要 32…2048")); }
+    let view = opts.views.first().map_or("iso", String::as_str);
+    crate::cam::named(view, [0.0; 3], [1.0; 3], 1.0)?;
+    let mut path = None;
+    let mut pixels = Vec::new();
+    for pair in flags.chunks(2) {
+        let [key, v] = pair else { return Err(bad()) };
+        match key.as_str() {
+            "--preview" if v.to_ascii_lowercase().ends_with(".png") => path = Some(v.as_str()),
+            "--pick" => {
+                let err = || ApiError::bad_args(format!("--pick X,Y 要左上角起算的整数,范围 0…{}", cell - 1));
+                let (x, y) = v.split_once(',').ok_or_else(err)?;
+                let coord = |s: &str| s.trim().parse::<u32>().ok().filter(|n| *n < cell).ok_or_else(err);
+                if pixels.len() >= 32 { return Err(ApiError::bad_args("--pick 最多指定 32 次")); }
+                pixels.push([coord(x)?, coord(y)?]);
+            }
+            _ => return Err(bad()),
+        }
+    }
+    if path.is_none() && pixels.is_empty() { return Err(bad()); }
+    let made = (crate::talk::preview(view, cell, path, &pixels), path.map(String::from));
+    rest.truncate(2);
+    Ok(made)
+}
+
+pub(super) fn dispatch(core: Rc<RefCell<Core>>, src: &str, rest: &[String], out_path: Option<String>, sight: &Sight,
+    preview: Option<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
+    let what = rest[0].as_str();
+    let as_json = core.borrow().json;
+    core.borrow_mut().quiet = true;
+    if what == "warm" {
+        return env(core.clone()).and_then(|mut js| run_src(&mut js, &core, src)).map_or(1, |_| 0);
+    }
+    let single = preview.is_some();
+    let words = match preview {
+        Some(words) => words,
+        None if what == "ask" => question(&rest[2..]),
+        None => picture(rest.get(2), out_path.as_deref().unwrap_or("inspect.png"), sight),
+    };
+    let mut built = false;
+    let got = env(core.clone()).and_then(|mut js| {
+        run_src(&mut js, &core, src)?;
+        built = true;
+        js.eval(&words)
+    });
+    let step = noted(&core.borrow(), src, got.is_ok());
+    let got = match (&sight.diff, got) {
+        (Some(n), Ok(_)) => differ(&core.borrow(), src, n, out_path.as_deref().unwrap_or("inspect.png"), extra).map_err(|e| e.msg),
+        (_, g) => g,
+    };
+    match got {
+        Ok(v) => {
+            tell!("{}", v.replacen('{', &format!("{{\"step\":{step},"), if what == "ask" || single { 0 } else { 1 }));
+            placed(&core.borrow(), true);
+            if what == "ask" && v.contains("\"穿模\"") {
+                crate::voice::err(crate::outro::JOINED);
+            }
+            if let Some(k) = &core.borrow().keep {
+                crate::book::close(k, src);
+            }
+            0
+        }
+        Err(e) => {
+            let e = crate::runout::told(&core.borrow(), &e);
+            fail(&if built { e.hint("问法:livwerk help scene") } else { e }, as_json)
+        }
+    }
+}

@@ -1,0 +1,92 @@
+"use strict";
+(() => {
+  const API = globalThis.__kit.api;
+  const K = globalThis.__kit;
+  const { V, X, Y, Z, Piece } = K;
+  const list = [];
+  const KEYS = ["at", "fall", "break", "cloth", "jelly", "push", "turn", "spin", "bounce", "heavy", "grip", "tough", "pin", "stiff", "inner", "seed"];
+  const round = (v) => v.map((x) => Math.round(x * 1e6) / 1e6);
+  K.physical = (o) => o.fall || o.break || o.cloth || o.jelly;
+  K.drop = (l, o) => {
+    const odd = Object.keys(o).find((k) => !KEYS.includes(k));
+    if (odd) throw new Error("go 里 fall、break、cloth、jelly 这几样物理不认识 " + odd + ":有 " + KEYS.join("、"));
+    for (const p of l) {
+      p.sim = true;
+      p.afloat = true;
+      list.push({ p, o });
+    }
+  };
+  const speed = (o, who) => (o === undefined ? undefined : round(K.offset(o, () => 0, who)));
+  const whirl = (o, who) => {
+    let v = o.spin ? [0, o.spin, 0] : [0, 0, 0];
+    for (const [, d, x] of K.wordsOf(o.turn, who + " 的 turn")) v = V.add(v, V.mul(V.norm(V.cross(Y, d)), Number(x)));
+    return round(V.mul(v, Math.PI / 180));
+  };
+  const under = (p) => K.all.filter((q) => {
+    if (!K.leaf(q) || q.hidden) return false;
+    for (let r = q, i = 0; r && i < 64; r = K.carrier(r), i++) {
+      if (r === p) return true;
+      if (r.sim) return false;
+    }
+    return false;
+  }).flatMap((q) => q.ids ?? []);
+  const HOLD = { top: Y, bottom: [0, -1, 0], left: X, right: [-1, 0, 0], front: Z, back: [0, 0, -1] };
+  const holds = (pin, p) => (pin === undefined ? [] : [].concat(pin).map((x) => {
+    if (x === "corners") return { corners: true };
+    if (typeof x === "string") {
+      if (!HOLD[x]) throw new Error(K.say(p) + " 的 pin 写 " + Object.keys(HOLD).join("、") + "、corners,或者零件的一处");
+      return { dir: HOLD[x] };
+    }
+    return { at: round(K.spot(x, "mid0").find(null).p) };
+  }));
+  const run = (secs, bake) => {
+    const bodies = [], cloths = [];
+    for (const { p, o } of list) {
+      const ids = [...new Set(under(p))], who = K.say(p);
+      if (!ids.length) throw new Error(who + " 没有造出来,掉不了");
+      if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip });
+      else bodies.push({ ids, at: bake ? 0 : o.at, push: speed(o.push, who + " 的 push"), turn: whirl(o, who), bounce: o.bounce, heavy: o.heavy, grip: o.grip, pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
+    }
+    const clean = (x) => JSON.parse(JSON.stringify(x));
+    const r = API.forge.call("sim.run", clean({ secs, bake, bodies, cloths, tracks: K.tracks(0, secs, 30), wind: K.air?.wind, gust: K.air?.gust }));
+    list.splice(0);
+    K.wantsBreak = bodies.some((b) => b.pieces);
+    if (r.lost.length) throw new Error("物理算飞了:" + r.lost.slice(0, 5).join("、") + " 掉到了很远的地方。看看它一开始是不是和别的东西插在一起,或者底下没有东西接着");
+    return r;
+  };
+  K.waiting = () => list.length > 0;
+  K.simulate = (secs) => (list.length ? run(secs, false) : null);
+  API.wind = (o, gust = 0.5) => { K.air = { wind: speed(o, "wind"), gust }; };
+  const airs = [];
+  const FIRE = ["size", "at", "for", "smoke", "heat", "glow", "color", "seed", "k"], SMOKE = ["size", "at", "for", "thick", "color", "seed", "k"];
+  const blaze = (fire) => (where, o = {}) => {
+    const l = fire ? FIRE : SMOKE, who = fire ? "fire" : "smoke", odd = Object.keys(o).find((k) => !l.includes(k));
+    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + l.join("、"));
+    airs.push({ fire, where: K.spot(where, "above"), o });
+  };
+  API.fire = blaze(true);
+  API.smoke = blaze(false);
+  K.burn = (total) => airs.splice(0).map(({ fire, where, o }) => {
+    const at = where.find(null).p, who = where.piece, n = who && K.moves(who) ? Math.ceil(total * 30) + 1 : 1;
+    const path = Array.from({ length: n }, (_, i) => round(who ? K.moved(who, i / 30, at) : at));
+    const { size, at: from, for: len, ...rest } = o;
+    const r = API.forge.call("sim.smoke", JSON.parse(JSON.stringify({ fire, path, secs: total, size: size ?? (fire ? 0.4 : 0.5), from, to: len === undefined ? undefined : (from ?? 0) + len, wind: K.air?.wind, fine: engine.call("__draft", null) ? 0.62 : 1, ...rest })));
+    return r.hash;
+  }).join("");
+  API.settle = (secs = 4) => {
+    if (!list.length) throw new Error("settle 是让 go(零件, { fall: true }) 过的东西落稳:先写 go");
+    K.quiet = true;
+    K.flush();
+    const r = run(secs, true);
+    K.quiet = false;
+    if (!r.calm) API.forge.echo("settle:到 " + secs + " 秒还有东西在动,多给几秒");
+    return r;
+  };
+  API.cloth = (name, size, o = {}) => {
+    const [w, d] = Array.isArray(size) ? size : [size, size], cell = o.cell ?? Math.max(Math.max(w, d) / 48, 0.008);
+    const id = K.fresh("_" + name);
+    const sheet = { w, d, cuts: [Math.max(2, Math.round(w / cell)), Math.max(2, Math.round(d / cell))] };
+    const p = K.make(name, "mesh", { id }, o);
+    return Object.assign(p, { own: true, redo: ["mesh.plane", sheet] });
+  };
+})();

@@ -1,0 +1,30 @@
+"use strict";
+(() => {
+  const K = globalThis.__kit;
+  const { define } = K.stocks;
+  const hex = (c, k) => "#" + [1, 3, 5].map((i) => Math.round(Math.min(255, parseInt(c.slice(i, i + 2), 16) * k)).toString(16).padStart(2, "0")).join(""), dyed = (c, k) => (typeof c === "string" ? hex(c, k) : c.map((x) => Math.min(1, x * k * k)));
+  const LAY = ["to", "turn", "flip", "vee"];
+
+  define("fabric", {
+    own: ["name", "color", "thread", "weft", "twill", "gap", "slub", "bump", "metal", "game"],
+    base: { color: "#b9b2a6", thread: 1.6 },
+    cut: LAY,
+    data: (s) => s,
+    lay: (how) => (Object.keys(how).length ? how : undefined),
+    mat({ stock: { spec: s }, finish: { polish = 1 / 3, sheen, coat } }) {
+      if (s.twill !== undefined && !(Number.isInteger(s.twill) && s.twill !== 0 && Math.abs(s.twill) <= 8)) throw new Error("fabric 的 twill 写整数:2 是 2×2 斜纹,1 平纹,负数斜向另一边");
+      return K.surface({ kind: "fabric", name: s.name, color: s.color, metal: s.metal, rough: +(0.95 - 0.6 * polish).toFixed(3), sheen, ...(polish > 0.6 ? { aniso: +Math.min(1, polish).toFixed(3) } : {}), ...(coat ? { coat, coat_even: 1 } : {}), game: s.game, on: [{ weave: s.thread, twill: s.twill, gap: s.gap, vary: s.slub, color: s.weft, bump: s.bump }] }).mat;
+    },
+    saw: () => {},
+  });
+  define("hide", {
+    own: ["name", "color", "grain", "bump", "vary", "game"],
+    base: { color: "#4a2d1d", grain: 1.4, vary: 0.35 },
+    cut: [],
+    data: (s) => s,
+    mat({ stock: { spec: s }, finish: { polish = 0.4, coat } }) {
+      return K.surface({ kind: "hide", name: s.name, color: s.color, rough: +(0.75 - 0.5 * polish).toFixed(3), coat, game: s.game, on: [{ grain: [s.grain * 0.5, s.grain * 1.6], color: dyed(s.color, 0.76), mix: s.vary, bump: s.bump ?? s.grain * 0.09 }, { noise: s.grain * 50, color: dyed(s.color, 1.14), mix: s.vary }] }).mat;
+    },
+    saw: () => {},
+  });
+})();

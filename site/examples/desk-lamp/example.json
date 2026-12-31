@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 15,
+  "tags": [
+    "mechanical",
+    "modules"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Desk lamp",
+      "blurb": "Three real hinges. Pose the arm with angles, not coordinates."
+    }
+  }
+}

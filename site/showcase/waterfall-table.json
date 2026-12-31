@@ -1,0 +1,73 @@
+{
+  "id": "waterfall-table",
+  "order": 13,
+  "text": {
+    "en": {
+      "title": "Waterfall table",
+      "blurb": "A folded stone coffee table with a lacquered shelf. The veins run over the edge and down the sides.",
+      "note": "The stone is cut from one block and folded, so the pattern meets at the corners."
+    }
+  },
+  "shots": [
+    {
+      "src": "/showcase/waterfall-table/table-1.webp",
+      "w": 2400,
+      "h": 1600,
+      "text": {
+        "en": {
+          "title": "Green marble"
+        }
+      }
+    },
+    {
+      "src": "/showcase/waterfall-table/table-2.webp",
+      "w": 2400,
+      "h": 1600,
+      "text": {
+        "en": {
+          "title": "White marble"
+        }
+      }
+    },
+    {
+      "src": "/showcase/waterfall-table/table-3.webp",
+      "w": 2400,
+      "h": 1600,
+      "text": {
+        "en": {
+          "title": "Travertine",
+          "text": "A different stone and a wider top."
+        }
+      }
+    }
+  ],
+  "facts": [
+    {
+      "value": "62",
+      "text": {
+        "en": {
+          "label": "lines of source"
+        }
+      }
+    },
+    {
+      "value": "990",
+      "text": {
+        "en": {
+          "label": "triangles"
+        }
+      }
+    },
+    {
+      "value": "7",
+      "text": {
+        "en": {
+          "label": "pieces"
+        }
+      }
+    }
+  ],
+  "source": {
+    "example": "waterfall-table"
+  }
+}

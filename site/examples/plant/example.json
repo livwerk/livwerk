@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 10,
+  "tags": [
+    "organic",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Potted plant",
+      "blurb": "Leaves on a golden-angle spiral. Change the seed to grow another one."
+    }
+  }
+}

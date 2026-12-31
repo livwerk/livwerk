@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 8,
+  "tags": [
+    "basics",
+    "furniture"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Three-legged stool",
+      "blurb": "A seat, legs placed underneath it and rungs strung between the legs."
+    }
+  }
+}

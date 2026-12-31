@@ -1,0 +1,14 @@
+一个模型一个目录,从 main.livwerk.js 跑起;只有两三件的小东西才写单个文件。
+  lantern/main.livwerk.js   参数、把各部件摆到一起
+  lantern/frame.livwerk.js  一个部件一个文件,超过一百来行再拆
+  lantern/parts/          反复用的零件(help part);textures/ 贴图,路径从项目目录算起
+部件文件只造、不摆:
+  export default (P) => {
+    const foot = box("foot", { size: [P.w, 0.03, P.w] })
+    return group("frame", [foot, box("post", { size: [0.03, P.h, 0.03] }).on(foot)])
+  }
+main.livwerk.js:
+  import frame from "./frame.livwerk.js"
+  const P = params({ w: { value: 0.2, min: 0.1, max: 0.4, note: "底宽(米)" }, h: { value: 0.5, min: 0.2, max: 0.8, note: "高(米)" } })
+  export default frame(P)
+参数都开在 main 里往下传。

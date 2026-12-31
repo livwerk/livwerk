@@ -1,0 +1,12 @@
+.on(谁) 坐上面;给侧面一处就从那面长出来。.under .hang(谁, { gap: 绳长 }) .inside 正中 .beside(谁, "left", { gap })
+.against(面) 背靠上去;带 u、v 或 follow: true 就平贴着,斜面、顶面都行
+  star.against(body[side], { u: 0.2, v: "30%" })
+面坐标:正对着那面看,u 往右、v 往上,gap 离面多远,spin 顺时针转。六面一样:顶面的 v 朝后,底面的朝前
+物体方向:{ left: 0.1, front: "80%" },米或离中心有半边的几成
+.pin(处, { by }) 把自己的 by 钉过去;.at 是 by "bottom",.center 是 by "center"。by:origin(自己的原点)center bottom top left … tip root 或挂点名
+sink 陷进去;lean: { left: 9 } 歪;float: true 故意悬空;through: true 故意穿过
+一处:.top … .above(世界的上).tip .root .along(0…1);圆的 .turn({ left: 21 }),平的 .slide({ u: 0.1 })
+.lay("front") 先放倒,写在摆放前面。组里的不能再单独摆
+接口:door.socket("handle", { at: door.front.slide({ u: 0.3 }), size: [0.05, 0.2], turn: [0, 90] })
+  pull.connect(door.socket("handle"), { by: "back" });只留一个点用 .anchor("star", 处)
+fitInside(件, 盒, { padding });distribute([件…], { between: [左墙.right, 右墙.left], mode })

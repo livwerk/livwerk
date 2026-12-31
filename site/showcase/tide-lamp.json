@@ -1,0 +1,74 @@
+{
+  "id": "tide-lamp",
+  "order": 12,
+  "source": {
+    "example": "tide-lamp"
+  },
+  "text": {
+    "en": {
+      "title": "Tide lamp",
+      "blurb": "A night light behind a fence of slats that rises and falls like a tide.",
+      "note": "One lamp, three editions. The second swaps the dial for a part with the same interface; the third only changes the theme and the light."
+    }
+  },
+  "shots": [
+    {
+      "src": "/showcase/tide-lamp/tide-1.webp",
+      "w": 2400,
+      "h": 1600,
+      "text": {
+        "en": {
+          "title": "Walnut"
+        }
+      }
+    },
+    {
+      "src": "/showcase/tide-lamp/tide-2.webp",
+      "w": 2400,
+      "h": 1600,
+      "text": {
+        "en": {
+          "title": "Porcelain",
+          "text": "Derived from the original, with a petal-shaped dial."
+        }
+      }
+    },
+    {
+      "src": "/showcase/tide-lamp/tide-3.webp",
+      "w": 2400,
+      "h": 1600,
+      "text": {
+        "en": {
+          "title": "Dusk",
+          "text": "A theme, a taller core and a deeper tide."
+        }
+      }
+    }
+  ],
+  "facts": [
+    {
+      "value": "119",
+      "text": {
+        "en": {
+          "label": "lines for all three"
+        }
+      }
+    },
+    {
+      "value": "25,354",
+      "text": {
+        "en": {
+          "label": "triangles"
+        }
+      }
+    },
+    {
+      "value": "57",
+      "text": {
+        "en": {
+          "label": "pieces"
+        }
+      }
+    }
+  ]
+}

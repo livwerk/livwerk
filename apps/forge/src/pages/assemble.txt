@@ -1,0 +1,14 @@
+第一件不动,别的照规则装。
+  const m = assemble("接头", [法兰, 垫片, 螺栓], [
+    { mate: [垫片.bottom, 法兰.top] },  gap 留缝
+    { coaxial: [螺栓, 法兰.hole("孔#3")] }])  spin: 0 不转
+align 共面、共线、同点  distance angle 加 value  tangent 相切(里切 inside: true)  on 点落在面、轴上  pin 点对点
+even: [层板, …], between: [面, 面] 等距  fix: [零件] 不动
+关节 hinge: [转的轴, 座的轴]  rail: [走的面, 座的面],加 range value name;hinge 用 seat: [端面, 座面] 定高低,0 度 = 正面同向,轴朝你时逆时针为正
+  gear: ["大轮", "小轮"], ratio: -2.5 联动
+fit: [窗, 墙.hole("窗洞")], gap: { left, right, top, bottom }  塞进洞留缝;窗写成 ({ width, height, depth }) => 零件 就照洞做,加 range 能抽拉
+stair: [一楼, 二楼.hole("梯井")]  直跑放不下就拐弯,两头留 0.9 米  roof: [墙, …], pitch, eave, gutter
+route: [水箱.hole("出水"), "屋顶.落水口"], radius, bend, clear  走管线,自己绕开;loose: true 走斜线
+接口 .top … .axis .hole(名) .holes(名) .edge("left", "back") .corner(三面) .tip .spot(名);孔带 radius depth size,.far 另一头
+m.pose({ 门轴: 40 })  m.drag(灯头.spot("灯口"), [x, y, z]) 拖一处算关节
+scene.sweep(m) 动起来碰不碰

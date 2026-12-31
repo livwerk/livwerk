@@ -1,0 +1,60 @@
+{
+  "stage": {
+    "label": "3D model",
+    "views": "Views",
+    "display": "Display",
+    "view": {
+      "home": "Three-quarter view",
+      "front": "Front",
+      "side": "Side",
+      "top": "Top"
+    },
+    "show": {
+      "dims": "Dimensions",
+      "grid": "Ground grid",
+      "wire": "Wireframe",
+      "spin": "Turntable"
+    },
+    "play": "Play animation",
+    "pause": "Pause animation",
+    "updating": "Updating…",
+    "tris": "{n} triangle | {n} triangles",
+    "deselect": "Clear selection",
+    "noWebgl": "This browser can’t show 3D. WebGL 2 is turned off or unavailable. You can still edit and export.",
+    "old": "The last run failed. This is the model from before it.",
+    "rough": "Quick preview"
+  },
+  "dock": {
+    "problems": "Problems",
+    "console": "Console",
+    "params": "Parameters",
+    "parts": "Parts",
+    "code": "Code",
+    "resize": "Resize panels"
+  },
+  "params": {
+    "none": "This script has no parameters. Declare some with tune() or params() and they show up here as controls.",
+    "wait": "Run the script to see this.",
+    "resetOne": "Reset {name}",
+    "reset": "Reset",
+    "resetDone": "Parameters are back to their defaults",
+    "bake": "Write into source",
+    "baked": "The new values are now the defaults in the source",
+    "bakeMissed": "Couldn’t find these in the source: {names}",
+    "changed": "{n} changed | {n} changed"
+  },
+  "parts": {
+    "name": "Part",
+    "size": "Size",
+    "tris": "Triangles"
+  },
+  "problems": {
+    "none": "No problems found.",
+    "wait": "Run the script to check it.",
+    "fix": "Fix:"
+  },
+  "console": {
+    "empty": "console.log() output appears here."
+  },
+  "issue": {}
+}

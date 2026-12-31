@@ -1,0 +1,1 @@
+ref.grid 读像素 → ref.solve 用 6 个以上对应点解出相机 → ref.compare 叠着看哪里不对 → 改 → bake.project({ views: [{ ref }] }) 把照片投成贴图。

@@ -1,0 +1,127 @@
+{
+  "home": {
+    "title": "Livwerk — 3D modeling in JavaScript",
+    "headline": "3D modeling",
+    "lead": "Build a 3D model you can edit like code. Change a dimension, swap a part, then export a GLB or share the whole design as an npm package.",
+    "open": "Try in browser",
+    "read": "Read the docs",
+    "hint": "Drag the highlighted values.",
+    "edit": "Open editor",
+    "source": "Source code of the lamp",
+    "drag": "{name}, drag to change",
+    "lampAlt": "A table lamp: a glowing cylinder inside a ring of wooden fins whose heights follow a wave",
+    "sizes": {
+      "title": "Change one number and the rest follows",
+      "body": "Parts are placed by how they relate to each other. The legs go under the seat, the rungs run from one leg to the next. Nobody typed in where a rung ends, so a taller stool with six legs is the same file with two values changed.",
+      "alt": "Four stools of different heights with three to six legs, all built from one source file",
+      "caption": "One source file, four sets of parameters."
+    },
+    "packages": {
+      "title": "Share the design, not just the mesh.",
+      "body": "A GLB gives you a finished bench. An npm package can give you a function that builds a bench to fit your room. A second maker can replace the supports and publish a new design without copying the original.",
+      "alt": "Two benches side by side: a wooden one with concrete legs and a version with red metal legs that reuses it",
+      "import": {
+        "title": "Publish the part",
+        "body": "Export a function from your model, declare its entry in package.json and choose a license. Inspect npm pack --dry-run before you publish under your own name."
+      },
+      "params": {
+        "title": "Install a version",
+        "body": "Install a trusted model with npm install or bun add. Your package manager resolves dependencies; Livwerk turns the imported code into geometry."
+      },
+      "swap": {
+        "title": "Remix it",
+        "body": "Lin exposes a support slot. Yu imports the bench and plugs in a steel loop. A change to the width still fits both designs."
+      },
+      "lock": {
+        "title": "Keep it reproducible",
+        "body": "Commit the package manager lockfile and livwerk.lock. If installed code changes, review the difference before accepting the update."
+      },
+      "open": "Edit both benches",
+      "guide": "Build a package",
+      "eyebrow": "Community  /  npm",
+      "nav": "npm"
+    },
+    "registry": {
+      "title": "Try it without downloading anything.",
+      "body": "These two package names belong to the bundled example, not public npm downloads. Review third-party code and its dependencies before running it locally."
+    },
+    "showcase": {
+      "title": "Livwerk  /  Parametric 3D",
+      "all": "View showcase",
+      "views": "Villa views"
+    },
+    "work": {
+      "title": "Why Livwerk?",
+      "read": {
+        "title": "Keep the design editable.",
+        "body": "A mesh records where the vertices ended up. Your JavaScript records why. Change the tooth count on a bicycle and the chain follows the new gears."
+      },
+      "check": {
+        "title": "Find the part that failed.",
+        "body": "Click a part to jump to its source. Geometry checks flag gaps and overlaps, with named parts and line numbers you or a coding agent can act on."
+      },
+      "glb": {
+        "title": "Ship a model or a tool.",
+        "body": "Export a GLB for a game or a website. Share the source as a versioned package when others need to adjust sizes, materials or parts."
+      }
+    },
+    "examples": {
+      "title": "One design. Many editions.",
+      "body": "Select a finish to compare studio renders. Open the source to make your own version.",
+      "source": "Edit this model",
+      "close": "Vine clasp in detail",
+      "detail": "Inspect the jewelry source",
+      "tide": "The porcelain edition swaps the dial. Dusk changes the materials. Both reuse the same lamp.",
+      "clasp": "Sixteen curled leaves, each shaped in code."
+    },
+    "medium": "in JavaScript.",
+    "live": "Shape a lamp with one number.",
+    "liveBody": "The fins follow a wave. Drag peaks from 3 to 5, or use the arrow keys. Pick a part in the preview to find the line that made it.",
+    "install": {
+      "link": "Install",
+      "title": "Start with a lamp.",
+      "intro": "Open the example in your browser or download the same source file and run it locally.",
+      "download": "Download main.livwerk.js",
+      "docs": "Command reference",
+      "pending": "Not yet released. These commands are a preview.",
+      "choose": "Choose your environment",
+      "browser": {
+        "label": "Playground",
+        "platform": "Browser · No install",
+        "head": "Make your first change",
+        "body": "Open the Ripple lamp, change Crests around the ring to 5, then choose Export. Save a GLB for a viewer or the source project to keep editing.",
+        "action": "Try the lamp"
+      },
+      "cli": {
+        "label": "Standalone CLI",
+        "platform": "Windows x64 · Self-contained",
+        "head": "Run from PowerShell",
+        "body": "Verify the release ZIP, extract it, then put main.livwerk.js beside livwerk.exe. Open PowerShell there. The standalone CLI includes its own JavaScript runtime and supports the local server and MCP.",
+        "action": "Download release"
+      },
+      "npm": {
+        "label": "Node.js",
+        "platform": "npm · Node.js 22.13+",
+        "head": "Add Livwerk to your project",
+        "body": "Run these commands beside main.livwerk.js. npm installs a native module for Windows x64 or Linux x64 (glibc 2.35+ and GLIBCXX_3.4.30). Keep optional dependencies enabled."
+      },
+      "bun": {
+        "label": "Bun",
+        "platform": "Native · Windows or Linux x64",
+        "head": "Use Bun as the runtime",
+        "body": "Install the CLI and run it with Bun. It loads the same native module as Node.js on Windows x64 or Linux x64 (glibc 2.35+ and GLIBCXX_3.4.30)."
+      },
+      "wasm": {
+        "label": "WebAssembly",
+        "platform": "Browser apps · Module workers",
+        "head": "Embed the modeler in a web app",
+        "body": "Install the browser package, then call run with JavaScript source, not a file path. Serve its module worker, kit and WASM together. This is a separate package, not a native CLI fallback."
+      },
+      "local": "Find the mesh in out/model.glb and dimensions and checks in out/report.json. Only run trusted code. Node.js and Bun are not sandboxes.",
+      "license": "Community & commercial terms",
+      "notices": "Third-party notices",
+      "source": "Source on GitHub",
+      "embed": "In your app"
+    }
+  }
+}

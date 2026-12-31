@@ -1,0 +1,1 @@
+3D 打印:mesh.fuse 合成一个封闭实体(floor 切平底)→ print.check({ fit }) 看壁厚 → file.save 存 out.stl 或 .3mf({ fit: 180 } = 最长边毫米)。

@@ -1,0 +1,9 @@
+[package]
+name = "engine-uastc"
+version.workspace = true
+license-file.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+basis-universal = "0.3.1"

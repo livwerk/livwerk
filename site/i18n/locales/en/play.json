@@ -1,0 +1,117 @@
+{
+  "play": {
+    "title": "Playground",
+    "description": "Write @:{'brand.ext'} source in the browser and see the model as you type. Nothing to install.",
+    "loading": "Opening the editor…",
+    "run": "Run",
+    "stop": "Stop",
+    "auto": "Run as I type",
+    "autoHint": "Runs shortly after you stop typing",
+    "check": "Check the model on every run",
+    "wrap": "Wrap long lines",
+    "simple": "Use the simple editor",
+    "share": "Share",
+    "export": "Export",
+    "more": "More",
+    "reset": "Start over from the example",
+    "undo": "Undo",
+    "name": "Project name",
+    "saved": "Saved in this browser",
+    "saveFailed": "Not saved: this browser is blocking storage"
+  },
+  "menu": {
+    "glb": "Model (GLB)",
+    "zip": "Project (ZIP)",
+    "picture": "Picture (PNG)",
+    "import": "Import ZIP or files…",
+    "building": "Building the full-resolution GLB",
+    "buildingWhy": "The preview uses smaller textures. This takes longer.",
+    "notBuilt": "The GLB was not exported because the run stopped."
+  },
+  "boot": {
+    "download": "Downloading the modeling engine",
+    "start": "Starting the engine",
+    "once": "This happens once. Your browser keeps it for next time.",
+    "first": "Building the model…",
+    "failed": "The engine could not start",
+    "noModel": "The script stopped before it produced a model. The Problems tab says where.",
+    "idle": "Stopped. Run the script to build the model."
+  },
+  "editor": {
+    "label": "Source code",
+    "loading": "Loading the editor…"
+  },
+  "files": {
+    "title": "Files",
+    "show": "Show files",
+    "hide": "Hide files",
+    "add": "New file",
+    "addHere": "New file here",
+    "name": "File path",
+    "rename": "Rename or move",
+    "remove": "Delete",
+    "setEntry": "Run this file",
+    "close": "Close {name}",
+    "menu": "Actions for {name}",
+    "last": "A project needs at least one file.",
+    "removed": "Deleted {name}",
+    "bad": {
+      "name": "That name can’t be used.",
+      "taken": "That file already exists."
+    }
+  },
+  "door": {
+    "opened": "Opened {name}",
+    "kept": "Your changes to {name} are kept under Examples.",
+    "noEntry": "No @:{'brand.ext'} file found in there.",
+    "badFile": "That file could not be read",
+    "badLink": "This share link is damaged or incomplete.",
+    "skipped": "Skipped files that aren’t text: {names}",
+    "drop": "Drop a ZIP or source files to open them"
+  },
+  "examples": {
+    "title": "Examples",
+    "hint": "Pick one to open it. Unsaved work is set aside, not lost.",
+    "all": "All",
+    "shelf": "Set aside",
+    "shelfHint": "Projects you had changed when you opened something else.",
+    "files": "{n} file | {n} files"
+  },
+  "tag": {
+    "basics": "Basics",
+    "params": "Parameters",
+    "organic": "Organic",
+    "furniture": "Furniture",
+    "objects": "Objects",
+    "building": "Buildings",
+    "mechanical": "Mechanical",
+    "modules": "Several files",
+    "parts": "Swappable parts"
+  },
+  "share": {
+    "title": "Share this project",
+    "hint": "The whole project is packed into the link. Nothing is uploaded.",
+    "link": "Share link",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "size": "{n} characters. Works anywhere links work.",
+    "long": "{n} characters. Some chat apps and mail clients cut links this long; send the ZIP if it breaks.",
+    "over": "This project is too large for a link: it would take {n} characters, and browsers get unreliable past {max}. Export the ZIP instead."
+  },
+  "keys": {
+    "title": "Keyboard shortcuts",
+    "run": "Run now",
+    "stop": "Stop",
+    "save": "Save in this browser (also happens on its own)",
+    "files": "Show or hide files",
+    "examples": "Examples",
+    "home": "Three-quarter view",
+    "front": "Front view",
+    "side": "Side view",
+    "top": "Top view",
+    "focus": "Frame the selected part",
+    "definition": "Go to definition",
+    "rename": "Rename the selected file",
+    "mouse": "Drag to orbit, right-drag to pan, scroll to zoom. Click a part to find its line; double-click to frame it."
+  }
+}

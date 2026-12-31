@@ -1,0 +1,81 @@
+use crate::script::{Core, ForgeBridge};
+use engine_jshost::Js;
+use std::cell::RefCell;
+use std::path::Path;
+use std::rc::Rc;
+use std::time::Duration;
+
+const ROOM: usize = 6 << 30;
+
+const KIT: &[(&str, &str)] = &[
+    ("frame.js", include_str!("kit/frame.js")),
+    ("rules.js", include_str!("kit/rules.js")),
+    ("piece.js", include_str!("kit/piece.js")),
+    ("shape.js", include_str!("kit/shape.js")),
+    ("build.js", include_str!("kit/build.js")),
+    ("place.js", include_str!("kit/place.js")),
+    ("look.js", include_str!("kit/look.js")),
+    ("asset.js", include_str!("kit/asset.js")),
+    ("act.js", include_str!("kit/act.js")),
+    ("sim.js", include_str!("kit/sim.js")),
+    ("flow.js", include_str!("kit/flow.js")),
+    ("film.js", include_str!("kit/film.js")),
+    ("looks.js", include_str!("kit/looks.js")),
+    ("render.js", include_str!("kit/render.js")),
+    ("emit.js", include_str!("kit/emit.js")),
+    ("unit.js", include_str!("kit/unit.js")),
+    ("gear.js", include_str!("kit/gear.js")),
+    ("seal.js", include_str!("kit/seal.js")),
+    ("csg.js", include_str!("kit/csg.js")),
+    ("port.js", include_str!("kit/port.js")),
+    ("mate.js", include_str!("kit/mate.js")),
+    ("stairs.js", include_str!("kit/stairs.js")),
+    ("roofs.js", include_str!("kit/roofs.js")),
+    ("plan.js", include_str!("kit/plan.js")),
+    ("params.js", include_str!("kit/params.js")),
+    ("query.js", include_str!("kit/query.js")),
+    ("snow.js", include_str!("kit/snow.js")),
+    ("curvy.js", include_str!("kit/curvy.js")),
+    ("panel.js", include_str!("kit/panel.js")),
+    ("sweep.js", include_str!("kit/sweep.js")),
+    ("room.js", include_str!("kit/room.js")),
+    ("scene.js", include_str!("kit/scene.js")),
+    ("crowd.js", include_str!("kit/crowd.js")),
+    ("budget.js", include_str!("kit/budget.js")),
+    ("stock.js", include_str!("kit/stock.js")),
+    ("ware.js", include_str!("kit/ware.js")),
+    ("soft.js", include_str!("kit/soft.js")),
+    ("low.js", include_str!("kit/low.js")),
+    ("vet.js", include_str!("kit/vet.js")),
+    ("select.js", include_str!("kit/select.js")),
+    ("socket.js", include_str!("kit/socket.js")),
+    ("mods.js", include_str!("kit/mods.js")),
+    ("fitting.js", include_str!("kit/fitting.js")),
+    ("skin.js", include_str!("kit/skin.js")),
+    ("along.js", include_str!("kit/along.js")),
+    ("mats.js", include_str!("kit/mats.js")),
+    ("pattern.js", include_str!("kit/pattern.js")),
+    ("state.js", include_str!("kit/state.js")),
+    ("track.js", include_str!("kit/track.js")),
+    ("lookup.js", include_str!("kit/lookup.js")),
+    ("extract.js", include_str!("kit/extract.js")),
+    ("last.js", include_str!("kit/last.js")),
+];
+
+pub fn env(core: Rc<RefCell<Core>>) -> Result<Js, String> {
+    let mut js = Js::new(Box::new(ForgeBridge(core.clone())))?;
+    js.guard(Duration::from_secs(crate::jslib::seconds()), ROOM, crate::jslib::stuck);
+    js.eval(include_str!("kit/fast.js"))?;
+    js.eval(include_str!("script.js")).map_err(|e| format!("脚本环境(script.js)起不来:{e}"))?;
+    js.eval(&format!("globalThis.__defs = {}", crate::defs::text()))?;
+    let dev = crate::setting("KIT").and_then(|v| v.into_string().ok());
+    for (name, src) in KIT {
+        let own = dev.as_ref().and_then(|d| std::fs::read_to_string(Path::new(d).join(name)).ok());
+        if let (Some(t), Some(k)) = (&own, &mut core.borrow_mut().keep) {
+            k.also(t);
+        }
+        js.eval(own.as_deref().unwrap_or(src)).map_err(|e| format!("关系摆放({name})起不来:{e}"))?;
+    }
+    core.borrow_mut().libs.names = js.eval("Object.getOwnPropertyNames(globalThis.__kit.api).join(', ')")?;
+    Ok(js)
+}

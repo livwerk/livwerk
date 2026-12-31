@@ -1,0 +1,7 @@
+[package]
+name = "engine-jsabi"
+version.workspace = true
+license-file.workspace = true
+edition.workspace = true
+publish.workspace = true
+

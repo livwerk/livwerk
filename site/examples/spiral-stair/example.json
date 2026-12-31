@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 17,
+  "tags": [
+    "building",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Spiral stair",
+      "blurb": "One tread, repeated and turned. The handrail runs through the tops of the posts."
+    }
+  }
+}

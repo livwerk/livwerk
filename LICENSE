@@ -1,0 +1,79 @@
+Livwerk
+Copyright (c) 2026-2027 Livwerk contributors
+
+Livwerk is available under the Livwerk Community License 1.0 below or a
+separate Livwerk Commercial License. Contact: livwerk@proton.me
+
+Livwerk Community License 1.0
+=============================
+
+1. Scope and grant
+
+The Software is the Livwerk source and binary code supplied under this
+license, including its runtime. Each copyright holder grants you a worldwide,
+non-exclusive, royalty-free license to use, reproduce, modify, compile and
+redistribute the Software, with or without modifications, subject to the
+conditions below. You means the individual or entity exercising these rights,
+including the entity on whose behalf an individual uses the Software.
+
+2. Commercial production
+
+You may use the Software for commercial production under this license if your
+Group Revenue does not exceed USD 10,000,000. Commercial production includes
+using the Software to make commercial products or deliver paid services,
+operating it in a commercial business beyond evaluation, or embedding the
+runtime in a commercial product. Learning, internal evaluation and
+noncommercial use, including noncommercial teaching and research, are
+permitted regardless of revenue.
+
+Group Revenue is the consolidated gross worldwide revenue of you and all
+entities controlling, controlled by or under common control with you in your
+most recently completed fiscal year, eliminating intra-group transactions.
+Control means the power to direct management, directly or indirectly. The
+threshold applies to the whole group, not merely the project using Livwerk.
+Until you have completed a fiscal year, use the most recently completed
+fiscal year of your controlling group, if any; otherwise the threshold is
+treated as not exceeded.
+
+If you were eligible and first cross the threshold, you may continue
+commercial production for 90 days after the close of that fiscal year.
+Thereafter, while above the threshold, you must stop commercial production
+or obtain a Livwerk Commercial License. The transition is not renewed by
+updating or reinstalling the Software. No fees apply retroactively to use
+permitted under this license.
+
+3. Redistribution
+
+Include this license and preserve copyright and attribution notices with
+all redistributed copies. Identify any changes you made. Redistribute the
+Software and modifications to it under the same terms. Each recipient must
+independently qualify for their use or obtain a commercial license. This
+does not require disclosure of the source of your own applications. No
+trademark rights or endorsement are granted.
+
+4. Models and outputs
+
+You choose the terms for your original model code, packages and outputs,
+including images, animations and GLB files. You may sell them without paying
+output royalties. Merely receiving or using an output that contains no
+Software does not require a Livwerk license. This does not exempt your own
+use of the Software from section 2, license any third-party materials, or
+change the license of Software bundled with your work. Separately licensed
+components remain governed by their respective licenses.
+
+5. Limits
+
+Rights under this license apply only while you comply with its terms.
+To the extent permitted by law, the Software is provided as is, without
+warranties of any kind, including merchantability, fitness for a particular
+purpose or non-infringement. To the same extent, the copyright holders and
+contributors are not liable for claims, losses or damages arising from the
+Software or its use, whether in contract, tort or otherwise.
+
+Livwerk Commercial License
+============================
+
+A separate written agreement with the authorized rights holder is required
+for commercial production outside the community terms. The agreement sets
+the permitted uses, duration, fees and any support obligations. This notice
+is not itself a commercial grant. Contact livwerk@proton.me to request terms.

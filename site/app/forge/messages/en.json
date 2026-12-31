@@ -1,0 +1,22 @@
+{
+  "download": "Downloading the modelling engine",
+  "downloadFailed": "Could not download {file} ({why}). Check your connection and reload.",
+  "boot": "Starting the engine",
+  "bootFailed": "The engine could not start: {text}",
+  "noEntry": "There is no file named {file} in this project.",
+  "emptyEntry": "{file} is empty.",
+  "badPath": "“{file}” is not a valid file path.",
+  "syntax": "{text}",
+  "syntaxPlain": "This file has a syntax error.",
+  "noExport": "“{from}” has no export named “{name}”.",
+  "dynamicImport": "Dynamic import() is not supported. Use a static import at the top of the file.",
+  "remoteImport": "Importing from a URL is not supported: {spec}. Add the code to this project as a file instead.",
+  "circularImport": "These files import each other in a circle: {chain}. Move the shared code into a third file.",
+  "endlessAwait": "The script is waiting for something that never finishes (a top-level await). Timers and network requests do not run here.",
+  "crash": "The engine crashed: {text}",
+  "crashHint": "The engine has restarted. Try again with a simpler shape, or a lower detail.",
+  "tooDeep": "The code calls itself without stopping (stack overflow).",
+  "noMemory": "The model needs more memory than the browser allows.",
+  "raw": "{text}",
+  "unknown": "Something went wrong: {text}"
+}

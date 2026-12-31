@@ -1,0 +1,76 @@
+:root {
+  --ui-radius: 0.45rem;
+  --ui-container: 84rem;
+  --ui-header-height: 3.875rem;
+  --mark: #e4ed4e;
+  --on-mark: #181b1a;
+  --code-foreground: var(--ui-text);
+  --code-background: transparent;
+}
+
+:root,
+.light {
+  color-scheme: light;
+  --ui-primary: #181b1a;
+  --ui-bg: #faf9f6;
+  --ui-bg-muted: #f2f1ed;
+  --ui-bg-elevated: #e9e8e2;
+  --ui-bg-accented: #d1d7d4;
+  --ui-bg-inverted: #181b1a;
+  --ui-text: #2b302f;
+  --ui-text-dimmed: #6e7674;
+  --ui-text-muted: #59605e;
+  --ui-text-toned: #434948;
+  --ui-text-highlighted: #131615;
+  --ui-text-inverted: #f7f8f7;
+  --ui-border: #deded7;
+  --ui-border-muted: #dfe3e1;
+  --ui-border-accented: #b8c0bd;
+  --ui-error: #b8321a;
+  --ui-warning: #9a5600;
+  --sheet: #ffffff;
+  --stage-top: #f2f0ec;
+  --stage-low: #d9d7d1;
+  --code-token-constant: #5f6900;
+  --code-token-string: #46625a;
+  --code-token-string-expression: #46625a;
+  --code-token-comment: #7a8280;
+  --code-token-keyword: #7a3d14;
+  --code-token-parameter: #2b302f;
+  --code-token-function: #1d4a66;
+  --code-token-punctuation: #6c7472;
+  --code-token-link: #1d4a66;
+}
+
+.dark {
+  color-scheme: dark;
+  --ui-primary: #eceeed;
+  --ui-bg: #181a19;
+  --ui-bg-muted: #262b2a;
+  --ui-bg-elevated: #303635;
+  --ui-bg-accented: #3d4443;
+  --ui-bg-inverted: #eceeed;
+  --ui-text: #d9dddb;
+  --ui-text-dimmed: #909896;
+  --ui-text-muted: #a3aba8;
+  --ui-text-toned: #c0c6c4;
+  --ui-text-highlighted: #f7f8f7;
+  --ui-text-inverted: #181b1a;
+  --ui-border: #363c3b;
+  --ui-border-muted: #2e3433;
+  --ui-border-accented: #505857;
+  --ui-error: #ff8a70;
+  --ui-warning: #f0ad5c;
+  --sheet: #121413;
+  --stage-top: #3a403f;
+  --stage-low: #262b2a;
+  --code-token-constant: #dbe45a;
+  --code-token-string: #9fc4b7;
+  --code-token-string-expression: #9fc4b7;
+  --code-token-comment: #7d8583;
+  --code-token-keyword: #e2a77c;
+  --code-token-parameter: #d9dddb;
+  --code-token-function: #96c3de;
+  --code-token-punctuation: #969e9b;
+  --code-token-link: #96c3de;
+}

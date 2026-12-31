@@ -1,0 +1,120 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource/commit-mono/latin-400.css";
+@import "@fontsource/commit-mono/latin-600.css";
+@import "./tokens.css";
+@import "./prose.css";
+@import "./play.css";
+
+@theme static {
+  --font-sans: "Archivo Variable", system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans CJK SC", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-mono: "Commit Mono", ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", monospace;
+
+  --color-steel-50: #f7f8f7;
+  --color-steel-100: #eef0ef;
+  --color-steel-200: #dfe3e1;
+  --color-steel-300: #c8cecc;
+  --color-steel-400: #979f9d;
+  --color-steel-500: #6c7472;
+  --color-steel-600: #525957;
+  --color-steel-700: #3d4342;
+  --color-steel-800: #2c3130;
+  --color-steel-900: #212524;
+  --color-steel-950: #181b1a;
+}
+
+html {
+  font-family: var(--font-sans);
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+:where(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+::selection {
+  background: var(--mark);
+  color: var(--on-mark);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ui-text-highlighted);
+  outline-offset: 2px;
+}
+
+.wide {
+  font-stretch: 112%;
+  letter-spacing: -0.022em;
+}
+
+.home-title {
+  color: var(--ui-text-highlighted);
+  font-size: clamp(2rem, 4vw, 3.75rem);
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+
+.narrow {
+  font-stretch: 86%;
+}
+
+.eyebrow {
+  font: 600 0.72rem/1.4 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.figure {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.marked {
+  background: var(--mark);
+  color: var(--on-mark);
+  border-radius: 1px;
+}
+
+.page {
+  width: 100%;
+  max-width: 84rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 3rem);
+}
+
+[data-slot="overlay"] {
+  background: rgb(0 0 0 / 0.42) !important;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-border-accented) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,49 @@
+[package]
+name = "engine-forge"
+version = "0.10.0"
+default-run = "livwerk"
+license-file.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "engine_forge"
+path = "src/lib.rs"
+
+[[bin]]
+name = "livwerk"
+path = "src/main.rs"
+
+
+[dependencies]
+engine-core-base = { workspace = true }
+engine-core-mesh = { workspace = true }
+engine-api = { workspace = true }
+engine-assets = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+miniz_oxide = { workspace = true }
+image = { workspace = true }
+rapier3d = { workspace = true }
+meshopt = "0.7"
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }
+
+engine-core-trace = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+engine-jshost = { workspace = true, optional = true }
+engine-jsweb = { workspace = true, optional = true }
+livwerk-gpu = { path = "../../gpu", optional = true }
+engine-uastc = { workspace = true }
+engine-fmesh = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+engine-jsweb = { workspace = true }
+
+[features]
+gpu = ["dep:livwerk-gpu"]
+default = ["embedded"]
+embedded = ["dep:engine-jshost"]
+node = ["dep:engine-jsweb"]
+
+[lints]
+workspace = true

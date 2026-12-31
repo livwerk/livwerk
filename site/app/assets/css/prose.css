@@ -1,0 +1,187 @@
+.doc {
+  overflow-wrap: anywhere;
+  line-height: 1.76;
+}
+
+.doc > * + * {
+  margin-top: 1.05rem;
+}
+
+.doc h2 {
+  margin-top: 3rem;
+  font-size: 1.5rem;
+  font-weight: 640;
+  font-stretch: 106%;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  color: var(--ui-text-highlighted);
+}
+
+.doc h3 {
+  margin-top: 2.1rem;
+  font-size: 1.125rem;
+  font-weight: 640;
+  line-height: 1.35;
+  color: var(--ui-text-highlighted);
+}
+
+.doc h4 {
+  margin-top: 1.6rem;
+  font-weight: 640;
+  color: var(--ui-text-highlighted);
+}
+
+.doc :is(h2, h3, h4) {
+  scroll-margin-top: calc(var(--ui-header-height) + 1.25rem);
+}
+
+.doc a {
+  color: var(--ui-text-highlighted);
+  text-decoration: underline;
+  text-decoration-color: var(--ui-border-accented);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.doc a:hover {
+  text-decoration-color: currentColor;
+}
+
+.doc ul {
+  list-style: disc;
+  padding-inline-start: 1.25rem;
+}
+
+.doc ol {
+  list-style: decimal;
+  padding-inline-start: 1.5rem;
+}
+
+.doc li + li {
+  margin-top: 0.35rem;
+}
+
+.doc li::marker {
+  color: var(--ui-text-dimmed);
+}
+
+.doc strong {
+  font-weight: 640;
+  color: var(--ui-text-highlighted);
+}
+
+.doc blockquote {
+  padding: 0.75rem 1rem;
+  background: var(--ui-bg-muted);
+}
+
+.doc hr {
+  margin-block: 2.5rem;
+  border-color: var(--ui-border);
+}
+
+.doc :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  padding: 0.12em 0.32em;
+  background: var(--ui-bg-elevated);
+  border-radius: 2px;
+}
+
+.doc img {
+  display: block;
+  border-radius: .75rem;
+  max-width: 100%;
+  height: auto;
+  background: var(--ui-bg-muted);
+}
+
+.doc .table {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.doc table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.doc th {
+  text-align: start;
+  font-weight: 640;
+  color: var(--ui-text-highlighted);
+  border-bottom: 1px solid var(--ui-border-accented);
+  padding: 0.5rem 1rem 0.5rem 0;
+  white-space: nowrap;
+}
+
+.doc td {
+  vertical-align: top;
+  border-bottom: 1px solid var(--ui-border);
+  padding: 0.55rem 1rem 0.55rem 0;
+  min-width: 7rem;
+  overflow-wrap: break-word;
+}
+
+.doc figure.code {
+  margin-block: 1.4rem;
+}
+
+figure.code {
+  position: relative;
+  background: var(--sheet);
+  border: 1px solid var(--ui-border);
+  border-radius: .75rem;
+  overflow: hidden;
+}
+
+figure.code > .code-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-height: 2.75rem;
+  background: var(--ui-bg-muted);
+  padding: 0.25rem 0.4rem 0.25rem 0.9rem;
+  border-bottom: 1px solid var(--ui-border);
+  font-size: 0.8125rem;
+  color: var(--ui-text-muted);
+}
+
+figure.code > .code-bar .name {
+  font-family: var(--font-mono);
+  margin-inline-end: auto;
+}
+
+figure.code > .code-bar button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.55rem;
+  border-radius: .4rem;
+  color: var(--ui-text-toned);
+  cursor: pointer;
+}
+
+figure.code > .code-bar button:hover {
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted);
+}
+
+figure.code > .code-bar button.run {
+  background: var(--mark);
+  color: var(--on-mark);
+  font-weight: 600;
+}
+
+pre.shiki {
+  overflow-x: auto;
+  padding: 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  tab-size: 2;
+  scrollbar-width: thin;
+}

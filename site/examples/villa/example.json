@@ -1,0 +1,17 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 0.5,
+  "tags": [
+    "building",
+    "modules",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Xianchi Villa · Living room",
+      "blurb": "Full detail · WebGPU only. Explore the interior, pool and landscaping on a high-performance GPU."
+    }
+  },
+  "stage": "webgpu"
+}

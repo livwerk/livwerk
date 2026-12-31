@@ -1,0 +1,74 @@
+{
+  "id": "espresso",
+  "order": 10,
+  "source": {
+    "example": "espresso"
+  },
+  "text": {
+    "en": {
+      "title": "Espresso machine",
+      "blurb": "A home espresso machine with a milled drip tray, a steam wand and a cup rail, all from basic shapes.",
+      "note": "The finish and the handles are parameters. Both color schemes come from the same source."
+    }
+  },
+  "shots": [
+    {
+      "src": "/showcase/espresso/espresso-1.webp",
+      "w": 2400,
+      "h": 1600,
+      "text": {
+        "en": {
+          "title": "Midnight"
+        }
+      }
+    },
+    {
+      "src": "/showcase/espresso/espresso-2.webp",
+      "w": 2400,
+      "h": 1600,
+      "text": {
+        "en": {
+          "title": "The brew group",
+          "text": "The handle is a turned profile, attached to the front of the basket."
+        }
+      }
+    },
+    {
+      "src": "/showcase/espresso/espresso-3.webp",
+      "w": 2400,
+      "h": 1600,
+      "text": {
+        "en": {
+          "title": "Steel and walnut",
+          "text": "Two values changed on the command line."
+        }
+      }
+    }
+  ],
+  "facts": [
+    {
+      "value": "73",
+      "text": {
+        "en": {
+          "label": "lines of source"
+        }
+      }
+    },
+    {
+      "value": "58,660",
+      "text": {
+        "en": {
+          "label": "triangles"
+        }
+      }
+    },
+    {
+      "value": "37",
+      "text": {
+        "en": {
+          "label": "pieces"
+        }
+      }
+    }
+  ]
+}

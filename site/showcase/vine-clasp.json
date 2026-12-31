@@ -1,0 +1,49 @@
+{
+  "id": "vine-clasp",
+  "order": 9,
+  "source": {
+    "example": "vine-clasp"
+  },
+  "text": {
+    "en": {
+      "title": "Vine clasp",
+      "blurb": "A gold vine winds between three chains. Sixteen leaves curl around an oval stone and two blue gems.",
+      "note": "The code shapes each leaf, cuts the facets and spaces the links around an oval. The studio views use mesh detail 3."
+    }
+  },
+  "shots": [
+    {
+      "src": "/showcase/vine-clasp/clasp-1.webp",
+      "w": 2400,
+      "h": 1600,
+      "text": {
+        "en": {
+          "title": "Yellow gold",
+          "text": "A curb chain runs between two finer chains set with diamonds."
+        }
+      }
+    },
+    {
+      "src": "/showcase/vine-clasp/clasp-3.webp",
+      "w": 2400,
+      "h": 1600,
+      "text": {
+        "en": {
+          "title": "Along the vine",
+          "text": "The small diamonds taper toward the tips of the leaves."
+        }
+      }
+    },
+    {
+      "src": "/showcase/vine-clasp/clasp-4.webp",
+      "w": 2400,
+      "h": 1600,
+      "text": {
+        "en": {
+          "title": "White gold",
+          "text": "The same clasp with a green center stone and pink accents."
+        }
+      }
+    }
+  ]
+}

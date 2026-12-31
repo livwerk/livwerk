@@ -1,0 +1,7 @@
+node_modules
+.nuxt
+.output
+dist
+public/vendor
+public/sitemap.xml
+public/villa-cache

@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 4,
+  "tags": [
+    "objects",
+    "modules",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Waterfall table",
+      "blurb": "Fold one slab over two corners. Try a new stone or change the polish."
+    }
+  }
+}

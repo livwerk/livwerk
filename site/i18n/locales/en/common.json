@@ -1,0 +1,33 @@
+{
+  "nav": {
+    "main": "Main",
+    "version": "Livwerk version",
+    "unstable": "The API is not stable yet. Future versions may introduce major breaking changes. Pin your version and check the docs before upgrading.",
+    "playground": "Playground",
+    "docs": "Docs",
+    "showcase": "Showcase",
+    "skip": "Skip to content",
+    "language": "Language",
+    "toDark": "Use dark theme",
+    "toLight": "Use light theme"
+  },
+  "footer": {
+    "line": "3D models written as source files. Read them, change them, import them, export GLB.",
+    "nav": "Footer"
+  },
+  "search": {
+    "open": "Search docs",
+    "title": "Search the docs",
+    "placeholder": "Search the docs",
+    "hint": "Type a function name or a topic.",
+    "none": "Nothing matches “{q}”."
+  },
+  "notFound": {
+    "title": "There is no page here",
+    "body": "The link may be old, or the address has a typo.",
+    "home": "Go to the home page"
+  },
+  "broken": {
+    "title": "This page failed to load"
+  }
+}

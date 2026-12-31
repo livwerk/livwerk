@@ -1,0 +1,10 @@
+  const P = params({
+    h: { value: 0.7, min: 0.4, max: 1.2, note: "高(米)" },
+    legs: { value: 4, min: 3, max: 8, step: 1 },
+    style: { value: "圆", of: ["圆", "方"] },
+    lit: { value: true },
+    paper: { value: "#b70e32" },
+  })
+写了范围的,用户在模型旁边直接拖着调;--var 名=值 改,fit 照照片调。只调一个数:tune("名", { value, min, max })
+尺寸跟着尺寸走,别另开参数:proportional(gift.width, 0.16, { min: 0.02 }),或 .width .height .depth
+要 fit 调零件的参数:leg({ h: tune })

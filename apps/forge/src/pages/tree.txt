@@ -1,0 +1,14 @@
+一棵树 = 大枝走向 stems + 几团树冠 crown,小枝自己长。只写 height、seed 就是阔叶树。
+枫:加红叶、露根。
+  livwerk.mesh.tree({ id: "maple", height: 6.4, fine: 1.6, flare: 0.8, claws: {},
+    leaf: { many: 9000, size: 0.09, colors: [[0.42, 0.03, 0.02], [0.9, 0.3, 0.05]] } });
+松:平伸长枝,一层层扁片。
+  const stems = [{ path: [[0, -0.4, 0], [0, 0, 0], [0.5, 3, 0], [0.4, 6, 0]] }], crown = [];
+  [[2.1, 2.2], [3.2, 3], [4.2, 2.7], [5.2, 2], [6, 0.9]].forEach(([y, l], i) => {
+    const on = (t, h) => [0.3 + sind(i * 137) * l * t, y + h, cosd(i * 137) * l * t];
+    stems.push({ path: [on(0, 0), on(0.3, -0.12), on(1, 0.4)] });
+    for (const t of [0.45, 0.75, 1]) crown.push({ at: on(t, 0.4 * t), size: [0.85, 0.13, 0.85], hollow: 0 });
+  });
+  livwerk.mesh.tree({ id: "pine", height: 6.4, stems, crown, open: 0.68, apart: 3, power: 2.05, full: 0.7, taper: 1, claws: {}, leaf: { many: 20000, size: 0.06, up: 0.8, deep: 1 } });
+秃枝:crown 放在枝头,points: 4000、wander: 0.45、leaf.many 300。
+真叶子:bake.card 拍带叶小枝,leaf 写 { cells, mat }。树冠透空:light: {}。远看省面:thin 0.02、twigs: {}。

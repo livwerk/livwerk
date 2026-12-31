@@ -1,0 +1,10 @@
+  crowd("林子", [松, [桦, 0.4]], { count: 5000, on: 地, gap: [2, 5], scale: [0.7, 1.4], avoid: [路, 房子], clear: 1, seed: 42 })
+第二个参数:一种;几种配占几份;或 (k) => 零件配 vary: 4。
+  on: 地 | 墙.front  铺满一片。area: [宽, 深] 或一圈点 = 只取一块;slope: [0, 35] 坡度、height: [低, 高]
+  along: 路, side: [-4, 4]  沿线排。gap 是空档,side 正数在左,正面朝线
+  grid: { on: 墙.front, cols: 5, rows: 3, margin: 0.8, stagger: 0.5 }  排格子
+  直接给位置清单:[[x, y, z], { at, spin, scale, lean }, { point, normal }]
+还能加:turn: 90 按档转 | [-10, 10] | "any";lean 随机歪几度;sink 往下埋;follow: 1 顺坡;clump: 8 成簇;skip: 0.1 空掉一成;map: "密度.png" 或 (x, z) => 0 到 1
+avoid 收零件、crowd、[x, z, 半径]、{ path, width }。
+eye: [x, y, z] 远的自动换少面的。
+garden("花境", { 薰衣草: { plant, width, height, sun: [0.5, 1], herd: 9 } }, { area, front, avoid }) 按日照成片种

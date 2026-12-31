@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 20,
+  "tags": [
+    "parts",
+    "modules"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Two makers, one bench",
+      "blurb": "Two packages: one publishes a bench, the other swaps its legs."
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 1,
+  "tags": [
+    "objects",
+    "modules",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "stage": "snownight",
+  "text": {
+    "en": {
+      "title": "Christmas night",
+      "blurb": "Resize the star and baubles or change the width of the gift ribbon."
+    }
+  }
+}

@@ -1,0 +1,308 @@
+use crate::motion::Motion;
+use crate::scene::{RScene, Soup};
+use crate::stage::Stage;
+use engine_api::{ApiError, Value};
+use engine_core_mesh::v::*;
+use engine_core_trace::{Blas, Camera, Inst, Scene, scene::IDENT};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+#[derive(Clone, Copy)]
+pub struct Tri {
+    pub at: u32,
+    pub p: [[f32; 4]; 3],
+    pub n: [[f32; 4]; 3],
+}
+
+
+
+fn v4(v: V3) -> [f32; 4] {
+    [v[0], v[1], v[2], 0.0]
+}
+
+fn v3(v: [f32; 4]) -> V3 {
+    [v[0], v[1], v[2]]
+}
+
+pub fn flat(at: u32, p: [V3; 3], n: [V3; 3]) -> Tri {
+    Tri { at, p: p.map(v4), n: n.map(v4) }
+}
+
+struct Track {
+    who: Vec<usize>,
+    from: f32,
+    fps: f32,
+    keys: Vec<Xf>,
+}
+
+struct Play {
+    clip: String,
+    at: f32,
+    speed: f32,
+    round: bool,
+}
+
+pub struct Cast<'a> {
+    pub st: &'a Stage,
+    pub ids: Vec<String>,
+    pub sc: RScene,
+    pub open: f32,
+    tracks: Vec<Track>,
+    plays: Vec<Play>,
+    driven: Vec<(usize, Arc<Motion>)>,
+    pools: Vec<(usize, Arc<crate::pool::Pool>)>,
+    sprays: Vec<(usize, Arc<crate::spray::Spray>)>,
+    now: Vec<Xf>,
+    played: f32,
+    boxes: Vec<(V3, V3)>,
+}
+
+fn mix(a: &Xf, b: &Xf, k: f32) -> Xf {
+    let l = |p: V3, q: V3| lerp(p, q, k);
+    Xf { x: l(a.x, b.x), y: l(a.y, b.y), z: l(a.z, b.z), t: l(a.t, b.t) }
+}
+
+impl Track {
+    fn at(&self, t: f32) -> Xf {
+        let q = ((t - self.from) * self.fps).clamp(0.0, (self.keys.len() - 1) as f32);
+        let i = (q as usize).min(self.keys.len() - 1);
+        let k = q - i as f32;
+        if k < 1e-5 || i + 1 >= self.keys.len() { self.keys[i] } else { mix(&self.keys[i], &self.keys[i + 1], k) }
+    }
+}
+
+impl<'a> Cast<'a> {
+    pub fn new(st: &'a Stage, a: &Value) -> Result<Cast<'a>, ApiError> {
+        let ids: Vec<String> = st.objs.keys().cloned().collect();
+        let spot: BTreeMap<&str, usize> = ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
+        let mut tracks = Vec::new();
+        for x in a["tracks"].as_array().into_iter().flatten() {
+            let who: Vec<usize> = crate::args::strs(x, "ids").iter().filter_map(|n| spot.get(n.as_str()).copied()).collect();
+            let keys: Vec<Xf> = x["m"].as_array().into_iter().flatten().map(|m| {
+                let v = |i: usize| m[i].as_f64().unwrap_or(0.0) as f32;
+                Xf { x: [v(0), v(1), v(2)], y: [v(3), v(4), v(5)], z: [v(6), v(7), v(8)], t: [v(9), v(10), v(11)] }
+            }).collect();
+            if !who.is_empty() && !keys.is_empty() {
+                tracks.push(Track { who, from: crate::args::f(x, "from", 0.0), fps: crate::args::f(x, "fps", 24.0).max(1.0), keys });
+            }
+        }
+        let mut plays = Vec::new();
+        for x in a["plays"].as_array().into_iter().flatten() {
+            let clip = crate::args::s(x, "clip", "").to_string();
+            st.clip(&clip)?;
+            plays.push(Play { clip, at: crate::args::f(x, "at", 0.0), speed: crate::args::f(x, "speed", 1.0), round: crate::args::b(x, "loop", true) });
+        }
+        let mut sc = RScene::bare(st, &ids, &Default::default());
+        let n = ids.len();
+        let boxes = ids.iter().map(|i| st.objs[i].bounds()).collect();
+        let driven = ids.iter().enumerate().filter_map(|(i, k)| Some((i, st.motions.get(k)?.clone()))).collect();
+        let own = |l: &dyn Fn(&String) -> bool| ids.iter().enumerate().filter(|(_, k)| l(k)).map(|(i, _)| i).collect::<Vec<usize>>();
+        let pools: Vec<(usize, Arc<crate::pool::Pool>)> = own(&|k| st.pools.contains_key(k)).into_iter().map(|i| (i, st.pools[&ids[i]].clone())).collect();
+        let sprays: Vec<(usize, Arc<crate::spray::Spray>)> = own(&|k| st.sprays.contains_key(k)).into_iter().map(|i| (i, st.sprays[&ids[i]].clone())).collect();
+        let skin = |sc: &RScene, i: usize| sc.soup.mat.get(sc.spans[i].0 as usize).map(|m| *m as usize);
+        for (i, p) in &pools {
+            if let Some(k) = skin(&sc, *i) {
+                (sc.sc.mats[k].pool, sc.sc.mats[k].absorb, sc.sc.mats[k].sheer) = (Some(p.look), p.absorb, true);
+            }
+        }
+        for (i, _) in &sprays {
+            if let Some(k) = skin(&sc, *i) {
+                sc.sc.mats[k].sheer = true;
+            }
+        }
+        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, driven, pools, sprays, now: vec![Xf::ID; n], played: f32::NAN, boxes })
+    }
+
+    pub fn at(&self, t: f32) -> Vec<Xf> {
+        let mut l = vec![Xf::ID; self.ids.len()];
+        for tr in &self.tracks {
+            let x = tr.at(t);
+            tr.who.iter().for_each(|i| l[*i] = x);
+        }
+        for (i, m) in &self.driven {
+            l[*i] = m.at(t).unwrap_or(Xf::ID);
+        }
+        l
+    }
+
+    fn posed(&self, t: f32) -> Result<BTreeMap<String, (Vec<V3>, Vec<V3>)>, ApiError> {
+        let (mut poses, mut weights) = (BTreeMap::new(), BTreeMap::new());
+        for p in &self.plays {
+            let c = self.st.clip(&p.clip)?;
+            let s = ((t - p.at) * p.speed).max(0.0);
+            let s = if p.round && c.duration > 0.0 { s % c.duration } else { s.min(c.duration) };
+            if !c.rig.is_empty() {
+                poses.insert(c.rig.clone(), c.pose(self.st.rig(&c.rig)?, s));
+            }
+            weights.extend(crate::morph::clip_weights(c, s));
+        }
+        Ok(crate::morph::posed_with(self.st, &self.ids, &poses, &weights))
+    }
+
+    pub fn step(&mut self, t: f32, bake: bool, eye: Option<(&Camera, f32)>) -> Result<(Vec<Xf>, bool, Vec<Tri>), ApiError> {
+        let next = self.at(t);
+        let changed = next != self.now;
+        let mut shapes = if self.plays.is_empty() || self.played == t { BTreeMap::new() } else { self.posed(t)? };
+        if self.played != t {
+            for (i, m) in &self.driven {
+                if let Some(p) = m.shape(t) {
+                    let n = crate::morph::smooth_normals(&p, &self.st.objs[&self.ids[*i]].mesh.idx);
+                    shapes.insert(self.ids[*i].clone(), (p, n));
+                }
+            }
+        }
+        let fresh = self.played != t;
+        self.played = t;
+        let mut out = Vec::new();
+        for (i, p) in self.pools.iter().filter(|_| fresh) {
+            let (pos, nrm) = p.skin(t, eye);
+            let (m, first) = (&self.st.objs[&self.ids[*i]].mesh, self.sc.spans[*i].0);
+            out.extend((0..m.nt()).map(|k| { let v = m.tri(k); Tri { at: first + k as u32, p: v.map(|j| pos[j]), n: v.map(|j| nrm[j]) } }));
+        }
+        for (i, s) in self.sprays.iter().filter(|_| fresh) {
+            out.extend(s.place(t, self.open, self.sc.spans[*i].0, self.sc.soup.pos[self.sc.spans[*i].0 as usize][0]));
+        }
+        for (i, x) in next.iter().enumerate() {
+            let own = shapes.get(&self.ids[i]);
+            if own.is_none() && (!bake || *x == self.now[i]) {
+                continue;
+            }
+            let (start, n) = self.sc.spans[i];
+            let m = &self.st.objs[&self.ids[i]].mesh;
+            for k in 0..n {
+                let g = (start + k) as usize;
+                let (p, q) = match own {
+                    Some((p, q)) if p.len() == m.nv() => { let v = m.tri(k as usize); (v.map(|j| p[j]), v.map(|j| q[j])) }
+                    _ => (self.sc.soup.pos[g], self.sc.soup.nrm[g]),
+                };
+                out.push(if bake { flat(g as u32, p.map(|p| x.point(p)), q.map(|q| x.normal(q))) } else { flat(g as u32, p, q) });
+            }
+        }
+        self.now = next.clone();
+        Ok((next, changed, out))
+    }
+
+    pub fn travel(&self, (t0, c0): (f32, &Camera), (t1, c1): (f32, &Camera), w: u32, h: u32) -> u32 {
+        let (a, b) = (self.at(t0), self.at(t1));
+        let aspect = w as f32 / h as f32;
+        let mut most = 0f32;
+        for (i, m) in &self.driven {
+            if let (Some(p), Some(q)) = (m.drift(t0), m.drift(t1))
+                && let (Some(x), Some(y)) = (c0.project(p, aspect), c1.project(q, aspect))
+                && x.0.abs() < 1.5 && x.1.abs() < 1.5 && !self.pools.iter().any(|p| p.0 == *i)
+            {
+                let d = ((x.0 - y.0) * w as f32, (x.1 - y.1) * h as f32);
+                most = most.max((d.0 * d.0 + d.1 * d.1).sqrt() * 0.5);
+            }
+        }
+        if !self.pools.is_empty() {
+            return (most.min(64.0) * 3.0) as u32;
+        }
+        for (i, (lo, hi)) in self.boxes.iter().enumerate() {
+            if a[i].det().abs() < 1e-6 || b[i].det().abs() < 1e-6 {
+                continue;
+            }
+            for k in 0..8 {
+                let p = [0, 1, 2].map(|c| if k >> c & 1 == 0 { lo[c] } else { hi[c] });
+                if let (Some(x), Some(y)) = (c0.project(a[i].point(p), aspect), c1.project(b[i].point(p), aspect)) {
+                    if x.0.abs() < 1.3 && x.1.abs() < 1.3 {
+                        let d = ((x.0 - y.0) * w as f32, (x.1 - y.1) * h as f32);
+                        most = most.max((d.0 * d.0 + d.1 * d.1).sqrt() * 0.5);
+                    }
+                }
+            }
+        }
+        most.min(400.0) as u32
+    }
+
+    pub fn moving(&self) -> bool {
+        !self.plays.is_empty() || !self.driven.is_empty() || !self.pools.is_empty() || self.tracks.iter().any(|t| t.keys.iter().any(|k| *k != t.keys[0]))
+    }
+
+    pub fn sampled(&self, i: usize, picks: &[u32], t: f32) -> Vec<(V3, V3)> {
+        let first = self.sc.spans[i].0 as usize;
+        let shape = self.driven.iter().find(|d| d.0 == i).and_then(|d| d.1.shape(t));
+        let at = self.at(t)[i];
+        let m = &self.st.objs[&self.ids[i]].mesh;
+        picks.iter().map(|k| {
+            let p = match &shape {
+                Some(l) if l.len() == m.nv() => m.tri(*k as usize).map(|j| l[j]),
+                _ => self.sc.soup.pos[first + *k as usize].map(|p| at.point(p)),
+            };
+            (mul(add(add(p[0], p[1]), p[2]), 1.0 / 3.0), norm_or(cross(sub(p[1], p[0]), sub(p[2], p[0])), Y))
+        }).collect()
+    }
+
+    pub fn live(&self) -> Vec<bool> {
+        let mut live = vec![false; self.ids.len()];
+        self.tracks.iter().flat_map(|t| &t.who).for_each(|i| live[*i] = true);
+        self.driven.iter().map(|d| d.0).chain(self.pools.iter().map(|d| d.0)).chain(self.sprays.iter().map(|d| d.0)).for_each(|i| live[i] = true);
+        if !self.plays.is_empty() {
+            self.ids.iter().enumerate().for_each(|(i, n)| live[i] |= self.st.objs[n].rig.is_some() || self.st.objs[n].follow.is_some() || !self.st.objs[n].mesh.morphs.is_empty());
+        }
+        live
+    }
+
+    pub fn physical(&self, i: usize) -> bool {
+        self.driven.iter().any(|d| d.0 == i)
+    }
+
+    pub fn points(&self, who: &[String], most: usize) -> Vec<(usize, V3, V3)> {
+        let l: Vec<usize> = self.ids.iter().enumerate().filter(|(_, n)| who.contains(n)).map(|(i, _)| i).collect();
+        let total: u32 = l.iter().map(|i| self.sc.spans[*i].1).sum();
+        let gap = (total as usize / most.max(1)).max(1);
+        let s = &self.sc.soup;
+        l.iter().flat_map(|i| { let (a, n) = self.sc.spans[*i]; (a..a + n).map(move |g| (*i, g as usize)) }).step_by(gap).map(|(i, g)| (i, mul(add(add(s.pos[g][0], s.pos[g][1]), s.pos[g][2]), 1.0 / 3.0), norm_or(cross(sub(s.pos[g][1], s.pos[g][0]), sub(s.pos[g][2], s.pos[g][0])), Y))).collect()
+    }
+}
+
+type Tree = Arc<engine_core_trace::bvh::Bvh>;
+
+pub struct Slow {
+    still: Option<(Arc<Soup>, Tree, Vec<Tree>)>,
+    tris: BTreeMap<u32, ([V3; 3], [V3; 3])>,
+    live: Vec<bool>,
+}
+
+fn part(s: &Soup, keep: impl Fn(usize) -> bool, own: &BTreeMap<u32, ([V3; 3], [V3; 3])>) -> Soup {
+    let l: Vec<usize> = (0..s.pos.len()).filter(|g| keep(*g)).collect();
+    Soup {
+        pos: l.iter().map(|g| own.get(&(*g as u32)).map_or(s.pos[*g], |x| x.0)).collect(),
+        nrm: l.iter().map(|g| own.get(&(*g as u32)).map_or(s.nrm[*g], |x| x.1)).collect(),
+        uv: l.iter().map(|g| s.uv[*g]).collect(),
+        col: l.iter().map(|g| s.col[*g]).collect(),
+        mat: l.iter().map(|g| s.mat[*g]).collect(),
+        obj: l.iter().map(|g| s.obj[*g]).collect(),
+    }
+}
+
+impl Slow {
+    pub fn new(c: &Cast) -> Slow {
+        Slow { still: None, tris: BTreeMap::new(), live: c.live() }
+    }
+
+    pub fn scene(&mut self, c: &Cast, new: &[Tri]) -> Scene {
+        new.iter().for_each(|t| drop(self.tris.insert(t.at, (t.p.map(v3), t.n.map(v3)))));
+        let s = &c.sc.soup;
+        let crowd = &c.sc.bvh;
+        let (still, tree, kinds) = self.still.get_or_insert_with(|| {
+            let g = Arc::new(part(s, |g| !self.live[s.obj[g] as usize], &BTreeMap::new()));
+            let b = Blas::new(g.clone());
+            (g, b.bvh, crowd.protos.iter().map(|p| Blas::new(p.soup.clone()).bvh).collect())
+        });
+        let mut blas = Vec::new();
+        if !still.pos.is_empty() {
+            blas.push(Blas { geo: still.clone(), bvh: tree.clone() });
+        }
+        if self.live.iter().any(|x| *x) {
+            blas.push(Blas::new(Arc::new(part(s, |g| self.live[s.obj[g] as usize], &self.tris))));
+        }
+        let mut inst: Vec<Inst> = (0..blas.len()).map(|i| Inst::at(i as u32, IDENT, 0, [1.0; 3], 0)).collect();
+        let first = blas.len() as u32;
+        blas.extend(crowd.protos.iter().zip(&*kinds).map(|(p, b)| Blas { geo: p.soup.clone(), bvh: b.clone() }));
+        inst.extend(crowd.list.iter().map(|x| Inst::at(first + x.proto, crate::rays::rows(x.xf), 0, [1.0; 3], x.obj)));
+        let mut sc = Scene::new(blas, inst, c.sc.sc.mats.clone(), c.sc.sc.texs.clone(), c.ids.clone());
+        (sc.lo, sc.hi, sc.bump) = (c.sc.lo, c.sc.hi, c.sc.sc.bump);
+        sc
+    }
+}

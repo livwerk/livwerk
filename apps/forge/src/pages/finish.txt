@@ -1,0 +1,3 @@
+- inspect 看一遍,--contacts 看接缝;report 看面数和看不见的面;毛病清零,故意悬空的写 float: true。
+- render 推近两三张自己看:大片光面、明显重复、没厚度的薄片,回去加层次。
+- 只让改一处的,diff --allow 核一遍别处没动。

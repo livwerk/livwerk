@@ -1,0 +1,200 @@
+use crate::args;
+use crate::photo::View;
+use crate::plume::{self, Now};
+use crate::reel_cast::{Cast, Slow, Tri};
+use crate::reel_clean::{Held, clean};
+use crate::reel_out::{Enc, bright, bytes, paste, thumb};
+use crate::reel_watch::Watch;
+use crate::stage::{Stage, Tex};
+use engine_api::{ApiError, Value, json};
+use engine_core_mesh::v::*;
+use engine_core_trace::{Camera, Frame, Setup, Shot, display};
+use std::collections::VecDeque;
+use std::time::Instant;
+
+struct Eyes(Vec<Vec<f32>>);
+
+impl Eyes {
+    fn at(&self, q: f32) -> Camera {
+        let q = q.clamp(0.0, (self.0.len() - 1) as f32);
+        let i = (q as usize).min(self.0.len() - 1);
+        let (a, b, k) = (&self.0[i], &self.0[(i + 1).min(self.0.len() - 1)], q - i as f32);
+        let m = |j: usize| a[j] + (b[j] - a[j]) * k;
+        let fwd = norm([m(3), m(4), m(5)]);
+        let right = norm_or(cross([m(6), m(7), m(8)], fwd), X);
+        Camera { pos: [m(0), m(1), m(2)], fwd, right, up: cross(fwd, right), tan_half: m(9), ortho: None, shift: [0.0; 2], aperture: m(11), focus: m(10) }
+    }
+
+    fn still(&self) -> bool {
+        self.0.iter().all(|x| *x == self.0[0])
+    }
+}
+
+
+
+struct Look<'a> {
+    set: Setup,
+    bounces: u32,
+    cast: Cast<'a>,
+    rig: Slow,
+    size: (u32, u32),
+    lamps: usize,
+    air: Vec<Now>,
+    back: bool,
+    took: [f64; 2],
+}
+
+impl Look<'_> {
+    fn shot<'s>(sc: &'s engine_core_trace::Scene, set: &'s Setup, bounces: u32, seed: u32, back: bool) -> Shot<'s> {
+        let mut s = Shot::new(sc, set);
+        (s.bounces, s.seed, s.backdrop) = (bounces, seed, back);
+        s
+    }
+
+    fn frame(&mut self, steps: &[(f32, Camera)], spp: u32, seed: u32) -> Result<Frame, ApiError> {
+        let each = (spp / steps.len() as u32).max(1);
+        let mut parts = Vec::new();
+        let to = plume::sun(&self.set).0;
+        let many = self.cast.st.plumes.len();
+        let now: Vec<Option<Now>> = self.cast.st.plumes.iter().map(|p| p.at(steps[0].0, to)).collect();
+        for (k, n) in now.iter().enumerate().take(many) {
+            self.set.lamps[self.lamps + k] = n.as_ref().map_or_else(plume::dark, plume::lamp);
+        }
+        self.air = now.into_iter().flatten().collect();
+        for (i, (t, cam)) in steps.iter().enumerate() {
+            let t0 = Instant::now();
+            let (_, _, tris): (Vec<Xf>, bool, Vec<Tri>) = self.cast.step(*t, true, Some((cam, self.size.0 as f32 / self.size.1 as f32)))?;
+            self.took[0] += t0.elapsed().as_secs_f64();
+            self.set.cam = *cam;
+            self.set.time = *t;
+            self.set.open = self.cast.open;
+            let sc = self.rig.scene(&self.cast, &tris);
+            parts.push(engine_core_trace::frame::render(&Self::shot(&sc, &self.set, self.bounces, seed + i as u32 * 7919, self.back), self.size.0, self.size.1, each));
+        }
+        Ok(Frame::average(parts).expect("nonempty sample list"))
+    }
+}
+
+struct Out {
+    enc: Enc,
+    hdr: Option<Enc>,
+    watch: Watch,
+    auto: Option<f32>,
+    strength: f32,
+    picks: [usize; 3],
+    thumbs: Vec<Tex>,
+    size: (u32, u32),
+    cost: [f64; 4],
+    wide: u32,
+}
+
+type Px = (Vec<u8>, Vec<u8>);
+
+impl Out {
+    fn paint(&mut self, l: &[&Held], mid: usize, set: &Setup) -> Result<Px, ApiError> {
+        let t0 = Instant::now();
+        let mut fr = clean(l,mid,self.strength);
+        plume::paint(&mut fr, &l[mid].air, &l[mid].cam, set, self.thumbs.len() as u32);
+        self.cost[1] += t0.elapsed().as_secs_f64();
+        let t0 = Instant::now();
+        let cam = l[mid].cam;
+        let auto = *self.auto.get_or_insert_with(|| display::meter(&fr, set.display.auto));
+        let shown = display::present(&fr, &set.display, &cam, auto);
+        self.watch.see(&fr, &shown, &cam, &l[mid].at);
+        let px = (bytes(&shown, self.size.0), if self.hdr.is_some() { bright(&fr.rgb, self.size.0, auto * set.display.exposure) } else { Vec::new() });
+        self.cost[2] += t0.elapsed().as_secs_f64();
+        Ok(px)
+    }
+
+    fn put(&mut self, i: usize, (px, wide): &Px) -> Result<(), ApiError> {
+        for _ in self.picks.iter().filter(|p| **p == i) {
+            self.thumbs.push(thumb(px, self.size.0, self.size.1, self.wide));
+        }
+        let t0 = Instant::now();
+        let r = self.enc.put(px).and_then(|_| self.hdr.as_mut().map_or(Ok(()), |h| h.put(wide)));
+        self.cost[3] += t0.elapsed().as_secs_f64();
+        r
+    }
+}
+
+pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Value, ApiError> {
+    let t0 = Instant::now();
+    let path = args::path(a, "path")?;
+    let size = args::floats(a, "size");
+    let (w, h) = (size.first().map_or(1280, |x| *x as u32).clamp(64, 4096) / 2 * 2, size.get(1).map_or(720, |x| *x as u32).clamp(64, 4096) / 2 * 2);
+    let fps = args::f(a, "fps", 24.0).clamp(1.0, 120.0);
+    let from = args::f(a, "from", 0.0);
+    let eyes = Eyes(a["cam"].as_array().into_iter().flatten().map(|k| k.as_array().into_iter().flatten().filter_map(|x| x.as_f64().map(|x| x as f32)).collect::<Vec<f32>>()).collect());
+    if eyes.0.is_empty() || eyes.0.iter().any(|k| k.len() != 12) {
+        return Err(args::bad("cam", "每一刻要 12 个数:位置、朝向、上方、半视角正切、对焦距离、光圈半径", &Value::Null));
+    }
+    let n = (eyes.0.len() - 1).max(1);
+    let spp = args::u(a, "spp", 48).clamp(1, 4096);
+    let shutter = args::f(a, "shutter", 0.5).clamp(0.0, 1.0);
+    let cast = Cast::new(st, a)?;
+    if cast.sc.tris() == 0 {
+        return Err(ApiError::new("empty", "工作台是空的,没有东西可拍"));
+    }
+    let mut set = set;
+    set.cam = eyes.at(0.0);
+    let lamps = set.lamps.len();
+    set.lamps.extend(st.plumes.iter().map(|_| plume::dark()));
+    let bounces = args::u(a, "bounces", 5).clamp(1, 16);
+    if !matches!(args::s(a,"device","cpu"),"cpu" | "auto") { return Err(ApiError::bad_args("Only CPU rendering is available")); }
+    let rig = Slow::new(&cast);
+    let device = "cpu";
+    let names = cast.ids.clone();
+    let still = st.plumes.is_empty() && eyes.still() && !cast.moving() && !(set.fog.on() && set.fog.wind != [0.0; 3]);
+    let steps = if !still && shutter > 0.0 { args::u(a, "steps", 4).clamp(1, 16).min(spp) } else { 1 };
+    let mut out = Out { enc: Enc::new(&path, w, h, fps, 12, false)?, hdr: if args::b(a, "hdr", false) { Some(Enc::new(&path.with_extension("hdr.mp4"), w, h, fps, 12, true)?) } else { None }, watch: Watch::new(&cast, &args::strs(a, "subject"), fps), auto: None, strength: args::f(a, "denoise", 0.6), picks: [n / 12, n / 2, n - 1 - n / 12], thumbs: Vec::new(), size: (w, h), cost: [0.0; 4], wide: args::u(a, "thumb", 384) };
+    let mut look = Look { set, bounces, cast, rig, size: (w, h), lamps, air: Vec::new(), back: view.is_none(), took: [0.0; 2] };
+    if still {
+        let cam = eyes.at(0.0);
+        let fr = look.frame(&[(from, cam)], spp * 4, 1)?;
+        let one = Held::new(fr, cam, look.cast.at(from), &look.set, view.as_ref(), std::mem::take(&mut look.air));
+        let px = out.paint(&[&one], 0, &look.set)?;
+        (0..n).try_for_each(|i| out.put(i, &px))?;
+    } else {
+        let reach = if out.strength > 0.0 { 2usize } else { 0 };
+        let (mut ring, mut next): (VecDeque<Held>, usize) = (VecDeque::new(), 0);
+        for f in 0..n {
+            let steps = if steps > 1 { look.cast.travel((from + f as f32 / fps, &eyes.at(f as f32)), (from + (f as f32 + shutter) / fps, &eyes.at(f as f32 + shutter)), w, h).div_ceil(3).clamp(steps, spp.min(24).max(steps)) } else { 1 };
+            look.cast.open = shutter / fps / steps as f32;
+            let list: Vec<(f32, Camera)> = (0..steps).map(|k| {
+                let q = f as f32 + shutter * ((k + steps / 2) % steps) as f32 / steps as f32;
+                (from + q / fps, eyes.at(q))
+            }).collect();
+            let t1 = Instant::now();
+            let fr = look.frame(&list, spp, 1 + f as u32 * 7919)?;
+            out.cost[0] += t1.elapsed().as_secs_f64();
+            let t1 = Instant::now();
+            ring.push_back(Held::new(fr, list[0].1, look.cast.at(list[0].0), &look.set, view.as_ref(), std::mem::take(&mut look.air)));
+            out.cost[1] += t1.elapsed().as_secs_f64();
+            let first = f + 1 - ring.len();
+            let upto = if f + 1 == n { n } else { (f + 1).saturating_sub(reach) };
+            while next < upto {
+                let l: Vec<&Held> = ring.iter().skip((next - first).saturating_sub(reach)).take(reach + 1 + (next - first).min(reach)).collect();
+                let px = out.paint(&l, (next - first).min(reach), &look.set)?;
+                out.put(next, &px)?;
+                next += 1;
+            }
+            (first..next.saturating_sub(reach)).for_each(|_| drop(ring.pop_front()));
+        }
+    }
+    let issues = out.watch.tell(&names);
+    out.enc.end()?;
+    if let Some(h) = out.hdr {
+        h.end()?;
+    }
+    let (tw, th) = (out.thumbs[0].w, out.thumbs[0].h);
+    let mut strip = Tex::new(tw * 3 + 8, th, true);
+    strip.px.fill(255);
+    out.thumbs.iter().take(3).enumerate().for_each(|(i, t)| paste(&mut strip, t, i as u32 * (tw + 4), 0));
+    let pic = path.with_extension("png");
+    crate::cmd_io::save_png(&pic, &strip)?;
+    let mut v = json!({"path": path.display().to_string(), "passes": [pic.display().to_string()], "device": device, "frames": n, "secs": n as f32 / fps, "spp": spp, "issues": issues, "smart": false, "cost": out.cost.iter().chain(&look.took).map(|x| (x * 10.0).round() / 10.0).collect::<Vec<f64>>(), "ms": t0.elapsed().as_millis() as u64});
+    if args::b(a, "hdr", false) {
+        v["passes"] = json!([pic.display().to_string(), path.with_extension("hdr.mp4").display().to_string()]);
+    }
+    Ok(v)
+}

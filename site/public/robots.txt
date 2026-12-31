@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://livwerk.org/sitemap.xml

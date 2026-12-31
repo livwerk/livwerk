@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 2,
+  "tags": [
+    "objects",
+    "modules",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Vine clasp",
+      "blurb": "Curl the gold leaves, resize the oval gem or hide the three chains. The code builds every facet."
+    }
+  }
+}

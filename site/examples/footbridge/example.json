@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 18,
+  "tags": [
+    "building",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Suspension footbridge",
+      "blurb": "Span and sag drive the cables, the hangers and every plank."
+    }
+  }
+}

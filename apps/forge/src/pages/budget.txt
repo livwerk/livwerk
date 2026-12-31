@@ -1,0 +1,4 @@
+  budget("mobile-web")  10 万面 绘制 80 显存 64 MB 文件 10 MB;"web" 50 万 200 256 MB 40 MB;"pc" 300 万 1000 1 GB 200 MB
+自己定:budget({ tris: 50000, draws: 60, tex: "64MB", file: "8MB", side: 2048, near: 0.3 }),near 最近几米看。成套的用 export --target。
+detail("fine" | "low" | "poly" | 数)。--fmesh 存引擎成品
+低模:lowpoly(车, { tris: 45000, size: 2048, apart: [{ of: 门, at: 转轴点 }], eye: [眼睛点] }),细节烘进一套图(bake: false 只减面),近中远三档在 low/

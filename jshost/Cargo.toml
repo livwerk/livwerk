@@ -1,0 +1,11 @@
+[package]
+name = "engine-jshost"
+version.workspace = true
+license-file.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+v8 = { workspace = true }
+engine-jsabi = { workspace = true }
+
