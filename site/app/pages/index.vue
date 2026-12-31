@@ -7,9 +7,9 @@ useHead({ titleTemplate: '%s' })
 <template>
   <div>
     <HomeShowcase />
+    <HomeHero />
     <HomeChecks />
     <HomeExamples />
-    <LazyHomeHero hydrate-on-visible />
     <HomePackages />
     <HomeInstall />
   </div>

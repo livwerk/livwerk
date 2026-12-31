@@ -13,13 +13,14 @@ const move = (step: number) => { index.value = (index.value + step + villa.shots
 <template>
   <section class="villa relative isolate overflow-hidden bg-neutral-950 text-white" :aria-label="t('home.showcase.views')">
     <img :src="scene.src" :srcset="index === 0 ? '/showcase/villa/living-small.webp 960w, /showcase/villa/villa-living.webp 1920w' : undefined" sizes="100vw" :width="scene.w" :height="scene.h" :alt="textOf(scene.text).title" fetchpriority="high" class="absolute inset-0 -z-20 size-full object-cover">
-    <div class="page flex h-full flex-col">
-      <div class="my-auto py-12 sm:py-16">
+    <div class="page flex min-h-[inherit] flex-col">
+      <div class="my-auto py-10 sm:py-14">
         <p class="eyebrow flex items-center gap-3"><span class="size-2 bg-(--mark)" />{{ t('home.showcase.title') }}</p>
-        <h1 class="mt-6 text-[clamp(2.6rem,6.6vw,6.85rem)] leading-[0.98] font-semibold tracking-[-0.05em]">{{ t('home.headline') }}<br><em class="font-serif font-normal tracking-[-0.045em] [word-spacing:0.08em]">{{ t('home.medium') }}</em></h1>
+        <h1 class="mt-6 text-[clamp(2.6rem,6vw,6rem)] leading-[0.98] font-semibold tracking-[-0.05em]">{{ t('home.headline') }}<br><em class="font-serif font-normal tracking-[-0.045em] [word-spacing:0.08em]">{{ t('home.medium') }}</em></h1>
         <p class="mt-6 max-w-[28rem] leading-relaxed text-white/90 sm:text-lg">{{ t('home.lead') }}</p>
         <div class="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4 text-sm font-semibold sm:text-base">
-          <NuxtLink :to="localePath({ path: '/playground', query: { example: 'orrery' } })" class="inline-flex items-center gap-3 rounded-lg bg-(--mark) px-4 py-3 text-(--on-mark) transition-colors hover:bg-white sm:px-5">{{ t('home.open') }}<UIcon name="i-lucide-arrow-up-right" class="size-4" /></NuxtLink>
+          <a href="#try" class="inline-flex items-center gap-3 rounded-lg bg-(--mark) px-4 py-3 text-(--on-mark) transition-colors hover:bg-white sm:px-5">{{ t('home.open') }}<UIcon name="i-lucide-arrow-down" class="size-4" /></a>
+          <NuxtLink :to="localePath({ path: '/playground', query: { example: 'orrery' } })" class="inline-flex items-center gap-2 hover:text-(--mark)">{{ t('home.clockAction') }}<UIcon name="i-lucide-arrow-up-right" class="size-4" /></NuxtLink>
           <a href="#install" class="inline-flex items-center gap-2 hover:text-(--mark)">{{ t('home.install.link') }}<UIcon name="i-lucide-arrow-down" class="size-4" /></a>
         </div>
       </div>
@@ -43,14 +44,14 @@ const move = (step: number) => { index.value = (index.value + step + villa.shots
 </template>
 
 <style scoped>
-.villa { height: clamp(36rem, min(53vw, 78svh), 55rem); }
+.villa { height: auto; min-height: min(48vw, 43rem); }
 .villa img { object-position: 52% 52%; }
 .villa::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(90deg, #100e0aec, #141009b3 29%, transparent 66%), linear-gradient(transparent 70%, #100e0ae0);
+  background: linear-gradient(90deg, #100e0aec, #141009b3 35%, transparent 74%), linear-gradient(transparent 70%, #100e0ae0);
 }
 .villa :focus-visible { outline-color: var(--mark); }
 @media (max-width: 640px) {

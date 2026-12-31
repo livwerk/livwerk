@@ -1,12 +1,17 @@
 {
   "home": {
     "title": "Livwerk — 3D modeling in JavaScript",
-    "headline": "3D modeling",
-    "lead": "Build a 3D model you can edit like code. Change a dimension, swap a part, then export a GLB or share the whole design as an npm package.",
-    "open": "Try in browser",
+    "headline": "Build in 3D.",
+    "lead": "JavaScript builds the geometry. Pick a part to find the line that made it. You or your AI agent can change that line and rebuild the model.",
+    "open": "Try a 30-second edit",
+    "clockAction": "Edit the Orrery",
+    "lesson": "Hands-on  /  Ripple lamp",
+    "choose": "Number of wave peaks",
+    "fallback": "Static preview. Open the editor to try your changes.",
+    "nextLesson": "Next lesson: swap parts on the Tide lamp",
     "read": "Read the docs",
-    "hint": "Drag the highlighted values.",
-    "edit": "Open editor",
+    "hint": "Drag a highlighted number in the code, or open the editor to export your GLB or source.",
+    "edit": "Edit & export",
     "source": "Source code of the lamp",
     "drag": "{name}, drag to change",
     "lampAlt": "A table lamp: a glowing cylinder inside a ring of wooden fins whose heights follow a wave",
@@ -51,22 +56,22 @@
       "views": "Villa views"
     },
     "work": {
-      "title": "Why Livwerk?",
+      "title": "From a first edit to a reusable model",
       "read": {
-        "title": "Keep the design editable.",
-        "body": "A mesh records where the vertices ended up. Your JavaScript records why. Change the tooth count on a bicycle and the chain follows the new gears."
+        "title": "Change the rule.",
+        "body": "Each fin gets its height from the same wave. Change the formula once and every fin takes its new shape, even if you double the number of fins."
       },
       "check": {
-        "title": "Find the part that failed.",
-        "body": "Click a part to jump to its source. Geometry checks flag gaps and overlaps, with named parts and line numbers you or a coding agent can act on."
+        "title": "Give AI a line to fix.",
+        "body": "Geometry checks report gaps and overlaps by part and source line. Give that report to a coding agent, review its patch, then run the checks again."
       },
       "glb": {
-        "title": "Ship a model or a tool.",
-        "body": "Export a GLB for a game or a website. Share the source as a versioned package when others need to adjust sizes, materials or parts."
+        "title": "Choose what to share.",
+        "body": "Send a GLB to a viewer, the source to a collaborator, or a versioned npm package to someone who needs the lamp in a dozen sizes."
       }
     },
     "examples": {
-      "title": "Fine details, written in code.",
+      "title": "A clockwork sky. A curl of gold.",
       "body": "Select a finish to compare studio renders. Open the source to make your own version.",
       "source": "Edit this model",
       "close": "Vine clasp in detail",
@@ -74,9 +79,9 @@
       "clock": "Choose a finish, then open the clock in the Playground to edit that edition.",
       "clasp": "Sixteen curled leaves, each shaped in code."
     },
-    "medium": "in JavaScript.",
-    "live": "Shape a lamp with one number.",
-    "liveBody": "The fins follow a wave. Drag peaks from 3 to 5, or use the arrow keys. Pick a part in the preview to find the line that made it.",
+    "medium": "Edit in JavaScript.",
+    "live": "One number reshapes the lamp.",
+    "liveBody": "Select 5 to turn three crests into five. Then tap a wooden fin to see its source line.",
     "install": {
       "link": "Install",
       "title": "Start with a lamp.",
@@ -89,7 +94,7 @@
         "label": "Playground",
         "platform": "Browser · No install",
         "head": "Make your first change",
-        "body": "Open the Ripple lamp, change Crests around the ring to 5, then choose Export. Save a GLB for a viewer or the source project to keep editing.",
+        "body": "Open the Ripple lamp, set Crests around the ring to 5, then choose Export. Save a GLB for a viewer or the source project to keep editing.",
         "action": "Try the lamp"
       },
       "cli": {

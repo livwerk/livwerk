@@ -12,9 +12,9 @@ const run = 'run main.livwerk.js --var peaks=5 --out out'
 const commands = {
   browser: '',
   cli: '.\\livwerk.exe version\n.\\livwerk.exe ' + run,
-  npm: 'npm install @livwerk/cli@0.10.0\nnpx livwerk ' + run,
-  bun: 'bun add @livwerk/cli@0.10.0\nbun --bun run livwerk ' + run,
-  wasm: 'npm install @livwerk/wasm@0.10.0',
+  npm: 'npm install @livwerk/cli@' + brand.version + '\nnpx livwerk ' + run,
+  bun: 'bun add @livwerk/cli@' + brand.version + '\nbun --bun run livwerk ' + run,
+  wasm: 'npm install @livwerk/wasm@' + brand.version,
 }
 const embed = "import { run } from '@livwerk/wasm'\nconst { glb, report } = await run('import { box } from \"livwerk\"; box(\"seat\", { size: [1, 0.05, 0.4] })')\nconsole.log(glb.byteLength, report)"
 const copied = ref(false)
@@ -62,7 +62,7 @@ onMounted(async () => {
         <p v-else-if="current !== 'browser'" class="mt-4 text-sm text-muted">{{ t('home.install.local') }}</p>
         <div class="mt-6 flex flex-wrap items-center gap-6">
           <UButton v-if="current === 'browser'" :to="localePath({ path: '/playground', query: { example: 'ripple-lamp' } })" size="lg" trailing-icon="i-lucide-arrow-up-right">{{ t(prefix + 'action') }}</UButton>
-          <UButton v-if="current === 'cli' && ready" to="https://github.com/livwerk/livwerk/releases/tag/v0.10.0" external size="lg">{{ t(prefix + 'action') }}</UButton>
+          <UButton v-if="current === 'cli' && ready" :to="`https://github.com/livwerk/livwerk/releases/tag/v${brand.version}`" external size="lg">{{ t(prefix + 'action') }}</UButton>
           <NuxtLink :to="localePath(current === 'browser' ? '/docs/first-model' : '/docs/command-line')" class="text-sm font-semibold hover:underline">{{ t(current === 'browser' ? 'docs.start' : 'home.install.docs') }}</NuxtLink>
         </div>
       </div>
