@@ -6,7 +6,7 @@ use engine_api::{ApiError, Value, json};
 use std::collections::BTreeMap;
 
 pub fn many(n: f64) -> String {
-    if n >= 1e8 { format!("{:.2} 亿", n / 1e8) } else if n >= 1e4 { format!("{:.1} 万", n / 1e4) } else { format!("{n:.0}") }
+    if n >= 1e6 { format!("{:.2}M", n / 1e6) } else if n >= 1e4 { format!("{:.1}K", n / 1e3) } else { format!("{n:.0}") }
 }
 
 fn ranked(mut l: Vec<(String, f64)>) -> Vec<(String, f64, f64)> {
@@ -35,16 +35,16 @@ pub fn stuck(st: &Stage, ids: &[String], want: &Want, now: &[f64; 4], pictures: 
     let head = |l: &[(String, f64, f64)]| l.iter().take(3).map(|(n, _, k)| format!("{n} {}", pct(*k))).collect::<Vec<_>>().join("、");
     let (mut why, mut cut) = (Vec::new(), Vec::new());
     if over[0] {
-        why.push(format!("面数减到 {} 就减不动了,预算是 {}。占得最多的:{}", many(now[0]), many(want.most[0]), head(&by_tris)));
+        why.push(format!("Cannot reduce below {} triangles; budget: {}. Largest contributors: {}", many(now[0]), many(want.most[0]), head(&by_tris)));
     }
     if over[1] {
-        why.push(format!("绘制次数并到 {:.0} 次就并不动了,预算是 {:.0}。占得最多的:{}", now[1], want.most[1], head(&by_draws)));
+        why.push(format!("Cannot merge below {:.0} draw calls; budget: {:.0}. Largest contributors: {}", now[1], want.most[1], head(&by_draws)));
     }
     if over[2] {
-        why.push(format!("贴图显存 {:.1} MB,预算是 {:.1} MB。占得最多的:{}", now[2] / 1e6, want.most[2] / 1e6, head(&by_tex)));
+        why.push(format!("Texture memory {:.1} MB; budget: {:.1} MB. Largest contributors: {}", now[2] / 1e6, want.most[2] / 1e6, head(&by_tex)));
     }
     if over[3] {
-        why.push(format!("文件 {:.2} MB,预算是 {:.2} MB:贴图占 {},网格、摆放和动作占 {}", now[3] / 1e6, want.most[3] / 1e6, pct(pictures / now[3]), pct(1.0 - pictures / now[3])));
+        why.push(format!("File {:.2} MB; budget: {:.2} MB. Textures: {}; meshes, transforms and animation: {}", now[3] / 1e6, want.most[3] / 1e6, pct(pictures / now[3]), pct(1.0 - pictures / now[3])));
     }
     if over[0] || over[3] && pictures < now[3] * 0.5 {
         let need = if over[0] { now[0] - want.most[0] } else { now[0] * (1.0 - want.most[3] / now[3]) };
@@ -53,10 +53,10 @@ pub fn stuck(st: &Stage, ids: &[String], want: &Want, now: &[f64; 4], pictures: 
             let each = o.mesh.nt() as f64;
             let text = if o.copies() > 1 {
                 let left = o.copies() as f64 - (need / each).ceil();
-                let way = if left >= 1.0 { format!("减到 {left:.0} 件就够") } else { "全去掉也还差一些".to_string() };
-                format!("{n}:{} 件,每件 {each:.0} 面,占面数 {}、表面 {}。{way}", o.copies(), pct(*k), pct(w))
+                let way = if left >= 1.0 { format!("Reduce to {left:.0} objects") } else { "Removing all would still exceed the budget".to_string() };
+                format!("{n}: {} objects, {each:.0} triangles each, {} of triangles and {} of surface area. {way}", o.copies(), pct(*k), pct(w))
             } else {
-                format!("{n}:{},占面数 {}、表面 {}{}", many(*t), pct(*k), pct(w), if o.mesh.skinned() { "(带骨架,自动最多减到四分之一)" } else { "" })
+                format!("{n}: {}, {} of triangles and {} of surface area{}", many(*t), pct(*k), pct(w), if o.mesh.skinned() { " (rigged; automatic reduction stops at one quarter)" } else { "" })
             };
             (k * (k / w.max(1e-4)).sqrt().min(30.0), text)
         }).collect();
@@ -65,7 +65,7 @@ pub fn stuck(st: &Stage, ids: &[String], want: &Want, now: &[f64; 4], pictures: 
         let (all, top) = (many_of.iter().map(|x| x.1).sum::<f64>(), many_of.iter().map(|x| x.1).fold(0.0, f64::max));
         if top < need && all > need {
             let n: usize = many_of.iter().map(|x| st.objs[&x.0].copies()).sum();
-            cut.push(format!("一群一群摆的 {n} 件一起减到 {:.0} 件左右就够({} 等)", n as f64 * (1.0 - need / all), many_of[0].0));
+            cut.push(format!("Reduce the {n} grouped objects to about {:.0} total (including {})", n as f64 * (1.0 - need / all), many_of[0].0));
         }
         cut.extend(l.into_iter().take(3).map(|x| x.1));
     }
@@ -73,11 +73,11 @@ pub fn stuck(st: &Stage, ids: &[String], want: &Want, now: &[f64; 4], pictures: 
         cut.extend(by_draws.iter().filter(|x| x.1 > 1.0).take(3).map(|(n, d, _)| {
             let o = &st.objs[n];
             let sheer = o.mesh.mats.iter().filter(|m| st.mat(m).alpha != crate::stage::Alpha::Opaque).count();
-            format!("{n}:画 {d:.0} 次,一种材质一次{}", if sheer > 0 { format!(",其中 {sheer} 种透明或镂空的并不了") } else { String::new() })
+            format!("{n}: {d:.0} draws, one per material{}", if sheer > 0 { format!(", including {sheer} transparent or masked materials that cannot merge") } else { String::new() })
         }));
         let single = by_draws.iter().filter(|x| x.1 <= 1.0).count() as f64;
         if single > want.most[1] {
-            cut.push(format!("{single:.0} 个物体各画一次(骨架、会转的、带物理的不能并):去掉不用动的关节,或者减少种类"));
+            cut.push(format!("{single:.0} objects require separate draws (rigged, rotating or physics objects cannot merge). Remove unused joints or reduce variety"));
         }
     }
     (why, cut)

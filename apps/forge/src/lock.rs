@@ -35,7 +35,7 @@ impl Kept {
 
 pub type Set = Arc<Vec<Arc<Kept>>>;
 
-fn hex(b: &[u8]) -> String {
+pub(crate) fn hex(b: &[u8]) -> String {
     sha256(b).iter().map(|x| format!("{x:02x}")).collect()
 }
 
@@ -84,13 +84,13 @@ fn weigh(p: &Pkg, dir: &Path) -> Result<Arc<Kept>, String> {
     files.retain(|f| f.0 != manifest);
     let lines = crate::par::rows(files.len() as u32, &|i| {
         let (rel, at, _) = &files[i as usize];
-        std::fs::read(at).map(|b| format!("{}  {rel}\n", hex(&b))).map_err(|e| format!("读 {} 失败:{e}", at.display()))
+        std::fs::read(at).map(|b| format!("{}  {rel}\n", hex(&b))).map_err(|e| format!("Cannot read {}: {e}", at.display()))
     }).into_iter().collect::<Result<Vec<_>, String>>()?;
     let list = match given {
         Some(l) => {
             let known: BTreeSet<&str> = l.lines().collect();
             if let Some(x) = lines.iter().find(|x| !known.contains(x.trim_end())) {
-                return Err(format!("包里库 {} 的 {} 和打包时不一样了", p.name(), x.trim_end().split_once("  ").map_or("", |x| x.1)));
+                return Err(format!("In package {}, file {} has changed since bundling.", p.name(), x.trim_end().split_once("  ").map_or("", |x| x.1)));
             }
             l
         }
@@ -113,7 +113,7 @@ pub fn set(top: &Path) -> Result<Set, String> {
         if !seen.insert(dir.clone()) {
             continue;
         }
-        let p = crate::pkgs::read(&dir).ok_or_else(|| format!("{} 里没有 package.json", dir.display()))?;
+        let p = crate::pkgs::read(&dir).ok_or_else(|| format!("Missing package.json in {}", dir.display()))?;
         out.push(weigh(&p, &dir)?);
         next.extend(needs(&p, &dir).into_iter().map(|x| x.1));
     }
@@ -137,9 +137,9 @@ pub fn input(home: &Path) -> PathBuf {
 fn load(home: &Path) -> Result<serde_json::Map<String, Value>, String> {
     let at = input(home);
     match std::fs::read_to_string(&at) {
-        Ok(t) => serde_json::from_str(&t).map_err(|e| format!("{} 坏了:{e}", at.display())),
+        Ok(t) => serde_json::from_str(&t).map_err(|e| format!("Invalid lockfile {}: {e}", at.display())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
-        Err(e) => Err(format!("读 {} 失败:{e}", at.display())),
+        Err(e) => Err(format!("Cannot read {}: {e}", at.display())),
     }
 }
 
@@ -147,7 +147,7 @@ fn save(home: &Path, add: &BTreeMap<String, Value>) -> Result<(), String> {
     let mut all: BTreeMap<String, Value> = load(home)?.into_iter().collect();
     all.extend(add.iter().map(|(k, v)| (k.clone(), v.clone())));
     let (at, tmp) = (home.join(FILE), home.join(format!("{FILE}.{}", crate::pid())));
-    std::fs::write(&tmp, serde_json::to_string_pretty(&all).unwrap_or_default() + "\n").and_then(|_| std::fs::rename(&tmp, &at)).map_err(|e| format!("写 {} 失败:{e}", at.display()))
+    std::fs::write(&tmp, serde_json::to_string_pretty(&all).unwrap_or_default() + "\n").and_then(|_| std::fs::rename(&tmp, &at)).map_err(|e| format!("Cannot write {}: {e}", at.display()))
 }
 
 pub fn agree(home: &Path, l: &Set) -> Result<bool, String> {
@@ -155,12 +155,12 @@ pub fn agree(home: &Path, l: &Set) -> Result<bool, String> {
     let k = &l[0];
     let Some(v) = all.get(&k.name) else { return Ok(false) };
     let (was, n) = (v["version"].as_str().unwrap_or_default(), &k.name);
-    let fix = format!("认现在装的:livwerk lock {n}");
+    let fix = format!("After reviewing the update, accept it with livwerk lock {n}.");
     if was != k.version {
-        return Err(format!("库 {n} 和 {FILE} 对不上:锁的是 {was},装着的是 {}。换回去:bun add {n}@{was};{fix}", k.version));
+        return Err(format!("{FILE} pins {n} to {was}, but {} is installed. To restore it, run bun add {n}@{was}. {fix}", k.version));
     }
     if v["sha256"] != json!(k.sha) {
-        return Err(format!("库 {n} {was} 的内容和 {FILE} 记的不一样,有文件被改过。重装:删掉 node_modules/{n} 再 bun install;{fix}"));
+        return Err(format!("The contents of {n}@{was} differ from {FILE}. Remove node_modules/{n} and run bun install. {fix}"));
     }
     let none = serde_json::Map::new();
     let needs = v["needs"].as_object().unwrap_or(&none);
@@ -169,40 +169,40 @@ pub fn agree(home: &Path, l: &Set) -> Result<bool, String> {
         let (name, ver) = key.rsplit_once('@').unwrap_or((key, ""));
         match now.get(key) {
             Some(x) if json!(x.sha) == *sha => {}
-            Some(_) => return Err(format!("库 {n} 带的 {name} {ver} 内容和 {FILE} 记的不一样,有文件被改过。重装:删掉 node_modules/{name} 再 bun install;{fix}")),
+            Some(_) => return Err(format!("Dependency {name}@{ver} of {n} differs from {FILE}. Remove node_modules/{name} and run bun install. {fix}")),
             None => {
                 let have: Vec<&str> = l[1..].iter().filter(|x| x.name == name).map(|x| x.version.as_str()).collect();
-                return Err(format!("库 {n} 带的 {name} 和 {FILE} 对不上:锁的是 {ver},{}。按 bun.lock 重装:bun install --frozen-lockfile;{fix}", if have.is_empty() { "现在没装".to_string() } else { format!("装着的是 {}", have.join("、")) }));
+                return Err(format!("Dependency {name} of {n} is pinned to {ver} in {FILE}, but {}. Restore it with bun install --frozen-lockfile. {fix}", if have.is_empty() { "it is not installed".to_string() } else { format!("{} is installed", have.join("、")) }));
             }
         }
     }
     if let Some(x) = l[1..].iter().find(|x| !needs.contains_key(&x.key())) {
-        return Err(format!("库 {n} 多带了一个 {},{FILE} 里没有;{fix}", x.told()));
+        return Err(format!("{n} includes an additional dependency not in {FILE}: {}. {fix}", x.told()));
     }
     Ok(true)
 }
 
 fn said(l: &Set) -> String {
     let more: Vec<String> = l[1..].iter().map(|k| k.told()).collect();
-    if more.is_empty() { l[0].told() } else { format!("{}(连它带的 {})", l[0].told(), more.join("、")) }
+    if more.is_empty() { l[0].told() } else { format!("{} (including {})", l[0].told(), more.join("、")) }
 }
 
 pub fn write(home: &Path, l: &[Set]) -> Result<String, String> {
     save(home, &l.iter().map(|s| (s[0].name.clone(), entry(s))).collect())?;
-    Ok(format!("{} 记下了 {}", home.join(FILE).display(), l.iter().map(said).collect::<Vec<_>>().join(";")))
+    Ok(format!("{} now records {}", home.join(FILE).display(), l.iter().map(said).collect::<Vec<_>>().join(";")))
 }
 
 pub fn redo(names: &[String]) -> Result<String, String> {
     let here = std::env::current_dir().unwrap_or_default();
     let mut by: BTreeMap<PathBuf, Vec<Set>> = BTreeMap::new();
     let names = if names.is_empty() {
-        let home = here.ancestors().find(|d| input(d).is_file()).ok_or_else(|| format!("往上没有 {FILE}:写成 livwerk lock <库名>"))?;
+        let home = here.ancestors().find(|d| input(d).is_file()).ok_or_else(|| format!("No {FILE} in this directory or its parents. Use livwerk lock <package>."))?;
         load(home)?.keys().cloned().collect()
     } else {
         names.to_vec()
     };
     for n in &names {
-        let home = here.ancestors().find(|d| d.join("node_modules").join(n).join("package.json").is_file()).ok_or_else(|| format!("node_modules 里没有 {n}:先 bun add {n}"))?;
+        let home = here.ancestors().find(|d| d.join("node_modules").join(n).join("package.json").is_file()).ok_or_else(|| format!("Cannot find {n} in node_modules. Run bun add {n} first."))?;
         by.entry(home.to_path_buf()).or_default().push(set(&home.join("node_modules").join(n))?);
     }
     Ok(by.iter().map(|(h, l)| write(h, l)).collect::<Result<Vec<_>, _>>()?.join("\n"))

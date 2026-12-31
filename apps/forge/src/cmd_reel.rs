@@ -17,7 +17,7 @@ fn mark(s: &Setup) -> String {
 }
 
 fn read(p: &std::path::Path) -> Result<Tex, ApiError> {
-    let b = std::fs::read(p).map_err(|e| crate::cmd_io::io_err("读图", p, e))?;
+    let b = std::fs::read(p).map_err(|e| crate::cmd_io::io_err("read image", p, e))?;
     let im = engine_assets::img::decode(&b).map_err(|e| ApiError::new("bad_file", e))?;
     Ok(Tex { w: im.width, h: im.height, px: im.data, srgb: true })
 }

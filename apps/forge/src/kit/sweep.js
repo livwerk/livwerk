@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr } = K;
   const six = (v) => +v.toFixed(5);
   const spin = ({ at, axis, slide }, v) => {
@@ -81,20 +79,20 @@
         return { who: j.who, range: [Math.min(...ends), Math.max(...ends)].map(six), ...told({ hit: hit?.hit, most: Math.max(0, ...runs.map((x) => x.most)), steps: runs.reduce((s, x) => s + x.steps, 0), rough: runs.some((x) => x.rough) }, r), ...(hit && { stops: six(t(hit, hit.hit.u)) }) };
       });
     }
-    const names = [...new Set(all.map((j) => j.of))], HOW = "{ 门轴: [0, 90], 抽屉: [0, 0.4, 0.5, 1] }:从几到几,后两个是时间线上的起止(0 到 1,不写就是全程)";
-    if (!plan || typeof plan !== "object" || Array.isArray(plan) || !Object.keys(plan).length) throw new Error("sweep 的第二个写 " + HOW);
+    const names = [...new Set(all.map((j) => j.of))], HOW = "{ hinge: [0, 90], drawer: [0, 0.4, 0.5, 1] }: start and end values, then optional timeline start and end (0 to 1, default: entire timeline)";
+    if (!plan || typeof plan !== "object" || Array.isArray(plan) || !Object.keys(plan).length) throw new Error("sweep expects a second argument like " + HOW);
     const moves = Object.entries(plan).map(([n, x]) => {
       const l = all.filter((j) => j.of === n || j.who === n);
-      if (l.length !== 1) throw new Error("sweep " + (l.length ? "叫 " + n + " 的关节不止一个,写全:" + l.map((j) => j.who).join("、") : "没有叫 " + n + " 的关节:有 " + names.join("、")));
-      if (!Array.isArray(x) || ![2, 4].includes(x.length) || !x.every(Number.isFinite) || x.length === 4 && !(x[2] >= 0 && x[3] <= 1 && x[2] < x[3])) throw new Error("sweep 的 " + n + " 写成 " + HOW);
+      if (l.length !== 1) throw new Error("sweep " + (l.length ? "Multiple joints named " + n + ". Specify the full name: " + l.map((j) => j.who).join(", ") : "No joint named " + n + ". Available: " + names.join(", ")));
+      if (!Array.isArray(x) || ![2, 4].includes(x.length) || !x.every(Number.isFinite) || x.length === 4 && !(x[2] >= 0 && x[3] <= 1 && x[2] < x[3])) throw new Error("sweep " + n + " expects " + HOW);
       return { j: l[0], n, from: x[0], to: x[1], a: x[2] ?? 0, b: x[3] ?? 1 };
     });
     const r = rig(moves.map((m) => m.j), ways), at = (m, u) => API.lerp(m.from, m.to, API.clamp((u - m.a) / (m.b - m.a), 0, 1));
     for (const m of moves) {
       const l = r.range(m.j);
-      for (const v of [m.from, m.to]) if (l && (v < l[0] - 1e-9 || v > l[1] + 1e-9)) throw new Error("sweep 的 " + m.n + " 只能 " + l.map(six).join(" … ") + ",给的是 " + v);
+      for (const v of [m.from, m.to]) if (l && (v < l[0] - 1e-9 || v > l[1] + 1e-9)) throw new Error("sweep " + m.n + " must be " + l.map(six).join(" … ") + ", got " + v);
     }
     const out = chase(r, (u) => new Map(moves.map((m) => [m.j, at(m, u)]))), stop = out.hit?.u ?? (out.stuck ? out.end : null);
-    return { ...told(out, r), ...(stop !== null && { ok: false, stops: six(stop), joints: Object.fromEntries(moves.map((m) => [m.n, six(at(m, stop))])) }), ...(out.stuck && !out.hit && { stuck: "这几个关节的值凑不到一起" }) };
+    return { ...told(out, r), ...(stop !== null && { ok: false, stops: six(stop), joints: Object.fromEntries(moves.map((m) => [m.n, six(at(m, stop))])) }), ...(out.stuck && !out.hit && { stuck: "These joint values cannot be satisfied simultaneously" }) };
   };
 })();

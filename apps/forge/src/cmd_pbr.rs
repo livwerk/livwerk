@@ -117,7 +117,7 @@ fn from_image(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
         Some(t) => t.as_ref().clone(),
         None => {
             let path = args::path(a, "path")?;
-            let bytes = std::fs::read(&path).map_err(|e| crate::cmd_io::io_err("读图", &path, e))?;
+            let bytes = std::fs::read(&path).map_err(|e| crate::cmd_io::io_err("read image", &path, e))?;
             let im = crate::imgfile::decode(&bytes, &path).map_err(|e| ApiError::new("bad_file", e).with("path", path.display().to_string()))?;
             Tex { w: im.w, h: im.h, px: im.px, srgb: true }
         }

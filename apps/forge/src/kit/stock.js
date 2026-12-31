@@ -1,13 +1,11 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece } = K;
   const lin = (c) => (typeof c === "string" ? [1, 3, 5].map((i) => { const x = parseInt(c.slice(i, i + 2), 16) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }) : c);
   const pick = (who, o, own) => {
-    if (!K.record(o)) throw new Error(who + " 的参数写成 { … }:有 " + own.join("、"));
+    if (!K.record(o)) throw new Error(who + " expects options { … }. Available: " + own.join(", "));
     const odd = Object.keys(o).find((k) => !own.includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + own.join("、"));
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + own.join(", "));
     return o;
   };
   const ACROSS = 0.4096, LOGS = 8;
@@ -84,13 +82,13 @@
       Object.assign(this, { kind, spec, used: 0, key: K.short(JSON.stringify([kind, spec])) });
     }
     with(o) {
-      return new Stock(this.kind, { ...this.spec, ...pick(this.kind + " 的 with", o, KINDS[this.kind].own) });
+      return new Stock(this.kind, { ...this.spec, ...pick(this.kind + " with", o, KINDS[this.kind].own) });
     }
     body() {
       return KINDS[this.kind].body?.(this.spec);
     }
     cut(o = {}) {
-      return new Cut(this, pick(this.kind + " 的 cut", o, KINDS[this.kind].cut ?? CUT), {});
+      return new Cut(this, pick(this.kind + " cut", o, KINDS[this.kind].cut ?? CUT), {});
     }
   }
   const CUT = ["w", "h", "d", "turn", "leaf", "match", "from", "off", "grain", "log", "depth", "fold", "mm", "tile", "tie", "many", "wrap"];
@@ -117,9 +115,9 @@
 
   const WORK = { polish: [0.6], coat: [1, "wood stone porous rock cast plaster metal fabric hide"], fill: [1, "wood porous"], split: [8, "rock", 500], wear: [0.5, "rock"], rain: [1, "cast", 100], turned: [0.5, "metal"], brush: [0.5, "metal"], tarnish: [0.4, "metal"], sheen: [0.3, "fabric"], ripe: [0.8, "rind"], bloom: [0.5, "rind"], bake: [0.6, "crumb"] };
   for (const [name, [usual, kinds, top = 1]] of Object.entries(WORK)) Cut.prototype[name] = function (k = usual) {
-    const { kind } = this.stock, can = () => Object.entries(WORK).filter(([, w]) => !w[1] || w[1].split(" ").includes(kind)).map(([n]) => n).join("、");
-    if (kinds && !kinds.split(" ").includes(kind)) throw new Error(kind + " 没有 " + name + " 这道做工,能写 " + can());
-    if (!(typeof k === "number" && k >= 0 && k <= top)) throw new Error(name + " 写 0 到 " + top + " 的数");
+    const { kind } = this.stock, can = () => Object.entries(WORK).filter(([, w]) => !w[1] || w[1].split(" ").includes(kind)).map(([n]) => n).join(", ");
+    if (kinds && !kinds.split(" ").includes(kind)) throw new Error(kind + " does not support the " + name + " finish. Available: " + can());
+    if (!(typeof k === "number" && k >= 0 && k <= top)) throw new Error(name + " expects a number from 0 to " + top + " inclusive");
     return this.done({ [name]: k });
   };
 
@@ -129,13 +127,13 @@
     API.forge.call("mat.set", { name: id, color: "#ffffff", set: { "surf.rough": this.gloss, "surf.metal": 0, "surf.cavity": 0.001, "spec.strength": +(0.6 + 0.6 * k).toFixed(3), ...(coat ? { "surf.coat": coat, "surf.coat_rough": 0.08 } : {}) } });
     return id;
   };
-  const fits = (who, size, want) => size.forEach((x, i) => { if (x > want[i] + 0.0005) throw new Error(who + "不够大:要 " + size.map((q) => q.toFixed(3)).join(" × ") + " 米,切下来的只有 " + want.map((q) => q.toFixed(3)).join(" × ")); });
+  const fits = (who, size, want) => size.forEach((x, i) => { if (x > want[i] + 0.0005) throw new Error(who + " is too small. Required: " + size.map((q) => q.toFixed(3)).join(" × ") + " m, cut size: " + want.map((q) => q.toFixed(3)).join(" × ")); });
   const CORE = 0.045, BARK = 0.025;
   const leaves = (c, wide, long, who) => {
     const { turn = 0, leaf = 0.2, match = "mix", off = [0, 0], log, depth } = c.how, R = c.stock.spec.log / 1000, flat = turn > 45, mix = match === "mix", out = [];
     const n = parseInt(c.stock.key.slice(0, 5), 36) % 9973 + c.nth * 17.3, dice = (i, k) => API.rand(n + i * k), far = (i) => (depth !== undefined ? depth : CORE + 0.35 * R * (mix ? dice(i, 2.3) : dice(1, 2.3)));
     const room = flat ? 2 * Math.sqrt(Math.max(0, R * R - far(0) ** 2)) : R - CORE;
-    if (leaf > room + 1e-6) throw new Error(who + ":一张木皮 " + leaf + " 米宽,这根料(半径 " + R + " 米)这么切最宽 " + room.toFixed(3) + " 米;leaf 改小,或者料的 log(半径,毫米)改大,现在是 " + c.stock.spec.log);
+    if (leaf > room + 1e-6) throw new Error(who + ": veneer width " + leaf + " m exceeds the limit for this log (radius " + R + " m). Maximum cut width: " + room.toFixed(3) + " m. Reduce leaf or increase log (radius in mm), currently " + c.stock.spec.log);
     for (let i = 0, at = 0; at < wide - 1e-6; i++) {
       const k = mix ? leaf * (0.72 + 0.56 * dice(i, 13.7)) : leaf, w = wide - at < k + leaf * 0.2 ? wide - at : k, tip = dice(i, 6.1) - 0.5, steep = mix && !flat && dice(i, 8.7) < 0.16;
       const tilt = (flat ? turn - 90 : turn) + (mix ? 14 * (dice(i, 3.3) - 0.5) + (steep ? 45 : 0) : 0), u = [API.cosd(tilt), API.sind(tilt), 0], m = [-API.sind(tilt), API.cosd(tilt), 0], flip = match === "book" && i % 2 ? -1 : 1;
@@ -154,7 +152,7 @@
     const c = m instanceof Stock ? m.cut() : m, { stock: { kind } } = c, own = KINDS[kind], lay = own.lay?.(c.how);
     if (p) p.stock = c;
     if (p && (own.saw || !own.mat)) sheets.set(p, c);
-    if (!p && !own.mat) throw new Error(kind + " 要切到零件上,这里只能写 look 的数值,或 fabric、hide、metal");
+    if (!p && !own.mat) throw new Error(kind + " must be cut onto a part. Only numeric look settings, fabric, hide or metal are allowed here");
     return { mat: c.mat, ...(lay ? { lay } : {}) };
   };
   K.stockOf = (m) => (m instanceof Stock || m instanceof Cut ? m : null);
@@ -166,10 +164,10 @@
   });
   K.hewn = (p) => { for (let q = p; q; q = q.parent) if (q.stock) return true; return false; };
   const lay = (p, c) => {
-    const f = p.world(), who = K.say(p) + " 的料", [w, h, d] = p.extent, mid = p.mid, free = loose(c), whole = free && [w, h, d].sort((a, b) => a - b)[1] < c.stock.spec.log / 1000 - CORE - BARK;
+    const f = p.world(), who = K.say(p) + " stock", [w, h, d] = p.extent, mid = p.mid, free = loose(c), whole = free && [w, h, d].sort((a, b) => a - b)[1] < c.stock.spec.log / 1000 - CORE - BARK;
     if (c.how.wrap) {
       const { w: a, h: b, grain } = c.how;
-      if (!(a > 0 && b > 0)) throw new Error(who + ":wrap 顺着零件自己的 UV(米)铺木皮,cut 里写 w(横着纹)和 h(顺着纹)");
+      if (!(a > 0 && b > 0)) throw new Error(who + ": wrap follows the part UVs in meters. Specify w (across grain) and h (along grain) in cut");
       return { wrap: true, turn: grain === "w", face: {}, leaves: leaves(c, a, b, who) };
     }
     const how = whole ? { ...c.how, w, h, d } : c.how;
@@ -189,10 +187,10 @@
     return { face: { from: Fr.point(f, front), u: Fr.dir(f, u), v: Fr.dir(f, v) }, leaves: list, edge: { at: [0.12, 0.004, 0], row: list[0].row } };
   };
   const slab = (top, c) => {
-    const f = top.world(), who = K.say(top) + " 的料", s = KINDS[c.stock.kind].data(c.stock.spec, c.finish), { how } = c, [w, h, d] = top.extent, mid = top.mid, level = how.d !== undefined && how.h === undefined, off = [...(how.off ?? [0, 0]), 0.034 * c.nth];
+    const f = top.world(), who = K.say(top) + " stock", s = KINDS[c.stock.kind].data(c.stock.spec, c.finish), { how } = c, [w, h, d] = top.extent, mid = top.mid, level = how.d !== undefined && how.h === undefined, off = [...(how.off ?? [0, 0]), 0.034 * c.nth];
     const tall = how.fold && level ? h : 0, side = !level && w < d, size = level ? [w + 2 * tall, d] : [side ? d : w, h], want = [(how.w ?? size[0] - 2 * tall) + 2 * tall, (level ? how.d : how.h) ?? size[1]];
     fits(who, size, want);
-    if (!how.tile && (want[0] > s.size[0] || want[1] > s.size[1])) throw new Error(who + ":要 " + want.map((q) => q.toFixed(2)).join(" × ") + " 米的板,这块石头只有 " + s.size.slice(0, 2).join(" × ") + " 米;拆成几刀,或者把料的 block 写大");
+    if (!how.tile && (want[0] > s.size[0] || want[1] > s.size[1])) throw new Error(who + ": requires a slab of " + want.map((q) => q.toFixed(2)).join(" × ") + " m, but this stone is only " + s.size.slice(0, 2).join(" × ") + " m. Split into multiple cuts or increase block");
     const E = [1, 0, 0], N = [0, 1, 0], Q = [0, 0, -1], all = (p) => (p.kids.length && p.kind === "group" ? p.kids.flatMap(all) : [p]);
     const AXES = { T: [E, Q, N], R: [[0, -1, 0], Q, E], L: [N, Q, [-1, 0, 0]], F: [E, N, [0, 0, 1]], S: [Q, N, E] }, FROM = { T: [0, h / 2, 0], R: [w / 2, h / 2, 0], L: [-w / 2, h / 2, 0], F: [0, 0, d / 2], S: [w / 2, 0, 0] };
     const piece = (p) => {
@@ -202,7 +200,7 @@
       return { ...base, at: [off[0] - size[0] / 2 + leaf + (i * leaf - size[0] / 2), off[1], off[2] + i * 0.034], to: [[-1, 0, 0], [0, 1, 0], [0, 0, -1]] };
     };
     const got = API.forge.call("stock.slab", { id: c.mat, stock: s, ...(how.fullBack === true && { fullBack: true }), mm: dot ?? (how.mm ?? 1) * rough, rough: c.gloss, pieces: all(top).map(piece).filter((x) => x.ids.length) });
-    if (got.mm > got.asked * 1.01) engine.call("__warn", who + ":一张图放不下,从每点 " + got.asked + " 毫米放粗到 " + got.mm.toFixed(2) + " 毫米;拆成几刀就能更细");
+    if (got.mm > got.asked * 1.01) engine.call("__warn", who + ": texture exceeds one image. Increased pixel size from " + got.asked + " mm to " + got.mm.toFixed(2) + " mm. Use multiple cuts for finer detail");
   };
   KINDS.bark.mat = (c) => {
     const { tile = [1.1, 1.1], mm = 1.1 } = c.how, id = c.shine("皮_" + K.short(JSON.stringify([c.stock.key, c.how, c.finish])));
@@ -266,7 +264,7 @@
     const rocks = new Map(), cells = [], at = [];
     let x = 0, y = 0, tall = 0;
     list.forEach((c, i) => {
-      if (!(c instanceof Cut) || !["rock", "stone", "porous"].includes(c.stock.kind)) throw new Error("faces 第 " + (i + 1) + " 块要写成 rock({…}).cut({ w, h }),stone、porous 也行");
+      if (!(c instanceof Cut) || !["rock", "stone", "porous"].includes(c.stock.kind)) throw new Error("faces entry " + (i + 1) + " must use rock({…}).cut({ w, h }); stone and porous are also supported");
       const { w = 0.3, h = w, turn = 0 } = c.how, own = KINDS[c.stock.kind].data(c.stock.spec, c.finish), key = JSON.stringify(own), far = (k) => 9 * API.rand(i * 7.7 + k);
       if (x + w > wide + 1e-6) [x, y, tall] = [0, y + tall, 0];
       if (!rocks.has(key)) rocks.set(key, [rocks.size, own]);

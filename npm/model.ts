@@ -42,20 +42,15 @@ export async function generate(input: Project, bytes: Uint8Array, emit?: (s: str
     print: (fd, text) => logs.push({ level: fd === 1 ? 'log' : 'warn', text }),
   }, null)
   realm.kernel = kernel
-  realm.install()
   Object.assign(realm.vars, vars)
   const main = ROOT + entry
   const ready = kernel.boot({ entry: main, out: OUT, draft, vars: {} })
   if (ready.err !== undefined) throw Error(ready.err)
-  realm.settle()
   for (const [name, src] of Object.entries(files)) kernel.disk.write(ROOT + name, encode.encode(src))
   const first = kernel.start({ entry: main, vars, check, sketch: false })
   if (first.err !== undefined) throw Error(first.err)
   const graph = new Graph(kernel, main, {}, emit)
-  Object.defineProperty(globalThis, '__forge_meta', { value(meta: object, path: string, main: boolean, own: unknown) {
-    Object.assign(meta, { main, path, dir: path.slice(0, path.lastIndexOf('/')) })
-    Reflect.get(globalThis, '__meta')(meta, own)
-  } })
+  await realm.connect(graph.scope)
   try {
     const root = graph.build(first.ok.key, first.ok.text)
     await import(root)

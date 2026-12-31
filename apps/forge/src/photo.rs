@@ -23,7 +23,7 @@ const WIDE: usize = 2048;
 
 impl Photo {
     pub fn load(path: &std::path::Path) -> Result<Photo, ApiError> {
-        let b = std::fs::read(path).map_err(|e| crate::cmd_io::io_err("读全景图", path, e))?;
+        let b = std::fs::read(path).map_err(|e| crate::cmd_io::io_err("read panorama", path, e))?;
         let i = engine_assets::hdr::parse_hdr(&b).map_err(|e| ApiError::new("bad_file", e))?;
         Ok(Photo { w: i.width as usize, h: i.height as usize, px: i.rgb })
     }

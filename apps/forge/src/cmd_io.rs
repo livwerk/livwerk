@@ -8,7 +8,7 @@ use engine_core_mesh::v::*;
 use std::collections::BTreeMap;
 
 pub fn io_err(what: &str, path: &std::path::Path, e: impl std::fmt::Display) -> ApiError {
-    ApiError::new("io", format!("{what} {} 失败:{e}", path.display())).with("path", path.display().to_string())
+    ApiError::new("io", format!("Cannot {what} {}: {e}", path.display())).with("path", path.display().to_string())
 }
 
 pub fn write_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), ApiError> {
@@ -18,9 +18,9 @@ pub fn write_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), ApiError> 
 
 pub fn put_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), ApiError> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir).map_err(|e| io_err("建目录", dir, e))?;
+        std::fs::create_dir_all(dir).map_err(|e| io_err("create directory", dir, e))?;
     }
-    std::fs::write(path, bytes).map_err(|e| io_err("写文件", path, e))
+    std::fs::write(path, bytes).map_err(|e| io_err("write file", path, e))
 }
 
 pub fn save_png(path: &std::path::Path, t: &Tex) -> Result<usize, ApiError> {
@@ -32,7 +32,7 @@ pub fn save_png(path: &std::path::Path, t: &Tex) -> Result<usize, ApiError> {
 fn layer(m: &mut crate::stage::Mat, k: usize, p: &Value) -> Result<(), ApiError> {
     let kind = args::s(p, "kind", "fbm");
     let Some(ki) = engine_core_trace::mat::PATTERN_KINDS.iter().position(|x| *x == kind) else {
-        return Err(args::bad("layers", "里 kind 要是 fbm(云状)、cells(斑块)、veins(细纹)、bands(条带)、up(朝上的面:积雪、青苔)或 height(按高度)", p));
+        return Err(args::bad("layers", "kind must be fbm (clouds), cells (patches), veins, bands, up (upward faces: snow or moss) or height", p));
     };
     let c = args::color(p, "color", [1.0, 0.8, 0.3, 1.0])?;
     let (lo, hi) = if kind == "up" { (0.5, 0.9) } else { (0.0, 1.0) };
@@ -56,7 +56,7 @@ pub fn register(reg: &mut Registry) {
         let mut m = st.mat(name);
         if let Some(k) = a["kind"].as_str() {
             if !crate::material::KINDS.iter().any(|x| x.0 == k) {
-                return Err(args::bad("kind", "要是 generic、skin、face、eye、mouth、hair 或 cloth", &a["kind"]));
+                return Err(args::bad("kind", "must be generic, skin, face, eye, mouth, hair or cloth", &a["kind"]));
             }
             m.kind = k.to_string();
         }
@@ -89,7 +89,7 @@ pub fn register(reg: &mut Registry) {
             Some("opaque") => crate::stage::Alpha::Opaque,
             Some("mask") => crate::stage::Alpha::Mask(args::f(a, "cutoff", 0.5)),
             Some("blend") => crate::stage::Alpha::Blend,
-            _ => return Err(args::bad("alpha", "要是 \"opaque\"、\"mask\" 或 \"blend\"", &a["alpha"])),
+            _ => return Err(args::bad("alpha", "must be \"opaque\", \"mask\" or \"blend\"", &a["alpha"])),
         };
         if a["alpha"].is_string() || a["cutoff"].is_number() {
             m.params.remove("hair.cut");
@@ -108,19 +108,19 @@ pub fn register(reg: &mut Registry) {
                 m.params.remove(k);
                 continue;
             }
-            m.set(k, &vals).map_err(|e| ApiError::bad_args(e).with("param", k.clone()).hint("look.params {style: \"std3d\"} 列出全部参数"))?;
+            m.set(k, &vals).map_err(|e| ApiError::bad_args(e).with("param", k.clone()).hint("Use look.params {style: \"std3d\"} to list parameters"))?;
         }
         for (k, _) in a["game"].as_object().into_iter().flatten() {
             m.params.insert(k.clone(), args::floats(&a["game"], k));
         }
         for (k, v) in a["mul"].as_object().into_iter().flatten() {
-            let f = v.as_f64().ok_or_else(|| args::bad("mul", "里的倍数要是数", v))? as f32;
+            let f = v.as_f64().ok_or_else(|| args::bad("mul", "requires numeric multipliers", v))? as f32;
             let now: Vec<f32> = m.get(k).iter().map(|x| x * f).collect();
             m.set(k, &now).map_err(|e| ApiError::bad_args(e).with("param", k.clone()))?;
         }
         if let Some(l) = a["layers"].as_array() {
             if l.len() > engine_core_trace::mat::LAYERS {
-                return Err(args::bad("layers", "至多 3 层", &a["layers"]));
+                return Err(args::bad("layers", "at most 3 layers", &a["layers"]));
             }
             m.params.retain(|k, _| !k.starts_with("pat"));
             m.put("pat.n", l.len() as f32);
@@ -153,9 +153,9 @@ pub fn register(reg: &mut Registry) {
 
     reg.command("tex.load", "读一张图(PNG / JPG / KTX2 / DDS / TGA)当贴图。DDS 的双通道法线(ATI2 / BC5)自动由 RG 补出 B", |ctx, a| {
         let path = args::path(a, "path")?;
-        let bytes = std::fs::read(&path).map_err(|e| io_err("读文件", &path, e))?;
+        let bytes = std::fs::read(&path).map_err(|e| io_err("read file", &path, e))?;
         let mut im = crate::imgfile::decode(&bytes, &path).map_err(|e| ApiError::new("bad_file", e).with("path", path.display().to_string()))?;
-        let dx = match args::s(a, "normal", "") { "" | "gl" => false, "dx" => true, _ => return Err(args::bad("normal", "只能是 gl 或 dx", &a["normal"])) };
+        let dx = match args::s(a, "normal", "") { "" | "gl" => false, "dx" => true, _ => return Err(args::bad("normal", "must be gl or dx", &a["normal"])) };
         if dx || im.two_channel {
             crate::imgfile::fix_normal(&mut im.px, dx, im.two_channel);
         }
@@ -180,13 +180,13 @@ pub fn register(reg: &mut Registry) {
         let path = args::path(a, "path")?;
         let ext = path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).unwrap_or_default();
         if ext == "stl" || ext == "3mf" {
-            let (scale, unit) = crate::print::unit_scale(args::s(a, "units", "mm")).ok_or_else(|| args::bad("units", "要是 mm、cm、m 或 inch", &a["units"]))?;
+            let (scale, unit) = crate::print::unit_scale(args::s(a, "units", "mm")).ok_or_else(|| args::bad("units", "must be mm, cm, m or inch", &a["units"]))?;
             if args::b(a, "check", true) {
                 for id in &ids {
                     let r = engine_core_mesh::check::check(&st.objs[id].mesh, 1e-5);
                     if !r.closed() || r.nonmanifold_edges > 0 {
-                        return Err(ApiError::new("check_failed", format!("{id} 不是封闭的实体:开口的边 {} 条、三个以上的面共用的边 {} 条", r.boundary_edges, r.nonmanifold_edges))
-                            .hint("切片软件要封闭的实体:mesh.check {solid: true} 看毛病,mesh.weld 修;确实要存就给 check: false"));
+                        return Err(ApiError::new("check_failed", format!("{id} is not a closed solid: {} open edges and {} edges shared by at least three faces", r.boundary_edges, r.nonmanifold_edges))
+                            .hint("Slicers require a closed solid. Inspect with mesh.check {solid: true}, repair with mesh.weld or export with check: false"));
                     }
                 }
             }
@@ -197,7 +197,7 @@ pub fn register(reg: &mut Registry) {
                     let e = sub(hi, lo);
                     mm as f32 * scale / 1000.0 / e[0].max(e[1]).max(e[2]).max(1e-9)
                 }
-                Some(_) => return Err(args::bad("fit", "要是正数(毫米)", &a["fit"])),
+                Some(_) => return Err(args::bad("fit", "must be positive (mm)", &a["fit"])),
                 None => scale,
             };
             let bytes = if ext == "stl" { crate::print::stl(&parts, scale) } else { crate::print::threemf(&parts, scale, unit) };
@@ -246,14 +246,14 @@ pub fn register(reg: &mut Registry) {
 
     reg.command("file.load", "读一个模型文件:GLB、.gltf、FBX、OBJ、PMX(或它的 ZIP)、.usda、.blend(缺省只读控制网格,scene: true 读成场景)。VMD 套到 rig 上成片段 id。网格并成物体 id(split = 每个节点一个物体),材质、贴图、骨架、形态键、动作一起进来,名字前面加 \"id.\"。不执行文件里的东西", |ctx, a| {
         let path = args::path(a, "path")?;
-        let bytes = std::fs::read(&path).map_err(|e| io_err("读文件", &path, e))?;
+        let bytes = std::fs::read(&path).map_err(|e| io_err("read file", &path, e))?;
         let id = args::s(a, "id", "");
         let st = stage(ctx);
         let rn = args::s(a, "rig", "");
         let rig = if rn.is_empty() { None } else { Some((rn, st.rig(rn)?)) };
         let tex = crate::fbx_tex::TexIn {
-            spec_mr: match args::s(a, "spec", "") { "" => false, "mr" => true, _ => return Err(args::bad("spec", "只能是 mr", &a["spec"])) },
-            normal_dx: match args::s(a, "normal", "gl") { "gl" => false, "dx" => true, _ => return Err(args::bad("normal", "只能是 gl 或 dx", &a["normal"])) },
+            spec_mr: match args::s(a, "spec", "") { "" => false, "mr" => true, _ => return Err(args::bad("spec", "must be mr", &a["spec"])) },
+            normal_dx: match args::s(a, "normal", "gl") { "gl" => false, "dx" => true, _ => return Err(args::bad("normal", "must be gl or dx", &a["normal"])) },
             tex_max: args::u(a, "tex_max", 0),
             weld: args::b(a, "weld", false),
         };

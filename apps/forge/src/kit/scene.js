@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece, Spot } = K;
   const labels = K.labels = new Map(), below = new Map();
   K.names = () => {
@@ -61,11 +59,11 @@
     if (x instanceof Spot) return named(x.piece);
     if (x instanceof Piece) {
       const l = K.sealed(x) ? [K.label(x)].filter(Boolean) : K.inner(x).map(K.label).filter(Boolean);
-      if (!l.length) throw new Error(K.say(x) + " 不在场景里:它是挖洞用的、藏起来的,或者还没放进去");
+      if (!l.length) throw new Error(K.say(x) + " is not in the scene: used as a cutter, hidden or not added yet");
       return l;
     }
     if (typeof x === "string") return x;
-    throw new Error("要写零件或名字,不是 " + String(x));
+    throw new Error("Expected a part or name, got " + String(x));
   };
   const where = (e) => {
     for (const l of String(e?.stack ?? "").split("\n")) {
@@ -113,14 +111,14 @@
       if (p) return [p];
     }
     for (const [p, l] of labels) if (K.sealed(p)) for (const [x, rel] of K.rels(p)) if (rel && fits(l + "." + rel, q)) return [x];
-    if (!engine.call("stage.list", {}).objects.some((o) => o.id === q)) throw new Error("没有叫 " + q + " 的零件");
+    if (!engine.call("stage.list", {}).objects.some((o) => o.id === q)) throw new Error("No part named " + q + " in the scene");
     const p = API.solid(q);
     p.hidden = true;
     return [p];
   };
   const joints = (who) => {
     const want = who === undefined ? null : [].concat(named(who)), got = (K.joints ?? []).filter((j) => !want || want.some((x) => j.who.startsWith(x + ".") || fits(j.who, x))).map(({ names, ...j }) => ({ ...j, ids: names }));
-    if (!got.length) throw new Error((want ? want.join("、") + " 里" : "场景里") + "没有写 hinge(门轴)或 rail(滑轨)的零件");
+    if (!got.length) throw new Error((want ? want.join(", ") + ": " : "Scene: ") + "no parts with hinge or rail");
     return got;
   };
   const host = (path) => {
@@ -141,15 +139,15 @@
     engine.call("__placed", { put: K.roots().length + kept.size, names: many([...[...kept].map((n) => [n]), ...K.roots().map((p) => [p.name])]).slice(0, 8), left: many(left) });
   };
   const manual = () => {
-    if (K.all.length || K.sites.size) throw new Error("scene.manual() 要写在建任何东西之前(import 下面第一行):它管的是整个脚本");
+    if (K.all.length || K.sites.size) throw new Error("scene.manual() affects the whole script. Call it immediately after imports before building anything");
     K.manual = true;
   };
   const add = (...l) => {
     const all = l.flatMap(function flat(x) { return x?.each ? [x.left, x.right].flatMap(flat) : Array.isArray(x) ? x.flatMap(flat) : [x]; });
-    if (!K.manual) throw new Error("这个脚本建出来就自动进场景,不用 add;想自己决定哪些进场景,在第一行写 scene.manual()");
+    if (!K.manual) throw new Error("Parts are added automatically. To use add explicitly, start with scene.manual()");
     for (const p of all) {
       if (typeof p === "string") {
-        if (!engine.call("stage.list", {}).objects.some((o) => o.id === p)) throw new Error("工作台上没有叫 " + p + " 的物体");
+        if (!engine.call("stage.list", {}).objects.some((o) => o.id === p)) throw new Error("No object named " + p + " on the workbench");
         kept.add(p);
         continue;
       }
@@ -157,8 +155,8 @@
         p.added = true;
         continue;
       }
-      if (!(p instanceof Piece)) throw new Error("scene.add 要零件(或物体名),不是 " + String(p));
-      if (p.parent) throw new Error(K.say(p) + " 已经在 " + K.say(p.parent) + " 里了:add 那个组就行;还想单独放一份写 .clone()");
+      if (!(p instanceof Piece)) throw new Error("scene.add expects a part or object name, got " + String(p));
+      if (p.parent) throw new Error(K.say(p) + " already belongs to " + K.say(p.parent) + ". Add that group or use .clone() for a separate copy");
       p.added = true;
     }
     K.epoch++;
@@ -275,24 +273,24 @@
   };
   const describe = (p, filter = {}) => {
     const factory = K.factoryModel(p);
-    if (!factory && !(p instanceof Piece)) throw new Error("scene.describe 要零件、导入工厂或 .derive 返回的工厂");
+    if (!factory && !(p instanceof Piece)) throw new Error("scene.describe expects a part, imported factory or .derive factory");
     if (!filter || !K.record(filter) || Object.keys(filter).some((k) => k !== "param" && k !== "slot" && (factory || (k !== "source" && k !== "joints"))))
-      throw new Error('scene.describe 可选 param、slot,零件还可写 source: true、joints: true');
+      throw new Error('scene.describe accepts param and slot; parts also accept source: true and joints: true');
     const source = data(filter, "source");
-    if (source !== undefined && typeof source !== "boolean") throw new Error("scene.describe 的 source 要布尔值");
+    if (source !== undefined && typeof source !== "boolean") throw new Error("scene.describe source must be boolean");
     const joints = !factory && data(filter, "joints");
-    if (joints !== undefined && typeof joints !== "boolean") throw new Error("scene.describe 的 joints 要布尔值");
+    if (joints !== undefined && typeof joints !== "boolean") throw new Error("scene.describe joints must be boolean");
     const model = factory ?? K.modelOf(p.unit);
     const out = factory ? { name: short(factory.id), kind: "factory", derived: factory.derived } : { name: short(p.name), kind: p.kind };
     const keys = Object.keys(model?.schema ?? {}), slots = new Map(model?.bindings);
     const select = (list, key, label, limit) => {
       const name = data(filter, key);
       if (name === undefined) return list.slice(0, limit);
-      if (typeof name !== "string") throw new Error("scene.describe 的 " + key + " 要名字字符串");
-      if (!list.includes(name)) throw new Error("没有" + label + "“" + short(name) + "”" + (list.length ? ",例如 " + list.slice(0, 6).map(short).join("、") : ""));
+      if (typeof name !== "string") throw new Error("scene.describe " + key + " requires a name string");
+      if (!list.includes(name)) throw new Error("Unknown " + label + "“" + short(name) + "”" + (list.length ? ", e.g. " + list.slice(0, 6).map(short).join(", ") : ""));
       return [name];
     };
-    const params = select(keys, "param", "参数", 48), selected = select([...slots.keys()], "slot", "槽位", 32);
+    const params = select(keys, "param", "parameter ", 48), selected = select([...slots.keys()], "slot", "slot ", 32);
     if (model) {
       const { schema, part, presets, preset } = model, names = Object.keys(presets);
       const current = factory ? factory.current : (k) => data(p.unit.params, k);
@@ -329,7 +327,7 @@
     return view(to, {}).slice(0, 3);
   };
   const free = (on, { size = [0.1, 0.1, 0.1], gap = 0, count = 4, on: top } = {}) => {
-    if (!Array.isArray(size) || size.length !== 3 || !size.every((x) => x > 0)) throw new Error("freeSpace 的 size 写要放的东西多大:[宽, 高, 深](米)");
+    if (!Array.isArray(size) || size.length !== 3 || !size.every((x) => x > 0)) throw new Error("freeSpace size must specify [width, height, depth] in meters");
     return ask("free", on, () => ({ size, gap, n: count, top: named(top) }));
   };
   Piece.prototype.freeSpace = function (o) {

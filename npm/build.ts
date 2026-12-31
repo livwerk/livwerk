@@ -23,13 +23,14 @@ export async function platforms() {
 async function bundle(dest: string, entry: string, target: 'node' | 'browser') {
   const output = await Bun.build({
     entrypoints: [entry], outdir: dest, target, format: 'esm', minify: true,
-    external: target === 'browser' ? ['./kit.js'] : [],
     plugins: [{ name: 'site-lexer', setup(build) {
+      if (target === 'browser') build.onResolve({ filter: /^\.\/kit\.js$/ }, () => ({ path: './kit.js', external: true }))
       build.onResolve({ filter: /^es-module-lexer$/ }, () => ({ path: join(lexer, 'dist/lexer.js') }))
     }}],
   })
   if (!output.success) throw new AggregateError(output.logs, 'Livwerk build failed')
   await copyFile(join(lexer, 'LICENSE'), join(dest, 'es-module-lexer.LICENSE'))
+  await copyFile(join(site, 'node_modules/acorn/LICENSE'), join(dest, 'acorn.LICENSE'))
   await writeFile(join(dest, 'version.js'), 'export const version = ' + JSON.stringify(pkg.version) + '\n')
 }
 

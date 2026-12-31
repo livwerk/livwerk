@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, Piece, Spot, Point } = K;
   const neg = (v) => V.mul(v, -1);
   const shots = [], cfg = {};
@@ -10,25 +8,25 @@
   const KEYS = [...VIEW, "to", "follow", "ease", "shake", "fade", "sky"];
   const known = (o, l, who) => {
     const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + l.join("、"));
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
   };
   API.film = (o) => {
     known(o, ["size", "fps", "spp", "sound", "hdr", "shutter"], "film");
     Object.assign(cfg, o);
   };
   API.shot = (secs, o = {}) => {
-    if (!(secs > 0)) throw new Error("shot 的第一个参数是秒数:shot(4, { look: tree, from: { left: 30, up: 10 }, frame: \"full\" })");
+    if (!(secs > 0)) throw new Error("shot expects a duration in seconds first: shot(4, { look: tree, from: { left: 30, up: 10 }, frame: \"full\" })");
     known(o, KEYS, "shot");
     if (!shots.length) engine.call("__ffmpeg", null);
     const to = [].concat(o.to ?? []);
-    to.forEach((x) => known(x, VIEW, "shot 的 to"));
+    to.forEach((x) => known(x, VIEW, "shot to"));
     if (typeof o.sky === "function") o.sky();
     else if (o.sky) {
-      if (typeof o.sky !== "object") throw new Error("shot 的 sky 写数值 { pitch: 11, color: [1, 0.62, 0.32], intensity: 3 }(见 help film.sky),或一张环境图:import dusk from \"asset:名字\"");
+      if (typeof o.sky !== "object") throw new Error("shot sky expects numeric settings { pitch: 11, color: [1, 0.62, 0.32], intensity: 3 } (see help film.sky) or an environment map: import dusk from \"asset:name\"");
       API.forge.call("film.sky", o.sky);
     } else if (!K.lit) API.forge.call("film.sky", {});
     const look = engine.call("film.mark", K.photo?.show ? { photo: K.photo } : {}), last = shots.at(-1), fade = shots.length ? o.fade ?? 0 : 0;
-    if (fade && !(fade > 0 && fade < Math.min(secs, last.secs))) throw new Error("fade 是和上一个镜头叠化几秒,要比两个镜头都短");
+    if (fade && !(fade > 0 && fade < Math.min(secs, last.secs))) throw new Error("fade is the crossfade duration in seconds and must be shorter than both shots");
     const start = last ? last.end - fade : 0;
     const s = { secs, start, end: start + secs, fade, o, to, light: look, at: (k) => start + secs * k };
     shots.push(s);
@@ -41,7 +39,7 @@
     if (x instanceof Spot) return { all: [x.piece], spot: x };
     if (x instanceof Point || Array.isArray(x) && x.every((v) => typeof v === "number")) return { all: [], spot: K.spot(x) };
     const all = K.flat((Array.isArray(x) ? x : [x]).map((p) => (typeof p === "string" ? API.solid(p) : p)));
-    if (!all.length || all.some((p) => !(p instanceof Piece))) throw new Error("look 写零件、几个零件、零件的一处(head.front)或一个点 [x, y, z]");
+    if (!all.length || all.some((p) => !(p instanceof Piece))) throw new Error("look expects a part, several parts, a part location (head.front) or a point [x, y, z]");
     return { all, spot: null };
   };
   const reach = (all, d) => all.reduce((m, p) => { const f = p.world(); return Math.max(m, V.dot(f.t, d) + f.s * p.sup(Fr.dirBack(f, d))); }, -Infinity);
@@ -50,16 +48,16 @@
     const NAMED = { front: [0, 0], left: [90, 0], right: [-90, 0], back: [180, 0], top: [0, 89] };
     if (from === undefined) return [25, 12];
     if (typeof from === "string") {
-      if (!NAMED[from]) throw new Error(who + " 的 from 写 front、left、right、back、top,或 { left: 30, up: 10 } 这样的度数");
+      if (!NAMED[from]) throw new Error(who + " from must be front, left, right, back, top or angles in degrees like { left: 30, up: 10 }");
       return NAMED[from];
     }
     let [az, el] = [0, 0];
-    for (const [k, , v] of K.wordsOf(from, who + " 的 from")) {
+    for (const [k, , v] of K.wordsOf(from, who + " from")) {
       if (k === "left" || k === "ownRight") az += v;
       else if (k === "right" || k === "ownLeft") az -= v;
       else if (k === "up" || k === "top") el += v;
       else if (k === "down" || k === "bottom") el -= v;
-      else throw new Error(who + " 的 from 从正面算起:{ left: 30, up: 10 };绕到背面写 { left: 160 }");
+      else throw new Error(who + " from is relative to the front: { left: 30, up: 10 }. For a rear view use { left: 160 }");
     }
     return [az, API.clamp(el, -89, 89)];
   };
@@ -86,16 +84,16 @@
     }
     if (v.eye) {
       const to = V.sub(v.eye, mid), far = V.len(to), flat = Math.hypot(to[0], to[2]);
-      if (far < 1e-4) throw new Error(who + " 的 eye(机位)和要看的地方重在一起了");
+      if (far < 1e-4) throw new Error(who + " eye coincides with the look target");
       const hole = v.f ? lens / 1000 / (2 * v.f) : Math.min(lens / 16000, far * 0.003);
       return { sub, sharp: null, who: lead, v: [...mid, flat > 1e-6 ? API.atan2d(to[0], to[2]) : a, API.atan2d(to[1], flat), Math.log(far), Math.log(tan), 0, 0, v.roll ?? 0, Math.log(hole)], deep };
     }
     const fr = v.frame ?? "full";
     const fill = typeof fr === "number" ? fr : FILL[fr];
-    if (!(fill > 0)) throw new Error(who + " 的 frame 写 " + ["wide", "full", "medium", "close", "detail"].join("、") + ",或主体占画面高的几倍(0.5 = 半屏)");
+    if (!(fill > 0)) throw new Error(who + " frame must be " + ["wide", "full", "medium", "close", "detail"].join(", ") + " or the fraction of frame height occupied by the subject (0.5 = half)");
     const span = Math.max(half[1], half[0] / aspect) / fill, dist = deep + span / tan;
     const side = v.side === undefined ? [0, 0] : typeof v.side === "string" ? { left: [-0.33, 0], right: [0.33, 0], up: [0, 0.3], down: [0, -0.3] }[v.side] : [(v.side.right ?? 0) - (v.side.left ?? 0), (v.side.up ?? 0) - (v.side.down ?? 0)];
-    if (!side) throw new Error(who + " 的 side 写 left、right、up、down:主体放在画面的哪一边");
+    if (!side) throw new Error(who + " side must specify the subject position: left, right, up or down");
     const fo = v.focus === undefined ? null : subject(v.focus);
     const sharp = fo ? (fo.spot ? fo.spot.find(null).p : V.mul([X, Y, Z].map((q, i) => V.mul(q, reach(fo.all, q) - reach(fo.all, neg(q)))).reduce(V.add), 0.5)) : null;
     const hole = v.f ? lens / 1000 / (2 * v.f) : Math.min(lens / 16000, dist * 0.003);
@@ -113,7 +111,7 @@
   };
 
   const eyesOf = (s, no, n, fps, aspect) => {
-    const who = "第 " + no + " 个镜头", first = Object.fromEntries(VIEW.filter((k) => s.o[k] !== undefined).map((k) => [k, s.o[k]]));
+    const who = "Shot " + no + " (camera)", first = Object.fromEntries(VIEW.filter((k) => s.o[k] !== undefined).map((k) => [k, s.o[k]]));
     const l = [stateOf(first, s, aspect, who)];
     let keep = first;
     for (const x of s.to) l.push(stateOf(keep = { ...keep, ...x }, s, aspect, who));
@@ -152,7 +150,7 @@
     });
   };
   K.lens = (v, aspect) => {
-    known(v, VIEW, "机位");
+    known(v, VIEW, "camera");
     return eyesOf({ o: v, to: [], start: 0 }, 1, 0, 24, aspect).cam[0];
   };
   K.eye = (v, aspect) => K.lens(v, aspect).slice(0, 10);
@@ -166,7 +164,7 @@
     const even = (x) => Math.max(64, Math.round(x * k / 2) * 2), fps = draft ? Math.min(12, cfg.fps ?? 24) : cfg.fps ?? 24;
     const size = [even(w), even(h)], quality = draft ? { spp: 8, denoise: 1, steps: 1, ai: false } : { spp: cfg.spp ?? 16, denoise: 0.7, steps: 4 };
     const total = shots.at(-1).end, issues = [], done = [], sim = K.simulate(total), air = K.burn(total), wet = K.flow(total, draft), only = engine.call("__only", null);
-    if (sim && !draft && !sim.breaks.length && K.wantsBreak) issues.push("要碎的东西一直没碎:撞得不够狠,tough 调小");
+    if (sim && !draft && !sim.breaks.length && K.wantsBreak) issues.push("No fracture occurred. Impact was too weak; decrease tough");
     if (K.acting()) {
       const loose = new Set(K.all.filter((p) => p.through).flatMap((p) => p.ids ?? [])), tracks = K.tracks(0, total, 8).filter((x) => !x.ids.every((id) => loose.has(id))), many = Math.min(24, Math.ceil(total * 2));
       if (tracks.length) issues.push(...API.forge.call("film.clash", { tracks, times: Array.from({ length: many + 1 }, (_, i) => total * i / many) }).issues);
@@ -177,7 +175,7 @@
       const n = Math.max(1, Math.round(s.secs * fps)), { cam, sub } = eyesOf(s, i + 1, n, fps, size[0] / size[1]);
       const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, tracks: K.tracks(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: 3 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
       device = r.device;
-      issues.push(...r.issues.map((x) => "镜头 " + (i + 1) + ":" + x));
+      issues.push(...r.issues.map((x) => "Shot " + (i + 1) + ": " + x));
       done.push({ path: r.path, secs: r.secs, fade: only ? 0 : s.fade });
     });
     if (!done.length) {

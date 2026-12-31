@@ -11,15 +11,15 @@ use std::time::Instant;
 
 pub fn kv_args(c: Option<&Command>, items: &[String]) -> Result<Value, ApiError> {
     if items.len() == 1 && items[0].trim_start().starts_with('{') {
-        return serde_json::from_str(&items[0]).map_err(|e| ApiError::bad_args(format!("参数不是合法 JSON:{e}")));
+        return serde_json::from_str(&items[0]).map_err(|e| ApiError::bad_args(format!("Invalid JSON argument: {e}")));
     }
     let mut m = serde_json::Map::new();
     for it in items {
         let Some((k, v)) = it.split_once('=') else {
-            return Err(ApiError::bad_args(format!("参数要写成 键=值:{it}")).hint("livwerk help cli"));
+            return Err(ApiError::bad_args(format!("Expected key=value, got {it}")).hint("livwerk help cli"));
         };
         if let Some(k) = k.strip_suffix(':') {
-            m.insert(k.to_string(), serde_json::from_str(v).map_err(|e| ApiError::bad_args(format!("{k} 的值不是合法 JSON:{e}")))?);
+            m.insert(k.to_string(), serde_json::from_str(v).map_err(|e| ApiError::bad_args(format!("Invalid JSON value for {k}: {e}")))?);
             continue;
         }
         let ty = c.and_then(|c| c.params.iter().find(|p| p.name == k)).map(|p| p.ty).unwrap_or("");
@@ -42,7 +42,7 @@ fn fail(e: &ApiError, as_json: bool) -> i32 {
     if as_json {
         tell!("{}", json!({"err": e.to_json()}));
     } else {
-        cry!("出错:{}", serde_json::to_string_pretty(&e.to_json()).unwrap_or_default());
+        cry!("Error: {}", serde_json::to_string_pretty(&e.to_json()).unwrap_or_default());
     }
     if e.code == "check_failed" { 3 } else { 1 }
 }
@@ -69,7 +69,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
         return crate::live::serve(argv.get(1).map_or("", |s| s.as_str()), extra);
     }
     if argv.first().is_some_and(|a| a == "stop") {
-        tell!("停了 {} 份常驻的 livwerk", crate::live::stop());
+        tell!("Stopped {} resident livwerk instances", crate::live::stop());
         return 0;
     }
     if argv.iter().any(|a| a == "--live") {
@@ -125,14 +125,14 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
                 let l: Vec<[f32; 2]> = it.next().unwrap_or_default().split_whitespace().filter_map(|p| p.split_once(',').and_then(|(x, y)| Some([x.parse().ok()?, y.parse().ok()?]))).collect();
                 match (fit.shots.last_mut(), <[[f32; 2]; 4]>::try_from(l)) {
                     (Some(s), Ok(c)) => s.corner = Some(c),
-                    _ => return fail(&ApiError::bad_args("--patch 写在 --ref 后面,四个角按左上、右上、右下、左下:--patch \"x,y x,y x,y x,y\""), as_json),
+                    _ => return fail(&ApiError::bad_args("After --ref specify corners clockwise from top left: --patch \"x,y x,y x,y x,y\""), as_json),
                 }
             }
             "--size" => {
                 let v = it.next().and_then(|v| v.split_once([',', '×', 'x']).and_then(|(a, b)| Some([a.trim().parse().ok()?, b.trim().parse().ok()?])));
                 match (fit.shots.last_mut(), v) {
                     (Some(s), Some(v)) => s.size = v,
-                    _ => return fail(&ApiError::bad_args("--size 写在 --patch 后面,这块真实多大:--size 宽,高(米)"), as_json),
+                    _ => return fail(&ApiError::bad_args("After --patch specify physical dimensions: --size width,height (meters)"), as_json),
                 }
             }
             "--outline" => {
@@ -153,11 +153,11 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
             "--views" => opts.views = it.next().unwrap_or_default().split(',').map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect(),
             "--cell" => match it.next().and_then(|v| v.parse::<u32>().ok()) {
                 Some(n) => opts.cell = n,
-                None => return fail(&ApiError::bad_args("--cell 后面要给每格的边长(像素)"), as_json),
+                None => return fail(&ApiError::bad_args("--cell requires the cell size in pixels"), as_json),
             },
             "--budget" => match crate::budget::Want::read(&json!(it.next().unwrap_or_default())) {
                 Ok(w) => core.asked["budget"] = w.plain(),
-                Err(e) => return fail(&e.hint("写成 --budget mobile-web(web、pc)或 --budget tris=50000,draws=60,tex=64MB,file=8MB"), as_json),
+                Err(e) => return fail(&e.hint("Use --budget mobile-web (web, pc) or --budget tris=50000,draws=60,tex=64MB,file=8MB"), as_json),
             },
             "--detail" => core.asked["detail"] = it.next().map_or(Value::Null, |v| v.parse::<f64>().map_or_else(|_| json!(v), |x| json!(x))),
             "--render" => core.asked["render"] = it.next().map_or(Value::Null, |v| if v == "none" { json!(false) } else { json!(v) }),
@@ -165,7 +165,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
             "--out" => out_path = it.next(),
             "--var" => {
                 let kv = it.next().unwrap_or_default();
-                let Some((k, v)) = kv.split_once('=') else { return fail(&ApiError::bad_args(format!("--var 要写成 名=值:{kv}")), as_json) };
+                let Some((k, v)) = kv.split_once('=') else { return fail(&ApiError::bad_args(format!("Expected --var name=value, got {kv}")), as_json) };
                 let val = v.trim().parse::<f64>().ok().filter(|x| x.is_finite()).map_or_else(|| json!(v), |x| json!(x));
                 core.vars.insert(k.to_string(), val);
             }
@@ -187,7 +187,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
     let place = out_path.as_deref().or(match rest.first().map(String::as_str) { Some("fit") => Some("fit"), Some("vary") => Some("vary"), Some("inspect") => Some("inspect.png"), _ => None });
     core.libs.outs.extend(place.and_then(|p| std::path::absolute(p).ok()));
     let t0 = Instant::now();
-    crate::voice::lap("起动");
+    crate::voice::lap("startup");
     match rest.first().map(String::as_str) {
         None => {
             tell!("{}", crate::help::BRIEF.trim_end());
@@ -205,10 +205,10 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
             match out_path {
                 Some(p) => match std::fs::write(&p, text) {
                     Ok(()) => {
-                        tell!("类型声明 → {p}");
+                        tell!("Type declarations → {p}");
                         0
                     }
-                    Err(e) => fail(&ApiError::new("io", format!("写 {p} 失败:{e}")), as_json),
+                    Err(e) => fail(&ApiError::new("io", format!("Cannot write {p}: {e}")), as_json),
                 },
                 None => {
                     tell!("{}", text.trim_end());
@@ -217,7 +217,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
             }
         }
         Some("call") => {
-            let Some(name) = rest.get(1) else { return fail(&ApiError::bad_args("call 后面要给命令名").hint("livwerk help"), as_json) };
+            let Some(name) = rest.get(1) else { return fail(&ApiError::bad_args("call requires a command name").hint("livwerk help"), as_json) };
             let args = match kv_args(crate::studio::info(&core.reg, name), &rest[2..]) {
                 Ok(a) => a,
                 Err(e) => return fail(&e, as_json),
@@ -237,7 +237,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
         }
         Some("fit") => {
             let start = crate::pkgs::start(rest.get(1).map(String::as_str)).ok().map(|s| s.script);
-            let (Some(src), false) = (&start, fit.shots.is_empty()) else { return fail(&ApiError::bad_args("写成 livwerk fit <脚本> --ref <照片> --out <目录>").hint("脚本里用 tune(\"名字\", {{ value, min, max }}) 标出能调的数"), as_json) };
+            let (Some(src), false) = (&start, fit.shots.is_empty()) else { return fail(&ApiError::bad_args("Usage: livwerk fit <script> --ref <photo> --out <directory>").hint("Mark adjustable numbers with tune(\"name\", { value, min, max }) in the script"), as_json) };
             let dir = out_path.unwrap_or_else(|| "fit".into());
             core.libs.around(std::path::Path::new(src));
             fit.libs = core.libs.clone();
@@ -254,7 +254,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
             }
         }
         Some("vary") => {
-            let Some(src) = rest.get(1).map(|a| crate::pkgs::start(Some(a)).map_or(a.clone(), |s| s.script)) else { return fail(&ApiError::bad_args("写成 livwerk vary <脚本 | part:零件> 名=值,值,值 [名=值,值] --out 目录"), as_json) };
+            let Some(src) = rest.get(1).map(|a| crate::pkgs::start(Some(a)).map_or(a.clone(), |s| s.script)) else { return fail(&ApiError::bad_args("Usage: livwerk vary <script or part:name> name=value,value,value [name=value,value] --out directory"), as_json) };
             out_path.get_or_insert_with(|| "vary".into());
             let src = match crate::bale::source(&mut core.libs, src, "vary", &mut out_path) {
                 Ok(s) => s,
@@ -278,7 +278,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
             }
         }
         Some("pack") => {
-            let Some(src) = rest.get(1).map(|a| crate::pkgs::start(Some(a)).map_or(a.clone(), |s| s.script)) else { return fail(&ApiError::bad_args("写成 livwerk pack <脚本> [--out 名.livwerk.zip]"), as_json) };
+            let Some(src) = rest.get(1).map(|a| crate::pkgs::start(Some(a)).map_or(a.clone(), |s| s.script)) else { return fail(&ApiError::bad_args("Usage: livwerk pack <script> [--out name.livwerk.zip]"), as_json) };
             let script = std::path::PathBuf::from(&src);
             core.libs.around(&script);
             (core.bare, core.quiet, core.terse, core.draft, core.inputs) = (true, true, true, true, Some(Default::default()));
@@ -286,11 +286,11 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
             let to = out_path.map_or_else(|| script.with_file_name(format!("{}.livwerk.zip", script.file_name().and_then(|n| n.to_str()).and_then(|n| n.split('.').next()).unwrap_or("out"))), Into::into);
             let res = env(core.clone()).and_then(|mut js| run_src(&mut js, &core, &src)).and_then(|_| {
                 let c = core.borrow();
-                crate::bale::pack(&script, &c.libs, c.inputs.as_ref().expect("刚放的"), attached.as_deref())
-            }).and_then(|(b, l)| std::fs::write(&to, &b).map(|_| (b.len(), l)).map_err(|e| format!("写 {} 失败:{e}", to.display())));
+                crate::bale::pack(&script, &c.libs, c.inputs.as_ref().expect("just inserted"), attached.as_deref())
+            }).and_then(|(b, l)| std::fs::write(&to, &b).map(|_| (b.len(), l)).map_err(|e| format!("Cannot write {}: {e}", to.display())));
             match res {
                 Ok((n, l)) => {
-                    tell!("{}  {} 个文件,{:.1} MB\n{}", to.display(), l.len(), n as f64 / 1e6, l.join("\n"));
+                    tell!("{}  {} files, {:.1} MB\n{}", to.display(), l.len(), n as f64 / 1e6, l.join("\n"));
                     core.borrow().libs.taken.unlicensed().iter().for_each(|s| tell!("{s}"));
                     0
                 }
@@ -337,7 +337,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
             core.project = crate::pkgs::told(&start.forge);
             let src = start.script;
             if src.ends_with(".json") {
-                return fail(&ApiError::bad_args("JSON 配方不再支持:配方改成了 JS / TS 脚本").hint("livwerk help script"), as_json);
+                return fail(&ApiError::bad_args("JSON recipes are no longer supported. Use JS or TS scripts.").hint("livwerk help script"), as_json);
             }
             let src = match crate::bale::source(&mut core.libs, src, what, &mut out_path) {
                 Ok(s) => s,
@@ -364,7 +364,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
                 return inspection::dispatch(core, &src, &rest, out_path, &sight, preview, extra);
             }
             let look = out_path.is_some() && opts.check;
-            let res = env(core.clone()).and_then(|mut js| run_src(&mut js, &core, &src).map(|_| if look { let _ = js.eval("__kit.lined()"); }));
+            let res = env(core.clone()).and_then(|mut js| run_src(&mut js, &core, &src).map(|_| if look { let _ = js.action("lined", ""); }));
             if let Some(dir) = &out_path {
                 noted(&core.borrow(), &src, res.is_ok());
                 placed(&core.borrow(), false);
@@ -382,13 +382,13 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
                 Ok(()) => {
                     placed(&c, false);
                     if !as_json && !c.terse {
-                        tell!("{} 件,{:.1} 秒{}。没写 --out,没存;查毛病:livwerk ask {src}", c.ctx.get::<crate::stage::Stage>().objs.len(), t0.elapsed().as_secs_f64(), if c.failed_checks > 0 { format!(",体检没过 {} 处", c.failed_checks) } else { String::new() });
+                        tell!("{} objects, {:.1} s{}. Not saved (no --out). Check with livwerk ask {src}", c.ctx.get::<crate::stage::Stage>().objs.len(), t0.elapsed().as_secs_f64(), if c.failed_checks > 0 { format!(", {} failed checks", c.failed_checks) } else { String::new() });
                     }
                     if c.failed_checks > 0 { 3 } else { 0 }
                 }
                 Err(e) => fail(&crate::runout::told(&c, &e), as_json),
             }
         }
-        Some(other) => fail(&ApiError::bad_args(format!("不认识 {other}")).hint("用法:livwerk help"), as_json),
+        Some(other) => fail(&ApiError::bad_args(format!("Unknown command: {other}")).hint("Usage: livwerk help"), as_json),
     }
 }

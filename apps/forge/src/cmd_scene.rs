@@ -47,7 +47,7 @@ pub fn register(reg: &mut Registry) {
         let st = stage(ctx);
         let tex = if st.texs.contains_key(&path) { path } else {
             let p = args::path(a, "image")?;
-            let bytes = std::fs::read(&p).map_err(|e| crate::cmd_io::io_err("读图", &p, e))?;
+            let bytes = std::fs::read(&p).map_err(|e| crate::cmd_io::io_err("read image", &p, e))?;
             let im = crate::imgfile::decode(&bytes, &p).map_err(|e| ApiError::new("bad_file", e).with("path", p.display().to_string()))?;
             let t = crate::imgfile::shrink(crate::stage::Tex { w: im.w, h: im.h, px: im.px, srgb: true }, args::u(a, "max", 1024));
             let name = p.file_stem().and_then(|s| s.to_str()).unwrap_or("sign").to_string();

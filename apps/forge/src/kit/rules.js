@@ -1,12 +1,10 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z } = K;
   const NOW = 2;
   API.kit = (n) => {
-    if (n > NOW) throw new Error("这个文件按第 " + n + " 版写法写的,这份 livwerk 只认第 " + NOW + " 版:先更新 livwerk");
-    if (n !== NOW) throw new Error("kit(" + n + ") 是旧写法,不用了:删掉这一行,材质写成数值(help kit look)");
+    if (n > NOW) throw new Error("This file uses syntax version " + n + " but this Livwerk build supports only version " + NOW + ". Update Livwerk first");
+    if (n !== NOW) throw new Error("kit(" + n + ") is obsolete. Remove this line and use numeric material settings (help kit look)");
   };
 
   const neg = (v) => V.mul(v, -1);

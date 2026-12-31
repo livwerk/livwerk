@@ -1,13 +1,15 @@
 import { look, params, render } from 'livwerk'
+import { drive } from './drive.js'
 import { movement } from './movement.js'
 import { firmament } from './firmament.js'
 import { chapter, hands } from './chapter.js'
 import { casework, meridian, plinth } from './case.js'
 
-const { finish, hour, minute, phase } = params({
+const { finish, hour, minute, speed, phase } = params({
   finish: { value: 'midnight', of: ['midnight', 'ivory', 'verdigris'], note: 'Enamel and metalwork' },
   hour: { value: 10, min: 0, max: 11, step: 1, note: 'Hours' },
   minute: { value: 9, min: 0, max: 59, step: 1, note: 'Minutes' },
+  speed: { value: 1, min: 1, max: 12, step: 1, note: 'Clock speed (×)' },
   phase: { value: 0.34, min: 0.03, max: 0.97, step: 0.01, note: 'Illuminated fraction' },
 })
 const colors = {
@@ -23,15 +25,18 @@ const p = {
   deep: metal('#19202c', 0.41), brass: metal(brass, 0.27), copper: metal(copper, 0.32),
   polish: metal(gold, 0.15), light: look({ color: '#ffe8ac', metal: 0.6, rough: 0.29 }),
   ink: look({ color: ink, metal: 0.36, rough: 0.29 }), pearl: enamel('#fff2d5'),
+  vermilion: enamel(finish === 'ivory' ? '#b12019' : '#ff5035', 0.1),
   ruby: look({ color: '#840925', metal: 0.46, rough: 0.13, coat: 0.56 }),
 }
 casework(p)
 meridian(p)
 plinth(p)
 chapter(p)
-movement(p, minute)
+const { shaft, run } = drive(speed)
+movement(p, minute, shaft)
 firmament(p, phase)
-hands(p, hour, minute)
+hands(p, hour, minute, shaft)
+run()
 
 render('studio', {
   name: finish, size: [1760, 1600], spp: 36,

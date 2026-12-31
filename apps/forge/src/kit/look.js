@@ -1,12 +1,10 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
-  const INNER = { weave: "布写成料:零件.material = fabric({ thread: 1.6 }).cut()", fiber: "木头写 wood({ … }).cut(),树皮写 bark({ … }).cut(),拉丝金属写 metal({ … }).cut().brush();别的长条用 noise: [宽, 长]", grain: "皮写成料 hide({ grain: 1.4 }).cut(),石头写 rock({ grain: 2 }).cut();别的斑点用 noise", crack: "树皮写成料 bark({ … }).cut(),石头写 rock({ … }).cut()" }, OPEN = ["noise", "grid"], TILE = [...OPEN, ...Object.keys(INNER)], SHAPES = [...OPEN, "drip"], PLACE = ["top", "foot", "hollow", "edge"];
+  const INNER = { weave: "For fabric use part.material = fabric({ thread: 1.6 }).cut()", fiber: "Use wood({ … }).cut(), bark({ … }).cut() or metal({ … }).cut().brush() for brushed metal. For other streaks use noise: [width, length]", grain: "Use hide({ grain: 1.4 }).cut() for leather or rock({ grain: 2 }).cut() for stone. For other spots use noise", crack: "Use bark({ … }).cut() for bark or rock({ … }).cut() for stone" }, OPEN = ["noise", "grid"], TILE = [...OPEN, ...Object.keys(INNER)], SHAPES = [...OPEN, "drip"], PLACE = ["top", "foot", "hollow", "edge"];
   const WHOLE = { metal: "surf.metal", rough: "surf.rough", coat: "surf.coat", coat_rough: "surf.coat_rough", clear: "surf.transmit", ior: "surf.ior", soft: "surf.trans", aniso: "surf.aniso", coat_even: "surf.coat_even" }, TINT = { sheen: "surf.sheen", soft_color: "surf.trans_color" };
-  const SPEC = ["name", "color", ...Object.keys(WHOLE), ...Object.keys(TINT), "alpha", "glow", "strand", "two_sided", "image", "on", "tile", "seed", "size", "each", "one", "game", "kind"], ONLY = { aniso: "高光拉长是料的事:metal({ … }).cut().brush()、fabric({ … }).cut().polish(0.9)", coat_even: "平的清漆是 fabric({ … }).cut().coat()", twill: "斜纹写 fabric({ twill: 2 })" }, LAYER = ["color", "mix", "bump", "rough", "metal", "amount", "gap", "shift", "twill", "vary", "turn", "seed"];
+  const SPEC = ["name", "color", ...Object.keys(WHOLE), ...Object.keys(TINT), "alpha", "glow", "strand", "two_sided", "image", "on", "tile", "seed", "size", "each", "one", "game", "kind"], ONLY = { aniso: "For elongated highlights use metal({ … }).cut().brush() or fabric({ … }).cut().polish(0.9)", coat_even: "For an even clear coat use fabric({ … }).cut().coat()", twill: "Use fabric({ twill: 2 }) for twill" }, LAYER = ["color", "mix", "bump", "rough", "metal", "amount", "gap", "shift", "twill", "vary", "turn", "seed"];
   const PLAIN = { name: "默认", color: "#b9bab6", rough: 0.55 };
-  const HOW = "look({ color: \"#c9a56a\", rough: 0.6 });要纹理加 on: [{ noise: 40, color: \"#8a6a3c\", mix: 0.5 }](毫米),木、石、布、皮、金属写成料(help kit stock);要逼真先 import m from \"asset:名字\",再 .look(m)";
+  const HOW = "look({ color: \"#c9a56a\", rough: 0.6 }); add on: [{ noise: 40, color: \"#8a6a3c\", mix: 0.5 }] for texture (mm). Use stock for wood, stone, fabric, leather or metal (help kit stock). For realism, import m from \"asset:name\" then use .look(m)";
   const plain = (x) => x && K.record(x);
   const made = new Map(), known = new Map();
   K.worn = new Map();
@@ -14,23 +12,23 @@
   const color = (c, who) => {
     if (typeof c === "string" && /^#[0-9a-f]{3}$/i.test(c)) return "#" + [...c.slice(1)].map((x) => x + x).join("");
     if (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) || Array.isArray(c) && c.length === 3 && c.every(Number.isFinite)) return c;
-    throw new Error(who + " 的颜色写 \"#c9a56a\" 或 [r, g, b](0 … 1),不是 " + JSON.stringify(c));
+    throw new Error(who + " color must be \"#c9a56a\" or [r, g, b] (0 … 1), got " + JSON.stringify(c));
   };
   const open = (l, i) => {
     const was = plain(l) && Object.keys(INNER).find((k) => l[k] !== undefined);
-    if (was) throw new Error("on 的第 " + (i + 1) + " 层没有 " + was + ":" + INNER[was]);
-    if (l?.twill !== undefined) throw new Error("on 的第 " + (i + 1) + " 层没有 twill:" + ONLY.twill);
+    if (was) throw new Error("on layer " + (i + 1) + " does not support " + was + ": " + INNER[was]);
+    if (l?.twill !== undefined) throw new Error("on layer " + (i + 1) + " does not support twill: " + ONLY.twill);
   };
   const layer = (l, i) => {
-    const who = "on 的第 " + (i + 1) + " 层";
-    if (!plain(l)) throw new Error(who + " 写成 { 形状: 毫米, color, mix, bump, … },形状有 " + SHAPES.join("、"));
+    const who = "on layer " + (i + 1);
+    if (!plain(l)) throw new Error(who + " expects { shape: millimeters, color, mix, bump, … }. Shapes: " + SHAPES.join(", "));
     const shape = [...SHAPES, ...Object.keys(INNER)].filter((s) => l[s] !== undefined), spots = PLACE.filter((s) => l[s] !== undefined), odd = Object.keys(l).find((k) => ![...SHAPES, ...Object.keys(INNER), ...PLACE, ...LAYER, "from", "off"].includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":形状有 " + SHAPES.join("、") + ";盖在哪有 " + PLACE.join("、") + ";别的有 " + LAYER.join("、") + "、from、off");
-    if (shape.length > 1 || !shape.length && !spots.length) throw new Error(who + " 要写一个形状(" + SHAPES.join("、") + "),或者写盖在哪:top 朝上多少度以内、foot 从脚底往上多少毫米、hollow 凹处多宽、edge 棱上多宽");
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Shapes: " + SHAPES.join(", ") + "; placement: " + PLACE.join(", ") + "; other options: " + LAYER.join(", ") + ", from, off");
+    if (shape.length > 1 || !shape.length && !spots.length) throw new Error(who + " requires one shape (" + SHAPES.join(", ") + ") or a placement: top (angle from up in degrees), foot (mm from base), hollow (recess width) or edge (edge width)");
     const size = shape.length ? l[shape[0]] : undefined, nums = [].concat(size ?? 1);
-    if (nums.length > 2 || !nums.every((x) => x > 0)) throw new Error(who + " 的 " + shape[0] + " 写毫米数,或 [宽, 长]");
-    for (const k of spots) if (!(Number.isFinite(l[k]) && l[k] > 0)) throw new Error(who + " 的 " + k + " 要一个正数(" + (k === "top" ? "度" : "毫米") + ")");
-    if (l.from !== undefined && shape[0] !== "drip") throw new Error(who + ":from 是 drip 用的,写水从哪几件的边上淌下来");
+    if (nums.length > 2 || !nums.every((x) => x > 0)) throw new Error(who + " " + shape[0] + " expects millimeters or [width, length]");
+    for (const k of spots) if (!(Number.isFinite(l[k]) && l[k] > 0)) throw new Error(who + " " + k + " requires a positive number (" + (k === "top" ? "degrees" : "mm") + ")");
+    if (l.from !== undefined && shape[0] !== "drip") throw new Error(who + ": from is for drip. Specify the parts whose edges the water drips from");
     const out = { shape: shape[0], size: nums };
     for (const k of [...PLACE, ...LAYER]) if (l[k] !== undefined) out[k] = l[k];
     if (l.color !== undefined) out.color = Array.isArray(l.color) && !l.color.every(Number.isFinite) ? l.color.map((c) => color(c, who)) : color(l.color, who);
@@ -68,7 +66,7 @@
     for (const [k, to] of Object.entries(TINT)) if (spec[k] !== undefined) set[to] = k === "sheen" && typeof spec[k] === "number" ? [spec[k], spec[k], spec[k]] : lin(color(spec[k], k));
     if (spec.aniso && flat.some((l) => ["weave", "fiber"].includes(l.shape))) set["surf.aniso_map"] = 1;
     if (spec.glow !== undefined) {
-      if (Array.isArray(spec.glow) && spec.glow.length === 2) throw new Error("glow 换成具名的写法了,照抄:glow: " + K.lit({ color: spec.glow[0], power: spec.glow[1] }));
+      if (Array.isArray(spec.glow) && spec.glow.length === 2) throw new Error("glow now takes named arguments. Use glow: " + K.lit({ color: spec.glow[0], power: spec.glow[1] }));
       const { temperature, color: c = temperature && K.kelvin(temperature), power = 3 } = plain(spec.glow) ? spec.glow : { color: spec.glow };
       set["surf.emit_rgb"] = lin(color(c, "glow")).map((x) => x * power);
     }
@@ -76,7 +74,7 @@
     const px = spec.size ?? (K.near ? Math.min(2048, K.side ?? 2048) : undefined);
     const build = (name, layers, plain) => {
       const r = call("tex.surface", { id: name, over, bricks: extra.some((l) => l.edge !== undefined) || undefined, color: plain ? undefined : spec.color, plain, rough: spec.rough ?? (over ? undefined : PLAIN.rough), metal: spec.metal, tile: spec.tile, reach, seed: plain ? spec.seed ?? 1 : seed, near: K.near, size: draft ? 512 : px, layers: layers.map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => !PLACE.includes(k)))) });
-      for (const f of draft ? [] : r?.faint ?? []) engine.call("__warn", "“" + id + "”里的 " + f.shape + " 会淡掉:一张图铺 " + r.tile.map((x) => +x.toFixed(3)).join(" × ") + " 米,小于 " + +f.finest_mm.toFixed(2) + " 毫米的看不清。要保住它就写 tile: " + +f.tile_m.toFixed(3) + (f.because === f.layer ? "" : ",或者把 " + f.because_shape + " 那层调小"));
+      for (const f of draft ? [] : r?.faint ?? []) engine.call("__warn", "“" + id + "” layer " + f.shape + " will fade. Each tile spans " + r.tile.map((x) => +x.toFixed(3)).join(" × ") + " m; features below " + +f.finest_mm.toFixed(2) + " mm are not visible. Use tile: " + +f.tile_m.toFixed(3) + (f.because === f.layer ? "" : " or reduce the " + f.because_shape + " layer"));
       return r;
     };
     const { "surf.rough": rough, "surf.metal": metal, ...rest } = set, both = { kind: spec.strand ? "hair" : undefined, two_sided: spec.two_sided ?? (spec.strand || undefined), game: spec.game };
@@ -151,17 +149,17 @@
   const nameOf = (spec, over) => spec.name ?? [over, spec.kind, spec.image, typeof spec.color === "string" ? spec.color : "", ...(spec.kind ? [] : [].concat(spec.on ?? [])).map((l) => SHAPES.find((s) => l?.[s] !== undefined) ?? "")].filter(Boolean).join(" ");
   K.surface = (spec, over) => {
     const odd = Object.keys(spec).find((k) => !SPEC.includes(k) && !k.includes("."));
-    if (odd) throw new Error("look 不认识 " + odd + ":有 " + SPEC.filter((k) => !["one", "kind", ...Object.keys(ONLY)].includes(k)).join("、"));
+    if (odd) throw new Error("Unknown look option " + odd + ". Options: " + SPEC.filter((k) => !["one", "kind", ...Object.keys(ONLY)].includes(k)).join(", "));
     if (spec.kind === undefined) {
       const no = Object.keys(ONLY).find((k) => spec[k] !== undefined);
-      if (no) throw new Error("look 没有 " + no + ":" + ONLY[no]);
+      if (no) throw new Error("look does not support " + no + ":" + ONLY[no]);
       [].concat(spec.on ?? []).forEach(open);
     }
     if (spec.color !== undefined && color(spec.color, "look") !== spec.color) spec = { ...spec, color: color(spec.color, "look") };
-    if (spec.each !== undefined && !(plain(spec.each) && Object.entries(spec.each).every(([k, v]) => ["color", "rough"].includes(k) && v >= 0 && v < 1))) throw new Error("look 的 each 写成 { color: 0.1, rough: 0.1 }:一件一件之间深浅、粗糙差多少");
+    if (spec.each !== undefined && !(plain(spec.each) && Object.entries(spec.each).every(([k, v]) => ["color", "rough"].includes(k) && v >= 0 && v < 1))) throw new Error("Use look each: { color: 0.1, rough: 0.1 } for per-part shade and roughness variation");
     const all = [].concat(spec.on ?? []);
-    if (spec.game !== undefined && !(plain(spec.game) && Object.values(spec.game).every((v) => [v].flat().every(Number.isFinite)))) throw new Error("look 的 game 写成 { \"weave.size\": 0.0012 }:游戏自己着色器的参数名,值是数或一列数");
-    if (spec.image !== undefined && (typeof spec.image !== "string" || textured(spec, over))) throw new Error("look 的 image 写图片路径:look({ image: \"画.png\", rough: 0.6 }),一张图铺满正面;不能再叠 " + OPEN.join("、"));
+    if (spec.game !== undefined && !(plain(spec.game) && Object.values(spec.game).every((v) => [v].flat().every(Number.isFinite)))) throw new Error("Use look game: { \"weave.size\": 0.0012 } with game shader parameter names and numeric values or arrays");
+    if (spec.image !== undefined && (typeof spec.image !== "string" || textured(spec, over))) throw new Error("look image expects a path: look({ image: \"image.png\", rough: 0.6 }). One image covers the front face; cannot combine with " + OPEN.join(", "));
     const key = JSON.stringify([spec, over]);
     if (!made.has(key) && spec.one !== undefined) {
       const { one, ...base } = spec, from = K.surface(base, over).mat, id = K.unique(from + "~" + one);
@@ -199,7 +197,7 @@
     return known.has(m);
   };
   const words = (m) => {
-    throw new Error("材质不能写成一句话(“" + m + "”),写成数值:" + HOW.replace("#c9a56a", /#[0-9a-f]{6}/i.exec(m)?.[0] ?? "#c9a56a"));
+    throw new Error("Material cannot be a string (“" + m + "”). Use numeric settings: " + HOW.replace("#c9a56a", /#[0-9a-f]{6}/i.exec(m)?.[0] ?? "#c9a56a"));
   };
   K.paint = (m) => {
     if (m === undefined || m === null) return K.surface(PLAIN).mat;
@@ -207,7 +205,7 @@
     if (typeof m === "function" && m.asMat) return m.asMat().mat;
     if (typeof m?.mat === "string") return m.mat;
     if (plain(m)) return K.surface(m).mat;
-    if (typeof m !== "string") throw new Error("材质写成对象:" + HOW);
+    if (typeof m !== "string") throw new Error("Specify material as an object: " + HOW);
     if (!named(m)) words(m);
     return m;
   };
@@ -257,7 +255,7 @@
   API.look = (m) => {
     if (typeof m === "string") words(m);
     if (typeof m === "function" && m.asMat) return m();
-    if (K.stockOf(m)) throw new Error("料不用包 look:零件.look(" + (m.stock ?? m).kind + "({ … }).cut()),或写进 mat");
+    if (K.stockOf(m)) throw new Error("Do not wrap stock in look. Use part.look(" + (m.stock ?? m).kind + "({ … }).cut()) or specify it in mat");
     if (typeof m?.mat === "string") return m;
     return K.surface({ ...m });
   };

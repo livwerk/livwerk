@@ -24,7 +24,7 @@ fn take(src: &str, who: &str, like: &Core, more: Option<(&str, Value)>, keep: bo
     let core = Rc::new(RefCell::new(core));
     let mut js = env(core.clone())?;
     run_src(&mut js, &core, src)?;
-    let s = js.eval(&format!("JSON.stringify(__kit.extractCode({}))", json!(who)))?;
+    let s = js.action("extract", &json!([who]).to_string())?;
     let params = core.borrow().params.clone();
     Ok(Take { code: serde_json::from_str(&s).map_err(|e| e.to_string())?, params })
 }

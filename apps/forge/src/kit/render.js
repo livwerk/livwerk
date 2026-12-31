@@ -1,20 +1,18 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V } = K;
   const OWN = ["name", "size", "spp", "key", "light", "glow", "fog", "snow", "back", "exposure", "sky"];
 
   const { LOOKS } = K;
   const list = [];
   API.render = (look, o = {}) => {
-    if (!LOOKS[look]) throw new Error("没有 " + look + " 这档,有 " + Object.keys(LOOKS).join("、"));
+    if (!LOOKS[look]) throw new Error("Unknown preset " + look + ". Available: " + Object.keys(LOOKS).join(", "));
     K.known(o, [...K.VIEW, ...OWN], "render");
     list.push({ look, o });
   };
   const amount = (o, k) => {
     const v = o[k] ?? 1;
-    if (!(v >= 0)) throw new Error("render 的 " + k + " 写倍数:1 是原样,0 是关掉");
+    if (!(v >= 0)) throw new Error("render " + k + " expects a multiplier: 1 leaves it unchanged, 0 disables it");
     return v;
   };
   const framed = ({ look, o }) => {
@@ -29,8 +27,8 @@
     [K.photo, K.quiet] = [null, true];
     try {
       if (typeof o.sky === "function") o.sky();
-      if (!K.photo) throw new Error("render 的 sky 写一张环境图:import dusk from \"asset:名字\",sky: dusk 或 sky: () => dusk({ turn: 90 })");
-      if (o.key) throw new Error("render 用了 sky 就不写 key:光从图里来,转 turn 换方向");
+      if (!K.photo) throw new Error("render sky expects an environment map: import dusk from \"asset:name\", then sky: dusk or sky: () => dusk({ turn: 90 })");
+      if (o.key) throw new Error("Do not combine render sky with key. The map provides lighting; use turn to rotate it");
       return K.photo;
     } finally {
       [K.photo, K.quiet] = was;
@@ -64,7 +62,7 @@
     const base = typeof usual === "string" ? { look: usual, o: {} } : usual ? { look: usual.look, o: Object.fromEntries(Object.entries(usual).filter(([k]) => k !== "look")) } : null;
     if (want === false || engine.call("__bare", null)) return [];
     const all = list.length ? list.map((x) => ({ look: want ?? x.look, o: { ...base?.o, ...x.o } })) : want ? [{ look: want, o: base?.o ?? {} }] : [];
-    for (const x of all) if (!LOOKS[x.look]) throw new Error("没有 " + x.look + " 这档,有 " + Object.keys(LOOKS).join("、"));
+    for (const x of all) if (!LOOKS[x.look]) throw new Error("Unknown preset " + x.look + ". Available: " + Object.keys(LOOKS).join(", "));
     return all;
   };
   K.develop = () => {

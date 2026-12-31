@@ -1,9 +1,7 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece } = K;
-  const SAY = { union: "并", subtract: "差", intersect: "交" }, OWN = ["round", "chamfer", "skin", "keep", "spots"], MELT = ["blend", "cell", "relax", "crease"], MAKE = ["mat", "float", "through", "noise", "grain"];
+  const SAY = { union: "union", subtract: "subtraction", intersect: "intersection" }, OWN = ["round", "chamfer", "skin", "keep", "spots"], MELT = ["blend", "cell", "relax", "crease"], MAKE = ["mat", "float", "through", "noise", "grain"];
   const BODY = ["kind", "spec", "opts", "stretch", "kids", "path", "raw", "pinned", "born", "redo", "own", "scan", "taken", "soft", "drawn", "shell"];
   const plain = (x) => !!x && K.record(x) && !x.each;
   const costs = new WeakMap(), temps = K.temps = [], WORK = K.work = {}, called = (op) => SAY[op] ?? WORK[op].say;
@@ -91,7 +89,7 @@
   };
 
   const put = (key, id, f) => engine.call("__unit", { op: "put", key, names: [id], list: [Fr.placed(f)] });
-  const many = (l) => [...l.reduce((m, k) => m.set(k.name, (m.get(k.name) ?? 0) + 1), new Map())].map(([n, c]) => n + (c > 1 ? "×" + c : "")).join("、");
+  const many = (l) => [...l.reduce((m, k) => m.set(k.name, (m.get(k.name) ?? 0) + 1), new Map())].map(([n, c]) => n + (c > 1 ? "×" + c : "")).join(", ");
   const lay = (k, host, step, bare, whose) => {
     if (k.kind === "group") return k.kids.filter((q) => !q.hidden).flatMap((q) => lay(q, host, step, bare, whose));
     const id = "_csg" + ++count;
@@ -119,18 +117,18 @@
   };
   const cut = (p, whose, id, rest, more) => {
     if (!rest.length) return checked(id);
-    const where = (v) => "[" + ((p.real ?? p).busy ? v : K.glance(() => Fr.point((p.real ?? p).world(), v))).map((x) => +x.toFixed(4)).join(", ") + "]", fail = (t) => { throw new Error(K.say(p) + " 的" + SAY[more.op] + "没做成:" + t); };
+    const where = (v) => "[" + ((p.real ?? p).busy ? v : K.glance(() => Fr.point((p.real ?? p).world(), v))).map((x) => +x.toFixed(4)).join(", ") + "]", fail = (t) => { throw new Error(K.say(p) + " " + SAY[more.op] + " failed: " + t); };
     let r;
     try {
       r = engine.call("mesh.boolean", JSON.parse(JSON.stringify({ id, with: rest, ...more })));
     } catch (e) {
       if (!(e instanceof EngineError)) throw e;
       const at = /\[[-\d., ]+\]/, said = [...whose].reverse().reduce((s, [n, k]) => s.replace(new RegExp(n + "(?!\\d)", "g"), K.say(k)), e.detail);
-      fail(said.replace(at, (m) => where(JSON.parse(m))) + (more.round || more.chamfer ? "(刀是 " + many(rest.map((x) => whose.get(x))) + ")" : "") + (e.hint ? "。" + e.hint : ""));
+      fail(said.replace(at, (m) => where(JSON.parse(m))) + (more.round || more.chamfer ? " (cutter: " + many(rest.map((x) => whose.get(x))) + ")" : "") + (e.hint ? ". " + e.hint : ""));
     }
-    if (r.open) fail(K.say(whose.get(id)) + " 是没封口的一张片," + where(r.open.at) + " 附近有开口的边。先做成有厚度的");
-    if (!r.tris) throw new Error(K.say(p) + " 做完" + SAY[more.op] + "什么也没剩下:看看 " + many(rest.map((x) => whose.get(x))) + " 摆的地方");
-    if (r.missed && !K.baring) engine.call("__warn", K.say(p) + " 的" + SAY[more.op] + ":" + many(r.missed.map((x) => whose.get(x))) + " 没碰到它," + (more.op === "union" ? "并完还是分开的几块" : "什么也没挖掉"));
+    if (r.open) fail(K.say(whose.get(id)) + " is an open sheet with a boundary near " + where(r.open.at) + ". Give it thickness first");
+    if (!r.tris) throw new Error(K.say(p) + " after " + SAY[more.op] + " has nothing left. Check the placement of " + many(rest.map((x) => whose.get(x))) + " in the scene");
+    if (r.missed && !K.baring) engine.call("__warn", K.say(p) + " " + SAY[more.op] + ":" + many(r.missed.map((x) => whose.get(x))) + " did not intersect it; " + (more.op === "union" ? "the union still has separate pieces" : "nothing was removed"));
     call("mesh.delete", { ids: rest });
     return r;
   };
@@ -201,12 +199,12 @@
   const read = (title, args, made) => {
     const l = [...args], o = plain(l.at(-1)) ? l.pop() : {}, own = [...OWN, ...(title === "union" ? MELT : []), ...(made ? MAKE : [])];
     const odd = Object.keys(o).find((k) => !own.includes(k));
-    if (odd) throw new Error(title + " 不认识 " + odd + ":有 " + own.join("、"));
-    for (const k of ["round", "chamfer", "blend", "cell"]) if (o[k] !== undefined && !(Number.isFinite(o[k]) && o[k] > 0)) throw new Error(title + " 的 " + k + " 要一个正数(米)");
-    if ([o.round, o.chamfer, o.blend].filter(Boolean).length > 1) throw new Error(title + " 的 round(倒圆)、chamfer(斜角)" + (title === "union" ? "、blend(揉到一起)" : "") + " 只能给一样");
-    if (!o.blend && MELT.some((k) => o[k] !== undefined)) throw new Error("cell、relax、crease 是揉到一起才用的,要和 blend 一起写");
+    if (odd) throw new Error(title + " does not recognize " + odd + ". Options: " + own.join(", "));
+    for (const k of ["round", "chamfer", "blend", "cell"]) if (o[k] !== undefined && !(Number.isFinite(o[k]) && o[k] > 0)) throw new Error(title + " " + k + " requires a positive number (meters)");
+    if ([o.round, o.chamfer, o.blend].filter(Boolean).length > 1) throw new Error(title + ": round (fillet), chamfer (bevel)" + (title === "union" ? " and blend (smooth union)" : "") + " are mutually exclusive");
+    if (!o.blend && MELT.some((k) => o[k] !== undefined)) throw new Error("cell, relax and crease apply only to blend. Specify blend too");
     const parts = K.flat(l), bad = parts.find((p) => !(p instanceof Piece));
-    if (bad !== undefined) throw new Error(title + " 里只能放零件,不是 " + String(bad));
+    if (bad !== undefined) throw new Error(title + " accepts parts only, got " + String(bad));
     return [parts, o];
   };
   const seize = (p, spare) => {
@@ -220,7 +218,7 @@
   K.seize = seize;
   const take = (n, list, title, keep, guest) => {
     for (const t of list) {
-      if (t === n) throw new Error(K.say(t) + " 不能和自己做" + SAY[title]);
+      if (t === n) throw new Error(K.say(t) + " cannot be combined with itself using " + SAY[title]);
       const copy = t.parent || t.ids || keep, q = copy ? t.clone() : t;
       if (copy) Object.assign(q, { how: guest ? (me) => t.seen(me.parent) : () => t.seen(null), nudges: [] });
       seize(q, copy);
@@ -260,8 +258,8 @@
   };
   const chain = (op) => function (...args) {
     const [parts, o] = read(op, args);
-    if (this.ids) throw new Error(K.say(this) + " 已经造出来了:" + op + " 要写在出图、build() 之前");
-    if (!parts.length) throw new Error(K.say(this) + "." + op + " 里要给零件");
+    if (this.ids) throw new Error(K.say(this) + " is already built. Call " + op + " before rendering or build()");
+    if (!parts.length) throw new Error(K.say(this) + "." + op + " requires parts");
     const g = hold(this), n = this.kids.length;
     take(this, parts, op, o.keep, g);
     this.spec = { ...this.spec, steps: [...this.spec.steps, step(op, this.kids.length - n, o)] };
@@ -270,7 +268,7 @@
   };
   const whole = (op) => (...args) => {
     const name = typeof args[0] === "string" ? args.shift() : null, [parts, o] = read(op, args, true);
-    if (parts.length < (op === "union" ? 1 : 2)) throw new Error(op + " 要给零件:" + op + "(\"名字\", a, b)");
+    if (parts.length < (op === "union" ? 1 : 2)) throw new Error(op + " requires parts: " + op + "(\"name\", a, b)");
     const p = K.make(name ?? parts[0].name, "csg", { steps: [step(op, parts.length - 1, o)] }, Object.fromEntries(MAKE.filter((k) => o[k] !== undefined).map((k) => [k, o[k]])));
     if (typeof o.noise === "number") p.opts.noise = { amount: o.noise };
     take(p, parts, op, o.keep);
@@ -281,20 +279,20 @@
     API[op] = whole(op);
   }
   K.rimmed = (p, r, where) => {
-    if (where !== undefined) throw new Error(K.say(p) + " 做过布尔:round(米) 倒的是最后那次的切口,选不了哪几面;要倒原来的棱,写在 " + p.spec.steps[0].op + " 前面");
+    if (where !== undefined) throw new Error(K.say(p) + " has a Boolean operation. round(meters) rounds the last cut without face selection. To round original edges, call it before " + p.spec.steps[0].op + " instead");
     const steps = [...p.spec.steps], { chamfer, ...s } = steps.pop();
-    if (WORK[s.op]) throw new Error(K.say(p) + " 已经" + called(s.op) + "过了:round 写在它前面");
+    if (WORK[s.op]) throw new Error(K.say(p) + " has already undergone " + called(s.op) + ". Call round first");
     p.spec = { ...p.spec, steps: [...steps, { ...s, round: r || undefined }] };
     return p;
   };
 
-  WORK.fillet = { say: "倒圆角", run: (id, s) => { const { solid, ...r } = engine.call("mesh.fillet", { id, ...s.how }); return r; } };
+  WORK.fillet = { say: "round edges", run: (id, s) => { const { solid, ...r } = engine.call("mesh.fillet", { id, ...s.how }); return r; } };
   Piece.prototype.fillet = function (r, at, o = {}) {
-    const who = K.say(this) + " 的 fillet";
-    if (this.ids) throw new Error(K.say(this) + " 已经造出来了:fillet 要写在出图、build() 之前");
-    if (![].concat(r).length || [].concat(r).some((x) => !(Number.isFinite(x) && x > 0))) throw new Error(who + " 写成 fillet(0.006, [x, y, z]):半径几米(一串 = 沿着棱变),后面是棱边上的一点,或几个点");
+    const who = K.say(this) + " fillet";
+    if (this.ids) throw new Error(K.say(this) + " is already built. Call fillet before rendering or build()");
+    if (![].concat(r).length || [].concat(r).some((x) => !(Number.isFinite(x) && x > 0))) throw new Error(who + " expects fillet(0.006, [x, y, z]): radius in meters (or a list for variable radius), then one or more points near the edge");
     const l = at === undefined ? undefined : Array.isArray(at) && typeof at[0] === "number" ? [at] : [].concat(at), f = this.world();
-    const pts = l?.map((p) => { const v = p?.point ?? p; if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error(who + " 的棱写它旁边的一点 [x, y, z],不是 " + K.lit(p)); return Fr.point(Fr.inv(f), v); });
+    const pts = l?.map((p) => { const v = p?.point ?? p; if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error(who + " needs a point [x, y, z] near the edge, got " + K.lit(p)); return Fr.point(Fr.inv(f), v); });
     K.hold(this);
     this.spec = { ...this.spec, steps: [...this.spec.steps, { op: "fillet", n: 0, how: { r: [].concat(r).map((x) => x / f.s), at: pts, crease: o.crease, skin: o.skin === undefined ? undefined : K.paint(o.skin) } }] };
     K.touch(this);
@@ -312,7 +310,7 @@
   Piece.prototype.inner = function (name) {
     const l = inside(this), got = l.filter(([, n]) => n === name);
     if (got.length === 1) return got[0][0];
-    throw new Error(K.say(this) + " 里" + (l.some(([k]) => k.name === name) ? "叫 " + name + " 的不止一个,写清哪一个:" : "没有 " + name + ",有 ") + l.map(([, n]) => n).filter((n) => got.length || !l.some(([k]) => k.name === name) || n.startsWith(name + "#")).join("、"));
+    throw new Error(K.say(this) + ": " + (l.some(([k]) => k.name === name) ? "multiple matches for " + name + ". Specify one of: " : "no match for " + name + ". Available: ") + l.map(([, n]) => n).filter((n) => got.length || !l.some(([k]) => k.name === name) || n.startsWith(name + "#")).join(", "));
   };
   const sized = (p) => {
     const q = K.core(p);
@@ -321,7 +319,7 @@
   };
   const how = (s) => {
     const c = costs.get(s);
-    return called(s.op) + ["round", "chamfer", "blend"].filter((k) => s[k]).map((k) => " " + k + " " + s[k]).join("") + (s.skin ? " skin" : "") + (c && !c.kept ? "  重算 " + c.ms.toFixed(0) + " 毫秒" : "  留用");
+    return called(s.op) + ["round", "chamfer", "blend"].filter((k) => s[k]).map((k) => " " + k + " " + s[k]).join("") + (s.skin ? " skin" : "") + (c && !c.kept ? "  recomputed in " + c.ms.toFixed(0) + " ms" : "  reused");
   };
   Piece.prototype.tree = function () {
     if (this.mated) return K.mateTree(this);
@@ -343,7 +341,7 @@
       r.kids.forEach((k, i) => { const end = i === r.kids.length - 1; print(k, tail + (end ? "└ " : "├ "), tail + (end ? "  " : "│ ")); });
     };
     print(row(this), "", "");
-    if (told) out[0] += "  体积 " + told.volume.toPrecision(5) + " 立方米," + told.tris + " 面," + (told.closed ? "封闭" : "没封闭");
+    if (told) out[0] += "  volume " + told.volume.toPrecision(5) + " m³, " + told.tris + " triangles, " + (told.closed ? "closed" : "open");
     return out.join("\n");
   };
 })();

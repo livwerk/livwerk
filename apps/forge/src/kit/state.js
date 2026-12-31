@@ -1,6 +1,5 @@
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { Piece, Selection } = K;
   const FIELDS = ["left", "right", "up", "down", "front", "back", "spin", "lean", "grow", "glow", "hide"], usual = 0.6;
   let tape = null;
@@ -12,19 +11,19 @@
     return p;
   };
   const posed = (p, how, who) => {
-    if (!K.isPlain(how)) throw new Error(who + " 写成 { up: 0.8, spin: 20 }");
+    if (!K.isPlain(how)) throw new Error(who + " expects { up: 0.8, spin: 20 }");
     const odd = Object.keys(how).find((k) => !FIELDS.includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + FIELDS.join("、"));
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + FIELDS.join(", "));
     const { spin = 0, lean, grow = 1, glow, hide, ...move } = how;
-    return { move: K.offset(move, () => 0, who), spin, lean: K.wordsOf(lean, who + " 的 lean").map(([, d, v]) => [d, Number(v)]), grow, glow, hide: !!hide };
+    return { move: K.offset(move, () => 0, who), spin, lean: K.wordsOf(lean, who + " lean").map(([, d, v]) => [d, Number(v)]), grow, glow, hide: !!hide };
   };
   Piece.prototype.state = function (name, how) {
-    const who = K.say(this) + " 的 state “" + name + "”";
-    if (typeof name !== "string" || !name) throw new Error(K.say(this) + " 的 state 写成 .state(\"open\", { Lid: { up: 0.4, spin: 20 } })");
+    const who = K.say(this) + " state “" + name + "”";
+    if (typeof name !== "string" || !name) throw new Error(K.say(this) + " expects .state(\"open\", { Lid: { up: 0.4, spin: 20 } })");
     const own = K.isPlain(how) && Object.keys(how).every((k) => FIELDS.includes(k));
     const list = own ? [[this, how]] : Object.entries(how ?? {}).flatMap(([k, v]) => {
       const l = this.select(k);
-      if (!l.length) throw new Error(who + " 里没有叫 " + k + " 的零件:有 " + [...new Set(K.everyPiece(this.kids).map(([, at]) => at.at(-1).split("#")[0]))].slice(0, 12).join("、"));
+      if (!l.length) throw new Error(who + " has no part named " + k + ". Available: " + [...new Set(K.everyPiece(this.kids).map(([, at]) => at.at(-1).split("#")[0]))].slice(0, 12).join(", "));
       return l.map((p) => [p, v]);
     });
     this.states = { ...this.states, [name]: list.map(([p, v]) => [free(p), posed(p, v, who)]) };
@@ -34,12 +33,12 @@
   const acts = (p, names) => {
     if (!names.length) return p.states ? { who: p, toggle: Object.keys(p.states) } : { who: p, glow: true };
     const odd = names.find((n) => !p.states?.[n]);
-    if (odd) throw new Error(K.say(p) + " 没有状态 " + odd + (p.states ? ":有 " + Object.keys(p.states).join("、") : ",先写 .state(\"" + odd + "\", { … })"));
+    if (odd) throw new Error(K.say(p) + " has no state " + odd + (p.states ? ". Options: " + Object.keys(p.states).join(", ") : ". First define .state(\"" + odd + "\", { … })"));
     return { who: p, toggle: names };
   };
   Piece.prototype.toggle = function (...names) {
     const a = acts(this, names);
-    if (!tape) throw new Error(K.say(this) + " 的 toggle 是点击时才做的事,写在 .onClick(() => …) 里");
+    if (!tape) throw new Error(K.say(this) + " toggle must run on click. Use .onClick(() => …)");
     tape.push(a);
     return this;
   };
@@ -48,8 +47,8 @@
     return this;
   };
   Piece.prototype.onClick = function (fn) {
-    if (typeof fn !== "function") throw new Error(K.say(this) + " 的 onClick 写成 .onClick(() => this.toggle(\"open\", \"closed\"))");
-    if (tape) throw new Error("onClick 里不能再写 onClick");
+    if (typeof fn !== "function") throw new Error(K.say(this) + " expects .onClick(() => this.toggle(\"open\", \"closed\"))");
+    if (tape) throw new Error("Cannot nest onClick handlers");
     tape = [];
     try {
       fn();
@@ -57,7 +56,7 @@
       this.clicks = [...(this.clicks ?? []), ...tape];
       tape = null;
     }
-    if (!this.clicks.length) throw new Error(K.say(this) + " 的 onClick 里没有做事:写 gift.toggle(\"open\", \"closed\") 或 lights.toggle()");
+    if (!this.clicks.length) throw new Error(K.say(this) + " onClick did nothing. Use gift.toggle(\"open\", \"closed\") or lights.toggle()");
     wired.add(this);
     return this;
   };
@@ -65,7 +64,7 @@
   const idsOf = (p) => [...new Set(p.ids ?? p.kids.flatMap(idsOf))];
   const merged = (l) => {
     const glow = [...new Set(l.filter((a) => a.glow).flatMap((a) => matsOf(a.who)))], moves = l.filter((a) => !a.glow).map((a) => ({ state: K.label(a.who), toggle: a.toggle }));
-    if (l.some((a) => a.glow) && !glow.length) throw new Error(K.say(l.find((a) => a.glow).who) + " 没有发光的材质,toggle 开关不了:给它 mat.emissive({ … }) 或 look 的 glow");
+    if (l.some((a) => a.glow) && !glow.length) throw new Error(K.say(l.find((a) => a.glow).who) + " has no emissive material to toggle. Use mat.emissive({ … }) or look glow");
     return [...moves, ...(glow.length ? [{ glow }] : [])];
   };
   const round = (l) => l.map((x) => +x.toFixed(6));

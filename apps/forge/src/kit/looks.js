@@ -1,6 +1,5 @@
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { V } = K;
   const rgb = (c, k = 1) => (typeof c === "string" ? [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2) : c).map((x) => x * k);
 

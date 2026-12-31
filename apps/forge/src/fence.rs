@@ -11,7 +11,7 @@ static UP: RwLock<Option<Fence>> = RwLock::new(None);
 
 const SPAWNS: &[&str] = &["film.shot", "film.cut", "film.video"];
 
-pub const HOW: &str = "确认来源可信,再加 --trust 重跑";
+pub const HOW: &str = "verify the source before running again with --trust";
 
 fn spot(p: &Path) -> Option<PathBuf> {
     if matches!(p.components().next(), Some(Component::Prefix(x)) if !matches!(x.kind(), Prefix::Disk(_))) {
@@ -48,11 +48,11 @@ fn within(p: &Path, reading: bool) -> bool {
 }
 
 pub fn read(p: &Path) -> Result<(), ApiError> {
-    if within(p, true) { Ok(()) } else { Err(ApiError::new("fenced", format!("别人的代码只能读项目目录里的文件,不能碰 {}", p.display())).hint(HOW)) }
+    if within(p, true) { Ok(()) } else { Err(ApiError::new("fenced", format!("Third-party code can only read project files. Cannot read {}.", p.display())).hint(HOW)) }
 }
 
 pub fn write(p: &Path) -> Result<(), ApiError> {
-    if within(p, false) { Ok(()) } else { Err(ApiError::new("fenced", format!("别人的代码只能往 --out 里写,不能写 {}", p.display())).hint(HOW)) }
+    if within(p, false) { Ok(()) } else { Err(ApiError::new("fenced", format!("Third-party code can only write to --out. Cannot write {}.", p.display())).hint(HOW)) }
 }
 
 fn strings(v: &Value, f: &mut dyn FnMut(&str) -> Result<(), ApiError>) -> Result<(), ApiError> {
@@ -69,7 +69,7 @@ pub fn check(reg: &Registry, name: &str, args: &Value) -> Result<(), ApiError> {
         return Ok(());
     }
     if SPAWNS.contains(&name) || reg.command_info(name).is_some_and(|c| !crate::studio::modelling(c)) {
-        return Err(ApiError::new("fenced", format!("别人的代码不能用 {name}")).hint(HOW));
+        return Err(ApiError::new("fenced", format!("Third-party code cannot use {name}.")).hint(HOW));
     }
     strings(args, &mut |s| {
         let p = Path::new(s);

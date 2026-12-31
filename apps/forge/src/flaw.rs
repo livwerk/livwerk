@@ -100,7 +100,7 @@ pub fn flaws(w: &World, st: &Stage) -> Vec<Issue> {
     for (n, l) in over {
         let (lo, hi) = crate::ask::span(w, &l);
         let name = &w.names[n as usize];
-        out.push(Issue { kind: "里外翻", who: vec![name.clone()], text: format!("{name} 的面朝里,从外面看是空的:三角形的次序反了"), at: mul(add(lo, hi), 0.5), reach: dist(lo, hi) * 0.6, weight: 55.0, hot: [l, Vec::new()], ..Default::default() });
+        out.push(Issue { kind: "Inverted faces", who: vec![name.clone()], text: format!("Faces of {name} point inward and are invisible from outside. Reverse the triangle winding"), at: mul(add(lo, hi), 0.5), reach: dist(lo, hi) * 0.6, weight: 55.0, hot: [l, Vec::new()], ..Default::default() });
     }
     let list: Vec<(u32, u32)> = { let mut l: Vec<_> = first.into_iter().collect(); l.sort(); l };
     let got = crate::par::rows(list.len() as u32, &|k| {
@@ -116,10 +116,10 @@ pub fn flaws(w: &World, st: &Stage) -> Vec<Issue> {
         let place = st.objs.peek(&w.ids[n.id as usize]).map_or(Xf::ID, |o| o.places()[0]);
         let shown = if own.len() > 1 && w.nodes[own[own.len() - 1] as usize].name != n.name { w.sum(&own) } else { name };
         if f.pull.0 > 0.15 {
-            out.push(Issue { kind: "贴图拉伸", who: vec![shown.clone()], text: format!("{shown} 有 {:.0}% 的面贴图拉得不匀,最狠的差 {:.0} 倍", f.pull.0 * 100.0, f.pull.1), at: place.point(f.pull.2), reach: (f.pull.3 * k * 2.5).max(n.put.size() * 0.1), weight: 25.0 + f.pull.0, hot: [own.clone(), Vec::new()], ..Default::default() });
+            out.push(Issue { kind: "Texture distortion", who: vec![shown.clone()], text: format!("{shown}: uneven texture stretch on {:.0}% of faces, up to {:.0}×", f.pull.0 * 100.0, f.pull.1), at: place.point(f.pull.2), reach: (f.pull.3 * k * 2.5).max(n.put.size() * 0.1), weight: 25.0 + f.pull.0, hot: [own.clone(), Vec::new()], ..Default::default() });
         }
         if f.rough.0 * k / diag * 1080.0 > 34.0 && f.rough.0 > f.rough.2 * 0.012 {
-            out.push(Issue { kind: "面太粗", who: vec![shown.clone()], text: format!("{shown} 一个面有 {} 见方,看得出棱角:加细分或者起伏", crate::audit::cm(f.rough.0 * k)), at: place.point(f.rough.1), reach: f.rough.0 * k * 4.0, weight: 20.0, hot: [own, Vec::new()], ..Default::default() });
+            out.push(Issue { kind: "Coarse mesh", who: vec![shown.clone()], text: format!("{shown} has a face {} across. Subdivide or add relief to reduce visible facets", crate::audit::cm(f.rough.0 * k)), at: place.point(f.rough.1), reach: f.rough.0 * k * 4.0, weight: 20.0, hot: [own, Vec::new()], ..Default::default() });
         }
     }
     let mut same: BTreeMap<String, Vec<(f32, u32)>> = BTreeMap::new();
@@ -138,7 +138,7 @@ pub fn flaws(w: &World, st: &Stage) -> Vec<Issue> {
             let (k, jump) = (s / mid, side.windows(2).any(|p| p[1].0 > p[0].0 * 1.8));
             if jump && !(0.28..=3.5).contains(&k) {
                 let (p, name) = (&w.nodes[i as usize].put, w.name(i as usize).to_string());
-                out.push(Issue { kind: "比例怪", who: vec![name.clone()], text: format!("{name} 比别的{plain}{} {:.1} 倍", if k > 1.0 { "大" } else { "小" }, if k > 1.0 { k } else { 1.0 / k }), at: p.mid(), reach: s.max(mid) * 0.6, weight: 22.0, hot: [vec![i], Vec::new()], ..Default::default() });
+                out.push(Issue { kind: "Unexpected scale", who: vec![name.clone()], text: format!("{name} compared with other {plain}: {} by a factor of {:.1}", if k > 1.0 { "larger" } else { "smaller" }, if k > 1.0 { k } else { 1.0 / k }), at: p.mid(), reach: s.max(mid) * 0.6, weight: 22.0, hot: [vec![i], Vec::new()], ..Default::default() });
             }
         }
     }

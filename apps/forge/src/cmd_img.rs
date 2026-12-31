@@ -3,7 +3,7 @@ use engine_api::{ApiError, Registry, Value, json};
 
 fn load(a: &Value, key: &str) -> Result<(u32, u32, Vec<u8>), ApiError> {
     let p = args::path(a, key)?;
-    let bytes = std::fs::read(&p).map_err(|e| crate::cmd_io::io_err("读图", &p, e))?;
+    let bytes = std::fs::read(&p).map_err(|e| crate::cmd_io::io_err("read image", &p, e))?;
     let im = engine_assets::img::decode(&bytes).map_err(|e| ApiError::new("bad_file", format!("{}:{e}", p.display())))?;
     Ok((im.width, im.height, im.data))
 }

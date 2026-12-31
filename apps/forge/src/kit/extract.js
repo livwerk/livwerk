@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece } = K;
   const EPS = 1e-7;
   const same = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < EPS);
@@ -17,7 +15,7 @@
         v.forEach((x, i) => { if (i) say(", "); val(x); });
         return say("]");
       }
-      if (typeof v === "function" || v instanceof Piece) throw new Error("取不出来:里面用了" + (typeof v === "function" ? "自己写的函数" : "别的零件 " + v.name));
+      if (typeof v === "function" || v instanceof Piece) throw new Error("Cannot extract: depends on " + (typeof v === "function" ? "a custom function" : "another part: " + v.name));
       say("{ ");
       Object.entries(v).filter(([, x]) => x !== undefined).forEach(([k, x], i) => { if (i) say(", "); say((/^[a-z_$][\w$]*$/i.test(k) ? k : JSON.stringify(k)) + ": "); val(x); });
       say(" }");
@@ -38,7 +36,7 @@
       if (m == null) return false;
       const id = K.paint(m), spec = K.specOf(id);
       if (!spec) {
-        warn.push(p.name + " 用的是实拍素材,材质没带上");
+        warn.push(p.name + " uses a photographic asset; material omitted");
         return false;
       }
       if (!mats.has(id)) {
@@ -84,7 +82,7 @@
     };
     const shape = (p) => {
       const b = p.born;
-      if (!b) throw new Error("取不出来:" + K.say(p) + " 不是用形状函数造的(扫描模型、livwerk.* 直接做的网格)");
+      if (!b) throw new Error("Cannot extract: " + K.say(p) + " was not made by a shape function (scan or mesh built directly with livwerk.*)");
       const main = K.first[b.title], o = { ...(main ? { [main]: b.args[0], ...b.args[1] } : b.args[0]) };
       for (const k of ["mat", "key", "tags", "float", "through"]) delete o[k];
       if (main === "path" && p.path) {
@@ -111,7 +109,7 @@
         if (Object.keys(o).length) { say(", "); val(o); }
         return say(")");
       }
-      if (s.op === "wrap") return warn.push(K.say(p) + " 贴在别的零件上的那一步没带上");
+      if (s.op === "wrap") return warn.push(K.say(p) + ": attachment to another part omitted");
       say("." + s.op + "(");
       const l = s.op === "fillet" ? [s.how.r, s.how.at] : s.args ?? [];
       l.filter((x) => x !== undefined).forEach((x, i) => { if (i) say(", "); val(x); });

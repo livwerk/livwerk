@@ -9,7 +9,7 @@ use std::io::{Read, Seek, SeekFrom};
 pub fn register(reg: &mut Registry) {
     cmd_mesh::placed(reg.command("mesh.heightfield", "小端 float32 高度图转地形。每行沿 +X、下一行沿 +Z,值是 Y(米)。原图左上样本在 x=z=0。可按行列号分块或抽稀,相邻块共边用相同的采样号,法线取原图邻点,UV 按本块实际距离展开", |ctx, a| {
         let path = args::path(a, "path")?;
-        let mut file = std::fs::File::open(&path).map_err(|e| io_err("读高度图", &path, e))?;
+        let mut file = std::fs::File::open(&path).map_err(|e| io_err("read height map", &path, e))?;
         cmd_mesh::add(ctx, a, read_tile(a, &mut file)?)
     })
     .arg("id", "string", "物体名(已有就接进去)")
@@ -39,7 +39,7 @@ fn axis(a: &Value, key: &str, n: usize) -> Result<Vec<usize>, ApiError> {
 const MAX_POINTS: usize = 4_194_304;
 
 fn read_tile(a: &Value, file: &mut (impl Read + Seek)) -> Result<Mesh, ApiError> {
-    let io = |e| io_err("读高度图", std::path::Path::new(args::s(a, "path", "")), e);
+    let io = |e| io_err("read height map", std::path::Path::new(args::s(a, "path", "")), e);
     let len = usize::try_from(file.seek(SeekFrom::End(0)).map_err(io)?).map_err(|_| ApiError::bad_args("高度图文件过大"))?;
     let integer = |k: &str| a[k].as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| args::bad(k, "要是非负整数", &a[k]));
     let skip = if a.get("skip").is_some() { integer("skip")? } else { 0 };

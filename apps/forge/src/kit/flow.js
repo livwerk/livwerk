@@ -1,20 +1,18 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, X, Y, Z, Piece } = K;
   const waters = [], swims = new Map();
   const FPS = 60, G = 9.81;
   const round = (v) => v.map((x) => Math.round(x * 1e5) / 1e5);
   const known = (o, l, who) => {
     const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + l.join("、"));
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
   };
 
   const WET = ["depth", "flow", "rough", "foam", "spray", "color", "clear", "chop", "ripple", "cell", "seed", "warm", "port", "mat", "white", "strand", "thread", "veil", "crumb", "gloom", "wake", "brim", "edge", "lift", "skip", "absorb", "scatter", "swell", "rim"];
   const open = () => engine.call("__trial", null);
   API.water = (name, size, o = {}) => {
-    if (!open()) throw new Error("water(流动的水)还没开放:静的水面用 slab(…).look({ color: \"#ffffff\", rough: 0.03, clear: 1, ior: 1.33 })");
+    if (!open()) throw new Error("Flowing water is not available yet. For still water use slab(…).look({ color: \"#ffffff\", rough: 0.03, clear: 1, ior: 1.33 })");
     if (typeof name !== "string") return API.water("water", name, size);
     known(o, WET, "water");
     const [w, d] = Array.isArray(size) ? size : [size, size], id = K.fresh("_" + name);
@@ -35,8 +33,8 @@
   const LEAP = ["at", "up", "far", "spin", "deep", "air", "stiff", "stand"];
   K.swims = (o) => o.swim !== undefined && open();
   K.launch = (list, o) => {
-    known(o, SWIM, "go 的 swim");
-    for (const l of [].concat(o.leap ?? [])) known(l, LEAP, "swim 的 leap");
+    known(o, SWIM, "go swim");
+    for (const l of [].concat(o.leap ?? [])) known(l, LEAP, "swim leap");
     for (const p of list) {
       p.afloat = true;
       swims.set(p, { o, track: null });
@@ -73,7 +71,7 @@
     if (s.track && s.track.total >= total) return s.track;
     const { o } = s, who = K.say(p), { lo, hi } = K.box(p), mid = V.mul(V.add(lo, hi), 0.5), size = V.sub(hi, lo);
     const spots = Array.isArray(o.swim) ? o.swim.map((x) => K.spot(x, "mid0").find(null).p) : null;
-    const way = spots ? null : typeof o.swim === "object" ? K.offset(o.swim, () => 0, who + " 的 swim") : null;
+    const way = spots ? null : typeof o.swim === "object" ? K.offset(o.swim, () => 0, who + " swim") : null;
     const line = spots ? K.curve([mid, ...spots]) : null;
     const cut = line ? line.slice(1).map((q, i) => V.len(V.sub(q, line[i]))) : null, all = cut?.reduce((a, b) => a + b, 0);
     const long = size.indexOf(Math.max(...size)), axis = [X, Y, Z][long];
@@ -124,7 +122,7 @@
     }
     const drop = [];
     for (const p of waters.splice(0)) {
-      const { size, flow, mat, skip = [], ...rest } = p.pool, f = p.world(), run = flow === undefined ? [0, 0, 0] : K.offset(flow, () => 0, K.say(p) + " 的 flow");
+      const { size, flow, mat, skip = [], ...rest } = p.pool, f = p.world(), run = flow === undefined ? [0, 0, 0] : K.offset(flow, () => 0, K.say(p) + " flow");
       const tracks = K.tracks(0, total, 30), moving = tracks.flatMap((x) => x.ids).filter((id) => !skip.includes(id));
       const r = API.forge.call("sim.water", { id: p.ids[0], at: f.t, size, flow: [run[0], run[2]], mat, secs: total, bodies: [...bodies, ...moving], tracks, fine: !draft, ...rest });
       marks += r.hash;

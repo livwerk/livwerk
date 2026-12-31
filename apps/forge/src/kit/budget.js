@@ -1,12 +1,10 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const asked = engine.call("__asked", 0);
   const LEVELS = { fine: 0.5, normal: 1, low: 6, poly: 40 };
   const rough = (x) => {
     const n = typeof x === "number" ? x : LEVELS[x];
-    if (!(n > 0)) throw new Error("detail 要是 " + Object.keys(LEVELS).join("、") + " 或一个正数(1 = 平常,越大越粗):" + x);
+    if (!(n > 0)) throw new Error("detail must be " + Object.keys(LEVELS).join(", ") + " or a positive number (1 = normal, larger = coarser): " + x);
     [K.detail, K.facets] = [n, x === "poly"];
   };
   let own = false;

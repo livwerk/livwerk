@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS, Piece, Spot } = K;
   const neg = (v) => V.mul(v, -1), AXES = [Z, Y, X];
   const lift = (f, l) => ({ ...l, p: Fr.point(f, l.p), d: V.norm(Fr.dir(f, l.d)), r: (l.r ?? 0) * f.s });
@@ -15,7 +13,7 @@
     if (p.spec.chain || p.shell) return lift(p.kids[0].local(), axisOf(p.kids[0]));
     if (p.kids.length) {
       const [a, ...l] = K.grown(p).map((k) => lift(k.local(), axisOf(k)));
-      if (l.some((b) => V.len(V.cross(a.d, b.d)) > 1e-4 || V.len(V.cross(V.sub(a.p, b.p), a.d)) > 1e-5)) throw new Error(K.say(p) + " 是几件拼的,轴不止一条:写清用里面哪一件的(" + p.name + ".inner(\"" + K.grown(p)[0].name + "\").axis),或者拼的时候留一条 { spots: { axis: 那一件.axis } }");
+      if (l.some((b) => V.len(V.cross(a.d, b.d)) > 1e-4 || V.len(V.cross(V.sub(a.p, b.p), a.d)) > 1e-5)) throw new Error(K.say(p) + " has multiple part axes. Specify the child part (" + p.name + ".inner(\"" + K.grown(p)[0].name + "\").axis) or define { spots: { axis: child.axis } } when grouping");
       return a;
     }
     if (p.kind === "cylinder") return { p: [0, 0, 0], d: Y, r: Math.max(s.r, s.r_top) };
@@ -48,10 +46,10 @@
       return Object.assign(new Line(this.piece, this.label, this.read, V.add(this.off, K.offset(o, (a) => this.piece.sup(a), K.say(this.piece)))), { sides: this.sides });
     }
     turn() {
-      throw new Error(K.say(this.piece) + " 的 " + this.label + " 是一条轴或一条棱,没有 turn");
+      throw new Error(K.say(this.piece) + " " + this.label + " is an axis or edge and does not support turn");
     }
     get far() {
-      if (!this.line().mouth) throw new Error(K.say(this.piece) + " 的 " + this.label + " 不是孔,没有 far(孔的另一头)");
+      if (!this.line().mouth) throw new Error(K.say(this.piece) + " " + this.label + " is not a hole and has no far end");
       return Object.assign(new Line(this.piece, this.label, this.read, this.off), { back: !this.back });
     }
     get radius() {
@@ -81,7 +79,7 @@
   const meet = (p, dirs) => dirs.reduce((q, d) => V.add(q, V.mul(d, p.sup(d) - V.dot(q, d))), p.mid);
   const sides = (p, l, n, what) => {
     const dirs = l.map((w) => WORDS[w]);
-    if (l.length !== n || dirs.some((d) => !d) || dirs.some((d, i) => dirs.some((e, k) => k > i && V.dot(d, e)))) throw new Error(K.say(p) + " 的 " + what);
+    if (l.length !== n || dirs.some((d) => !d) || dirs.some((d, i) => dirs.some((e, k) => k > i && V.dot(d, e)))) throw new Error(K.say(p) + " " + what);
     return dirs;
   };
 
@@ -135,15 +133,15 @@
       const l = this.holes(name);
       if (l.length === 1) return l[0];
       const all = cutsOf(this).map((c) => c.name);
-      throw new Error(K.say(this) + (l.length ? " 里" + (name === undefined ? "不止一个孔,写清哪一个:" : "叫 " + name + " 的孔不止一个,写清哪一个:") + l.map((x) => x.label).join("、") : all.length ? " 上没有叫 " + name + " 的孔,有 " + all.join("、") : " 上没有孔:孔是 subtract 挖出来的"));
+      throw new Error(K.say(this) + (l.length ? ": " + (name === undefined ? "multiple holes. Specify one: " : "multiple holes named " + name + ". Specify one: ") + l.map((x) => x.label).join(", ") : all.length ? " has no hole named " + name + ". Available: " + all.join(", ") : " has no holes. Create holes with subtract"));
     },
     edge(...l) {
       if (l.length < 2) return K.rim(this, l[0]);
-      const dirs = sides(this, l, 2, "edge 写两面相交的那条棱 .edge(\"front\", \"left\")、一面 .edge(\"front\"),或离边最近的一个点 .edge([x, y, z])"), c = V.cross(...dirs), d = V.dot(c, [1, 1, 1]) < 0 ? neg(c) : c;
+      const dirs = sides(this, l, 2, "Select an intersection with .edge(\"front\", \"left\"), a face with .edge(\"front\") or the nearest edge with .edge([x, y, z])"), c = V.cross(...dirs), d = V.dot(c, [1, 1, 1]) < 0 ? neg(c) : c;
       return Object.defineProperty(Object.assign(new Line(this, "edge(" + l.join(", ") + ")", () => ({ p: meet(this, dirs), d, r: 0 })), { sides: dirs }), "rim", { get: () => K.rim(this, l) });
     },
     corner(...l) {
-      return new Corner(this, "corner(" + l.join(", ") + ")", sides(this, l, 3, "corner 写三面相交的那个角:.corner(\"front\", \"left\", \"top\")"));
+      return new Corner(this, "corner(" + l.join(", ") + ")", sides(this, l, 3, "corner requires three intersecting faces: .corner(\"front\", \"left\", \"top\")"));
     },
   });
   Object.assign(K, { Line, Corner, axisOf });

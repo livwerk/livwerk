@@ -2,7 +2,7 @@ use engine_api::{ApiError, Value};
 use engine_core_mesh::{V2, V3, Xf};
 
 pub fn bad(key: &str, why: impl Into<String>, v: &Value) -> ApiError {
-    ApiError::bad_args(format!("参数 {key} {}", why.into())).with("param", key).with("got", v.clone())
+    ApiError::bad_args(format!("Argument {key} {}", why.into())).with("param", key).with("got", v.clone())
 }
 
 pub fn f(a: &Value, key: &str, default: f32) -> f32 {
@@ -23,7 +23,7 @@ pub fn s<'a>(a: &'a Value, key: &str, default: &'a str) -> &'a str {
 
 pub fn pos(a: &Value, key: &str, default: f32) -> Result<f32, ApiError> {
     let x = f(a, key, default);
-    if x > 0.0 && x.is_finite() { Ok(x) } else { Err(bad(key, "要是正数", &a[key])) }
+    if x > 0.0 && x.is_finite() { Ok(x) } else { Err(bad(key, "must be positive", &a[key])) }
 }
 
 fn nums<const N: usize>(v: &Value) -> Option<[f32; N]> {
@@ -39,7 +39,7 @@ pub fn v3(a: &Value, key: &str, default: V3) -> Result<V3, ApiError> {
     match &a[key] {
         Value::Null => Ok(default),
         Value::Number(n) => Ok([n.as_f64().unwrap_or(0.0) as f32; 3]),
-        v => nums::<3>(v).ok_or_else(|| bad(key, "要写成 [x, y, z] 三个数(或一个数)", v)),
+        v => nums::<3>(v).ok_or_else(|| bad(key, "must be [x, y, z] or a number", v)),
     }
 }
 
@@ -51,23 +51,23 @@ pub fn color(a: &Value, key: &str, default: [f32; 4]) -> Result<[f32; 4], ApiErr
             let byte = |i: usize| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok());
             match (h.len(), byte(0), byte(2), byte(4)) {
                 (6, Some(r), Some(g), Some(bl)) => Ok([crate::color::to_linear(r), crate::color::to_linear(g), crate::color::to_linear(bl), 1.0]),
-                _ => Err(bad(key, "的颜色要写成 \"#rrggbb\" 或 [r, g, b]", &a[key])),
+                _ => Err(bad(key, "color must be \"#rrggbb\" or [r, g, b]", &a[key])),
             }
         }
-        v => nums::<4>(v).or_else(|| nums::<3>(v).map(|c| [c[0], c[1], c[2], 1.0])).ok_or_else(|| bad(key, "的颜色要写成 [r, g, b](0 … 1,线性)或 \"#rrggbb\"", v)),
+        v => nums::<4>(v).or_else(|| nums::<3>(v).map(|c| [c[0], c[1], c[2], 1.0])).ok_or_else(|| bad(key, "color must be linear [r, g, b] (0 … 1) or \"#rrggbb\"", v)),
     }
 }
 
 pub fn v2s(a: &Value, key: &str, least: usize) -> Result<Vec<V2>, ApiError> {
     let v = &a[key];
     let out: Option<Vec<V2>> = v.as_array().map(|l| l.iter().map(nums::<2>).collect()).unwrap_or(None);
-    out.filter(|o| o.len() >= least).ok_or_else(|| bad(key, format!("要是至少 {least} 个 [x, y]"), v))
+    out.filter(|o| o.len() >= least).ok_or_else(|| bad(key, format!("requires at least {least} [x, y] pairs"), v))
 }
 
 pub fn v3s(a: &Value, key: &str, least: usize) -> Result<Vec<V3>, ApiError> {
     let v = &a[key];
     let out: Option<Vec<V3>> = v.as_array().map(|l| l.iter().map(nums::<3>).collect()).unwrap_or(None);
-    out.filter(|o| o.len() >= least).ok_or_else(|| bad(key, format!("要是至少 {least} 个 [x, y, z]"), v))
+    out.filter(|o| o.len() >= least).ok_or_else(|| bad(key, format!("requires at least {least} [x, y, z] points"), v))
 }
 
 pub fn strs(a: &Value, key: &str) -> Vec<String> {
@@ -91,5 +91,5 @@ pub fn place(a: &Value) -> Result<Xf, ApiError> {
 }
 
 pub fn path(a: &Value, key: &str) -> Result<std::path::PathBuf, ApiError> {
-    a[key].as_str().filter(|p| !p.is_empty()).map(std::path::PathBuf::from).ok_or_else(|| bad(key, "要是一个文件路径", &a[key]))
+    a[key].as_str().filter(|p| !p.is_empty()).map(std::path::PathBuf::from).ok_or_else(|| bad(key, "must be a file path", &a[key]))
 }

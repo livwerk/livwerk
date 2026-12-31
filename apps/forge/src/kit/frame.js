@@ -1,6 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
   const V = {
     add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
     sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
@@ -62,13 +61,13 @@
   };
   const WORDS = { left: X, right: [-1, 0, 0], up: Y, top: Y, down: [0, -1, 0], bottom: [0, -1, 0], front: Z, back: [0, 0, -1], ownLeft: [-1, 0, 0], ownRight: X };
   const wordsOf = (o, who, skip = []) => Object.entries(o ?? {}).filter(([k, v]) => v !== undefined && !skip.includes(k)).map(([k, v]) => {
-    if (!WORDS[k]) throw new Error(who + " 不认识 " + k + ":方向只有 left、right、up、down、front、back(都是零件正面朝着你时画面里的左右),人物自己的左右手边写 ownLeft、ownRight");
+    if (!WORDS[k]) throw new Error(who + " does not recognize " + k + ". Directions: left, right, up, down, front, back (as seen facing the part). Use ownLeft and ownRight for the character's left and right");
     return [k, WORDS[k], v];
   });
   const amount = (v, half, who) => {
     if (typeof v === "number" && Number.isFinite(v)) return v;
     if (typeof v === "string" && v.trim().endsWith("%") && Number.isFinite(parseFloat(v))) return parseFloat(v) / 100 * half;
-    throw new Error(who + " 的距离写成数(米)或 \"80%\"(离中心有半边的几成),不是 " + JSON.stringify(v));
+    throw new Error(who + " distance must be in meters or a percentage like \"80%\" (from center to edge), got " + JSON.stringify(v));
   };
   const tangent = (n) => {
     const v = V.norm(Math.abs(n[1]) > 0.999 ? V.flat(n[1] > 0 ? V.mul(Z, -1) : Z, n) : V.flat(Y, n));
@@ -78,12 +77,12 @@
     const { u, v, ...words } = o ?? {}, half = (d) => (sup(d) + sup(V.mul(d, -1))) / 2;
     const base = wordsOf(words, who).reduce((s, [, d, x]) => V.add(s, V.mul(d, amount(x, half(d), who))), [0, 0, 0]);
     if (u === undefined && v === undefined) return base;
-    if (!n) throw new Error(who + " 这里没有面,不能写 u、v:写 left、up 这些方向");
+    if (!n) throw new Error(who + " has no face here. Replace u and v with directions like left and up");
     return tangent(n).reduce((s, d, i) => ([u, v][i] === undefined ? s : V.add(s, V.mul(d, amount([u, v][i], half(d), who)))), base);
   };
   const record = (x) => {
     const p = Object.getPrototypeOf(x);
     return p !== null && Object.getPrototypeOf(p) === null;
   };
-  Object.assign(globalThis.__kit, { V, Fr, X, Y, Z, WORDS, wordsOf, amount, offset, tangent, record });
+  Object.assign(K, { V, Fr, X, Y, Z, WORDS, wordsOf, amount, offset, tangent, record });
 })();

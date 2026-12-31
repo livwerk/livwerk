@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Piece } = K;
   const OWN = ["path", "turns", "from", "to", "start", "wave", "waves", "count", "spacing", "offset", "avoid", "clear", "dense", "edge"];
   const turned = (a) => ((a % 360) + 360) % 360;
@@ -9,7 +7,7 @@
     const { path = "spiral", turns = 3, from = path === "ring" ? 0.5 : 0.12, to = 0.92, start = 0, wave = 0, waves = 0 } = o;
     if (Array.isArray(path) || path === "edge") {
       const l = path === "edge" ? p.outline(o.edge ?? "top").rim : path.map((q) => (q instanceof K.Spot || q instanceof K.Point ? K.glance(() => q.find(null).p) : q?.point ?? q));
-      if (l.length < 2) throw new Error(who + " 的 path 至少两个点");
+      if (l.length < 2) throw new Error(who + " path requires at least two points");
       const closed = V.len(V.sub(l[0], l.at(-1))) < 1e-6, cut = [0];
       for (let i = 1; i < l.length; i++) cut.push(cut[i - 1] + V.len(V.sub(l[i], l[i - 1])));
       const at = (t) => {
@@ -20,10 +18,10 @@
       };
       return { closed, n: API.clamp(l.length * 4, 64, 1200), find: (ts) => p.closestPoint(ts.map(at)) };
     }
-    if (path !== "spiral" && path !== "ring") throw new Error(who + " 的 path 有 spiral(盘上去)、ring(绕一圈)、edge(沿边)或一串点");
-    for (const [k, v] of [["from", from], ["to", to]]) if (!(v >= 0 && v <= 1)) throw new Error(who + " 的 " + k + " 写 0 到 1:从底到顶的几成高");
+    if (path !== "spiral" && path !== "ring") throw new Error(who + " path must be spiral, ring, edge or a list of points");
+    for (const [k, v] of [["from", from], ["to", to]]) if (!(v >= 0 && v <= 1)) throw new Error(who + " " + k + " must be a fraction of the height from bottom to top (0 to 1)");
     const tall = K.glance(() => p.extent[1] * p.world().s), ring = path === "ring", all = ring ? 1 : turns;
-    if (!(all > 0 && all <= 400)) throw new Error(who + " 的 turns 要正数:一共绕几圈");
+    if (!(all > 0 && all <= 400)) throw new Error(who + " turns must be positive (total revolutions)");
     const spot = (t) => ({ height: tall * API.clamp((ring ? from : API.lerp(from, to, t)) + wave * API.cosd(360 * waves * (ring ? t : t * turns)), 0.002, 0.998), azimuth: start + 360 * all * t });
     return { closed: ring, n: API.clamp(Math.round(all * (waves ? Math.max(72, waves * 14) : 72)), 72, 2400), find: (ts) => p.surface(ts.map(spot)), azimuth: (t) => turned(start + 360 * all * t) };
   };
@@ -34,12 +32,12 @@
   };
   K.alongPath = (p, o, who) => {
     const { count, spacing, offset = 0, dense = 0, clear = 0.02 } = o, way = track(p, o, who), n = way.n;
-    if ((count === undefined) === (spacing === undefined)) throw new Error(who + " 要写 count(放几个)或 spacing(隔几米),二选一");
-    if (count !== undefined && !(Number.isInteger(count) && count >= 0)) throw new Error(who + " 的 count 要整数");
-    if (spacing !== undefined && !(spacing > 0)) throw new Error(who + " 的 spacing 要正数(米)");
+    if ((count === undefined) === (spacing === undefined)) throw new Error(who + " requires either count (instances) or spacing (meters), not both");
+    if (count !== undefined && !(Number.isInteger(count) && count >= 0)) throw new Error(who + " count must be an integer");
+    if (spacing !== undefined && !(spacing > 0)) throw new Error(who + " spacing must be positive (meters)");
     const avoid = K.flat(o.avoid).map((x) => (typeof x === "string" ? API.scene.get(x) : x));
     const ts = Array.from({ length: n + 1 }, (_, i) => i / n), hits = way.find(ts), have = hits.filter(Boolean).length;
-    if (have < hits.length * 0.6) throw new Error(who + ":这条路有 " + Math.round((1 - have / hits.length) * 100) + "% 没落在 " + K.say(p) + " 的表面上。" + (K.missed?.() ?? "换 from、to 或 path"));
+    if (have < hits.length * 0.6) throw new Error(who + ": " + Math.round((1 - have / hits.length) * 100) + "% of the path misses the surface of " + K.say(p) + ". " + (K.missed?.() ?? "Change from, to or path"));
     const shut = away(avoid, hits.map((h) => h?.point ?? [1e9, 0, 0]), clear), sum = [0], bend = [];
     let long = 0;
     for (let i = 1; i <= n; i++) {
@@ -48,7 +46,7 @@
       long += d;
       sum.push(d);
     }
-    if (!(long > 0)) throw new Error(who + ":整条路都被 avoid 挡住了,clear 改小或换一条路");
+    if (!(long > 0)) throw new Error(who + ": avoid blocks the entire path. Reduce clear or change the path");
     const mean = bend.reduce((s, x) => s + x, 0) / Math.max(1, bend.filter((x) => x > 0).length) || 1;
     for (let i = 1; i <= n; i++) sum[i] = sum[i - 1] + sum[i] * (1 + Math.max(0, dense) * Math.min(4, bend[i - 1] / mean));
     const total = sum[n], many = count ?? Math.max(1, Math.round(long / spacing) + (way.closed ? 0 : 1));
@@ -68,11 +66,11 @@
     }).filter(Boolean);
   };
   API.along = (p, o, fn) => {
-    if (!(p instanceof Piece)) throw new Error("along 写成 along(tree, { path: \"spiral\", turns: 4, count: 80, offset: 0.02 }, (at, i) => ball({ radius: 0.02 }).center(at))");
+    if (!(p instanceof Piece)) throw new Error("Use along(tree, { path: \"spiral\", turns: 4, count: 80, offset: 0.02 }, (at, i) => ball({ radius: 0.02 }).center(at))");
     const who = "along " + K.say(p);
-    if (typeof fn !== "function") throw new Error(who + " 的第三个参数是函数:(at, i) => 零件,at 里有 point、normal、tangent、azimuth");
+    if (typeof fn !== "function") throw new Error(who + " expects a function as its third argument: (at, i) => part. at contains point, normal, tangent and azimuth");
     const odd = Object.keys(o ?? {}).find((k) => !OWN.includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + OWN.join("、"));
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + OWN.join(", "));
     return K.made("along", K.alongPath(p, o ?? {}, who).map((at, i) => fn(at, i)));
   };
 })();

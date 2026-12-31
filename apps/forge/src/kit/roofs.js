@@ -1,9 +1,7 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z } = K;
-  const neg = (v) => V.mul(v, -1), m2 = (v) => +v.toFixed(2) + " 米";
+  const neg = (v) => V.mul(v, -1), m2 = (v) => +v.toFixed(2) + " m";
   const lie = (p, at = [0, 0, 0], m) => Object.assign(p, { how: (_, f) => ({ ...f, t: at, ...(m && { m }) }) });
   const WALL = { color: "#e6dfd2", rough: 0.85 }, TILE = { color: "#8c4634", rough: 0.8 }, ZINC = { color: "#8f979c", metal: 0.9, rough: 0.4 };
   const near = (a, b) => Math.abs(a - b) < 2e-3;
@@ -114,14 +112,14 @@
   K.roof = (asm, r) => {
     const bad = (t) => K.badRule(asm, r, t), num = (k, dflt, least) => K.numOf(asm, r, k, dflt, least), told = [];
     const size = [X, Y, Z].map((d) => [neg(d), d].map((e) => Math.max(...r.ends.map((p) => { const f = p.seen(asm); return V.dot(f.t, e) + f.s * p.sup(Fr.dirBack(f, e)); })))), box = [-size[0][0], size[0][1], -size[2][0], size[2][1]], top = size[1][1];
-    if (r.along !== undefined && !["left", "right", "front", "back"].includes(r.along)) bad("along 写屋脊朝哪边:left 或 front");
+    if (r.along !== undefined && !["left", "right", "front", "back"].includes(r.along)) bad("along specifies the ridge direction: left, right, front or back");
     const shape = r.shape ?? "gable", pitch = shape === "flat" ? 0 : num("pitch", 32, 1), eave = num("eave", 0.4), thick = num("thick", 0.14, 0.001);
-    if (!["gable", "hip", "flat"].includes(shape)) bad("shape 有 gable(人字)、hip(四坡)、flat(平)");
-    if (pitch > 75) bad("pitch 最多 75 度");
+    if (!["gable", "hip", "flat"].includes(shape)) bad("shape must be gable, hip or flat");
+    if (pitch > 75) bad("pitch cannot exceed 75 degrees");
     const { rects, odd } = outline(asm, r, box);
-    if (odd) told.push("只认横平竖直的平面,这个按外框盖成一整块");
+    if (odd) told.push("Only axis-aligned plans are supported. Using a single roof over the bounding rectangle");
     const s = { name: r.name ?? "屋顶", rects, along: r.along, pitch, eave, verge: num("verge", shape === "gable" ? 0.25 : eave), thick, shape, wall: num("wall", 0.2, 0.01), gutter: r.gutter, ...(r.mat && { mat: r.mat }), ...(r.gable && { gable: r.gable }) };
     const got = r.make ? { piece: r.make({ ...s, span: Math.min(box[1] - box[0], box[3] - box[2]), long: Math.max(box[1] - box[0], box[3] - box[2]) }) } : K.roofs(s), k = API.tand(pitch);
-    return { piece: got.piece, frame: { ...Fr.ID, t: [0, top, 0] }, told, note: (rects.length > 1 ? rects.length + " 条脊、" + (got.valleys ?? 0) + " 道斜沟," : "") + "檐口高 " + m2(top - (shape === "gable" ? eave * k : 0)) + (pitch && got.peak ? ",脊高 " + m2(top + got.peak) + ",坡 " + pitch + " 度" : "") };
+    return { piece: got.piece, frame: { ...Fr.ID, t: [0, top, 0] }, told, note: (rects.length > 1 ? rects.length + " ridges, " + (got.valleys ?? 0) + " valleys, " : "") + "eave height " + m2(top - (shape === "gable" ? eave * k : 0)) + (pitch && got.peak ? ", ridge height " + m2(top + got.peak) + ", pitch " + pitch + " degrees" : "") };
   };
 })();

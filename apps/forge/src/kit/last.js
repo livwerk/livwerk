@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { Piece } = K;
   K.adaptAll();
   const SAME = { sphere: "ball", cylinder: "cyl", extrude: "plate", revolve: "lathe", pipe: "tube", mesh: "solid", text: null };
@@ -29,7 +27,7 @@
     }
     if (x === undefined || x === null) return;
     const list = flat(x);
-    if (!list?.length) throw new Error("export default 要交出场景:一个零件、一串零件或 group(…),给的是 " + (typeof x === "object" ? "别的对象" : typeof x));
+    if (!list?.length) throw new Error("export default must return a scene: a part, an array of parts or group(…). Got " + (typeof x === "object" ? "another object" : typeof x));
     if (K.manual) return;
     K.manual = true;
     for (let p of list) {
