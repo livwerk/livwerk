@@ -1,0 +1,61 @@
+name: Publish verified Livwerk packages
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: npm-release-0.10.1
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'livwerk/livwerk' && github.ref == 'refs/tags/v0.10.1' && (github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false)
+    runs-on: ubuntu-24.04
+    environment: npm-release
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Verify tag, release and all four tarballs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=livwerk/livwerk
+          test "$(gh release view v0.10.1 -R "$repo" --json isDraft,isPrerelease -q '.isDraft or .isPrerelease')" = false
+          gh api "repos/$repo/contents/npm/release-0.10.1.sha256?ref=$GITHUB_SHA" --jq .content | base64 -d > sums
+          test "$(wc -l < sums)" = 4
+          for name in win32-x64 linux-x64 wasm cli; do
+            file="livwerk-$name-0.10.1.tgz"
+            gh release download v0.10.1 -R "$repo" --pattern "$file"
+            grep -F "  $file" sums | sha256sum --check --strict -
+            tar xOf "$file" package/package.json | jq -e --arg pkg "@livwerk/$name" '.name==$pkg and .version=="0.10.1" and .repository.url=="git+https://github.com/livwerk/livwerk.git" and (.private!=true) and (.scripts==null)' > /dev/null
+          done
+      - name: Publish platform dependencies before the CLI
+        run: |
+          set -euo pipefail
+          npm install --global npm@12.2.3 --ignore-scripts --no-audit --no-fund
+          npm --version
+          for name in win32-x64 linux-x64 wasm cli; do
+            file="livwerk-$name-0.10.1.tgz"
+            url="https://registry.npmjs.org/@livwerk%2f$name/0.10.1"
+            code="$(curl --silent --show-error --output metadata --write-out '%{http_code}' "$url")"
+            if [ "$code" = 404 ]; then
+              npm publish "./$file" --registry=https://registry.npmjs.org/ --access public --tag latest --ignore-scripts
+            elif [ "$code" != 200 ]; then
+              exit 1
+            fi
+            expected="sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
+            for delay in 1 2 4 8 16 32; do
+              sleep "$delay"
+              if curl -fsS "$url" -o metadata; then
+                test "$(jq -r .dist.integrity metadata)" = "$expected"
+                break
+              fi
+            done
+            test "$(jq -r .dist.integrity metadata)" = "$expected"
+          done
