@@ -1,21 +1,15 @@
 <script setup lang="ts">
 import { showcases } from '~/lib/showcase'
-import { loadExample } from '~/lib/examples'
-import { packLink } from '~/lib/share'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
 const textOf = useLocaleText()
 const clasp = showcases.find(s => s.id === 'vine-clasp')!
-const lamp = showcases.find(s => s.id === 'tide-lamp')!
-const finishes = ['walnut', 'porcelain', 'dusk']
+const clock = showcases.find(s => s.id === 'orrery')!
+const editions = clock.shots.filter(s => s.finish)
 const active = ref(0)
-const shot = computed(() => lamp.shots[active.value]!)
-async function editLamp() {
-  const model = await loadExample(lamp.id)
-  if (!model) return
-  return navigateTo(localePath('/playground') + packLink({ ...model, vars: { finish: finishes[active.value]! } }))
-}
+const shot = computed(() => editions[active.value]!)
+const editor = computed(() => localePath({ path: '/playground', query: { example: clock.id, finish: shot.value.finish } }))
 </script>
 
 <template>
@@ -25,14 +19,16 @@ async function editLamp() {
       <NuxtLink :to="localePath('/showcase')" class="flex items-center gap-2 font-medium hover:underline">{{ t('home.showcase.all') }}<UIcon name="i-lucide-arrow-up-right" /></NuxtLink>
     </div>
     <div class="grid gap-4 lg:grid-cols-[1.32fr_1fr]">
-      <article class="relative isolate flex min-h-84 flex-col justify-between overflow-hidden rounded-sm bg-[#dad7d1] text-[#181b1a] sm:min-h-132 xl:min-h-148">
-        <img :src="shot.src" :alt="textOf(shot.text).title" width="2400" height="1600" loading="lazy" decoding="async" class="absolute inset-0 -z-10 size-full object-cover">
-        <div class="flex items-center justify-between gap-2 bg-linear-to-b from-white/45 to-transparent p-5 sm:p-8">
-          <h3 class="text-xl font-semibold tracking-tight sm:text-2xl">{{ textOf(lamp.text).title }}</h3>
-          <button type="button" class="inline-flex cursor-pointer items-center gap-2 text-sm font-medium hover:underline" @click="editLamp">{{ t('home.examples.source') }}<UIcon name="i-lucide-arrow-up-right" /></button>
+      <article class="relative isolate flex aspect-[1.10] w-full flex-col justify-between overflow-hidden rounded-sm bg-[#dad7d1] text-[#181b1a]">
+        <NuxtLink :to="editor" class="absolute inset-0 -z-10" :aria-label="t('home.examples.source')">
+          <img :src="shot.src" :alt="textOf(shot.text).title" :width="shot.w" :height="shot.h" loading="lazy" decoding="async" class="size-full object-cover">
+        </NuxtLink>
+        <div class="flex items-center justify-between gap-2 bg-linear-to-b from-white/35 to-transparent p-4 sm:p-6">
+          <h3 class="text-lg font-semibold tracking-tight sm:text-2xl">{{ textOf(clock.text).title }}</h3>
+          <NuxtLink :to="editor" tabindex="-1" class="inline-flex items-center gap-2 text-sm font-medium hover:underline"><span class="hidden sm:inline">{{ t('home.examples.source') }}</span><UIcon name="i-lucide-arrow-up-right" class="size-5" /></NuxtLink>
         </div>
-        <div class="mx-auto mb-5 flex gap-0.5 rounded-full bg-white/90 p-1 sm:mb-8" :aria-label="t('home.examples.body')" role="group">
-          <button v-for="(s, i) in lamp.shots" :key="s.src" type="button" class="cursor-pointer rounded-full px-3 py-2 text-sm font-medium focus-visible:outline-black sm:px-5" :aria-pressed="active === i" :class="active === i ? 'bg-[#181b1a] text-white' : 'hover:bg-black/10'" @click="active = i">{{ textOf(s.text).title }}</button>
+        <div class="mx-auto mb-2 flex gap-0.5 rounded-full bg-white/90 p-1 shadow-sm sm:mb-4" :aria-label="t('home.examples.body')" role="group">
+          <button v-for="(s, i) in editions" :key="s.src" type="button" class="cursor-pointer rounded-full px-2.5 py-2 text-xs font-medium focus-visible:outline-black min-[380px]:text-sm sm:px-5" :aria-pressed="active === i" :class="active === i ? 'bg-[#181b1a] text-white' : 'hover:bg-black/10'" @click="active = i">{{ textOf(s.text).title }}</button>
         </div>
       </article>
       <NuxtLink :to="localePath({ path: '/playground', query: { example: clasp.id } })" class="group relative isolate flex min-h-88 flex-col justify-between overflow-hidden rounded-sm bg-black p-5 text-white sm:p-8">
@@ -45,6 +41,6 @@ async function editLamp() {
         <p class="max-w-64 text-lg leading-snug">{{ t('home.examples.clasp') }}</p>
       </NuxtLink>
     </div>
-    <p class="mt-4 max-w-prose text-sm text-muted">{{ t('home.examples.tide') }}</p>
+    <p class="mt-4 max-w-prose text-sm text-muted">{{ t('home.examples.clock') }}</p>
   </section>
 </template>

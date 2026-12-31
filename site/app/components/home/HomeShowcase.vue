@@ -19,7 +19,7 @@ const move = (step: number) => { index.value = (index.value + step + villa.shots
         <h1 class="mt-6 text-[clamp(2.6rem,6.6vw,6.85rem)] leading-[0.98] font-semibold tracking-[-0.05em]">{{ t('home.headline') }}<br><em class="font-serif font-normal tracking-[-0.045em] [word-spacing:0.08em]">{{ t('home.medium') }}</em></h1>
         <p class="mt-6 max-w-[28rem] leading-relaxed text-white/90 sm:text-lg">{{ t('home.lead') }}</p>
         <div class="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4 text-sm font-semibold sm:text-base">
-          <NuxtLink :to="localePath({ path: '/playground', query: { example: 'tide-lamp' } })" class="inline-flex items-center gap-3 rounded-lg bg-(--mark) px-4 py-3 text-(--on-mark) transition-colors hover:bg-white sm:px-5">{{ t('home.open') }}<UIcon name="i-lucide-arrow-up-right" class="size-4" /></NuxtLink>
+          <NuxtLink :to="localePath({ path: '/playground', query: { example: 'orrery' } })" class="inline-flex items-center gap-3 rounded-lg bg-(--mark) px-4 py-3 text-(--on-mark) transition-colors hover:bg-white sm:px-5">{{ t('home.open') }}<UIcon name="i-lucide-arrow-up-right" class="size-4" /></NuxtLink>
           <a href="#install" class="inline-flex items-center gap-2 hover:text-(--mark)">{{ t('home.install.link') }}<UIcon name="i-lucide-arrow-down" class="size-4" /></a>
         </div>
       </div>

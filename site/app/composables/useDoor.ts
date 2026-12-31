@@ -1,4 +1,5 @@
 import { examples, loadExample } from '~/lib/examples'
+import { showcases } from '~/lib/showcase'
 import { type Project, blank } from '~/lib/project'
 import { readLink } from '~/lib/share'
 import { readFiles } from '~/lib/zip'
@@ -33,8 +34,9 @@ export function useDoor() {
     run.start()
   }
 
-  async function example(id: string) {
+  async function example(id: string, finish?: string) {
     const p = await loadExample(id)
+    if (p && finish && showcases.find(s => s.source?.example === id)?.shots.some(shot => shot.finish === finish)) p.vars.finish = finish
     if (p) enter(p, textOf(examples.find((e) => e.id === id)?.text).title ?? id)
     return !!p
   }
@@ -63,7 +65,7 @@ export function useDoor() {
     if (had) files.loaded = true
     if (hash || id) history.replaceState(history.state, '', location.pathname)
     if (link) return enter(link, link.name)
-    if (id && (await example(id))) return
+    if (id && (await example(id, typeof query.finish === 'string' ? query.finish : undefined))) return
     if (had) return void run.start()
     if (examples[0]) return void (await example(examples[0].id))
     enter(blank(), 'untitled')

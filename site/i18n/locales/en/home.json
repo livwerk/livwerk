@@ -66,12 +66,12 @@
       }
     },
     "examples": {
-      "title": "One design. Many editions.",
+      "title": "Fine details, written in code.",
       "body": "Select a finish to compare studio renders. Open the source to make your own version.",
       "source": "Edit this model",
       "close": "Vine clasp in detail",
       "detail": "Inspect the jewelry source",
-      "tide": "The porcelain edition swaps the dial. Dusk changes the materials. Both reuse the same lamp.",
+      "clock": "Choose a finish, then open the clock in the Playground to edit that edition.",
       "clasp": "Sixteen curled leaves, each shaped in code."
     },
     "medium": "in JavaScript.",

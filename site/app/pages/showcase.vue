@@ -5,7 +5,7 @@ const { t } = useI18n()
 const route = useRoute()
 useSeo(() => t('showcase.title'), () => t('showcase.description'))
 
-const selection = ['villa', 'vine-clasp', 'tide-lamp']
+const selection = ['villa', 'vine-clasp', 'orrery']
 const featured = selection.flatMap((id) => showcases.filter((s) => s.id === id))
 const studies = showcases.filter((s) => !selection.includes(s.id))
 const archive = ref<HTMLDetailsElement>()

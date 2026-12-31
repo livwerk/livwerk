@@ -1,0 +1,49 @@
+{
+  "id": "orrery",
+  "order": 2,
+  "source": {
+    "example": "orrery"
+  },
+  "text": {
+    "en": {
+      "title": "Orrery",
+      "blurb": "A crescent moon hangs above seven exposed wheels. Set the time, move the moon through its phases, or change the enamel on the dial.",
+      "note": "The minute hand and the gear train share a time setting. The moon has its own control, so you can place the crescent independently of the hands."
+    }
+  },
+  "shots": [
+    {
+      "src": "/showcase/orrery/midnight.webp",
+      "w": 1760,
+      "h": 1600,
+      "finish": "midnight",
+      "text": {
+        "en": {
+          "title": "Midnight"
+        }
+      }
+    },
+    {
+      "src": "/showcase/orrery/ivory.webp",
+      "w": 1760,
+      "h": 1600,
+      "finish": "ivory",
+      "text": {
+        "en": {
+          "title": "Ivory"
+        }
+      }
+    },
+    {
+      "src": "/showcase/orrery/verdigris.webp",
+      "w": 1760,
+      "h": 1600,
+      "finish": "verdigris",
+      "text": {
+        "en": {
+          "title": "Verdigris"
+        }
+      }
+    }
+  ]
+}

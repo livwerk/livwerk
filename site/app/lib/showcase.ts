@@ -1,4 +1,5 @@
 export interface Shot {
+  finish?: string
   src: string
   w: number
   h: number
