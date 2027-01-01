@@ -151,7 +151,7 @@ pub fn present(f: &Frame, p: &Display, cam: &Camera, auto: f32) -> Vec<V3> {
     let (w, h) = (f.w as usize, f.h as usize);
     let mut lit: Vec<V3> = f.rgb.iter().map(|c| mul(*c, auto)).collect();
     if p.glow > 0.0 {
-        let scaled = Frame { w: f.w, h: f.h, rgb: lit.clone(), alpha: f.alpha.clone(), albedo: Vec::new(), normal: Vec::new(), depth: f.depth.clone(), id: Vec::new() };
+        let scaled = Frame { w: f.w, h: f.h, rgb: lit.clone(), alpha: f.alpha.clone(), albedo: Vec::new(), normal: Vec::new(), depth: f.depth.clone(), id: Vec::new(), spot: Vec::new() };
         for (c, g) in lit.iter_mut().zip(glow(&scaled, p, cam)) {
             *c = madd(*c, g, p.glow);
         }

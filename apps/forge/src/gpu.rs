@@ -17,7 +17,7 @@ pub fn render(shot: &Shot, sc: &RScene, w: u32, h: u32, spp: u32) -> Result<(Fra
         ready();
         let s = &sc.soup;
         let (kinds, copies) = crowds(sc);
-        let soup = livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: &[], kinds, copies, lo: sc.lo, hi: sc.hi };
+        let soup = livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: &[], kinds, copies, coats: &sc.coats, lo: sc.lo, hi: sc.hi };
         livwerk_gpu::render(shot, &soup, &sc.sc, w, h, spp)
     }
     #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
@@ -85,7 +85,7 @@ impl Filter {
 
 #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
 impl Live {
-    pub fn moved(&self, _: &[engine_core_mesh::v::Xf], _: &[crate::reel_cast::Tri]) -> Result<(), String> {
+    pub fn moved(&self, _: &[engine_core_mesh::v::Xf], _: &[crate::reel_cast::Tri], _: &[std::sync::Arc<engine_core_trace::Coat>]) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
     pub fn aim(&self, _: &Shot) -> Result<(), String> {
@@ -109,7 +109,7 @@ pub fn live(shot: &Shot, sc: &RScene, moves: &[bool], w: u32, h: u32) -> Result<
         let (kinds, copies) = if own.is_some() { Default::default() } else { crowds(sc) };
         let s = own.as_ref().unwrap_or(&sc.soup);
         ready();
-        Live::new(shot, &livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: moves, kinds, copies, lo: sc.lo, hi: sc.hi }, &sc.sc, w, h)
+        Live::new(shot, &livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: moves, kinds, copies, coats: &sc.coats, lo: sc.lo, hi: sc.hi }, &sc.sc, w, h)
     }
     #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
     {

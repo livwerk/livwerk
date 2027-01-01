@@ -9,19 +9,19 @@ mod blend_solve; mod blend_space; mod blend_splineik; mod blend_tree; mod blend_
 mod bool_class; mod bool_ears;
 mod bool_isect; mod bool_kernel; mod bool_net; mod bool_solid; mod bool_split; mod bool_sure; mod bool_tri; mod bool_trim; mod bool_weave; mod bool_zone; mod boolean; mod cam; mod carry; mod charts; mod cli; mod cling; mod clip; mod cloth; mod cloth_line; mod cloth_make; mod cloth_net; mod cloth_patch; mod cloth_shirr; mod cloth_touch; mod cma; mod cmd_anim; mod cmd_anim2;
 mod cmd_bake; mod cmd_blend; mod cmd_card; mod cmd_char; mod cmd_clean; mod cmd_clip; mod cmd_cloth; mod cmd_crowd; mod cmd_curvy; mod cmd_csg; mod cmd_edit; mod cmd_extra;
-mod cmd_film; mod cmd_film_pass; mod cmd_folds; mod cmd_form; mod cmd_fuse; mod cmd_geo; mod cmd_geo2; mod cmd_grime; mod cmd_hand; mod cmd_garden;
+mod cmd_film; mod cmd_film_pass; mod cmd_folds; mod cmd_form; mod cmd_fur; mod cmd_fuse; mod cmd_geo; mod cmd_geo2; mod cmd_grime; mod cmd_hand; mod cmd_garden;
 mod cmd_heightfield; mod cmd_img; mod cmd_inst; mod cmd_io; mod cmd_layers; mod cmd_mesh; mod cmd_morph;
 mod cmd_morph2; mod cmd_pbr; mod cmd_pose; mod cmd_probe; mod cmd_reel; mod cmd_ref; mod cmd_retopo; mod cmd_rig; mod cmd_rig2; mod cmd_scene;
 mod cmd_sculpt; mod cmd_sel; mod cmd_sew; mod cmd_shade; mod cmd_shape; mod cmd_sim; mod cmd_smoke; mod cmd_solid; mod cmd_stock; mod cmd_stone; mod cmd_tex;
 mod cmd_tree; mod cmd_uv; mod cmd_water; mod color; mod compare; mod course; mod crew; mod crowd; mod crowd_ban; mod crowd_land; mod csg; mod csg_rim; mod curvy; mod datatex; mod context; mod imprint; mod closeup; mod changes; mod locks; mod more; mod hand_off; mod extract; mod defs; mod relate; mod room_free; mod quality; mod glb_same; mod decim; mod decim_wide; mod dent; mod describe; mod digest; mod dim; mod draft; mod drape; mod drawing; mod drift; mod drift_form; mod drip; mod env; mod exr; mod facet_uv; mod fastuv;
-mod fair; mod fbx; mod fbx_mesh; mod fbx_node; mod fbx_tex; mod feel; mod fence; mod file_out; mod fill; mod fillet; mod fit; mod fit_grain; mod fit_img; mod fit_tex; mod flaw; mod flakes; mod flat; mod flex; mod flip; mod fmesh_out; mod folds; mod frac; mod fuse; mod garden; mod gap;
+mod fair; mod fbx; mod fbx_mesh; mod fbx_node; mod fbx_tex; mod feel; mod fence; mod file_out; mod fill; mod fillet; mod fit; mod fit_grain; mod fit_img; mod fit_tex; mod flaw; mod flakes; mod flat; mod flex; mod flip; mod fmesh_out; mod folds; mod frac; mod fur; mod fur_cast; mod fur_comb; mod fur_sway; mod fuse; mod garden; mod gap;
 mod glb_bake; mod glb_chan; mod glb_gear; mod glb_in; mod glb_inst; mod glb_mat_ext; mod glb_out; mod glb_pack; mod glb_pic; mod glb_rig;
 mod glb_scene; mod glb_uv; mod gltf_in; mod grid; mod grow; 
 mod hand; mod heaven; mod hem; mod help; mod ik; mod imgfile;
 mod import; mod ink; mod inspect; mod kd; mod jslib; mod keep; mod kin; mod ktx; mod laid; mod lantern; mod layer_mask; mod lit; mod live; mod lock; mod lodgen; mod loft; mod low; mod lscm; mod manifold; mod mass; mod mate; mod mate_solve; mod mate_tell; mod mathop; mod measure; mod mip; mod model_in; mod morph; mod moss; mod motion; mod npz; mod obj; mod outro;
 mod pack; mod paint; mod patch; mod panel; mod par; mod photo; mod pkg; mod pkgs; mod plume; mod pool; mod pose; mod press; mod print; mod project; mod project_fill; mod q; mod qstats;
 mod quad; mod rain; mod ray; mod rays; mod reel; mod reel_calm; mod reel_cast; mod reel_clean; mod reel_hit; mod reel_out; mod reel_watch; mod refcam;
-mod relief; mod remesh; mod retarget; mod retopo; mod rewrite; mod rig; mod rigfit; mod rim; mod rims; mod rise; mod rmesh; mod route; mod route_room; mod rt_clean; mod rt_consist; mod rt_dump;
+mod relief; mod remesh; mod retarget; mod retopo; mod rewrite; mod rig; mod rigfit; mod rim; mod reel_coat; mod ride; mod rims; mod rise; mod rmesh; mod route; mod route_room; mod rt_clean; mod rt_consist; mod rt_dump;
 mod rt_extract; mod rt_feat; mod rt_field; mod rt_finish; mod rt_graph; mod rt_opt; mod rt_pure; mod rt_smooth; mod rt_sym; mod rt_thin; mod rt_uv;
 mod runout; mod scene; mod script; mod sdf; mod sections; mod seen; mod sel; mod selcolor; mod selfhit; mod serve; mod sew; mod sew_panel;
 mod sew_sim; mod sha256; mod sheet; mod shade_memo; mod shelf; mod shell; mod sight; mod sim; mod sim_cloth; mod sim_soft; mod simplify; mod simplify_uv;
@@ -77,6 +77,7 @@ impl Plugin for ForgePlugin {
         still::register(reg);
         cmd_curvy::register(reg);
         cmd_sim::register(reg);
+        cmd_fur::register(reg);
         cmd_smoke::register(reg);
         if trial() {
             cmd_water::register(reg);

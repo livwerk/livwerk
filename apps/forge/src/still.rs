@@ -160,10 +160,12 @@ fn quick(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
 fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
     let t0 = Instant::now();
     let ids = st.pick(&[])?;
-    let mut sc = RScene::staged(st, &ids, &posed_at(st, a, &ids, 0.0)?, floor(a));
+    let posed = posed_at(st, a, &ids, 0.0)?;
+    let mut sc = RScene::staged(st, &ids, &posed, floor(a));
     let size = args::floats(a, "size");
     let (w, h) = (size.first().map_or(1280, |x| *x as u32).clamp(8, 8192), size.get(1).map_or(720, |x| *x as u32).clamp(8, 8192));
     let mut set = setup(a, camera(a)?);
+    let furs = sc.comb(st, &posed, &[set.cam], h, 0.7);
     let (view, env) = crate::photo::View::light(&a["photo"])?.unzip();
     set.sky.map = env.map(std::sync::Arc::new);
     let view = view.filter(|_| args::b(&a["photo"], "show", true));
@@ -184,21 +186,24 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
         sc.sc.mats.iter_mut().filter(|m| m.emit > 0.0 || m.emit_rgb.iter().any(|x| *x > 0.0)).for_each(|m| m.casts = false);
     }
     lantern::look_from(&mut lights, &sc, set.cam.pos);
-    let mut shot = Shot::new(&sc.sc, &set);
-    (shot.bounces, shot.backdrop, shot.glow, shot.seed) = (args::u(a, "bounces", if sc.sc.mats.iter().any(|m| m.transmit > 0.0) { 16 } else { 5 }).min(32), false, lights.is_empty(), args::u(a, "seed", 1));
-    shot.catcher = view.as_ref().map(|_| args::f(&a["photo"], "low", 0.0));
+    let aim = |sc: &RScene| -> (u32, bool, u32, Option<f32>) { (args::u(a, "bounces", if sc.sc.mats.iter().any(|m| m.transmit > 0.0) { 16 } else { 5 }).min(32), lights.is_empty(), args::u(a, "seed", 1), view.as_ref().map(|_| args::f(&a["photo"], "low", 0.0))) };
+    fn shot<'s>(sc: &'s RScene, set: &'s Setup, (bounces, glow, seed, catcher): (u32, bool, u32, Option<f32>)) -> Shot<'s> {
+        Shot { bounces, backdrop: false, glow, seed, catcher, ..Shot::new(&sc.sc, set) }
+    }
     let spp = args::u(a, "spp", 256).clamp(1, 65536);
     let built = t0.elapsed().as_secs_f64();
     crate::voice::lap("成片:场景摆好");
-    let on_gpu = crate::gpu::guard(|| Ok((crate::gpu::describe()?, crate::gpu::render(&shot, &sc, w, h, spp)?.0)));
+    let on_gpu = crate::gpu::guard(|| Ok((crate::gpu::describe()?, crate::gpu::render(&shot(&sc, &set, aim(&sc)), &sc, w, h, spp)?.0)));
     let (device, fr, why) = match on_gpu {
         Ok((d, f)) => (d, f, None),
         Err(e) => {
             crate::voice::err(format!("Rendering this image on the CPU, which is much slower: {e}"));
-            ("cpu".to_string(), frame::render_ex(&shot, w, h, spp.min(64), None).0, Some(format!("Using the CPU with at most 64 samples per pixel: {e}")))
+            sc.sc.dress(&sc.coats);
+            ("cpu".to_string(), frame::render_ex(&shot(&sc, &set, aim(&sc)), w, h, spp.min(64), None).0, Some(format!("Using the CPU with at most 64 samples per pixel: {e}")))
         }
     };
     let traced = t0.elapsed().as_secs_f64();
+    crate::voice::lap("成片:光线追踪");
     let mut fr = clean(fr, &set, view.as_ref(), ids.len() + 1, ((spp as f32 - 96.0) / 480.0).clamp(0.0, 0.4));
     if view.is_none() {
         behind(a, &mut fr, &set.cam);
@@ -214,6 +219,9 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
         px.copy_from_slice(&[crate::color::to_byte(c[0]), crate::color::to_byte(c[1]), crate::color::to_byte(c[2]), 255]);
     }
     let mut out = json!({"device": device, "size": [w, h], "spp": spp, "tris": sc.tris(), "lamps": lights.len(), "exposure": fm::roundf(auto * 100.0) / 100.0, "ms": r(t0.elapsed().as_secs_f64()), "spent": {"scene": r(built), "trace": r(traced - built), "post": r(t0.elapsed().as_secs_f64() - traced)}});
+    if !sc.coats.is_empty() {
+        out["fur"] = furs;
+    }
     if let Some(e) = why {
         out["fallback"] = json!(e);
     }

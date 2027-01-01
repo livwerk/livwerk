@@ -48,6 +48,7 @@ pub struct Cast<'a> {
     now: Vec<Xf>,
     played: f32,
     boxes: Vec<(V3, V3)>,
+    pub worn: Vec<crate::fur_cast::Worn>,
 }
 
 fn mix(a: &Xf, b: &Xf, k: f32) -> Xf {
@@ -103,7 +104,7 @@ impl<'a> Cast<'a> {
                 sc.sc.mats[k].sheer = true;
             }
         }
-        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, driven, pools, sprays, now: vec![Xf::ID; n], played: f32::NAN, boxes })
+        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, driven, pools, sprays, now: vec![Xf::ID; n], played: f32::NAN, boxes, worn: Vec::new() })
     }
 
     pub fn at(&self, t: f32) -> Vec<Xf> {
@@ -116,6 +117,17 @@ impl<'a> Cast<'a> {
             l[*i] = m.at(t).unwrap_or(Xf::ID);
         }
         l
+    }
+
+    pub fn shapes(&self, t: f32) -> Result<BTreeMap<String, (Vec<V3>, Vec<V3>)>, ApiError> {
+        let mut shapes = if self.plays.is_empty() { BTreeMap::new() } else { self.posed(t)? };
+        for (i, m) in &self.driven {
+            if let Some(p) = m.shape(t) {
+                let n = crate::morph::smooth_normals(&p, &self.st.objs[&self.ids[*i]].mesh.idx);
+                shapes.insert(self.ids[*i].clone(), (p, n));
+            }
+        }
+        Ok(shapes)
     }
 
     fn posed(&self, t: f32) -> Result<BTreeMap<String, (Vec<V3>, Vec<V3>)>, ApiError> {
@@ -135,15 +147,7 @@ impl<'a> Cast<'a> {
     pub fn step(&mut self, t: f32, bake: bool, eye: Option<(&Camera, f32)>) -> Result<(Vec<Xf>, bool, Vec<Tri>), ApiError> {
         let next = self.at(t);
         let changed = next != self.now;
-        let mut shapes = if self.plays.is_empty() || self.played == t { BTreeMap::new() } else { self.posed(t)? };
-        if self.played != t {
-            for (i, m) in &self.driven {
-                if let Some(p) = m.shape(t) {
-                    let n = crate::morph::smooth_normals(&p, &self.st.objs[&self.ids[*i]].mesh.idx);
-                    shapes.insert(self.ids[*i].clone(), (p, n));
-                }
-            }
-        }
+        let shapes = if self.played == t { BTreeMap::new() } else { self.shapes(t)? };
         let fresh = self.played != t;
         self.played = t;
         let mut out = Vec::new();

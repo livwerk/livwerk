@@ -83,14 +83,14 @@ pub fn clean(l: &[&Held], mid: usize, strength: f32, filter: Option<&Filter>, sc
             };
             let done = g.run(me.slot, &me.cam, &near, strength, g.smart().then_some(whole))?;
             if g.smart() {
-                return Ok(Frame { w: f.w, h: f.h, rgb: done, alpha: f.alpha.clone(), albedo: Vec::new(), normal: Vec::new(), depth: f.depth.clone(), id: f.id.clone() });
+                return Ok(Frame { w: f.w, h: f.h, rgb: done, alpha: f.alpha.clone(), albedo: Vec::new(), normal: Vec::new(), depth: f.depth.clone(), id: f.id.clone(), spot: Vec::new() });
             }
             done
         }
         _ => slow(l, mid, strength),
     };
     let rgb = engine_core_trace::par::rows(f.h, 0, &|y| (y as usize * f.w as usize..(y as usize + 1) * f.w as usize).map(|i| if f.id[i] == 0 { f.rgb[i] } else { add([0, 1, 2].map(|k| irr[i][k] * f.albedo[i][k].max(0.02)), me.behind[i]) }).collect::<Vec<V3>>()).into_iter().flatten().collect();
-    Ok(Frame { w: f.w, h: f.h, rgb, alpha: f.alpha.clone(), albedo: Vec::new(), normal: Vec::new(), depth: f.depth.clone(), id: f.id.clone() })
+    Ok(Frame { w: f.w, h: f.h, rgb, alpha: f.alpha.clone(), albedo: Vec::new(), normal: Vec::new(), depth: f.depth.clone(), id: f.id.clone(), spot: Vec::new() })
 }
 
 fn slow(l: &[&Held], mid: usize, strength: f32) -> Vec<V3> {
@@ -142,7 +142,7 @@ fn slow(l: &[&Held], mid: usize, strength: f32) -> Vec<V3> {
         return irr;
     }
     let rgb = irr.iter().zip(&f.albedo).map(|(c, a)| [0, 1, 2].map(|k| c[k] * a[k].max(0.02))).collect();
-    let mut out = Frame { w: f.w, h: f.h, rgb, alpha: vec![1.0; irr.len()], albedo: f.albedo.clone(), normal: f.normal.clone(), depth: f.depth.clone(), id: f.id.clone() };
+    let mut out = Frame { w: f.w, h: f.h, rgb, alpha: vec![1.0; irr.len()], albedo: f.albedo.clone(), normal: f.normal.clone(), depth: f.depth.clone(), id: f.id.clone(), spot: Vec::new() };
     engine_core_trace::post::denoise(&mut out, strength, 0);
     out.rgb.iter().zip(&f.albedo).map(|(c, a)| [0, 1, 2].map(|k| c[k] / a[k].max(0.02))).collect()
 }

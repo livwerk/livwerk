@@ -18,7 +18,7 @@ fn deep(a: &[Put], b: &[Put]) -> f32 {
 }
 
 pub fn clashes(st: &Stage, c: &Cast, times: &[f32]) -> Vec<String> {
-    let all: Vec<Vec<(Arc<Solid>, Xf)>> = c.ids.iter().map(|i| shapes(st, i)).collect();
+    let all: Vec<Vec<(Arc<Solid>, Xf)>> = c.ids.iter().map(|i| if st.furs.contains_key(i) { Vec::new() } else { shapes(st, i) }).collect();
     let nodes = |i: usize, x: &Xf| -> Vec<Put> { all[i].iter().map(|(s, p)| Put::new(s, x.mul(*p))).collect() };
     let rest: Vec<Vec<Put>> = (0..c.ids.len()).map(|i| nodes(i, &Xf::ID)).collect();
     let size = |l: &[Put]| { let (a, b) = l.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(a, b), n| (vmin(a, n.lo), vmax(b, n.hi))); dist(a, b) };

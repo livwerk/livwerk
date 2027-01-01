@@ -12,6 +12,7 @@ pub struct Frame {
     pub normal: Vec<V3>,
     pub depth: Vec<f32>,
     pub id: Vec<u32>,
+    pub spot: Vec<[u32; 2]>,
 }
 
 pub fn render(shot: &Shot, w: u32, h: u32, spp: u32) -> Frame {
@@ -35,7 +36,7 @@ pub fn render_ex(shot: &Shot, w: u32, h: u32, spp: u32, adaptive: Option<(u32, f
                 acc.albedo = add(acc.albedo, s.albedo);
                 acc.normal = add(acc.normal, s.normal);
                 if k == 0 {
-                    (acc.depth, acc.id) = (s.depth, s.id);
+                    (acc.depth, acc.id, acc.spot) = (s.depth, s.id, s.spot);
                 }
                 n = k + 1;
                 if let Some((min, tol)) = adaptive {
@@ -51,11 +52,11 @@ pub fn render_ex(shot: &Shot, w: u32, h: u32, spp: u32, adaptive: Option<(u32, f
                 }
             }
             let k = 1.0 / n as f32;
-            (Sample { rgb: mul(acc.rgb, k), alpha: acc.alpha * k, albedo: mul(acc.albedo, k), normal: norm(acc.normal), depth: acc.depth, id: acc.id }, n)
+            (Sample { rgb: mul(acc.rgb, k), alpha: acc.alpha * k, albedo: mul(acc.albedo, k), normal: norm(acc.normal), depth: acc.depth, id: acc.id, spot: acc.spot }, n)
         }).collect()
     };
     let rows = crate::par::rows(h, shot.threads, &row);
-    let mut f = Frame { w, h, rgb: Vec::new(), alpha: Vec::new(), albedo: Vec::new(), normal: Vec::new(), depth: Vec::new(), id: Vec::new() };
+    let mut f = Frame { w, h, rgb: Vec::new(), alpha: Vec::new(), albedo: Vec::new(), normal: Vec::new(), depth: Vec::new(), id: Vec::new(), spot: Vec::new() };
     let mut total = 0u64;
     for (s, n) in rows.into_iter().flatten() {
         total += n as u64;
@@ -65,6 +66,7 @@ pub fn render_ex(shot: &Shot, w: u32, h: u32, spp: u32, adaptive: Option<(u32, f
         f.normal.push(s.normal);
         f.depth.push(s.depth);
         f.id.push(s.id);
+        f.spot.push(s.spot);
     }
     (f, total)
 }
