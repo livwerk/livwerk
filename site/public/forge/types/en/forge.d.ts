@@ -334,121 +334,6 @@ interface LivwerkCommands {
     };
     ret: {id: string, rig: string, duration: number, tracks: number};
   };
-  "figure.base": {
-    args: {
-      path: string;
-      id: string;
-      layout?: string;
-    };
-    ret: any;
-  };
-  "figure.gate": {
-    args: {
-      body: string;
-      mesh: string;
-      seam_loops?: string[];
-      allow?: string[];
-      posed?: string;
-    };
-    ret: any;
-  };
-  "figure.girth": {
-    args: {
-      id: string;
-      at?: number | number[];
-      range?: [number, number];
-      mode?: string;
-      n?: number;
-      sel?: object;
-    };
-    ret: any;
-  };
-  "figure.joint": {
-    args: {
-      body: string;
-      tests?: boolean;
-      extreme?: boolean;
-    };
-    ret: any;
-  };
-  "figure.joint_check": {
-    args: {
-      body: string;
-      joint: string;
-      side?: string;
-      mesh?: string;
-      rot?: object;
-      rest?: string;
-      pivot?: [number, number, number];
-      selfhit?: boolean;
-    };
-    ret: any;
-  };
-  "figure.load": {
-    args: {
-      path: string;
-      id: string;
-    };
-    ret: {id: string, verts: number, tris: number, bones: number, rig: string};
-  };
-  "figure.local": {
-    args: {
-      body: string;
-      mesh?: string;
-    };
-    ret: any;
-  };
-  "figure.marks": {
-    args: {
-      body: string;
-      mesh?: string;
-    };
-    ret: any;
-  };
-  "figure.pose": {
-    args: {
-      body: string;
-      id: string;
-      rot: object;
-      from?: string;
-    };
-    ret: any;
-  };
-  "figure.pose_check": {
-    args: {
-      body: string;
-      mesh?: string;
-      down?: object;
-    };
-    ret: any;
-  };
-  "figure.save": {
-    args: {
-      id: string;
-      from: string;
-      path: string;
-    };
-    ret: {id: string, path: string, bytes: number, moved_verts: number, max_move_mm: number};
-  };
-  "figure.selfhit": {
-    args: {
-      id: string;
-      rest: string;
-      reach?: number;
-      min_depth?: number;
-      sel?: object;
-    };
-    ret: any;
-  };
-  "figure.shape": {
-    args: {
-      id: string;
-      path: string;
-      name?: string;
-      weight?: number;
-    };
-    ret: {id: string, name: string, moved_verts: number, max_mm: number};
-  };
   "file.blend_assets": {
     args: {
       path: string;
@@ -516,16 +401,6 @@ interface LivwerkCommands {
     };
     ret: {texts: number, out: string};
   };
-  "file.check": {
-    args: {
-      path: string;
-      max_tris?: number;
-      max_tex?: number;
-      max_mats?: number;
-      strict?: boolean;
-    };
-    ret: {path: string, format: string, ok: boolean, objects: number, tris: number, mats: number, textures: number, problems: {level: string, what: string}[]};
-  };
   "file.load": {
     args: {
       path: string;
@@ -533,9 +408,7 @@ interface LivwerkCommands {
       split?: boolean;
       lights?: boolean;
       rig?: string;
-      clips?: string | string[];
       objects?: string[];
-      subdiv?: number;
       spec?: string;
       normal?: string;
       tex_max?: number;
@@ -565,7 +438,7 @@ interface LivwerkCommands {
       verify?: boolean;
       pack?: boolean;
       lights?: boolean;
-      textures?: "png" | "jpg" | "ktx2" | "bc7";
+      textures?: "png" | "jpg" | "ktx2";
       cover?: boolean;
     };
     ret: {path: string, bytes: number, objects: number, tris: number, hash: string, budget?: {target: string, ok: boolean, want: object, was: object, now: object, did: string[], most: object, stuck?: string[], cut?: string[]}, fmesh?: {mesh_bytes: number, picture_bytes: number, pictures: number, protos: number, placed: number, error_mm: number}, warnings?: string[], engine_notes?: string[], units?: string, size?: [number, number, number]};
@@ -696,71 +569,6 @@ interface LivwerkCommands {
       passes?: number;
       mat?: string;
       uv_scale?: number;
-    };
-    ret: any;
-  };
-  "hair.attach": {
-    args: {
-      body: string;
-      out: string;
-      canon?: boolean;
-      canon_file?: string;
-      source?: string;
-    };
-    ret: any;
-  };
-  "hair.bake": {
-    args: {
-      style: string;
-      attach: string;
-      canon: string;
-      id?: string;
-      detail?: number;
-      swap?: object;
-      drop?: string[];
-      rig?: string;
-      bone?: string;
-      dump?: string;
-    };
-    ret: any;
-  };
-  "hair.from_strands": {
-    args: {
-      path: string;
-      id?: string;
-      w_shell_mm?: number;
-      w_strand_mm?: number;
-      w_fine_mm?: number;
-      tip_taper?: number;
-      root_taper?: number;
-      roll_deg?: number;
-      normal_blend?: number;
-      rig?: string;
-      bone?: string;
-    };
-    ret: any;
-  };
-  "head.micro": {
-    args: {
-      in: string;
-      out: string;
-      eye_mat?: string;
-      clear_mat?: string;
-      face_mat?: string;
-      lash_mat?: string;
-      iris_ratio?: number;
-      marks_out?: string;
-    };
-    ret: any;
-  };
-  "head.split_lip": {
-    args: {
-      in: string;
-      out: string;
-      mouth_mat?: string;
-      face_mat?: string;
-      lip_mat?: string;
-      rings?: number;
     };
     ret: any;
   };
@@ -1466,21 +1274,6 @@ interface LivwerkCommands {
     };
     ret: {id: string, verts: number, tris: number, size: [number, number, number], selected?: number};
   };
-  "mesh.uv_stretch": {
-    args: {
-      id: string;
-      res?: number;
-      sel?: object;
-    };
-    ret: any;
-  };
-  "mesh.volume": {
-    args: {
-      id: string;
-      sel?: object;
-    };
-    ret: any;
-  };
   "mesh.weld": {
     args: {
       id: string;
@@ -1815,27 +1608,6 @@ interface LivwerkCommands {
     };
     ret: {id: string, verts: number, tris: number, size: [number, number, number], touched: number, missed?: number[], warnings?: string[]};
   };
-  "shape.wrap": {
-    args: {
-      id: string;
-      target: string;
-      mats?: string[];
-      pin_boundary?: boolean;
-      stages?: number[];
-      iters?: number;
-      min_dot?: number;
-      max_dist_mm?: number;
-      pairs?: any;
-      pair_weight?: number;
-      from?: string;
-      shape_out?: string;
-      shape_name?: string;
-      order?: number;
-      nodata?: object;
-      follow?: {sel: object, mode?: string, reach?: number}[];
-    };
-    ret: any;
-  };
   "shapekey.bake": {
     args: {
       id: string;
@@ -2168,82 +1940,34 @@ interface LivwerkCommands {
 }
 
 interface LivwerkCommands {
-  "camera.follow": {
-    args: {
-      entity?: number | string;
-      bone?: string;
-      mode?: string;
-      offset?: [number, number, number];
-      smooth?: number;
-      off?: boolean;
-      collide?: boolean;
-    };
-    ret: {eye: [number, number, number], target: [number, number, number], forward: [number, number, number], yaw: number, pitch: number, distance: number, fov: number, follow: {entity: string, bone: string | null, mode: string, offset: [number, number, number], smooth: number, at: [number, number, number], collide?: {want: number, reach: number, shown?: number}} | null, up: [number, number, number], shift: [number, number]};
-  };
-  "camera.list": {
-    args: {};
-    ret: {current: object, saved: Record<string, {yaw: number, pitch: number, distance: number, fov: number, target: [number, number, number], follow: {entity: string, bone: string | null, mode: string} | null}>};
-  };
   "camera.look": {
     args: {
-      position?: [number, number, number];
-      target?: [number, number, number];
-      forward?: [number, number, number];
+      position?: number[];
+      target?: number[];
+      forward?: number[];
+      up?: number[];
       heading?: number;
       tilt?: number;
       distance?: number;
       fov?: number;
-      up?: [number, number, number];
-      shift?: [number, number];
+      shift?: number[];
     };
-    ret: {eye: [number, number, number], target: [number, number, number], forward: [number, number, number], yaw: number, pitch: number, distance: number, fov: number, follow: {entity: string, bone: string | null, mode: string, offset: [number, number, number], smooth: number, at: [number, number, number], collide?: {want: number, reach: number, shown?: number}} | null, up: [number, number, number], shift: [number, number]};
-  };
-  "camera.remove": {
-    args: {
-      name: string;
-    };
-    ret: {saved: number};
-  };
-  "camera.save": {
-    args: {
-      name: string;
-    };
-    ret: {name: string, saved: number};
-  };
-  "camera.use": {
-    args: {
-      name: string;
-    };
-    ret: {eye: [number, number, number], target: [number, number, number], forward: [number, number, number], yaw: number, pitch: number, distance: number, fov: number, follow: {entity: string, bone: string | null, mode: string, offset: [number, number, number], smooth: number, at: [number, number, number], collide?: {want: number, reach: number, shown?: number}} | null, up: [number, number, number], shift: [number, number]};
-  };
-  "character.place": {
-    args: {
-      character: number | string;
-      position?: [number, number, number];
-      rotation?: [number, number, number];
-      yaw?: number;
-      parent?: number | string | null;
-      bone?: string;
-      reset?: boolean;
-    };
-    ret: {entity: number, id: string, position: [number, number, number], rotation: [number, number, number], scale: number, parent: string | null, bone: string | null};
+    ret: any;
   };
   "fog.set": {
     args: {
       density?: number;
       start?: number;
-      color?: [number, number, number];
       low?: number;
       height?: number;
-      sun?: [number, number, number];
-      aniso?: number;
       falloff?: number;
+      aniso?: number;
       patch?: number;
       patch_size?: number;
-      hug?: number;
-      off?: boolean;
+      color?: number[];
+      sun?: number[];
     };
-    ret: {density: number, start: number, color: [number, number, number], low: number, height: number, sun: [number, number, number], aniso: number, falloff: number, patch: number, patch_size: number, hug: number, on: boolean};
+    ret: any;
   };
   "light.ambient": {
     args: {
@@ -2264,27 +1988,16 @@ interface LivwerkCommands {
   "light.envmap": {
     args: {
       path?: string;
-      blob?: string;
-      url?: string;
-      rotate?: number;
       gain?: number;
+      rotate?: number;
       background?: number | false;
       off?: boolean;
     };
-    ret: {source: object, size: [number, number] | null, rotate: number, gain: number, background: number | null} | null;
+    ret: any;
   };
   "light.list": {
     args: {};
     ret: {key: {yaw: number, pitch: number, color: number[], intensity: number} | null, more: Record<string, {yaw: number, pitch: number, color: number[], intensity: number}>, ambient: {sky: number[], ground: number[]}, env: {sky: number[], horizon: number[], ground: number[]}};
-  };
-  "light.many": {
-    args: {
-      lights?: {position: number[], end?: number[], color?: number[], intensity?: number, range?: number, radius?: number, cone?: number, soft?: number, target?: number[]}[];
-      rings?: {center: number[], radius: number, count: number, phase?: number, color?: number[], intensity?: number, range?: number, size?: number, cone?: number, soft?: number, target?: number[]}[];
-      clear?: boolean;
-      off?: boolean;
-    };
-    ret: {count: number, added: number, bounds: number[][] | null, key: string | null};
   };
   "light.rig": {
     args: {
@@ -2315,164 +2028,28 @@ interface LivwerkCommands {
     };
     ret: {yaw: number, pitch: number, color: number[], intensity: number, size: number, aspect: number, box: number, focus: number, name?: string, position?: number[], target?: number[], range?: number, radius?: number, cone?: number, soft?: number, shadow?: false} | {name: string, removed: boolean};
   };
-  "look.load": {
-    args: {
-      name: string;
-      text: string;
-      style?: string;
-      base?: string;
-    };
-    ret: {name: string, style: string, kinds: string[]};
-  };
   "look.params": {
     args: {
       style?: string;
     };
-    ret: {style: string, kinds: {kind: string, parent: string, doc: string}[], params: {name: string, type: string, default: number | number[], min: number, max: number, doc: string}[], styles: string[], default_style: string, presets: string[]};
-  };
-  "look.use": {
-    args: {
-      character: number | string;
-      style?: string;
-      preset?: string;
-    };
-    ret: {style: string, preset: string, fog?: Record<string, number | number[]>};
-  };
-  "material.get": {
-    args: {
-      character: number | string;
-      material?: string;
-      params?: boolean;
-    };
-    ret: {style: string, preset: string, materials: Record<string, {kind: string, params: Record<string, number | number[]>}>};
-  };
-  "material.put": {
-    args: {
-      character: number | string;
-      materials?: Record<string, object | null>;
-    };
-    ret: {character: number, id: string, materials: string[]};
-  };
-  "material.set": {
-    args: {
-      character: number | string;
-      material?: string;
-      kind?: string;
-      set?: Record<string, number | number[]>;
-      clear?: boolean;
-    };
-    ret: {materials: string[]};
-  };
-  "object.list": {
-    args: {};
-    ret: {object: number, id: string, name: string, position: [number, number, number], rotation: [number, number, number], scale: number, parent: string | null, bone: string | null}[];
-  };
-  "object.load": {
-    args: {
-      shape?: string;
-      size?: [number, number, number];
-      color?: number[];
-      recipe?: [string, object][];
-      path?: string;
-      blob?: string;
-      url?: string;
-      fnv?: string;
-      id?: string;
-      position?: [number, number, number];
-      rotation?: [number, number, number];
-      yaw?: number;
-      scale?: number;
-      parent?: number | string | null;
-      bone?: string;
-    };
-    ret: {object: number, id: string, bones: number, vertices: number, triangles: number, clips: string[], bounds: [number[], number[]], position: [number, number, number], rotation: [number, number, number], scale: number, parent: string | null, bone: string | null, notes?: string[]};
-  };
-  "object.set": {
-    args: {
-      object: number | string;
-      position?: [number, number, number];
-      rotation?: [number, number, number];
-      yaw?: number;
-      scale?: number;
-      parent?: number | string | null;
-      bone?: string;
-      reset?: boolean;
-    };
-    ret: {entity: number, id: string, position: [number, number, number], rotation: [number, number, number], scale: number, parent: string | null, bone: string | null};
-  };
-  "object.unload": {
-    args: {
-      object: number | string;
-    };
-    ret: null;
+    ret: any;
   };
   "render.set": {
     args: {
-      outline?: number;
-      ground?: boolean;
-      bundles?: boolean;
-      upload_bytes?: number;
-      ao?: boolean;
-      lod?: boolean;
-      background?: [number, number, number] | [[number, number, number], [number, number, number]] | null;
-      reflect?: number;
-      reflect_long?: boolean;
-      rt_lod_share?: number;
-      rt_lod?: number;
-      reflect_half?: boolean;
+      background?: number[] | number[][];
       dof?: number;
       focus?: number;
-      motion?: number;
-      motion_far?: number;
-      shutter?: number;
-      motion_max?: number;
-      motion_hold?: {ids: (number | string)[], max?: number} | null;
       exposure?: number;
-      adapt?: number;
-      exposure_range?: [number, number];
-      local?: [number, number];
-      reflect_sky?: number;
-      leaf?: [number, number, number];
-      shadow_hold?: number;
-      cull?: boolean;
-      lod_px?: number;
-      temporal?: {on?: boolean, scale?: number, sharpen?: number, mode?: "own" | "dlss", quality?: "quality" | "balanced" | "performance" | "ultra" | "dlaa", preset?: string, rr?: "auto" | "on" | "off"};
     };
-    ret: {outline: number, ground: boolean, bundles: boolean, upload_bytes: number, ao: boolean, lod: boolean, background: [[number, number, number], [number, number, number]] | null, reflect: number, reflect_long: boolean, reflect_half: boolean, rt_lod: number, dof: number, focus: number, motion: number, motion_far: number, shutter: number, motion_max: number, exposure: number, adapt: number, exposure_range: [number, number], local: [number, number], reflect_sky: number, leaf: [number, number, number], shadow_hold: number, cull: boolean, lod_px: number, temporal: {on: boolean, scale: number, sharpen: number, mode?: string, quality?: string, preset?: string, rr?: string}};
-  };
-  "style.check": {
-    args: {
-      name?: string;
-      dir?: string;
-      files?: Record<string, string>;
-    };
-    ret: {ok: boolean, style?: object, checked?: string, error?: string};
-  };
-  "style.list": {
-    args: {};
-    ret: {styles: {name: string, builtin: boolean, doc: string, output: string, textures: string[], images: string[], shared: Record<string, {value: number | number[], default: number | number[], min: number, max: number, doc: string}>, dir: string | null, interface: number, params: number, entries: string[], outline: string, wgsl_lines: number, gpu: {state: string, error: string, pipelines: number, build_ms: number}, presets: string[]}[], default: string, interface: number, library: string[]};
-  };
-  "style.load": {
-    args: {
-      name: string;
-      dir?: string;
-      files?: Record<string, string>;
-    };
-    ret: {name: string, interface: number, params: number, entries: string[], outline: string, wgsl_lines: number};
-  };
-  "style.reload": {
-    args: {
-      name: string;
-    };
-    ret: {name: string, interface: number, params: number, entries: string[], outline: string, wgsl_lines: number};
+    ret: any;
   };
   "style.set": {
     args: {
-      name: string;
-      set?: Record<string, number | [number, number, number]>;
+      name?: string;
+      set?: Record<string, number>;
       reset?: boolean;
     };
-    ret: {name: string, shared: Record<string, {value: number | number[], default: number | number[], min: number, max: number, doc: string}>};
+    ret: any;
   };
 }
 
@@ -2522,21 +2099,6 @@ interface Livwerk {
     sheet(args: LivwerkArgs<"clip.sheet">): LivwerkRet<"clip.sheet">;
     wave(args: LivwerkArgs<"clip.wave">): LivwerkRet<"clip.wave">;
   };
-  figure: {
-    base(args: LivwerkArgs<"figure.base">): LivwerkRet<"figure.base">;
-    gate(args: LivwerkArgs<"figure.gate">): LivwerkRet<"figure.gate">;
-    girth(args: LivwerkArgs<"figure.girth">): LivwerkRet<"figure.girth">;
-    joint(args: LivwerkArgs<"figure.joint">): LivwerkRet<"figure.joint">;
-    joint_check(args: LivwerkArgs<"figure.joint_check">): LivwerkRet<"figure.joint_check">;
-    load(args: LivwerkArgs<"figure.load">): LivwerkRet<"figure.load">;
-    local(args: LivwerkArgs<"figure.local">): LivwerkRet<"figure.local">;
-    marks(args: LivwerkArgs<"figure.marks">): LivwerkRet<"figure.marks">;
-    pose(args: LivwerkArgs<"figure.pose">): LivwerkRet<"figure.pose">;
-    pose_check(args: LivwerkArgs<"figure.pose_check">): LivwerkRet<"figure.pose_check">;
-    save(args: LivwerkArgs<"figure.save">): LivwerkRet<"figure.save">;
-    selfhit(args: LivwerkArgs<"figure.selfhit">): LivwerkRet<"figure.selfhit">;
-    shape(args: LivwerkArgs<"figure.shape">): LivwerkRet<"figure.shape">;
-  };
   file: {
     blend_assets(args: LivwerkArgs<"file.blend_assets">): LivwerkRet<"file.blend_assets">;
     blend_curves(args: LivwerkArgs<"file.blend_curves">): LivwerkRet<"file.blend_curves">;
@@ -2546,7 +2108,6 @@ interface Livwerk {
     blend_rigs(args: LivwerkArgs<"file.blend_rigs">): LivwerkRet<"file.blend_rigs">;
     blend_solve(args: LivwerkArgs<"file.blend_solve">): LivwerkRet<"file.blend_solve">;
     blend_texts(args: LivwerkArgs<"file.blend_texts">): LivwerkRet<"file.blend_texts">;
-    check(args: LivwerkArgs<"file.check">): LivwerkRet<"file.check">;
     load(args: LivwerkArgs<"file.load">): LivwerkRet<"file.load">;
     save(args: LivwerkArgs<"file.save">): LivwerkRet<"file.save">;
   };
@@ -2560,15 +2121,6 @@ interface Livwerk {
     drape(args: LivwerkArgs<"garment.drape">): LivwerkRet<"garment.drape">;
     settle(args: LivwerkArgs<"garment.settle">): LivwerkRet<"garment.settle">;
     sew(args: LivwerkArgs<"garment.sew">): LivwerkRet<"garment.sew">;
-  };
-  hair: {
-    attach(args: LivwerkArgs<"hair.attach">): LivwerkRet<"hair.attach">;
-    bake(args: LivwerkArgs<"hair.bake">): LivwerkRet<"hair.bake">;
-    from_strands(args: LivwerkArgs<"hair.from_strands">): LivwerkRet<"hair.from_strands">;
-  };
-  head: {
-    micro(args: LivwerkArgs<"head.micro">): LivwerkRet<"head.micro">;
-    split_lip(args: LivwerkArgs<"head.split_lip">): LivwerkRet<"head.split_lip">;
   };
   img: {
     compare(args: LivwerkArgs<"img.compare">): LivwerkRet<"img.compare">;
@@ -2633,8 +2185,6 @@ interface Livwerk {
     torus(args: LivwerkArgs<"mesh.torus">): LivwerkRet<"mesh.torus">;
     tree(args: LivwerkArgs<"mesh.tree">): LivwerkRet<"mesh.tree">;
     twist(args: LivwerkArgs<"mesh.twist">): LivwerkRet<"mesh.twist">;
-    uv_stretch(args: LivwerkArgs<"mesh.uv_stretch">): LivwerkRet<"mesh.uv_stretch">;
-    volume(args: LivwerkArgs<"mesh.volume">): LivwerkRet<"mesh.volume">;
     weld(args: LivwerkArgs<"mesh.weld">): LivwerkRet<"mesh.weld">;
     wrap(args: LivwerkArgs<"mesh.wrap">): LivwerkRet<"mesh.wrap">;
   };
@@ -2672,9 +2222,6 @@ interface Livwerk {
     mask(args: LivwerkArgs<"sculpt.mask">): LivwerkRet<"sculpt.mask">;
     remesh(args: LivwerkArgs<"sculpt.remesh">): LivwerkRet<"sculpt.remesh">;
     stroke(args: LivwerkArgs<"sculpt.stroke">): LivwerkRet<"sculpt.stroke">;
-  };
-  shape: {
-    wrap(args: LivwerkArgs<"shape.wrap">): LivwerkRet<"shape.wrap">;
   };
   shapekey: {
     bake(args: LivwerkArgs<"shapekey.bake">): LivwerkRet<"shapekey.bake">;
@@ -2720,15 +2267,7 @@ interface Livwerk {
     sheet(args: LivwerkArgs<"view.sheet">): LivwerkRet<"view.sheet">;
   };
   camera: {
-    follow(args?: LivwerkArgs<"camera.follow">): LivwerkRet<"camera.follow">;
-    list(args?: LivwerkArgs<"camera.list">): LivwerkRet<"camera.list">;
     look(args?: LivwerkArgs<"camera.look">): LivwerkRet<"camera.look">;
-    remove(args: LivwerkArgs<"camera.remove">): LivwerkRet<"camera.remove">;
-    save(args: LivwerkArgs<"camera.save">): LivwerkRet<"camera.save">;
-    use(args: LivwerkArgs<"camera.use">): LivwerkRet<"camera.use">;
-  };
-  character: {
-    place(args: LivwerkArgs<"character.place">): LivwerkRet<"character.place">;
   };
   fog: {
     set(args?: LivwerkArgs<"fog.set">): LivwerkRet<"fog.set">;
@@ -2738,35 +2277,17 @@ interface Livwerk {
     env(args?: LivwerkArgs<"light.env">): LivwerkRet<"light.env">;
     envmap(args?: LivwerkArgs<"light.envmap">): LivwerkRet<"light.envmap">;
     list(args?: LivwerkArgs<"light.list">): LivwerkRet<"light.list">;
-    many(args?: LivwerkArgs<"light.many">): LivwerkRet<"light.many">;
     rig(args: LivwerkArgs<"light.rig">): LivwerkRet<"light.rig">;
     set(args?: LivwerkArgs<"light.set">): LivwerkRet<"light.set">;
   };
   look: {
-    load(args: LivwerkArgs<"look.load">): LivwerkRet<"look.load">;
     params(args?: LivwerkArgs<"look.params">): LivwerkRet<"look.params">;
-    use(args: LivwerkArgs<"look.use">): LivwerkRet<"look.use">;
-  };
-  material: {
-    get(args: LivwerkArgs<"material.get">): LivwerkRet<"material.get">;
-    put(args: LivwerkArgs<"material.put">): LivwerkRet<"material.put">;
-    set(args: LivwerkArgs<"material.set">): LivwerkRet<"material.set">;
-  };
-  object: {
-    list(args?: LivwerkArgs<"object.list">): LivwerkRet<"object.list">;
-    load(args?: LivwerkArgs<"object.load">): LivwerkRet<"object.load">;
-    set(args: LivwerkArgs<"object.set">): LivwerkRet<"object.set">;
-    unload(args: LivwerkArgs<"object.unload">): LivwerkRet<"object.unload">;
   };
   render: {
     set(args?: LivwerkArgs<"render.set">): LivwerkRet<"render.set">;
   };
   style: {
-    check(args?: LivwerkArgs<"style.check">): LivwerkRet<"style.check">;
-    list(args?: LivwerkArgs<"style.list">): LivwerkRet<"style.list">;
-    load(args: LivwerkArgs<"style.load">): LivwerkRet<"style.load">;
-    reload(args: LivwerkArgs<"style.reload">): LivwerkRet<"style.reload">;
-    set(args: LivwerkArgs<"style.set">): LivwerkRet<"style.set">;
+    set(args?: LivwerkArgs<"style.set">): LivwerkRet<"style.set">;
   };
 }
 var livwerk: Livwerk;

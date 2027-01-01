@@ -42,10 +42,15 @@ $env:WASI_SDK_PATH = $sdk
 $env:CC_wasm32_wasip1 = "$sdk/bin/clang.exe"
 $env:CXX_wasm32_wasip1 = "$sdk/bin/clang++.exe"
 $env:AR_wasm32_wasip1 = "$sdk/bin/llvm-ar.exe"
-$env:CFLAGS_wasm32_wasip1 = "-I$tools/shim"
-$env:CXXFLAGS_wasm32_wasip1 = "-I$tools/shim"
+$env:CFLAGS_wasm32_wasip1 = "-I$tools/shim -DNDEBUG -ffile-prefix-map=$Work=/build -ffile-prefix-map=$sdk=/sdk"
+$env:CXXFLAGS_wasm32_wasip1 = $env:CFLAGS_wasm32_wasip1
 $env:PATH = "$sdk/bin;$env:PATH"
 $env:RUSTFLAGS = '-C target-feature=+simd128 -C link-arg=-zstack-size=16777216 -A warnings'
+$cargo = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$HOME/.cargo" }
+$sysroot = (rustc +stable --print sysroot).Trim()
+foreach ($pair in @(@($HOME, '/home'), @($sysroot, '/rust'), @($Work, '/build'), @($engine, '/livwerk'), @("$cargo/registry/src", '/crates'))) {
+  foreach ($from in @($pair[0].Replace('/', '\'), $pair[0].Replace('\', '/')) | Select-Object -Unique) { $env:RUSTFLAGS += " --remap-path-prefix=$from=$($pair[1])" }
+}
 
 Push-Location $engine
 try {

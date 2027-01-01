@@ -1,5 +1,5 @@
 use engine_api::{Plugin, Value, json};
-use std::io::{BufRead, Write};
+use std::io::{BufRead, ErrorKind};
 
 const MODERN: &str = "2026-07-28";
 const LEGACY: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -18,9 +18,18 @@ impl Reply {
 }
 
 fn send(v: &Value) {
-    let mut out = std::io::stdout().lock();
-    let _ = writeln!(out, "{v}");
-    let _ = out.flush();
+    crate::voice::pour(&mut std::io::stdout().lock(), format!("{v}\n").as_bytes());
+}
+
+fn heard(input: &mut impl BufRead, line: &mut Vec<u8>) -> bool {
+    line.clear();
+    loop {
+        match input.read_until(b'\n', line) {
+            Ok(_) => return !line.is_empty(),
+            Err(e) if e.kind() == ErrorKind::WouldBlock => std::thread::sleep(std::time::Duration::from_millis(8)),
+            Err(_) => return false,
+        }
+    }
 }
 
 pub fn listen(tools: &Value, about: &str, mut call: impl FnMut(&str, &Value) -> Reply) {
@@ -28,7 +37,7 @@ pub fn listen(tools: &Value, about: &str, mut call: impl FnMut(&str, &Value) -> 
     let can = json!({"tools": {}});
     let mut input = std::io::stdin().lock();
     let mut line = Vec::new();
-    while { line.clear(); input.read_until(b'\n', &mut line).is_ok_and(|n| n > 0) } {
+    while heard(&mut input, &mut line) {
         let Ok(req) = serde_json::from_str::<Value>(String::from_utf8_lossy(&line).trim()) else { continue };
         let (id, p) = (&req["id"], &req["params"]);
         let Some(method) = req["method"].as_str().filter(|_| !id.is_null()) else { continue };
