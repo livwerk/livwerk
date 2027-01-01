@@ -17,7 +17,7 @@ pub fn render(shot: &Shot, sc: &RScene, w: u32, h: u32, spp: u32) -> Result<(Fra
         ready();
         let s = &sc.soup;
         let (kinds, copies) = crowds(sc);
-        let soup = livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: &[], kinds, copies, lo: sc.lo, hi: sc.hi };
+        let soup = livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: &[], kinds, copies, coats: &sc.coats, lo: sc.lo, hi: sc.hi };
         livwerk_gpu::render(shot, &soup, &sc.sc, w, h, spp)
     }
     #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
@@ -56,6 +56,7 @@ pub struct Near<'a> {
     pub cam: &'a engine_core_trace::Camera,
     pub weight: f32,
     pub rel: Vec<Option<engine_core_mesh::v::Xf>>,
+    pub aim: Option<Vec<[f32; 4]>>,
 }
 
 #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
@@ -75,7 +76,7 @@ impl Filter {
     pub fn new(_: u32, _: u32, _: bool) -> Result<Filter, String> {
         Err(NOT_BUILT.into())
     }
-    pub fn put(&self, _: usize, _: &[engine_core_mesh::v::V3], _: &[f32], _: &[engine_core_mesh::v::V3], _: &[u32], _: &[engine_core_mesh::v::V3]) -> Result<(), String> {
+    pub fn put(&self, _: usize, _: &[engine_core_mesh::v::V3], _: &[f32], _: &[engine_core_mesh::v::V3], _: &[u32], _: &[engine_core_mesh::v::V3], _: &[bool]) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
     pub fn run(&self, _: usize, _: &engine_core_trace::Camera, _: &[Near], _: f32, _: Option<Whole>) -> Result<Vec<engine_core_mesh::v::V3>, String> {
@@ -85,7 +86,7 @@ impl Filter {
 
 #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
 impl Live {
-    pub fn moved(&self, _: &[engine_core_mesh::v::Xf], _: &[crate::reel_cast::Tri]) -> Result<(), String> {
+    pub fn moved(&self, _: &[engine_core_mesh::v::Xf], _: &[crate::reel_cast::Tri], _: &[std::sync::Arc<engine_core_trace::Coat>]) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
     pub fn aim(&self, _: &Shot) -> Result<(), String> {
@@ -112,7 +113,7 @@ pub fn live(shot: &Shot, sc: &RScene, moves: &[bool], w: u32, h: u32) -> Result<
         let (kinds, copies) = if own.is_some() { Default::default() } else { crowds(sc) };
         let s = own.as_ref().unwrap_or(&sc.soup);
         ready();
-        Live::new(shot, &livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: moves, kinds, copies, lo: sc.lo, hi: sc.hi }, &sc.sc, w, h)
+        Live::new(shot, &livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: moves, kinds, copies, coats: &sc.coats, lo: sc.lo, hi: sc.hi }, &sc.sc, w, h)
     }
     #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
     {
@@ -124,6 +125,9 @@ pub fn live(shot: &Shot, sc: &RScene, moves: &[bool], w: u32, h: u32) -> Result<
 static DEAD: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
 pub fn guard<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    if crate::setting("DEVICE").is_some_and(|v| v == "cpu") {
+        return Err("LIVWERK_DEVICE=cpu".into());
+    }
     if let Some(e) = DEAD.get() {
         return Err(e.clone());
     }

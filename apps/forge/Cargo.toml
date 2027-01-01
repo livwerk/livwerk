@@ -29,6 +29,7 @@ meshopt = "0.7"
 ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 
 engine-core-trace = { workspace = true }
+engine-core-sim = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 engine-jshost = { workspace = true, optional = true }
