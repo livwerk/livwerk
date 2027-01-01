@@ -1,0 +1,30 @@
+import type { Setting } from '../live/setting'
+
+export const villa: Setting = {
+  name: 'villa',
+  sky: { kind: 'gradient', low: 0xe5eeff, high: 0x4286de, ground: 0x998068 },
+  environment: 0.42,
+  sun: { at: [-10, 14, 21], target: [0, 1, 4], color: 0xffe3ba, power: 4.5, reach: 14, depth: 56, soft: 2.7, bias: -0.00012, normalBias: 0.014 },
+  fill: { sky: 0xfff5e6, ground: 0xf1cba6, power: 1.02 },
+  bounce: { from: [1, 1.3, 4], color: 0xfff2d6, power: 0.53 },
+  lamps: [
+    { at: [3.68, 0.96, 6.35], color: 0xff8b39, power: 4, reach: 3.2 },
+    { at: [-0.4, 4.18, 3.3], color: 0xffd79f, power: 8, reach: 7 },
+  ],
+  haze: { color: 0xc6dcf5, density: 0.000155 },
+  floor: null,
+  occlusion: { radius: 0.62, thickness: 0.42, amount: 0.86 },
+  glow: { power: 0.14, radius: 0.35, from: 1.4 },
+  tone: 'filmic',
+  exposure: 1.04,
+  surfaces: { poolWater: { opacity: 0.65, envMapIntensity: 2.5 } },
+  views: {
+    living: { eye: [-5.45, 1.55, -0.75], look: [0.6, 1.6, 4.3], lens: 19 },
+    hearth: { eye: [-0.35, 1.2, 3.45], look: [3.2, 1.05, 6.05], lens: 32 },
+    parlour: { eye: [2.9, 1.5, 6.6], look: [-0.9, 0.75, 1.6], lens: 27 },
+    table: { eye: [0.75, 0.95, 3.95], look: [-0.2, 0.56, 2.6], lens: 45 },
+    terrace: { eye: [-9.6, 1.5, 22.6], look: [2.2, 3, 8], lens: 24 },
+  },
+  lens: 19,
+  camera: { near: 0.065, far: 16000, closest: 0.1, farthest: 75 },
+}
