@@ -62,7 +62,6 @@ fn bary(p: V3, t: &[V3; 3]) -> V3 {
 
 impl Wall {
     pub fn new(tris: Vec<[V3; 3]>, grip: f32) -> Wall {
-        let tris: Vec<[V3; 3]> = tris.into_iter().filter(|t| len(cross(sub(t[1], t[0]), sub(t[2], t[0]))) > 1e-14).collect();
         let w = topo::weld(tris.as_flattened(), 1e-6);
         let idx: Vec<[u32; 3]> = (0..tris.len()).map(|t| [0, 1, 2].map(|k| w.class[t * 3 + k])).collect();
         let mut sides: Vec<(u32, u32, u32, u32)> = idx.iter().enumerate().flat_map(|(t, v)| (0..3).map(move |k| { let (a, b) = (v[k], v[(k + 1) % 3]); (a.min(b), a.max(b), t as u32, k as u32) })).collect();
@@ -86,6 +85,12 @@ impl Wall {
         let mut o = Wall { bvh: TriBvh::build(&tris), tris, was: None, idx, next, soft: vec![[0.0; 3]; w.n], open, lo, hi, grip };
         o.bend();
         o
+    }
+
+    pub fn bent(tris: Vec<[V3; 3]>, grip: f32) -> Wall {
+        let mut w = Wall::new(tris, grip);
+        w.was = Some(w.tris.clone());
+        w
     }
 
     fn bend(&mut self) {

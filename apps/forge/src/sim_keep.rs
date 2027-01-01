@@ -8,7 +8,7 @@ use engine_core_mesh::v::V3;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-const MADE_OF: &[&str] = &[include_str!("sim.rs"), include_str!("sim_make.rs"), include_str!("sim_rope.rs"), include_str!("sim_hits.rs"), include_str!("sim_soft.rs"), include_str!("sim_keep.rs"), include_str!("frac.rs"), include_str!("solid.rs"), include_str!("motion.rs"), "rapier 0.36"];
+const MADE_OF: &[&str] = &[include_str!("sim.rs"), include_str!("sim_make.rs"), include_str!("sim_step.rs"), include_str!("mixer.rs"), include_str!("sim_rope.rs"), include_str!("sim_hits.rs"), include_str!("sim_soft.rs"), include_str!("sim_keep.rs"), include_str!("frac.rs"), include_str!("solid.rs"), include_str!("motion.rs"), "rapier 0.36"];
 const OUTSIDE: &[&str] = &["bake", "probe"];
 
 static LAST: Mutex<Option<(u128, Arc<Done>)>> = Mutex::new(None);
@@ -27,11 +27,19 @@ pub fn key(st: &Stage, a: &Value) -> u128 {
         h.text(&v.to_string());
     }
     let broken: Vec<String> = a["bodies"].as_array().into_iter().flatten().filter(|b| b["pieces"].as_f64().is_some_and(|n| n > 1.0)).flat_map(|b| crate::args::strs(b, "ids")).collect();
+    let played = a["plays"].as_array().is_some_and(|l| !l.is_empty());
+    if played {
+        st.rigs.keys().filter_map(|k| st.rigs.digest_of(k)).chain(st.clips.keys().filter_map(|k| st.clips.digest_of(k))).for_each(|d| (0..4).for_each(|i| h.word((d >> (i * 32)) as u32)));
+    }
     for (id, o) in st.objs.iter() {
         h.text(id);
         o.mesh.pos.iter().flatten().for_each(|x| h.word(x.to_bits()));
         o.mesh.idx.iter().for_each(|x| h.word(*x));
         [o.xf].iter().chain(&o.inst).for_each(|x| x.put(&mut h));
+        if played && (o.rig.is_some() || !o.mesh.morphs.is_empty() || o.follow.is_some()) {
+            o.mesh.put(&mut h);
+            o.rig.iter().for_each(|r| h.text(r));
+        }
         if broken.contains(id) {
             o.mesh.put(&mut h);
             o.mesh.mats.iter().filter_map(|m| st.tiles.get(m)).for_each(|t| t.put(&mut h));

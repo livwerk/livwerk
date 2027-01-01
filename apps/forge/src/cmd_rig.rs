@@ -76,7 +76,7 @@ pub fn register(reg: &mut Registry) {
             };
             mat_allow.push((mi as u16, bone_set(&rig, &json!({"only": v}), "only", "")?));
         }
-        let s = weights::auto(&mut ob.mesh, &rig, &weights::Opts { grid: args::u(a, "grid", 64).clamp(8, 256), falloff: args::f(a, "falloff", 3.0).clamp(0.5, 16.0), diffuse: args::u(a, "diffuse", 2).min(200), smooth: args::u(a, "smooth", 2).min(50), allow, mat_allow, max_influences: args::u(a, "max_influences", 4).clamp(1, 4) as usize });
+        let s = weights::auto(&mut ob.mesh, &rig, &weights::Opts { grid: args::u(a, "grid", 64).clamp(8, 256), falloff: args::f(a, "falloff", 3.0).clamp(0.5, 16.0), diffuse: args::u(a, "diffuse", 2).min(200), smooth: args::u(a, "smooth", 2).min(50), allow, mat_allow, max_influences: args::u(a, "max_influences", 4).clamp(1, 4) as usize, thick: args::b(a, "thick", false) });
         ob.rig = Some(rn);
         ob.follow = None;
         let owned: Vec<Value> = rig.bones.iter().zip(&s.owned).map(|(b, n)| json!([b.name, n])).collect();
@@ -93,6 +93,7 @@ pub fn register(reg: &mut Registry) {
     .opt("exclude", "string[]", "", "这几根骨不分顶点(如指尖、末端辅助骨)")
     .opt("mats", "{[mat: string]: string[]}", "", "按材质限定:这种材质的面上的顶点只跟这几根骨(头发只跟头、裙摆只跟腰和大腿)")
     .opt("max_influences", "number", "4", "每个顶点至多跟几根骨(1 … 4)")
+    .opt("thick", "boolean", "false", "路程按各骨所在部位的粗细折算:躯干的表面跟脊柱,不会被旁边的细胳膊抢走")
     .ret("{id: string, verts: number, inside_cells: number, unreached: number, owned: [string, number][], bones_without_verts: string[]}")
     .example(r#"{"id": "deer", "rig": "deer_rig"}"#);
 

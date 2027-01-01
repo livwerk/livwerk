@@ -27,6 +27,7 @@ pub struct Live {
     slot: Vec<u32>,
     params: wgpu::Buffer,
     lamps: wgpu::Buffer,
+    mats: wgpu::Buffer,
     pos: wgpu::Buffer,
     rest: [wgpu::Buffer; 2],
     xf: wgpu::Buffer,
@@ -90,7 +91,7 @@ impl Live {
             storage("gpu_trace.uv", &f32s(&p.uv), none),
             storage("gpu_trace.col", &u32s(&p.col), none),
             storage("gpu_trace.meta", &u32s(&p.meta), none),
-            storage("gpu_trace.mats", &u32s(&p.mats), none),
+            storage("gpu_trace.mats", &u32s(&p.mats), dst),
             storage("gpu_trace.pats", &u32s(&p.pats), none),
             storage("gpu_trace.texinfo", &u32s(&p.texinfo), none),
             storage("gpu_trace.texels", &u32s(&p.texels), none),
@@ -179,7 +180,7 @@ impl Live {
             let entries: Vec<wgpu::BindGroupEntry> = l.iter().enumerate().map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect();
             ((verts - still - k * POSE_RUN).min(POSE_RUN).div_ceil(256), dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("gpu_trace.pose"), layout: &mover.get_bind_group_layout(0), entries: &entries }))
         }).collect();
-        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, slot: p.slot, params, lamps, pos, rest, xf, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc) };
+        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, slot: p.slot, params, lamps, mats: bufs[3].clone(), pos, rest, xf, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc) };
         live.build(gpu, false);
         crate::pipecache::flush();
         if let Some(e) = pollster::block_on(scope.pop()) {
@@ -239,6 +240,12 @@ impl Live {
         if l.len() as u64 == self.lamps.size() {
             gpu.queue.write_buffer(&self.lamps, 0, &l);
         }
+        Ok(())
+    }
+
+    pub fn repaint(&self, mats: &[engine_core_trace::Mat]) -> Result<(), String> {
+        let b = u32s(&pack::skins(mats).0);
+        device()?.queue.write_buffer(&self.mats, 0, &b[..b.len().min(self.mats.size() as usize)]);
         Ok(())
     }
 

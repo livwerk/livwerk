@@ -48,6 +48,7 @@
     if (got.length) return got;
     throw new Error(K.say(who) + " has no joint named " + name + (all.length ? ". Available: " + all.slice(0, 12).map((j) => j.name).join(", ") : ". Add .hinge(side, [min, max]) or .rail(direction, [min, max]) to the moving piece"));
   };
+  Object.assign(K, { pickJoints: pick, openValue: valueOf });
   const put = (j, value, set = true) => {
     const q = j.piece;
     if (j.joint !== undefined) {

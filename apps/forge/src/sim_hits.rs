@@ -31,7 +31,7 @@ pub fn place(r: &Ride, lumps: &[Lump], bits: &[(String, V3, RigidBodyHandle)], w
 impl Hits {
     pub fn name(&self, r: &Ride, cast: &Cast, lumps: &[Lump], at: V3) -> String {
         match r {
-            Ride::Track(i) => cast.ids[*i].clone(),
+            Ride::Track(i) | Ride::Flesh(i) => cast.ids[*i].clone(),
             Ride::Lump(k) => lumps[*k].ids[0].clone(),
             Ride::Shard(n) => n.clone(),
             Ride::Still => {

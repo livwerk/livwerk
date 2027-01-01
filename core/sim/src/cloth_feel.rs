@@ -2,7 +2,7 @@ use crate::cloth::Cloth;
 use crate::grid::Grid;
 use crate::wall::{Place, Touch, Wall};
 use engine_core_mesh::v::*;
-use engine_core_trace::tri::{TriBvh, tri_hit};
+use engine_core_trace::tri::TriBvh;
 
 pub struct Press {
     pub who: [u32; 3],
@@ -66,8 +66,9 @@ pub fn touches(c: &Cloth, walls: &[Wall], at: &[Place], skip: u32, dt: f32) -> V
 }
 
 pub fn layers(c: &Cloth, dt: f32) -> Vec<Layer> {
-    let gap = c.edge * 0.72;
-    let slack = (c.speed() * dt).min(gap * 2.0);
+    let gap = c.edge * 0.86;
+    let mean = mul(c.v.iter().fold([0.0; 3], |s, v| add(s, *v)), 1.0 / c.v.len().max(1) as f32);
+    let slack = (c.v.iter().map(|v| dist(*v, mean)).fold(0.0, f32::max) * 2.0 * dt).min(gap * 6.0);
     let g = Grid::new(&c.x, gap + slack);
     split(c.x.len(), &|i| {
         let mut out = Vec::new();
@@ -79,7 +80,7 @@ pub fn layers(c: &Cloth, dt: f32) -> Vec<Layer> {
             }
             let d = sub(c.x[j], p);
             let reach = gap + (len(sub(c.v[i], c.v[j])) * dt).min(slack);
-            if dot(d, d) < reach * reach && dist(c.rest[i], c.rest[j]) > gap * 1.3 {
+            if dot(d, d) < reach * reach && dist(c.rest[i], c.rest[j]) > gap * 1.15 {
                 out.push((i as u32, j as u32));
             }
         });
@@ -88,13 +89,46 @@ pub fn layers(c: &Cloth, dt: f32) -> Vec<Layer> {
     }).into_iter().flatten().collect()
 }
 
-pub fn crossings(c: &Cloth) -> usize {
+fn pierced(c: &Cloth) -> Vec<(u32, u32, u32)> {
     let tris: Vec<[V3; 3]> = c.tris.iter().map(|t| t.map(|k| c.x[k as usize])).collect();
     let b = TriBvh::build(&tris);
-    c.pull.iter().filter(|(i, j, _)| {
+    c.pull.iter().filter_map(|(i, j, _)| {
         let (p, q) = (c.x[*i as usize], c.x[*j as usize]);
-        b.blocked(p, sub(q, p), 1e-4, 1.0 - 1e-4, &mut |t, _, _, _| !c.tris[t as usize].iter().any(|k| k == i || k == j) && tri_hit(&tris[t as usize], p, sub(q, p)).is_some())
-    }).count()
+        let h = b.closest(p, sub(q, p), 1e-4, 1.0 - 1e-4, &mut |t, _, _, _| !c.tris[t as usize].iter().any(|k| k == i || k == j))?;
+        Some((*i, *j, h.tri))
+    }).collect()
+}
+
+pub fn crossings(c: &Cloth) -> usize {
+    pierced(c).len()
+}
+
+pub fn untangle(c: &mut Cloth) -> Vec<Layer> {
+    let found = pierced(c);
+    let mut knots: Vec<Layer> = Vec::new();
+    let back = c.edge * 0.3;
+    let mut shift = vec![([0f32; 3], 0f32); if found.is_empty() { 0 } else { c.x.len() }];
+    for (i, j, t) in found {
+        let t = c.tris[t as usize];
+        knots.extend([i, j].iter().flat_map(|a| t.map(|b| (*a.min(&b), *a.max(&b)))));
+        let p = t.map(|k| c.x[k as usize]);
+        let n = norm_or(cross(sub(p[1], p[0]), sub(p[2], p[0])), Y);
+        let (di, dj) = (dot(sub(c.x[i as usize], p[0]), n), dot(sub(c.x[j as usize], p[0]), n));
+        let (k, d) = if di.abs() <= dj.abs() { (i, di) } else { (j, dj) };
+        let by = mul(n, -d.signum() * (d.abs() + back).min(c.edge * 1.5));
+        for (who, s) in [(k, 0.6), (t[0], -0.15), (t[1], -0.15), (t[2], -0.15)] {
+            let e = &mut shift[who as usize];
+            (e.0, e.1) = (madd(e.0, by, s), e.1 + 1.0);
+        }
+    }
+    for (i, (by, n)) in shift.into_iter().enumerate().filter(|x| x.1.1 > 0.0) {
+        if !c.fixed[i] {
+            c.x[i] = madd(c.x[i], by, 1.0 / n);
+        }
+    }
+    knots.sort_unstable();
+    knots.dedup();
+    knots
 }
 
 pub fn deepest(c: &Cloth, walls: &[Wall], at: &[Place], skip: u32) -> f32 {

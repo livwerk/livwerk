@@ -167,11 +167,23 @@ impl<'a> World<'a> {
         let probe: Vec<Vec<Xf>> = (0..=24).map(|k| cast.at(secs * k as f32 / 24.0)).collect();
         let (mut verts, mut idx, mut low) = (Vec::new(), Vec::new(), 0f32);
         let (mut movers, mut still, mut hits) = (Vec::new(), Vec::new(), Hits::default());
+        let bent = if with_soft { cast.shapes(0.0)? } else { BTreeMap::new() };
         for (i, id) in cast.ids.iter().enumerate() {
             if taken.contains(id) {
                 continue;
             }
-            let m = st.objs[id].whole();
+            if let Some((p, _)) = bent.get(id) {
+                let m = &st.objs[id].mesh;
+                if m.nt() > 0 && p.len() == m.nv() {
+                    walls.push(Wall::bent((0..m.nt()).map(|k| m.tri(k).map(|v| p[v])).collect(), 1.0));
+                    rides.push(Ride::Flesh(i));
+                }
+            }
+            let o = &st.objs[id];
+            if o.inst.len() > 1 && o.inst.len() * o.mesh.nt() > crate::scene::CROWD {
+                continue;
+            }
+            let m = o.whole();
             if m.nt() == 0 {
                 continue;
             }
@@ -183,14 +195,14 @@ impl<'a> World<'a> {
                     movers.push((i, b, true));
                     hits.who.insert(c, Ride::Track(i));
                 }
-                if with_soft {
+                if with_soft && !bent.contains_key(id) {
                     walls.push(Wall::new(soup(&m), 1.0));
                     rides.push(Ride::Track(i));
                 }
             } else {
                 low = low.min(m.bounds().0[1]);
                 hits.still.push(i);
-                if with_soft {
+                if with_soft && !bent.contains_key(id) {
                     still.extend(soup(&m));
                 }
                 let base = verts.len() as u32;

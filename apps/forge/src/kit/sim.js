@@ -58,15 +58,24 @@
     }
     const clean = (x) => JSON.parse(JSON.stringify(x)), ropes = K.lines(), soft = cloths.filter((c) => c.jelly);
     for (const c of soft) API.forge.call("sim.dice", clean({ ids: [c.id], cells: c.cells }));
-    const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, tracks: K.tracks(0, secs, 30), wind: K.air?.wind, gust: K.air?.gust }));
+    const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, ...K.sampled(0, secs, 30, true), wind: K.air?.wind, gust: K.air?.gust }));
     if (!probe) list.splice(0);
     API.forge.echo(r.cached ? "Physics: reused the saved " + secs.toFixed(1) + " s simulation" : "Physics: simulated " + secs.toFixed(1) + " s in " + (r.ms / 1000).toFixed(1) + " s");
+    if (r.told.fault) engine.call("__warn", "Physics stopped early. " + r.told.fault);
     K.wantsBreak = bodies.some((b) => b.pieces);
     if (r.lost.length) throw new Error("Physics simulation diverged: " + r.lost.slice(0, 5).join(", ") + " fell far away. Check for initial intersections or missing support below");
     return r;
   };
   K.waiting = () => list.length > 0;
-  K.simulate = (secs) => (list.length || K.lines().length ? run(secs, false) : null);
+  K.forget = () => list.splice(0);
+  K.simulate = (secs, keep) => {
+    if (!list.length && !K.lines().length) return null;
+    const all = [...list], r = run(secs, false);
+    K.simmed = new Map(all.filter(({ o }) => !o.cloth && !o.jelly).map(({ p }) => [p, under(p)[0]]));
+    K.turnover();
+    if (keep) list.push(...all);
+    return r;
+  };
   API.wind = (o, gust = 0.5) => { K.air = { wind: speed(o, "wind"), gust }; };
   const airs = [];
   const FIRE = ["size", "at", "for", "smoke", "heat", "glow", "color", "seed", "k"], SMOKE = ["size", "at", "for", "thick", "color", "seed", "k"];
@@ -86,11 +95,11 @@
   }).join("");
   const nameOf = (x) => (typeof x === "string" ? [x] : K.flat(x).flatMap((p) => K.leavesOf(p).flatMap((q) => q.ids ?? [])));
   const report = (r) => {
-    const own = new Map(K.all.filter((p) => K.leaf(p) && p.ids).flatMap((p) => p.ids.map((id) => [id, p]))), among = (id, x) => { const l = nameOf(x); return l.includes(id) || l.some((n) => id.startsWith(n + ".shard.")); };
+    const among = (id, x) => { const l = nameOf(x); return l.includes(id) || l.some((n) => id.startsWith(n + ".shard.")); };
     const parts = (x) => nameOf(x).map((id) => r.told.soft[id]).filter(Boolean);
     const at = (x, t) => { const l = API.forge.call("sim.at", { ids: nameOf(x), times: [].concat(t) }); return Array.isArray(t) ? l : l[0]; };
     const hits = (a, b) => r.told.hits.filter((h) => (a === undefined || among(h.a, a) && (b === undefined || among(h.b, b)) || among(h.b, a) && (b === undefined || among(h.a, b)))).map((h) => ({ time: h.t, a: h.a, b: h.b, at: h.at, normal: h.n, velocity: h.v, speed: h.speed, impulse: h.push }));
-    return { calm: r.calm, cached: r.cached, ms: r.ms, breaks: r.breaks, hits, at, of: (x) => parts(x)[0] ?? null, landed: (x) => parts(x)[0]?.landed ?? hits(x)[0]?.time ?? null, parts: own.size };
+    return { fault: r.told.fault ?? null, calm: r.calm, cached: r.cached, ms: r.ms, breaks: r.breaks, hits, at, of: (x) => parts(x)[0] ?? null, landed: (x) => parts(x)[0]?.landed ?? hits(x)[0]?.time ?? null };
   };
   API.simulate = (secs = 4) => {
     if (!list.length && !K.cords.length) throw new Error("simulate requires a prior go(part, { fall: true }), cloth or jelly, or a rope");
