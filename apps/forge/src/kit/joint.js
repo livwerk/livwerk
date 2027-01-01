@@ -22,6 +22,10 @@
     moves.set(p, at);
     solved.delete(p);
     K.turnover();
+    for (const [q, ratio] of j.joint === undefined ? K.followers(p) : []) {
+      const { keys } = x;
+      put({ piece: q, name: q.name, kind: "hinge", value: q.game.hinge.value ?? 0, range: [-Infinity, Infinity] }, { ...x, ...(x.to !== undefined && { to: x.to * ratio }), ...(keys && { keys: (t) => keys(t) * ratio }) });
+    }
   };
   K.jointGo = (p, want, a) => named(p, want).forEach(([j, v]) => put(j, { at: a.at, len: a.len, every: a.every, ease: a.ease, to: fits(j, v) }));
   K.jointOpen = (p, want, a) => {
