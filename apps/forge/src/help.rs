@@ -10,18 +10,18 @@ pub const PAGE: u32 = 1900;
 pub const API: u32 = 480;
 pub const TASK: u32 = 4200;
 pub const PAGES: &[(&str, &str, u32)] = &[
-    ("guide", include_str!("../../../skill/livwerk/SKILL.md"), GUIDE),
-    ("shapes", include_str!("../../../skill/livwerk/references/shapes.md"), PAGE),
-    ("placement", include_str!("../../../skill/livwerk/references/placement.md"), PAGE),
-    ("repetition", include_str!("../../../skill/livwerk/references/repetition.md"), PAGE),
-    ("materials", include_str!("../../../skill/livwerk/references/materials.md"), PAGE),
-    ("booleans", include_str!("../../../skill/livwerk/references/booleans.md"), PAGE),
-    ("surfaces", include_str!("../../../skill/livwerk/references/surfaces.md"), PAGE),
-    ("joints", include_str!("../../../skill/livwerk/references/joints.md"), PAGE),
-    ("parts", include_str!("../../../skill/livwerk/references/parts.md"), PAGE),
-    ("packages", include_str!("../../../skill/livwerk/references/packages.md"), PAGE),
-    ("export", include_str!("../../../skill/livwerk/references/export.md"), PAGE),
-    ("checking", include_str!("../../../skill/livwerk/references/checking.md"), PAGE),
+    ("guide", include_str!("guide/guide.md"), GUIDE),
+    ("shapes", include_str!("guide/shapes.md"), PAGE),
+    ("placement", include_str!("guide/placement.md"), PAGE),
+    ("repetition", include_str!("guide/repetition.md"), PAGE),
+    ("materials", include_str!("guide/materials.md"), PAGE),
+    ("booleans", include_str!("guide/booleans.md"), PAGE),
+    ("surfaces", include_str!("guide/surfaces.md"), PAGE),
+    ("joints", include_str!("guide/joints.md"), PAGE),
+    ("parts", include_str!("guide/parts.md"), PAGE),
+    ("packages", include_str!("guide/packages.md"), PAGE),
+    ("export", include_str!("guide/export.md"), PAGE),
+    ("checking", include_str!("guide/checking.md"), PAGE),
     ("trees", include_str!("pages/trees.md"), PAGE),
     ("buildings", include_str!("pages/buildings.md"), PAGE),
     ("physics", include_str!("pages/physics.md"), PAGE),
@@ -41,11 +41,11 @@ const TOPICS: &str = "Special topics, as livwerk help <topic>:
   photo      fit a model to a photo, match a camera
   assets     photo textures, environment maps, scanned models
   interact   states and clicks for a web viewer
-  cli        every command and flag, AI setup, MCP
+  cli        every command and flag
 Modeling pages: shapes placement repetition materials booleans surfaces joints parts packages export checking
 ";
 const ALIAS: &[(&str, &str)] = &[
-    ("start", "guide"), ("skill", "guide"), ("livwerk", "guide"), ("kit", "guide"), ("kit all", "guide"), ("api", "guide"),
+    ("start", "guide"), ("livwerk", "guide"), ("kit", "guide"), ("kit all", "guide"), ("api", "guide"),
     ("kit shapes", "shapes"), ("kit place", "placement"), ("place", "placement"), ("rooms", "placement"), ("spots", "placement"),
     ("kit repeat", "repetition"), ("repeat", "repetition"), ("kit look", "materials"), ("material", "materials"), ("looks", "materials"), ("kit stock", "materials"), ("stock", "materials"), ("kit ware", "examples"),
     ("boolean", "booleans"), ("kit curvy", "surfaces"), ("curvy", "surfaces"), ("kit assemble", "joints"), ("game", "joints"), ("joint", "joints"), ("mechanisms", "joints"),
@@ -67,12 +67,8 @@ const _: () = {
 
 pub const BRIEF: &str = include_str!("pages/home.txt");
 
-fn body(text: &str) -> &str {
-    text.strip_prefix("---").and_then(|t| t.split_once("\n---")).map_or(text, |t| t.1).trim_start()
-}
-
 fn page(key: &str) -> Option<&'static str> {
-    PAGES.iter().find(|p| p.0 == key).map(|p| body(p.1))
+    PAGES.iter().find(|p| p.0 == key).map(|p| p.1)
 }
 
 fn note(key: &str) -> Option<&'static str> {

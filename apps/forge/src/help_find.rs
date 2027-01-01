@@ -1,4 +1,4 @@
-use super::{ALIAS, PAGES, body, shown};
+use super::{ALIAS, PAGES, shown};
 use engine_api::{ApiError, Registry};
 
 fn called(text: &str, name: &str) -> usize {
@@ -44,7 +44,7 @@ fn mentioned(word: &str) -> Vec<&'static str> {
     let whole = |text: &str| {
         text.match_indices(word).any(|(i, _)| !text[..i].chars().next_back().is_some_and(char::is_alphanumeric) && !text[i + word.len()..].chars().next().is_some_and(char::is_alphanumeric))
     };
-    PAGES.iter().filter(|p| p.0 != "guide" && word.len() > 2 && whole(&body(p.1).to_lowercase())).map(|p| p.0).take(4).collect()
+    PAGES.iter().filter(|p| p.0 != "guide" && word.len() > 2 && whole(&p.1.to_lowercase())).map(|p| p.0).take(4).collect()
 }
 
 pub fn missing(reg: &Registry, name: &str, why: Option<&str>) -> ApiError {

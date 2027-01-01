@@ -35,7 +35,6 @@ engine-jsweb = { workspace = true, optional = true }
 livwerk-gpu = { path = "../../gpu", optional = true }
 engine-uastc = { workspace = true }
 engine-fmesh = { workspace = true }
-toml_edit = "0.25"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 engine-jsweb = { workspace = true }

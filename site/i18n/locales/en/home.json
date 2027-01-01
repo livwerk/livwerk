@@ -101,7 +101,7 @@
         "label": "Standalone CLI",
         "platform": "Windows x64 · Self-contained",
         "head": "Run from PowerShell",
-        "body": "Verify the release ZIP, extract it, then put main.livwerk.js beside livwerk.exe. Open PowerShell there. The standalone CLI includes its own JavaScript runtime and supports the local server and MCP.",
+        "body": "Verify the release ZIP, extract it, then put main.livwerk.js beside livwerk.exe. Open PowerShell there. The standalone CLI includes its own JavaScript runtime and supports the local server.",
         "action": "Download release"
       },
       "npm": {

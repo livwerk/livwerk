@@ -30,9 +30,6 @@ mod surface; mod suv; mod suv_work; mod swe; mod sweep; mod talk; mod text3d; mo
 mod ttf; mod turned; mod types; mod types_ts; mod unit; mod unwrap; mod usda; mod vary; mod version; mod view; mod visible; mod voice; mod vox; mod warp; mod way; mod wear; mod wear_size; mod weights; mod wtransfer; mod zone;
 mod disk; mod team;
 pub mod kit;
-mod mcp; mod mcp_tools;
-#[cfg(not(target_arch = "wasm32"))]
-mod setup;
 #[cfg(any(target_arch = "wasm32", feature = "node"))]
 extern crate engine_jsweb as engine_jshost;
 #[cfg(target_arch = "wasm32")]

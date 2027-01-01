@@ -1,5 +1,4 @@
 use crate::env::env;
-use crate::mcp::{Reply, listen};
 use crate::script::Core;
 use crate::stage::{Stage, stage};
 use engine_api::{Value, json};
@@ -14,17 +13,6 @@ pub struct Session {
     js: Js,
     undo: Vec<Stage>,
     marks: BTreeMap<String, Stage>,
-}
-
-fn tools() -> Value {
-    let obj = |props: Value, req: &[&str]| json!({"type": "object", "properties": props, "required": req});
-    json!([
-        {"name": "run", "description": "Run JS on the live workbench, e.g. livwerk.mesh.box({...}). Returns the last expression. globalThis.x persists; const and let do not. strict rolls everything back if an object ends up open", "inputSchema": obj(json!({"code": {"type": "string"}, "strict": {"type": "boolean"}}), &["code"])},
-        {"name": "call", "description": "Call one command by name, like livwerk call", "inputSchema": obj(json!({"name": {"type": "string"}, "args": {"type": "object"}}), &["name"])},
-        {"name": "inspect", "description": "What is on the workbench: triangles, size, closed or open, volume, materials, checkpoints", "inputSchema": obj(json!({}), &[])},
-        {"name": "tx", "description": "undo the last change, save or roll back to a checkpoint by tag, or reset the workbench", "inputSchema": obj(json!({"action": {"type": "string", "enum": ["undo", "checkpoint", "rollback", "reset"]}, "tag": {"type": "string"}}), &["action"])},
-        {"name": "help", "description": "Reference. Omit topic for the index; mesh lists a group, mesh.lathe shows one command", "inputSchema": obj(json!({"topic": {"type": "string"}}), &[])},
-    ])
 }
 
 impl Session {
@@ -165,18 +153,5 @@ pub fn serve(core: Rc<RefCell<Core>>) -> Result<(), String> {
             Err(e) => json!({"err": e, "log": log}),
         });
     }
-    Ok(())
-}
-
-pub fn mcp(core: Rc<RefCell<Core>>) -> Result<(), String> {
-    let mut s = Session::new(core)?;
-    listen(&tools(), "A live Livwerk workbench. Objects stay between calls. Start with help, build with run or call, and use tx to undo or save checkpoints.", |name, a| {
-        let (res, log) = s.handle(name, a);
-        let (v, bad) = match res {
-            Ok(v) => (json!({"result": v, "log": log}), false),
-            Err(e) => (json!({"error": e, "log": log}), true),
-        };
-        Reply::text(v.to_string(), bad)
-    });
     Ok(())
 }

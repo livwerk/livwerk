@@ -56,6 +56,6 @@ Livwerk is source-available, not OSI open source. It is dual-licensed under the 
 
 The Community License permits commercial production up to **$10M in annual Group Revenue** (consolidated worldwide gross revenue). Above that, commercial production requires a Commercial License after any applicable 90-day transition. Learning, internal evaluation and noncommercial use have no revenue limit.
 
-The examples in `site/examples`, the agent skill in `skill/livwerk` and the TypeScript declarations (`livwerk.d.ts`, `npm/index.d.ts`, `apps/forge/src/kit/*.d.ts`) are available under the [MIT License](LICENSE-MIT). Copy them into your own projects freely.
+The examples in `site/examples`, the modeling guide in `apps/forge/src/guide` and the TypeScript declarations (`livwerk.d.ts`, `npm/index.d.ts`, `apps/forge/src/kit/*.d.ts`) are available under the [MIT License](LICENSE-MIT). Copy them into your own projects freely.
 
 Your original model code and outputs are yours to license and sell without output royalties. See [LICENSE](LICENSE) for definitions and full terms.

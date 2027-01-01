@@ -7,7 +7,7 @@ order: 2
 
 Where a command takes a `<model>`, you can give a script, a folder with `main.livwerk.js` or a `package.json`, the name of a workspace or installed package, or a `.livwerk.zip`.
 
-This reference covers the standalone CLI. The npm package `@livwerk/cli` provides a `livwerk` command for trusted projects, but some commands and flags, including `fit` and `--live`, require the standalone CLI.
+This reference covers the standalone CLI. The npm package `@livwerk/cli` provides a `livwerk` command for trusted projects, but some commands, including `fit` and `serve`, require the standalone CLI.
 
 Even a model read from standard input needs explicit imports. The runtime supplies `"livwerk"` without an npm install:
 
@@ -35,7 +35,7 @@ JS
 | `livwerk types [--out file]` | TypeScript declarations |
 | `livwerk call <command> key=value…` | Run one low-level command |
 | `livwerk help [topic]` | Help pages. `help all` lists every command |
-| `livwerk mcp`, `livwerk serve` | Keep a session open for an AI client or another program |
+| `livwerk serve` | Keep a session open for another program |
 | `livwerk stop` | End background processes started with `--live` |
 | `livwerk version [--json]` | |
 

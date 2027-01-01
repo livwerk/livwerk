@@ -17,7 +17,7 @@ function native(bridge) {
   }
 }
 
-export function main(addon, argv) {
+export function main(addon, argv, files) {
   let runtime
   let bridge
   let generation = 0
@@ -47,7 +47,7 @@ export function main(addon, argv) {
     }
   }
   try {
-    return addon.main(stringify(argv), dispatch)
+    return addon.main(stringify([argv, files]), dispatch)
   } finally {
     generation++
     process.exitCode = exitCode

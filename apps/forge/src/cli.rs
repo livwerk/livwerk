@@ -52,7 +52,6 @@ pub fn main(argv: Vec<String>) -> i32 {
 }
 
 pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
-    if let Some(code) = crate::mcp::early(&argv, extra) { return code; }
     crate::surface::QUICK.store(0, std::sync::atomic::Ordering::Relaxed);
     let as_json = argv.iter().any(|a| a == "--json");
     if let Some(result) = crate::describe::cards::early(&argv) {
@@ -229,14 +228,10 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
                 Err(e) => fail(&e, as_json),
             }
         }
-        Some("serve") | Some("mcp") => {
-            let core = Rc::new(RefCell::new(core));
-            let res = if rest[0] == "mcp" { crate::serve::mcp(core) } else { crate::serve::serve(core) };
-            match res {
-                Ok(()) => 0,
-                Err(e) => fail(&ApiError::new("script_error", e), as_json),
-            }
-        }
+        Some("serve") => match crate::serve::serve(Rc::new(RefCell::new(core))) {
+            Ok(()) => 0,
+            Err(e) => fail(&ApiError::new("script_error", e), as_json),
+        },
         Some("fit") => {
             let start = crate::pkgs::start(rest.get(1).map(String::as_str)).ok().map(|s| s.script);
             let (Some(src), false) = (&start, fit.shots.is_empty()) else { return fail(&ApiError::bad_args("Usage: livwerk fit <script> --ref <photo> --out <directory>").hint("Mark adjustable numbers with tune(\"name\", { value, min, max }) in the script"), as_json) };

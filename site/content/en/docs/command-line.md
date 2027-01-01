@@ -65,6 +65,14 @@ livwerk inspect lamp.livwerk.js cap --out cap.png
 
 Each run with `--out`, and each `ask` or `inspect`, records a step. `livwerk steps lamp.livwerk.js` lists them, and `livwerk back lamp.livwerk.js 3` restores the source files as they were at step 3. `back … good` returns to the last step without problems.
 
+## Use a coding agent
+
+Any agent that can run shell commands can use Livwerk. Add one line to the project's `AGENTS.md` or `CLAUDE.md`:
+
+```text
+For 3D models, use the livwerk CLI. Start with: livwerk help
+```
+
 ## Exit codes
 
 `0` is success, `1` is an error, and `3` means the model was built but a check in the script failed. That makes `livwerk run` usable in CI.

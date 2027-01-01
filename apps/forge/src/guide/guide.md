@@ -1,9 +1,3 @@
----
-name: livwerk
-description: Creates and edits parametric 3D models written as JavaScript with Livwerk, then builds them with the livwerk command line into GLB, STL, 3MF or OBJ. Use when the user wants a 3D model, prop, product, furniture, mechanism, building or 3D-printable part generated from code, when files end in .livwerk.js or import from "livwerk", or when such a model needs to be checked, rendered, varied, remixed or exported.
-license: MIT
----
-
 # Livwerk
 
 A model is a JavaScript module; each shape call adds a piece. Save as `table.livwerk.js`:
@@ -64,7 +58,7 @@ After each change, run, fix what is reported and look at `out/sheet.png`. Mark i
 
 ## More
 
-Read `references/<page>.md` or run `livwerk help <page>`:
+Run `livwerk help <page>`:
 
 - shapes: outlines, hollow profiles, paths, text
 - placement: gaps, rooms, measuring

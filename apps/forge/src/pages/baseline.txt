@@ -1,5 +1,5 @@
-help 262
-help guide 1272
+help 257
+help guide 1137
 help shapes 1110
 help placement 1178
 help repetition 1078
@@ -19,10 +19,10 @@ help sculpt 445
 help photo 236
 help assets 321
 help interact 237
-help cli 644
+help cli 583
 longest signature 403
-task: simple object 1412
-task: furniture with doors 3725
-task: remix a package 2819
-task: organic figure 2482
-task: product for the web 3102
+task: simple object 1402
+task: furniture with doors 3715
+task: remix a package 2809
+task: organic figure 2472
+task: product for the web 3092

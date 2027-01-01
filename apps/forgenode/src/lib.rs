@@ -1,6 +1,7 @@
 use libloading::Library;
 use std::ffi::{c_char, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::PathBuf;
 use std::ptr::null_mut;
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -213,8 +214,9 @@ extern "C" fn main(env: Handle, info: Handle) -> Handle {
         }
         let _running = Running;
         let [json, callback] = js.args(info)?;
-        let argv: Vec<String> = serde_json::from_str(&js.text(json)?)
-            .map_err(|e| format!("invalid argvJSON: {e}"))?;
+        let (argv, files): (Vec<String>, [PathBuf; 3]) = serde_json::from_str(&js.text(json)?)
+            .map_err(|e| format!("invalid launch JSON: {e}"))?;
+        engine_forge::kit::hosted(files);
         let mut ty = 0;
         check(unsafe { (js.api.r#typeof)(env, callback, &mut ty) })?;
         if ty != 7 {

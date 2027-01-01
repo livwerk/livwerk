@@ -3,7 +3,7 @@ Livwerk: parametric 3D models written in JavaScript.
   livwerk run <file | folder> --out out         build and check; saves model.glb and sheet.png
   livwerk ask <file>                            list problems as JSON
   livwerk inspect <file> [piece] --out x.png    look closer
-  livwerk help cli                              all commands and flags, AI setup, MCP
+  livwerk help cli                              all commands and flags
 
 Start with the short guide; it is enough for a first model:
   livwerk help guide

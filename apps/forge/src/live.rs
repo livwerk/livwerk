@@ -1,20 +1,42 @@
 use crate::voice;
 use engine_api::{Plugin, Value, json};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
 const IDLE: u64 = 900;
 const REST: Duration = Duration::from_millis(600);
 
+static HOST: OnceLock<[PathBuf; 3]> = OnceLock::new();
+
+pub fn hosted(files: [PathBuf; 3]) {
+    let _ = HOST.set(files);
+}
+
+fn files() -> Vec<PathBuf> {
+    HOST.get().map_or_else(|| std::env::current_exe().into_iter().collect(), |f| f.to_vec())
+}
+
+fn command(lead: &[&str]) -> Option<Command> {
+    let mut words = lead.iter().map(PathBuf::from).chain(files().into_iter().take(2));
+    let mut c = Command::new(words.next()?);
+    c.args(words);
+    Some(c)
+}
+
 fn stamp() -> String {
-    let exe = std::env::current_exe().unwrap_or_default();
-    let m = std::fs::metadata(&exe).ok();
-    let when = m.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+    let own: String = files().iter().map(|f| {
+        let m = std::fs::metadata(f).ok();
+        let when = m.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+        format!("{}{}{when}", f.display(), m.map_or(0, |m| m.len()))
+    }).collect();
     let mut env: Vec<String> = std::env::vars().filter(|(k, _)| k.starts_with("LIVWERK_") || k.starts_with("FORGE_")).map(|(k, v)| format!("{k}={v}")).collect();
     env.sort();
-    format!("{:016x}", crate::fnv(format!("{}{}{when}{env:?}", exe.display(), m.map_or(0, |m| m.len())).as_bytes()))
+    format!("{:016x}", crate::fnv(format!("{own}{env:?}").as_bytes()))
 }
 
 fn home() -> Option<PathBuf> {
@@ -31,14 +53,14 @@ fn reach(p: &Path) -> Option<(TcpStream, String)> {
     Some((s, j["token"].as_str()?.to_string()))
 }
 
-fn start(stamp: &str) -> std::io::Result<()> {
-    let mut c = std::process::Command::new(std::env::current_exe()?);
+fn start(stamp: &str) -> Option<()> {
+    let mut c = command(&[])?;
     c.args(["--resident", stamp]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut c, 0);
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
-    c.spawn().map(drop)
+    c.spawn().ok().map(drop)
 }
 
 fn talk((mut s, token): (TcpStream, String), ask: Value) -> Option<Value> {
@@ -55,7 +77,7 @@ pub fn send(argv: &[String]) -> Option<i32> {
     let at = dir.join(format!("live-{stamp}.json"));
     let mut line = reach(&at);
     if line.is_none() {
-        start(&stamp).ok()?;
+        start(&stamp)?;
         let t = Instant::now();
         while line.is_none() && t.elapsed() < Duration::from_secs(8) {
             std::thread::sleep(Duration::from_millis(15));
@@ -78,27 +100,48 @@ pub fn stop() -> usize {
 }
 
 fn warm(argv: &[String]) -> Option<std::process::Child> {
-    let exe = std::env::current_exe().ok()?;
     let args: Vec<&str> = std::iter::once("warm").chain(argv.iter().skip(1).map(String::as_str)).collect();
-    let quiet = |c: &mut std::process::Command| c.args(&args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().ok();
+    let quiet = |c: &mut Command| c.args(&args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().ok();
     #[cfg(unix)]
-    if let Some(c) = quiet(std::process::Command::new("nice").arg("-n10").arg(&exe)) {
+    if let Some(c) = quiet(&mut command(&["nice", "-n10"])?) {
         return Some(c);
     }
-    let mut c = std::process::Command::new(&exe);
+    let mut c = command(&[])?;
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_4000);
     quiet(&mut c)
 }
 
-static ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static ON: AtomicBool = AtomicBool::new(false);
 
 pub fn on() -> bool {
-    ON.load(std::sync::atomic::Ordering::Relaxed)
+    ON.load(Ordering::Relaxed)
+}
+
+fn watch(s: TcpStream, at: PathBuf) -> Arc<AtomicBool> {
+    let done = Arc::new(AtomicBool::new(false));
+    let over = done.clone();
+    std::thread::spawn(move || {
+        loop {
+            let gone = match s.peek(&mut [0]) {
+                Ok(n) => n == 0,
+                Err(e) => !matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted),
+            };
+            if over.load(Ordering::Acquire) {
+                return;
+            }
+            if gone {
+                let _ = std::fs::remove_file(&at);
+                std::process::exit(1);
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    });
+    done
 }
 
 pub fn serve(stamp: &str, extra: &[&dyn Plugin]) -> i32 {
-    ON.store(true, std::sync::atomic::Ordering::Relaxed);
+    ON.store(true, Ordering::Relaxed);
     let (Some(dir), Ok(l)) = (home(), TcpListener::bind(("127.0.0.1", 0))) else { return 1 };
     let token = format!("{:016x}{:016x}", dice(), dice());
     let at = dir.join(format!("live-{stamp}.json"));
@@ -138,10 +181,14 @@ pub fn serve(stamp: &str, extra: &[&dyn Plugin]) -> i32 {
         let _ = std::env::set_current_dir(a["cwd"].as_str().unwrap_or("."));
         let argv: Vec<String> = a["argv"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
         let again = argv.first().is_some_and(|a| a == "ask" || a == "inspect").then(|| argv.clone());
+        let over = HOST.get().and_then(|_| back.try_clone().ok()).map(|s| watch(s, at.clone()));
         voice::hold();
         crate::solid::next_turn();
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::cli::main_with(argv, extra)));
         let [out, err] = voice::take();
+        if let Some(o) = over {
+            o.store(true, Ordering::Release);
+        }
         let bad = done.is_err();
         let _ = writeln!(back, "{}", json!({"code": done.unwrap_or(1), "out": out, "err": if bad { err + "Error: this run crashed and the resident process has exited. Run again to start a new one\n" } else { err }}));
         if bad {
