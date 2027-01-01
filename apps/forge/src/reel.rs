@@ -3,6 +3,7 @@ use crate::photo::View;
 use crate::plume::{self, Now};
 use crate::reel_cast::{Cast, Slow, Tri};
 use crate::reel_clean::{Held, clean, exposure};
+use crate::reel_skin::Lit;
 use crate::reel_out::{Enc, bright, bytes, paste, thumb};
 use crate::reel_watch::Watch;
 use crate::stage::{Stage, Tex};
@@ -45,6 +46,7 @@ struct Look<'a> {
     air: Vec<Now>,
     back: bool,
     took: [f64; 2],
+    lit: Lit,
 }
 
 impl Look<'_> {
@@ -75,12 +77,17 @@ impl Look<'_> {
             self.set.cam = *cam;
             self.set.time = *t;
             self.set.open = self.cast.open;
+            self.lit.shine(&mut self.set, *t);
+            let painted = self.cast.paint(*t);
             match &mut self.rig {
                 Rig::Fast(l) => {
                     if changed || !tris.is_empty() {
                         let t0 = Instant::now();
                         l.moved(&at, &tris).map_err(oops)?;
                         self.took[1] += t0.elapsed().as_secs_f64();
+                    }
+                    if painted {
+                        l.repaint(&self.cast.sc.sc.mats).map_err(oops)?;
                     }
                     l.aim(&Self::shot(&self.cast.sc.sc, &self.set, self.bounces, seed, self.back)).map_err(oops)?;
                     l.gather(each).map_err(oops)?;
@@ -171,6 +178,7 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     let mut set = set;
     set.cam = eyes.at(0.0);
     let lamps = set.lamps.len();
+    let lit = Lit::new(&set, &a["lights"]);
     set.lamps.extend(st.plumes.iter().map(|_| plume::dark()));
     let bounces = args::u(a, "bounces", 5).clamp(1, 16);
     let fast = if args::s(a, "device", "auto") == "cpu" {
@@ -184,10 +192,10 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     };
     let names = cast.ids.clone();
     let fixed = std::sync::Arc::new(cast.live().iter().map(|x| !x).collect::<Vec<bool>>());
-    let still = st.plumes.is_empty() && eyes.still() && !cast.moving() && !(set.fog.on() && set.fog.wind != [0.0; 3]);
+    let still = st.plumes.is_empty() && eyes.still() && !cast.moving() && lit.idle() && !(set.fog.on() && set.fog.wind != [0.0; 3]);
     let steps = if !still && shutter > 0.0 { args::u(a, "steps", 4).clamp(1, 16).min(spp) } else { 1 };
     let mut out = Out { enc: Enc::new(&path, w, h, fps, 12, false)?, hdr: if args::b(a, "hdr", false) { Some(Enc::new(&path.with_extension("hdr.mp4"), w, h, fps, 12, true)?) } else { None }, watch: Watch::new(&cast, &args::strs(a, "subject"), fps), auto: None, strength: args::f(a, "denoise", 0.6), picks: [n / 12, n / 2, n - 1 - n / 12], thumbs: Vec::new(), size: (w, h), cost: [0.0; 4], filter: if matches!(rig, Rig::Fast(_)) { crate::gpu::Filter::new(w, h, args::b(a, "ai", true)).ok() } else { None }, scale: None, wide: args::u(a, "thumb", 384) };
-    let mut look = Look { set, bounces, cast, rig, size: (w, h), lamps, air: Vec::new(), back: view.is_none(), took: [0.0; 2] };
+    let mut look = Look { set, bounces, cast, rig, size: (w, h), lamps, air: Vec::new(), back: view.is_none(), took: [0.0; 2], lit };
     if still {
         let cam = eyes.at(0.0);
         let fr = look.frame(&[(from, cam)], spp * 4, 1)?;

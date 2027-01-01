@@ -171,7 +171,7 @@ fn preview(core: &Core, dir: &Path, src: &str, reuse: &[String]) -> Option<()> {
     use engine_core_mesh::v::{sub, vmax, vmin};
     use std::collections::{BTreeMap, BTreeSet};
     let st = core.ctx.get::<crate::stage::Stage>();
-    if core.failed_checks != 0 || !core.libs.missing.is_empty() || core.film.is_some() || !st.clouds.is_empty() || !st.clips.is_empty() || !st.phys.is_empty() || !st.gear.is_null() || !st.budget.is_null() || st.objs.is_empty() {
+    if core.failed_checks != 0 || !core.libs.missing.is_empty() || core.film.is_some() || !st.clouds.is_empty() || !st.clips.is_empty() || !st.phys.is_empty() || !st.gear.is_null() || !st.act.is_null() || !st.budget.is_null() || st.objs.is_empty() {
         return None;
     }
     let old = reuse.iter().collect::<BTreeSet<_>>();

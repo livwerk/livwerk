@@ -24,6 +24,13 @@ pub fn register(reg: &mut Registry) {
         let fps = args::f(a, "fps", 30.0).clamp(1.0, 240.0);
         let times = ik::frame_times(cycle, fps);
         let rest = rig.rest_world();
+        let knees: Vec<Option<V3>> = ls.iter().map(|l| l.pole.or_else(|| {
+            let n = l.chain.len();
+            let (a, c) = (rest[l.chain[0]].t, rest[l.chain[n - 1]].t);
+            let (b, span) = (rest[l.chain[n / 2]].t, sub(c, a));
+            let off = sub(sub(b, a), mul(span, dot(sub(b, a), span) / dot(span, span).max(1e-9)));
+            Some(add(b, mul(if len(off) > len(span) * 0.08 { norm(off) } else { dir }, len(span))))
+        })).collect();
         let feet0: Vec<V3> = ls.iter().map(|l| rest[*l.chain.last().unwrap()].t).collect();
         let mut miss = 0f32;
         let frames: Vec<Vec<Local>> = times.iter().map(|&t| {
@@ -39,7 +46,7 @@ pub fn register(reg: &mut Registry) {
                 let u = (t / cycle + ph).rem_euclid(1.0);
                 let (off, up) = foot_path(u, duty, stride, lift);
                 let target = add(add(feet0[k], mul(dir, off + fwd)), [0.0, up, 0.0]);
-                miss = miss.max(ik::reach(&rig, &mut l, &lb.chain, target, lb.pole, true));
+                miss = miss.max(ik::reach(&rig, &mut l, &lb.chain, target, knees[k], true));
             }
             l
         }).collect();

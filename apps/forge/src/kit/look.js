@@ -37,6 +37,7 @@
   };
   const placed = (l) => PLACE.some((k) => l[k] !== undefined), tiled = (l) => TILE.includes(l.shape) && !placed(l);
   const lin = (c) => (typeof c === "string" ? [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2) : c);
+  K.linear = (c, who) => lin(color(c, who));
   const hush = (fn) => {
     const quiet = K.quiet;
     K.quiet = true;

@@ -114,6 +114,7 @@
     "objects": "Objects",
     "building": "Buildings",
     "mechanical": "Mechanical",
+    "motion": "Moving",
     "modules": "Several files",
     "parts": "Swappable parts"
   },

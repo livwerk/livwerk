@@ -17,6 +17,7 @@
     },
     "play": "Play animation",
     "pause": "Pause animation",
+    "moment": "Moment in the animation",
     "updating": "Updating…",
     "tris": "{n} triangle | {n} triangles",
     "deselect": "Clear selection",

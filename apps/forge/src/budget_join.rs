@@ -16,7 +16,7 @@ fn names(v: &Value) -> impl Iterator<Item = &str> {
 }
 
 pub fn geared(st: &Stage) -> BTreeSet<String> {
-    let own = list(&st.gear, "solids").filter_map(|s| s["id"].as_str().map(str::to_string));
+    let own = crate::glb_act::busy(st).into_iter().chain(list(&st.gear, "solids").filter_map(|s| s["id"].as_str().map(str::to_string)));
     own.chain(list(&st.gear, "joints").flat_map(|j| names(&j["ids"]).chain(j["with"].as_str()).map(str::to_string).collect::<Vec<_>>())).collect()
 }
 
@@ -25,6 +25,7 @@ fn swings(st: &Stage) -> BTreeMap<String, String> {
     for (k, j) in list(&st.gear, "joints").enumerate() {
         names(&j["ids"]).for_each(|i| out.entry(i.to_string()).or_default().push_str(&format!("{k},")));
     }
+    crate::glb_act::busy(st).into_iter().for_each(|i| { let own = format!("{i},"); out.entry(i).or_default().push_str(&own); });
     out
 }
 
