@@ -163,13 +163,6 @@ pub fn spent() -> u64 {
     0
 }
 
-pub fn bench(src: &str) -> Result<[f64; 2], String> {
-    #[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
-    return livwerk_gpu::bench(src);
-    #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
-    Err(src.into())
-}
-
 pub fn describe() -> Result<String, String> {
     #[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
     {

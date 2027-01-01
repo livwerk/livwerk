@@ -87,9 +87,10 @@ impl Live {
         let pos = storage("gpu_trace.pos", &f32s(&p.pos), wgpu::BufferUsages::BLAS_INPUT | dst);
         let nrm = storage("gpu_trace.nrm", &f32s(&p.nrm), dst);
         let lamps = storage("gpu_trace.lamps", &f32s(&p.lamps), dst);
-        let still = if p.cuts[2] + p.cuts[3] > 0 { (p.cuts[0] + p.cuts[1]) * 3 } else { 0 };
+        let stirs = p.cuts[2] + p.cuts[3] > 0;
+        let still = if stirs { (p.cuts[0] + p.cuts[1]) * 3 } else { 0 };
         let mine = p.cuts.iter().sum::<u32>() as usize * 12;
-        let rest = [("gpu_trace.rest_pos", &p.pos), ("gpu_trace.rest_nrm", &p.nrm)].map(|(label, v)| storage(label, &f32s(if still > 0 { &v[still as usize * 4..mine] } else { &v[..12] }), dst));
+        let rest = [("gpu_trace.rest_pos", &p.pos), ("gpu_trace.rest_nrm", &p.nrm)].map(|(label, v)| storage(label, &f32s(if stirs { &v[still as usize * 4..mine] } else { &v[..12] }), dst));
         let insts = storage("gpu_trace.insts", &u32s(&p.insts), none);
         let objs = soup.obj.iter().max().map_or(1, |x| x + 1) as usize;
         let xf = storage("gpu_trace.xf", &raw_xf(&vec![Xf::ID; objs]), dst);

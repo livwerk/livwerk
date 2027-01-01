@@ -105,18 +105,6 @@ pub fn keep(dir: std::path::PathBuf) {
     run::keep(dir);
 }
 
-pub fn bench(src: &str) -> Result<[f64; 2], String> {
-    let dev = &run::device()?.device;
-    let t = std::time::Instant::now();
-    let module = dev.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(src.into()) });
-    let a = t.elapsed().as_secs_f64();
-    let t = std::time::Instant::now();
-    let p = dev.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: None, layout: None, module: &module, entry_point: Some("main"), compilation_options: Default::default(), cache: None });
-    let _ = dev.poll(wgpu::PollType::wait_indefinitely());
-    drop(p);
-    Ok([a, t.elapsed().as_secs_f64()])
-}
-
 pub fn describe() -> Result<String, String> {
     run::describe()
 }
