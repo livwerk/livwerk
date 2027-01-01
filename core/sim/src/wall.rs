@@ -13,6 +13,7 @@ pub struct Wall {
     lo: V3,
     hi: V3,
     pub grip: f32,
+    pub pad: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -83,7 +84,7 @@ impl Wall {
         }
         let open = part.iter().map(|k| free[*k as usize] * 50 > all[*k as usize]).collect();
         let (lo, hi) = bounds(&tris);
-        let mut o = Wall { bvh: TriBvh::build(&tris), tris, was: None, idx, next, soft: vec![[0.0; 3]; w.n], open, lo, hi, grip };
+        let mut o = Wall { bvh: TriBvh::build(&tris), tris, was: None, idx, next, soft: vec![[0.0; 3]; w.n], open, lo, hi, grip, pad: 0.0 };
         o.bend();
         o
     }
@@ -118,12 +119,16 @@ impl Wall {
         self.bend();
     }
 
+    pub fn park(&mut self) {
+        (self.lo, self.hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+    }
+
     pub fn bends(&self) -> bool {
         self.was.is_some()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.tris.is_empty()
+        self.tris.is_empty() || self.lo[0] > self.hi[0]
     }
 
     pub fn bounds(&self) -> (V3, V3) {

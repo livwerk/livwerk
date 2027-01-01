@@ -11,6 +11,7 @@ pub struct Press {
     pub from: V3,
     pub to: V3,
     pub n: V3,
+    pub pad: f32,
 }
 
 pub type Layer = (u32, u32);
@@ -33,13 +34,14 @@ pub fn touches(c: &Cloth, walls: &[Wall], at: &[Place], skip: u32, dt: f32) -> V
     for (k, w) in walls.iter().enumerate().filter(|(k, w)| *k as u32 != skip && !w.is_empty() && at[*k].live) {
         let (l, h) = w.bounds();
         let (a, b) = (0..8).map(|i| at[k].next.point([0, 1, 2].map(|a| if i >> a & 1 == 0 { l[a] } else { h[a] }))).fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, p), vmax(h, p)));
+        let base = base + w.pad;
         let far = base + fast + (0..8).map(|i| { let q = [0, 1, 2].map(|a| if i >> a & 1 == 0 { l[a] } else { h[a] }); dist(at[k].now.point(q), at[k].next.point(q)) }).fold(0.0, f32::max);
         if (0..3).any(|i| a[i] > hi[i] + far || b[i] < lo[i] - far) {
             continue;
         }
         let feel = |p: V3, v: V3| w.feel(k as u32, &at[k], p, madd(p, v, dt), base + len(v) * dt, c.of.thick);
         let own: Vec<Option<Touch>> = split(c.x.len(), &|i| feel(c.x[i], c.v[i]));
-        let put = |who: [u32; 3], share: V3, t: Touch| Press { who, share, wall: k as u32, from: t.from, to: t.to, n: t.n };
+        let put = |who: [u32; 3], share: V3, t: Touch| Press { who, share, wall: k as u32, from: t.from, to: t.to, n: t.n, pad: w.pad };
         out.extend(own.iter().enumerate().filter_map(|(i, t)| Some(put([i as u32, 0, 0], [1.0, 0.0, 0.0], (*t)?))));
         let bent = |a: u32, b: u32| matches!((&own[a as usize], &own[b as usize]), (Some(p), Some(q)) if dot(p.n, q.n) < 0.96);
         let sides: Vec<Press> = split(c.pull.len(), &|e| {

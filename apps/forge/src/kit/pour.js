@@ -74,7 +74,7 @@
     known(o, SPLASH, "splash");
     const volume = o.volume ?? 0.05, speed = o.speed ?? 2, spread = o.spread ?? 0.5;
     if (!(volume > 0) || !(speed > 0) || !(spread >= 0 && spread <= 1)) throw new Error("splash expects volume in liters, speed in m/s and spread between 0 (straight up) and 1 (flat): splash(table.top, { at: 1, volume: 0.05, speed: 2, spread: 0.5 })");
-    const spot = K.spot(where, "above"), f = spot.find(null), tank = into(o, "splash", "splash", API.clamp(Math.cbrt(volume / 1000 / 7000), 0.0012, 0.008) / Math.cbrt(fine(o, "splash")));
+    const spot = K.spot(where, "above"), f = spot.find(null), tank = into(o, "splash", "splash", API.clamp(Math.cbrt(volume / 1000 / 11000), 0.001, 0.008) / Math.cbrt(fine(o, "splash")));
     tank.seed = o.seed ?? tank.seed;
     tank.bursts.push({ spot, at: o.at ?? 0, volume: volume / 1000, speed, spread, way: o.dir === undefined ? f.n ?? [0, 1, 0] : K.offset(o.dir, () => 0, "splash dir") });
     return tank;

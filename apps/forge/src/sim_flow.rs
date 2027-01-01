@@ -5,26 +5,16 @@ use engine_api::{Value, json};
 use engine_core_mesh::noise::Rng;
 use engine_core_mesh::v::*;
 use engine_core_sim::liquid::{Brew, Liquid};
-use engine_core_sim::spout::{Spout, burst};
+use engine_core_sim::spout::{Crown, Spout};
 use engine_core_sim::wall::Place;
 use std::collections::BTreeMap;
 use std::sync::Arc;
-
-struct Drop {
-    at: f32,
-    p: V3,
-    n: V3,
-    volume: f32,
-    speed: f32,
-    spread: f32,
-}
 
 pub struct Tank {
     pub id: String,
     pub liquid: Liquid,
     spouts: Vec<Spout>,
-    drops: Vec<Drop>,
-    rng: Rng,
+    crowns: Vec<Crown>,
     born: Vec<f32>,
     pub frames: Vec<Vec<V3>>,
     pub landed: Option<f32>,
@@ -50,9 +40,11 @@ pub fn tank(a: &Value) -> Tank {
         rough: args::f(s, "rough", 0.3),
         rng: Rng::new(seed * 97 + i as u64),
         owed: 0.0,
+        own: i as u32,
+        laid: 0,
     }).filter(|s| !s.path.is_empty()).collect();
-    let drops = list("bursts").iter().map(|d| Drop { at: args::f(d, "at", 0.0), p: num(d, "p"), n: norm_or(num(d, "n"), Y), volume: args::f(d, "volume", 1e-5), speed: args::f(d, "speed", 2.0), spread: args::f(d, "spread", 0.5) }).collect();
-    Tank { id: args::s(a, "id", "pour").into(), liquid: Liquid::new(of), spouts, drops, rng: Rng::new(seed), born: Vec::new(), frames: Vec::new(), landed: None }
+    let crowns = list("bursts").iter().enumerate().map(|(i, d)| Crown::new(args::f(d, "at", 0.0), num(d, "p"), norm_or(num(d, "n"), Y), args::f(d, "volume", 1e-5), args::f(d, "speed", 2.0), args::f(d, "spread", 0.5), of.grain, seed * 131 + i as u64)).collect();
+    Tank { id: args::s(a, "id", "pour").into(), liquid: Liquid::new(of), spouts, crowns, born: Vec::new(), frames: Vec::new(), landed: None }
 }
 
 pub fn damp(a: &Value, many: usize) -> Damp {
@@ -70,7 +62,10 @@ impl Tank {
     pub fn finish(mut self, fps: f32) -> (String, Arc<Pour>) {
         let d = self.liquid.of.grain;
         self.born.resize(self.liquid.made as usize, 0.0);
-        let mut p = Pour { fps, grain: d, cell: d * 0.55, born: self.born, frames: self.frames, slots: 0 };
+        let mut layers = vec![u32::MAX; self.liquid.made as usize];
+        layers.copy_from_slice(self.liquid.layers());
+        let radii = self.spouts.iter().map(|s| [s.radius, s.speed]).collect();
+        let mut p = Pour { fps, grain: d, cell: d * 0.55, born: self.born, hit: self.liquid.hit.clone(), layers, radii, frames: self.frames, slots: 0 };
         p.measure();
         (self.id, Arc::new(p))
     }
@@ -92,8 +87,8 @@ impl World<'_> {
             for s in &mut k.spouts {
                 s.run(&mut k.liquid, t, DT);
             }
-            for d in k.drops.iter().filter(|d| d.at >= t && d.at < t + DT) {
-                burst(&mut k.liquid, d.p, d.n, d.volume, d.speed, d.spread, &mut k.rng);
+            for c in &mut k.crowns {
+                c.run(&mut k.liquid, t, DT);
             }
             k.born.resize(k.liquid.made as usize, t);
             k.liquid.step(DT, &self.walls, &at, self.air.ground);
@@ -117,9 +112,19 @@ impl World<'_> {
                     let near = 1.0 - dist(q, c) / (grain * 3.5);
                     if near > 0.0 {
                         let e = &mut d.wet.marks[*i];
-                        *e = [e[0].min(t), t, (e[2] + near * 0.25).min(d.amount)];
+                        *e = [e[0].min(t), t, (e[2] + near * 0.07).min(d.amount)];
                     }
                 }
+            }
+        }
+    }
+
+    pub fn soak(&mut self, t: f32) {
+        for s in &mut self.sheets {
+            if let Some(d) = self.damps.get(&s.of.id) {
+                let l = d.wet.at(t);
+                let much = l.iter().sum::<f32>() / l.len().max(1) as f32;
+                s.cloth.soak(&s.dry, much);
             }
         }
     }

@@ -4,6 +4,7 @@ use engine_core_base::fm;
 use engine_core_mesh::Mesh;
 use engine_core_mesh::v::*;
 use engine_core_sim::skin::{Sheet, wrap};
+use std::collections::BTreeMap;
 
 pub trait Flowing: Send + Sync {
     fn place(&self, t: f32, open: f32, first: u32, sink: V3) -> Vec<Tri>;
@@ -23,6 +24,9 @@ pub struct Pour {
     pub grain: f32,
     pub cell: f32,
     pub born: Vec<f32>,
+    pub hit: Vec<f32>,
+    pub layers: Vec<u32>,
+    pub radii: Vec<[f32; 2]>,
     pub frames: Vec<Vec<V3>>,
     pub slots: u32,
 }
@@ -30,16 +34,17 @@ pub struct Pour {
 pub const AWAY: V3 = [f32::INFINITY; 3];
 
 impl Pour {
-    pub fn grains(&self, t: f32) -> (Vec<V3>, Vec<V3>) {
+    pub fn grains(&self, t: f32) -> (Vec<V3>, Vec<V3>, Vec<u32>) {
         let q = (t * self.fps).clamp(0.0, (self.frames.len() - 1) as f32);
         let i = (q as usize).min(self.frames.len() - 1);
         let j = (i + 1).min(self.frames.len() - 1);
         let (a, b, far) = (&self.frames[i], &self.frames[j], &self.frames[(j + 1).min(self.frames.len() - 1)]);
-        let (u, mut x, mut v) = (q - i as f32, Vec::with_capacity(b.len()), Vec::with_capacity(b.len()));
+        let (u, mut x, mut v, mut who) = (q - i as f32, Vec::with_capacity(b.len()), Vec::with_capacity(b.len()), Vec::with_capacity(b.len()));
         for (k, p) in b.iter().enumerate() {
             if self.born[k] > t + 1e-5 || *p == AWAY {
                 continue;
             }
+            who.push(k as u32);
             match a.get(k).filter(|o| **o != AWAY) {
                 Some(o) => {
                     x.push(lerp(*o, *p, u));
@@ -52,18 +57,68 @@ impl Pour {
                 }
             }
         }
-        (x, v)
+        (x, v, who)
+    }
+
+    fn columns(&self, t: f32, x: &[V3], v: &[V3], who: &[u32]) -> (Vec<(V3, V3, f32)>, Vec<bool>) {
+        let mut all: BTreeMap<u32, (V3, V3, f32, Vec<usize>)> = BTreeMap::new();
+        for (k, i) in who.iter().enumerate().filter(|(_, i)| { let l = self.layers[**i as usize]; l != u32::MAX && self.radii[(l >> 20) as usize][0] < self.grain * 1.75 }) {
+            let e = all.entry(self.layers[*i as usize]).or_insert(([0.0; 3], [0.0; 3], self.born[*i as usize], Vec::new()));
+            (e.0, e.1) = (add(e.0, x[k]), add(e.1, v[k]));
+            e.3.push(k);
+        }
+        let (mut out, mut gone) = (Vec::new(), vec![false; x.len()]);
+        let mut last: Option<(u32, V3, V3, f32)> = None;
+        for (id, (p, w, born, l)) in all {
+            let n = 1.0 / l.len() as f32;
+            let (p, w, spout) = (mul(p, n), mul(w, n), self.radii[(id >> 20) as usize]);
+            let wide = fm::sqrtf(l.iter().map(|k| { let q = sub(x[*k], p); let a = norm_or(w, Y); let s = sub(q, mul(a, dot(q, a))); dot(s, s) }).sum::<f32>() * n);
+            let (speed, age) = (len(w), t - born);
+            let whole = l.iter().all(|k| self.hit[who[*k] as usize] > t) && wide < spout[0] * 1.5 + self.grain && speed > spout[1] * 0.4;
+            if !whole {
+                last = None;
+                continue;
+            }
+            let key = id as f32 * self.grain;
+            let sway = engine_core_mesh::noise::perlin([key * 42.0, (id >> 20) as f32 * 7.3, 0.5], 11) + 0.6 * engine_core_mesh::noise::perlin([key * 110.0, 3.1, 0.5], 12);
+            let thin = fm::sqrtf((spout[1] / speed).min(1.0));
+            let r = (spout[0] * thin * (1.0 + sway * (0.12 + 1.9 * age * age).min(0.75))).max(self.grain * 0.16);
+            if let Some((_, a, aw, ar)) = last.filter(|o| o.0 + 1 == id) {
+                let far = dist(a, p);
+                let steps = (far / (self.cell * 0.9)).ceil().clamp(1.0, 60.0) as usize;
+                (0..steps).for_each(|k| { let u = k as f32 / steps as f32; out.push((lerp(a, p, u), lerp(aw, w, u), ar + (r - ar) * u)); });
+            } else {
+                out.push((p, w, r));
+            }
+            l.iter().for_each(|k| gone[*k] = true);
+            last = Some((id, p, w, r));
+        }
+        (out, gone)
     }
 
     pub fn sheet(&self, t: f32, pace: bool) -> Sheet {
-        let (x, v) = self.grains(t);
+        let (mut x, mut v, who) = self.grains(t);
         let d = self.grain;
+        let (columns, gone) = self.columns(t, &x, &v, &who);
+        let mut k = 0;
+        x.retain(|_| { k += 1; !gone[k - 1] });
+        k = 0;
+        v.retain(|_| { k += 1; !gone[k - 1] });
         let grid = engine_core_sim::grid::Grid::new(&x, d * 1.6);
-        let size: Vec<f32> = x.iter().map(|p| {
+        let keep: Vec<u32> = who.iter().zip(&gone).filter(|x| !x.1).map(|x| *x.0).collect();
+        let mut size: Vec<f32> = x.iter().zip(&keep).map(|(p, id)| {
             let mut n = 0f32;
             grid.near(*p, d * 1.6, |j| n += (dist(*p, x[j as usize]) < d * 1.6) as u32 as f32);
-            d * (0.4 + 0.24 * ((n - 1.0) / 7.0).clamp(0.0, 1.0))
+            let (near, age) = (((n - 1.0) / 7.0).clamp(0.0, 1.0), t - self.born[*id as usize]);
+            let odd = engine_core_mesh::noise::hash3(*id as i32, 5, 7, 3) as f32 / u32::MAX as f32;
+            let fresh = if self.layers[*id as usize] == u32::MAX { (1.0 - age * 6.0).clamp(0.0, 1.0) * 0.42 } else { 0.0 };
+            d * ((0.24 + 0.34 * odd * odd + fresh) * (1.0 - near) + 0.64 * near)
         }).collect();
+        for (p, w, r) in columns {
+            x.push(p);
+            v.push(w);
+            size.push(r);
+        }
         wrap(&x, pace.then_some(&v[..]), &size, d, self.cell)
     }
 
@@ -96,12 +151,15 @@ impl Pour {
     pub fn freeze(&self, o: &mut Out) {
         [self.fps, self.grain, self.cell].iter().for_each(|x| x.put(o));
         self.born.put(o);
+        self.hit.put(o);
+        self.layers.put(o);
+        self.radii.put(o);
         self.frames.put(o);
         o.word(self.slots);
     }
 
     pub fn thaw(r: &mut In) -> Option<Pour> {
-        Some(Pour { fps: f32::get(r)?, grain: f32::get(r)?, cell: f32::get(r)?, born: Pack::get(r)?, frames: Pack::get(r)?, slots: r.word()? })
+        Some(Pour { fps: f32::get(r)?, grain: f32::get(r)?, cell: f32::get(r)?, born: Pack::get(r)?, hit: Pack::get(r)?, layers: Pack::get(r)?, radii: Pack::get(r)?, frames: Pack::get(r)?, slots: r.word()? })
     }
 }
 

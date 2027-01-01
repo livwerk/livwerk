@@ -133,6 +133,10 @@ impl<'a> Cast<'a> {
         Ok(out)
     }
 
+    pub fn streams(&self, t: f32) -> Vec<(usize, Vec<[V3; 3]>)> {
+        self.sprays.iter().filter_map(|(i, s)| Some((*i, s.pace(t)?))).collect()
+    }
+
     pub fn poured(&self, t: f32) -> BTreeMap<String, (Vec<V3>, Vec<V3>)> {
         self.sprays.iter().map(|(i, s)| {
             let l = s.place(t, 0.0, 0, self.st.objs[&self.ids[*i]].mesh.pos[0]);

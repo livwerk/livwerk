@@ -28,6 +28,11 @@ pub fn key(st: &Stage, a: &Value) -> u128 {
         h.text(&v.to_string());
     }
     let broken: Vec<String> = a["bodies"].as_array().into_iter().flatten().filter(|b| b["pieces"].as_f64().is_some_and(|n| n > 1.0)).flat_map(|b| crate::args::strs(b, "ids")).collect();
+    for (id, f) in &st.furs {
+        h.text(id);
+        f.on.iter().for_each(|o| h.text(&o.0));
+        [f.want.length, f.want.lean].iter().for_each(|x| h.word(x.to_bits()));
+    }
     let played = a["plays"].as_array().is_some_and(|l| !l.is_empty());
     if played {
         st.rigs.keys().filter_map(|k| st.rigs.digest_of(k)).chain(st.clips.keys().filter_map(|k| st.clips.digest_of(k))).for_each(|d| (0..4).for_each(|i| h.word((d >> (i * 32)) as u32)));

@@ -83,8 +83,15 @@ impl World<'_> {
             }
         }
         if self.blobs.iter().any(|b| b.of.wall.is_some()) {
-            for b in &self.blobs {
+            let spans: Vec<(V3, V3)> = self.blobs.iter().map(|b| b.jelly.bounds()).collect();
+            let all = !self.sheets.is_empty() || !self.ropes.is_empty() || !self.tanks.is_empty();
+            for (i, b) in self.blobs.iter().enumerate() {
                 if let Some(k) = b.of.wall {
+                    let near = |o: &(V3, V3)| (0..3).all(|a| o.0[a] < spans[i].1[a] + 0.1 && o.1[a] > spans[i].0[a] - 0.1);
+                    if !all && !spans.iter().enumerate().any(|(j, o)| j != i && near(o)) {
+                        self.walls[k as usize].park();
+                        continue;
+                    }
                     let (x, m) = (b.jelly.shape(), &self.cast.st.objs[&b.of.id].mesh);
                     self.walls[k as usize].reshape((0..m.nt()).map(|t| m.tri(t).map(|i| x[b.of.class[i] as usize])));
                 }

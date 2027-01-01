@@ -1,9 +1,9 @@
+use crate::near::{Cells, Crew, Near, pack, split};
 use crate::wall::{Place, Touch, Wall};
 use engine_core_base::fm;
 use engine_core_mesh::v::*;
 
 const PASS: usize = 3;
-const MANY: usize = 1200;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Brew {
@@ -32,84 +32,18 @@ pub struct Liquid {
     near: f32,
     full: f32,
     free: Vec<f32>,
+    hold: Vec<Option<(V3, Vec<Touch>)>>,
+    layer: Vec<u32>,
+    pub hit: Vec<f32>,
+    pub time: f32,
+    quiet: f32,
     crew: Crew,
     pub cost: [f64; 6],
     pub links: u64,
 }
 
-fn split<T: Send>(wide: bool, n: usize, f: &(dyn Fn(usize) -> T + Sync)) -> Vec<T> {
-    if !wide {
-        return (0..n).map(f).collect();
-    }
-    let size = n.div_ceil(24);
-    let parts = engine_core_trace::par::rows(n.div_ceil(size) as u32, 8, &|k| (k as usize * size..((k as usize + 1) * size).min(n)).map(f).collect::<Vec<T>>());
-    let mut out = Vec::with_capacity(n);
-    parts.into_iter().for_each(|p| out.extend(p));
-    out
-}
-
-#[derive(Default)]
-struct Crew {
-    beat: u32,
-    cost: [f64; 2],
-}
-
-impl Crew {
-    fn wide(&self, n: usize) -> bool {
-        n >= MANY && match self.beat % 64 { 0 => true, 1 => false, _ => self.cost[1] < self.cost[0] }
-    }
-}
-
-struct Near {
-    from: Vec<u32>,
-    list: Vec<u32>,
-}
-
-impl Near {
-    fn of(&self, i: usize) -> &[u32] {
-        &self.list[self.from[i] as usize..self.from[i + 1] as usize]
-    }
-}
-
-struct Cells {
-    size: f32,
-    keys: Vec<(u64, u32)>,
-}
-
-fn pack(k: [i32; 3]) -> u64 {
-    k.iter().fold(0, |a, c| a << 21 | (c + (1 << 20)) as u64 & 0x1f_ffff)
-}
-
-impl Cells {
-    fn key(size: f32, p: V3) -> [i32; 3] {
-        p.map(|c| (c / size).floor() as i32)
-    }
-
-    fn new(x: &[V3], size: f32) -> Cells {
-        let mut keys: Vec<(u64, u32)> = Vec::new();
-        for (i, p) in x.iter().enumerate() {
-            let k = pack(Cells::key(size, *p));
-            if keys.last().is_none_or(|l| l.0 != k) {
-                keys.push((k, i as u32));
-            }
-        }
-        Cells { size, keys }
-    }
-
-    fn rows(&self, p: V3, n: usize, mut f: impl FnMut(usize)) {
-        let k = Cells::key(self.size, p);
-        for x in -1..=1 {
-            for y in -1..=1 {
-                let (lo, hi) = (pack([k[0] + x, k[1] + y, k[2] - 1]), pack([k[0] + x, k[1] + y, k[2] + 1]));
-                let a = self.keys.partition_point(|c| c.0 < lo);
-                let b = a + self.keys[a..].partition_point(|c| c.0 <= hi);
-                if a < b {
-                    let to = self.keys.get(b).map_or(n, |c| c.1 as usize);
-                    (self.keys[a].1 as usize..to).for_each(&mut f);
-                }
-            }
-        }
-    }
+fn pace_zero(at: &[Place], walls: &[Wall]) -> bool {
+    at.iter().zip(walls).all(|(p, w)| !p.live || p.now == p.next && !w.bends())
 }
 
 fn soft(q: f32) -> f32 {
@@ -128,21 +62,29 @@ fn pull(q: f32) -> f32 {
 
 impl Liquid {
     pub fn new(of: Brew) -> Liquid {
-        let near = of.grain * 2.1;
+        let near = of.grain * 1.95;
         let mut full = 0.0;
         for i in 0..343 {
             let d = [i % 7 - 3, i / 7 % 7 - 3, i / 49 - 3].map(|c| c as f32 * of.grain);
             full += soft(len(d) / near);
         }
-        Liquid { of, x: Vec::new(), v: Vec::new(), id: Vec::new(), made: 0, marks: Vec::new(), near, full, free: Vec::new(), crew: Crew::default(), cost: [0.0; 6], links: 0 }
+        Liquid { of, x: Vec::new(), v: Vec::new(), id: Vec::new(), made: 0, marks: Vec::new(), near, full, free: Vec::new(), hold: Vec::new(), layer: Vec::new(), hit: Vec::new(), time: 0.0, quiet: 0.0, crew: Crew::default(), cost: [0.0; 6], links: 0 }
     }
 
-    pub fn add(&mut self, l: impl Iterator<Item = (V3, V3)>) {
+    pub fn layers(&self) -> &[u32] {
+        &self.layer
+    }
+
+    pub fn add(&mut self, l: impl Iterator<Item = (V3, V3)>, layer: u32) {
+        self.quiet = 0.0;
         for (x, v) in l {
             self.x.push(x);
             self.v.push(v);
             self.id.push(self.made);
             self.free.push(0.0);
+            self.hold.push(None);
+            self.layer.push(layer);
+            self.hit.push(f32::MAX);
             self.made += 1;
         }
     }
@@ -155,12 +97,21 @@ impl Liquid {
         (self.x, self.v) = (pick(&self.x), pick(&self.v));
         self.id = order.iter().map(|i| self.id[*i as usize]).collect();
         self.free = order.iter().map(|i| self.free[*i as usize]).collect();
+        self.hold = order.iter().map(|i| self.hold[*i as usize].take()).collect();
     }
 
     pub fn step(&mut self, dt: f32, walls: &[Wall], at: &[Place], ground: Option<f32>) {
         self.marks.clear();
+        self.time += dt;
+        let slow = self.v.iter().filter(|v| dot(**v, **v) > 4e-4).count() * 200 < self.v.len().max(200);
+        let calm = pace_zero(at, walls);
+        self.quiet = if slow && calm { self.quiet + dt } else { 0.0 };
+        if self.quiet > 0.4 {
+            self.v.fill([0.0; 3]);
+            return;
+        }
         let fast = self.v.iter().map(|v| dot(*v, *v)).fold(0.0, f32::max).sqrt() * dt / self.of.grain;
-        let subs = if fast < 0.5 { 1 } else if fast < 5.0 { 2 } else { 3 };
+        let subs = if fast < 1.4 { 1 } else if fast < 6.0 { 2 } else { 3 };
         let h = dt / subs as f32;
         for s in 0..subs {
             if self.x.is_empty() {
@@ -256,7 +207,7 @@ impl Liquid {
         tick(&mut self.cost[3]);
         let mut v: Vec<V3> = x.iter().zip(&prev).map(|(a, b)| mul(sub(*a, *b), 1.0 / h)).collect();
         let thick = 1.0 - fm::expf(-self.of.viscosity / self.of.density * h * 30.0 / (d * d) - 0.012);
-        let draw = self.of.tension / (self.of.density * d * d) * 0.42 * h;
+        let draw = self.of.tension / (self.of.density * d * d) * 1.25 * h;
         v = split(wide, n, &|i| {
             let (mut drag, mut sum, mut tug, p, own) = ([0f32; 3], 0f32, [0f32; 3], x[i], v[i]);
             for j in list.of(i) {
@@ -275,8 +226,13 @@ impl Liquid {
             madd(madd(own, drag, thick / (sum + 0.3)), tug, draw)
         });
         tick(&mut self.cost[4]);
-        let slow = fm::expf(-h * (3.0 * self.of.viscosity / self.of.density / (d * d * 0.25) + 1.6));
+        let drag = 3.0 * self.of.viscosity / self.of.density / (d * d * 0.25) + 1.2;
+        let slows: Vec<f32> = (0..n).map(|i| {
+            let alone = 1.0 - ((list.of(i).len() as f32 - 9.0) / 14.0).clamp(0.0, 1.0);
+            fm::expf(-h * (drag + 20.0 * alone))
+        }).collect();
         for (i, l) in hits.iter().enumerate() {
+            let slow = slows[i];
             for t in l {
                 let gap = dot(sub(x[i], t.to), t.n);
                 if gap > d * 0.75 {
@@ -290,13 +246,18 @@ impl Liquid {
                 let hold = if out > 0.0 && out < 0.5 { 9.0 * self.of.cling * h } else { 0.0 };
                 v[i] = add(ride, add(mul(side, stuck), mul(t.n, out - hold.min(out.max(0.0) + 0.02))));
                 if gap < d * 0.6 && out.abs() < 30.0 {
+                    let first = &mut self.hit[self.id[i] as usize];
+                    *first = first.min(self.time);
                     self.marks.push(Mark { wall: t.wall, tri: t.tri, at: t.to, speed: len(sub(self.v[i], ride)) });
                 }
             }
         }
         if let Some(g) = ground {
             for i in (0..n).filter(|i| x[*i][1] < g + d * 0.6) {
+                let slow = slows[i];
                 (v[i][0], v[i][2]) = (v[i][0] * slow, v[i][2] * slow);
+                let first = &mut self.hit[self.id[i] as usize];
+                *first = first.min(self.time);
             }
         }
         for i in 0..n {
@@ -315,6 +276,8 @@ impl Liquid {
                 self.id.retain(|_| { k += 1; !gone[k - 1] });
                 k = 0;
                 self.free.retain(|_| { k += 1; !gone[k - 1] });
+                k = 0;
+                self.hold.retain(|_| { k += 1; !gone[k - 1] });
             }
         }
     }
@@ -336,15 +299,18 @@ impl Liquid {
     fn touch(&mut self, h: f32, walls: &[Wall], at: &[Place], prev: &[V3], x: &[V3], wide: bool) -> Vec<Vec<Touch>> {
         let d = self.of.grain;
         let far = d * 3.0;
-        let (free, v) = (&self.free, &self.v);
+        let (free, v, hold, rest) = (&self.free, &self.v, &self.hold, pace_zero(at, walls));
         let pace = at.iter().zip(walls).filter(|(p, w)| p.live && p.now != p.next && !w.is_empty()).map(|(p, w)| {
             let (l, h) = w.bounds();
             (0..8).map(|i| { let q = [0, 1, 2].map(|a| if i >> a & 1 == 0 { l[a] } else { h[a] }); dist(p.now.point(q), p.next.point(q)) }).fold(0.0, f32::max)
         }).fold(0.0, f32::max);
         let (hard, limp): (Vec<usize>, Vec<usize>) = (0..walls.len()).filter(|k| at[*k].live && !walls[*k].is_empty()).partition(|k| !walls[*k].bends());
-        let found: Vec<(Vec<Touch>, f32)> = split(wide, prev.len(), &|i| {
+        let found: Vec<(Vec<Touch>, f32, bool)> = split(wide, prev.len(), &|i| {
             let step = len(v[i]) * h;
             let (mut out, mut room) = (Vec::new(), far);
+            if let Some((_, l)) = hold[i].as_ref().filter(|h| rest && dist(h.0, x[i]) < d * 0.2) {
+                return (l.clone(), free[i], false);
+            }
             let skip = free[i] - pace > step + d * 1.5;
             for k in limp.iter().chain(if skip { &[] } else { &hard[..] }).copied() {
                 let w = &walls[k];
@@ -362,10 +328,16 @@ impl Liquid {
                     }
                 }
             }
-            (out, if skip { free[i] - pace } else { room })
+            (out, if skip { free[i] - pace } else { room }, !skip)
         });
-        let (hits, free): (Vec<Vec<Touch>>, Vec<f32>) = found.into_iter().unzip();
-        self.free = free;
+        let mut hits = Vec::with_capacity(found.len());
+        for (i, (l, free, fresh)) in found.into_iter().enumerate() {
+            self.free[i] = free;
+            if fresh {
+                self.hold[i] = (!l.is_empty()).then(|| (x[i], l.clone()));
+            }
+            hits.push(l);
+        }
         hits
     }
 }

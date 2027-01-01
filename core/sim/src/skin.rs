@@ -171,6 +171,13 @@ fn mesh(blocks: &[Block], cell: f32) -> Sheet {
         let n = cross(sub(b, a), sub(c, a));
         t.iter().for_each(|i| nrm[*i as usize] = add(nrm[*i as usize], n));
     }
+    for _ in 0..3 {
+        let was = nrm.clone();
+        for t in &tris {
+            let sum = t.iter().fold([0.0; 3], |a, i| add(a, norm_or(was[*i as usize], Y)));
+            t.iter().for_each(|i| nrm[*i as usize] = madd(nrm[*i as usize], sum, len(was[*i as usize]) * 0.12));
+        }
+    }
     nrm.iter_mut().for_each(|n| *n = norm_or(*n, Y));
     Sheet { pos, nrm, vel: Vec::new(), tris }
 }

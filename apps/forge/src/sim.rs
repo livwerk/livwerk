@@ -11,7 +11,7 @@ use crate::stage::Obj;
 use engine_api::{Value, json};
 use engine_core_mesh::Mesh;
 use engine_core_mesh::v::*;
-use engine_core_sim::cloth::{Air, Cloth};
+use engine_core_sim::cloth::{Air, Cloth, Fabric};
 use engine_core_sim::jelly::Jelly;
 use engine_core_sim::wall::{Place, Wall};
 use rapier3d::prelude::*;
@@ -66,6 +66,7 @@ pub struct Blob {
 pub struct Sheet {
     pub of: Soft,
     pub cloth: Cloth,
+    pub dry: Fabric,
 }
 
 #[derive(Clone)]
@@ -227,6 +228,9 @@ impl World<'_> {
             soft.iter().filter_map(|(n, l)| Some((n, l.last()?))).for_each(|(n, x)| guard.soft(t, n, x));
             if f + 1 == frames || guard.broken() {
                 break;
+            }
+            if f % 6 == 0 && !self.damps.is_empty() {
+                self.soak(t);
             }
             for k in 0..EVERY {
                 let t = (f * EVERY + k) as f32 * DT;

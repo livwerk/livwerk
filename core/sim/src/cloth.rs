@@ -181,7 +181,8 @@ impl Cloth {
         }
         let at = |l: &[V3]| c.who.iter().zip(c.share).fold([0.0; 3], |a, (i, s)| madd(a, l[*i as usize], s));
         let (p, q) = (at(x), lerp(c.from, c.to, u));
-        let deep = thick - dot(sub(p, q), c.n);
+        let gap = dot(sub(p, q), c.n);
+        let deep = (thick - gap).max((thick + c.pad - gap) * 0.06);
         if deep <= 0.0 {
             return None;
         }
@@ -305,6 +306,11 @@ impl Cloth {
         self.landed |= touched;
         self.stretch = self.longest();
         touched
+    }
+
+    pub fn soak(&mut self, dry: &Fabric, wet: f32) {
+        self.mass *= (1.0 + 1.2 * wet) * dry.weight / self.of.weight;
+        self.of = Fabric { stiff: dry.stiff * (1.0 - 0.8 * wet), weight: dry.weight * (1.0 + 1.2 * wet), thick: self.of.thick, grip: dry.grip * (1.0 + 0.9 * wet) };
     }
 
     fn stirred(&self, walls: &[Wall], at: &[Place], leads: &[Place]) -> bool {

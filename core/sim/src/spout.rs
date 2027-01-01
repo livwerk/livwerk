@@ -13,6 +13,8 @@ pub struct Spout {
     pub rough: f32,
     pub rng: Rng,
     pub owed: f32,
+    pub own: u32,
+    pub laid: u32,
 }
 
 impl Spout {
@@ -53,26 +55,58 @@ impl Spout {
                     all.push((at, add(ride, madd(mul(way, speed), noise, speed * self.rough * 0.06))));
                 }
             }
-            l.add(all.into_iter());
+            let tag = self.own << 20 | self.laid & 0xf_ffff;
+            self.laid += 1;
+            l.add(all.into_iter(), tag);
         }
     }
 }
 
-pub fn burst(l: &mut Liquid, at: V3, n: V3, volume: f32, speed: f32, spread: f32, rng: &mut Rng) {
-    let d = l.of.grain;
-    let many = (volume / (d * d * d)).round().max(1.0) as usize;
-    let (a, b) = (perp(n), cross(n, perp(n)));
-    let size = fm::powf(many as f32, 1.0 / 3.0) * d * 0.7;
-    let lobes: Vec<f32> = (0..9).map(|_| 0.7 + 0.6 * rng.f32()).collect();
-    let all: Vec<(V3, V3)> = (0..many).map(|_| {
-        let turn = rng.f32() * std::f32::consts::TAU;
-        let lobe = lobes[((turn / std::f32::consts::TAU * 9.0) as usize).min(8)];
-        let out = add(mul(a, fm::cosf(turn)), mul(b, fm::sinf(turn)));
-        let r = size * fm::sqrtf(rng.f32());
-        let rise = rng.f32();
-        let lean = rad(18.0 + 62.0 * spread * (1.0 - 0.6 * rise));
-        let way = add(mul(n, fm::cosf(lean)), mul(out, fm::sinf(lean)));
-        (madd(madd(at, out, r), n, d * (0.6 + 2.5 * rise)), mul(way, speed * lobe * (0.35 + 0.65 * rise)))
-    }).collect();
-    l.add(all.into_iter());
+pub struct Crown {
+    pub at: f32,
+    pub p: V3,
+    pub n: V3,
+    pub many: usize,
+    pub speed: f32,
+    pub spread: f32,
+    pub rng: Rng,
+    pub sent: usize,
+    fingers: Vec<[f32; 3]>,
+}
+
+const LAST: f32 = 0.09;
+
+impl Crown {
+    pub fn new(at: f32, p: V3, n: V3, volume: f32, speed: f32, spread: f32, grain: f32, seed: u64) -> Crown {
+        let mut rng = Rng::new(seed);
+        let count = 11;
+        let fingers = (0..count).map(|i| [(i as f32 + 0.7 * (rng.f32() - 0.5)) / count as f32, 0.75 + 0.5 * rng.f32(), 0.8 + 0.4 * rng.f32()]).collect();
+        Crown { at, p, n, many: (volume / (grain * grain * grain)).round().max(1.0) as usize, speed, spread, rng, sent: 0, fingers }
+    }
+
+    pub fn run(&mut self, l: &mut Liquid, t: f32, dt: f32) {
+        if t + dt <= self.at || self.sent >= self.many {
+            return;
+        }
+        let u = ((t + dt - self.at) / LAST).clamp(0.0, 1.0);
+        let due = (self.many as f32 * (1.0 - (1.0 - u) * (1.0 - u))) as usize;
+        let d = l.of.grain;
+        let (a, b) = (perp(self.n), cross(self.n, perp(self.n)));
+        let ring = fm::powf(self.many as f32, 1.0 / 3.0) * d * 0.8;
+        let mut all = Vec::new();
+        while self.sent < due.min(self.many) {
+            let w = self.sent as f32 / self.many as f32;
+            self.sent += 1;
+            let f = self.fingers[((self.rng.f32() * self.fingers.len() as f32) as usize).min(self.fingers.len() - 1)];
+            let pinch = 0.25 + 0.75 * w;
+            let turn = (f[0] + (self.rng.f32() - 0.5) / self.fingers.len() as f32 * 1.1 * pinch) * std::f32::consts::TAU;
+            let out = add(mul(a, fm::cosf(turn)), mul(b, fm::sinf(turn)));
+            let lean = rad(12.0 + 58.0 * self.spread) * (0.9 + 0.2 * w) + (self.rng.f32() - 0.5) * 0.025;
+            let way = add(mul(self.n, fm::cosf(lean)), mul(out, fm::sinf(lean)));
+            let pace = self.speed * (1.0 - 0.6 * w) * (1.0 + (f[1] - 1.0) * (1.0 - w)) * (0.99 + 0.02 * self.rng.f32());
+            let p = madd(madd(self.p, out, ring * (0.85 + 0.3 * self.rng.f32()) * f[2].min(1.1)), self.n, d * (0.6 + 1.2 * self.rng.f32()));
+            all.push((madd(p, way, pace * dt * self.rng.f32()), mul(way, pace)));
+        }
+        l.add(all.into_iter(), u32::MAX);
+    }
 }
