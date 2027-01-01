@@ -55,6 +55,9 @@ pub fn viewer(core: &Core) -> Value {
     if st.style.is_object() {
         out["style"] = st.style.clone();
     }
+    if st.air.is_object() {
+        out["air"] = crate::cmd_air::for_web(&st.air);
+    }
     if !core.params.is_empty() {
         out["params"] = json!(core.params);
     }
