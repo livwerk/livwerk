@@ -90,9 +90,14 @@
     undo.push(() => { K.all.splice(0, K.all.length, ...all.slice(0, from)); K.links.splice(0, K.links.length, ...wires.slice(0, links)); K.epoch++; });
     if (loaded(host) && gone.length > 1) next.kids;
     match(host, next, map, pairs, "");
-    const stays = new Set(pairs.map(([a]) => a)), lost = gone.filter((p) => !stays.has(p));
+    const stays = new Set(pairs.map(([a]) => a)), lost = gone.filter((p) => !stays.has(p)), twin = new Map();
+    if (lost.length && Object.keys(map).length) for (const [p, l] of K.glance(() => K.everyPiece([host]))) {
+      const path = l.slice(1).join("."), from = Object.keys(map).find((k) => map[k] !== null && (path === k || path.startsWith(k + "."))), to = from !== undefined && lost.includes(p) && K.pieceAt(next, map[from] + path.slice(from.length)).piece;
+      if (to) twin.set(p, to);
+    }
     const holder = (p) => { const labels = new Map(K.glance(() => K.everyPiece([host])).map(([q, l]) => [q, l.slice(1).join(".")])); for (let q = p; q; q = q.parent) if (labels.has(q)) return labels.get(q); return p.name; };
-    for (const q of K.all.slice(0, from)) if (!old.has(q) && q.base && old.has(q.base) && !stays.has(q.base)) throw new Error(K.say(q) + " rests on “" + holder(q.base) + "”, which the new part does not have. Available: " + K.named(next.kids).slice(0, 12).map(([, n]) => n).join(", ") + ". Move " + K.say(q) + " first, or name the counterpart with map: { " + JSON.stringify(holder(q.base)) + ": \"…\" }");
+    for (const q of K.all.slice(0, from)) if (twin.has(q.base)) { const was = q.base; undo.push(() => { q.base = was; }); }
+    for (const q of K.all.slice(0, from)) if (!old.has(q) && q.base && old.has(q.base) && !stays.has(q.base) && !twin.has(q.base)) throw new Error(K.say(q) + " rests on “" + holder(q.base) + "”, which the new part does not have. Available: " + K.named(next.kids).slice(0, 12).map(([, n]) => n).join(", ") + ". Move " + K.say(q) + " first, or name the counterpart with map: { " + JSON.stringify(holder(q.base)) + ": \"…\" }");
     const was = keep(host, undo), value = (k) => was[k]?.value;
     for (const [a] of pairs.slice(1)) keep(a, undo);
     for (const p of lost) keep(p, undo);
@@ -122,9 +127,10 @@
     settle(host);
     const taken = new Set(pairs.map(([, b]) => b));
     K.all.splice(0, K.all.length, ...K.all.filter((p) => !taken.has(p) && !lost.includes(p)));
-    K.links.splice(0, K.links.length, ...K.links.filter((l, i) => i >= links || !l.every((x) => old.has(x))).map((l) => l.map(live)).filter((l) => l.every((x) => !lost.includes(x))));
+    K.links.splice(0, K.links.length, ...K.links.filter((l, i) => i >= links || !l.every((x) => old.has(x))).map((l) => l.map((x) => live(twin.get(x) ?? x))).filter((l) => l.every((x) => !lost.includes(x))));
     for (const p of lost) keyed.forEach((m) => m.delete(p));
-    lost.forEach((p) => retire(p, "the part that contained it was replaced"));
+    for (const p of lost) twin.has(p) ? forward(p, live(twin.get(p))) : retire(p, "the part that contained it was replaced");
+    for (const q of K.all) if (q.base && twin.has(q.base)) q.base = live(q.base);
     K.touch(host.parent);
     K.epoch++;
     return host;

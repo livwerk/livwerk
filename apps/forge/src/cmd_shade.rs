@@ -330,6 +330,21 @@ pub fn register(reg: &mut Registry) {
     .ret("{joints: number}")
     .inner();
 
+    reg.command("stage.interact", "记下点击、开合和状态,存 GLB 时写进场景的 extras.livwerk.interact", |ctx, a| {
+        let st = stage(ctx);
+        if st.gear.is_null() {
+            st.gear = json!({});
+        }
+        st.gear["interact"] = a.clone();
+        Ok(json!({"controls": a["controls"].as_array().map_or(0, Vec::len)}))
+    })
+    .arg("version", "number", "格式版本")
+    .arg("controls", "Record<string, unknown>[]", "点哪里、做什么")
+    .arg("joints", "string[]", "能开合的关节名")
+    .arg("states", "Record<string, unknown>[]", "命名状态")
+    .ret("{controls: number}")
+    .inner();
+
     reg.command("stage.note", "给物体记一段附加信息,存 GLB 时写进节点的 extras.livwerk", |ctx, a| {
         let id = args::s(a, "id", "").to_string();
         let st = stage(ctx);
