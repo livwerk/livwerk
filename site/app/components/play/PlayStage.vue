@@ -110,6 +110,7 @@ const selected = computed(() => {
 const turns = ref(0)
 const handle = computed(() => (turns.value, activeView.value && selected.value && stage?.operable(selected.value.id)) || null)
 function operate() {
+  playing.value = false
   if (selected.value) stage?.operate(selected.value.id)
   turns.value++
 }

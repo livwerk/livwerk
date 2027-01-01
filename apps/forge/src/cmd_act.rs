@@ -26,7 +26,7 @@ fn named(st: &Stage, name: &str, ids: &[String]) -> Result<String, ApiError> {
 
 fn bones(rig: &Rig) -> Value {
     let rest = rig.rest_world();
-    json!(rig.bones.iter().zip(&rest).map(|(b, w)| json!({"name": b.name, "in": if b.parent >= 0 { json!(rig.bones[b.parent as usize].name) } else { Value::Null }, "head": w.t, "tail": b.tail})).collect::<Vec<_>>())
+    json!(rig.bones.iter().zip(&rest).map(|(b, w)| json!({"name": b.name, "role": crate::retarget::canon(&b.name), "in": if b.parent >= 0 { json!(rig.bones[b.parent as usize].name) } else { Value::Null }, "head": w.t, "tail": b.tail})).collect::<Vec<_>>())
 }
 
 fn held(st: &Stage, a: &Value) -> Result<Clip, ApiError> {
@@ -41,8 +41,14 @@ fn held(st: &Stage, a: &Value) -> Result<Clip, ApiError> {
         let back = up.inverse().unwrap_or(Xf::ID);
         let way = norm_or(sub(own.tail, rest[b].t), Y);
         let mut put = |chan: Chan, vals: Vec<f32>| clip.tracks.push(Track { bone: bone.clone(), chan, times: vec![0.0], vals, step: false });
-        if v["turn"].is_array() || v["spin"].is_number() {
+        if v["turn"].is_array() || v["spin"].is_number() || v["aim"].is_array() || v["about"].is_array() {
             let mut r = q::axis_angle(way, args::f(v, "spin", 0.0));
+            if v["aim"].is_array() {
+                r = q::mul(crate::ik::arc(way, args::v3(v, "aim", way)?), r);
+            }
+            if v["about"].is_array() {
+                r = q::mul(q::axis_angle(args::v3(v, "about", Y)?, args::f(v, "deg", 0.0)), r);
+            }
             for k in v["turn"].as_array().into_iter().flatten() {
                 let to = args::v3(k, "to", Y)?;
                 let axis = cross(way, to);
@@ -122,6 +128,26 @@ pub fn register(reg: &mut Registry) {
         st.clips.insert(args::s(a, "id", "").to_string(), clip);
         Ok(Value::Null)
     }).open().inner();
+
+    reg.command("clip.seat", "How one place on a bending surface moves at given moments, relative to rest", |ctx, a| {
+        let st = ctx.get::<Stage>();
+        let mix = Mixer::new(st, &a["plays"])?;
+        let ids = vec![args::s(a, "id", "").to_string()];
+        let near = crate::ride::patch(st, &ids[0], args::v3(a, "at", [0.0; 3])?)?;
+        let small = Stage { rigs: st.rigs.clone(), objs: [(ids[0].clone(), near.obj.clone())].into_iter().collect(), ..Stage::default() };
+        let seat = |pos: &[V3]| near.ride.at(pos, &near.ride.normals(pos))[0];
+        let rest: Vec<V3> = near.obj.mesh.pos.iter().map(|p| near.obj.xf.point(*p)).collect();
+        let back = seat(&rest).inverse().unwrap_or(Xf::ID);
+        let soft = st.motions.get(&ids[0]);
+        let rows = args::floats(a, "times").iter().map(|t| {
+            let pos = match soft.and_then(|m| m.shape(*t)) {
+                Some(p) => near.from.iter().map(|k| p[*k as usize]).collect(),
+                None => match crate::morph::posed_with(&small, &ids, &mix.poses(st, *t)?, &mix.face(st, *t)?).remove(&ids[0]) { Some(p) => p.0, None => return Ok(Xf::ID) },
+            };
+            Ok(seat(&pos).mul(back))
+        }).collect::<Result<Vec<Xf>, ApiError>>()?;
+        Ok(json!({"at": rows.iter().map(|x| [x.x, x.y, x.z, x.t].concat()).collect::<Vec<_>>()}))
+    }).open().inner().readonly();
 
     reg.command("clip.bones", "Where bones are at given moments, relative to rest", |ctx, a| {
         let st = ctx.get::<Stage>();

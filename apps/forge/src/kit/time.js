@@ -24,10 +24,11 @@
     const [kind, name] = what.split(/:(.*)/s);
     if (kind === "joint") { const j = K.jointNow(p, t); if (name === undefined || name === "") return j; if (!(name in j)) throw new Error("No joint " + name + ". Available: " + Object.keys(j).join(", ")); return j[name]; }
     if (kind === "bone") return K.nowAt(p.bone(name, 0), t);
+    if (kind === "tip") return K.nowAt(p.bone(name), t);
     if (kind === "gap") return K.meet(p, find(name), t).gap;
     if (kind === "deep") return K.meet(p, find(name), t).deep;
     if (K.SKIN.includes(kind)) return K.skinned(p, t)[kind] ?? null;
-    throw new Error("timeline show does not recognize " + what + ". Options: at, turn, size, speed, joint, joint:name, bone:name, gap:piece, deep:piece, " + K.SKIN.join(", "));
+    throw new Error("timeline show does not recognize " + what + ". Options: at, turn, size, speed, joint, joint:name, bone:name, tip:name, gap:piece, deep:piece, " + K.SKIN.join(", "));
   };
   const spread = (head, v, out) => {
     if (Array.isArray(v)) v.forEach((x, i) => { out[head + "." + "xyz"[i]] = x; });

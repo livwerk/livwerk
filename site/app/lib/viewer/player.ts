@@ -3,8 +3,8 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Model } from './model'
 
 export interface Tint {
-  mats: THREE.MeshStandardMaterial[]
-  prop: 'color' | 'rough' | 'metal' | 'glow'
+  mats: (THREE.MeshStandardMaterial | THREE.Light)[]
+  prop: 'color' | 'rough' | 'metal' | 'glow' | 'power'
   track: THREE.Interpolant
 }
 
@@ -22,13 +22,16 @@ export async function readTints(gltf: GLTF): Promise<Tint[]> {
   const clip = parser.json.animations?.[0] as { channels: Channel[]; samplers: { input: number; output: number }[] } | undefined
   const out: Tint[] = []
   for (const c of clip?.channels ?? []) {
-    const [, kind, index, ...rest] = c.target.extensions?.KHR_animation_pointer?.pointer.split('/') ?? []
-    const prop = PROPS[rest.join('/')]
+    const [, kind, index, ...rest] = c.target.extensions?.KHR_animation_pointer?.pointer.replace('extensions/KHR_lights_punctual/', '').split('/') ?? []
+    const prop = kind === 'lights' ? (rest[0] === 'color' ? 'color' : 'power') : PROPS[rest.join('/')]
     const sampler = clip!.samplers[c.sampler]
-    if (kind !== 'materials' || !prop || !sampler) continue
-    const mats = new Set<THREE.MeshStandardMaterial>()
+    if (!prop || !sampler) continue
+    const mats = new Set<THREE.MeshStandardMaterial | THREE.Light>()
     gltf.scene.traverse((o) => {
-      if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (parser.associations.get(m)?.materials === Number(index)) mats.add(m)
+      const node = parser.associations.get(o)?.nodes
+      if (kind === 'lights') {
+        if (o instanceof THREE.Light && node !== undefined && parser.json.nodes[node]?.extensions?.KHR_lights_punctual?.light === Number(index)) mats.add(o)
+      } else if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (parser.associations.get(m)?.materials === Number(index)) mats.add(m)
     })
     const [times, values] = await Promise.all([sampler.input, sampler.output].map(i => parser.getDependency('accessor', i) as Promise<THREE.BufferAttribute>))
     out.push({ mats: [...mats], prop, track: new THREE.LinearInterpolant(times!.array, values!.array, values!.itemSize) })
@@ -73,6 +76,7 @@ export class Player {
       const v = track.evaluate(this.time) as ArrayLike<number>
       for (const m of mats) {
         if (prop === 'color') m.color.setRGB(v[0]!, v[1]!, v[2]!)
+        else if (m instanceof THREE.Light) m.intensity = v[0]!
         else if (prop === 'glow') m.emissive.setRGB(v[0]!, v[1]!, v[2]!)
         else if (prop === 'rough') m.roughness = v[0]!
         else m.metalness = v[0]!
