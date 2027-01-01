@@ -111,7 +111,7 @@ pub fn lay(core: &Core, a: &Value) -> Result<Value, ApiError> {
         NETS.put(key, Arc::new(s));
     }
     let s = sheet(how)?;
-    let mut out = kept(core, &format!("片{how}{}", a["thick"]), || Ok(sheet_mesh(&s.0, args::f(a, "slack", 0.0), args::f(a, "thick", 0.0))))?;
+    let mut out = kept(core, &format!("片{how}{}{}", a["thick"], a["coarse"]), || Ok(sheet_mesh(&s.0, args::f(a, "slack", 0.0), args::f(a, "coarse", 1.0), args::f(a, "thick", 0.0))))?;
     if let Some(o) = &s.1 {
         out["off"] = json!({"most": o.most, "over": o.over, "at": o.at, "mean": o.mean});
     }
@@ -144,9 +144,9 @@ fn plain(a: &Value) -> Result<Sheet, ApiError> {
     Ok(Sheet { net, load, shut, kinks: Vec::new() })
 }
 
-fn sheet_mesh(s: &Sheet, slack: f32, thick: f32) -> Mesh {
+fn sheet_mesh(s: &Sheet, slack: f32, coarse: f32, thick: f32) -> Mesh {
     let (lo, hi) = s.net.iter().flatten().fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, *p), vmax(h, *p)));
-    let (g, _) = s.grid(if slack > 0.0 { slack } else { (dist(lo, hi) * 0.0002).clamp(2e-5, if s.kinks.is_empty() { 0.001 } else { 0.0003 }) });
+    let (g, _) = s.grid(coarse.max(1.0) * if slack > 0.0 { slack } else { (dist(lo, hi) * 0.0002).clamp(2e-5, if s.kinks.is_empty() { 0.001 } else { 0.0003 }) }, if coarse > 1.0 { 0.03 } else { 1.0 });
     shell(&g.iter().map(|r| r.iter().map(|q| (q.p, q.n())).collect()).collect::<Vec<_>>(), s.shut, thick)
 }
 
@@ -247,7 +247,7 @@ pub fn dent(core: &Core, a: &Value) -> Result<Value, ApiError> {
             seams.extend(crate::dent::dent(&mut w, axes, &sides, &depth).map_err(ApiError::bad_args)?);
         }
         found = Some(json!(seams.iter().map(|s| json!({"join": s.join, "gap": s.gap, "turn": s.turn, "bend": s.bend})).collect::<Vec<_>>()).to_string());
-        Ok(crate::hem::build(&w, &[], 0.0))
+        Ok(crate::hem::build(&w, &[], 0.0, 5))
     })?;
     let key = key_of(a);
     let store = core.keep.as_ref().map(|k| (k, k.own(key)));
@@ -292,7 +292,7 @@ pub fn panel(core: &Core, a: &Value) -> Result<Value, ApiError> {
             crate::hem::border(&mut w, hems.len());
             hems.push(hem(&a["rim"])?);
         }
-        Ok(crate::hem::build(&w, &hems, thick))
+        Ok(crate::hem::build(&w, &hems, thick, (5.0 / args::f(a, "coarse", 1.0).max(1.0).sqrt()).round().max(2.0) as usize))
     })?;
     if out.is_object() {
         out["missed"] = json!(missed.into_inner());

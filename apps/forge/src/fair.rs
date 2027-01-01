@@ -57,17 +57,35 @@ pub fn ders(n: usize, t: f64) -> (usize, [[f64; 4]; 4]) {
     let spans = n - 3;
     let x = t.clamp(0.0, 1.0) * spans as f64;
     let s = (x as usize).min(spans - 1);
-    let knot = |i: usize| (i as i64 - 3).clamp(0, spans as i64) as f64;
-    fn one(i: usize, p: usize, k: usize, x: f64, cur: usize, knot: &dyn Fn(usize) -> f64) -> f64 {
-        if p == 0 {
-            return if i == cur { 1.0 } else { 0.0 };
-        }
-        let (a, b) = (knot(i + p) - knot(i), knot(i + p + 1) - knot(i + 1));
-        let part = |d: f64, i: usize, w: f64| if d > 0.0 { w / d * one(i, p - 1, k.saturating_sub(1), x, cur, knot) } else { 0.0 };
-        if k > 0 { p as f64 * (part(a, i, 1.0) - part(b, i + 1, 1.0)) } else { part(a, i, x - knot(i)) + part(b, i + 1, knot(i + p + 1) - x) }
-    }
     let m = spans as f64;
-    (s, core::array::from_fn(|k| core::array::from_fn(|r| one(s + r, 3, k, x, s + 3, &knot) * m.powi(k as i32))))
+    let knot: [f64; 8] = core::array::from_fn(|i| ((s + i) as i64 - 3).clamp(0, spans as i64) as f64);
+    let mut low = [[0f64; 5]; 4];
+    low[0][3] = 1.0;
+    for p in 1..4 {
+        for r in 3 - p..4 {
+            let (a, b) = (knot[r + p] - knot[r], knot[r + p + 1] - knot[r + 1]);
+            let left = if a > 0.0 { (x - knot[r]) / a * low[p - 1][r] } else { 0.0 };
+            let right = if b > 0.0 { (knot[r + p + 1] - x) / b * low[p - 1][r + 1] } else { 0.0 };
+            low[p][r] = left + right;
+        }
+    }
+    let mut out = [[0f64; 4]; 4];
+    out[0].copy_from_slice(&low[3][..4]);
+    let mut scale = 1.0;
+    for k in 1..4 {
+        scale *= m;
+        let mut d = low[3 - k];
+        for p in 4 - k..4 {
+            for r in 0..4 {
+                let (a, b) = (knot[r + p] - knot[r], knot[r + p + 1] - knot[r + 1]);
+                let left = if a > 0.0 { d[r] / a } else { 0.0 };
+                let right = if b > 0.0 { d[r + 1] / b } else { 0.0 };
+                d[r] = p as f64 * (left - right);
+            }
+        }
+        out[k] = core::array::from_fn(|r| d[r] * scale);
+    }
+    (s, out)
 }
 
 fn tent(x: f64, k: usize) -> f64 {
@@ -91,12 +109,13 @@ impl Net {
         Net { nu, nv, size, folds, all }
     }
 
-    fn row(&self, u: f64, v: f64, du: usize, dv: usize) -> Row {
+    fn rows<const N: usize>(&self, u: f64, v: f64, want: [(usize, usize); N], mut put: impl FnMut(usize, usize, f64)) {
         let ((i, a), (j, b)) = (ders(self.nu, u), ders(self.nv, v));
-        let mut out = Vec::with_capacity(20);
-        for p in 0..4 {
-            for q in 0..4 {
-                out.push(((i + p) * self.nv + j + q, a[du][p] * b[dv][q]));
+        for (n, (du, dv)) in want.into_iter().enumerate() {
+            for p in 0..4 {
+                for q in 0..4 {
+                    put(n, (i + p) * self.nv + j + q, a[du][p] * b[dv][q]);
+                }
             }
         }
         for c in &self.folds {
@@ -105,20 +124,33 @@ impl Net {
                 continue;
             }
             let (s, e) = ders(c.n, (u - c.from) / w);
-            let k = tent(x, dv) / c.wide.powi(dv as i32) / w.powi(du as i32);
-            for p in 0..4 {
-                let i = s + p;
-                if c.from > 0.0 && i < 3 || c.to < 1.0 && i + 3 >= c.n {
-                    continue;
+            for (n, (du, dv)) in want.into_iter().enumerate() {
+                let k = tent(x, dv) / c.wide.powi(dv as i32) / w.powi(du as i32);
+                for p in 0..4 {
+                    let i = s + p;
+                    if c.from > 0.0 && i < 3 || c.to < 1.0 && i + 3 >= c.n {
+                        continue;
+                    }
+                    put(n, c.base + i, e[du][p] * k);
                 }
-                out.push((c.base + i, e[du][p] * k));
             }
         }
+    }
+
+    fn row(&self, u: f64, v: f64) -> Row {
+        let mut out = Vec::with_capacity(20);
+        self.rows(u, v, [(0, 0)], |_, i, w| out.push((i, w)));
         out
     }
 
-    fn at(&self, x: &[P3], u: f64, v: f64, du: usize, dv: usize) -> P3 {
-        self.row(u, v, du, dv).iter().fold([0.0; 3], |s, (i, w)| core::array::from_fn(|k| s[k] + x[*i][k] * w))
+    fn at<const N: usize>(&self, x: &[P3], u: f64, v: f64, want: [(usize, usize); N]) -> [P3; N] {
+        let mut out = [[0f64; 3]; N];
+        self.rows(u, v, want, |n, i, w| (0..3).for_each(|k| out[n][k] += x[i][k] * w));
+        out
+    }
+
+    fn spot(&self, x: &[P3], u: f64, v: f64) -> P3 {
+        self.at(x, u, v, [(0, 0)])[0]
     }
 
     fn energy(&self) -> Skyline {
@@ -133,11 +165,14 @@ impl Net {
         let us = stops(self.nu, self.folds.iter().flat_map(|c| [c.from, c.to]).collect());
         let vs = stops(self.nv, self.folds.iter().flat_map(|c| [c.v - c.wide, c.v, c.v + c.wide]).collect());
         let [lu, lv] = self.size;
+        const BEND: [(usize, usize); 7] = [(3, 0), (2, 1), (1, 2), (0, 3), (2, 0), (1, 1), (0, 2)];
+        let cost: [f64; 7] = core::array::from_fn(|n| [1.0, 3.0, 3.0, 1.0, 0.02, 0.04, 0.02][n] * lu * lv / (lu.powi(BEND[n].0 as i32) * lv.powi(BEND[n].1 as i32)).powi(2));
+        let mut rows: [Row; 7] = Default::default();
         for (u, wu) in &us {
             for (v, wv) in &vs {
-                for (du, dv, k) in [(3, 0, 1.0), (2, 1, 3.0), (1, 2, 3.0), (0, 3, 1.0), (2, 0, 0.02), (1, 1, 0.04), (0, 2, 0.02)] {
-                    m.add(&self.row(*u, *v, du, dv), wu * wv * lu * lv * k / (lu.powi(du as i32) * lv.powi(dv as i32)).powi(2));
-                }
+                rows.iter_mut().for_each(Vec::clear);
+                self.rows(*u, *v, BEND, |n, i, w| rows[n].push((i, w)));
+                rows.iter().zip(cost).for_each(|(r, k)| m.add(r, wu * wv * k));
             }
         }
         m
@@ -175,10 +210,10 @@ impl Skyline {
             for j in fi..i {
                 let fj = self.from[j];
                 let lo = fi.max(fj);
-                let s: f64 = row[lo - fi..j - fi].iter().zip(&done[j][lo - fj..j - fj]).map(|(x, y)| x * y).sum();
+                let s = along(&row[lo - fi..j - fi], &done[j][lo - fj..j - fj]);
                 row[j - fi] = (row[j - fi] - s) / done[j][j - fj];
             }
-            let s: f64 = row[..i - fi].iter().map(|x| x * x).sum();
+            let s = along(&row[..i - fi], &row[..i - fi]);
             row[i - fi] = (row[i - fi] - s).max(1e-300).sqrt();
             for k in 0..3 {
                 let s: f64 = (fi..i).map(|j| row[j - fi] * b[j][k]).sum();
@@ -194,6 +229,16 @@ impl Skyline {
             }
         }
     }
+}
+
+fn along(a: &[f64], b: &[f64]) -> f64 {
+    let (x, y) = (a.chunks_exact(8), b.chunks_exact(8));
+    let rest: f64 = x.remainder().iter().zip(y.remainder()).map(|(x, y)| x * y).sum();
+    let mut lanes = [0f64; 8];
+    for (x, y) in x.zip(y) {
+        (0..8).for_each(|k| lanes[k] += x[k] * y[k]);
+    }
+    lanes.iter().sum::<f64>() + rest
 }
 
 fn run(p: &[V3]) -> Vec<f64> {
@@ -214,7 +259,7 @@ fn wide(p: V3) -> P3 {
 
 fn foot(net: &Net, x: &[P3], d: &mut Dot, most: f64) {
     for _ in 0..3 {
-        let (s, a, b) = (net.at(x, d.u, d.v, 0, 0), net.at(x, d.u, d.v, 1, 0), net.at(x, d.u, d.v, 0, 1));
+        let [s, a, b] = net.at(x, d.u, d.v, [(0, 0), (1, 0), (0, 1)]);
         let r: P3 = core::array::from_fn(|k| d.p[k] - s[k]);
         let dt = |a: &P3, b: &P3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
         let (aa, ab, bb, ra, rb) = (dt(&a, &a), dt(&a, &b), dt(&b, &b), dt(&r, &a), dt(&r, &b));
@@ -270,7 +315,7 @@ pub fn fair(lines: &[Line], guides: &[Line]) -> Result<(Sheet, Off), String> {
 fn told(net: &Net, x: &[P3], dots: &[Dot]) -> Off {
     let mut o = Off { most: 0.0, over: 0.0, at: [0.0; 3], mean: 0.0 };
     for d in dots {
-        let s = net.at(x, d.u, d.v, 0, 0);
+        let s = net.spot(x, d.u, d.v);
         let e = (0..3).map(|k| (s[k] - d.p[k]).powi(2)).sum::<f64>().sqrt();
         o.mean += (e / dots.len() as f64) as f32;
         if (e / d.tol) as f32 > o.over {
@@ -290,7 +335,7 @@ fn settle(net: &Net, start: &[Dot], guides: &[Line], step: f64) -> (f64, Vec<P3>
     let mean = |m: &Skyline| m.rows.iter().map(|r| r[r.len() - 1]).sum::<f64>() / net.all as f64;
     let mut w = vec![0f64; own];
     let mut data = Skyline::new(net.all);
-    dots.iter().for_each(|d| data.add(&net.row(d.u, d.v, 0, 0), 1.0));
+    dots.iter().for_each(|d| data.add(&net.row(d.u, d.v), 1.0));
     let first = mean(&stiff) / mean(&data).max(1e-12);
     w.fill(first);
     let mut idle = 0;
@@ -302,7 +347,7 @@ fn settle(net: &Net, start: &[Dot], guides: &[Line], step: f64) -> (f64, Vec<P3>
             a.add(&vec![(i, 1.0)], 1e-9);
         }
         for (d, w) in dots.iter().zip(&w) {
-            let r = net.row(d.u, d.v, 0, 0);
+            let r = net.row(d.u, d.v);
             r.iter().for_each(|(i, k)| (0..3).for_each(|c| b[*i][c] += k * d.p[c] * w));
             a.add(&r, *w);
         }
@@ -315,7 +360,7 @@ fn settle(net: &Net, start: &[Dot], guides: &[Line], step: f64) -> (f64, Vec<P3>
             continue;
         }
         if turn == 6 && !guides.is_empty() {
-            let grid: Vec<(f64, f64, P3)> = (0..=60).flat_map(|i| (0..=40).map(move |j| (i as f64 / 60.0, j as f64 / 40.0))).map(|(u, v)| (u, v, net.at(&b, u, v, 0, 0))).collect();
+            let grid: Vec<(f64, f64, P3)> = (0..=60).flat_map(|i| (0..=40).map(move |j| (i as f64 / 60.0, j as f64 / 40.0))).map(|(u, v)| (u, v, net.spot(&b, u, v))).collect();
             for g in guides {
                 for p in &g.p {
                     let p = wide(*p);
@@ -330,7 +375,7 @@ fn settle(net: &Net, start: &[Dot], guides: &[Line], step: f64) -> (f64, Vec<P3>
         if turn > 2 && turn % 2 == 1 {
             dots.iter_mut().for_each(|d| foot(net, &b, d, step));
         }
-        let e: Vec<f64> = dots.iter().map(|d| { let s = net.at(&b, d.u, d.v, 0, 0); (0..3).map(|k| (s[k] - d.p[k]).powi(2)).sum::<f64>().sqrt() / d.tol }).collect();
+        let e: Vec<f64> = dots.iter().map(|d| { let s = net.spot(&b, d.u, d.v); (0..3).map(|k| (s[k] - d.p[k]).powi(2)).sum::<f64>().sqrt() / d.tol }).collect();
         let most = e.iter().copied().fold(0.0, f64::max);
         let load = w.iter().sum::<f64>();
         let ok = most <= 1.0;
@@ -358,7 +403,7 @@ fn sheet(net: &Net, x: &[P3], lines: &[Line]) -> Sheet {
         let soft = (0..=32).map(|i| {
             let (t, h) = (i as f64 / 32.0, 1e-3);
             let u = c.from + (c.to - c.from) * t;
-            let (l, r) = (net.at(x, u, (c.v - h * c.wide).max(0.0), 0, 1), net.at(x, u, (c.v + h * c.wide).min(1.0), 0, 1));
+            let [l, r] = [(c.v - h * c.wide).max(0.0), (c.v + h * c.wide).min(1.0)].map(|v| net.at(x, u, v, [(0, 1)])[0]);
             let size = |p: &P3| (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt().max(1e-9);
             let cos = (0..3).map(|k| l[k] * r[k]).sum::<f64>() / (size(&l) * size(&r));
             let half = (cos.clamp(-1.0, 1.0).acos() * 0.5).tan();

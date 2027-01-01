@@ -27,8 +27,6 @@ struct Post {
 
 type Row = Vec<(V3, V3)>;
 
-const ARC: usize = 5;
-
 pub fn border(w: &mut Work, cut: usize) {
     let mut open: HashMap<(u32, u32), ()> = HashMap::new();
     for t in &w.tris {
@@ -118,27 +116,27 @@ fn posts(w: &Work, c: &[((u32, u32), Mark)], shut: bool, hems: &[Hem]) -> Vec<Po
     out
 }
 
-fn profile(p: V3, n: V3, q: &Post, thick: f32) -> (Row, Row) {
+fn profile(p: V3, n: V3, q: &Post, thick: f32, arc: usize) -> (Row, Row) {
     let side = norm_or(q.o, X);
     let at = |x: f32, y: f32, a: f32, b: f32| (madd(madd(p, q.o, x), n, y), add(mul(side, a), mul(n, b)));
     let (r, deep) = (q.round, q.deep.max(thick));
-    let (mut out, mut own) = (Vec::with_capacity(ARC * 2 + 4), Vec::with_capacity(ARC * 2 + 4));
+    let (mut out, mut own) = (Vec::with_capacity(arc * 2 + 4), Vec::with_capacity(arc * 2 + 4));
     let mut both = |x: f32, y: f32, a: f32, b: f32, hold: Option<V2>| {
         out.push(at(x, y, a, b));
         let [u, v] = hold.unwrap_or([x - a * thick, y - b * thick]);
         own.push(at(u, v, -a, -b));
     };
-    let angle = |k: usize| { let a = fm::PIF * 0.5 * k as f32 / ARC as f32; (fm::sinf(a), fm::cosf(a)) };
+    let angle = |k: usize| { let a = fm::PIF * 0.5 * k as f32 / arc as f32; (fm::sinf(a), fm::cosf(a)) };
     let corner = (r < thick).then_some([r - thick, -thick]);
     if r > 0.0 {
-        (0..=ARC).for_each(|k| { let (s, c) = angle(k); both(r * s, -r * (1.0 - c), s, c, corner) });
+        (0..=arc).for_each(|k| { let (s, c) = angle(k); both(r * s, -r * (1.0 - c), s, c, corner) });
     } else {
         both(0.0, 0.0, 1.0, 0.0, corner);
     }
     let turn = r.max(thick + 5e-4);
     if q.lip > 0.0 && deep > r + turn {
         both(r, turn - deep, 1.0, 0.0, None);
-        (1..=ARC).for_each(|k| { let (s, c) = angle(k); both(r - turn * (1.0 - c), turn - deep - turn * s, c, -s, None) });
+        (1..=arc).for_each(|k| { let (s, c) = angle(k); both(r - turn * (1.0 - c), turn - deep - turn * s, c, -s, None) });
         both(r - turn - q.lip, -deep, 0.0, -1.0, None);
     } else if deep > r {
         both(r, -deep, 1.0, 0.0, None);
@@ -242,7 +240,7 @@ fn face(m: &mut Mesh, w: &Work, at: &[V3], flip: bool) {
     }
 }
 
-pub fn build(w: &Work, hems: &[Hem], thick: f32) -> Mesh {
+pub fn build(w: &Work, hems: &[Hem], thick: f32, arc: usize) -> Mesh {
     let mut m = Mesh::new();
     m.mat("default");
     face(&mut m, w, &w.p, false);
@@ -257,7 +255,7 @@ pub fn build(w: &Work, hems: &[Hem], thick: f32) -> Mesh {
         if thick > 0.0 && bare {
             posts.iter_mut().for_each(|q| q.round = q.round.min(thick * 0.45));
         }
-        let (mut out, mut own): (Vec<Row>, Vec<Row>) = posts.iter().map(|q| profile(w.p[q.v as usize], w.n[q.v as usize], q, thick)).unzip();
+        let (mut out, mut own): (Vec<Row>, Vec<Row>) = posts.iter().map(|q| profile(w.p[q.v as usize], w.n[q.v as usize], q, thick, arc)).unzip();
         level(&mut out);
         level(&mut own);
         if let Some(d) = pipe {
