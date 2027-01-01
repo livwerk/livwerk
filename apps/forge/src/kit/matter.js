@@ -7,11 +7,11 @@
   const num = (x) => +x.toFixed(4);
   const part = (who, k, v, hi = 1) => { if (!(v >= 0 && v <= hi)) throw new Error(who + " " + k + " must be a number from 0 to " + hi); return v; };
   const WOOD = {
-    oak: { sawn: 72, color: "#a8804f", ring: 2.3, contrast: 0.3, pore: 0.27, streak: 0.9, wave: 10 },
-    walnut: { sawn: 76, color: "#5b3d2a", ring: 2.8, contrast: 0.4, pore: 0.2, wave: 14, red: 0.1 },
-    maple: { color: "#cfae7f", ring: 1.9, contrast: 0.13, pore: 0.07, streak: 0.45, vary: 0.3, wave: 6 },
+    oak: { sawn: 72, color: "#a8804f", ring: 2.6, contrast: 0.42, pore: 0.34, ray: 1, streak: 0.6, wave: 10 },
+    walnut: { sawn: 76, color: "#5b3d2a", ring: 2.8, contrast: 0.48, pore: 0.26, ray: 0.3, streak: 0.8, wave: 14, red: 0.1 },
+    maple: { color: "#cfae7f", ring: 1.9, contrast: 0.16, pore: 0.07, ray: 0.7, streak: 0.45, vary: 0.3, wave: 6 },
     pine: { sawn: 84, color: "#c9a26e", ring: 5.2, contrast: 0.36, pore: 0.06, streak: 0.35, vary: 0.5, wave: 12 },
-    cherry: { sawn: 78, color: "#95552f", ring: 2.1, contrast: 0.2, pore: 0.09, streak: 0.5, wave: 10, red: 0.25 },
+    cherry: { sawn: 78, color: "#95552f", ring: 2.1, contrast: 0.24, pore: 0.09, ray: 0.6, streak: 0.5, wave: 10, red: 0.25 },
     mahogany: { color: "#6b3220", ring: 2.4, contrast: 0.26, pore: 0.22, streak: 0.8, wave: 6, red: 0.35 },
     teak: { sawn: 64, color: "#8f6233", ring: 2.2, contrast: 0.42, pore: 0.24, streak: 0.9, wave: 12 },
     ash: { sawn: 80, color: "#c3a47a", ring: 3.4, contrast: 0.36, pore: 0.24, streak: 0.6, wave: 12 },
@@ -48,7 +48,7 @@
         if (finish !== "smooth" && finish !== "polished") throw new Error("mat.concrete finish must be smooth, polished or formed (formwork joints and tie holes, for walls)");
         const shine = finish === "polished";
         return surface("concrete", {
-          name: "concrete " + finish + " " + color, color, seed, rough: shine ? 0.34 : 0.86, coat: shine ? 0.25 : undefined, coat_rough: shine ? 0.18 : undefined, size: 4096,
+          name: "concrete " + finish + " " + color, color, seed, rough: shine ? 0.34 : 0.86, coat: shine ? 0.25 : undefined, coat_rough: shine ? 0.18 : undefined, size: 2048,
           on: [
             { noise: [420, 300], color: shade(color, 0.8, 0.02), mix: 0.55, rough: shine ? 0.46 : 0.92 }, { noise: [110, 150], color: shade(color, 1.16), mix: 0.42, amount: 0.42 }, { noise: [34, 42], color: shade(color, 0.84), mix: 0.3 },
             { noise: [9, 11], color: shade(color, 0.9), mix: 0.3 }, { cement: 5.5, amount: pores, color: shade(color, 0.5), mix: 0.8, bump: shine ? 0.7 : 1.5, rough: 0.95, vary: 0.07 },
@@ -59,7 +59,7 @@
     terrazzo: {
       own: ["color", "chips", "size", "seed"],
       make: ({ color = "#d9d4ca", chips = ["#a89f94", "#6f6862", "#c98f6b", "#efe9de", "#4b5a55"], size = 14, seed = 1 }) => surface("terrazzo", {
-        name: "terrazzo " + color, color, seed, rough: 0.26, coat: 0.35, coat_rough: 0.08, size: 4096,
+        name: "terrazzo " + color, color, seed, rough: 0.26, coat: 0.35, coat_rough: 0.08, size: 2048,
         on: [{ noise: [60, 80], color: shade(color, 0.93), mix: 0.5 }, { noise: [1.4, 1.6], color: shade(color, 0.78), mix: 0.35 }, { grain: [num(size * 0.16), size], color: [].concat(chips), amount: 0.62, mix: 0.94, vary: 0.12 }],
       }),
     },
@@ -70,7 +70,7 @@
     granite: {
       own: ["color", "grain", "polish", "seed"],
       make: ({ color = "#9a8f88", grain = 3.4, polish = 0.75, seed = 1 }) => surface("granite", {
-        name: "granite " + color, color, seed, rough: num(0.7 - 0.55 * part("mat.granite", "polish", polish)), coat: num(0.45 * polish), coat_rough: 0.08, size: 4096,
+        name: "granite " + color, color, seed, rough: num(0.7 - 0.55 * part("mat.granite", "polish", polish)), coat: num(0.45 * polish), coat_rough: 0.08, size: 2048,
         on: [
           { noise: [70, 90], color: shade(color, 0.86), mix: 0.4 }, { grain: [num(grain * 0.5), num(grain * 1.5)], color: [shade(color, 1.28), shade(color, 1.12, 0.05), shade(color, 0.82), mix(color, "#efe9e2", 0.6)], amount: 0.8, mix: 0.85, vary: 0.14 },
           { grain: [num(grain * 0.35), num(grain * 0.8)], color: ["#2a2826", "#3a3734", "#4c4741"], amount: 0.3, mix: 0.88, vary: 0.2 }, { noise: num(grain * 0.24), color: shade(color, 0.72), mix: 0.3 },
@@ -110,7 +110,7 @@
         if (!(clarity > 0)) throw new Error("mat.water clarity is how many meters you can see into the water: 0.3 murky, 2 a pond, 20 a clear sea");
         part("mat.water", "ripple", ripple);
         const absorb = read(tint).map((x) => num(Math.min(400, -Math.log(API.clamp(x ** 2.2, 0.004, 0.98)) / clarity)));
-        return surface("water", { name: ["water", tint, clarity, ripple].join(" "), color: "#ffffff", rough: 0.02, seed, "surf.absorb": absorb, clear: 1, ior: 1.33, ...(ripple ? { on: [{ ripple: size, bump: num(size * 0.14 * ripple), amount: 0.45, mix: 0 }], size: 2048 } : {}) });
+        return surface("water", { name: ["water", tint, clarity, ripple].join(" "), color: "#ffffff", rough: 0.02, seed, "surf.absorb": absorb, clear: 1, ior: 1.33, ...(ripple ? { on: [{ ripple: size, bump: num(size * 0.1 * ripple), amount: 0.45, mix: 0 }], size: 1024 } : {}) });
       },
     },
     ice: {

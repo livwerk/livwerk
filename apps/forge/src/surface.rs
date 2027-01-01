@@ -116,6 +116,10 @@ impl Layer {
         }
     }
 
+    fn fades(&self) -> f32 {
+        if matches!(self.named(), "hide" | "cement") { self.a * 6.0 } else { self.least() }
+    }
+
     fn brick(&self, u: f32, v: f32, t: [f32; 2], px: f32) -> (f32, f32) {
         let [p, q] = self.turn;
         let long = fm::sqrtf((p * p + q * q) as f32);
@@ -231,6 +235,7 @@ impl Layer {
 fn spread(layers: &[Layer], asked: Option<f32>, reach: f32, most: f32, near: f32) -> [f32; 2] {
     let least = layers.iter().map(Layer::least).fold(f32::MAX, f32::min);
     let want = asked.unwrap_or_else(|| layers.iter().map(Layer::wants).fold(0f32, f32::max).max((reach * 600.0).min(most * least / 2.6)).clamp(30.0, 3000.0).min(if near > 0.0 { (most * near * 1.03).max(layers.iter().map(|l| l.a.max(l.b)).fold(0.0, f32::max) * 1.2) } else { f32::MAX }));
+    let want = if asked.is_none() && reach > 0.0 && layers.iter().any(|l| l.named() == "cement") { want.min((reach * 1600.0).max(300.0)) } else { want };
     let Some(l) = layers.iter().find(|l| matches!(l.named(), "weave" | "grid")) else { return [want; 2] };
     let long = fm::sqrtf((l.turn[0] * l.turn[0] + l.turn[1] * l.turn[1]) as f32);
     let (x, y) = if l.named() == "weave" { (l.a * 2.0, l.a * 2.0) } else { (l.a, l.b * if l.shift > 0.0 { 2.0 } else { 1.0 }) };
@@ -273,7 +278,7 @@ pub fn register(reg: &mut Registry) {
         let need = (t[0].max(t[1]) / least.max(1e-4) * 2.6).max(if args::f(a, "near", 0.0) > 0.0 { t[0].max(t[1]) / args::f(a, "near", 0.0) / 1.03 } else { 0.0 }) as usize;
         let n = [512, 1024, 2048, 4096].into_iter().find(|s| *s >= need).unwrap_or(4096).max(under.as_ref().and_then(|x| x.0.as_ref()).map_or(0, |t| t.w as usize)).min(most);
         let px = t[0].max(t[1]) / n as f32;
-        let faint: Vec<Value> = layers.iter().enumerate().filter(|(_, l)| l.least() < px * 1.3).map(|(i, l)| {
+        let faint: Vec<Value> = layers.iter().enumerate().filter(|(_, l)| l.fades() < px * 1.3).map(|(i, l)| {
             let big = layers.iter().enumerate().max_by(|x, y| x.1.wants().total_cmp(&y.1.wants())).map_or(0, |x| x.0);
             json!({"layer": i, "shape": l.named(), "finest_mm": px * 2.6, "tile_m": (l.least() * n as f32 / 2.6 / 1000.0 * 1000.0).round() / 1000.0, "because": big, "because_shape": layers[big].named()})
         }).collect();
@@ -324,6 +329,13 @@ pub fn register(reg: &mut Registry) {
         drop(rows);
         let tile = t.map(|x| x / 1000.0);
         store(stage(ctx), &id, &k, tile, deep / 1000.0, (deep / 1000.0 / tile[0] * 60.0).clamp(0.0, 1.0));
+        if !layers.is_empty() && layers.iter().all(|l| l.named() == "ripple") && let Some(m) = stage(ctx).mats.get_mut(&id) {
+            (m.base, m.base_tex, m.data_tex) = ([base[0], base[1], base[2], 1.0], None, None);
+            m.put("surf.rough_map", 0.0);
+            m.put("surf.rough", rough);
+            m.put("surf.metal", metal);
+            [".base", ".data", ".height"].iter().for_each(|k| drop(stage(ctx).texs.remove(&format!("{id}{k}"))));
+        }
         if let Some((_, _, Some(own), mat, _)) = under {
             bumps(stage(ctx), &id, &own, mat.num("surf.normal"));
         }

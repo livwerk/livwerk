@@ -15,7 +15,7 @@
     API[kind] = (o = {}) => new Stock(kind, { ...spec.base, ...pick(kind, o, spec.own) });
   };
   define("wood", {
-    own: ["ring", "contrast", "color", "wave", "pore", "seed", "log", "vary", "streak", "red"],
+    own: ["ring", "contrast", "color", "wave", "pore", "seed", "log", "vary", "streak", "red", "ray"],
     base: { ring: 2.4, contrast: 0.35, color: "#6b4730", wave: 8, pore: 0.2, seed: 1, log: 380, vary: 0.45, streak: 1, red: 0 },
     data(s) {
       const c = lin(s.color), k = s.contrast, dark = c.map((x, i) => x * Math.exp(-1.75 * k * [0.86, 1.08, 1.2][i])), light = c.map((x, i) => Math.min(0.9, x * Math.exp(1.1 * k * [0.9, 1.05, 1.18][i])));
@@ -28,7 +28,7 @@
         big: [Math.min(8, 0.13 / d / d), d * 0.6, d * 1.25], small: [Math.min(30, 0.35 / d / d), d * 0.3, d * 0.6], fibre: [[0.35, 0.5], [0.9, 0.7], [2.6, 0.8], [8, 0.9]],
       };
     },
-    wear: (s) => ({ "stock.on": 1, "stock.wave": [s.wave / 1000 * 3, s.wave / 1000 * 0.9, 1 / LOGS], "stock.fibre": 0.13 + 0.14 * s.contrast, "stock.pore": [0.8, s.pore * 0.00022, 0] }),
+    wear: (s) => ({ "stock.on": 1, "stock.wave": [s.wave / 1000 * 3, s.wave / 1000 * 0.9, 1 / LOGS], "stock.fibre": 0.13 + 0.14 * s.contrast, "stock.pore": [0.8, s.pore * 0.00022, 0], ...(s.ray ? { "stock.ray": s.ray } : {}) }),
   });
   define("stone", {
     own: ["vein", "gap", "color", "dye", "contrast", "flow", "seed", "thread", "strands", "twigs", "hairs", "fan", "rust", "dark", "grit", "block", "net", "shard", "pale", "fill"],
@@ -259,7 +259,7 @@
     }
     if (K.live) return;
     const ids = engine.call("stock.bake", {}).raw;
-    if (ids.length) API.forge.call("stock.bake", { ids, px: dot ? 1000 / dot : Math.min(1400, 1158 / (K.near ?? 1.2)) / rough, ...(rough > 1 ? { most: 1024 } : {}) });
+    if (ids.length) API.forge.call("stock.bake", { ids, px: dot ? 1000 / dot : Math.min(1400, 1158 / (K.near ?? 1.2)) / rough, ...(rough > 1 || dot ? {} : { eyes: K.eyes() }), ...(rough > 1 ? { most: 1024 } : {}) });
   };
   API.faces = (list, { width: wide = 2, mm = 1, tiled = false } = {}) => {
     const rocks = new Map(), cells = [], at = [];

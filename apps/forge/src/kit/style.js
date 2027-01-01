@@ -172,4 +172,5 @@
     styles: () => [...packs.values()].map(({ name, pack }) => ({ name, title: pack.title, note: pack.note, model: pack.shade?.model ?? "trace", params: copy(pack.params ?? {}), presets: Object.keys(pack.presets ?? {}), shaders: Object.entries(pack.shaders ?? {}).map(([k, s]) => ({ name: k, stage: s.stage, fallback: s.fallback })) })),
     materials: (who) => K.trial(() => { K.names(); return K.tellOff("__space", { op: "materials", a: named(who) }); }),
   });
+  for (const [name, pack] of Object.entries(K.packs)) API.style(name, pack);
 })();
