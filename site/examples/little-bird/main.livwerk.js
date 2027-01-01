@@ -10,7 +10,7 @@ const loose = { float: true, through: true }
 
 const body = ball("body", { radius: [0.05, 0.047, 0.05], mat: skin }).center([0, 0.064, 0], loose)
 const head = ball("head", { radius: [0.0385, 0.036, 0.0375], mat: skin }).center([0, 0.112, 0.011], loose)
-const eyes = [-1, 1].map((s) => ball("eye", { radius: 0.0083, mat: { color: "#0e0704", rough: 0.04, coat: 1 } }).center([s * 0.0192, 0.1165, 0.0405], loose))
+const eyes = [-1, 1].map((s) => ball("eye", { radius: 0.0083, mat: { color: "#0e0704", rough: 0.05, coat: 0.45 } }).center([s * 0.0192, 0.1165, 0.0405], loose))
 const upper = limb("upper beak", { path: [[0, 0.1085, 0.042], [0, 0.1086, 0.053], [0, 0.1052, 0.0628]], radius: [0.0082, 0.0062, 0.0012], flat: 0.75, mat: horn, ...loose })
 const lower = limb("lower beak", { path: [[0, 0.1032, 0.042], [0, 0.1018, 0.05], [0, 0.1022, 0.0568]], radius: [0.0061, 0.0046, 0.001], flat: 0.6, mat: horn, ...loose })
 const wing = (s) => ball("wing", { radius: [0.011, 0.024, 0.031], mat: skin }).center([s * 0.049, 0.066, -0.006], loose)
