@@ -217,6 +217,9 @@ fn write_all(core: &mut Core, dir: &Path, o: &Opts, report: &mut Value) -> Resul
     let (objs, tris, size) = objects(st);
     clock.lap("objects");
     (report["materials"], report["note"]) = crate::support::brief(st);
+    if st.style.is_object() {
+        report["style"] = st.style.clone();
+    }
     let used: std::collections::BTreeSet<String> = st.objs.values().flat_map(|o| o.mesh.mats.iter().cloned()).collect();
     (report["objects"], report["tris"], report["size"], report["mats"]) = (json!(objs), json!(tris), size, json!(used));
     if tris == 0 {
