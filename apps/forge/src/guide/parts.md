@@ -72,6 +72,21 @@ Long()
 Long({ reach: 0.15 }).at([0.1, 0, 0])
 ```
 
+## goals: ask for a result, get the parameters
+
+```js
+goals: { drawerWidth: { by: "width", note: "Clear width inside" } }          // on the card
+return group("chest", list).measure("drawerWidth", left.right, right.left)   // real faces
+```
+
+```
+Chest({ goals: { drawerWidth: { min: 0.4 } } })     also { max }, { min, max } or an exact number
+Chest.solve({ drawerWidth: 0.5 })                   { params: { width: 0.564 }, reached }
+chest.update({ goals: { drawerWidth: { min: 0.6 } } }); chest.measure("drawerWidth")
+```
+
+Each `by` parameter is tried in order, within its range and steps. Out of reach: the error gives the closest value and the parameter that stops it.
+
 ## slots: let others swap a piece
 
 On the card: `slots: { knob: { type: "lamp.knob", note: "Up to 40 mm across" } }`. Replacements arrive as the second argument:

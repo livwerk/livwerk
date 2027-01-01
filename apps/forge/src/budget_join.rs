@@ -20,6 +20,19 @@ pub fn geared(st: &Stage) -> BTreeSet<String> {
     own.chain(list(&st.gear, "joints").flat_map(|j| names(&j["ids"]).chain(j["with"].as_str()).map(str::to_string).collect::<Vec<_>>())).collect()
 }
 
+fn rename(v: &mut Value, to: &dyn Fn(&str) -> String) {
+    match v {
+        Value::Array(l) => l.iter_mut().for_each(|x| rename(x, to)),
+        Value::Object(m) => for (k, x) in m.iter_mut() {
+            if k != "ids" { rename(x, to); continue; }
+            let mut l: Vec<String> = Vec::new();
+            names(x).map(to).for_each(|n| if !l.contains(&n) { l.push(n) });
+            *x = json!(l);
+        },
+        _ => {}
+    }
+}
+
 fn swings(st: &Stage) -> BTreeMap<String, String> {
     let mut out: BTreeMap<String, String> = BTreeMap::new();
     for (k, j) in list(&st.gear, "joints").enumerate() {
@@ -87,6 +100,9 @@ fn merge(st: &mut Stage, ids: &mut Vec<String>, set: &[String], base: &str) -> S
             names(&j["ids"]).map(to).for_each(|n| if !l.contains(&n) { l.push(n) });
             j["ids"] = json!(l);
             j["with"] = j["with"].as_str().map_or(Value::Null, |w| json!(to(w)));
+        }
+        if !gear["interact"].is_null() {
+            rename(&mut gear["interact"], &to);
         }
     }
     let mut whole = Mesh::new();

@@ -112,6 +112,7 @@
       if (!s[k]) throw new Error(who + " preset “" + n + "” has no parameter " + k + ". Options: " + Object.keys(s).join(", "));
       check(s[k], v, who + " preset “" + n + "” parameter " + k);
     }
+    const goals = K.goalCard(part.goals, s, who), body = part.physics === undefined ? undefined : K.physicsSpec(part.physics, who + ".physics");
     const resolve = (bound, name) => {
       while (name !== undefined && !bound?.[name]) name = slots.get(name).fallback;
       return name;
@@ -156,7 +157,7 @@
       }, derived || Object.keys(replacements).length > 0);
       if (piece instanceof K.Piece && piece.seal && piece.unit === unit) K.rememberShape(piece);
       if (piece instanceof K.Piece) {
-        if (part.physics !== undefined) piece.phys = Object.freeze({ ...K.physicsSpec(part.physics, who + ".physics"), ...piece.phys });
+        if (body) piece.phys = Object.freeze({ ...body, ...piece.phys });
         K.settled(piece, source);
       }
       return piece;
@@ -178,6 +179,10 @@
         return factory({ ...defaults, ...required }, bound, true, next);
       };
       const merge = (options, derive, fn) => {
+        if (options?.goals !== undefined && !s.goals) {
+          const { goals: wanted, ...rest } = options;
+          options = { ...rest, ...solve(wanted, { with: rest }).params };
+        }
         if (derive && !plain(options)) throw new Error(who + ".derive expects default parameters, e.g. .derive({ width: 1 })");
         const o = { ...defaults, ...options }, replacements = Object.assign(Object.create(null), bound);
         if (locks) for (const [key, lock] of locks) {
@@ -199,6 +204,11 @@
         return derive ? factory(o, replacements, true, locks) : build(o, replacements, derived, { factory: fn, options });
       };
       const fn = (options = {}) => merge(options, false, fn);
+      const solve = (wanted, { with: given = {}, fixed = Object.keys(given) } = {}) => {
+        const { current } = describe(), drivers = [...new Set(Object.values(goals ?? {}).flatMap((g) => g.by))];
+        const from = Object.fromEntries(drivers.map((k) => [k, Object.hasOwn(given, k) ? given[k] : current(k, presets[given.preset])]));
+        return K.solveGoals({ id, goals, schema: s, from, fixed, locked: (k) => locks?.has(k) === true, build: (params) => fn({ ...given, ...params }) }, wanted);
+      };
       const describe = () => {
         const { preset, ...overrides } = defaults;
         const set = typeof preset === "string" ? Object.getOwnPropertyDescriptor(presets, preset)?.value : undefined;
@@ -213,10 +223,10 @@
           const source = resolve(bound, name);
           return source === undefined ? undefined : K.factoryModel(bound[source]);
         };
-        return { id, derived, schema: s, part, presets, preset, current, bindings: bindings(bound), provide: type,
+        return { id, derived, schema: s, part, presets, preset, current, bindings: bindings(bound), provide: type, goals, physics: body, factory: fn,
           boundModel, locked: (key) => locks?.has(key) === true };
       };
-      factories.set(fn, { id, type, derived, describe, match, src, defaults, bound, own, presets, schema: s });
+      factories.set(fn, { id, type, derived, describe, match, solve, src, defaults, bound, own, presets, schema: s });
       const inSlot = (method, target, apply) => {
         const name = plain(target) && Object.hasOwn(target, "slot") && target.slot;
         if (typeof name !== "string" || !name.trim()) throw new Error(who + method + ' expects a second argument like { slot: "handle" }');
@@ -239,7 +249,7 @@
         }
         return merge({ ...options }, true);
       };
-      return Object.defineProperties(fn, { derive: { value: derive }, theme: { value: theme } });
+      return Object.defineProperties(fn, { derive: { value: derive }, theme: { value: theme }, solve: { value: (wanted, given) => solve(wanted, { with: given ?? {} }) } });
     };
     return factory({}, null, false);
   };

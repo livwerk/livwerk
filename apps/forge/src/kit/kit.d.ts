@@ -286,8 +286,8 @@ declare var scene: StyleScene & {
   facing(to: View | Who | V3, o?: { of?: Who; within?: number }): { who: string; off: number }[];
   freeSpace(on: Who, o?: FreeAsk): Free[]; emptySpace(on: Who, o?: FreeAsk): Free[];
   report(): any;
-  describe(factory: PartFactory, filter?: { param?: string; slot?: string }): PieceDescription & { kind: "factory"; derived: boolean };
-  describe(piece: Piece, filter?: { param?: string; slot?: string; source?: boolean; joints?: boolean }): PieceDescription;
+  describe(factory: PartFactory, filter?: { param?: string; slot?: string; contract?: boolean }): PieceDescription & { kind: "factory"; derived: boolean };
+  describe(piece: Piece, filter?: { param?: string; slot?: string; source?: boolean; joints?: boolean; contract?: boolean }): PieceDescription;
   contour(points: V3[]): Contour3;
   between(a: Spot, b: Spot, o?: { gap?: RoomGap }): Room; between(a: Piece | string, b: Piece | string): string[];
   manual(): void;

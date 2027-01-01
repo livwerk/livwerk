@@ -76,8 +76,10 @@ pub(super) fn locals() -> Vec<Local> {
 pub(super) fn record(pick: &Pick) -> Value {
     let item = &pick.item;
     let files: BTreeMap<_, _> = item.files.iter().map(|(path, text)| (path, digest(text))).collect();
-    json!({"name":item.manifest["name"],"version":item.version(),"sha256":item.hash,"registry":pick.origin.registry,"digest":pick.origin.digest,
-        "from":pick.from,"external":!pick.origin.official(),"requires":item.requires,"files":files})
+    let mut out = json!({"name":item.manifest["name"],"version":item.version(),"sha256":item.hash,"registry":pick.origin.registry,"digest":pick.origin.digest,
+        "from":pick.from,"external":!pick.origin.official(),"requires":item.requires,"files":files});
+    if remote::Address::parse(&pick.origin.registry).is_none_or(|a| !a.pinned()) { out["cards"] = json!(item.cards); }
+    out
 }
 
 pub(super) fn digest(text: &str) -> String { crate::lock::hex(text.replace("\r\n", "\n").as_bytes()) }

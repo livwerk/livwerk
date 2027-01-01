@@ -35,7 +35,8 @@
   const turn = (p, root, what) => {
     const joint = p.game[what], f = p.seen(root), { at, axis, slide } = localJoint(p, what);
     const range = joint.value === undefined ? joint.range : joint.range.map((x) => x - joint.value);
-    return { of: p.name, at: Fr.point(f, at).map(six), axis: aimed(f, { axis, slide }), range: slide ? range.map((x) => six(x * f.s)) : range, slide: slide || undefined };
+    const now = joint.value ?? API.clamp(0, ...joint.range);
+    return { of: p.name, now: slide ? six(now * f.s) : now, press: joint.press, at: Fr.point(f, at).map(six), axis: aimed(f, { axis, slide }), range: slide ? range.map((x) => six(x * f.s)) : range, slide: slide || undefined };
   };
   const turns = (l) => l.flatMap((q) => ["hinge", "rail"].filter((w) => q.game?.[w]).map((w) => [q, w]));
   K.describeJoints = (p, pathOf, children) => {
@@ -62,7 +63,7 @@
     }
     return { joints, jointCount, jointsDeferred };
   };
-  const mated = (l, root) => l.filter(K.hinged).flatMap((q) => { const f = q.seen(root); return K.jointed(q).map((j) => ({ ...j, asm: q, at: Fr.point(f, j.at).map(six), axis: aimed(f, j), range: j.slide ? j.range.map((x) => six(x * f.s)) : j.range.map(six) })); });
+  const mated = (l, root) => l.filter(K.hinged).flatMap((q) => { const f = q.seen(root); return K.jointed(q).map((j) => ({ ...j, now: j.slide ? six(j.now * f.s) : j.now, asm: q, at: Fr.point(f, j.at).map(six), axis: aimed(f, j), range: j.slide ? j.range.map((x) => six(x * f.s)) : j.range.map(six) })); });
   const riding = (p, on) => {
     for (let q = K.carrier(p), i = 0; q && i < 64; q = K.carrier(q), i++) if (q === on) return true;
     return false;
@@ -93,7 +94,7 @@
     const ids = new Map(), names = K.rels(p), l = deep(p);
     for (const [[id], rel] of tags) ids.set(rel, [...(ids.get(rel) ?? []), id]);
     const own = (q) => (names.has(q) && ids.has(names.get(q)) ? ids.get(names.get(q)) : q.kind === "group" ? q.kids.flatMap(own) : []), called = (q) => (names.has(q) ? [names.get(q)] : q.kids.flatMap(called));
-    const solids = l.filter((q) => q.kind !== "group" && q.game?.collide !== false && own(q).length).map((q) => ({ id: own(q)[0], own: typeof q.game?.collide === "string" ? q.game.collide : undefined, kind: q.kind, m: q.seen(p).m }));
+    const solids = l.filter((q) => q.kind !== "group" && q.game?.collide !== false && own(q).length).map((q) => ({ id: own(q)[0], own: typeof q.game?.collide === "string" ? q.game.collide : undefined, kind: q.kind, m: q.seen(p).m, phys: K.physicsSet(q) }));
     const joints = turns(l).map(([q, w]) => {
       const crew = [q, ...l.filter((x) => riding(x, q))], mine = new Set(crew.flatMap(own)), base = [K.carrier(q), ...l].find((x) => x && own(x).length && !own(x).some((id) => mine.has(id)));
       return { ...turn(q, p, w), ids: [...mine], with: base && own(base)[0], who: called(q)[0], names: [...new Set(crew.flatMap(called))] };
@@ -106,11 +107,11 @@
     const f = p.world(), g = p.gear;
     return {
       acts: g.acts,
-      solids: g.solids.map(({ id, own, kind, m }) => {
+      solids: g.solids.map(({ id, own, kind, m, phys }) => {
         const w = Fr.then(f, { ...Fr.ID, m });
-        return { id, shape: own ?? (kind === "ball" || kind === "csg" || flat(w) && (kind !== "cylinder" || Math.abs(w.m[1][1]) > 0.99) ? SHAPE[kind] : undefined) ?? "hull" };
+        return { id, shape: own ?? (kind === "ball" || kind === "csg" || flat(w) && (kind !== "cylinder" || Math.abs(w.m[1][1]) > 0.99) ? SHAPE[kind] : undefined) ?? "hull", phys: phys ?? K.physicsSet(p) };
       }),
-      joints: g.joints.map((j) => ({ ...j, who: join(p, j.who), names: j.names.map((n) => join(p, n)), asm: j.asm === undefined ? undefined : join(p, j.asm), at: Fr.point(f, j.at).map(six), axis: aimed(f, j), range: j.slide ? j.range.map((x) => six(x * f.s)) : j.range })),
+      joints: g.joints.map((j) => ({ ...j, now: j.slide ? six(j.now * f.s) : j.now, lead: j.lead && { ...j.lead, joint: join(p, [j.asm, j.lead.joint].filter(Boolean).join(".")) }, who: join(p, j.who), names: j.names.map((n) => join(p, n)), asm: j.asm === undefined ? undefined : join(p, j.asm), at: Fr.point(f, j.at).map(six), axis: aimed(f, j), range: j.slide ? j.range.map((x) => six(x * f.s)) : j.range })),
     };
   };
   const climb = function* (p) {
@@ -168,9 +169,10 @@
     });
     const moving = all.flat().flatMap(([p, g]) => turns(K.sealed(p) ? [p] : deep(p)).map(([q], i) => [q, g.joints[i]]).filter(([, j]) => j));
     const used = new Set(across(moving).flatMap((j) => [...j.ids, j.with]));
+    for (const [q, j] of moving) if (K.weighed(q)) j.mass = K.weightOf(q);
     const kept = all.filter((l) => l.some(([, g]) => g.acts || g.solids.some((s) => used.has(s.id)))).flat().map(([, g]) => g);
     const solids = kept.flatMap((g) => g.solids), joints = kept.flatMap((g) => g.joints);
-    if (solids.length || joints.length) engine.call("stage.gear", { joints: joints.map(({ who, names, asm, led, ...j }) => j).sort((a, b) => a.ids.length - b.ids.length), solids });
+    if (solids.length || joints.length) engine.call("stage.gear", { joints: joints.map(({ who, names, asm, led, ...j }) => ({ ...j, name: who })).sort((a, b) => a.ids.length - b.ids.length), solids });
     K.joints = joints;
   };
 })();

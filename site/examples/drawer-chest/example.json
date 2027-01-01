@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 13,
+  "tags": [
+    "furniture",
+    "modules",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Chest of drawers",
+      "blurb": "One chest, three handles that share the same screw holes. Ask for the drawer width you need and open any drawer with a click."
+    }
+  }
+}

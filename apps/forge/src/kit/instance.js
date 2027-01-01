@@ -119,6 +119,10 @@
     const info = instances.get(p);
     if (!info) throw new Error(K.say(p) + " was not made by an imported part, so it has no parameters to update. Use .set for the size of a basic shape");
     if (!K.isPlain(options) || !Object.keys(options).length) throw new Error(K.say(p) + " update expects parameters: .update({ width: 1.2 })");
+    if (options.goals !== undefined) {
+      const { goals, ...rest } = options;
+      options = { ...rest, ...K.factories.get(info.factory).solve(goals, { with: { ...info.options, ...rest }, fixed: Object.keys(rest) }).params };
+    }
     return { piece: p, map: o.map, factory: info.factory, options: { ...info.options, ...options, ...(options.slots && { slots: { ...info.options?.slots, ...options.slots } }) } };
   };
   Object.assign(Piece.prototype, {
