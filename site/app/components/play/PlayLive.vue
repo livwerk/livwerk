@@ -6,7 +6,7 @@ import { examples } from '~/lib/examples'
 import { cards, choices, describe } from '~/lib/viewer/settings'
 import { useProject } from '~/stores/project'
 import { usePrefs } from '~/stores/prefs'
-import { styleIn, styleNames } from '~/lib/viewer/style/pack'
+import { type StyleSpec, styleIn, styleNames } from '~/lib/viewer/style/pack'
 import { useRun } from '~/stores/run'
 
 const emit = defineEmits<{ examples: []; leave: [] }>()
@@ -72,7 +72,7 @@ async function dress() {
   if (!live) return
   notice.value = ''
   const { builtinStyle, makeStyle } = await import('~/lib/viewer/style')
-  const spec = prefs.saved.style === 'model' ? run.glb && styleIn(run.glb) : builtinStyle(prefs.saved.style)
+  const spec = prefs.saved.style === 'model' ? run.glb && (styleIn(run.glb) ?? (run.report as { style?: StyleSpec } | null)?.style) : builtinStyle(prefs.saved.style)
   try {
     const made = spec ? await makeStyle(spec, live) : null
     if (mine !== dressing || stage?.live !== live) return made?.style.dispose?.()
@@ -143,7 +143,7 @@ onMounted(async () => {
     device = await connect(run.villa)
     if (retired || !host.value) return device.destroy()
     const box = host.value
-    stage = new Make(box, device, bounds => describe(scene.value, prefs.saved.light as typeof choices[number], bounds, box, mode.value === 'dark' || night.value, prefs.saved.cinema), failed)
+    stage = new Make(box, device, (bounds, weather) => describe(scene.value, prefs.saved.light as typeof choices[number], bounds, box, mode.value === 'dark' || night.value, prefs.saved.cinema, weather), failed)
     stage.live.onTier = now => { tier.value = now }
     await stage.init()
     if (retired || !stage) return

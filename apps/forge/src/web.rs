@@ -19,6 +19,7 @@ pub struct Run {
     reuse: Option<Vec<String>>,
     dir: PathBuf,
     from: Instant,
+    world: Option<crate::world::live::Maker>,
 }
 
 fn plain(e: ApiError) -> String {
@@ -60,7 +61,7 @@ impl Run {
         let core = Rc::new(RefCell::new(core));
         let js = env(core.clone())?;
         let opts = Opts { sheet: false, check: on("check"), ..Opts::default() };
-        Ok(Run { core, js, opts, src: String::new(), isolate: None, reuse: None, dir, from })
+        Ok(Run { core, js, opts, src: String::new(), isolate: None, reuse: None, dir, from, world: None })
     }
 
     pub fn start(&mut self, ask: &Value) -> Result<Value, String> {
@@ -76,6 +77,10 @@ impl Run {
             core.asked["render"] = Value::Null;
         }
         core.asked["plain"] = json!(ask["sketch"].as_bool() == Some(true));
+        if ask["world"].is_object() {
+            core.asked["world"] = ask["world"].clone();
+            crate::surface::QUICK.store(512, Relaxed);
+        }
         crate::glb_bake::LIVE.store(ask["preview"].as_bool() == Some(true), Relaxed);
         self.src = ask["entry"].as_str().map(str::to_owned).unwrap_or_else(|| crate::pkg::main_of(Path::new("/model")).unwrap_or_else(|_| PathBuf::from("/model/main.livwerk.js")).display().to_string());
         core.libs.around(Path::new(&self.src));
@@ -95,6 +100,29 @@ impl Run {
             }
             None => json!({"key": self.src, "text": core.libs.read(Path::new(&self.src))?}),
         })
+    }
+
+    pub fn world(&mut self, ask: &Value) -> Result<Value, String> {
+        use crate::world::live::{Maker, write_kind};
+        let say = |e: ApiError| crate::jslib::named(e.msg);
+        let dir = self.dir.clone();
+        let _ = std::fs::create_dir_all(&dir);
+        match ask["op"].as_str() {
+            Some("job") => {
+                self.js.action("end", "").map_err(crate::jslib::named)?;
+                write_kind(&mut self.core.borrow_mut(), &dir, ask["texture"].as_u64().unwrap_or(512) as u32).map_err(say)
+            }
+            Some("open") => {
+                let (m, plan) = Maker::new(&mut self.js, &self.core, &dir).map_err(say)?;
+                self.world = Some(m);
+                Ok(plan)
+            }
+            Some("kind") => self.world.as_mut().ok_or("No world is open")?.take(ask["name"].as_str().unwrap_or_default(), &dir).map_err(say),
+            _ => {
+                let at: Vec<[u32; 3]> = serde_json::from_value(ask["tiles"].clone()).map_err(|e| e.to_string())?;
+                self.world.as_mut().ok_or("No world is open")?.tiles(&mut self.js, &self.core, &at).map_err(say)
+            }
+        }
     }
 
     pub fn finish(mut self, failed: Option<String>) -> i32 {
@@ -198,6 +226,9 @@ fn preview(core: &Core, dir: &Path, src: &str, reuse: &[String]) -> Option<()> {
     let mut report = json!({"ok": true, "draft": core.draft, "params": core.params, "warnings": warnings, "tris": tris, "objects": objects, "size": sub(hi, lo), "batches": keys});
     report["incremental"] = crate::unit::incremental(core, src, true);
     report["parts"] = crate::unit::report(core);
+    if st.style.is_object() {
+        report["style"] = st.style.clone();
+    }
     if let Some(k) = &core.keep {
         report["reused"] = json!({"commands": k.hits, "saved_ms": k.saved_ms.round()});
         k.tidy(core.started);

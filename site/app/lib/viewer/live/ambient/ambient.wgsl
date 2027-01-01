@@ -5,6 +5,7 @@ struct Ask {
     sun: vec4f,
     view: mat4x4f,
     ground: vec4f,
+    wall: vec4f,
 }
 
 struct Probe {
@@ -111,15 +112,15 @@ fn settle(@builtin(global_invocation_id) id: vec3u) {
     let sight = sum.sight / weight;
     let open = clamp(sight.x * Y0 * 2.0, 0.0, 1.0);
     let again = 1.0 / weight;
-    let more = vec4f(1.0 / (1.0 - 0.8 * (1.0 - open)) - 1.0, 0.0, 0.0, 0.0);
+    let more = vec4f(1.0 / (1.0 - 0.86 * (1.0 - open)) - 1.0, 0.0, 0.0, 0.0);
     let low = vec4f(Y0 * 6.2831853, 0.0, -Y1 * 3.14159265, 0.0) * smoothstep(0.1, 0.9, open) * 0.75;
     sum.red += low * A.ground.r * weight;
     sum.green += low * A.ground.g * weight;
     sum.blue += low * A.ground.b * weight;
     let at = vec3i(id);
     let z = vec3i(0, 0, i32(n.z));
-    textureStore(out, at, (sum.red + more * sum.red.x) * again);
-    textureStore(out, at + z, (sum.green + more * sum.green.x) * again);
-    textureStore(out, at + z * 2, (sum.blue + more * sum.blue.x) * again);
+    textureStore(out, at, (sum.red + more * sum.red.x * A.wall.r) * again);
+    textureStore(out, at + z, (sum.green + more * sum.green.x * A.wall.g) * again);
+    textureStore(out, at + z * 2, (sum.blue + more * sum.blue.x * A.wall.b) * again);
     textureStore(out, at + z * 3, sight);
 }

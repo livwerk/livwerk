@@ -43,6 +43,9 @@ pub fn lay(w: &mut Worlds, st: &mut Stage, a: &Value, specs: &[Spec], kinds: &Ki
             for x in &g.at {
                 let x = home.mul(*x);
                 let big = len(x.y).max(1e-3);
+                if g.kind.ends_with(super::INSIDE) && eyes.iter().all(|e| dist(e.at, x.t) > k.wide * big + 25.0) {
+                    continue;
+                }
                 let want = if g.lods.len() == 1 { 0.0 } else { eyes.iter().map(|e| (dist(e.at, x.t) - k.wide * big * 0.5).max(0.3) / e.px).fold(f32::MAX, f32::min) * tau / big };
                 let i = if g.lods.len() == 1 { g.lods[0] } else { k.pick(want) };
                 crowd.entry((g.kind.clone(), i)).or_default().push(x);
@@ -92,7 +95,9 @@ pub fn lay(w: &mut Worlds, st: &mut Stage, a: &Value, specs: &[Spec], kinds: &Ki
             st.texs.insert(n.clone(), t.clone());
         }
         let id = if i == 0 { format!("{world}.{k}") } else { format!("{world}.{k}~{}", i + 1) };
-        put(st, id.clone(), Obj { inst: at, proto: Some(id), ..Obj::new(kind.lods[i].mesh.clone()) });
+        let mut mesh = kind.lods[i].mesh.clone();
+        kind.moves.iter().filter(|_| i == 0).for_each(|m| mesh.append(&m.mesh, Xf::ID));
+        put(st, id.clone(), Obj { inst: at, proto: Some(id), ..Obj::new(mesh) });
     }
     if let Some(s) = specs.iter().find(|s| s.sea.is_some())
         && let Some(mut m) = water(s, "world.sea", a["wide"].as_f64().unwrap_or(4e4) as f32)

@@ -191,6 +191,14 @@
       own(g, ["height", "color", "look"], who + " ground");
       this.ground = { height: g.height ?? (() => 0), color: g.color ?? (() => [1, 1, 1]), mat: K.paint(g.look ?? { color: g.color ? "#ffffff" : "#7d8a5c", rough: 0.95 }) };
       this.from = [-this.size / 2, -this.size / 2];
+      this.insides = {};
+      this.kinds = Object.fromEntries(Object.entries(this.kinds).map(([k, v]) => {
+        if (!v || typeof v !== "object" || !K.record(v)) return [k, v];
+        own(v, ["make", "inside"], who + " kind " + k);
+        if (typeof v.make !== "function") throw new Error(who + " kind " + k + " needs make: () => parts");
+        if (v.inside !== undefined) this.insides[k] = v.inside;
+        return [k, v.make];
+      }));
       this.start = o.start;
       this.sites = (o.sites ?? []).map((s, i) => {
         own(s, SITE, who + " site " + (i + 1));
@@ -229,7 +237,8 @@
       return { ...list[0], to: list.slice(1), ease: "linear" };
     }
     recipe(kind) {
-      const at = /^cell (-?\d+) (-?\d+)$/.exec(kind);
+      const at = /^cell (-?\d+) (-?\d+)$/.exec(kind), inner = / inside$/.test(kind) && this.insides[kind.slice(0, -7)];
+      if (inner) return inner;
       if (at && this.fill) return () => this.fill(this.area(+at[1], +at[2]));
       const make = this.kinds[kind] ?? this.sites.find((s) => s.make && s.kind === kind)?.make;
       if (make === undefined) throw new Error(this.who + " has no kind " + kind);
