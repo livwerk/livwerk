@@ -98,4 +98,4 @@ still   no motion
 none    left out: glow lighting nearby pieces
 ```
 
-run prints a note when something looks simpler outside render(). anime and illustration simplify on purpose: textures become a few flat tones, bumps are dropped, glass is not bent. Drawn styles run on the CPU and look the same everywhere.
+run prints a note when something looks simpler outside render(). anime and illustration simplify on purpose: textures become a few flat tones, bumps are dropped, glass is not bent. Drawn pictures render on the CPU. The Playground has a Style menu with the same styles live; there, post shaders read only color, normal and id.
