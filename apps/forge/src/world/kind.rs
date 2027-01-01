@@ -1,0 +1,256 @@
+use crate::digest::{Hash, In, Out, Pack, Sink};
+use crate::ray::Bvh;
+use crate::stage::{Alpha, Mat, Stage, Tex};
+use engine_api::ApiError;
+use engine_core_mesh::Mesh;
+use engine_core_mesh::v::*;
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+pub const FAR: &str = "world.far";
+pub const LEAF: &str = "world.leaf";
+const PLAIN: usize = 1200;
+const LEAST: usize = 10;
+
+#[derive(Clone)]
+pub struct Lod {
+    pub mesh: Mesh,
+    pub err: f32,
+}
+
+#[derive(Clone, Default)]
+pub struct Kind {
+    pub mats: BTreeMap<String, Mat>,
+    pub texs: BTreeMap<String, Arc<Tex>>,
+    pub lods: Vec<Lod>,
+    pub wide: f32,
+    pub mark: u128,
+}
+
+pub fn far(two_sided: bool) -> Mat {
+    let mut m = Mat { base: [1.0; 4], two_sided, ..Mat::default() };
+    let _ = (m.set("surf.rough", &[0.95]), m.set("spec.strength", &[0.4]));
+    m
+}
+
+fn slots(m: &mut Mat) -> [&mut Option<String>; 5] {
+    [&mut m.base_tex, &mut m.normal_tex, &mut m.data_tex, &mut m.emit_tex, &mut m.ao_tex]
+}
+
+pub struct Names<'a> {
+    st: &'a Stage,
+    most: u32,
+    had: BTreeMap<String, String>,
+    pub mats: BTreeMap<String, Mat>,
+    pub texs: BTreeMap<String, Arc<Tex>>,
+}
+
+impl<'a> Names<'a> {
+    pub fn new(st: &'a Stage, most: u32) -> Names<'a> {
+        Names { st, most, had: BTreeMap::new(), mats: BTreeMap::new(), texs: BTreeMap::new() }
+    }
+
+    fn tex(&mut self, name: &str) -> Option<String> {
+        let t = self.st.texs.get(name)?;
+        let t = if t.w.max(t.h) > self.most { Arc::new(crate::imgfile::shrink(t.as_ref().clone(), self.most)) } else { t.clone() };
+        let id = format!("w{:012x}", crate::shelf::Digest::digest(&t) as u64 >> 16);
+        self.texs.insert(id.clone(), t);
+        Some(id)
+    }
+
+    pub fn of(&mut self, name: &str) -> String {
+        if let Some(x) = self.had.get(name) {
+            return x.clone();
+        }
+        let mut m = self.st.mat(name);
+        for s in slots(&mut m) {
+            *s = s.take().and_then(|t| self.tex(&t));
+        }
+        m.recipe = None;
+        let id = format!("w{:012x}", crate::shelf::Digest::digest(&m) as u64 >> 16);
+        self.mats.insert(id.clone(), m);
+        self.had.insert(name.into(), id.clone());
+        id
+    }
+}
+
+fn mean(t: &Arc<Tex>) -> Arc<Tex> {
+    let mut k = 0;
+    while (t.w.min(t.h) >> k) > 32 {
+        k += 1;
+    }
+    crate::mip::small(t, k)
+}
+
+pub fn average(m: &Mat, texs: &BTreeMap<String, Arc<Tex>>) -> V3 {
+    let base = [m.base[0], m.base[1], m.base[2]];
+    let Some(t) = m.base_tex.as_ref().and_then(|t| texs.get(t)).map(mean) else { return base };
+    let n = (t.w * t.h) as f32;
+    let mut sum = [0.0; 3];
+    for y in 0..t.h {
+        for x in 0..t.w {
+            let c = engine_core_trace::tex::sample(t.as_ref(), [(x as f32 + 0.5) / t.w as f32, (y as f32 + 0.5) / t.h as f32]);
+            sum = add(sum, [c[0], c[1], c[2]]);
+        }
+    }
+    core::array::from_fn(|k| base[k] * sum[k] / n)
+}
+
+fn coverage(t: &Tex, cut: f32) -> f32 {
+    let many = t.px.chunks_exact(4).filter(|p| p[3] as f32 / 255.0 >= cut).count();
+    (many as f32 / (t.w * t.h).max(1) as f32).clamp(0.05, 1.0)
+}
+
+pub fn painted(m: &Mesh, k: &Kind, leafy: bool) -> Mesh {
+    let mats: Vec<(Mat, Option<Arc<Tex>>, f32)> = m.mats.iter().map(|n| {
+        let x = k.mats.get(n).cloned().unwrap_or_default();
+        let t = x.base_tex.as_ref().and_then(|t| k.texs.get(t));
+        let cover = match (x.alpha, t) { (Alpha::Mask(c), Some(t)) => coverage(t, c), (Alpha::Blend, _) => 0.7, _ => 1.0 };
+        (x.clone(), t.map(mean), cover)
+    }).collect();
+    let mut sum = vec![([0f32; 3], 0f32); m.nv()];
+    for t in 0..m.nt() {
+        let v = m.tri(t);
+        let (mat, tex, _) = &mats[m.tri_mat[t] as usize];
+        let uv = v.map(|i| m.uv[i]);
+        let mid = [(uv[0][0] + uv[1][0] + uv[2][0]) / 3.0, (uv[0][1] + uv[1][1] + uv[2][1]) / 3.0];
+        let area = len(m.face_normal(t)).max(1e-12);
+        for (c, i) in v.into_iter().enumerate() {
+            let at = [(uv[c][0] + mid[0]) * 0.5, (uv[c][1] + mid[1]) * 0.5];
+            let s = tex.as_ref().map_or([1.0; 4], |t| engine_core_trace::tex::sample(t.as_ref(), at));
+            let glow = mat.rgb("surf.emit_rgb");
+            let col = core::array::from_fn(|k| (mat.base[k] * s[k] * m.col[i][k] as f32 / 255.0 + glow[k] * 0.5).min(1.0));
+            sum[i] = (madd(sum[i].0, col, area), sum[i].1 + area);
+        }
+    }
+    let mut out = Mesh::new();
+    (out.pos, out.nrm, out.idx) = (m.pos.clone(), m.nrm.clone(), m.idx.clone());
+    out.uv = vec![[0.0; 2]; m.nv()];
+    out.col = sum.iter().map(|(c, a)| { let q = mul(*c, 255.0 / a.max(1e-12)).map(|x| (x + 0.5) as u8); [q[0], q[1], q[2], 255] }).collect();
+    out.mats = vec![if leafy { LEAF } else { FAR }.into()];
+    out.tri_mat = vec![0; m.nt()];
+    if mats.iter().any(|m| m.2 < 0.95) {
+        let p = crate::thin::parts(m);
+        let mut mid = vec![([0f32; 3], 0f32, 1f32); p.size.len()];
+        for t in 0..m.nt() {
+            let e = &mut mid[p.own[t] as usize];
+            *e = (add(e.0, m.tri_pos(t).into_iter().fold([0.0; 3], add)), e.1 + 3.0, e.2.min(mats[m.tri_mat[t] as usize].2));
+        }
+        let mut done = vec![false; m.nv()];
+        for t in 0..m.nt() {
+            let (c, n, cover) = mid[p.own[t] as usize];
+            if cover >= 0.95 {
+                continue;
+            }
+            for i in m.tri(t) {
+                if !core::mem::replace(&mut done[i], true) {
+                    let c = mul(c, 1.0 / n);
+                    out.pos[i] = add(c, mul(sub(out.pos[i], c), cover.sqrt()));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn off(full: &Mesh, m: &Mesh) -> f32 {
+    let tris: Vec<[V3; 3]> = (0..m.nt()).map(|t| m.tri_pos(t)).collect();
+    let tree = Bvh::build(&tris);
+    let (lo, hi) = full.bounds();
+    let far = dist(lo, hi).max(1e-3);
+    let step = (full.nt() / 500).max(1);
+    let mut l: Vec<f32> = (0..full.nt()).step_by(step).map(|t| {
+        let p = full.tri_pos(t);
+        let c = mul(add(add(p[0], p[1]), p[2]), 1.0 / 3.0);
+        tree.nearest(c, far).map_or(far, |x| x.2.sqrt())
+    }).collect();
+    let k = (l.len() * 9 / 10).min(l.len() - 1);
+    *l.select_nth_unstable_by(k, f32::total_cmp).1
+}
+
+impl Kind {
+    pub fn take(st: &mut Stage, texture: u32) -> Result<Kind, ApiError> {
+        let ids: Vec<String> = st.objs.keys().cloned().collect();
+        crate::glb_bake::settle(st, &ids)?;
+        let mut names = Names::new(st, texture);
+        let mut whole = Mesh::new();
+        for id in &ids {
+            let o = st.obj(id)?;
+            let mut mesh = o.mesh.clone();
+            mesh.mats.iter_mut().for_each(|n| *n = names.of(n));
+            (mesh.joints, mesh.weights, mesh.uv2, mesh.morphs, mesh.attrs) = Default::default();
+            o.places().into_iter().for_each(|x| whole.append(&mesh, x));
+        }
+        whole.compact();
+        let mut k = Kind { mats: names.mats, texs: names.texs, ..Kind::default() };
+        if whole.nt() > 0 {
+            k.levels(whole);
+        }
+        k.seal();
+        Ok(k)
+    }
+
+    fn levels(&mut self, whole: Mesh) {
+        let nt = whole.nt();
+        let leafy = crate::thin::leafy(&whole);
+        let plain = painted(&whole, self, leafy);
+        let (mut want, mut last) = (nt / 4, 0f32);
+        self.lods.push(Lod { mesh: whole, err: 0.0 });
+        while want >= LEAST {
+            let rich = want > PLAIN;
+            let mesh = crate::thin::thin(if rich { &self.lods[0].mesh } else { &plain }, want);
+            let least = self.lods.last().map_or(0, |l| l.mesh.nt());
+            if mesh.nt() == 0 || mesh.nt() * 10 > least * 8 {
+                want /= 4;
+                continue;
+            }
+            last = off(&plain, &mesh).max(last * 1.2).max(1e-4);
+            self.lods.push(Lod { mesh, err: last });
+            want /= 4;
+        }
+        for (name, two) in [(FAR, false), (LEAF, true)] {
+            if self.lods.iter().any(|l| l.mesh.mats.iter().any(|m| m == name)) {
+                self.mats.insert(name.into(), far(two));
+            }
+        }
+    }
+
+    fn seal(&mut self) {
+        let mut h = Hash::default();
+        self.put(&mut h);
+        self.mark = h.end();
+        self.wide = self.lods.first().map_or(0.0, |l| { let (lo, hi) = l.mesh.bounds(); dist(lo, hi) });
+    }
+
+    pub fn pick(&self, err: f32) -> usize {
+        self.lods.iter().rposition(|l| l.err <= err).unwrap_or(0)
+    }
+
+    fn put(&self, s: &mut impl Sink) {
+        s.word(self.mats.len() as u32);
+        self.mats.iter().for_each(|(k, m)| { s.text(k); m.put(s); });
+        s.word(self.texs.len() as u32);
+        self.texs.iter().for_each(|(k, t)| { s.text(k); t.put(s); });
+        s.word(self.lods.len() as u32);
+        self.lods.iter().for_each(|l| { l.err.put(s); l.mesh.put(s); });
+    }
+
+    pub fn bytes(&self) -> Vec<u8> {
+        let mut o = Out::default();
+        self.put(&mut o);
+        o.0
+    }
+
+    pub fn read(b: &[u8]) -> Option<Kind> {
+        let mut r = In(b);
+        let n = r.word()?;
+        let mats = (0..n).map(|_| Some((r.text()?, Pack::get(&mut r)?))).collect::<Option<_>>()?;
+        let n = r.word()?;
+        let texs = (0..n).map(|_| Some((r.text()?, Pack::get(&mut r)?))).collect::<Option<_>>()?;
+        let n = r.word()?;
+        let lods = (0..n).map(|_| Some(Lod { err: f32::get(&mut r)?, mesh: Mesh::get(&mut r)? })).collect::<Option<_>>()?;
+        let mut k = Kind { mats, texs, lods, ..Kind::default() };
+        k.seal();
+        Some(k)
+    }
+}

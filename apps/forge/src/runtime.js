@@ -26,6 +26,7 @@
       case "extract": return JSON.stringify(K.extractCode(...args));
       case "preview": return JSON.stringify(K.preview(...args));
       case "lookUp": return JSON.stringify(K.lookUp(...args));
+      case "world": return JSON.stringify(K.worldAsk(args));
       default: throw new Error("Unknown model operation: " + command);
     }
     return "";
