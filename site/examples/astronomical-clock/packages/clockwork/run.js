@@ -36,10 +36,10 @@ export function unfold(piece, { at = 0, secs = 1.6, to = 1, stagger = 0.12, ease
 }
 
 export function run(clock, { at = 0, secs = 12, winding = 3.6, hours = 1.5, sky = 40, swing = 2.4 } = {}) {
-  const find = finder(clock), calm = at + winding, tick = 0.06
-  const center = [[at, 0], [at + winding * 0.18, 360 * hours * 0.08], [at + winding * 0.8, 360 * hours * 0.96], [calm, 360 * hours]]
+  const find = finder(clock), calm = at + winding, tick = 0.06, ramp = 1.5
+  const smooth = (u) => u * u * u * (u * (u * 6 - 15) + 10), even = (from, to, f) => Array.from({ length: Math.round((to - from) * 24) + 1 }, (_, i) => { const t = Math.min(to, from + i / 24); return [t, f(t - from)] })
   const great = find("great wheel"), ratio = 96 / 104
-  keys(clock, { joint: { [great]: center.map(([t, a]) => [t, a * ratio]) } })
+  keys(clock, { joint: { [great]: even(at, calm, (t) => 360 * hours * ratio * smooth(t / winding)) } }, { ease: "linear" })
   if (secs > winding) keys(clock, { joint: { [great]: ticks(calm, secs - winding, 360 * hours, tick).map(([t, a]) => [t, a * ratio]) } }, { ease: "linear" })
   const sway = Array.from({ length: Math.ceil(((secs - winding) / BEAT) * 4) + 1 }, (_, i) => {
     const t = (i * BEAT) / 4
@@ -47,6 +47,6 @@ export function run(clock, { at = 0, secs = 12, winding = 3.6, hours = 1.5, sky 
   })
   if (secs > winding) keys(clock, { joint: { [find("pendulum")]: sway } })
   const turn = find("sky drive")
-  if (turn && sky) keys(clock, { joint: { [turn]: [[at, 0], [at + 1.5, sky * 0.55], [at + secs, sky * (secs - 0.95)]] } })
+  if (turn && sky) keys(clock, { joint: { [turn]: even(at, at + secs, (t) => sky * (t < ramp ? (t * t) / (2 * ramp) : t - ramp / 2)) } }, { ease: "linear" })
   return clock
 }
