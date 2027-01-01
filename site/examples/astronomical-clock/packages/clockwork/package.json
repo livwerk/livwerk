@@ -1,0 +1,17 @@
+{
+  "name": "@livwerk/clockwork",
+  "version": "1.0.0",
+  "license": "MIT",
+  "files": [
+    "*.js",
+    "LICENSE",
+    "SOURCES.md"
+  ],
+  "exports": {
+    ".": "./clock.livwerk.js",
+    "./wheel": "./wheel.livwerk.js",
+    "./mainspring": "./mainspring.livwerk.js",
+    "./dial": "./dial.livwerk.js",
+    "./planetarium": "./planetarium.livwerk.js"
+  }
+}
