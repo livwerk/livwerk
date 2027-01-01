@@ -157,7 +157,7 @@ defineExpose({ look, focus: () => stage?.focus(run.selected), picture: () => sta
         <template v-else>
           <button v-for="(icon, v) in icons" :key="v" class="grid cursor-pointer place-items-center rounded-lg bg-black/70 p-2 hover:bg-black" :title="t('stage.view.' + v)" :aria-label="t('stage.view.' + v)" @click="look(v)"><UIcon :name="icon" class="size-4" /></button>
         </template>
-        <button v-if="animated" class="grid cursor-pointer place-items-center rounded-lg bg-black/70 p-2 hover:bg-black" :aria-label="t(playing ? 'stage.pause' : 'stage.play')" @click="playing = !playing"><UIcon :name="playing ? 'i-lucide-pause' : 'i-lucide-play'" class="size-4" /></button>
+        <PlayMotion v-if="animated" v-model="playing" class="rounded-lg bg-black/70" />
         <select v-model="prefs.saved.light" :aria-label="t('live.light')" :title="t('live.light')" class="cursor-pointer rounded-lg bg-black/70 px-2 py-2 text-xs">
           <option v-for="c in choices" :key="c" :value="c" class="bg-neutral-900">{{ t('live.lights.' + c) }}</option>
         </select>

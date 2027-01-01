@@ -91,6 +91,9 @@ impl Live {
     pub fn aim(&self, _: &Shot) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
+    pub fn repaint(&self, _: &[engine_core_trace::Mat]) -> Result<(), String> {
+        Err(NOT_BUILT.into())
+    }
     pub fn clear(&mut self) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }

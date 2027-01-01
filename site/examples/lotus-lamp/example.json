@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 15.5,
+  "tags": [
+    "mechanical",
+    "modules",
+    "motion"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Lotus lamp",
+      "blurb": "Press the button and fourteen hinged petals open around the light. Plays in the viewer; film.livwerk.js is the short film."
+    }
+  }
+}
