@@ -19,6 +19,10 @@
   const aimed = (f, { axis, slide }) => V.mul(V.norm(Fr.dir(f, axis)), f.flip && !slide ? -1 : 1).map(six);
   const localJoint = (p, what) => {
     const { side } = p.game[what], slide = what === "rail";
+    if (side === "axis") {
+      const { p: at, d: axis } = K.axisOf(p);
+      return { at, axis, slide };
+    }
     const d = K.WORDS[side];
     const at = slide ? p.mid : V.add(V.add(V.flat(V.flat(p.mid, d), Z), V.mul(d, p.sup(d))), V.mul(Z, p.sup(Z)));
     const axis = slide ? d : { left: Y, right: neg(Y), top: neg(X), bottom: X }[side];
@@ -34,9 +38,9 @@
   };
   const turn = (p, root, what) => {
     const joint = p.game[what], f = p.seen(root), { at, axis, slide } = localJoint(p, what);
-    const range = joint.value === undefined ? joint.range : joint.range.map((x) => x - joint.value);
+    const range = joint.endless ? [-180, 180] : joint.value === undefined ? joint.range : joint.range.map((x) => x - joint.value);
     const now = joint.value ?? API.clamp(0, ...joint.range);
-    return { of: p.name, now: slide ? six(now * f.s) : now, press: joint.press, at: Fr.point(f, at).map(six), axis: aimed(f, { axis, slide }), range: slide ? range.map((x) => six(x * f.s)) : range, slide: slide || undefined };
+    return { of: p.name, now: slide ? six(now * f.s) : now, press: joint.press, endless: joint.endless, at: Fr.point(f, at).map(six), axis: aimed(f, { axis, slide }), range: slide ? range.map((x) => six(x * f.s)) : range, slide: slide || undefined };
   };
   const turns = (l) => l.flatMap((q) => ["hinge", "rail"].filter((w) => q.game?.[w]).map((w) => [q, w]));
   K.describeJoints = (p, pathOf, children) => {
@@ -97,7 +101,8 @@
     const solids = l.filter((q) => q.kind !== "group" && q.game?.collide !== false && own(q).length).map((q) => ({ id: own(q)[0], own: typeof q.game?.collide === "string" ? q.game.collide : undefined, kind: q.kind, m: q.seen(p).m, phys: K.physicsSet(q) }));
     const joints = turns(l).map(([q, w]) => {
       const crew = [q, ...l.filter((x) => riding(x, q))], mine = new Set(crew.flatMap(own)), base = [K.carrier(q), ...l].find((x) => x && own(x).length && !own(x).some((id) => mine.has(id)));
-      return { ...turn(q, p, w), ids: [...mine], with: base && own(base)[0], who: called(q)[0], names: [...new Set(crew.flatMap(called))] };
+      const lead = q.game[w].lead;
+      return { ...turn(q, p, w), ...(lead && { led: true, lead: { joint: called(lead.piece)[0], ratio: lead.ratio } }), ids: [...mine], with: base && own(base)[0], who: called(q)[0], names: [...new Set(crew.flatMap(called))] };
     });
     joints.push(...mated(l, p).map(({ name, mine, base, asm, ...j }) => ({ ...j, of: name, ids: [...new Set(mine.flatMap(own))], with: base.flatMap(own)[0], who: [names.get(asm), name].filter(Boolean).join("."), names: [...new Set(mine.flatMap(called))], asm: names.get(asm) ?? "" })));
     return { solids, joints, acts: l.some(acts) || joints.length > 0 };

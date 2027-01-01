@@ -3,8 +3,10 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { activeView, sceneInfo, sceneStage } from '../active'
 import { Display, type DisplayOptions } from '../display'
 import { type Model, boxOf, freeModel, makeLoader, readModel } from '../model'
+import { operable } from '../operate'
 import { Player } from '../player'
 import { reuse } from '../reuse'
+import { lawn } from './lawn'
 import { Live, type Quality } from './live'
 import type { Setting } from './setting'
 
@@ -38,7 +40,12 @@ export class LiveStage {
       clearTimeout(this.replan)
       this.replan = setTimeout(() => this.configure({}), 130)
     })
-    this.live.every(dt => this.controls.update(dt), -10)
+    this.live.onSetting = () => this.sow()
+    this.live.alive = !matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.live.every(dt => {
+      this.live.focus = this.live.camera.position.distanceTo(this.controls.target)
+      return this.controls.update(dt)
+    }, -10)
     this.live.every(() => {
       const busy = !!this.display?.step(this.live.camera)
       if (busy) this.live.shade()
@@ -50,6 +57,11 @@ export class LiveStage {
       this.live.shade()
       return true
     }, 10)
+    this.live.every(dt => {
+      const busy = !!this.model?.operator?.step(dt)
+      if (busy) this.live.shade()
+      return busy
+    }, 12)
   }
 
   init() {
@@ -84,6 +96,11 @@ export class LiveStage {
     this.range()
   }
 
+  private sow() {
+    const { turf, floor } = this.live.setting
+    this.live.meadow(turf && floor && this.model ? lawn(turf, floor.at[1], this.model.root) : null)
+  }
+
   private range() {
     const { closest, farthest } = this.live.setting.camera
     this.controls.minDistance = closest
@@ -103,6 +120,7 @@ export class LiveStage {
       if (this.model) this.aim(this.model.box, SIDES[name] ?? SIDES.home!, 1.3)
     }
     this.controls.update()
+    this.live.cut = true
     this.live.touch()
   }
 
@@ -132,6 +150,15 @@ export class LiveStage {
     else if (this.settings.detail !== 'Full') this.configure({})
   }
 
+  operable(id: string) {
+    return operable(this.model, id)
+  }
+
+  operate(id: string) {
+    this.operable(id)?.press()
+    this.live.touch()
+  }
+
   focus(id: string) {
     const parts = this.model?.parts.get(id)
     if (!parts?.length) return this.look(this.view)
@@ -146,6 +173,7 @@ export class LiveStage {
     const rect = canvas.getBoundingClientRect()
     if (!rect.width || !rect.height) return ''
     const ray = new T.Raycaster()
+    ray.layers.enable(1)
     ray.setFromCamera(new T.Vector2(2 * (x - rect.left) / rect.width - 1, 1 - 2 * (y - rect.top) / rect.height), camera)
     const hit = ray.intersectObject(this.model.root)[0]
     for (let node: T.Object3D | undefined = hit?.object ?? this.display?.pick(ray.ray); node; node = node.parent ?? undefined) {
@@ -177,6 +205,7 @@ export class LiveStage {
       this.refresh()
     }
     await live.blocks.add('model', model.root, { box: model.box })
+    this.sow()
     if (model.clips[0]) this.player = new Player(model, phase)
     if (!old || fresh || view !== this.view) this.look(view)
     activeView.value = { model, camera: live.camera, canvas: live.canvas, scene: live.scene, controls: this.controls, touch: () => live.touch() }

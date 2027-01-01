@@ -1,11 +1,15 @@
 import * as T from 'three/webgpu'
 import { uniform } from 'three/tsl'
+import { Ambient } from './ambient/ambient'
+import { Hidden } from './batch/hidden'
 import { Blocks } from './blocks'
+import { type Turf, Meadow } from './grass'
 import { Lights } from './lights'
 import { type Style, Looks } from './looks'
 import { Post } from './post'
 import type { Setting } from './setting'
 import { merge } from './setting'
+import { jig } from './shadow'
 import { Dome } from './sky'
 import { Governor, type Tier, grades } from './tier'
 import { type Tick, Ticks } from './ticks'
@@ -32,21 +36,36 @@ export class Live {
   private last = 0
   private due = 0
   private lens: number
+  readonly now = uniform(new T.Matrix4())
+  readonly before = uniform(new T.Matrix4())
+  readonly eye = { position: new T.Vector3(), scale: 1, limit: 1, frustum: new T.Frustum(), hidden: undefined as Hidden | undefined }
+  gain = 1
+  private full = 6
+  cut = true
   setting: Setting
   tier: Tier = 'high'
   playing = true
+  alive = true
+  focus = 4
+  private turf: Turf | null = null
+  private grown?: Meadow
+  ambient?: Ambient
   disposed = false
   onTier?: (tier: Tier) => void
+  onSetting?: () => void
 
   get canvas() { return this.renderer.domElement as HTMLCanvasElement }
   get grade() { return grades[this.tier] }
   get fps() { return this.governor.fps }
   get time() { return this.clock.value }
   get sun() { return this.lights.sun }
+  get cover() { return this.lights.cover }
+  get heaven() { return this.dome.heaven }
 
   constructor(private host: HTMLElement, readonly device: GPUDevice, setting: Setting, private failed: (cause: unknown) => void) {
     const renderer = this.renderer = new T.WebGPURenderer({ device, reversedDepthBuffer: true })
     renderer.onDeviceLost = info => { if (!this.disposed) failed(info) }
+    renderer.frameAutoUpdate = false
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFShadowMap
     this.base = this.setting = setting
@@ -55,7 +74,7 @@ export class Live {
     this.blocks = new Blocks(this)
     this.ticks = new Ticks(() => this.touch())
     this.lights = new Lights(this.scene)
-    this.dome = new Dome(this.scene)
+    this.dome = new Dome(this.scene, device, this.grade.sky)
     this.post = new Post(this)
     this.governor = new Governor(tier => this.step(tier), () => failed(new Error('GPU frame time is too high')))
     this.scene.add(this.blocks.group)
@@ -66,6 +85,7 @@ export class Live {
   async init() {
     await this.renderer.init()
     if (this.disposed) return
+    this.eye.hidden = new Hidden(this.device)
     this.device.addEventListener('uncapturederror', this.report)
     this.apply()
     this.fit()
@@ -80,22 +100,30 @@ export class Live {
   }
 
   style(style: Style | null) {
+    this.setting = merge(this.base, style?.setting)
     this.looks.use(style)
     this.apply()
   }
 
   private apply() {
     const s = this.setting = merge(this.base, this.looks.style?.setting)
-    this.renderer.toneMappingExposure = s.exposure
     this.scene.fog = s.haze.density ? new T.FogExp2(s.haze.color, s.haze.density) : null
     this.scene.environmentIntensity = s.environment
     this.camera.near = s.camera.near
     this.camera.far = s.camera.far
-    this.dome.set(s.sky)
-    this.lights.set(s, this.grade.shadow)
+    this.dome.set(s.sky, this.grade.sky)
+    this.lights.set(s, this.grade.shadow, this.dome)
+    this.enclose()
     this.looks.use(this.looks.style)
     this.post.rebuild()
-    this.look(s.lens)
+    this.look(this.lens)
+    this.onSetting?.()
+  }
+
+  private enclose() {
+    const { rooms, sky } = this.setting
+    this.ambient?.dispose()
+    this.ambient = rooms && sky.kind === 'air' && this.grade.ambient ? new Ambient(this, new T.Box3(new T.Vector3(...rooms.low), new T.Vector3(...rooms.high))) : undefined
   }
 
   setQuality(quality: Quality) {
@@ -107,18 +135,35 @@ export class Live {
     if (this.tier === tier) return
     this.tier = tier
     this.governor.reset()
-    this.lights.set(this.setting, this.grade.shadow)
+    this.dome.set(this.setting.sky, this.grade.sky)
+    this.lights.set(this.setting, this.grade.shadow, this.dome)
+    this.meadow(this.turf)
+    this.enclose()
     this.post.rebuild()
     this.fit()
     this.onTier?.(tier)
+  }
+
+  meadow(turf: Turf | null) {
+    this.grown?.dispose()
+    this.turf = turf
+    this.grown = turf ? new Meadow(this, turf) : undefined
+    this.touch()
+    return this.grown
   }
 
   every(run: Tick, order = 0) {
     return this.ticks.add(run, order)
   }
 
-  shade() {
-    this.lights.sun.shadow.needsUpdate = true
+  shade(box?: T.Box3) {
+    this.full = 4
+    this.lights.shade(box)
+    if (box && this.ambient?.box.intersectsBox(box)) this.ambient.renew()
+  }
+
+  more() {
+    return import('./more')
   }
 
   compile(root: T.Object3D) {
@@ -144,7 +189,7 @@ export class Live {
     this.look(this.lens)
   }
 
-  touch = (frames = 1) => {
+  touch = (frames = this.grade.settle) => {
     if (this.disposed) return
     if (!this.frame && !this.flying) this.governor.rest()
     this.due = Math.max(this.due, frames)
@@ -159,31 +204,66 @@ export class Live {
       this.last = now
       if (this.playing) this.clock.value += dt
       try {
-        if (this.ticks.run(dt, this.clock.value)) this.due = Math.max(this.due, 1)
+        if (this.ticks.run(dt, this.clock.value)) this.due = this.grade.settle
+        if (this.sky()) this.due = Math.max(this.due, 1)
         if (this.due) this.paint()
         else this.governor.rest()
       } catch (e) { return this.failed(e) }
     }
+    if (this.cover?.busy || this.ambient?.busy) this.due = Math.max(this.due, 1)
     if (this.due || this.flying) this.frame ||= requestAnimationFrame(this.loop)
+  }
+
+  private sky() {
+    return !!this.heaven && this.heaven.frame(this.camera, this.clock.value, this.playing && this.alive)
+  }
+
+  private draw() {
+    this.renderer.updateFrame()
+    jig.value = (jig.value + 1) % 64
+    this.camera.updateMatrixWorld()
+    this.before.value.copy(this.now.value)
+    this.now.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)
+    this.eye.position.setFromMatrixPosition(this.camera.matrixWorld)
+    this.eye.scale = this.host.clientHeight * this.renderer.getPixelRatio() / (2 * Math.tan(this.camera.fov * Math.PI / 360))
+    this.eye.limit = this.grade.error
+    this.blocks.group.updateMatrixWorld()
+    if (this.blocks.sync()) this.shade()
+    this.lights.frame(this.camera)
+    this.eye.frustum.setFromProjectionMatrix(this.now.value, this.camera.coordinateSystem, this.camera.reversedDepth)
+    this.eye.hidden?.aim(this.camera)
+    this.blocks.cull(true)
+    this.ambient?.frame()
+    this.blocks.cull(!!this.cover?.drawing || this.full-- > 0)
+    this.renderer.toneMappingExposure = this.setting.exposure * this.gain
+    this.post.render()
+    this.cut = false
+    if (this.eye.hidden) this.eye.hidden.take(this.post.depth, this.now.value, this.camera)
   }
 
   private paint() {
     this.due--
     this.flying++
-    this.post.render()
+    this.draw()
     this.device.queue.onSubmittedWorkDone().then(() => {
       this.flying--
       if (!this.disposed) this.governor.mark(performance.now(), this.tier, this.quality === 'auto')
     }, this.failed)
   }
 
-  async settled() {
-    this.post.render()
-    await this.device.queue.onSubmittedWorkDone()
+  async settled(frames = 2) {
+    for (let i = 0; i < frames || (i < 60 && this.heaven && !this.heaven.gpu.settled); i++) {
+      this.sky()
+      this.draw()
+      if (i % 2) await this.device.queue.onSubmittedWorkDone()
+    }
+    this.governor.reset()
+    this.touch()
   }
 
   async picture() {
-    this.post.render()
+    await this.settled(this.grade.settle)
+    this.draw()
     return new Promise<Blob | null>(done => this.canvas.toBlob(done))
   }
 
@@ -193,6 +273,9 @@ export class Live {
     cancelAnimationFrame(this.frame)
     this.watcher.disconnect()
     this.device.removeEventListener('uncapturederror', this.report)
+    this.eye.hidden?.dispose()
+    this.ambient?.dispose()
+    this.grown?.dispose()
     this.ticks.clear()
     this.looks.dispose()
     this.blocks.clear()

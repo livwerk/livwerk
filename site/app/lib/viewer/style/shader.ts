@@ -154,7 +154,7 @@ export async function prepare(spec: StyleSpec): Promise<Ready> {
         if (ready.surface) throw new Error('is a second surface shader; the realtime view runs one')
         const call = wgslFn(forward(s, own, `fn livwerk_call(MORE at: vec2f, albedo: vec3f, normal: vec3f, view: vec3f, key: vec3f, lit: f32, rough: f32, metal: f32, color: vec3f${args}) -> vec3f { ${fill} return surface(HELD Surface(at, albedo, normal, vec3f(0.0), view, key, lit, dot(normal, key), 0.0, rough, metal, color)); }`, false))
         const more = spec.post!.find(p => p.shader === name)!
-        ready.surface = p => (call as unknown as (...a: unknown[]) => T.Node<'vec3'>)(...maps, screenCoordinate.xy, p.albedo, p.normal, p.view, p.key, p.lit, float(p.rough), float(p.metal), p.color, ...nodes(more))
+        ready.surface = p => (call as unknown as (...a: unknown[]) => T.Node<'vec3'>)(...maps, screenCoordinate.xy, p.albedo, p.normal, p.view, p.key, p.lit, p.rough, p.metal, p.color, ...nodes(more))
       } else {
         const call = wgslFn(forward(s, own, `fn livwerk_call(MORE at: vec2f, size: vec2f, time: f32${args}) -> vec3f { livwerk_frame.size = vec4f(size, time, 1.0); ${fill} return post(HELD at); }`, true))
         posts.set(name, (more, order) => ({
