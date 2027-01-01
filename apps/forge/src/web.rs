@@ -79,6 +79,7 @@ impl Run {
         core.asked["plain"] = json!(ask["sketch"].as_bool() == Some(true));
         if ask["world"].is_object() {
             core.asked["world"] = ask["world"].clone();
+            crate::surface::QUICK.store(512, Relaxed);
         }
         crate::glb_bake::LIVE.store(ask["preview"].as_bool() == Some(true), Relaxed);
         self.src = ask["entry"].as_str().map(str::to_owned).unwrap_or_else(|| crate::pkg::main_of(Path::new("/model")).unwrap_or_else(|_| PathBuf::from("/model/main.livwerk.js")).display().to_string());

@@ -11,6 +11,7 @@ const problem = ref('')
 const ready = ref(false)
 const walking = ref(false)
 const building = ref(0)
+const making = ref(0)
 let show: WorldShow | undefined
 let timer: ReturnType<typeof setInterval> | undefined
 let turn = 0
@@ -47,6 +48,7 @@ async function open() {
       if (!show) return
       walking.value = show.pilot.walking
       building.value = show.world.report().tiles.loading
+      making.value = source.left
     }, 400)
   } catch (e) { fail(e) }
 }
@@ -77,7 +79,7 @@ defineExpose({ look, focus: look, picture: () => show?.live.picture() })
         <button type="button" class="cursor-pointer rounded-md bg-black/70 px-3 py-2 text-xs hover:bg-black" :aria-pressed="walking" @click="walk">{{ t(walking ? 'world.fly' : 'world.walk') }}</button>
         <button type="button" class="cursor-pointer rounded-md bg-black/70 px-3 py-2 text-xs hover:bg-black" @click="look">{{ t('world.start') }}</button>
       </div>
-      <p class="pointer-events-none absolute start-3 bottom-3 max-w-[90%] rounded-md bg-black/70 px-3 py-1 text-xs">{{ building ? t('world.building', { n: building }) : t('world.keys') }}</p>
+      <p class="pointer-events-none absolute start-3 bottom-3 max-w-[90%] rounded-md bg-black/70 px-3 py-1 text-xs">{{ building ? t('world.building', { n: building }) : making ? t('world.making', { n: making }) : t('world.keys') }}</p>
     </template>
   </section>
 </template>

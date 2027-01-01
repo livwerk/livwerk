@@ -4,7 +4,8 @@ export interface Source {
   index(signal?: AbortSignal): Promise<WorldFile>
   read(name: string, signal?: AbortSignal): Promise<ArrayBuffer>
   attach?(index: WorldIndex): void
-  renew?: (keys: string[]) => void
+  renew?: (key: string) => Promise<void>
+  rank?: (key: string) => number
   dispose?(): void
 }
 

@@ -9,9 +9,9 @@ export interface Recipe { files: Record<string, string>; entry: string; vars: Re
 
 interface Plan { name: string; size: number; cell: number; step: number; top: number; seed: number; sea?: number; start?: { eye?: [number, number, number]; look?: [number, number, number] }; texture: number; boxes: [number, number, number, number, number][] }
 interface Named { err: number; tris: number; files: string[]; of?: string }
-interface Batch { tiles: (Omit<TileInfo, 'uses'> & { empty?: boolean })[]; lack: string[]; kinds: Record<string, { mark: string; wide: number; inside: boolean; lods: Named[]; moves: Named[] }>; files: [string, number, number, string | null][] }
+interface Batch { tiles: (Omit<TileInfo, 'uses'> & { empty?: boolean })[]; lack: string[]; kinds: Record<string, { mark: string; wide: number; inside: boolean; lods: Named[]; moves: Named[] }>; files: [string, number, number, string | null][]; ms: number[] }
 
-const FINE = 640, JOBS = 2
+const FINE = 640, JOBS = Math.min(4, Math.max(2, (navigator.hardwareConcurrency >> 1) - 1))
 
 class Hand {
   private worker = new Worker(new URL('../../../forge/builder.ts', import.meta.url), { type: 'module' })
@@ -61,17 +61,31 @@ export class RecipeSource implements Source {
   private file?: WorldFile
   private index_?: WorldIndex
   private shared = new Map<string, ArrayBuffer>()
-  private jobs = new Map<string, Promise<void>>()
+  private jobs = new Set<string>()
   private running: Hand[] = []
-  private waiting: (() => void)[] = []
+  private queue = new Set<string>()
+  private stale = new Set<string>()
+  readonly took = new Map<string, number[]>()
   private lacking = new Map<string, Set<string>>()
   private line: { at: At; done: (b: ArrayBuffer) => void; fail: (e: unknown) => void; signal?: AbortSignal }[] = []
   private busy = false
   private closed = false
-  renew?: (keys: string[]) => void
+  renew?: (key: string) => Promise<void>
+  rank?: (key: string) => number
   trouble?: (error: unknown) => void
 
   constructor(private recipe: Recipe, private base = '/forge/') {}
+
+  get left() { return this.queue.size + this.running.length }
+
+  private first(keys: Iterable<string>) {
+    let best: string | undefined, far = Infinity
+    for (const k of keys) {
+      const d = this.rank?.(k) ?? 0
+      if (d < far) [best, far] = [k, d]
+    }
+    return [best, far] as const
+  }
 
   attach(index: WorldIndex) {
     this.index_ = index
@@ -116,15 +130,22 @@ export class RecipeSource implements Source {
       try { next.done(await this.build(next.at)) } catch (e) { next.fail(e) }
     }
     this.busy = false
+    const [key] = this.first(this.stale)
+    if (key === undefined || this.closed) return
+    this.stale.delete(key)
+    await this.renew?.(key)
+    void this.work()
   }
 
   private async build(at: At) {
-    const { ok, files } = await this.hand!.ask({ op: 'tiles', tiles: [at] }), got = ok as Batch, key = keyOf(at), info = got.tiles[0]!
+    const from = performance.now(), { ok, files } = await this.hand!.ask({ op: 'tiles', tiles: [at] }), got = ok as Batch, key = keyOf(at), info = got.tiles[0]!
     let own = new ArrayBuffer(0)
     for (const [name, bytes] of files) {
       if (name.startsWith('t/')) own = bytes
       else this.shared.set(name, bytes)
     }
+    this.took.set(key, [Math.round(performance.now() - from), ...got.ms])
+    this.stale.delete(key)
     this.learn(got)
     if (!info.empty) this.index_!.update(key, { ...info, file: key, uses: [] })
     for (const kind of got.lack) {
@@ -148,29 +169,42 @@ export class RecipeSource implements Source {
 
   private make(kind: string) {
     if (this.jobs.has(kind)) return
-    this.jobs.set(kind, this.job(kind).catch(e => {
-      if (this.closed) return
-      console.warn('World kind ' + kind, e)
-      this.trouble?.(e)
-    }))
+    this.jobs.add(kind)
+    this.queue.add(kind)
+    queueMicrotask(() => this.next())
+  }
+
+  private next() {
+    while (!this.closed && this.running.length < JOBS && this.queue.size) {
+      let pick = '', near = Infinity
+      for (const kind of this.queue) {
+        const far = this.first(this.lacking.get(kind) ?? [])[1]
+        if (!pick || far < near) [pick, near] = [kind, far]
+      }
+      this.queue.delete(pick)
+      this.job(pick).catch(e => {
+        if (this.closed) return
+        console.warn('World kind ' + pick, e)
+        this.trouble?.(e)
+      })
+    }
   }
 
   private async job(kind: string) {
-    if (this.running.length >= JOBS) await new Promise<void>(go => this.waiting.push(go))
-    if (this.closed) return
-    const hand = new Hand({ ...this.start!, world: { job: { world: this.file!.world.name, kind } } })
+    const from = performance.now(), hand = new Hand({ ...this.start!, world: { job: { world: this.file!.world.name, kind } } })
     this.running.push(hand)
     try {
       const { files } = await hand.ask({ op: 'job', texture: Math.min(512, this.texture) }, { want: 'kind.bin' })
       await this.hand!.ask({ op: 'kind', name: kind }, { give: { name: 'kind.bin', bytes: files[0]![1] } })
+      this.took.set(kind, [Math.round(performance.now() - from)])
     } finally {
       hand.close()
       this.running = this.running.filter(h => h !== hand)
-      this.waiting.shift()?.()
+      this.next()
     }
-    const keys = [...this.lacking.get(kind) ?? []]
+    for (const key of this.lacking.get(kind) ?? []) this.stale.add(key)
     this.lacking.delete(kind)
-    if (!this.closed) this.renew?.(keys.filter(k => ![...this.lacking.values()].some(s => s.has(k))))
+    if (!this.closed) void this.work()
   }
 
   dispose() {
@@ -178,7 +212,8 @@ export class RecipeSource implements Source {
     this.hand?.close()
     for (const h of this.running) h.close()
     for (const l of this.line) l.fail(new DOMException('Closed', 'AbortError'))
-    this.waiting.splice(0).forEach(go => go())
+    this.queue.clear()
+    this.stale.clear()
     this.shared.clear()
   }
 }

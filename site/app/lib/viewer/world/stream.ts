@@ -66,7 +66,8 @@ export class World {
       void live.blocks.add('world/meadow', this.meadow.root, { box: new T.Box3(), compile: true })
     }
     source.attach?.(index)
-    source.renew = keys => keys.forEach(k => void this.renew(k))
+    source.renew = key => this.renew(key)
+    source.rank = key => this.rank(key)
     this.off = live.every(dt => this.step(dt), 40)
   }
 
@@ -226,7 +227,8 @@ export class World {
 
   private async renew(key: string) {
     const h = this.held.get(key)
-    if (!h?.made) return
+    while (h && !h.made && !this.gone && this.held.get(key) === h) await new Promise(done => setTimeout(done, 50))
+    if (!h?.made || this.held.get(key) !== h) return
     const seq = ++h.seq
     try {
       const data = await this.source.read(h.node.info.file, h.stop.signal)
@@ -246,6 +248,11 @@ export class World {
       free(old, this.library)
       this.wake()
     } catch (e) { if (!this.gone && (e as Error).name !== 'AbortError') console.warn('World tile ' + key, e) }
+  }
+
+  private rank(key: string) {
+    const n = this.index.nodes.get(key)
+    return n && this.held.has(key) ? Math.hypot(...n.mid.map((m, a) => Math.max(0, Math.abs(m - this.eye[a]!) - n.half[a]!))) + n.half[0] : 1e9
   }
 
   private boxOf(n: Node) {
