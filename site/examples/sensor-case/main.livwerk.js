@@ -1,4 +1,4 @@
-import { box, casing, corners, cyl, group, look, machine, mm, params, scene, tube } from "livwerk"
+import { box, corners, cyl, group, look, machine, mm, params, scene, tube } from "livwerk"
 
 const { length, width, height, wall, lift, tint } = params({
   length: { value: 118, min: 100, max: 160, unit: "mm", note: "Length" },

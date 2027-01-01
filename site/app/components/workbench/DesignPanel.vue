@@ -24,7 +24,7 @@ function enter(relation: string, field: string, e: Event) {
     <p v-if="blocked" role="status">{{ blocked }}</p>
     <p v-else-if="busy" role="status">Reading the design…</p>
     <p v-if="error" class="text-error" role="alert">{{ error }}</p>
-    <p v-if="run.error && edits.length" class="text-error" role="alert">{{ run.error.message }}</p>
+    <p v-if="run.error && edits.length && run.error.message !== error" class="text-error" role="alert">{{ run.error.message }}</p>
     <div v-if="edits.length" class="card space-y-1">
       <div class="row"><strong class="grow">Edits saved with this project · {{ edits.length }}</strong><button @click="clear">Clear all</button></div>
       <div v-for="(e, i) in edits" :key="e.path + e.relation">
@@ -49,7 +49,7 @@ function enter(relation: string, field: string, e: Event) {
         <fieldset v-for="(fields, relation) in part.editable" :key="relation" class="card space-y-1">
           <legend><strong>{{ relation }}</strong></legend>
           <label v-for="(value, field) in fields" :key="field" class="row">
-            <span class="grow" :class="{ marked: edited(String(relation), String(field)) }">{{ field }}</span>
+            <span class="grow"><span :class="{ marked: edited(String(relation), String(field)) }">{{ field }}</span></span>
             <input type="text" class="figure w-36" :value="shown(value)" placeholder="—" :disabled="busy || !fresh || !!blocked" @change="enter(String(relation), String(field), $event)">
           </label>
         </fieldset>

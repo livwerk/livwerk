@@ -1,4 +1,4 @@
-import { board, furniture, group, look, mm, params, scene, wood } from "livwerk"
+import { board, frame, furniture, group, look, mm, params, scene, wood } from "livwerk"
 
 const { width, height, drawers, open, timber } = params({
   width: { value: 1.7, min: 1.3, max: 2.2, unit: "m", note: "Overall width" },
@@ -9,26 +9,29 @@ const { width, height, drawers, open, timber } = params({
 })
 const oak = wood({ color: timber })
 const brass = look({ color: "#cf9f5c", metal: 0.85, rough: 0.3 })
-const style = { mat: oak, metal: brass }
-const plinth = mm(80)
+const Panel = board.define({ thick: mm(18), mat: oak })
+const plinth = mm(80), style = { mat: oak, metal: brass }
 
-const cabinet = furniture.cabinet("sideboard", {
-  size: [width, height, mm(440)], plinth, overhang: mm(12), mat: oak,
-  columns: ["3fr", "2fr", "3fr"],
-  rows: column => column === 1 ? drawers : 1,
-  fill: (cell, column, row) => column === 1
-    ? furniture.drawer({ ...style, open: row === 0 ? open : 0 })
-    : cell.face("front", mm(20)).fit(furniture.door({
-        ...style, thick: mm(20), panel: { rail: mm(64), inset: mm(7) }, handle: "knob",
-        side: column ? "right" : "left", open: column ? open * 0.8 : 0,
-      })),
+const body = frame("case", {
+  size: [width, height, mm(440)],
+  left: Panel, right: Panel, back: Panel.derive({ thick: mm(6) }),
+  top: Panel({ overhang: mm(12) }), bottom: Panel({ up: plinth }),
 })
-const body = cabinet.inner("case")
-const kick = board("kick", { size: [width - mm(36), mm(18)], thick: plinth, mat: oak })
+const [left, middle, right] = body.inside.split({
+  along: "right", tracks: ["3fr", "2fr", "3fr"], divider: Panel("upright"),
+})
+
+const fronts = middle.split({ along: "down", count: drawers, divider: Panel("rail") })
+  .map((cell, i) => cell.fit(furniture.drawer({ ...style, open: i ? 0 : open })))
+const doors = [left, right].map((side, i) => side.face("front", mm(20)).fit(furniture.door({
+  ...style, thick: mm(20), handle: "knob", panel: { rail: mm(64), inset: mm(7) },
+  side: i ? "right" : "left", open: i ? open * 0.8 : 0,
+})))
+for (const side of [left, right]) side.inset({ front: mm(40) })
+  .split({ along: "up", count: 2, divider: Panel("shelf") })
+
+const kick = Panel("kick", { size: [width - mm(36), mm(18)], thick: plinth })
   .under(body.wall("bottom").bottom, { front: mm(190) })
 
-const [left, , right] = body.inside.split({ along: "right", tracks: ["3fr", "2fr", "3fr"], gap: mm(18) })
-for (const side of [left, right]) side.inset({ front: mm(40) }).split({ along: "up", count: 2, divider: board("shelf", mm(18), { mat: oak }) })
-
-scene.require(kick, { name: "toe space", clearance: { to: body.wall("bottom"), max: mm(1) } })
-export default group("dresser", [cabinet, kick])
+scene.require(kick, { name: "no gap under the case", clearance: { to: body.wall("bottom"), max: mm(1) } })
+export default group("sideboard", [body, fronts, doors, kick])
