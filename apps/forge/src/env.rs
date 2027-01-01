@@ -59,6 +59,14 @@ const KIT: &[(&str, &str)] = &[
     ("track.js", include_str!("kit/track.js")),
     ("lookup.js", include_str!("kit/lookup.js")),
     ("extract.js", include_str!("kit/extract.js")),
+    ("design.js", include_str!("kit/design.js")),
+    ("regions.js", include_str!("kit/regions.js")),
+    ("frames.js", include_str!("kit/frames.js")),
+    ("spans.js", include_str!("kit/spans.js")),
+    ("arrays.js", include_str!("kit/arrays.js")),
+    ("rails.js", include_str!("kit/rails.js")),
+    ("sections.js", include_str!("kit/sections.js")),
+    ("features.js", include_str!("kit/features.js")),
     ("last.js", include_str!("kit/last.js")),
 ];
 

@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 13,
+  "tags": [
+    "params",
+    "basics"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Table radio",
+      "blurb": "A walnut shell, slotted grille and illuminated dial."
+    }
+  }
+}

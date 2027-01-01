@@ -1,4 +1,4 @@
-import { assemble, cyl, group, look, params } from "livwerk"
+import { assemble, cyl, group, hinge, look, params } from "livwerk"
 import arm from "./arm.livwerk.js"
 import shade from "./shade.livwerk.js"
 
@@ -15,16 +15,13 @@ const brass = look({ color: "#cc9a55", metal: 1, rough: 0.3 })
 
 const foot = cyl("foot", { radius: 0.085, height: 0.022, round: 0.008, mat: enamel })
 const pivot = cyl("pivot", { radius: 0.018, height: 0.024, round: 0.002, mat: brass }).lay("front").on(foot, { sink: 0.003 })
-const base = group("base", [foot, pivot])
+const base = group("base", [foot, pivot]).port("pivot", { axis: pivot.axis, seat: pivot.tip })
 const first = arm("lower arm", lower, enamel, brass)
 const second = arm("upper arm", upper, enamel, brass)
 const head = shade(enamel, brass)
 
-const joint = (name, moving, still, range, value) => ({
-  hinge: [moving.axis, still.axis], seat: [moving.root, still.tip], name, range, value,
-})
 assemble("lamp", [base, first, second, head], [
-  joint("shoulder", first.inner("near"), pivot, [-60, 40], shoulder),
-  joint("elbow", second.inner("near"), first.inner("far"), [10, 140], elbow),
-  joint("tilt", head.inner("collar"), second.inner("far"), [-110, 0], tilt),
+  hinge("shoulder", base.port("pivot"), first.port("near"), { range: [-60, 40], value: shoulder }),
+  hinge("elbow", first.port("far"), second.port("near"), { range: [10, 140], value: elbow }),
+  hinge("tilt", second.port("far"), head.port("collar"), { range: [-110, 0], value: tilt }),
 ])

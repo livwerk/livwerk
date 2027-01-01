@@ -77,107 +77,146 @@
     return { count, gap };
   };
   const dims = ([width, height, depth]) => ({ width, height, depth });
-  const room = (f, size) => Object.freeze({
-    ...dims(size), get size() { return [...size]; }, get center() { return [...f.t]; },
-    inset(gap) {
-      const [inner, offset] = inset(size, margins({ gap }, "inset"), "inset");
-      return room({ ...f, t: Fr.point(f, offset) }, inner);
-    },
-    face(side, thickness) {
-      if (!faces.includes(side)) throw new Error("face side must name a face: " + faces.join(", "));
-      const d = WORDS[side], i = axis(d);
-      if (!positive(thickness) || thickness > size[i]) throw new Error("face thickness must be positive (meters) and cannot exceed the available " + names[i]);
-      const span = [...size];
-      span[i] = thickness;
-      const offset = V.mul(d, (size[i] - thickness) / 2);
-      return room({ ...f, t: Fr.point(f, offset) }, span);
-    },
-    avoid(o) {
-      check(o, ["along", "obstacles", "gap"], "avoid");
-      const { along, obstacles } = o, gap = meters(o.gap);
-      if (!sides.includes(along)) throw new Error("avoid along must name a direction: " + sides.join(", "));
-      const pieces = new Set(Array.isArray(obstacles) ? obstacles : [obstacles]);
-      for (const p of pieces) if (!(p instanceof Piece)) throw new Error("avoid obstacles must be a part or an array of parts");
-      const d = WORDS[along], i = axis(d), half = size.map((x) => x / 2);
-      const eps = size.map((x) => Math.max(1e-8, x * 5e-7));
-      const cuts = [];
-      for (const p of pieces) {
-        const [lo, hi] = K.boundsIn(p, f);
-        if (half.some((h, j) => j !== i && Math.min(h, hi[j]) - Math.max(-h, lo[j]) <= eps[j])) continue;
-        const a = Math.max(-half[i], (d[i] > 0 ? lo[i] : -hi[i]) - gap);
-        const b = Math.min(half[i], (d[i] > 0 ? hi[i] : -lo[i]) + gap);
-        if (b - a > eps[i]) cuts.push([a, b]);
-      }
-      if (!cuts.length) return [this];
-      cuts.sort((a, b) => a[0] - b[0]);
-      const free = [];
-      let cursor = -half[i];
-      const emit = (end) => {
-        if (end - cursor <= eps[i]) return;
+  const store = new WeakMap();
+  K.regionData = (r) => {
+    const stored = store.get(r);
+    if (!stored) throw new Error("Expected a Room");
+    return stored;
+  };
+  const room = K.room = (f, size, meta = {}) => {
+    const sub = (g, span, step, props) => room(g, span, { ...meta, steps: [...(meta.steps ?? []), step], ...props });
+    const cell = Object.freeze({
+      name: meta.name,
+      named(name) {
+        if (typeof name !== "string" || !name.trim()) throw new Error("Room name must be nonempty");
+        return sub(f, size, { name }, { name });
+      },
+      at(side, offsets = {}) { return K.roomPoint(this, side, offsets); },
+      get border() { return K.roomBorder(this); },
+      grid(o) { return K.gridRooms(this, o); },
+      fill(target, o) { return this.fit(target, o); },
+      ...dims(size), get size() { return [...size]; }, get center() { return [...f.t]; },
+      inset(gap) {
+        const [inner, offset] = inset(size, margins({ gap }, "inset"), "inset");
+        return sub({ ...f, t: Fr.point(f, offset) }, inner, { inset: gap });
+      },
+      face(side, thickness) {
+        if (!faces.includes(side)) throw new Error("face side must name a face: " + faces.join(", "));
+        const d = WORDS[side], i = axis(d);
+        if (!positive(thickness) || thickness > size[i]) throw new Error("face thickness must be positive (meters) and cannot exceed the available " + names[i]);
         const span = [...size];
-        span[i] = end - cursor;
-        free.push(room({ ...f, t: Fr.point(f, V.mul(d, (cursor + end) / 2)) }, span));
-      };
-      for (const [a, b] of cuts) {
-        emit(a);
-        cursor = Math.max(cursor, b);
-      }
-      emit(half[i]);
-      return free;
-    },
-    split(o) {
-      check(o, ["along", "count", "tracks", "gap", "item"], "split");
-      const { along, tracks, item } = o, fixed = "item" in o;
-      if (!sides.includes(along)) throw new Error("split along must name a direction: " + sides.join(", "));
-      if (("count" in o) === ("tracks" in o)) throw new Error("split requires exactly one of count and tracks");
-      if ("tracks" in o && (!Array.isArray(tracks) || !tracks.length)) throw new Error("split tracks must be a nonempty array");
-      const d = WORDS[along], i = axis(d);
-      let count = tracks ? tracks.length : o.count, gap;
-      if (fixed) {
-        if (tracks) throw new Error("split cannot combine item and tracks");
-        ({ count, gap } = fixedRow(size[i], item, count, o.gap));
-      } else {
-        gap = meters(o.gap);
-        if (!Number.isSafeInteger(count) || count < 1) throw new Error("split count must be a positive integer");
-      }
-      const available = size[i] - gap * (count - 1);
-      const equal = fixed ? item : available / count;
-      if (!positive(equal)) throw new Error("split leaves no usable " + names[i] + " after gaps. Reduce gap or cell count");
-      const lengths = tracks && trackSizes(tracks, available), gaps = [];
-      const at = (step, length) => {
-        const span = [...size];
-        span[i] = length;
-        return room({ ...f, t: Fr.point(f, V.mul(d, step)) }, span);
-      };
-      let cursor = -size[i] / 2;
-      const cells = Array.from({ length: count }, (_, j) => {
-        const length = lengths ? lengths[j] : equal;
-        const step = lengths ? cursor + length / 2 : (j - (count - 1) / 2) * (equal + gap);
-        cursor = step + length / 2;
-        if (gap && j < count - 1) gaps.push(at(cursor + gap / 2, gap));
-        cursor += gap;
-        return at(step, length);
-      });
-      return Object.defineProperty(cells, "gaps", { value: gaps });
-    },
-    fit(target, o = {}) {
-      const [inner, offset] = inset(size, margins(o, "fit"), "fit");
-      const p = typeof target === "function" ? target(dims(inner)) : target;
-      if (!(p instanceof Piece)) throw new Error("fit expects a part. If using a function, return the part");
-      const place = (me, rough) => {
-        if (me.nudges.length || me.guest) throw new Error(K.say(me) + " cannot be fitted with offsets or attachments. Use a standalone part");
-        const extent = V.mul(me.extent, rough.s);
-        extent.forEach((x, i) => {
-          if (!Number.isFinite(x) || x < 0 || x > inner[i] + 1e-9) throw new Error(K.say(me) + " does not fit in the cell: " + names[i] + " " + x + " m, available " + names[i] + " is only " + inner[i] + " m");
+        span[i] = thickness;
+        const offset = V.mul(d, (size[i] - thickness) / 2);
+        return sub({ ...f, t: Fr.point(f, offset) }, span, { face: side, thickness }, { axis: i, normal: d, round: undefined });
+      },
+      avoid(o) {
+        check(o, ["along", "obstacles", "gap"], "avoid");
+        const { along, obstacles } = o, gap = meters(o.gap);
+        if (!sides.includes(along)) throw new Error("avoid along must name a direction: " + sides.join(", "));
+        const pieces = new Set(Array.isArray(obstacles) ? obstacles : [obstacles]);
+        for (const p of pieces) if (!(p instanceof Piece)) throw new Error("avoid obstacles must be a part or an array of parts");
+        const d = WORDS[along], i = axis(d), half = size.map((x) => x / 2);
+        const eps = size.map((x) => Math.max(1e-8, x * 5e-7));
+        const cuts = [];
+        for (const p of pieces) {
+          const [lo, hi] = K.boundsIn(p, f);
+          if (half.some((h, j) => j !== i && Math.min(h, hi[j]) - Math.max(-h, lo[j]) <= eps[j])) continue;
+          const a = Math.max(-half[i], (d[i] > 0 ? lo[i] : -hi[i]) - gap);
+          const b = Math.min(half[i], (d[i] > 0 ? hi[i] : -lo[i]) + gap);
+          if (b - a > eps[i]) cuts.push([a, b]);
+        }
+        if (!cuts.length) return [this];
+        cuts.sort((a, b) => a[0] - b[0]);
+        const free = [];
+        let cursor = -half[i];
+        const emit = (end) => {
+          if (end - cursor <= eps[i]) return;
+          const span = [...size];
+          span[i] = end - cursor;
+          free.push(sub({ ...f, t: Fr.point(f, V.mul(d, (cursor + end) / 2)) }, span, { avoid: along, gap }, { refs: [...(meta.refs ?? []), ...pieces] }));
+        };
+        for (const [a, b] of cuts) {
+          emit(a);
+          cursor = Math.max(cursor, b);
+        }
+        emit(half[i]);
+        return free;
+      },
+      split(o) {
+        check(o, ["along", "count", "tracks", "gap", "item", "divider", "names"], "split");
+        if (o.divider !== undefined) {
+          if ("gap" in o) throw new Error("split divider supplies the gap. Omit gap");
+          const { divider, ...rest } = o, spec = K.panelSpec(divider, "divider");
+          const cells = this.split({ ...rest, gap: spec.thick });
+          const dividers = cells.gaps.map((strip, index) => K.divider(strip, spec, index, cells.length, o.along));
+          return Object.defineProperty(cells, "dividers", { value: dividers });
+        }
+        const { along, tracks, item } = o, fixed = "item" in o;
+        if (!sides.includes(along)) throw new Error("split along must name a direction: " + sides.join(", "));
+        if (("count" in o) === ("tracks" in o)) throw new Error("split requires exactly one of count and tracks");
+        if ("tracks" in o && (!Array.isArray(tracks) || !tracks.length)) throw new Error("split tracks must be a nonempty array");
+        const d = WORDS[along], i = axis(d);
+        let count = tracks ? tracks.length : o.count, gap;
+        if (fixed) {
+          if (tracks) throw new Error("split cannot combine item and tracks");
+          ({ count, gap } = fixedRow(size[i], item, count, o.gap));
+        } else {
+          gap = meters(o.gap);
+          if (!Number.isSafeInteger(count) || count < 1 || count > itemLimit) throw new Error("split count must be a positive integer up to " + itemLimit);
+        }
+        const available = size[i] - gap * (count - 1);
+        const equal = fixed ? item : available / count;
+        if (!positive(equal)) throw new Error("split leaves no usable " + names[i] + " after gaps. Reduce gap or cell count");
+        const lengths = tracks && trackSizes(tracks, available), gaps = [];
+        const labels = o.names;
+        if (labels !== undefined && (!Array.isArray(labels) || labels.length !== count || labels.some((s) => typeof s !== "string" || !s.trim()) || new Set(labels).size !== count)) throw new Error("split names must be distinct and match the cell count");
+        const at = (step, length, index, strip = false) => {
+          const span = [...size];
+          span[i] = length;
+          return sub({ ...f, t: Fr.point(f, V.mul(d, step)) }, span, { split: along, index, count, gap, track: tracks?.[index], strip }, { axis: i, name: strip ? undefined : labels?.[index] });
+        };
+        let cursor = -size[i] / 2;
+        const cells = Array.from({ length: count }, (_, j) => {
+          const length = lengths ? lengths[j] : equal;
+          const step = lengths ? cursor + length / 2 : (j - (count - 1) / 2) * (equal + gap);
+          cursor = step + length / 2;
+          if (gap && j < count - 1) gaps.push(at(cursor + gap / 2, gap, j, true));
+          cursor += gap;
+          return at(step, length, j);
         });
-        return Fr.then(f, { ...rough, t: V.sub(offset, Fr.point(rough, me.mid)) });
-      };
-      if (p.parent) throw new Error(K.say(p) + " already belongs to a group. Fit the group or fit before grouping");
-      p.open("fit into cell");
-      place(p, { ...Fr.ID, s: p.size, flip: p.flip });
-      return p.place(place, "fit into cell");
-    },
-  });
+        return Object.defineProperties(cells, {
+          gaps: { value: gaps }, dividers: { value: [], configurable: true },
+          get: { value: (name) => {
+            const match = cells.find((cell) => cell.name === name);
+            if (!match) throw new Error("Unknown cell: " + name);
+            return match;
+          } },
+        });
+      },
+      fit(target, o = {}) {
+        const [inner, offset] = inset(size, margins(o, "fit"), "fit");
+        const p = K.fitTarget(target, inner, meta.axis, dims(inner));
+        if (!(p instanceof Piece)) throw new Error("fit expects a part. If using a function, return the part");
+        const place = (me, rough) => {
+          if (me.nudges.length || me.guest) throw new Error(K.say(me) + " cannot be fitted with offsets or attachments. Use a standalone part");
+          const envelope = K.layoutBounds.get(me);
+          const extent = V.mul(envelope?.size ?? me.extent, rough.s);
+          extent.forEach((x, i) => {
+            if (!Number.isFinite(x) || x < 0 || x > inner[i] + 1e-9) throw new Error(K.say(me) + " does not fit in the cell: " + names[i] + " " + x + " m, available " + names[i] + " is only " + inner[i] + " m");
+          });
+          return Fr.then(f, { ...rough, t: V.sub(offset, Fr.point(rough, envelope?.mid ?? me.mid)) });
+        };
+        if (p.parent) throw new Error(K.say(p) + " already belongs to a group. Fit the group or fit before grouping");
+        p.open("fit into cell");
+        place(p, { ...Fr.ID, s: p.size, flip: p.flip });
+        p.place(place, "fit into cell");
+        const ref = { ...f, t: Fr.point(f, offset) };
+        return K.designRule(p, "fit", { room: meta.name, steps: meta.steps, available: inner, gap: o.gap }, meta.refs, K.fitMeasure(ref, inner, meta));
+      },
+    });
+    store.set(cell, { f, size, meta });
+    return cell;
+  };
 
   const face = (s) => {
     if (!(s instanceof Spot) || s.constructor !== Spot || s.piece?.kind !== "box" || s.sky || s.end !== undefined || s.turns.length || Object.keys(s.off).length) throw new Error("scene.between requires original faces of two boxes, e.g. left.right and right.left");
@@ -212,6 +251,6 @@
       return hi - lo;
     });
     const [size, offset] = inset(span, g, "scene.between");
-    return room({ ...f, t: Fr.point(f, V.add(center, offset)) }, size);
+    return room({ ...f, t: Fr.point(f, V.add(center, offset)) }, size, { refs: [first, second], axis: i, steps: [{ between: true, gap: o.gap }] });
   };
 })();

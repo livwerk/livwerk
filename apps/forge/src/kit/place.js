@@ -5,9 +5,12 @@
   const HOW = ["sink", "gap", "lean", "spin", "follow", "float", "through", "by"];
   const rest = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !HOW.includes(k)));
   const heightOf = (p, d) => p.sup(d) + p.sup(neg(d));
-  const link = (a, b, o) => {
+  const link = (a, b, o, kind) => {
     if (o.gap > 0) a.afloat = true;
     a.meant(o);
+    const { by, gap, sink, spin } = o;
+    a.placement = kind;
+    a.placementData = { by: typeof by === "string" ? by : undefined, gap, sink, spin };
     if (b) {
       K.links.push([a, b]);
       a.base = b;
@@ -101,12 +104,12 @@
   Object.assign(Piece.prototype, {
     on(x, o = {}) {
       const s = at(x, "above", o);
-      link(this, s.piece, o);
+      link(this, s.piece, o, "on");
       return this.place(seat(s, o), "reposition");
     },
     under(x, o = {}) {
       const s = at(x, "bottom", o);
-      link(this, s.piece, o);
+      link(this, s.piece, o, "under");
       return this.place((me) => {
         const a = s.find(me.parent);
         return pose(me, o, Y, a.m[2], me.foot(neg(Y)), a.p, [0, (typeof o.sink === "number" ? o.sink : 0) - (o.gap ?? 0), 0]);
@@ -114,7 +117,7 @@
     },
     hang(x, o = {}) {
       const s = at(x, "bottom", o);
-      link(this, s.piece, { ...o, gap: 0 });
+      link(this, s.piece, { ...o, gap: 0 }, "hang");
       this.hung = true;
       return this.place((me) => {
         const a = s.find(me.parent);
@@ -126,7 +129,7 @@
     },
     against(x, o = {}) {
       const s = at(x, "front", o), hug = o.follow ?? (o.u !== undefined || o.v !== undefined);
-      link(this, s.piece, o);
+      link(this, s.piece, o, "against");
       return this.place((me) => {
         const a = s.find(me.parent), out = hug ? a.n : V.flat(a.n, Y);
         if (V.len(out) < 0.2) throw new Error(K.say(me) + ": target face points up or down. Use on to rest on it, hang or under to suspend, or follow: true to align the back flush");
@@ -139,7 +142,7 @@
       const d = WORDS[word];
       if (!(x instanceof Piece)) throw new Error("beside requires a target part");
       if (!d || d[1]) throw new Error("beside expects left, right, front or back as its second argument");
-      if (!o.gap) link(this, x, o);
+      if (!o.gap) link(this, x, o, "beside");
       this.base = undefined;
       return this.place((me) => {
         const f = x.seen(me.parent), more = K.offset(rest(o), (a) => x.sup(a), K.say(me), d);
@@ -155,7 +158,7 @@
     },
     inside(x, o = {}) {
       if (!(x instanceof Piece)) throw new Error("inside requires a container part");
-      link(this, x, o);
+      link(this, x, o, "inside");
       return this.place((me) => {
         const f = x.seen(me.parent);
         const p = Fr.point(f, V.add(x.mid, K.offset(rest(o), (a) => x.sup(a), K.say(me))));
@@ -188,7 +191,8 @@
     },
     pin(x, o = {}) {
       const s = at(x, "mid0", o);
-      link(this, s.piece, o);
+      link(this, s.piece, o, "pin");
+      if (Array.isArray(x)) this.placementData.at = [...x];
       return this.place((me) => {
         const a = s.find(me.parent);
         const own = K.grip(me, o, () => me.mid);
@@ -305,7 +309,7 @@
       let p = x;
       while (p.shell) p = p.kids[0];
       p = K.core(p);
-      if (K.warped(x) || (!p.path && p.kind !== "cylinder")) throw new Error(who + " must be an elongated part supporting along");
+      if (K.warped(x) || (!p.path && p.kind !== "cylinder" && !K.longBoxes.has(p))) throw new Error(who + " must be an elongated part supporting along");
       return (t) => x.along(t);
     }
     if (!Array.isArray(x) || x.length !== 2 || x[0] === undefined || x[1] === undefined) throw new Error(who + " must be [start, end] or an elongated part supporting along");

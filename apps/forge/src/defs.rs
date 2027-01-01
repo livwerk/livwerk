@@ -2,7 +2,7 @@ use engine_api::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-pub const KIT: &str = include_str!("kit/kit.d.ts");
+pub const KIT: &str = concat!(include_str!("kit/kit.d.ts"), include_str!("kit/construction.d.ts"));
 const DEEP: usize = 7;
 
 struct Decl<'a> {
@@ -258,7 +258,7 @@ fn build() -> Value {
     for row in &list {
         if let Some(r) = row.strip_prefix("declare var ") {
             let name = word(r);
-            let Some(body) = r[name.len()..].strip_prefix(": Shape<").and_then(|b| b.trim_end_matches(';').strip_suffix('>')) else { continue };
+            let Some((body, _)) = r[name.len()..].strip_prefix(": Shape<").and_then(|b| b.rsplit_once('>')) else { continue };
             let mut first = Vec::new();
             if let Some(m) = defs.object(body, &none, 0, &mut first) {
                 out.insert(name.into(), json!({"shape": true, "own": first, "keys": m}));

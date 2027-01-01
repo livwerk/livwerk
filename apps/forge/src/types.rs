@@ -169,14 +169,15 @@ const COMMON: &[&str] = &["V3", "Piece", "Many", "Hex", "MM", "Make", "Where", "
 
 fn shaped(row: &str) -> Option<String> {
     let (name, ty) = row.split_once(": Shape<")?;
-    let mut body = ty.trim_end_matches(';').strip_suffix('>')?.to_string();
+    let (main, other) = ty.trim_end_matches(';').rsplit_once('>')?;
+    let mut body = main.to_string();
     for (from, to) in [(" & Make", "; ...common"), (" & Long", "; ...Long")] {
         if let Some(b) = body.strip_suffix(from) {
             body = b.trim_end().strip_suffix('}').map_or(b.to_string(), |b| format!("{}{to} }}", b.trim_end()));
             break;
         }
     }
-    Some(format!("{name}(name?, {body})"))
+    Some(format!("{name}(name?, {body}){}", other.replace(" & ", " | ")))
 }
 
 fn words(s: &str) -> impl Iterator<Item = &str> {

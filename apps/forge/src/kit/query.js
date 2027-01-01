@@ -209,6 +209,7 @@
     const { site, owner } = info.source;
     Object.assign(out, { status: "piece", site, owner });
     if (info.source.slot) out.slot = info.source.slot;
+    if (info.relations) out.relations = info.relations;
     if (!owner?.path || !owner.part) return out;
     const model = owner.path === piece ? info : describe(owner.path);
     if (!model?.params || model.source.owner?.part !== owner.part || model.source.owner.path !== owner.path) return out;

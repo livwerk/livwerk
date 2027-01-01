@@ -1,4 +1,4 @@
-import { both, box, group, lerp, params, rand, scene, wood } from "livwerk"
+import { board, box, frame, lerp, look, mm, params, rand, wood } from "livwerk"
 
 const { width, height, shelves, fill, seed, timber } = params({
   width: { value: 0.8, min: 0.4, max: 1.6, unit: "m", note: "Overall width" },
@@ -8,21 +8,26 @@ const { width, height, shelves, fill, seed, timber } = params({
   seed: { value: 4, min: 1, max: 99, step: 1, note: "Another number, other books" },
   timber: { value: "#a87546", note: "Wood color" },
 })
-const depth = 0.26, board = 0.02
-const covers = ["#8c2f2b", "#23395b", "#2f5d50", "#e3d5b8", "#c9812f", "#6b4a5e", "#8f9a94"]
-
-const sides = both((side, s) => box("side", { size: [board, height, depth] }).at([s * (width - board) / 2, 0, 0]))
-const inside = scene.between(sides.left.right, sides.right.left)
-const plinth = 0.07
-const bays = inside.inset({ bottom: plinth }).split({ along: "up", count: shelves, gap: board })
-const slab = (name, room) => room.fit(box(name, { size: room.size }))
-const boards = [
-  slab("bottom", inside.inset({ bottom: plinth - board }).face("bottom", board)),
-  ...bays.gaps.map((gap) => slab("shelf", gap)),
+const Panel = board.define({ thick: mm(20) })
+const covers = [
+  look({ color: "#8c2f2b", rough: 0.7 }),
+  look({ color: "#23395b", rough: 0.7 }),
+  look({ color: "#2f5d50", rough: 0.7 }),
+  look({ color: "#e3d5b8", rough: 0.7 }),
+  look({ color: "#c9812f", rough: 0.7 }),
+  look({ color: "#6b4a5e", rough: 0.7 }),
+  look({ color: "#8f9a94", rough: 0.7 }),
 ]
-const top = box("top", { size: [width + 0.02, board, depth + 0.01] }).at([0, height, 0])
-const back = slab("back", inside.inset({ bottom: plinth }).face("back", 0.006))
-group("case", [sides, boards, top, back]).material = wood({ color: timber })
+
+const cabinet = frame("case", {
+  size: [width, height, mm(260)],
+  mat: wood({ color: timber }),
+  left: Panel, right: Panel,
+  top: Panel({ overhang: mm(10) }),
+  bottom: Panel({ up: mm(50) }),
+  back: Panel.derive({ thick: mm(6) }),
+})
+const bays = cabinet.inside.split({ along: "up", count: shelves, divider: Panel("shelf") })
 
 let n = seed * 1000
 for (const bay of bays) {
@@ -34,7 +39,7 @@ for (const bay of bays) {
     const tall = bay.height * lerp(0.6, 0.9, rand(n++))
     const deep = lerp(0.14, 0.19, rand(n++))
     box("book", { size: [thick, tall, deep], round: 0.003 })
-      .look({ color: covers[Math.floor(rand(n++) * covers.length)], rough: 0.7 })
+      .look(covers[Math.floor(rand(n++) * covers.length)])
       .at([x - thick / 2, floor, 0.02])
     x -= thick + 0.001
   }
