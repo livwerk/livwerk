@@ -37,7 +37,7 @@
     if (odd) throw new Error("mat." + k + " does not recognize " + odd + ". Use mat." + k + "({ color: \"#c9a56a\" }). Other options: " + HOW.slice(1).join(", "));
     const made = make(o);
     return o.alpha === undefined || K.stockOf(made) ? made : { ...made, alpha: o.alpha };
-  }])));
+  }]).concat(Object.entries(K.matter))));
 
   const sway = (seed, id, k) => API.rand(seed * 7919 + (typeof id === "number" ? id : parseInt(K.short(id).slice(0, 5), 36) % 99991) * 31.7 + k * 911) * 2 - 1;
   API.variation = ({ seed = 1, scale = 0, rotation = 0, position = 0, color = 0, roughness = 0 } = {}) => {

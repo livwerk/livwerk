@@ -52,6 +52,9 @@ pub fn viewer(core: &Core) -> Value {
         info.insert(path.into(), j);
     }
     let mut out = json!({"pick": boxes.into_iter().map(|x| x.1).collect::<Vec<_>>(), "info": info});
+    if st.style.is_object() {
+        out["style"] = st.style.clone();
+    }
     if !core.params.is_empty() {
         out["params"] = json!(core.params);
     }

@@ -201,6 +201,9 @@ impl Mat {
         self.spec = num(p, "spec.strength", 1.0);
         self.transmit = num(p, "surf.transmit", 0.0);
         self.ior = num(p, "surf.ior", d.ior).max(1.0);
+        if self.transmit > 0.0 {
+            self.absorb = rgb(p, "surf.absorb", [0.0; 3]);
+        }
         self.sss = (num(p, "surf.trans", 0.0) * 0.5).clamp(0.0, 1.0);
         self.sss_color = rgb(p, "surf.trans_color", d.sss_color);
         self.sss_radius = num(p, "surf.trans_radius", d.sss_radius).max(1e-5);

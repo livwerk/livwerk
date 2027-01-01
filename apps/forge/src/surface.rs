@@ -6,7 +6,7 @@ use engine_api::{ApiError, Registry, Value, json};
 use engine_core_base::fm;
 use engine_core_mesh::v::*;
 
-const SHAPES: [&str; 6] = ["noise", "fiber", "weave", "grid", "grain", "crack"];
+const SHAPES: [&str; 9] = ["noise", "fiber", "weave", "grid", "grain", "hide", "cement", "ripple", "crack"];
 const FULL: f32 = std::f32::consts::PI;
 
 pub static QUICK: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -66,8 +66,8 @@ fn layer(v: &Value, i: usize, seed: u32) -> Result<Layer, ApiError> {
     }).unwrap_or([1, 0]);
     let gap = args::f(v, "gap", match name { "weave" => a * 0.07, "grid" => (a.min(b) * 0.02).clamp(0.6, 12.0), "crack" => (a * 0.012).clamp(0.15, 4.0), _ => 0.0 }).max(0.0);
     let over = (args::f(v, "twill", 1.0).round() as i32).clamp(-8, 8);
-    let bump = v["bump"].as_f64().map_or(match name { "weave" => a * if over.abs() > 1 { 0.08 } else { 0.22 }, "grid" => gap * 0.4, "crack" => gap * 0.6, _ => 0.0 }, |x| x as f32);
-    Ok(Layer { kind, a, b, cols, mix: args::f(v, "mix", 1.0).clamp(0.0, 1.0), bump, rough: v["rough"].as_f64().map(|x| x as f32), metal: v["metal"].as_f64().map(|x| x as f32), amount: args::f(v, "amount", 0.5).clamp(0.0, 1.0), gap, shift: args::f(v, "shift", 0.0).rem_euclid(1.0), over, vary: args::f(v, "vary", match name { "weave" => 0.10, "grid" => 0.08, "grain" => 0.06, _ => 0.0 }).clamp(0.0, 1.0), turn, own: v["turn"].is_number(), seed: args::u(v, "seed", seed.wrapping_add(i as u32 * 7919)) })
+    let bump = v["bump"].as_f64().map_or(match name { "weave" => a * if over.abs() > 1 { 0.08 } else { 0.22 }, "grid" => gap * 0.4, "crack" => gap * 0.6, "hide" => a * 0.12, "cement" => a * 0.3, "ripple" => a * 0.03, _ => 0.0 }, |x| x as f32);
+    Ok(Layer { kind, a, b, cols, mix: args::f(v, "mix", 1.0).clamp(0.0, 1.0), bump, rough: v["rough"].as_f64().map(|x| x as f32), metal: v["metal"].as_f64().map(|x| x as f32), amount: args::f(v, "amount", 0.5).clamp(0.0, 1.0), gap, shift: args::f(v, "shift", 0.0).rem_euclid(1.0), over, vary: args::f(v, "vary", match name { "weave" => 0.10, "grid" => 0.08, "grain" => 0.06, "hide" => 0.05, "cement" => 0.08, _ => 0.0 }).clamp(0.0, 1.0), turn, own: v["turn"].is_number(), seed: args::u(v, "seed", seed.wrapping_add(i as u32 * 7919)) })
 }
 
 fn even(x: f32) -> i32 {
@@ -95,6 +95,9 @@ impl Layer {
             "weave" => self.a * if self.over.abs() > 1 { 32.0 } else { 24.0 },
             "grid" => self.a.max(self.b) * 5.0,
             "grain" => self.b * 24.0,
+            "hide" => self.a * 110.0,
+            "cement" => self.a * 90.0,
+            "ripple" => self.a * 9.0,
             _ => self.a * 6.0,
         }
     }
@@ -106,6 +109,9 @@ impl Layer {
             "weave" => self.a * 0.12,
             "grid" => if self.gap > 0.0 { self.gap } else { self.a.min(self.b) * 0.2 },
             "grain" => self.a * 0.4,
+            "hide" => self.a * 0.3,
+            "cement" => self.a * 0.4,
+            "ripple" => self.a * 0.1,
             _ => self.gap,
         }
     }
@@ -204,6 +210,11 @@ impl Layer {
                     }
                 }
                 Hit { k: 0.0, h: 0.0, id: 0.0 }
+            }
+            "hide" | "cement" | "ripple" => {
+                let q = crate::surface_more::Patch { u, v, tile: t, px, size: self.a, amount: self.amount, seed: self.seed };
+                let (k, h, id) = match self.named() { "hide" => q.hide(), "cement" => q.cement(), _ => q.ripple() };
+                Hit { k, h, id }
             }
             _ => {
                 let (wx, wy) = (fbm(u, v, [n(self.a * 0.5, 0), n(self.a * 0.5, 1)], 3, 0.5, self.seed + 1) * self.a * 0.35 / t[0], fbm(u, v, [n(self.a * 0.5, 0), n(self.a * 0.5, 1)], 3, 0.5, self.seed + 2) * self.a * 0.35 / t[1]);
