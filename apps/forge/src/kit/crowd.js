@@ -43,7 +43,7 @@
       if (!(one instanceof Piece) && typeof one !== "string") throw new Error(who + " variants must be parts, object names or [part, weight]" + (one === undefined ? ": function did not return a part. Use return inside braces" : ""));
       if (one instanceof Piece) {
         if (one.parent) throw new Error(who + ": " + K.say(one) + " already belongs to " + K.say(one.parent) + " (group)");
-        if (one.how && !one.shell) throw new Error(who + ": " + K.say(one) + " is a template. Do not place it separately. Build it facing forward with the origin at ground level");
+        if (one.how && !one.husk) throw new Error(who + ": " + K.say(one) + " is a template. Do not place it separately. Build it facing forward with the origin at ground level");
         one.hidden = true;
       }
       const name = String(one), n = (names.get(name) ?? 0) + 1;

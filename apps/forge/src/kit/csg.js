@@ -2,7 +2,7 @@
 (() => {
   const { V, Fr, Piece } = K;
   const SAY = { union: "union", subtract: "subtraction", intersect: "intersection" }, OWN = ["round", "chamfer", "skin", "keep", "spots"], MELT = ["blend", "cell", "relax", "crease"], MAKE = ["mat", "float", "through", "noise", "grain"];
-  const BODY = ["kind", "spec", "opts", "stretch", "kids", "path", "raw", "pinned", "born", "redo", "own", "scan", "taken", "soft", "drawn", "shell"];
+  const BODY = ["kind", "spec", "opts", "stretch", "kids", "path", "raw", "pinned", "born", "redo", "own", "scan", "taken", "soft", "drawn", "husk"];
   const plain = (x) => !!x && K.record(x) && !x.each;
   const costs = new WeakMap(), temps = K.temps = [], WORK = K.work = {}, called = (op) => SAY[op] ?? WORK[op].say;
   let count = 0;
@@ -223,6 +223,7 @@
     for (const t of list) {
       if (t === n) throw new Error(K.say(t) + " cannot be combined with itself using " + SAY[title]);
       const copy = t.parent || t.ids || keep, q = copy ? t.clone() : t;
+      if (copy) K.adoptRules(q, []);
       if (copy) Object.assign(q, { how: guest ? (me) => t.seen(me.parent) : () => t.seen(null), nudges: [] });
       seize(q, copy);
       q.hidden = false;
@@ -249,6 +250,7 @@
       Object.assign(p, { kind: "csg", spec: { steps: [], chain: true }, opts: {}, stretch: [1, 1, 1], kids: [core] });
       Object.assign(core, { parent: p, site: p.site, how: (_, f) => f });
       core.kids.forEach((k) => { k.parent = core; });
+      if (K.longBoxes.has(p)) K.longBoxes.add(core).add(g);
       seize(core);
       if (core.raw) {
         K.pathOf(core, core.raw);

@@ -138,7 +138,7 @@
     if (K.worn.has(from)) K.worn.set(id, K.worn.get(from));
   };
   const which = (p) => {
-    while (p.parent && (p.parent.kind === "csg" || p.parent.shell)) p = p.parent;
+    while (p.parent && (p.parent.kind === "csg" || p.parent.husk)) p = p.parent;
     const had = turns.get(p);
     if (had?.parent === p.parent) return had.k;
     let s = "";

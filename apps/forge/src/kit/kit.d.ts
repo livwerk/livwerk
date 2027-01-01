@@ -135,7 +135,7 @@ interface Piece {
   named(name: string): this;
   build(): string | string[];
 }
-type Shape<O> = { (name: string, o: O): Piece; (o: O): Piece };
+type Shape<O> = { (name: string, o: O): Piece; (o: O): Piece; define(defaults: Partial<O>): Defined<O, Piece> };
 interface Choose { name?: string; tag?: string; key?: string; material?: string | Look; kind?: string; part?: string; provide?: string; deep?: boolean }
 interface Selection extends Omit<Piece[], "shift"> { look(m: Look): this; adjust(patch: Skin): this; grow(k: number): this; shift(o: Words): this; tag(...tags: string[]): this; guide(): this; lock(...what: string[]): this; select(q: string | Choose): Selection; each(fn: (p: Piece, i: number) => void): this; readonly names: string[]; readonly bounds: { min: V3; max: V3; size: V3; center: V3 } | null }
 interface Modifier { set(...args: unknown[]): Piece; disable(): Piece; enable(): Piece; remove(): Piece; readonly on: boolean }
@@ -162,13 +162,13 @@ declare var pipe: typeof tube;
 declare var mesh: typeof solid;
 declare var plate: Shape<{ outline: Dot[]; depth?: number; holes?: Dot[][] } & Make>;
 declare var slab: Shape<{ outline: Dot[]; depth?: number; holes?: Dot[][] } & Make>;
-declare var limb: Shape<{ path: (V3 | Where)[]; radius?: number | number[] } & Long>;
-declare var tube: Shape<{ path: (V3 | Where)[]; radius?: number | number[]; loop?: boolean; section?: Ring; scale?: number | (number | [number, number])[]; twist?: number; to?: Ring } & Long>;
+declare var limb: Shape<{ path: (V3 | Where)[] | Path; radius?: number | number[] } & Long>;
+declare var tube: Shape<{ path: (V3 | Where)[] | Path; radius?: number | number[]; loop?: boolean; section?: Ring; scale?: number | (number | [number, number])[]; twist?: number; to?: Ring } & Long>;
 interface Wave { count: number; radius?: number; height?: number; phase?: number; twist?: number }
 declare var surface: Shape<{ fn: (u: number, v: number) => V3; u?: number; v?: number; closeU?: boolean; closeV?: boolean; cap?: boolean; thick?: number } & Make>;
 type ProfileName = "ogee" | "bead" | "cove" | "chamfer" | "bullnose" | "ovolo" | "astragal" | "step" | "fillet" | "scotia";
 declare function profile(name: ProfileName, size?: number | [width: number, height: number]): Dot[];
-declare var sweep: Shape<{ path: (V3 | Where)[] | Contour3 | Rim3 | (() => Contour3); profile?: Dot[] | ProfileName; size?: number | [number, number]; loop?: boolean; up?: V3 } & Make>;
+declare var sweep: Shape<{ path: (V3 | Where)[] | Path | Contour3 | Rim3 | (() => Contour3); profile?: Dot[] | ProfileName; size?: number | [number, number]; loop?: boolean; up?: V3 } & Make>;
 type Ring = Dot[] | number | [number, number];
 interface Rim3 { readonly points: V3[]; readonly mid: V3; offset(distance: number, lift?: number): Contour3 }
 interface Contour3 {
@@ -185,7 +185,7 @@ interface Trace { from: Flank; line: ([number, number] | { at: [number, number];
 declare var panel: Shape<{ base: Piece; inside?: Trace | Trace[]; outside?: Trace | Trace[]; gap?: number; hem?: number; round?: number; lip?: number; thick?: number; skin?: Look; rim?: true | { hem?: number; round?: number } } & Make>;
 declare var dent: Shape<{ base: Piece; from: Flank; edges: { line: [number, number][]; join?: 0 | 1 | 2 | "open" }[]; depth?: number | [number, number, number][]; both?: boolean } & Make>;
 declare var fill: Shape<{ edges: (Rim3 | Contour3 | Line | (V3 | Where)[])[]; smooth?: 0 | 1 | 2; thick?: number; face?: Flank | V3 } & Make>;
-declare var ribbon: Shape<{ path: (V3 | Where)[]; width?: number | number[]; thick?: number; side?: V3 } & Long>;
+declare var ribbon: Shape<{ path: (V3 | Where)[] | Path; width?: number | number[]; thick?: number; side?: V3 } & Long>;
 interface Raw { pos: V3[]; tris: V3[] | number[]; uv?: [number, number][]; color?: (Hex | V3)[]; nrm?: V3[] }
 declare var solid: Shape<Raw & Make>;
 declare var words: Shape<{ text: string; size?: number; depth?: number; font?: string } & Make>;
@@ -220,12 +220,7 @@ interface Room {
   avoid(o: { along: Side; obstacles: Many<Piece>; gap?: number }): Room[];
   readonly width: number; readonly height: number; readonly depth: number;
   readonly size: V3; readonly center: V3;
-  split(o: { along: Side; names?: readonly string[] } & (
-    | { count: number; gap?: number; tracks?: never; item?: never }
-    | { tracks: readonly RoomTrack[]; gap?: number; count?: never; item?: never }
-    | { item: number; count: "auto"; gap?: number; tracks?: never }
-    | { item: number; count: number; gap?: number | "auto"; tracks?: never }
-  )): Cells;
+  split(o: { along: Side; names?: readonly string[]; gap?: number | "auto"; divider?: PanelInput; count?: number | "auto"; item?: number; tracks?: readonly RoomTrack[] }): Cells;
   fit<P extends Piece>(target: P | ((size: RoomSize) => P), o?: { gap?: RoomGap }): P;
 }
 type DescribeScalar = string | number | boolean | null;
@@ -278,8 +273,14 @@ interface LocalEdit { path: string; kind?: string; part?: string; set?: Record<s
 declare var scene: {
   design(who?: Who): { parts: DesignPart[] };
   dependents(who: Who, options?: { deep?: boolean }): string[];
-  checkDesign(who?: Who): { ok: boolean; checked: number; issues: { path: string; kind: string; error: number }[] };
-  edit(edits: LocalEdit[]): void;
+  checkDesign(who?: Who, options?: { tolerance?: number; contact?: boolean; limit?: number }): DesignCheck;
+  revise(edits: Many<DesignEdit | TargetEdit>): Revised;
+  require<T extends Many<Piece> | string>(who: T, what: Requirement): T;
+  graph(options?: { only?: Many<DesignNode["kind"]> }): DesignGraph;
+  snapshot(): DesignData;
+  restore(data: DesignData | object): { roots: Piece[]; parts: Record<string, Piece>; notes: { part: string; reason: string }[] };
+  sync(data: DesignData | object): { updated: string[]; missing: string[] };
+  edit(edits: LocalEdit[] | DesignEdit[]): void;
   select(q: string | Choose): Selection;
   nearest(who: Who | V3, o?: { n?: number; within?: number }): Near[];
   above(who: Who, o?: { within?: number }): Near[]; below(who: Who, o?: { within?: number }): Near[];

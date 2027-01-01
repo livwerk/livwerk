@@ -96,6 +96,7 @@ fn lines(v: &Value) -> String {
 
 fn shown(v: &Value) -> String {
     let s = |k: &str| v[k].as_str().map(str::to_string).unwrap_or_else(|| v[k].to_string());
+    let s2 = |r: &Value| r["kind"].as_str().unwrap_or_default().to_string();
     let mut l = vec![format!("Part      {}", s("who"))];
     for (k, t) in [("site", "Source"), ("mat", "Material"), ("part", "From"), ("tags", "Tags")] {
         if !v[k].is_null() {
@@ -105,6 +106,10 @@ fn shown(v: &Value) -> String {
     l.push(format!("Position  {} normal {}", v["at"], v["normal"]));
     if let Some(m) = v["made"].as_object() {
         l.push(format!("Made with {}", crate::script::inline(&json!(m), 200)));
+    }
+    for r in v["relations"].as_array().into_iter().flatten().take(6) {
+        let from: Vec<&str> = r["sources"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        l.push(format!("{:<9} {}", "Relation", if from.is_empty() { s2(r) } else { format!("{} · follows {}", s2(r), from.join(", ")) }));
     }
     if let Some(m) = v["editable"].as_object().filter(|m| !m.is_empty()) {
         l.push(format!("Editable  {}", m.iter().take(8).map(|(k, d)| format!("{k}={}{}", d["value"], if d["min"].is_null() { String::new() } else { format!(" ({}…{})", d["min"], d["max"]) })).collect::<Vec<_>>().join(", ")));

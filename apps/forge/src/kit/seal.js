@@ -21,7 +21,7 @@
     fresh.clear();
   };
 
-  const inner = (p) => (p.kind === "group" && (p.shell || p.name === "pair") ? p.kids.flatMap(inner) : [p]);
+  const inner = (p) => (p.kind === "group" && (p.husk || p.name === "pair") ? p.kids.flatMap(inner) : [p]);
   K.inner = inner;
   K.named = (kids) => {
     const flat = kids.flatMap(inner).filter((p) => !p.hidden), many = new Map(), at = new Map(), fixed = new Set(), clean = (p) => p.name.replace(/[.#|]/g, "_");
@@ -120,7 +120,7 @@
     for (const s of Object.values(p.spots ?? {})) if (s.piece === q) s.piece = p;
   };
   K.zoned = (f, z, who) => { const g = Fr.then(f, { ...Fr.ID, m: z.m, t: z.t }); return { ...z, who, m: g.m, t: g.t, size: V.mul(z.size, g.s) }; };
-  const plain = (p) => !p.how && !p.nudges.length && p.size === 1 && !p.flip && p.stretch.every((k) => k === 1) && !p.shell && !p.game && !p.parent;
+  const plain = (p) => !p.how && !p.nudges.length && p.size === 1 && !p.flip && p.stretch.every((k) => k === 1) && !p.husk && !p.game && !p.parent;
   const watch = (unit, r, run) => {
     const rec = { mats: new Map(), bad: false }, asked = K.asked.size, links = K.links.length, from = K.all.length;
     K.watching.push(rec);

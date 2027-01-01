@@ -94,6 +94,7 @@
     if (!Array.isArray(x)) return me.pin(x, { by, ...o });
     const p = K.vec(x, K.say(me) + " position");
     me.meant(o);
+    Object.assign(me, { base: undefined, placement: undefined, placementData: undefined, wiring: undefined });
     return me.place((q) => pose(q, o, Y, Z, K.grip(q, o, () => (by === "center" ? q.mid : q.foot(Y))), p, [0, 0, 0]), "reposition");
   };
   const at = (x, dflt, o) => {
@@ -175,7 +176,7 @@
       this.open("move");
       const v = K.offset(o, () => 0, K.say(this) + " shift");
       K.touch(this.parent);
-      this.nudges.push((f) => ({ ...f, t: V.add(f.t, v) }));
+      this.nudges.push(Object.assign((f) => ({ ...f, t: V.add(f.t, v) }), { data: { shift: o } }));
       return this;
     },
     lay(to, spin = 0) {
@@ -185,7 +186,7 @@
       const m = Fr.basis(d, Math.abs(d[1]) > 0.9 ? Z : [0, -1, 0]);
       this.how = (_, f) => ({ ...f, m: spin ? Fr.basis(d, V.turn(m[2], d, spin)) : m });
       const g = K.make(this.name, "group", { blend: 0 }, {}).adopt([this], "lay");
-      g.shell = true;
+      g.husk = true;
       g.laid = m;
       return g;
     },
@@ -228,22 +229,29 @@
   K.groupSlot = (child) => groupSlots.get(child);
   API.group = (name, list, o = {}) => {
     if (typeof name !== "string") throw new Error("group expects a name first: group(\"hat\", [brim, crown])");
-    const { spots, slots, ...opts } = o, p = K.make(name, "group", {}, opts).adopt(list, "group");
-    if (!p.kids.length) throw new Error("group(\"" + name + "\") contains no parts");
-    if (slots !== undefined) {
-      if (!slots || typeof slots !== "object" || !(K.record(slots) || Object.getPrototypeOf(slots) === null))
-        throw new Error("Use group slots like { handle: pull }");
-      const names = new Map();
-      for (const [key, child] of Object.entries(slots)) {
-        if (!key.trim()) throw new Error("Group slot names cannot be empty");
-        if (!(child instanceof Piece) || child.parent !== p || !p.kids.includes(child))
-          throw new Error("group slots." + key + " requires a direct child of this group");
-        if (names.has(child)) throw new Error("A group part cannot have both slots " + names.get(child) + " and " + key);
-        names.set(child, key);
-      }
-      for (const [child, key] of names) groupSlots.set(child, { name: key, kids: p.kids });
+    const { spots, slots, ...opts } = o, p = K.make(name, "group", {}, opts), at = K.all.length - 1;
+    try {
+      p.adopt(list, "group");
+    } catch (e) {
+      K.all.splice(at, 1);
+      throw e;
     }
+    if (!p.kids.length) throw new Error("group(\"" + name + "\") contains no parts");
+    if (slots !== undefined) K.slotGroup(p, slots);
     return K.hooks(p, spots);
+  };
+  K.slotGroup = (p, slots) => {
+    if (!slots || typeof slots !== "object" || !(K.record(slots) || Object.getPrototypeOf(slots) === null))
+      throw new Error("Use group slots like { handle: pull }");
+    const names = new Map();
+    for (const [key, child] of Object.entries(slots)) {
+      if (!key.trim()) throw new Error("Group slot names cannot be empty");
+      if (!(child instanceof Piece) || child.parent !== p || !p.kids.includes(child))
+        throw new Error("group slots." + key + " requires a direct child of this group");
+      if (names.has(child)) throw new Error("A group part cannot have both slots " + names.get(child) + " and " + key);
+      names.set(child, key);
+    }
+    for (const [child, key] of names) groupSlots.set(child, { name: key, kids: p.kids });
   };
   API.both = (fn) => {
     const one = (side) => {
@@ -303,13 +311,14 @@
       throw new Error("Interior row points have no surface and cannot use turn");
     }
   }
+  Object.assign(K, { RowPoint, ContourPoint, Inner });
   const rowPath = (x, label) => {
     const who = "row between " + label;
     if (x instanceof Piece) {
       let p = x;
-      while (p.shell) p = p.kids[0];
+      while (p.husk) p = p.kids[0];
       p = K.core(p);
-      if (K.warped(x) || (!p.path && p.kind !== "cylinder" && !K.longBoxes.has(p))) throw new Error(who + " must be an elongated part supporting along");
+      if (K.bent(x) || (!p.path && p.kind !== "cylinder" && !K.longBoxes.has(p))) throw new Error(who + " must be an elongated part supporting along");
       return (t) => x.along(t);
     }
     if (!Array.isArray(x) || x.length !== 2 || x[0] === undefined || x[1] === undefined) throw new Error(who + " must be [start, end] or an elongated part supporting along");

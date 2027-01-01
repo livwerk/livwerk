@@ -219,11 +219,6 @@
     return out;
   };
   K.bodyOf = bodyOf;
-  K.boundsIn = (p, space) => {
-    const { key, frame } = bodyOf(p);
-    const local = Fr.then(Fr.inv(space), frame);
-    local.t = Fr.pointBack(space, frame.t);
-    return K.tellOff("__feel", { op: "bounds", key, frame: local });
-  };
+  K.boundsAt = (p, frame) => K.tellOff("__feel", { op: "bounds", key: bodyOf(p).key, frame });
   K.ways = ways(() => whole);
 })();
