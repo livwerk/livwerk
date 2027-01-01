@@ -1,16 +1,16 @@
 use crate::digest::{Hash, In, Out, Pack, Sink};
 use crate::ray::Bvh;
 use crate::stage::{Alpha, Mat, Stage, Tex};
-use engine_api::ApiError;
+use engine_api::{ApiError, Value};
 use engine_core_mesh::Mesh;
 use engine_core_mesh::v::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 pub const FAR: &str = "world.far";
 pub const LEAF: &str = "world.leaf";
 const PLAIN: usize = 1200;
-const LEAST: usize = 10;
+const LEAST: [usize; 2] = [40, 10];
 
 #[derive(Clone)]
 pub struct Lod {
@@ -18,8 +18,19 @@ pub struct Lod {
     pub err: f32,
 }
 
+#[derive(Clone)]
+pub struct Move {
+    pub name: String,
+    pub mesh: Mesh,
+    pub at: V3,
+    pub axis: V3,
+    pub range: V2,
+    pub slide: bool,
+}
+
 #[derive(Clone, Default)]
 pub struct Kind {
+    pub moves: Vec<Move>,
     pub mats: BTreeMap<String, Mat>,
     pub texs: BTreeMap<String, Arc<Tex>>,
     pub lods: Vec<Lod>,
@@ -173,18 +184,32 @@ impl Kind {
         let ids: Vec<String> = st.objs.keys().cloned().collect();
         crate::glb_bake::settle(st, &ids)?;
         let mut names = Names::new(st, texture);
-        let mut whole = Mesh::new();
+        let joints: Vec<(Move, BTreeSet<String>)> = st.gear["joints"].as_array().into_iter().flatten().map(|j| {
+            let v = |v: &Value| -> V3 { core::array::from_fn(|k| v[k].as_f64().unwrap_or(0.0) as f32) };
+            let r = v(&j["range"]);
+            (Move { name: crate::args::s(j, "of", "part").into(), mesh: Mesh::new(), at: v(&j["at"]), axis: v(&j["axis"]), range: [r[0], r[1]], slide: j["slide"] == true }, crate::args::strs(j, "ids").into_iter().collect())
+        }).collect();
+        let (mut moves, rides): (Vec<Move>, Vec<BTreeSet<String>>) = joints.into_iter().unzip();
+        let mut body = Mesh::new();
         for id in &ids {
             let o = st.obj(id)?;
             let mut mesh = o.mesh.clone();
             mesh.mats.iter_mut().for_each(|n| *n = names.of(n));
             (mesh.joints, mesh.weights, mesh.uv2, mesh.morphs, mesh.attrs) = Default::default();
-            o.places().into_iter().for_each(|x| whole.append(&mesh, x));
+            let to = match rides.iter().position(|r| r.contains(id)) { Some(i) => &mut moves[i].mesh, None => &mut body };
+            o.places().into_iter().for_each(|x| to.append(&mesh, x));
         }
-        whole.compact();
-        let mut k = Kind { mats: names.mats, texs: names.texs, ..Kind::default() };
+        moves.retain(|m| m.mesh.nt() > 0);
+        moves.iter_mut().for_each(|m| m.mesh.compact());
+        body.compact();
+        let mut whole = body.clone();
+        moves.iter().for_each(|m| whole.append(&m.mesh, Xf::ID));
+        let mut k = Kind { mats: names.mats, texs: names.texs, moves, ..Kind::default() };
         if whole.nt() > 0 {
             k.levels(whole);
+            if body.nt() > 0 {
+                k.lods[0].mesh = body;
+            }
         }
         k.seal();
         Ok(k)
@@ -196,7 +221,7 @@ impl Kind {
         let plain = painted(&whole, self, leafy);
         let (mut want, mut last) = (nt / 4, 0f32);
         self.lods.push(Lod { mesh: whole, err: 0.0 });
-        while want >= LEAST {
+        while want >= LEAST[leafy as usize] {
             let rich = want > PLAIN;
             let mesh = crate::thin::thin(if rich { &self.lods[0].mesh } else { &plain }, want);
             let least = self.lods.last().map_or(0, |l| l.mesh.nt());
@@ -233,6 +258,13 @@ impl Kind {
         self.texs.iter().for_each(|(k, t)| { s.text(k); t.put(s); });
         s.word(self.lods.len() as u32);
         self.lods.iter().for_each(|l| { l.err.put(s); l.mesh.put(s); });
+        s.word(self.moves.len() as u32);
+        for m in &self.moves {
+            s.text(&m.name);
+            m.mesh.put(s);
+            (m.at.put(s), m.axis.put(s), m.range.put(s));
+            s.word(m.slide as u32);
+        }
     }
 
     pub fn bytes(&self) -> Vec<u8> {
@@ -249,7 +281,9 @@ impl Kind {
         let texs = (0..n).map(|_| Some((r.text()?, Pack::get(&mut r)?))).collect::<Option<_>>()?;
         let n = r.word()?;
         let lods = (0..n).map(|_| Some(Lod { err: f32::get(&mut r)?, mesh: Mesh::get(&mut r)? })).collect::<Option<_>>()?;
-        let mut k = Kind { mats, texs, lods, ..Kind::default() };
+        let n = r.word()?;
+        let moves = (0..n).map(|_| Some(Move { name: r.text()?, mesh: Mesh::get(&mut r)?, at: Pack::get(&mut r)?, axis: Pack::get(&mut r)?, range: Pack::get(&mut r)?, slide: r.word()? == 1 })).collect::<Option<_>>()?;
+        let mut k = Kind { mats, texs, lods, moves, ..Kind::default() };
         k.seal();
         Some(k)
     }

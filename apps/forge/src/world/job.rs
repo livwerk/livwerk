@@ -14,7 +14,7 @@ pub fn source(core: &Core) -> u128 {
     if let Some(k) = &core.keep {
         k.stamp(&mut h);
     }
-    h.text(&format!("world-1 {} {:x} {:?} {}", crate::version::line(true), core.libs.mark(), core.vars, core.draft));
+    h.text(&format!("world-2 {} {:x} {:?} {}", crate::version::line(true), core.libs.mark(), core.vars, core.draft));
     h.end()
 }
 
@@ -91,10 +91,3 @@ fn store(core: &Core, key: u128, x: &Arc<Kind>) {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-pub fn finish(core: &mut Core, world: &str, kind: &str, texture: u32) -> Result<(), ApiError> {
-    let k = key(source(core), world, kind);
-    let x = Arc::new(Kind::take(core.ctx.get_mut::<Stage>(), texture)?);
-    store(core, k, &x);
-    Ok(())
-}

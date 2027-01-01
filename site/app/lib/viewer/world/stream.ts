@@ -1,0 +1,291 @@
+import * as T from 'three/webgpu'
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
+import type { Live } from '../live/live'
+import { Copies } from './copies'
+import { type Node, type Point, WorldIndex } from './format'
+import { ready } from './glb'
+import { Library } from './library'
+import { Meter } from './meter'
+import { type Look, Selector, type Wanted } from './select'
+import type { Source } from './source'
+import { Relief } from './relief'
+import { WorldState } from './state'
+import { type Made, free, make } from './tile'
+
+export interface Options { budget?: number; error?: number; fade?: number; loads?: number }
+
+interface Held { node: Node; gpu: number; seq: number; stop: AbortController; made?: Made; on: boolean; placed: boolean; mix: number; used: number; asked: number; failed?: number }
+
+const MB = 1024 * 1024
+
+export class World {
+  readonly selector: Selector
+  readonly library: Library
+  readonly copies: Copies
+  readonly meter = new Meter()
+  readonly state = new WorldState()
+  readonly relief: Relief
+  private held = new Map<string, Held>()
+  private tau: number
+  private off: () => void
+  private last = new T.Vector3(NaN)
+  private pace = new T.Vector3()
+  private uploads: (() => void)[] = []
+  private busy = 0
+  private dirty = true
+  private gone = false
+  private eye: Point = [0, 0, 0]
+  private clock = 0
+  private swept = 0
+  gpu = 0
+  pinned = false
+  onChange?: () => void
+
+  static async open(live: Live, source: Source, options: Options = {}) {
+    const [file] = await Promise.all([source.index(), ready()])
+    return new World(live, source, new WorldIndex(file), options)
+  }
+
+  constructor(private live: Live, private source: Source, readonly index: WorldIndex, private options: Options) {
+    this.tau = options.error ?? 1.25
+    this.live.renderer.highPrecision = true
+    const ktx = new KTX2Loader().setTranscoderPath('/vendor/basis/').detectSupport(live.renderer as never)
+    this.selector = new Selector(index)
+    this.library = new Library(index, source, ktx, () => live.grade.anisotropy, t => new Promise(done => this.uploads.push(() => {
+      if (!this.gone) live.renderer.initTexture(t)
+      done()
+    })), () => this.wake())
+    this.relief = new Relief(index)
+    this.state.changed = () => this.wake()
+    this.copies = new Copies(live, index, this.library, this.state, () => this.used < this.budget, b => b.node ? this.relief.hides(b.node, this.eye) : false)
+    source.attach?.(index)
+    source.renew = keys => keys.forEach(k => void this.renew(k))
+    this.off = live.every(dt => this.step(dt), 40)
+  }
+
+  get budget() { return (this.options.budget ?? 900) * MB }
+  get used() { return this.gpu + this.library.gpu }
+  get error() { return this.tau }
+  get tiles() { return this.held }
+
+  wake() {
+    this.dirty = true
+    this.live.touch()
+  }
+
+  private look(dt: number): Look {
+    const { camera, renderer } = this.live, eye = camera.position, high = renderer.getDrawingBufferSize(new T.Vector2()).y
+    if (Number.isNaN(this.last.x)) this.last.copy(eye)
+    const step = eye.clone().sub(this.last)
+    if (step.length() > 400) step.set(0, 0, 0)
+    this.pace.lerp(step.divideScalar(Math.max(dt, 1e-3)), Math.min(1, dt * 4))
+    this.last.copy(eye)
+    const way = camera.getWorldDirection(new T.Vector3()), t = Math.tan(T.MathUtils.degToRad(camera.fov / 2)), ahead = eye.clone().addScaledVector(this.pace, 1.2)
+    return { eyes: [eye.toArray() as Point, ahead.toArray() as Point], way: way.toArray() as Point, cone: Math.atan(t * Math.hypot(1, camera.aspect)) + 0.1, px: Math.min(high, 1440) / 2 / t, tau: this.tau }
+  }
+
+  private step(dt: number) {
+    if (this.gone) return false
+    this.clock += dt
+    const look = this.look(dt), { cut, need, open } = this.selector.run(look), fading = this.fades(dt)
+    const swinging = this.state.step(dt)
+    this.eye = look.eyes[0]!
+    this.relief.begin(this.clock)
+    this.show(open)
+    for (const h of this.held.values()) if (h.placed) h.made!.root.visible = !this.relief.hides(h.node, this.eye)
+    this.load(need)
+    this.balance(dt, need)
+    this.upload()
+    this.copies.update(this.live.camera.position, look.px, this.tau)
+    this.meter.frame(dt, cut, this, look)
+    const moving = this.pace.lengthSq() > 1e-4 || fading || swinging || this.busy > 0 || this.uploads.length > 0 || this.dirty
+    this.dirty = false
+    return moving
+  }
+
+  private fades(dt: number) {
+    let any = false
+    const speed = dt / (this.options.fade ?? 0.45)
+    for (const h of this.held.values()) {
+      const goal = h.on ? 1 : 0
+      if (!h.placed || h.mix === goal) continue
+      any = true
+      h.mix = goal ? Math.min(1, h.mix + speed) : Math.max(0, h.mix - speed)
+      this.paint(h)
+      if (h.mix > 0 || h.on) continue
+      this.live.blocks.remove('world/' + h.node.key)
+      h.placed = false
+      h.made!.batches.forEach(b => this.copies.remove(b))
+      h.used = this.clock
+    }
+    return any
+  }
+
+  private paint(h: Held) {
+    for (const m of h.made!.parts) m.userData.fade = this.fade(h)
+  }
+
+  private fade(h: Held) {
+    if (!h.placed) return 0
+    return h.on ? h.mix : -Math.max(1e-4, 1 - h.mix)
+  }
+
+  private show(open: (n: Node) => boolean) {
+    const pick = new Set<string>()
+    const can = (n: Node): boolean => !!this.held.get(n.key)?.made || open(n) && n.kids.length > 0 && n.kids.every(can)
+    const go = (n: Node) => {
+      const own = this.held.get(n.key)?.made
+      if (open(n) && (n.kids.every(can) || !own)) n.kids.forEach(go)
+      else if (own) pick.add(n.key)
+    }
+    this.index.roots.forEach(go)
+    for (const [key, h] of this.held) {
+      const on = pick.has(key)
+      if (on === h.on) continue
+      h.on = on
+      if (on && !h.placed) this.place(h)
+      else if (h.placed) this.paint(h)
+    }
+  }
+
+  private place(h: Held) {
+    const made = h.made!, first = this.clock < 3 && !this.covered(h.node)
+    h.placed = true
+    h.mix = first ? 1 : 0.02
+    this.paint(h)
+    made.batches.forEach(b => this.copies.add(b))
+    void this.live.blocks.add('world/' + h.node.key, made.root, { box: this.boxOf(h.node) })
+  }
+
+  private covered(n: Node) {
+    for (let p = n.up; p; p = p.up) if (this.held.get(p.key)?.placed) return true
+    return false
+  }
+
+  private load(need: Map<string, Wanted>) {
+    for (const [key, h] of this.held) if (!h.made && !need.has(key) && !this.pinned) {
+      h.stop.abort()
+      this.held.delete(key)
+    }
+    for (const key of need.keys()) {
+      const h = this.held.get(key)
+      if (h) h.used = this.clock
+    }
+    const most = this.options.loads ?? 6
+    if (this.busy >= most) return
+    const queue = [...need.values()].filter(w => !this.held.has(w.node.key) && !this.wait.has(w.node.key)).sort((a, b) => b.weight - a.weight)
+    for (const w of queue.slice(0, most - this.busy)) void this.fetch(w.node)
+  }
+
+  private wait = new Map<string, ReturnType<typeof setTimeout>>()
+
+  private async fetch(node: Node) {
+    const h: Held = { node, gpu: 0, seq: 0, stop: new AbortController(), on: false, placed: false, mix: 0, used: this.clock, asked: performance.now() }
+    this.held.set(node.key, h)
+    this.busy++
+    try {
+      const data = await this.source.read(node.info.file, h.stop.signal)
+      const made = await make(node, data, this.library, this.copies, () => this.fade(h))
+      if (this.gone || this.held.get(node.key) !== h) return free(made, this.library)
+      await this.live.compile(made.root)
+      if (this.gone || this.held.get(node.key) !== h) return free(made, this.library)
+      h.made = made
+      this.gpu += h.gpu = node.info.gpu
+      this.meter.arrived(performance.now() - h.asked)
+      this.onChange?.()
+    } catch (e) {
+      if (this.held.get(node.key) === h) this.held.delete(node.key)
+      if ((e as Error).name === 'AbortError' || this.gone) return
+      this.meter.failures++
+      console.warn('World tile ' + node.key, e)
+      this.wait.set(node.key, setTimeout(() => { this.wait.delete(node.key); this.wake() }, 4000))
+    } finally {
+      this.busy--
+      this.wake()
+    }
+  }
+
+  private async renew(key: string) {
+    const h = this.held.get(key)
+    if (!h?.made) return
+    const seq = ++h.seq
+    try {
+      const data = await this.source.read(h.node.info.file, h.stop.signal)
+      const made = await make(h.node, data, this.library, this.copies, () => this.fade(h))
+      await this.live.compile(made.root)
+      if (this.gone || this.held.get(key) !== h || h.seq !== seq) return free(made, this.library)
+      const old = h.made
+      h.made = made
+      this.gpu += h.node.info.gpu - h.gpu
+      h.gpu = h.node.info.gpu
+      if (h.placed) {
+        old.batches.forEach(b => this.copies.remove(b))
+        made.batches.forEach(b => this.copies.add(b))
+        this.paint(h)
+        await this.live.blocks.add('world/' + key, made.root, { box: this.boxOf(h.node) })
+      }
+      free(old, this.library)
+      this.wake()
+    } catch (e) { if (!this.gone && (e as Error).name !== 'AbortError') console.warn('World tile ' + key, e) }
+  }
+
+  private boxOf(n: Node) {
+    const [a, b, c, d, e, f] = n.info.box
+    return new T.Box3(new T.Vector3(a, b, c), new T.Vector3(d, e, f))
+  }
+
+  private upload() {
+    const end = performance.now() + 3
+    while (this.uploads.length && performance.now() < end) this.uploads.shift()!()
+  }
+
+  private balance(dt: number, need: Map<string, Wanted>) {
+    const over = this.used > this.budget, base = this.options.error ?? 1.25
+    this.library.lean = this.used > this.budget * 0.9
+    if (over) this.tau = Math.min(base * 8, this.tau * (1 + dt * 0.4))
+    else if (this.used < this.budget * 0.75) this.tau = Math.max(base, this.tau * (1 - dt * 0.1))
+    if (this.clock - this.swept < 0.5) return
+    this.swept = this.clock
+    this.copies.tidy()
+    const idle = [...this.held.values()].filter(h => h.made && !h.placed && !h.on && !need.has(h.node.key)).sort((a, b) => a.used - b.used)
+    for (const h of idle) if (this.used > this.budget * 0.7 || this.clock - h.used > 25) this.drop(h)
+  }
+
+  private drop(h: Held) {
+    this.held.delete(h.node.key)
+    this.gpu -= h.gpu
+    free(h.made!, this.library)
+  }
+
+  ground(x: number, z: number) {
+    const ray = new T.Raycaster(new T.Vector3(x, 5000, z), new T.Vector3(0, -1, 0))
+    let best = -Infinity
+    for (const h of this.held.values()) {
+      const b = h.node.info.box
+      if (!h.placed || !h.on || x < b[0] || x > b[3] || z < b[2] || z > b[5]) continue
+      for (const hit of ray.intersectObjects(h.made!.ground, false)) best = Math.max(best, hit.point.y)
+    }
+    return best
+  }
+
+  report() {
+    return this.meter.report(this)
+  }
+
+  dispose() {
+    if (this.gone) return
+    this.gone = true
+    this.off()
+    for (const t of this.wait.values()) clearTimeout(t)
+    for (const h of this.held.values()) {
+      h.stop.abort()
+      if (h.placed) this.live.blocks.remove('world/' + h.node.key)
+      if (h.made) free(h.made, this.library)
+    }
+    this.held.clear()
+    this.copies.dispose()
+    this.uploads.splice(0).forEach(u => u())
+    this.library.dispose()
+    this.source.dispose?.()
+  }
+}

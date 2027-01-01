@@ -1,0 +1,144 @@
+import * as T from 'three/webgpu'
+import type { Live } from '../live/live'
+import type { Doc } from './glb'
+import type { Library } from './library'
+
+const START = 1025
+const EACH = 68
+
+export class Layer {
+  state: 'none' | 'wait' | 'ready' = 'none'
+  count = 0
+  drawn = 0
+  asked = false
+  box = new T.Box3()
+  private meshes: T.InstancedMesh[] = []
+  private room = 0
+  private bytes = 0
+
+  constructor(private live: Live, private library: Library, readonly id: string, readonly file: string, private weight: number, private shadow: boolean) {}
+
+  async load(doc: Doc, anchor: T.Vector3, alive: () => boolean) {
+    const at = doc.meshes.findIndex(m => m.extras?.livwerk?.file === this.file)
+    if (at < 0 || this.state !== 'none') return
+    this.state = 'wait'
+    try {
+      const bin = await this.library.bytes(this.file)
+      const made = await Promise.all(doc.meshes[at]!.primitives.map(async p => [await this.library.geometry(doc, p, () => bin), await this.library.material(doc, p.material, 'copy')] as const))
+      this.library.drop(this.file)
+      if (!alive() || this.live.disposed) {
+        for (const [g, m] of made) g.dispose(), this.library.leave(m)
+        this.state = 'none'
+        return
+      }
+      this.room = START
+      this.box.makeEmpty()
+      this.meshes = made.map(([g, m]) => {
+        const p = g.getAttribute('position')
+        for (let i = 0; i < p.count; i++) this.box.expandByPoint(new T.Vector3(p.getX(i), p.getY(i), p.getZ(i)))
+        return this.mesh(g, m)
+      })
+      this.weigh()
+      await this.show(anchor)
+      this.state = 'ready'
+      this.live.touch()
+    } catch (e) {
+      this.state = 'none'
+      console.warn('World copies', this.id, e)
+    }
+  }
+
+  private weigh() {
+    const now = this.meshes.length ? this.weight + this.room * EACH * this.meshes.length : 0
+    this.library.gpu += now - this.bytes
+    this.bytes = now
+  }
+
+  private mesh(g: T.BufferGeometry, m: T.Material) {
+    const out = new T.InstancedMesh(g, m, this.room)
+    g.setAttribute('fade', new T.InstancedBufferAttribute(new Float32Array(this.room), 1).setUsage(T.DynamicDrawUsage) as unknown as T.BufferAttribute)
+    out.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    out.count = 0
+    out.frustumCulled = false
+    out.castShadow = this.shadow
+    out.receiveShadow = true
+    return out
+  }
+
+  private show(anchor: T.Vector3) {
+    const root = new T.Group()
+    root.position.copy(anchor)
+    root.add(...this.meshes)
+    return this.live.blocks.add(this.id, root, { box: new T.Box3(), compile: true })
+  }
+
+  begin() {
+    this.count = 0
+    this.asked = false
+  }
+
+  put(row: ArrayLike<number>, o: number, x: number, y: number, z: number, fade: number) {
+    const n = this.count++
+    if (n >= this.room) return
+    for (const m of this.meshes) {
+      const to = m.instanceMatrix.array as Float32Array, at = n * 16
+      for (let q = 0; q < 12; q++) to[at + q] = row[o + q]!
+      to[at + 12] = x
+      to[at + 13] = y
+      to[at + 14] = z
+      to[at + 15] = 1
+      ;(m.geometry.getAttribute('fade').array as Float32Array)[n] = fade
+    }
+  }
+
+  flush(anchor: T.Vector3) {
+    if (this.state !== 'ready') return 0
+    const count = this.drawn = Math.min(this.count, this.room)
+    for (const m of this.meshes) {
+      m.count = count
+      m.visible = count > 0
+      if (m.parent && !m.parent.position.equals(anchor)) {
+        m.parent.position.copy(anchor)
+        m.parent.updateMatrixWorld(true)
+      }
+      if (!count) continue
+      const fade = m.geometry.getAttribute('fade') as unknown as T.InstancedBufferAttribute
+      for (const [a, size] of [[m.instanceMatrix, 16], [fade, 1]] as const) {
+        a.clearUpdateRanges()
+        a.addUpdateRange(0, count * size)
+        a.needsUpdate = true
+      }
+    }
+    if (this.count > this.room) this.grow(anchor)
+    return count ? this.meshes.length : 0
+  }
+
+  private grow(anchor: T.Vector3) {
+    this.room = Math.max(this.count * 1.5 | 0, this.room * 2)
+    this.meshes = this.meshes.map(old => {
+      const next = this.mesh(old.geometry, old.material as T.Material)
+      old.dispose()
+      return next
+    })
+    this.weigh()
+    void this.show(anchor)
+  }
+
+  sharpen() {
+    for (const m of this.meshes) this.library.sharpen(m.material as T.MeshStandardNodeMaterial)
+  }
+
+  free() {
+    if (this.state !== 'ready') return
+    this.live.blocks.remove(this.id)
+    for (const m of this.meshes) {
+      m.geometry.dispose()
+      this.library.leave(m.material as T.Material)
+      m.dispose()
+    }
+    this.meshes = []
+    this.weigh()
+    this.state = 'none'
+    this.count = this.drawn = 0
+  }
+}

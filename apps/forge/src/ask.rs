@@ -208,6 +208,9 @@ pub fn list(st: &Stage, draft: bool, own: &Option<Vec<u32>>) -> Vec<(Issue, usiz
     if draft {
         all.retain(|i| i.kind != "Detached fragment");
     }
+    if !st.scans.is_empty() {
+        all.retain(|i| !i.who.iter().any(|w| st.scans.iter().any(|s| s == w.split('#').next().unwrap_or(w))));
+    }
     crate::audit::merged(crate::inspect::touching(all, own))
 }
 

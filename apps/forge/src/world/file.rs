@@ -3,8 +3,9 @@ use super::kind::Kind;
 use crate::digest::{Hash, Sink};
 use crate::glb_inst::Quant;
 use crate::glb_out::{Out, Save, place, prims};
+use crate::glb_scene::fx;
 use crate::glb_pic::Pic;
-use crate::stage::Stage;
+use crate::stage::{Stage, Tex};
 use engine_api::{ApiError, Value, json};
 use engine_core_mesh::Mesh;
 use engine_core_mesh::v::*;
@@ -13,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 const MESHOPT: &str = "EXT_meshopt_compression";
+const SMALL: u32 = 128;
 const INST: &str = "EXT_mesh_gpu_instancing";
 
 pub struct Chunk {
@@ -28,6 +30,7 @@ pub struct Chunk {
 pub struct Shared {
     pub bytes: usize,
     pub gpu: usize,
+    pub small: Option<String>,
 }
 
 pub struct Store {
@@ -45,7 +48,7 @@ fn name_of(b: &[u8]) -> String {
 }
 
 pub fn quant(k: &Kind) -> Quant {
-    let (lo, hi) = k.lods.iter().map(|l| l.mesh.bounds()).reduce(|a, b| (vmin(a.0, b.0), vmax(a.1, b.1))).unwrap_or_default();
+    let (lo, hi) = k.lods.iter().map(|l| &l.mesh).chain(k.moves.iter().map(|m| &m.mesh)).map(Mesh::bounds).reduce(|a, b| (vmin(a.0, b.0), vmax(a.1, b.1))).unwrap_or_default();
     let e = sub(hi, lo);
     Quant { c: mul(add(lo, hi), 0.5), s: (e[0].max(e[1]).max(e[2]) * 0.5).max(1e-6) }
 }
@@ -92,7 +95,7 @@ impl Store {
     fn put(&self, folder: &str, ext: &str, bytes: &[u8], gpu: usize) -> Result<String, ApiError> {
         let file = format!("{folder}/{}.{ext}", name_of(bytes));
         let mut had = self.files.lock().unwrap_or_else(|e| e.into_inner());
-        if had.insert(file.clone(), Shared { bytes: bytes.len(), gpu }).is_none() {
+        if had.insert(file.clone(), Shared { bytes: bytes.len(), gpu, small: None }).is_none() {
             let path = self.dir.join(&file);
             if std::fs::metadata(&path).is_ok_and(|m| m.len() == bytes.len() as u64) {
                 return Ok(file);
@@ -108,7 +111,7 @@ impl Store {
         if let Some(c) = self.chunks.lock().ok().and_then(|c| c.get(&key).cloned()) {
             return Ok(c);
         }
-        let m = &k.lods[lod].mesh;
+        let m = if lod < k.lods.len() { &k.lods[lod].mesh } else { &k.moves[lod - k.lods.len()].mesh };
         let mut o = Out::default();
         let ps = prims(&mut o, m, None, Some(quant(k)), true, &mut |name| m.mats.iter().position(|n| n == name).unwrap_or_default());
         let spare = crate::glb_pack::pack(&mut o.views, &o.accs, &mut o.bin).unwrap_or(0);
@@ -125,10 +128,21 @@ impl Store {
         }
         let save = Save { pic: self.pic, cover: true, loose: false, instancing: true, compact: true, pack: true, still: true, sun: None, lamps: Vec::new() };
         let (bytes, mime, ext) = crate::glb_pic::one(st, name, &save)?;
-        let t = st.tex(crate::glb_pic::source(name))?;
-        let px = (t.w * t.h) as usize * 4 / 3;
-        let end = match mime { "image/ktx2" => "ktx2", "image/jpeg" => "jpg", _ => "png" };
-        let x = (self.put("s", end, &bytes, if ext.is_some() { px } else { px * 4 })?, ext, mime);
+        let own = crate::glb_pic::source(name);
+        let t = st.tex(own)?;
+        let weigh = |t: &Tex, ext: Option<&str>| (t.w * t.h) as usize * 4 / 3 * if ext.is_some() { 1 } else { 4 };
+        let end = |mime: &str| match mime { "image/ktx2" => "ktx2", "image/jpeg" => "jpg", _ => "png" };
+        let x = (self.put("s", end(mime), &bytes, weigh(t, ext))?, ext, mime);
+        if t.w.max(t.h) > SMALL * 2 {
+            let mut few = Stage { mats: st.mats.clone(), ..Stage::default() };
+            let t = crate::imgfile::shrink(t.clone(), SMALL);
+            few.texs.insert(own.into(), Arc::new(t));
+            let (bytes, mime, ext) = crate::glb_pic::one(&few, name, &save)?;
+            let small = self.put("s", end(mime), &bytes, weigh(few.tex(own)?, ext))?;
+            if let Some(f) = self.files.lock().ok().as_mut().and_then(|l| l.get_mut(&x.0)) {
+                f.small = Some(small);
+            }
+        }
         if let Ok(mut l) = self.texs.lock() {
             l.insert(name.into(), x.clone());
         }
@@ -143,7 +157,7 @@ impl Store {
         for n in &names {
             uses.insert(self.tex(st, n)?.0);
         }
-        Ok(json!({"err": k.lods[lod].err, "tris": c.tris, "files": uses}))
+        Ok(json!({"err": k.lods.get(lod).map_or(0.0, |l| l.err), "tris": c.tris, "files": uses}))
     }
 
     pub fn tile(&self, st: &Stage, b: &Built, kinds: &Kinds, name: &str) -> Result<Made, ApiError> {
@@ -180,11 +194,14 @@ impl Store {
             nodes.push(node);
         }
         let mut spare = crate::glb_pack::pack(&mut o.views, &o.accs, &mut o.bin).unwrap_or(0);
+        let gpu = spare.max(o.bin.len());
         let (mut outer, mut at): (Vec<String>, BTreeMap<(String, usize), usize>) = Default::default();
         for (i, g) in b.groups.iter().enumerate() {
             let k = &kinds[&g.kind];
             let mut lods = Vec::new();
-            for l in &g.lods {
+            let extra = if g.lods[0] == 0 { k.lods.len()..k.lods.len() + k.moves.len() } else { 0..0 };
+            let many = g.lods.len();
+            for l in g.lods.iter().copied().chain(extra).collect::<Vec<_>>().iter() {
                 let c = self.chunk(k, *l)?;
                 let mesh = match at.get(&(g.kind.clone(), *l)) {
                     Some(m) => *m,
@@ -211,12 +228,26 @@ impl Store {
                         meshes.len() - 1
                     }
                 };
-                lods.push(json!({"mesh": mesh, "err": k.lods[*l].err}));
+                lods.push(json!({"mesh": mesh, "err": k.lods.get(*l).map_or(0.0, |l| l.err)}));
             }
+            let moves: Vec<Value> = lods.split_off(many).into_iter().zip(&k.moves).map(|(mut j, m)| {
+                j.as_object_mut().map(|o| o.remove("err"));
+                let turn = if m.slide { 1.0 } else { -1.0 };
+                (j["of"], j["at"], j["axis"], j["range"], j["slide"]) = (json!(m.name), json!(fx(m.at)), json!(mul(fx(m.axis), turn)), json!(m.range), json!(m.slide));
+                j
+            }).collect();
             let c = self.chunk(k, g.lods[0])?;
             (tris, draws) = (tris + c.tris * g.at.len(), draws + c.ps.len());
             nodes[i + b.meshes.len()]["mesh"] = lods[0]["mesh"].clone();
-            nodes[i + b.meshes.len()]["extras"] = json!({"livwerk": {"part": "kind", "kind": g.kind, "count": g.at.len(), "unit": quant(k).s, "lods": lods}});
+            nodes[i + b.meshes.len()]["extras"] = json!({"livwerk": {"part": "kind", "kind": g.kind, "count": g.at.len(), "unit": quant(k).s, "mid": fx(quant(k).c), "lods": lods}});
+            for m in &moves {
+                let mut node = nodes[i + b.meshes.len()].clone();
+                (node["name"], node["mesh"], node["extras"]) = (json!(format!("{} {}", g.kind, m["of"].as_str().unwrap_or(""))), m["mesh"].clone(), json!({"livwerk": {"part": "move"}}));
+                nodes.push(node);
+            }
+            if !moves.is_empty() {
+                nodes[i + b.meshes.len()]["extras"]["livwerk"]["moves"] = json!(moves);
+            }
         }
         let mut uses: BTreeSet<String> = BTreeSet::new();
         let (mut images, mut textures) = (Vec::new(), Vec::new());
@@ -242,7 +273,6 @@ impl Store {
             doc["samplers"] = json!([{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]);
         }
         let bytes = finish(doc, &o.bin);
-        let gpu = spare.max(o.bin.len());
         Ok(Made { file: self.put("t", "glb", &bytes, gpu)?, bytes: bytes.len(), gpu, tris, draws, uses })
     }
 }

@@ -3,7 +3,7 @@ use super::file::Store;
 use super::index::{Entry, Index};
 use super::kind::{FAR, LEAF, Names, average, far};
 use super::spec::{At, Spec};
-use super::{Worlds, job, names};
+use super::{INSIDE, Worlds, job, names};
 use crate::digest::{Hash, Sink};
 use crate::glb_pic::Pic;
 use crate::script::Core;
@@ -18,6 +18,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 const BATCH: usize = 24;
+const RELIEF: usize = 4;
 
 #[derive(Default, Clone)]
 pub struct Ask {
@@ -30,25 +31,25 @@ pub struct Ask {
 
 type Shared = Rc<RefCell<Core>>;
 
-fn act(js: &mut Js, core: &Shared, a: Value) -> Result<Value, ApiError> {
+pub fn act(js: &mut Js, core: &Shared, a: Value) -> Result<Value, ApiError> {
     let s = js.action("world", &a.to_string()).map_err(|e| crate::runout::told(&core.borrow(), &e))?;
     serde_json::from_str(&s).map_err(|e| ApiError::new("script", e.to_string()))
 }
 
-fn specs(js: &mut Js, core: &Shared, world: &str, tiles: &[At]) -> Result<Vec<Spec>, ApiError> {
+pub fn specs(js: &mut Js, core: &Shared, world: &str, tiles: &[At]) -> Result<Vec<Spec>, ApiError> {
     act(js, core, json!({"op": "tiles", "world": world, "tiles": tiles}))?;
     let mut c = core.borrow_mut();
     Ok(c.ctx.try_get_mut::<Worlds>().map(|w| std::mem::take(&mut w.sent)).unwrap_or_default())
 }
 
 #[derive(Default)]
-struct Looks {
+pub struct Looks {
     own: BTreeMap<String, (String, f32, V3)>,
-    st: Stage,
+    pub st: Stage,
 }
 
 impl Looks {
-    fn add(&mut self, st: &Stage, specs: &[Spec], kinds: &Kinds) {
+    pub fn add(&mut self, st: &Stage, specs: &[Spec], kinds: &Kinds) {
         let texture = specs.first().map_or(1024, |s| s.texture);
         let mut names = Names::new(st, texture);
         for n in specs.iter().filter(|s| !s.empty).flat_map(|s| std::iter::once(&s.mat).chain(s.ways.iter().map(|w| &w.mat))) {
@@ -78,7 +79,7 @@ impl Looks {
         format!("{:024x}", h.end() >> 32)
     }
 
-    fn make(&self, store: &Store, s: &Spec, kinds: &Kinds, mark: String) -> Result<Entry, ApiError> {
+    pub fn make(&self, store: &Store, s: &Spec, kinds: &Kinds, mark: String) -> Result<Entry, ApiError> {
         let own = |n: &str| self.own.get(n).cloned().unwrap_or((n.to_string(), 1.0, [1.0; 3]));
         let b = build(s, kinds, &Skin { name: &|n| own(n).0, tile: &|n| own(n).1, tint: &|n| own(n).2 });
         let [l, i, j] = s.at;
@@ -145,6 +146,9 @@ pub fn export(js: &mut Js, core: &Shared, dir: &Path, ask: &Ask, again: &dyn Fn(
         (index.tiles, index.kinds) = (old.tiles.clone(), old.kinds.clone());
     }
     let (mut built, mut same, mut empty, mut spent, mut all) = (0, 0, 0, [0f64; 3], Kinds::new());
+    let across = plan["size"].as_f64().unwrap_or(1.0) / plan["cell"].as_f64().unwrap_or(1.0);
+    let wide = across as usize * RELIEF;
+    let mut low = vec![-9999i32; if whole { wide * wide } else { 0 }];
     for (k, some) in tiles.chunks(BATCH).enumerate() {
         let t1 = Instant::now();
         let list = specs(js, core, &world, some)?;
@@ -153,6 +157,12 @@ pub fn export(js: &mut Js, core: &Shared, dir: &Path, ask: &Ask, again: &dyn Fn(
         let need = names(list.iter());
         let kinds = job::kinds(&mut core.borrow_mut(), &world, &need, list.first().map_or(1024, |s| s.texture))?;
         spent[1] += t1.elapsed().as_secs_f64();
+        for s in list.iter().filter(|s| whole && s.at[0] == 0 && !s.empty) {
+            let [_, i, j] = s.at.map(|x| x as usize);
+            for (k, h) in s.low(RELIEF).into_iter().enumerate() {
+                low[(j * RELIEF + k / RELIEF) * wide + i * RELIEF + k % RELIEF] = h.floor() as i32;
+            }
+        }
         let t1 = Instant::now();
         looks.add(core.borrow().ctx.get::<Stage>(), &list, &kinds);
         let made = crate::par::rows(list.len() as u32, &|i| {
@@ -186,9 +196,17 @@ pub fn export(js: &mut Js, core: &Shared, dir: &Path, ask: &Ask, again: &dyn Fn(
             continue;
         }
         let lods = (0..k.lods.len()).map(|l| store.kind_files(&looks.st, k, l)).collect::<Result<Vec<_>, _>>()?;
-        index.kinds.insert(n.clone(), json!({"mark": mark, "wide": k.wide, "lods": lods}));
+        let mut own = json!({"mark": mark, "wide": k.wide, "lods": lods});
+        if !k.moves.is_empty() {
+            own["moves"] = json!((0..k.moves.len()).map(|m| store.kind_files(&looks.st, k, k.lods.len() + m).map(|mut j| { j["of"] = json!(k.moves[m].name); j })).collect::<Result<Vec<_>, _>>()?);
+        }
+        if n.ends_with(INSIDE) {
+            own["inside"] = json!(true);
+        }
+        index.kinds.insert(n.clone(), own);
     }
     index.kinds.retain(|k, _| used.contains(k));
+    index.head["relief"] = if whole { json!({"cell": plan["size"].as_f64().unwrap_or(1.0) / wide as f64, "low": low}) } else { old.head["relief"].clone() };
     index.files = old.files;
     index.files.extend(store.files.lock().map(|f| f.clone()).unwrap_or_default());
     let text = index.write(dir).map_err(io)?;

@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  const { hash, chance, long } = K.worldTools, asked = engine.call("__asked", null).world ?? null;
+  const { hash, chance, long } = K.worldTools, asked = () => engine.call("__asked", null).world;
   const COVER = ["kinds", "gap", "where", "slope", "height", "clear", "avoid", "scale", "lean", "sink", "follow", "spin", "seed"];
   const pair = (v, d) => (v === undefined ? d : Array.isArray(v) ? [Math.min(...v), Math.max(...v)] : [v, v]);
   const fine = (v) => Math.round(v * 1024) / 1024;
@@ -122,7 +122,10 @@
         c.push([16, 8, 0].reduce((s, d) => s | Math.round(t.reduce((m, v) => m + (v >> d & 255), 0) / 5) << d, 0));
       }
     }
-    const puts = {}, put = (kind, row) => (puts[kind] ??= []).push(...row);
+    const puts = {}, put = (kind, row) => {
+      (puts[kind] ??= []).push(...row);
+      if (!l && w.insides[kind]) (puts[kind + " inside"] ??= []).push(...row);
+    };
     for (let b = j * k; b < (j + 1) * k; b++) for (let a = i * k; a < (i + 1) * k; a++) {
       for (const o of plan(w)) for (const t of grown(w, o, a, b)) put(t.kind, t.row);
       if (w.fill) put("cell " + a + " " + b, [w.from[0] + (a + 0.5) * w.cell, w.from[1] + (b + 0.5) * w.cell, 0, 1, 0, 0, 0, 0, 0]);
@@ -188,7 +191,8 @@
   const flush = K.flush;
   K.flush = () => {
     flush();
-    if (asked || K.testing) return;
+    if (!K.worlds.length || asked() || K.testing) return;
+    if (engine.call("__asked", null).web) return void engine.call("__world", { op: "here", names: K.worlds.map((w) => w.name) });
     for (const w of K.worlds) {
       if (w.laid) continue;
       w.laid = {};
@@ -229,14 +233,30 @@
     end();
   };
   K.end = () => {
-    if (!asked) return end();
-    if (asked.job) return job(asked.job);
+    const want = asked();
+    if (!want) return end();
+    if (want.job) return job(want.job);
     if (!K.worlds.length) throw new Error("This script has no world(…). See livwerk help worlds");
   };
-  K.worldAsk = ({ op, world, tiles }) => {
+  const boxes = (w) => {
+    const out = [];
+    for (let l = 0; l <= w.top; l++) for (let j = 0, n = 2 ** (w.top - l); j < n; j++) for (let i = 0; i < n; i++) {
+      const S = w.cell * 2 ** l, q = 2 ** l * w.quads / 8;
+      let lo = Infinity, hi = -Infinity;
+      for (let b = 0; b <= 8; b++) for (let a = 0; a <= 8; a++) {
+        const y = w.land.sample((i * 8 + a) * q, (j * 8 + b) * q);
+        [lo, hi] = [Math.min(lo, y), Math.max(hi, y)];
+      }
+      const slack = (hi - lo) * 0.15 + 2;
+      if (w.sea !== undefined && hi + slack < w.sea - w.deep) continue;
+      out.push([l, i, j, Math.round(lo - slack), Math.round(hi + slack)]);
+    }
+    return out;
+  };
+  K.worldAsk = ({ op, world, tiles, boxes: all }) => {
     const w = world == null ? K.worlds[0] : K.worlds.find((x) => x.name === world);
     if (!w) throw new Error("No world named " + world + ". Available: " + K.worlds.map((x) => x.name).join(", "));
-    if (op === "plan") return { name: w.name, size: w.size, cell: w.cell, step: w.step, top: w.top, seed: w.seed, sea: w.sea, start: w.start && { eye: w.start.eye, look: w.start.look }, kinds: Object.keys(w.kinds), sites: w.sites.filter((s) => s.make).map((s) => s.kind), fill: !!w.fill };
+    if (op === "plan") return { name: w.name, size: w.size, cell: w.cell, step: w.step, top: w.top, seed: w.seed, sea: w.sea, start: w.start && { eye: w.start.eye, look: w.start.look }, kinds: Object.keys(w.kinds), sites: w.sites.filter((s) => s.make).map((s) => s.kind), fill: !!w.fill, texture: w.texture, ...(all && { boxes: boxes(w) }) };
     tell("tiles", tiles.map((t) => tile(w, ...t)), { world: w.name });
     return null;
   };
