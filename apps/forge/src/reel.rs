@@ -3,7 +3,9 @@ use crate::photo::View;
 use crate::plume::{self, Now};
 use crate::reel_cast::{Cast, Slow, Tri};
 use crate::reel_clean::{Held, clean, exposure};
+use crate::reel_skin::Lit;
 use crate::reel_out::{Enc, bright, bytes, paste, thumb};
+use crate::reel_trail::Trail;
 use crate::reel_watch::Watch;
 use crate::stage::{Stage, Tex};
 use engine_api::{ApiError, Value, json};
@@ -45,7 +47,10 @@ struct Look<'a> {
     air: Vec<Now>,
     back: bool,
     ruffles: bool,
+    hair: Vec<std::sync::Arc<engine_core_trace::Coat>>,
+    idx: std::collections::BTreeMap<u32, std::sync::Arc<Vec<u32>>>,
     took: [f64; 2],
+    lit: Lit,
 }
 
 impl Look<'_> {
@@ -73,16 +78,24 @@ impl Look<'_> {
             let t0 = Instant::now();
             let (at, changed, tris): (Vec<Xf>, bool, Vec<Tri>) = self.cast.step(*t, matches!(self.rig, Rig::Slow(_)), Some((cam, self.size.0 as f32 / self.size.1 as f32)))?;
             let coats = if self.ruffles { self.cast.coats(*t)? } else { Vec::new() };
+            if i == 0 {
+                self.hair = coats.clone();
+            }
             self.took[0] += t0.elapsed().as_secs_f64();
             self.set.cam = *cam;
             self.set.time = *t;
             self.set.open = self.cast.open;
+            self.lit.shine(&mut self.set, *t);
+            let painted = self.cast.paint(*t);
             match &mut self.rig {
                 Rig::Fast(l) => {
                     if changed || !tris.is_empty() || !coats.is_empty() {
                         let t0 = Instant::now();
                         l.moved(&at, &tris, &coats).map_err(oops)?;
                         self.took[1] += t0.elapsed().as_secs_f64();
+                    }
+                    if painted {
+                        l.repaint(&self.cast.sc.sc.mats).map_err(oops)?;
                     }
                     l.aim(&Self::shot(&self.cast.sc.sc, &self.set, self.bounces, seed, self.back)).map_err(oops)?;
                     l.gather(each).map_err(oops)?;
@@ -96,7 +109,11 @@ impl Look<'_> {
         }
         match &self.rig {
             Rig::Fast(l) => l.finish().map_err(oops),
-            Rig::Slow(_) => Ok(Frame::average(parts).expect("至少一步")),
+            Rig::Slow(s) => {
+                let mut f = Frame::average(parts).expect("至少一步");
+                s.whole(&mut f);
+                Ok(f)
+            }
         }
     }
 }
@@ -175,6 +192,7 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     let mut set = set;
     set.cam = eyes.at(0.0);
     let lamps = set.lamps.len();
+    let lit = Lit::new(&set, &a["lights"]);
     set.lamps.extend(st.plumes.iter().map(|_| plume::dark()));
     let bounces = args::u(a, "bounces", 5).clamp(1, 16);
     let fast = if args::s(a, "device", "auto") == "cpu" {
@@ -188,11 +206,11 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     };
     let names = cast.ids.clone();
     let fixed = std::sync::Arc::new(cast.live().iter().map(|x| !x).collect::<Vec<bool>>());
-    let still = st.plumes.is_empty() && eyes.still() && !cast.moving() && !cast.ruffles() && !(set.fog.on() && set.fog.wind != [0.0; 3]);
+    let still = st.plumes.is_empty() && eyes.still() && !cast.moving() && !cast.ruffles() && lit.idle() && !(set.fog.on() && set.fog.wind != [0.0; 3]);
     let steps = if !still && shutter > 0.0 { args::u(a, "steps", 4).clamp(1, 16).min(spp) } else { 1 };
     let mut out = Out { enc: Enc::new(&path, w, h, fps, 12, false)?, hdr: if args::b(a, "hdr", false) { Some(Enc::new(&path.with_extension("hdr.mp4"), w, h, fps, 12, true)?) } else { None }, watch: Watch::new(&cast, &args::strs(a, "subject"), fps), auto: None, strength: args::f(a, "denoise", 0.6), picks: [n / 12, n / 2, n - 1 - n / 12], thumbs: Vec::new(), size: (w, h), cost: [0.0; 4], filter: if matches!(rig, Rig::Fast(_)) { crate::gpu::Filter::new(w, h, args::b(a, "ai", true)).ok() } else { None }, scale: None, wide: args::u(a, "thumb", 384) };
     let (ruffles, fur) = (cast.ruffles(), crate::fur_cast::tell(&cast.worn, &cast.ids));
-    let mut look = Look { ruffles, set, bounces, cast, rig, size: (w, h), lamps, air: Vec::new(), back: view.is_none(), took: [0.0; 2] };
+    let mut look = Look { ruffles, hair: Vec::new(), idx: Default::default(), set, bounces, cast, rig, size: (w, h), lamps, air: Vec::new(), back: view.is_none(), took: [0.0; 2], lit };
     if still {
         let cam = eyes.at(0.0);
         let fr = look.frame(&[(from, cam)], spp * 4, 1)?;
@@ -219,7 +237,11 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
             let fr = look.frame(&list, spp, 1 + f as u32 * 7919)?;
             out.cost[0] += t1.elapsed().as_secs_f64();
             let t1 = Instant::now();
-            ring.push_back(out.hold(Held::new(fr, list[0].1, look.cast.at(list[0].0), &look.set, view.as_ref(), f % 5, std::mem::take(&mut look.air), &fixed))?);
+            let mut held = Held::new(fr, list[0].1, look.cast.at(list[0].0), &look.set, view.as_ref(), f % 5, std::mem::take(&mut look.air), &fixed);
+            if reach > 0 {
+                held.trail = Trail::of(&look.cast, list[0].0, if look.ruffles { &look.hair } else { &look.cast.sc.coats }, &mut look.idx)?;
+            }
+            ring.push_back(out.hold(held)?);
             out.cost[1] += t1.elapsed().as_secs_f64();
             let first = f + 1 - ring.len();
             let upto = if f + 1 == n { n } else { (f + 1).saturating_sub(reach) };

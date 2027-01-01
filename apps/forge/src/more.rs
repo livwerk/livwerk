@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-pub const NAMES: [&str; 7] = ["context", "report", "pick", "diff", "export", "extract", "tune"];
+pub const NAMES: [&str; 8] = ["context", "report", "pick", "diff", "export", "extract", "tune", "world"];
 
 #[derive(Default)]
 pub struct Opts {
@@ -17,6 +17,7 @@ pub struct Opts {
     pub shots: Value,
     pub quick: bool,
     pub most: Option<usize>,
+    pub world: crate::world::Ask,
 }
 
 pub fn flags(argv: &mut Vec<String>) -> Result<Opts, ApiError> {
@@ -34,6 +35,9 @@ pub fn flags(argv: &mut Vec<String>) -> Result<Opts, ApiError> {
     let mut rest = Vec::new();
     let mut it = std::mem::take(argv).into_iter();
     while let Some(a) = it.next() {
+        if o.world.flag(&a, &mut it)? {
+            continue;
+        }
         let mut next = |what: &str| it.next().filter(|v| !v.starts_with("--")).ok_or_else(|| ApiError::bad_args(format!("{a} requires {what}")));
         match a.as_str() {
             "--target" => o.target = next("a target: web, mobile, print, blender or unity")?,
@@ -251,6 +255,11 @@ pub fn run(mut core: Core, rest: &[String], o: &Opts, out: Option<String>, keep:
             let (s, code) = crate::changes::diff(&core.borrow(), &src, want, out.as_deref(), &o.allow, extra)?;
             tell!("Step {step}. {s}");
             Ok(code)
+        }
+        "world" => {
+            let dir = std::path::absolute(out.as_deref().unwrap_or("world")).map_err(|e| ApiError::new("io", e.to_string()))?;
+            tell!("{}", crate::world::run(core, &dir, &o.world, &|c| build(c, &src, keep))?);
+            Ok(0)
         }
         "export" => {
             let t = crate::hand_off::named(&o.target)?;

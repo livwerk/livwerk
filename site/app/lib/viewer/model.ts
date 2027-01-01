@@ -2,18 +2,20 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { type Tint, readTints } from './player'
 
 export interface Model {
   root: THREE.Group
   box: THREE.Box3
   clips: THREE.AnimationClip[]
+  tints?: Tint[]
   names: Map<THREE.Object3D, string>
   parts: Map<string, THREE.Object3D[]>
 }
 
 let ktx: KTX2Loader | undefined
 
-export function makeLoader(renderer: THREE.WebGLRenderer) {
+export function makeLoader(renderer: Parameters<KTX2Loader['detectSupport']>[0]) {
   ktx ??= new KTX2Loader().setTranscoderPath('/vendor/basis/')
   ktx.detectSupport(renderer)
   return new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder)
@@ -65,7 +67,7 @@ export async function readModel(loader: GLTFLoader, data: ArrayBuffer, cache = f
     }
   })
   root.updateMatrixWorld(true)
-  return { root, box: boxOf([root]), clips: gltf.animations, names, parts }
+  return { root, box: boxOf([root]), clips: gltf.animations, tints: await readTints(gltf), names, parts }
 }
 
 export function boxOf(list: THREE.Object3D[]) {

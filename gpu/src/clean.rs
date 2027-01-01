@@ -42,6 +42,7 @@ pub struct Near<'a> {
     pub cam: &'a Camera,
     pub weight: f32,
     pub rel: Vec<Option<Xf>>,
+    pub aim: Option<Vec<[f32; 4]>>,
 }
 
 fn raw(v: impl Iterator<Item = [f32; 4]>) -> Vec<u8> {
@@ -91,17 +92,19 @@ impl Filter {
         let blank = cam4(cam);
         let uniform = |step: f32| {
             let mut v: Vec<u8> = [w, h, near.len() as u32, many as u32].iter().flat_map(|x| x.to_le_bytes()).collect();
-            v.extend(raw([[step, strength, 0.0, 0.0]].into_iter().chain(cam4(cam)).chain((0..4).flat_map(|k| near.get(k).map_or(blank, |n| cam4(n.cam)))).chain([[0, 1, 2, 3].map(|k| near.get(k).map_or(0.0, |n| n.weight))])));
+            v.extend(raw([[step, strength, near.iter().any(|n| n.aim.is_some()) as u32 as f32, 0.0]].into_iter().chain(cam4(cam)).chain((0..4).flat_map(|k| near.get(k).map_or(blank, |n| cam4(n.cam)))).chain([[0, 1, 2, 3].map(|k| near.get(k).map_or(0.0, |n| n.weight))])));
             dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("reel.u"), contents: &v, usage: wgpu::BufferUsages::UNIFORM })
         };
         let rel: Vec<u8> = if near.is_empty() { vec![0; 64] } else {
             raw(near.iter().flat_map(|n| n.rel.iter().flat_map(|x| { let (x, ok) = x.map_or((Xf::ID, 0.0), |x| (x, 1.0)); [[x.x[0], x.x[1], x.x[2], ok], [x.y[0], x.y[1], x.y[2], 0.0], [x.z[0], x.z[1], x.z[2], 0.0], [x.t[0], x.t[1], x.t[2], 0.0]] })))
         };
         let rel = dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("reel.rel"), contents: &rel, usage: wgpu::BufferUsages::STORAGE });
+        let moves: Vec<u8> = if near.iter().any(|n| n.aim.is_some()) { raw(near.iter().flat_map(|n| (0..(w * h) as usize).map(|i| n.aim.as_ref().map_or([0.0; 4], |a| a[i])))) } else { vec![0; 16] };
+        let moves = dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("reel.moves"), contents: &moves, usage: wgpu::BufferUsages::STORAGE });
         let me = &self.slots[slot];
         let bind = |pipe: &wgpu::ComputePipeline, l: &[(u32, &wgpu::Buffer)]| dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("reel.clean"), layout: &pipe.get_bind_group_layout(0), entries: &l.iter().map(|(b, r)| wgpu::BindGroupEntry { binding: *b, resource: r.as_entire_binding() }).collect::<Vec<_>>() });
         let first = uniform(1.0);
-        let mut l: Vec<(u32, &wgpu::Buffer)> = vec![(0, &first), (1, &me[0]), (2, &me[1]), (4, &self.turns[0]), (5, &rel)];
+        let mut l: Vec<(u32, &wgpu::Buffer)> = vec![(0, &first), (1, &me[0]), (2, &me[1]), (4, &self.turns[0]), (5, &rel), (14, &moves)];
         for k in 0..4u32 {
             let s = near.get(k as usize).map_or(me, |n| &self.slots[n.slot]);
             l.extend([(6 + k * 2, &s[0]), (7 + k * 2, &s[1])]);

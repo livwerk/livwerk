@@ -1,8 +1,8 @@
 "use strict";
 (() => {
   const { V, Fr, X, Y, Z, Piece } = K;
-  const NUM = ["length", "width", "density", "thick", "vary", "fluff", "frizz", "curl", "clump", "lean", "droop", "taper", "shade", "rough", "soft", "gloss", "gap", "seed"];
-  const FREE = ["color", "tip", "comb", "clear", "mask", "long", "paint", "wet", "name", "key", "tags"];
+  const NUM = ["length", "width", "density", "thick", "vary", "fluff", "frizz", "curl", "clump", "lean", "droop", "taper", "shade", "rough", "soft", "gloss", "gap", "seed", "stiff", "drag"];
+  const FREE = ["color", "tip", "comb", "clear", "mask", "long", "paint", "wet", "sway", "name", "key", "tags"];
   const coats = [];
   const list = (x, who) => K.flat(x).map((p) => {
     if (!(p instanceof Piece)) throw new Error(who + " expects a part or a list of parts");
@@ -50,7 +50,7 @@
       if (!p.ids || !root) continue;
       const ids = [...new Set(leaves(fur.hosts).flatMap((q) => q.ids ?? []))], clear = [...new Set(leaves(fur.clear).flatMap((q) => q.ids ?? []))].filter((id) => !ids.includes(id));
       if (!ids.length) throw new Error(K.say(p) + " grows on a part that is not in the model. Keep " + fur.hosts.map(K.say).join(", "));
-      const { mask, long, paint, comb, clear: _, name, key, tags, ...rest } = fur.o, was = K.quiet;
+      const { mask, long, paint, comb, clear: _, name, key, tags, sway, stiff, drag, ...rest } = fur.o, was = K.quiet;
       K.quiet = true;
       try {
         const args = JSON.parse(JSON.stringify({ id: p.ids[0], on: ids, clear, mat: fur.mat, comb: way(fur.hosts[0], comb), marks: marks(fur, ids), ...rest })), told = K.short(JSON.stringify(args));
@@ -62,7 +62,22 @@
       }
     }
   };
-  K.furMark = () => coats.map((p) => p.fur.told ?? "").join("");
+  K.groom = (secs) => {
+    K.comb();
+    for (const p of coats) {
+      const { o, grown, told } = p.fur;
+      if (!grown || o.sway === false || p.fur.swayed === told + secs) continue;
+      const was = K.quiet;
+      K.quiet = true;
+      try {
+        API.forge.call("fur.sway", JSON.parse(JSON.stringify({ id: p.ids[0], secs, stiff: o.stiff, drag: o.drag, wind: K.air?.wind, gust: K.air?.gust, ...(secs > 0 ? K.sampled(0, secs, 30, true) : {}) })));
+      } finally {
+        K.quiet = was;
+      }
+      p.fur.swayed = told + secs;
+    }
+  };
+  K.furMark = () => coats.map((p) => p.fur.swayed ?? p.fur.told ?? "").join("");
   const season = K.season;
   K.season = () => {
     season();

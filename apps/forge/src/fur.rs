@@ -56,11 +56,13 @@ pub struct Root {
     pub tint: [[u8; 3]; 2],
 }
 
+#[derive(Clone)]
 pub struct Guide {
     pub long: f32,
     pub comb: V2,
 }
 
+#[derive(Clone)]
 pub struct Fur {
     pub on: Vec<(String, usize)>,
     pub want: Want,

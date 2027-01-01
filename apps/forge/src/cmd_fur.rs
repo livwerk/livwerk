@@ -74,6 +74,19 @@ pub fn register(reg: &mut Registry) {
         Ok(json!({"at": seats.iter().flat_map(|x| cut(x.t)).collect::<Vec<f64>>(), "to": seats.iter().flat_map(|x| cut(x.z)).collect::<Vec<f64>>()}))
     }).open().inner().aside();
 
+    reg.command("fur.sway", "绒毛动起来:引导毛跟着身体的运动、风和碰到的东西摆,出片前先算一遍(kit 的 fur 用的)", |ctx, a| {
+        let st = stage(ctx);
+        let id = args::s(a, "id", "").to_string();
+        let f = st.furs.get(&id).cloned().ok_or_else(|| ApiError::not_found(format!("No fur named {id}")))?;
+        let wind = args::v3(a, "wind", [0.0; 3])?;
+        let air = crate::fur_sway::Air { wind, gust: args::f(a, "gust", 0.5).clamp(0.0, 2.0), stiff: part(a, "stiff", 0.4), drag: part(a, "drag", 0.3) };
+        let c = crate::reel_cast::Cast::of(st, a, st.objs.keys().cloned().collect(), false)?;
+        let s = crate::fur_sway::run(&f, &c, args::f(a, "secs", 0.0).clamp(0.0, 600.0), &air)?;
+        let told = json!({"id": id, "guides": f.guides.len(), "bent": (s.most * 100.0).round() / 100.0});
+        st.furs.insert(id, Arc::new(crate::fur::Fur { sway: Some(Arc::new(s)), ..(*f).clone() }));
+        Ok(told)
+    }).open().inner().aside();
+
     reg.command("fur.grow", "绒毛:长在 on 这些物体的表面上,出图和出片时展开成一根根发丝,平时是一份稀的扁带网格(kit 的 fur 用的)", |ctx, a| {
         let st = stage(ctx);
         let (id, on, mat) = (args::s(a, "id", "").to_string(), args::strs(a, "on"), args::s(a, "mat", "fur").to_string());

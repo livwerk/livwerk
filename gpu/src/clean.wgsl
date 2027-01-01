@@ -15,6 +15,7 @@ struct U { size: vec4u, k: vec4f, me: Cam, near: array<Cam, 4>, w: vec4f }
 @group(0) @binding(11) var<storage, read> b2: array<vec4f>;
 @group(0) @binding(12) var<storage, read> a3: array<vec4f>;
 @group(0) @binding(13) var<storage, read> b3: array<vec4f>;
+@group(0) @binding(14) var<storage, read> moves: array<vec4f>;
 
 fn alike(x: f32, y: f32) -> bool {
     return floor(x) == floor(y) && abs(fract(x) - fract(y)) < 0.13;
@@ -38,7 +39,7 @@ fn pb(j: u32, i: u32) -> vec4f {
     return b3[i];
 }
 
-fn fetch(j: u32, id: f32, p: vec3f, n: vec3f, aspect: f32) -> vec4f {
+fn fetch(j: u32, id: f32, p: vec3f, n: vec3f, aspect: f32, turn: f32, loose: bool) -> vec4f {
     let c = u.near[j];
     let d = p - c.pos.xyz;
     let z = dot(d, c.fwd.xyz);
@@ -63,7 +64,8 @@ fn fetch(j: u32, id: f32, p: vec3f, n: vec3f, aspect: f32) -> vec4f {
         let i = u32(at.y * w + at.x);
         let g = pb(j, i);
         let c4 = pa(j, i);
-        if alike(g.w, id) && abs(c4.w - dist) < 0.02 * dist + 1e-3 && dot(g.xyz, n) > 0.85 {
+        let near = abs(c4.w - dist);
+        if select(alike(g.w, id) && near < 0.02 * dist + 1e-3 && dot(g.xyz, n) > turn, floor(g.w) == floor(id) && near < 0.05 * dist + 1e-3, loose) {
             sum += vec4f(c4.xyz * k, k);
         }
     }
@@ -88,13 +90,18 @@ fn blend(@builtin(global_invocation_id) g: vec3u) {
         dst[i] = own;
         return;
     }
+    let on = u.k.z > 0.5;
+    var loose = false;
+    if on {
+        loose = moves[i].w > 1.5;
+    }
     var m1 = vec3f(0.0);
     var m2 = vec3f(0.0);
     var n = 0.0;
     for (var y = max(i32(g.y) - 2, 0); y <= min(i32(g.y) + 2, i32(h) - 1); y++) {
         for (var x = max(i32(g.x) - 2, 0); x <= min(i32(g.x) + 2, i32(w) - 1); x++) {
             let k = u32(y) * w + u32(x);
-            if alike(b[k].w, id) {
+            if alike(b[k].w, id) || (loose && floor(b[k].w) == floor(id)) {
                 let c = a[k].xyz;
                 m1 += c;
                 m2 += c * c;
@@ -112,12 +119,20 @@ fn blend(@builtin(global_invocation_id) g: vec3u) {
     var all = 1.0;
     for (var j = 0u; j < u.size.z; j++) {
         let r = (j * u.size.w + u32(id) - 1u) * 4u;
-        if rel[r].w == 0.0 {
+        var to = vec4f(0.0);
+        if on {
+            to = moves[j * w * h + i];
+        }
+        if to.w < 0.0 || (to.w == 0.0 && rel[r].w == 0.0) {
             continue;
         }
-        let q = rel[r].xyz * p.x + rel[r + 1u].xyz * p.y + rel[r + 2u].xyz * p.z + rel[r + 3u].xyz;
-        let nn = normalize(rel[r].xyz * gb.x + rel[r + 1u].xyz * gb.y + rel[r + 2u].xyz * gb.z);
-        let c = fetch(j, id, q, nn, aspect);
+        var q = to.xyz;
+        var nn = gb.xyz;
+        if to.w == 0.0 {
+            q = rel[r].xyz * p.x + rel[r + 1u].xyz * p.y + rel[r + 2u].xyz * p.z + rel[r + 3u].xyz;
+            nn = normalize(rel[r].xyz * gb.x + rel[r + 1u].xyz * gb.y + rel[r + 2u].xyz * gb.z);
+        }
+        let c = fetch(j, id, q, nn, aspect, select(0.85, 0.6, to.w > 0.5), loose);
         if c.w > 0.0 {
             sum += clamp(c.xyz, mean - dev, mean + dev) * u.w[j];
             all += u.w[j];

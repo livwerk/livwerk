@@ -56,6 +56,7 @@ pub struct Near<'a> {
     pub cam: &'a engine_core_trace::Camera,
     pub weight: f32,
     pub rel: Vec<Option<engine_core_mesh::v::Xf>>,
+    pub aim: Option<Vec<[f32; 4]>>,
 }
 
 #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
@@ -89,6 +90,9 @@ impl Live {
         Err(NOT_BUILT.into())
     }
     pub fn aim(&self, _: &Shot) -> Result<(), String> {
+        Err(NOT_BUILT.into())
+    }
+    pub fn repaint(&self, _: &[engine_core_trace::Mat]) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
     pub fn clear(&mut self) -> Result<(), String> {

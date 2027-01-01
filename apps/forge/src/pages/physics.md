@@ -33,4 +33,4 @@ Options of go:
   stiff               cloth and soft bodies, 0 to 1
 wind({ left: 4 }) blows on cloth.
 
-Slow: shape the model with settle commented out.
+The motion is saved: a new camera, light, color or material reuses it, and the run says so. simulate(2) computes it without a film or a picture.

@@ -66,6 +66,40 @@ fn pad<T: Copy + Default>(mut v: Vec<T>, unit: usize) -> Vec<T> {
     v
 }
 
+pub fn skins(mats: &[engine_core_trace::Mat]) -> (Vec<u32>, Vec<u32>) {
+    let (mut out, mut pats) = (Vec::new(), Vec::new());
+    for m in mats {
+        let (mode, cut) = match m.alpha {
+            Alpha::Opaque => (0, 0.0),
+            Alpha::Mask(c) => (1, c),
+            Alpha::Blend => (2, 0.0),
+        };
+        let start = pats.len() as u32 / 12;
+        for l in &m.layers {
+            pats.extend([f(l.color[0]), f(l.color[1]), f(l.color[2]), f(l.mix)]);
+            pats.extend([f(l.scale), f(l.emit), f(l.lo), f(l.hi)]);
+            pats.extend([f(l.rough), f(l.metal), f(l.kind as f32), f(l.seed as f32)]);
+        }
+        let tex = |t: Option<u32>| t.map(|i| i as i32).unwrap_or(-1) as u32;
+        out.extend(m.base.map(f));
+        out.extend([tex(m.base_tex), tex(m.normal_tex), tex(m.data_tex), tex(m.emit_tex)]);
+        out.extend([mode, m.layers.len() as u32, m.hidden as u32, if m.sheer { 2 } else { m.casts as u32 }]);
+        out.extend([f(cut), f(m.rough), f(m.rough_map), f(m.metal)]);
+        out.extend([f(m.normal), f(m.coat), f(m.coat_rough), f(m.coat_map)]);
+        out.extend([f(m.sheen[0]), f(m.sheen[1]), f(m.sheen[2]), f(m.sheen_rough)]);
+        out.extend([f(m.tint[0]), f(m.tint[1]), f(m.tint[2]), f(m.emit)]);
+        out.extend([f(m.emit_rgb[0]), f(m.emit_rgb[1]), f(m.emit_rgb[2]), f(m.spec)]);
+        out.extend([f(m.transmit), f(m.ior), f(m.sss), f(m.sss_radius)]);
+        out.extend([f(m.sss_color[0]), f(m.sss_color[1]), f(m.sss_color[2]), f(m.thin)]);
+        out.extend([f(m.absorb[0]), f(m.absorb[1]), f(m.absorb[2]), f(m.env_gain)]);
+        out.extend([f(m.env_spec), f(start as f32), f(m.shadow_sheer), f(m.fiber as u32 as f32)]);
+        let w = m.pool.unwrap_or_default();
+        out.extend([f(m.pool.is_some() as u32 as f32), f(w.foam), f(w.ripple), f(0.0)]);
+        out.extend([f(m.aniso), f(m.aniso_turn), f(m.coat_even), f(m.aniso_map as u8 as f32)]);
+    }
+    (pad(out, 56), pad(pats, 12))
+}
+
 pub fn pack(sh: &Shot, soup: &Soup, sc: &Scene, w: u32, h: u32) -> Packed {
     let mats = &sc.mats;
     let odd = |m: u32| mats.get(m as usize).is_some_and(|m| matches!(m.alpha, Alpha::Mask(_) | Alpha::Blend) || m.hidden || !m.casts || m.sheer);
@@ -122,35 +156,7 @@ pub fn pack(sh: &Shot, soup: &Soup, sc: &Scene, w: u32, h: u32) -> Packed {
         p.insts.extend([if k[1] > 0 { k[0] } else { k[0] + k[1] }, k[0] + k[1], c.mat, c.obj]);
     }
     p.insts = pad(p.insts, 28);
-    for m in mats {
-        let (mode, cut) = match m.alpha {
-            Alpha::Opaque => (0, 0.0),
-            Alpha::Mask(c) => (1, c),
-            Alpha::Blend => (2, 0.0),
-        };
-        let start = p.pats.len() as u32 / 12;
-        for l in &m.layers {
-            p.pats.extend([f(l.color[0]), f(l.color[1]), f(l.color[2]), f(l.mix)]);
-            p.pats.extend([f(l.scale), f(l.emit), f(l.lo), f(l.hi)]);
-            p.pats.extend([f(l.rough), f(l.metal), f(l.kind as f32), f(l.seed as f32)]);
-        }
-        let tex = |t: Option<u32>| t.map(|i| i as i32).unwrap_or(-1) as u32;
-        p.mats.extend(m.base.map(f));
-        p.mats.extend([tex(m.base_tex), tex(m.normal_tex), tex(m.data_tex), tex(m.emit_tex)]);
-        p.mats.extend([mode, m.layers.len() as u32, m.hidden as u32, if m.sheer { 2 } else { m.casts as u32 }]);
-        p.mats.extend([f(cut), f(m.rough), f(m.rough_map), f(m.metal)]);
-        p.mats.extend([f(m.normal), f(m.coat), f(m.coat_rough), f(m.coat_map)]);
-        p.mats.extend([f(m.sheen[0]), f(m.sheen[1]), f(m.sheen[2]), f(m.sheen_rough)]);
-        p.mats.extend([f(m.tint[0]), f(m.tint[1]), f(m.tint[2]), f(m.emit)]);
-        p.mats.extend([f(m.emit_rgb[0]), f(m.emit_rgb[1]), f(m.emit_rgb[2]), f(m.spec)]);
-        p.mats.extend([f(m.transmit), f(m.ior), f(m.sss), f(m.sss_radius)]);
-        p.mats.extend([f(m.sss_color[0]), f(m.sss_color[1]), f(m.sss_color[2]), f(m.thin)]);
-        p.mats.extend([f(m.absorb[0]), f(m.absorb[1]), f(m.absorb[2]), f(m.env_gain)]);
-        p.mats.extend([f(m.env_spec), f(start as f32), f(m.shadow_sheer), f(m.fiber as u32 as f32)]);
-        let w = m.pool.unwrap_or_default();
-        p.mats.extend([f(m.pool.is_some() as u32 as f32), f(w.foam), f(w.ripple), f(0.0)]);
-        p.mats.extend([f(m.aniso), f(m.aniso_turn), f(m.coat_even), f(m.aniso_map as u8 as f32)]);
-    }
+    (p.mats, p.pats) = skins(mats);
     for t in &sc.texs {
         let (tw, th) = t.size();
         p.texinfo.extend([p.texels.len() as u32, tw, th, t.srgb() as u32]);
@@ -170,8 +176,6 @@ pub fn pack(sh: &Shot, soup: &Soup, sc: &Scene, w: u32, h: u32) -> Packed {
     p.env_px = pad(core::mem::take(&mut p.env_px), 4);
     p.env_rows = pad(core::mem::take(&mut p.env_rows), 4);
     p.env_cols = pad(core::mem::take(&mut p.env_cols), 4);
-    p.mats = pad(p.mats, 56);
-    p.pats = pad(p.pats, 12);
     p.texinfo = pad(p.texinfo, 4);
     p.texels = pad(p.texels, 4);
     p

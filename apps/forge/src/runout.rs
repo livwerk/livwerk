@@ -56,6 +56,8 @@ fn clipped(s: &str) -> String {
 
 fn page_of(msg: &str) -> String {
     const PAGES: &[(&str, &[&str])] = &[
+        ("motion", &["go does not", " go ", "keys ", "attach", "follow ", "release ", "animate ", "event ", "draw "]),
+        ("character", &["bone", "rig ", "play ", "pose ", "face shape"]),
         ("export budget", &["预算", "budget", "detail"]),
         ("crowd", &["crowd"]),
         ("parts parameters", &["--var", "params", "tune", "零件参数", "part parameter"]),

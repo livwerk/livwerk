@@ -76,6 +76,7 @@
     data: (s) => s,
   });
   const sent = new Map(), sheets = new Map(), rained = new Map();
+  (K.keyed ??= []).push(sheets);
 
   class Stock {
     constructor(kind, spec) {

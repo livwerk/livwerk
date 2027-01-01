@@ -26,8 +26,11 @@ pub struct Live {
     cuts: [u32; 4],
     still: u32,
     slot: Vec<u32>,
+    back: Vec<u32>,
+    furry: Vec<u32>,
     params: wgpu::Buffer,
     lamps: wgpu::Buffer,
+    mats: wgpu::Buffer,
     pos: wgpu::Buffer,
     rest: [wgpu::Buffer; 2],
     xf: wgpu::Buffer,
@@ -93,7 +96,7 @@ impl Live {
             storage("gpu_trace.uv", &f32s(&p.uv), none),
             storage("gpu_trace.col", &u32s(&p.col), none),
             storage("gpu_trace.meta", &u32s(&p.meta), none),
-            storage("gpu_trace.mats", &u32s(&p.mats), none),
+            storage("gpu_trace.mats", &u32s(&p.mats), dst),
             storage("gpu_trace.pats", &u32s(&p.pats), none),
             storage("gpu_trace.texinfo", &u32s(&p.texinfo), none),
             storage("gpu_trace.texels", &u32s(&p.texels), none),
@@ -185,7 +188,7 @@ impl Live {
             let entries: Vec<wgpu::BindGroupEntry> = l.iter().enumerate().map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect();
             ((verts - still - k * POSE_RUN).min(POSE_RUN).div_ceil(256), dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("gpu_trace.pose"), layout: &mover.get_bind_group_layout(0), entries: &entries }))
         }).collect();
-        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, slot: p.slot, params, lamps, pos, rest, xf, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc), pelt };
+        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, back: { let mut l = vec![0; p.slot.len()]; p.slot.iter().enumerate().for_each(|(t, s)| l[*s as usize] = t as u32); l }, furry: soup.coats.iter().map(|c| c.obj + 1).collect(), slot: p.slot, params, lamps, mats: bufs[3].clone(), pos, rest, xf, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc), pelt };
         live.build(gpu, false);
         crate::pipecache::flush();
         if let Some(e) = pollster::block_on(scope.pop()) {
@@ -252,6 +255,12 @@ impl Live {
         Ok(())
     }
 
+    pub fn repaint(&self, mats: &[engine_core_trace::Mat]) -> Result<(), String> {
+        let b = u32s(&pack::skins(mats).0);
+        device()?.queue.write_buffer(&self.mats, 0, &b[..b.len().min(self.mats.size() as usize)]);
+        Ok(())
+    }
+
     pub fn clear(&mut self) -> Result<(), String> {
         let gpu = device()?;
         let mut enc = gpu.device.create_command_encoder(&Default::default());
@@ -304,7 +313,10 @@ impl Live {
         type Row = (Vec<V3>, Vec<f32>, Vec<V3>, Vec<V3>, Vec<f32>, Vec<(u32, [u32; 2])>);
         let rows: Vec<Row> = engine_core_trace::par::rows(self.h, 0, &|y| {
             let l = y as usize * w..(y as usize + 1) * w;
-            (l.clone().map(|i| mul(v3(&rgb, i), k)).collect(), l.clone().map(|i| fl(&rgb, i * 4 + 3) * k).collect(), l.clone().map(|i| mul(v3(&alb, i), k)).collect(), l.clone().map(|i| norm(v3(&nrm, i))).collect(), l.clone().map(|i| fl(&dep, i * 4)).collect(), l.map(|i| (word(i * 4 + 1), [word(i * 4 + 2), word(i * 4 + 3)])).collect())
+            (l.clone().map(|i| mul(v3(&rgb, i), k)).collect(), l.clone().map(|i| fl(&rgb, i * 4 + 3) * k).collect(), l.clone().map(|i| mul(v3(&alb, i), k)).collect(), l.clone().map(|i| norm(v3(&nrm, i))).collect(), l.clone().map(|i| fl(&dep, i * 4)).collect(), l.map(|i| {
+                let (id, t) = (word(i * 4 + 1), word(i * 4 + 2));
+                (id, [if self.furry.contains(&id) { t } else { self.back.get(t as usize).copied().unwrap_or(t) }, word(i * 4 + 3)])
+            }).collect())
         });
         let mut f = Frame { w: self.w, h: self.h, rgb: Vec::new(), alpha: Vec::new(), albedo: Vec::new(), normal: Vec::new(), depth: Vec::new(), id: Vec::new(), spot: Vec::new() };
         for r in rows {
