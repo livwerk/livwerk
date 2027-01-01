@@ -7,10 +7,11 @@ use engine_api::{ApiError, Registry, json};
 pub fn register(reg: &mut Registry) {
     reg.command("sim.run", "物理:掉落、碰撞、碎裂、布料、软的东西(go 的 fall、break、cloth、jelly 和 settle 用的)", |ctx, a| {
         let secs = args::f(a, "secs", 4.0).clamp(0.05, 600.0);
-        let done = {
+        let found = {
             let st: &Stage = ctx.get::<Stage>();
-            crate::sim::World::new(st, a)?.run(secs)
+            crate::sim_keep::find(st, a, || Ok::<_, ApiError>(crate::sim::World::new(st, a)?.run(secs)))?
         };
+        let done = &found.done;
         let st = stage(ctx);
         let bake = args::b(a, "bake", false);
         let mut h = Hash::default();
@@ -23,8 +24,12 @@ pub fn register(reg: &mut Registry) {
             }
         }
         let shards: Vec<String> = done.shards.iter().map(|s| s.0.clone()).collect();
-        for (n, o) in done.shards {
-            st.objs.insert(n, o);
+        let mut tell = json!({"cached": found.cached, "ms": found.ms.round(), "shards": shards, "breaks": done.breaks, "calm": done.calm, "lost": done.lost, "told": done.told});
+        if args::b(a, "probe", false) {
+            return Ok(tell);
+        }
+        for (n, o) in &done.shards {
+            st.objs.insert(n.clone(), o.clone());
         }
         if bake {
             for (n, m) in &done.motions {
@@ -47,8 +52,9 @@ pub fn register(reg: &mut Registry) {
                 }
             }
         } else {
-            st.motions.extend(done.motions);
+            st.motions.extend(done.motions.iter().map(|(k, m)| (k.clone(), m.clone())));
         }
-        Ok(json!({"hash": format!("{:032x}", h.end()), "shards": shards, "breaks": done.breaks, "calm": done.calm, "lost": done.lost}))
+        tell["hash"] = json!(format!("{:032x}", h.end()));
+        Ok(tell)
     }).open().inner();
 }
