@@ -1,11 +1,10 @@
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { Piece } = K;
   const WHAT = ["transform", "geometry", "material"], MOST = 4000;
   Piece.prototype.lock = function (...what) {
     const l = what.flat(), odd = l.find((w) => !WHAT.includes(w));
-    if (odd) throw new Error(K.say(this) + " 的 lock 不认识 " + odd + ":有 " + WHAT.join("、") + ",不写就是全锁");
+    if (odd) throw new Error(K.say(this) + " lock does not recognize " + odd + ". Options: " + WHAT.join(", ") + ". Omit to lock all");
     this.locked = l.length ? l : WHAT;
     return this;
   };

@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, Piece, Spot } = K;
   const neg = (v) => V.mul(v, -1);
   const waiting = [], molds = new Set();
@@ -10,7 +8,7 @@
   const GRID = ["on", "cols", "rows", "stagger", "margin", "size"];
   const known = (o, l, who) => {
     const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + l.join("、"));
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
   };
   class Crowd {
     constructor(name) {
@@ -24,12 +22,12 @@
   const every = (p) => (K.sealed(p) ? [p] : [p, ...p.kids.flatMap(every)]);
   const spot = (q, who) => {
     if (Array.isArray(q) && q.length === 3 && q.every(Number.isFinite)) return { at: q };
-    if (!q || typeof q !== "object" || q instanceof Piece) throw new Error(who + " 的位置清单里每一项写 [x, y, z]、{ at, spin, scale, lean } 或 { point, normal }");
+    if (!q || typeof q !== "object" || q instanceof Piece) throw new Error(who + " positions must be [x, y, z], { at, spin, scale, lean } or { point, normal }");
     const at = q.at ?? q.point, up = V.norm(q.normal ?? Y), odd = Object.keys(q).find((k) => !["at", "point", "normal", "spin", "scale", "lean", "kind", "who", "distance"].includes(k));
-    if (!at || odd) throw new Error(who + " 的位置清单" + (odd ? "不认识 " + odd : "里有一项没写 at") + ":每一项写 [x, y, z]、{ at, spin, scale, lean } 或 { point, normal }");
+    if (!at || odd) throw new Error(who + " position list: " + (odd ? "unknown key " + odd : "an entry is missing at") + ". Use [x, y, z], { at, spin, scale, lean } or { point, normal } for each entry");
     let m = Fr.basis(up, Z);
     if (q.spin) m = Fr.basis(up, V.turn(m[2], up, q.spin));
-    for (const [, d, deg] of K.wordsOf(q.lean, who + " 的 lean")) {
+    for (const [, d, deg] of K.wordsOf(q.lean, who + " lean")) {
       const k = V.norm(V.cross(up, Fr.app(m, d)));
       m = m.map((c) => V.turn(c, k, deg));
     }
@@ -38,14 +36,14 @@
 
   const sorts = (who, kinds, o) => {
     const l = typeof kinds === "function" ? Array.from({ length: o.vary ?? 4 }, (_, k) => kinds(k)) : [].concat(kinds instanceof Piece || typeof kinds === "string" ? [kinds] : kinds);
-    if (!l.length) throw new Error(who + " 要给至少一种东西:crowd(\"林子\", [松, 桦], { … })");
+    if (!l.length) throw new Error(who + " requires at least one variant: crowd(\"forest\", [pine, birch], { … })");
     const names = new Map();
     return l.map((x) => {
       const [one, part] = Array.isArray(x) && x.length === 2 && typeof x[1] === "number" ? x : [x, 1];
-      if (!(one instanceof Piece) && typeof one !== "string") throw new Error(who + " 的每一种写零件、物体名,或 [零件, 占几份]" + (one === undefined ? ":函数没有把零件交回来,花括号里要写 return" : ""));
+      if (!(one instanceof Piece) && typeof one !== "string") throw new Error(who + " variants must be parts, object names or [part, weight]" + (one === undefined ? ": function did not return a part. Use return inside braces" : ""));
       if (one instanceof Piece) {
-        if (one.parent) throw new Error(who + ":" + K.say(one) + " 已经在 " + K.say(one.parent) + " 里了");
-        if (one.how && !one.shell) throw new Error(who + ":" + K.say(one) + " 是样板,不要自己摆位置;原点贴地、正面朝前造好就行");
+        if (one.parent) throw new Error(who + ":" + K.say(one) + " already belongs to " + K.say(one.parent) + " (group)");
+        if (one.how && !one.shell) throw new Error(who + ":" + K.say(one) + " is a template. Do not place it separately. Build it facing forward with the origin at ground level");
         one.hidden = true;
       }
       const name = String(one), n = (names.get(name) ?? 0) + 1;
@@ -84,7 +82,7 @@
   const line = (x, who) => {
     if (x instanceof Piece) {
       const l = x.path?.() ?? x.redo?.[1].path, f = x.world();
-      if (!l) throw new Error(who + " 的 along 要一根有走向的零件(tube、limb、ribbon)或一串点");
+      if (!l) throw new Error(who + " along requires a directional part (tube, limb, ribbon) or a list of points");
       return l.map((q) => Fr.point(f, q));
     }
     const pts = x.map((q) => (Array.isArray(q) ? (q.length === 2 ? [q[0], 0, q[1]] : q) : K.spot(q, "mid0").find(null).p));
@@ -102,7 +100,7 @@
   const face = (x, g, who) => {
     const b = x instanceof Piece ? x.extent : null, s = K.spot(x, b && b[1] < Math.min(b[0], b[2]) ? "top" : "front"), a = s.find(null), p = s.piece, n = a.n, flat = n[1] > 0.7;
     if (!p) {
-      if (!g.size) throw new Error(who + " 的 grid 没有靠着零件时要写 size: [宽, 高]");
+      if (!g.size) throw new Error(who + " grid requires size: [width, height] when not attached to a part");
       return { at: a.p, right: X, up: Z.map((v) => -v), normal: Y, size: g.size };
     }
     const f = p.world(), up = V.norm(V.flat(flat ? neg(a.m[2]) : Y, n)), right = V.norm(V.cross(up, n));
@@ -110,7 +108,7 @@
     const [r0, r1] = wide(right), [u0, u1] = wide(up), [m0, m1] = [].concat(g.margin ?? 0, g.margin ?? 0).slice(0, 2);
     const at = V.add(V.add(f.t, V.mul(right, (r0 - r1) / 2)), V.add(V.mul(up, (u0 - u1) / 2), V.mul(n, wide(n)[0])));
     const size = g.size ?? [r0 + r1 - 2 * m0, u0 + u1 - 2 * m1];
-    if (Math.min(...size) <= 0) throw new Error(who + " 的 grid:" + K.say(p) + " 这一面只有 " + (r0 + r1).toFixed(2) + " × " + (u0 + u1).toFixed(2) + " 米,扣掉 margin 就没地方了");
+    if (Math.min(...size) <= 0) throw new Error(who + " grid: " + K.say(p) + " face spans only " + (r0 + r1).toFixed(2) + " × " + (u0 + u1).toFixed(2) + " m. No space remains after margin");
     return { at, right, up, normal: n, size };
   };
   const shade = (fn, box) => {
@@ -128,7 +126,7 @@
     if (o.list) jobs.push({ ...a, list: o.list.map((q) => spot(q, who)) });
     else if (o.grid) {
       const g = o.grid;
-      known(g, GRID, who + " 的 grid");
+      known(g, GRID, who + " grid");
       for (const [i, x] of [].concat(g.on ?? [[0, 0, 0]]).entries()) jobs.push({ ...a, seed: (a.seed ?? 1) + i * 101, grid: { ...face(Array.isArray(x) || x instanceof Piece || x instanceof Spot ? x : g.on, g, who), cols: g.cols, rows: g.rows, stagger: g.stagger } });
     } else if (o.along) {
       const many = Array.isArray(o.along) && Array.isArray(o.along[0]) && Array.isArray(o.along[0][0]);
@@ -151,7 +149,7 @@
     }
     const n = Object.values(sum).reduce((x, y) => x + y, 0);
     c.crowd.count = n;
-    engine.call("__echo", name + ":" + n + " 件" + (Object.keys(sum).length > 1 ? "(" + Object.entries(sum).map(([k, v]) => k + " " + v).join("、") + ")" : ""));
+    engine.call("__echo", name + ":" + n + " instances" + (Object.keys(sum).length > 1 ? "(" + Object.entries(sum).map(([k, v]) => k + " " + v).join(", ") + ")" : ""));
   };
 
   API.crowd = (name, kinds, o = {}) => {
@@ -159,7 +157,7 @@
     const who = "crowd “" + name + "”";
     if (Array.isArray(o)) o = { list: o };
     else known(o, KEYS, who);
-    if ([o.list, o.grid, o.along, o.on ?? o.area].filter((x) => x !== undefined).length === 0) throw new Error(who + " 要写摆在哪:一串位置 [[x, y, z], …],或 on: 地面(铺满一片)、area: [宽, 深]、along: 路(沿一条线)或 grid: { on: 墙.front }(排格子)");
+    if ([o.list, o.grid, o.along, o.on ?? o.area].filter((x) => x !== undefined).length === 0) throw new Error(who + " requires positions [[x, y, z], …], on: ground (surface), area: [width, depth], along: path or grid: { on: wall.front }");
     const c = { name: K.unique(name), who, o, list: sorts(who, kinds, o), crowd: new Crowd(name), site: new Error() };
     waiting.push(c);
     K.crowds.add(c.crowd);
@@ -207,7 +205,7 @@
   API.garden = (name, plants, o = {}) => {
     const who = "garden “" + name + "”", rings = (x) => (x === undefined ? [] : typeof x[0][0] === "number" ? [x] : x), grown = Object.entries(plants).filter(([, p]) => p.plant), quiet = K.quiet;
     known(o, BED, who);
-    for (const [k, p] of Object.entries(plants)) known(p, LIKES, who + " 的 " + k);
+    for (const [k, p] of Object.entries(plants)) known(p, LIKES, who + " " + k);
     for (const [, p] of grown) if (p.plant instanceof Piece) p.plant.hidden = true;
     let r;
     K.quiet = true;
@@ -220,7 +218,7 @@
     }
     const at = new Map(grown.map(([k], i) => [k, i]));
     if (grown.length) API.crowd(name, grown.map(([, p]) => p.plant), r.list.filter((q) => at.has(q.kind)).map((q) => ({ ...q, kind: at.get(q.kind) })));
-    engine.call("__echo", name + ":" + Object.entries(r.kinds).map(([k, n]) => k + " " + n).join("、") + ",地 " + r.area + " 平方米,日照 " + r.sun + ",湿 " + r.wet + ",盐 " + r.salt);
+    engine.call("__echo", name + ":" + Object.entries(r.kinds).map(([k, n]) => k + " " + n).join(", ") + ", area " + r.area + " m², sunlight " + r.sun + ", moisture " + r.wet + ", salinity " + r.salt);
     return r.list;
   };
 })();

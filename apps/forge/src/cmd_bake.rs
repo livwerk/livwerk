@@ -94,7 +94,7 @@ fn bake_project(ctx: &mut Ctx, a: &Value) -> Result<Value, ApiError> {
         }
         let load = |key: &str| -> Result<engine_assets::img::Rgba, ApiError> {
             let p = args::path(v, key)?;
-            let bytes = std::fs::read(&p).map_err(|e| crate::cmd_io::io_err("读图", &p, e))?;
+            let bytes = std::fs::read(&p).map_err(|e| crate::cmd_io::io_err("read image", &p, e))?;
             engine_assets::img::decode(&bytes).map_err(|e| ApiError::new("bad_file", e).with("path", p.display().to_string()))
         };
         let depth = if v["depth"].is_string() {

@@ -44,12 +44,12 @@ impl Fitted {
     pub fn weigh(&mut self, want: &Want, size: f64) {
         self.now[3] = size;
         if let Some(l) = self.report["did"].as_array_mut() {
-            l.retain(|x| !x.as_str().unwrap_or_default().starts_with("顶点"));
+            l.retain(|x| !x.as_str().unwrap_or_default().starts_with("Vertex"));
         }
         let bad = want.over(&self.now);
         (self.report["want"], self.report["now"], self.report["ok"]) = (want.told(), numbers(&self.now), json!(!bad.contains(&true)));
         if bad[3] {
-            self.report["stuck"] = json!([format!("文件 {:.2} MB,预算是 {:.2} MB", size / 1e6, want.most[3] / 1e6)]);
+            self.report["stuck"] = json!([format!("File {:.2} MB; budget: {:.2} MB", size / 1e6, want.most[3] / 1e6)]);
         } else if !bad.contains(&true) && let Some(r) = self.report.as_object_mut() {
             r.remove("stuck");
             r.remove("cut");
@@ -76,7 +76,7 @@ fn number(k: usize, v: &Value) -> Option<f64> {
 impl Want {
     pub fn read(v: &Value) -> Result<Want, ApiError> {
         let names = TARGETS.map(|t| t.0).join("、");
-        let odd = |why: String| ApiError::bad_args(why).with("got", v.clone()).hint(format!("budget(\"mobile-web\")、budget({{ tris: 50000, draws: 60, tex: \"64MB\", file: \"8MB\" }}),或两样一起:{{ target: \"web\", file: \"20MB\" }};目标档有 {names}"));
+        let odd = |why: String| ApiError::bad_args(why).with("got", v.clone()).hint(format!("Use budget(\"mobile-web\"), budget({{ tris: 50000, draws: 60, tex: \"64MB\", file: \"8MB\" }}) or combine them: {{ target: \"web\", file: \"20MB\" }}. Targets: {names}"));
         let mut w = Want { target: String::new(), most: [f64::INFINITY; 4], detail: 1.0, side: 0, near: 0.0 };
         let mut aim = |w: &mut Want, n: &str| -> bool {
             let t = TARGETS.iter().find(|t| t.0 == n);
@@ -85,7 +85,7 @@ impl Want {
         match v {
             Value::String(s) if !s.contains('=') => {
                 if !aim(&mut w, s.trim()) {
-                    return Err(odd(format!("预算没有叫 {s} 的目标档")));
+                    return Err(odd(format!("Unknown budget target {s}")));
                 }
             }
             Value::String(s) => {
@@ -95,26 +95,26 @@ impl Want {
             Value::Object(m) => {
                 if let Some(t) = m.get("target") {
                     if !aim(&mut w, t.as_str().unwrap_or_default()) {
-                        return Err(odd(format!("预算没有叫 {t} 的目标档")));
+                        return Err(odd(format!("Unknown budget target {t}")));
                     }
                 }
                 for (k, x) in m.iter().filter(|x| x.0 != "target" && !x.1.is_null()) {
                     if k == "near" {
-                        w.near = number(0, x).filter(|x| (0.02..=100.0).contains(x)).ok_or_else(|| odd("预算的 near 是最近离多少米看,写 0.3 这样".into()))?;
+                        w.near = number(0, x).filter(|x| (0.02..=100.0).contains(x)).ok_or_else(|| odd("Budget near must be the closest viewing distance in meters, e.g. 0.3".into()))?;
                         continue;
                     }
                     if k == "side" {
-                        w.side = number(0, x).filter(|x| (64.0..=8192.0).contains(x)).ok_or_else(|| odd("预算的 side 是贴图最长边的像素,写 2048 这样".into()))? as u32;
+                        w.side = number(0, x).filter(|x| (64.0..=8192.0).contains(x)).ok_or_else(|| odd("Budget side must be the longest texture edge in pixels, e.g. 2048".into()))? as u32;
                         continue;
                     }
-                    let Some(i) = KEYS.iter().position(|n| n == k) else { return Err(odd(format!("预算不认识 {k}:有 target、tris、draws、tex、file、side、near"))) };
-                    w.most[i] = number(i, x).ok_or_else(|| odd(format!("预算的 {k} 要是正数{}", if i > 1 { "(MB),或写成 \"64MB\"" } else { "" })))?;
+                    let Some(i) = KEYS.iter().position(|n| n == k) else { return Err(odd(format!("Unknown budget key {k}. Options: target, tris, draws, tex, file, side, near"))) };
+                    w.most[i] = number(i, x).ok_or_else(|| odd(format!("Budget {k} must be positive{}", if i > 1 { " (MB), or specify \"64MB\"" } else { "" })))?;
                 }
             }
-            _ => return Err(odd("预算要给目标档的名字,或者一组上限".into())),
+            _ => return Err(odd("Budget requires a target name or limits".into())),
         }
         if w.side == 0 && w.near == 0.0 && w.most.iter().all(|x| x.is_infinite()) {
-            return Err(odd("预算里一条上限都没有".into()));
+            return Err(odd("Budget specifies no limits".into()));
         }
         Ok(w)
     }
@@ -179,7 +179,7 @@ fn fewer(st: &mut Stage, ids: &mut Vec<String>, want: &Want, px: f64, did: &mut 
     let groups = if now(st, ids) > most { crate::budget_join::join(st, ids, most as usize, want.most[0], px) } else { Vec::new() };
     let mut solid: BTreeSet<String> = groups.iter().filter(|g| g.sheet).map(|g| g.name.clone()).collect();
     if !groups.is_empty() {
-        did.push(format!("{} 个物体并成 {} 个{}", groups.iter().map(|g| g.set.len()).sum::<usize>(), groups.len(), if solid.is_empty() { "" } else { "(带花纹和贴图的烘进共用的大贴图)" }));
+        did.push(format!("Merged {} objects into {}{}", groups.iter().map(|g| g.set.len()).sum::<usize>(), groups.len(), if solid.is_empty() { "" } else { " (patterns and textures baked into a shared atlas)" }));
     }
     let before = solid.len();
     let mut l: Vec<(usize, String)> = ids.iter().filter(|i| draw::free(st, i) && !solid.contains(*i)).map(|i| (draw::draws(&st.objs[i]), i.clone())).filter(|x| x.0 > 1).collect();
@@ -196,7 +196,7 @@ fn fewer(st: &mut Stage, ids: &mut Vec<String>, want: &Want, px: f64, did: &mut 
         }
     }
     if solid.len() > before {
-        did.push(format!("{} 个物体的多种材质烘成一套贴图", solid.len() - before));
+        did.push(format!("Baked materials from {} objects into one texture set", solid.len() - before));
     }
     (groups, solid)
 }
@@ -228,13 +228,13 @@ pub fn fit(st: &Stage, ids: &[String], want: &Want, way: Way, tools: &Tools) -> 
     ids.iter().for_each(|i| drop(s.objs.insert(i.clone(), st.objs[i].clone())));
     let same = draw::twins(&mut s, &mut names);
     if same > 0 {
-        did.push(format!("{same} 件和别的一模一样的改成实例"));
+        did.push(format!("Instanced {same} identical objects"));
     }
     let px = (want.most[2] * 0.75 / 4.0).min(want.most[3] * 2.0).min(6e7);
     if over[1] {
         let (from, to) = draw::palette(&mut s, &names);
         if from > 0 {
-            did.push(format!("{from} 种纯色材质并成 {to} 种(颜色存进一张小色板贴图)"));
+            did.push(format!("Merged {from} solid colors into {to} materials using a palette texture"));
         }
     }
     let raw = Stage { objs: s.objs.clone(), ..husk(&s) };
@@ -259,7 +259,7 @@ pub fn fit(st: &Stage, ids: &[String], want: &Want, way: Way, tools: &Tools) -> 
             let (own, w) = (tools.prep)(&t, &names)?;
             shaped = Some((aim, own.unwrap_or(t), baked, w));
         }
-        let (_, base, _, w) = shaped.as_ref().expect("刚算过");
+        let (_, base, _, w) = shaped.as_ref().expect("just computed");
         let mut t = Stage { objs: base.objs.clone(), ..husk(base) };
         tex::shrink(&mut t, &names, room);
         if let Some(x) = capped(&t, &names, want.side) {
@@ -293,14 +293,14 @@ pub fn fit(st: &Stage, ids: &[String], want: &Want, way: Way, tools: &Tools) -> 
     let baked = shaped.map_or(0, |x| x.2);
     if now[0] < was[0] * 0.98 {
         let e = ladder.error() * 1000.0;
-        let e = if e < 1.0 { format!("{e:.2} 毫米") } else if e < 100.0 { format!("{e:.0} 毫米") } else { format!("{:.0} 厘米", e / 10.0) };
-        did.push(format!("面数 {} → {},形状平均偏差在 {e} 以内{}", crate::budget_say::many(was[0]), crate::budget_say::many(now[0]), if baked > solid.len() { format!(",{} 件的细节烘成法线贴图", baked - solid.len()) } else { String::new() }));
+        let e = if e < 1.0 { format!("{e:.2} mm") } else if e < 100.0 { format!("{e:.0} mm") } else { format!("{:.0} cm", e / 10.0) };
+        did.push(format!("Triangles {} → {}, mean shape deviation within {e}{}", crate::budget_say::many(was[0]), crate::budget_say::many(now[0]), if baked > solid.len() { format!(", baked detail from {} objects into normal maps", baked - solid.len()) } else { String::new() }));
     }
     let px = |st: &Stage, l: &[String]| tex::used(st, l).keys().map(|n| tex::pixels(&st.texs[n])).sum::<f64>();
     if now[2] < was[2] * 0.98 && px(st, ids) > px(&t, &names) {
-        did.push(format!("贴图缩小:一共 {:.1} → {:.1} 百万像素", px(st, ids) / 1e6, px(&t, &names) / 1e6));
+        did.push(format!("Textures resized: {:.1} → {:.1} megapixels", px(st, ids) / 1e6, px(&t, &names) / 1e6));
     }
-    for (on, text) in [(way.pic == Pic::Ktx2 && over[2] && !way.fixed, "贴图改存 KTX2,显存是四分之一(three.js 要配 KTX2Loader)"), (way.compact && over[3], "顶点压成整数"), (way.pack && over[3], "顶点再用 meshopt 压(three.js 要配 MeshoptDecoder,Blender 打不开)")] {
+    for (on, text) in [(way.pic == Pic::Ktx2 && over[2] && !way.fixed, "Converted textures to KTX2 for one quarter of the memory (three.js requires KTX2Loader)"), (way.compact && over[3], "Vertex data quantized to integers"), (way.pack && over[3], "Vertex data compressed with meshopt (three.js requires MeshoptDecoder; unsupported in Blender)")] {
         if on {
             did.push(text.into());
         }

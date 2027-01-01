@@ -89,7 +89,7 @@ fn run(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     if !a["path"].is_null() {
         let path = args::path(a, "path")?;
         crate::fence::write(&path)?;
-        std::fs::write(&path, serde_json::to_string(&list).unwrap_or_default()).map_err(|e| crate::cmd_io::io_err("写清单", &path, e))?;
+        std::fs::write(&path, serde_json::to_string(&list).unwrap_or_default()).map_err(|e| crate::cmd_io::io_err("write manifest", &path, e))?;
     }
     let mut count = serde_json::Map::new();
     kinds.iter().enumerate().for_each(|(k, s)| drop(count.insert(s.name.clone(), json!(puts.iter().filter(|p| p.kind == k).count()))));

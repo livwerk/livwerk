@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const done = new Set();
   K.loaded = new Map();
   K.assets = new Map();

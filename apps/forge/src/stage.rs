@@ -111,10 +111,10 @@ impl Mat {
 
     pub fn set(&mut self, name: &str, v: &[f32]) -> Result<(), String> {
         let def = &crate::material::style().def;
-        let p = def.find(name).ok_or_else(|| format!("标准受光(std3d)没有参数 {name}"))?;
+        let p = def.find(name).ok_or_else(|| format!("Unknown standard lighting (std3d) parameter {name}"))?;
         let n = if p.kind == crate::material::Kind::Color { 3 } else { 1 };
         if v.len() != n || v.iter().any(|x| !x.is_finite()) {
-            return Err(format!("{name} 要 {}", if n == 3 { "三个有限数 [r, g, b]" } else { "一个有限数" }));
+            return Err(format!("{name} requires {}", if n == 3 { "three finite numbers [r, g, b]" } else { "a finite number" }));
         }
         self.params.insert(name.to_string(), v.iter().map(|x| x.clamp(p.min, p.max)).collect());
         Ok(())
@@ -172,7 +172,7 @@ pub struct Stage {
 
 fn missing(kind: &str, name: &str, have: Vec<&String>) -> ApiError {
     let list: Vec<&str> = have.iter().take(30).map(|s| s.as_str()).collect();
-    ApiError::not_found(format!("没有叫 {name} 的{kind}")).with("name", name).with("have", list).hint(format!("现有的{kind}见 ctx.have;全部列表:stage.list"))
+    ApiError::not_found(format!("No {kind} named {name}")).with("name", name).with("have", list).hint(format!("See ctx.have for available {kind} names or stage.list for the full list"))
 }
 
 impl Stage {
@@ -209,22 +209,22 @@ impl Stage {
         })
     }
     pub fn obj(&self, id: &str) -> Result<&Obj, ApiError> {
-        self.objs.get(id).ok_or_else(|| missing("物体", id, self.objs.keys().collect()))
+        self.objs.get(id).ok_or_else(|| missing("object", id, self.objs.keys().collect()))
     }
     pub fn obj_mut(&mut self, id: &str) -> Result<&mut Obj, ApiError> {
         if !self.objs.contains_key(id) {
-            return Err(missing("物体", id, self.objs.keys().collect()));
+            return Err(missing("object", id, self.objs.keys().collect()));
         }
-        Ok(self.objs.get_mut(id).expect("刚查过"))
+        Ok(self.objs.get_mut(id).expect("just checked"))
     }
     pub fn tex(&self, id: &str) -> Result<&Tex, ApiError> {
-        self.texs.get(id).map(|t| t.as_ref()).ok_or_else(|| missing("贴图", id, self.texs.keys().collect()))
+        self.texs.get(id).map(|t| t.as_ref()).ok_or_else(|| missing("texture", id, self.texs.keys().collect()))
     }
     pub fn rig(&self, id: &str) -> Result<&crate::rig::Rig, ApiError> {
-        self.rigs.get(id).ok_or_else(|| missing("骨架", id, self.rigs.keys().collect()))
+        self.rigs.get(id).ok_or_else(|| missing("rig", id, self.rigs.keys().collect()))
     }
     pub fn clip(&self, id: &str) -> Result<&crate::clip::Clip, ApiError> {
-        self.clips.get(id).ok_or_else(|| missing("动作片段", id, self.clips.keys().collect()))
+        self.clips.get(id).ok_or_else(|| missing("clip", id, self.clips.keys().collect()))
     }
     pub fn back(&mut self, was: Stage) {
         let now = std::mem::replace(self, was);

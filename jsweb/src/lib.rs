@@ -84,24 +84,31 @@ pub fn with<R>(f: impl FnOnce(&mut dyn Bridge) -> R) -> Option<R> {
     Some(f(&mut **bridge))
 }
 
-pub struct Js(());
+pub struct Js(Shared);
 
 impl Drop for Js {
     fn drop(&mut self) {
-        BRIDGE.with(|b| b.borrow_mut().take());
+        BRIDGE.with(|b| { b.borrow_mut().take_if(|active| Rc::ptr_eq(active, &self.0)); });
     }
 }
 
 impl Js {
-    pub fn new(bridge: Box<dyn Bridge>) -> Result<Js, String> {
-        BRIDGE.with(|b| *b.borrow_mut() = Some(Rc::new(RefCell::new(bridge))));
-        let mut js = Js(());
+    pub fn model(bridge: Box<dyn Bridge>, code: &str) -> Result<Js, String> {
+        let js = Js(Rc::new(RefCell::new(bridge)));
+        BRIDGE.with(|b| *b.borrow_mut() = Some(js.0.clone()));
         #[cfg(not(target_arch = "wasm32"))]
-        external::dispatch("reset", "")?;
-        let shared = concat!("\n", include_str!("../../ts/engine/step.js")).replace("\nexport ", "\n");
-        js.eval(&format!("globalThis.__scripts = (() => {{ \"use strict\";\n{shared}\nreturn {{ EngineError, toArgs, makeScripts }};\n}})();"))?;
-        js.eval(include_str!("../../jshost/src/prelude.js"))?;
+        external::dispatch("model", code)?;
+        #[cfg(target_arch = "wasm32")]
+        host::run(code)?;
         Ok(js)
+    }
+
+    pub fn action(&mut self, name: &str, data: &str) -> Result<String, String> {
+        let request = format!("{name}\n{data}");
+        #[cfg(not(target_arch = "wasm32"))]
+        return external::dispatch("action", &request);
+        #[cfg(target_arch = "wasm32")]
+        return host::run(&request);
     }
 
     pub fn guard(&mut self, _limit: Duration, _room: usize, _tell: fn(&Stuck) -> String) {}
@@ -110,9 +117,16 @@ impl Js {
 
     pub fn import(&mut self, entry: &Path) -> Result<(), String> {
         #[cfg(target_arch = "wasm32")]
-        return Err(format!("网页上不能同步载入 {}", entry.display()));
+        return Err(format!("Cannot load {} synchronously on the web", entry.display()));
         #[cfg(not(target_arch = "wasm32"))]
         external::dispatch("import", &std::path::absolute(entry).map_err(|e| e.to_string())?.to_string_lossy()).map(drop)
+    }
+
+    pub fn import_result(&mut self, entry: &Path) -> Result<String, String> {
+        #[cfg(target_arch = "wasm32")]
+        return Err(format!("Cannot load {} synchronously on the web", entry.display()));
+        #[cfg(not(target_arch = "wasm32"))]
+        external::dispatch("importResult", &std::path::absolute(entry).map_err(|e| e.to_string())?.to_string_lossy())
     }
 
     pub fn eval(&mut self, code: &str) -> Result<String, String> {

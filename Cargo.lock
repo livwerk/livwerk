@@ -356,7 +356,7 @@ dependencies = [
 
 [[package]]
 name = "engine-api"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "serde_json",
  "zmij",
@@ -364,7 +364,7 @@ dependencies = [
 
 [[package]]
 name = "engine-assets"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "basisu",
  "draco-core",
@@ -383,25 +383,25 @@ dependencies = [
 
 [[package]]
 name = "engine-core-base"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "libm",
 ]
 
 [[package]]
 name = "engine-core-lane"
-version = "0.10.0"
+version = "0.10.1"
 
 [[package]]
 name = "engine-core-mesh"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "engine-core-base",
 ]
 
 [[package]]
 name = "engine-core-trace"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "engine-core-base",
  "engine-core-mesh",
@@ -409,7 +409,7 @@ dependencies = [
 
 [[package]]
 name = "engine-fmesh"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "engine-api",
  "engine-assets",
@@ -421,7 +421,7 @@ dependencies = [
 
 [[package]]
 name = "engine-forge"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "engine-api",
  "engine-assets",
@@ -443,11 +443,11 @@ dependencies = [
 
 [[package]]
 name = "engine-jsabi"
-version = "0.10.0"
+version = "0.10.1"
 
 [[package]]
 name = "engine-jshost"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "engine-jsabi",
  "v8",
@@ -455,14 +455,14 @@ dependencies = [
 
 [[package]]
 name = "engine-jsweb"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "engine-uastc"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "basis-universal",
 ]
@@ -542,7 +542,7 @@ dependencies = [
 
 [[package]]
 name = "forge-web"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "engine-forge",
  "engine-jsweb",
@@ -923,7 +923,7 @@ checksum = "4744e383959f0db86ede514b809b1c53251889093803c05267acc7d4e7030d70"
 
 [[package]]
 name = "livwerk-gpu"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "engine-core-base",
  "engine-core-mesh",
@@ -934,7 +934,7 @@ dependencies = [
 
 [[package]]
 name = "livwerk-node"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "engine-forge",
  "engine-jsweb",

@@ -48,6 +48,7 @@ const _: () = {
 
 pub const BRIEF: &str = "livwerk:用 JS 写参数化三维模型。\n\
     \x20 livwerk run <目录 | 脚本> [--preview | --draft] [--var 名=值] [--out 目录]\n\
+    \x20 livwerk search | add | registry   查零件、复制源码、生成源码目录(help add)\n\
     \x20 livwerk ask <脚本> [问法]     查毛病、问距离\n\
     \x20 livwerk inspect | pick | diff | report | vary | extract | tune   看图、查像素、比改动、量指标、比参数、取零件、写回参数(help inspect)\n\
     \x20 livwerk export <脚本> --target web|mobile|print|blender|unity\n\

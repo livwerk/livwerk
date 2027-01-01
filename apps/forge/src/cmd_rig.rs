@@ -183,7 +183,7 @@ pub fn register(reg: &mut Registry) {
         let ok = s.stretch <= args::f(a, "max_stretch", 2.5) && loose == 0;
         let out = json!({"id": id, "ok": ok, "poses": s.poses, "worst_stretch": s.stretch, "worst_pose": s.worst, "crushed_tris": s.crushed, "volume_change": s.volume_change, "bad_weights": loose, "strayed_weight": strayed});
         if args::b(a, "strict", false) && !ok {
-            return Err(ApiError::new("check_failed", format!("{id} 的蒙皮经不起掰:{}", s.worst)).with("report", out).hint("rig.skin 的 falloff 调小(过渡放宽)或 smooth 加大;关节的位置不在模型里面时挪一挪骨头"));
+            return Err(ApiError::new("check_failed", format!("{id} failed the skin deformation check: {}", s.worst)).with("report", out).hint("Decrease rig.skin falloff for wider transitions or increase smooth. Move joints inside the model"));
         }
         Ok(out)
     })

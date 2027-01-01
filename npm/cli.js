@@ -15,7 +15,7 @@ async function launch() {
     throw Error('This command requires the standalone Livwerk CLI.')
   }
   if (!args.length || ['--help', '-h'].includes(args[0])) {
-    console.log('Livwerk ' + version + ' · Node-API\nUsage: livwerk run <file-or-project> --out <dir>\n       livwerk help [topic] | version | types | inspect | pack | lock\nRun trusted local code only. The JavaScript host is not a sandbox. Review all dependencies before using --trust.')
+    console.log('Livwerk ' + version + ' · Node-API\nUsage: livwerk run <file-or-project> --out <dir>\n       livwerk search | add | registry | help [topic] | version | types | inspect | pack | lock\nRun trusted local code only. The JavaScript host is not a sandbox. Review all dependencies before using --trust.')
     return 0
   }
   if (['-v', '-V'].includes(args[0])) args[0] = 'version'

@@ -1,13 +1,11 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece } = K, { define, lin } = K.stocks;
   const core = (p) => (p.kind === "csg" && p.kids.length ? core(p.kids[0]) : p), whole = (p) => (p.kind === "group" ? p.kids.flatMap(whole) : [p]);
   const SPUN = ["lathe", "cylinder", "torus", "ball"], SIDE = { w: 0, h: 1, d: 2 };
   const course = (p, grain) => {
     const q = core(p), f = q.world(), run = q.redo?.[1].path ?? (q.path && !q.pinned ? q.path() : null), size = q.extent;
-    if (grain !== undefined && grain !== "around" && !(grain in SIDE)) throw new Error(K.say(p) + " 的 grain 写 \"around\"(绕着自己的竖轴)或 \"w\"、\"h\"、\"d\"(顺着宽、高、深)");
+    if (grain !== undefined && grain !== "around" && !(grain in SIDE)) throw new Error(K.say(p) + " grain must be \"around\" (local vertical axis) or \"w\", \"h\", \"d\" (width, height, depth)");
     if (grain === "around" || grain === undefined && SPUN.includes(q.kind)) return { way: "around", at: Fr.point(f, [0, 0, 0]), axis: Fr.dir(f, [0, 1, 0]) };
     if (grain === undefined && run) return { way: "path", path: run.map((x) => Fr.point(f, x)), loop: !!q.redo?.[1].loop };
     const k = grain === undefined ? size.indexOf(Math.max(...size)) : SIDE[grain];
@@ -34,7 +32,7 @@
   const at = (f, usual) => (typeof f === "function" ? f : () => f ?? usual);
   API.press = (...args) => {
     const name = typeof args[0] === "string" ? args.shift() : "press", [line, o = {}] = args, who = "press " + name;
-    if (!Array.isArray(line) || line.length < 3) throw new Error(who + " 要平面轮廓 [[右, 前], …](米),厚薄和高低写 thick、lift:一个数,或 (x, z, 离边多远) => 米");
+    if (!Array.isArray(line) || line.length < 3) throw new Error(who + " needs a planar outline [[right, front], …] in meters. Set thick and lift to numbers or (x, z, distanceFromEdge) => meters");
     K.allowed("press", name, o, OWN);
     const { thick, lift, rim, cell, step, curve, ...more } = o, T = at(thick, 0.002), L = at(lift, 0);
     const l = curve ? K.curve([...line, line[0]].map(([x, z]) => [x, 0, z])).slice(0, -1).map(([x, , z]) => [x, z]) : K.ring(line, who);
@@ -44,7 +42,7 @@
     const steep = (F, x, z, d, gx, gz) => [(F(x + H, z, d + H * gx) - F(x - H, z, d - H * gx)) / (2 * H), (F(x, z + H, d + H * gz) - F(x, z - H, d - H * gz)) / (2 * H)];
     const half = pts.map(([x, z, d]) => {
       const t = T(x, z, d), y = L(x, z, d);
-      if (!(t > 0) || !Number.isFinite(y)) throw new Error(who + " 在 [" + x.toFixed(4) + ", " + z.toFixed(4) + "] 的厚度是 " + t + "、高低是 " + y + ":厚度要大于 0");
+      if (!(t > 0) || !Number.isFinite(y)) throw new Error(who + " at [" + x.toFixed(4) + ", " + z.toFixed(4) + "] has thickness " + t + " and lift " + y + ". Thickness must be positive");
       return [y, swell(x, z, d)];
     });
     for (const [i, [x, z]] of pts.entries()) pos.push([x, half[i][0] + half[i][1], z]);
@@ -75,7 +73,7 @@
   const FRUIT = ["lobes", "uneven", "segs", "seed", "sun", "many", "crease"];
   API.fruit = (...args) => {
     const name = typeof args[0] === "string" ? args.shift() : "fruit", [line, o = {}] = args, who = "fruit " + name;
-    if (!Array.isArray(line) || line.length < 3 || line.some((p) => !(p.length === 2 && p[0] >= 0))) throw new Error(who + " 要从脐到蒂的半径曲线 [[半径, 高], …](米)");
+    if (!Array.isArray(line) || line.length < 3 || line.some((p) => !(p.length === 2 && p[0] >= 0))) throw new Error(who + " needs a radius profile from blossom end to stem [[radius, height], …] in meters");
     K.allowed("fruit", name, o, FRUIT);
     const { lobes = 0, uneven = 0.02, segs = 40, seed = 1, sun = 0, many, crease = 80, ...more } = o, n = line.length, far = [0];
     for (let i = 1; i < n; i++) far.push(far[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
@@ -109,7 +107,7 @@
     K.allowed("book", name, o, TOME);
     const { width = 0.15, height = 0.22, sheets = 160, paper = 0.11, board = 2.4, round = 0.5, square = 3, bands = 0, lift = 0.4, ribbon, seed = 1, print = (u, v) => [u, v], cover, pages, band, ...more } = o;
     const mm = 0.001, b = board * mm, t = sheets * paper * mm, T = t + 2 * b, D = width, H = height, hard = board > 1, sq = hard ? square * mm : 0, dice = (k) => API.rand(seed * 7.13 + k * 3.7);
-    if (!(t > 0.001) || T > D) throw new Error(who + " 的 sheets 张 × paper 毫米 = " + (t * 1000).toFixed(1) + " 毫米厚,不像一本书");
+    if (!(t > 0.001) || T > D) throw new Error(who + " sheets × paper (mm) gives a thickness of " + (t * 1000).toFixed(1) + " mm, unrealistic for a book");
     const back = D / 2 - round * 0.24 * T, sag = D / 2 - back, path = [], n = 10;
     const side = (s) => { const l = [[s * T / 2, -D / 2, 0], [s * T / 2, -D / 4, 0], [s * T / 2, back - 0.012, 0]]; if (hard) l.push([s * T / 2, back - 0.0095, 0.15], [s * (T / 2 - 0.0009), back - 0.0072, 0.6], [s * (T / 2 - 0.0013), back - 0.0055, 1], [s * (T / 2 - 0.0009), back - 0.0036, 0.6], [s * T / 2, back - 0.0014, 0.15]); return l; };
     path.push(...side(1));

@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS } = K;
   const neg = (v) => V.mul(v, -1);
   const initialValue = (p) => p.game?.hinge?.value ?? p.game?.rail?.value;
@@ -32,8 +30,8 @@
       all.push(this);
     }
     open(what) {
-      if (this.ids) throw new Error(say(this) + " 已经造出来了,不能再" + what + ":把这一步挪到 build() 或出图之前");
-      if (this.fixed) throw new Error(say(this) + " 的位置已经被别的零件用上了,不能再" + what + ":先把它自己摆好,再让别的零件靠着它");
+      if (this.ids) throw new Error(say(this) + " is already built; cannot " + what + ". Move this step before build() or rendering");
+      if (this.fixed) throw new Error(say(this) + " already anchors another part; cannot " + what + ". Position it before attaching other parts");
     }
     meant(o) {
       if (o.float) this.afloat = true;
@@ -41,7 +39,7 @@
     }
     place(how, what) {
       this.open(what);
-      if (this.held) throw new Error(say(this) + " 已经由 " + say(this.held) + " 的 assemble 摆了,不能再单独摆:改那里的规则,或者 .pose、.drag");
+      if (this.held) throw new Error(say(this) + " was positioned by " + say(this.held) + " via assemble. Change the assembly rules or use .pose or .drag instead of placing it separately");
       K.touch(this.parent);
       this.site = new Error();
       this.how = how;
@@ -49,7 +47,7 @@
     }
     local() {
       if (this.fixed) return this.fixed;
-      if (this.busy) throw new Error(say(this) + " 的位置绕了一圈又靠到自己身上");
+      if (this.busy) throw new Error(say(this) + " has a circular placement dependency");
       this.busy = true;
       const host = this.guest && this.parent, was = host && host.fixed;
       try {
@@ -115,8 +113,8 @@
     }
     adopt(list, who) {
       for (const k of K.flat(list)) {
-        if (!(k instanceof Piece)) throw new Error(who + " 里只能放零件");
-        if (k.parent) throw new Error(say(k) + " 已经在 " + say(k.parent) + " 里了,一个零件只能归一处");
+        if (!(k instanceof Piece)) throw new Error(who + " accepts only parts");
+        if (k.parent) throw new Error(say(k) + " already belongs to " + say(k.parent) + ". A part can belong to only one group");
         if (k.fixed && !k.parent) k.fixed = null;
         k.parent = this;
         this.kids.push(k);
@@ -133,7 +131,7 @@
       return this;
     }
     look(mat) {
-      if (this.ids) throw new Error(say(this) + " 已经造出来了,材质要在这之前定");
+      if (this.ids) throw new Error(say(this) + " is already built. Set the material before building");
       K.touch(this);
       K.wear(this, mat);
       if (this.shell || this.spec.chain) this.kids[0].look(K.stockOf(mat) ? this.opts.mat : mat);
@@ -152,23 +150,23 @@
         return this;
       }
       const core = this.shell ? this.kids[0] : this, back = (d) => (this.shell ? Fr.dirBack(core.local(), d) : d);
-      if (!["box", "extrude", "cylinder"].includes(core.kind)) throw new Error(say(this) + " 不能选棱:round 的第二个参数只有 box、cyl、cone、plate、slab 能用");
+      if (!["box", "extrude", "cylinder"].includes(core.kind)) throw new Error(say(this) + " cannot select edges: only box, cyl, cone, plate and slab accept a second round argument");
       const all = [].concat(where), odd = all.find((w) => w !== "upright" && !WORDS[w]);
-      if (odd) throw new Error(say(this) + " 的 round 不认识 " + odd + ":写 \"top\"、\"bottom\"、\"front\"、\"back\"、\"left\"、\"right\"(这一面四周的棱)或 \"upright\"(竖着的棱),几处就写 [\"top\", \"upright\"]");
+      if (odd) throw new Error(say(this) + " round does not recognize " + odd + ". Use \"top\", \"bottom\", \"front\", \"back\", \"left\" or \"right\" for edges around a face, \"upright\" for vertical edges, or a list like [\"top\", \"upright\"]");
       core.opts.round = r;
       core.opts.edge = { face: all.filter((w) => w !== "upright").map((w) => back(WORDS[w])), along: all.includes("upright") ? [back(Y)] : [] };
       return this;
     }
     swing(what, side, range, sides, how, opts) {
-      if (!sides.includes(side) || !Array.isArray(range) || range.length !== 2 || !range.every(Number.isFinite)) throw new Error(say(this) + " 的 " + what + " 写成 " + how);
+      if (!sides.includes(side) || !Array.isArray(range) || range.length !== 2 || !range.every(Number.isFinite)) throw new Error(say(this) + " " + what + " expects " + how);
       const joint = { side, range };
       if (opts !== undefined || initialValue(this) !== undefined) {
-        this.open("改关节初始位置");
-        if (this.game?.[what === "rail" ? "hinge" : "rail"]) throw new Error(say(this) + " 设置初始位置时不能混用 hinge 和 rail");
+        this.open("change the initial joint position");
+        if (this.game?.[what === "rail" ? "hinge" : "rail"]) throw new Error(say(this) + " cannot combine hinge and rail when setting an initial position");
         if (opts !== undefined) {
-          const value = opts?.value, unit = what === "rail" ? "米" : "度";
-          if (!opts || typeof opts !== "object" || Array.isArray(opts) || !Number.isFinite(value) || !(range[0] <= value && value <= range[1])) throw new Error(say(this) + " 的 " + what + " 第三个参数写 {value: 初始值},只能 " + range.join(" … ") + unit);
-          if (this.seal || K.under(this) || this.held || this.mated || this.guest || this.flip) throw new Error(say(this) + " 的 " + what + " 初始位置只支持未封存、未装配、未镜像的独立零件");
+          const value = opts?.value, unit = what === "rail" ? " m" : " degrees";
+          if (!opts || typeof opts !== "object" || Array.isArray(opts) || !Number.isFinite(value) || !(range[0] <= value && value <= range[1])) throw new Error(say(this) + " " + what + " expects {value: initialValue} as the third argument, in the range " + range.join(" … ") + unit);
+          if (this.seal || K.under(this) || this.held || this.mated || this.guest || this.flip) throw new Error(say(this) + " " + what + ": initial position requires an unsealed, unassembled, unmirrored standalone part");
           joint.value = value;
           joint.range = [range[0], range[1]];
         }
@@ -178,40 +176,40 @@
       return this;
     }
     hinge(side, range = [0, 90], opts) {
-      return this.swing("hinge", side, range, ["left", "right", "top", "bottom"], ".hinge(\"left\", [0, 95]):轴在哪一边、能转几度到几度(正数往前开)", opts);
+      return this.swing("hinge", side, range, ["left", "right", "top", "bottom"], ".hinge(\"left\", [0, 95]): axis side and rotation range in degrees (positive opens forward)", opts);
     }
     rail(side, range = [0, 0.3], opts) {
-      return this.swing("rail", side, range, ["left", "right", "up", "down", "front", "back"], ".rail(\"front\", [0, 0.35]):往哪边拉、能走几米到几米", opts);
+      return this.swing("rail", side, range, ["left", "right", "up", "down", "front", "back"], ".rail(\"front\", [0, 0.35]): slide direction and range in meters", opts);
     }
     spot(name) {
       const s = this.spots?.[name];
       if (s) s.tag ??= name;
-      if (!s) throw new Error(say(this) + " 没有叫 " + name + " 的挂点" + (this.spots ? ":有 " + Object.keys(this.spots).join("、") : ":零件里用 group(名字, […], { spots: { " + name + ": hook.bottom } }) 留出来"));
+      if (!s) throw new Error(say(this) + " has no anchor named " + name + (this.spots ? ". Available: " + Object.keys(this.spots).join(", ") : ". Define it with group(name, […], { spots: { " + name + ": hook.bottom } })"));
       return s;
     }
     collide(what = true) {
-      if (![true, false, "box", "sphere", "cylinder", "hull", "mesh"].includes(what)) throw new Error(say(this) + " 的 collide 写 false(不参与碰撞)、true(按它本来的形状)、\"box\"、\"sphere\"、\"cylinder\"、\"hull\"、\"mesh\"");
+      if (![true, false, "box", "sphere", "cylinder", "hull", "mesh"].includes(what)) throw new Error(say(this) + " collide accepts false (disabled), true (original shape), \"box\", \"sphere\", \"cylinder\", \"hull\" or \"mesh\"");
       K.touch(this);
       this.game = { ...this.game, collide: what };
       return this;
     }
     grow(k) {
-      this.open("放大");
+      this.open("scale");
       K.touch(typeof k === "number" ? this.parent : this);
       const v = typeof k === "number" ? [k, k, k] : k;
       if (typeof k === "number") this.size *= k;
-      else if (this.kids.length) throw new Error(say(this) + " 是几个零件拼的,只能整体放大(给一个数)");
+      else if (this.kids.length) throw new Error(say(this) + " is a group. Use one number for uniform scaling");
       else this.stretch = V.had(this.stretch, v);
       return this;
     }
     mirror() {
-      this.open("左右翻转");
+      this.open("mirror left to right");
       K.touch(this.parent);
       this.flip = !this.flip;
       return this;
     }
     copy() {
-      throw new Error("copy 改名了,写 .clone(" + (arguments[0] ? JSON.stringify(arguments[0]) : "") + ")");
+      throw new Error("copy was renamed. Use .clone(" + (arguments[0] ? JSON.stringify(arguments[0]) : "") + ")");
     }
     clone(name, o) {
       if (o) return K.identify(this.clone(name), o, true);
@@ -252,7 +250,7 @@
       return new Spot(this.piece, this.d, { ...this, off: { ...this.off, ...o } });
     }
     turn(o) {
-      return new Spot(this.piece, this.d, { ...this, turns: [...this.turns, ...K.wordsOf(o, say(this.piece) + " 的 turn").map(([, d, v]) => [d, Number(v)])] });
+      return new Spot(this.piece, this.d, { ...this, turns: [...this.turns, ...K.wordsOf(o, say(this.piece) + " turn").map(([, d, v]) => [d, Number(v)])] });
     }
     find(space) {
       const p = this.piece;
@@ -261,7 +259,7 @@
       let d = this.sky ? Fr.dirBack(f, Y) : this.d;
       for (const [a, deg] of this.turns) {
         const side = V.flat(a, d);
-        if (V.len(side) < 1e-6) throw new Error(say(p) + " 的 turn:这个方向和射线平行,转不动");
+        if (V.len(side) < 1e-6) throw new Error(say(p) + " cannot turn: direction is parallel to the ray");
         d = V.norm(V.add(V.mul(d, API.cosd(deg)), V.mul(V.norm(side), API.sind(deg))));
       }
       const plain = !Object.keys(this.off).length;
@@ -273,7 +271,7 @@
       let p = this.piece;
       while (p.shell) p = p.kids[0];
       p = K.core(p);
-      if (K.warped(this.piece)) throw new Error(say(this.piece) + " 弯过、贴过以后 tip、root、along 就不准了:改用 surface、closestPoint 查");
+      if (K.warped(this.piece)) throw new Error(say(this.piece) + ": tip, root and along are unreliable after bending or wrapping. Use surface or closestPoint");
       const f = p.seen(space), { at, along, r } = K.walk(p, this.end);
       const dir = V.norm(Fr.dir(f, along));
       return { p: Fr.point(f, at), n: this.end >= 1 ? dir : this.end <= 0 ? neg(dir) : Y, m: [Fr.dir(f, X), Fr.dir(f, Y), Fr.dir(f, Z)], who: p, r: r * f.s, line: true };
@@ -285,7 +283,7 @@
       Object.assign(this, { p, n });
     }
     slide(o) {
-      return new Point(V.add(this.p, K.offset(o, () => 0, "这个点", this.n)), this.n);
+      return new Point(V.add(this.p, K.offset(o, () => 0, "this point", this.n)), this.n);
     }
     find(space) {
       const f = space ? Fr.inv(space.world()) : Fr.ID;
@@ -295,7 +293,7 @@
 
   class Local extends Point {
     slide(o) {
-      return new Local(V.add(this.p, K.offset(o, () => 0, "这个点", this.n)), this.n);
+      return new Local(V.add(this.p, K.offset(o, () => 0, "this point", this.n)), this.n);
     }
     find(space) {
       return space ? { p: this.p, n: this.n, m: [X, Y, Z], who: null } : super.find(space);
@@ -308,7 +306,7 @@
       this.piece = piece;
     }
     slide(o) {
-      return new Stuck(this.piece, V.add(this.p, K.offset(o, () => 0, "这个点", this.n)), this.n);
+      return new Stuck(this.piece, V.add(this.p, K.offset(o, () => 0, "this point", this.n)), this.n);
     }
     find(space) {
       const f = this.piece.seen(space);
@@ -331,7 +329,7 @@
 
   K.flat = (l) => (l?.none ? lost(l.none) : Array.isArray(l) ? l.flatMap(K.flat) : l && l.each && l.left ? [l.left, l.right].flatMap(K.flat) : l ? [l] : []);
   const lost = (who) => {
-    throw new Error(who + " 的函数没有把零件交回来:用了花括号就要写 return,(c) => { …; return leg }");
+    throw new Error(who + " function did not return a part. With braces use an explicit return: (c) => { …; return leg }");
   };
   K.made = (who, l) => {
     const all = Array.isArray(l) ? l : [l.left, l.right];
@@ -343,10 +341,10 @@
     if (x instanceof Piece) return x[dflt];
     if (Array.isArray(x) && x.length === 3 && x.every((v) => typeof v === "number")) return new Local(x);
     if (Array.isArray(x?.point)) return x.of ? new Stuck(x.of.piece, x.of.p, x.of.n) : new Point(x.point, x.normal);
-    if (x === null) throw new Error("这里要一个位置,给的是 null:" + (K.missed?.() ?? "surface、raycast 没查到表面就回 null,先判断再用"));
+    if (x === null) throw new Error("Expected a position, got null: " + (K.missed?.() ?? "surface and raycast return null on a miss. Check before use"));
     if (x === API.ground || x === undefined) return new Point([0, 0, 0]);
-    if (x && x.left instanceof Piece) throw new Error("这是左右一对:要写 .left 或 .right");
-    throw new Error("要靠着一个零件(body)、它的一处(body.top、head.front.turn({left: 20}))或者一个点 [x, y, z],不是 " + String(x));
+    if (x && x.left instanceof Piece) throw new Error("This is a mirrored pair. Specify .left or .right");
+    throw new Error("Expected a part (body), a location (body.top or head.front.turn({left: 20})) or a point [x, y, z], got " + String(x));
   };
   K.unique = (name) => {
     const n = used.get(name) ?? 0;

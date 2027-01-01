@@ -19,16 +19,17 @@ pub fn register(reg: &mut Registry) {
         let (mut out, mut bad) = (Vec::new(), Vec::new());
         for id in &ids {
             let m = &st.objs[id].mesh;
-            let r = check(m, tol);
-            let mut problems = r.problems();
+            let mut r = check(m, tol);
             if as_solid {
-                problems.retain(|p| !p.contains("UV") && !p.contains("权重"));
+                r.uv_degenerate = 0;
+                r.bad_weights = 0;
             }
+            let mut problems = r.problems();
             let hits = if selfhit { crate::selfhit::selfhits(m, limit, 5) } else { None };
             if let Some((n, at)) = &hits
                 && *n > 0
             {
-                problems.push(format!("{n} 对三角形互相穿过(自交):尖角处倒角 / 加厚戳出来的尖刺,或者几个零件叠着没做布尔(mesh.boolean 并起来);前几处在 {}", json!(at)));
+                problems.push(format!("{n} intersecting triangle pairs: check for spikes from beveling or thickening sharp corners, or overlapping parts (merge with mesh.boolean). First locations: {}", json!(at)));
             }
             if !problems.is_empty() {
                 bad.push(json!({"id": id, "problems": problems}));
@@ -42,7 +43,7 @@ pub fn register(reg: &mut Registry) {
             out.push(o);
         }
         if args::b(a, "strict", false) && !bad.is_empty() {
-            return Err(ApiError::new("check_failed", format!("{} 个物体有毛病", bad.len())).with("bad", bad).hint("每条毛病后面写着改法"));
+            return Err(ApiError::new("check_failed", format!("{} objects failed inspection", bad.len())).with("bad", bad).hint("See each problem for the suggested fix"));
         }
         Ok(json!({"objects": out, "ok": bad.is_empty()}))
     })
@@ -88,7 +89,7 @@ pub fn register(reg: &mut Registry) {
                 "thinnest": w.worst.iter().map(|(p, t)| json!({"at": p, "mm": t * 1000.0})).collect::<Vec<_>>()}));
         }
         if args::b(a, "strict", false) && !thin_ids.is_empty() {
-            return Err(ApiError::new("check_failed", format!("{} 个物体有比 {} 毫米还薄的地方", thin_ids.len(), min_wall * 1000.0)).with("ids", json!(thin_ids)).with("objects", json!(out)).hint("thinnest 里是最薄的几处(引擎坐标,米):加厚那里,或者 mesh.shell 的 thickness 给大一点"));
+            return Err(ApiError::new("check_failed", format!("{} objects have walls thinner than {} mm", thin_ids.len(), min_wall * 1000.0)).with("ids", json!(thin_ids)).with("objects", json!(out)).hint("See thinnest for locations in engine coordinates (meters). Thicken those areas or increase mesh.shell thickness"));
         }
         Ok(json!({"objects": out, "ok": thin_ids.is_empty()}))
     })
@@ -166,10 +167,10 @@ pub fn register(reg: &mut Registry) {
             left: args::b(a, "left", false),
         };
         if o.depth >= o.r {
-            return Err(args::bad("depth", "牙高要比大径的半径小", &a["depth"]));
+            return Err(args::bad("depth", "thread height must be less than the major radius", &a["depth"]));
         }
         if (o.length / o.pitch) as f64 * o.res as f64 * o.segs as f64 > 4e6 {
-            return Err(ApiError::new("too_big", "螺纹的格子超过四百万个").hint("res、segs 给小一点,或者 length 短一点"));
+            return Err(ApiError::new("too_big", "Thread grid exceeds four million cells").hint("Reduce res, segs or length"));
         }
         let m = crate::thread::thread(args::s(a, "mat", "default"), &o);
         let mut r = add(ctx, a, m)?;
@@ -191,10 +192,10 @@ pub fn register(reg: &mut Registry) {
     placed(reg.command("mesh.text", "立体字:字形轮廓挤出成封闭的实体。字在 xy 平面里,正面在 z = 0 朝 +z(livwerk 的 front 机位看是正的)、往 −z 挤 depth;基线 y = 0,多行(\\n)往下排。缺省字体是内置的 DejaVu Sans 子集(只有 ASCII);中文给 font(TrueType,比如仓库的 fonts/cjk-common.ttf)", |ctx, a| {
         let text = args::s(a, "text", "");
         if text.trim().is_empty() {
-            return Err(args::bad("text", "不能是空的", &a["text"]));
+            return Err(args::bad("text", "must not be empty", &a["text"]));
         }
         let extra = match a["font"].as_str() {
-            Some(p) => Some(std::fs::read(p).map_err(|e| ApiError::new("io", format!("读字体 {p} 失败:{e}")))?),
+            Some(p) => Some(std::fs::read(p).map_err(|e| ApiError::new("io", format!("Cannot read font {p}: {e}")))?),
             None => None,
         };
         let mut fonts = Vec::new();
@@ -211,7 +212,7 @@ pub fn register(reg: &mut Registry) {
         let o = crate::text3d::Opts { size: args::pos(a, "size", 0.1)?, depth: args::pos(a, "depth", 0.02)?, line: args::f(a, "line", 1.25), spacing: args::f(a, "spacing", 0.0), align, steps: args::u(a, "steps", 6).clamp(1, 32) };
         let (polys, missing) = crate::text3d::layout(&fonts, text, &o);
         if polys.is_empty() {
-            return Err(ApiError::bad_args(format!("“{text}”一个字都没画出来:缺省字体里没有这些字,写 font: \"字体文件.ttf\"(要 TrueType 的)")).with("missing", json!(missing)));
+            return Err(ApiError::bad_args(format!("No glyphs rendered for “{text}”. The default font lacks these characters. Specify a TrueType font with font: \"font.ttf\"")).with("missing", json!(missing)));
         }
         let m = crate::text3d::solid(args::s(a, "mat", "default"), &polys, o.depth);
         let mut r = add(ctx, a, m)?;

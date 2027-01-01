@@ -33,7 +33,7 @@ impl Bones {
     pub fn new(b: &Blend, id: &str, solve: bool, baked: Option<&std::path::Path>) -> Result<Bones, ApiError> {
         let baked = match baked {
             Some(p) => {
-                let bytes = std::fs::read(p).map_err(|e| crate::cmd_io::io_err("读文件", p, e))?;
+                let bytes = std::fs::read(p).map_err(|e| crate::cmd_io::io_err("read file", p, e))?;
                 Some(crate::npz::read(&bytes).map_err(|e| ApiError::new("bad_file", format!("烘好的姿势读不了:{e}")))?)
             }
             None => None,

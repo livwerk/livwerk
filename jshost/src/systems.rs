@@ -19,13 +19,13 @@ pub trait Step {
     fn math(&mut self, op: usize, x: f64, y: f64) -> f64;
     fn log(&mut self, text: &str);
     fn bulk(&mut self, name: &str, _args_json: &str, _kind: u32, _data: &[u8]) -> Result<(u32, Vec<u8>), String> {
-        Err(format!("这个宿主没有批量口(要的是 {name})"))
+        Err(format!("Host lacks batch API {name}"))
     }
     fn local_get(&mut self, _keep: bool, component: &str) -> Result<*mut c_void, String> {
-        Err(format!("这个宿主没有给脚本留对象的地方(要的是 {component})"))
+        Err(format!("Host lacks script object storage for {component}"))
     }
     fn local_put(&mut self, _keep: bool, component: &str, _held: engine_jsabi::Held) -> Result<(), String> {
-        Err(format!("这个宿主没有给脚本留对象的地方(要的是 {component})"))
+        Err(format!("Host lacks script object storage for {component}"))
     }
 }
 
@@ -60,12 +60,12 @@ impl Runner {
 
     fn enter(&self, step: &mut dyn Step, command: bool, args: &[Arg]) -> Result<String, String> {
         if !self.alive.get() {
-            return Err("脚本环境已经关了".into());
+            return Err("Script environment closed".into());
         }
         let mut raw = self.raw;
         let isolate = unsafe { v8::Isolate::ref_from_raw_isolate_ptr_mut(&mut raw) };
         let Some((context, entry)) = isolate.get_slot::<SystemFns>().map(|f| (f.context.clone(), if command { f.command.clone() } else { f.system.clone() })) else {
-            return Err("脚本环境还没备好".into());
+            return Err("Script environment not ready".into());
         };
         v8::scope!(let scope, isolate);
         let context = v8::Local::new(scope, &context);
@@ -97,7 +97,7 @@ pub(crate) fn log_in_step(scope: &v8::PinScope, text: &str) -> bool {
     with_step(scope, |s| s.log(text)).is_some()
 }
 
-pub(crate) const OUTSIDE: &str = "step 只能在脚本系统里用(引擎推进到这个系统的那一次调用里);别把它存起来留到外面";
+pub(crate) const OUTSIDE: &str = "step is only available during the active script system invocation; do not retain it";
 
 pub(crate) fn native_step_call(scope: &mut v8::PinScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
     let (name, json) = (args.get(0).to_rust_string_lossy(scope), args.get(1).to_rust_string_lossy(scope));

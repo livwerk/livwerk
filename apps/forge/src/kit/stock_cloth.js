@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { KINDS, Stock, Cut, lin } = K.stocks;
   const AIR = 0.62, G = 9.81;
   const two = (x) => (Array.isArray(x) ? x : [x, x]);
@@ -49,11 +47,11 @@
     },
   });
   Cut.prototype.sheet = function (w, h) {
-    const kind = KINDS[this.stock.kind], who = "裁片";
-    if (!kind.roll) throw new Error(who + "要从布或皮上裁");
+    const kind = KINDS[this.stock.kind], who = "Cut piece";
+    if (!kind.roll) throw new Error(who + " must be cut from fabric or leather");
     const a = this.how.turn ?? 0, size = [this.how.w ?? w, this.how.h ?? h], c = Math.abs(API.cosd(a)), s = Math.abs(API.sind(a));
     K.stocks.fits(who, [size[0] * c + size[1] * s, size[0] * s + size[1] * c], kind.roll(this.stock.spec));
     return { size, cloth: this.stock.body(), mat: this.mat };
   };
-  for (const kind of ["weave", "hide"]) API[kind] = (o = {}) => { const odd = Object.keys(o).find((k) => !KINDS[kind].own.includes(k)); if (odd) throw new Error(kind + " 不认识 " + odd + ":有 " + KINDS[kind].own.join("、")); return new Stock(kind, { ...KINDS[kind].base, ...o }); };
+  for (const kind of ["weave", "hide"]) API[kind] = (o = {}) => { const odd = Object.keys(o).find((k) => !KINDS[kind].own.includes(k)); if (odd) throw new Error(kind + " does not recognize " + odd + ". Options: " + KINDS[kind].own.join(", ")); return new Stock(kind, { ...KINDS[kind].base, ...o }); };
 })();

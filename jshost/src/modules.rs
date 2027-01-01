@@ -18,10 +18,17 @@ pub(crate) unsafe extern "C" fn meta(context: v8::Local<v8::Context>, module: v8
         let (key, v) = (string(scope, k), string(scope, &v));
         to.create_data_property(scope, key.into(), v.into());
     }
-    let (hook, own) = (string(scope, "__meta"), module.get_module_namespace());
-    let global = context.global(scope);
-    if let Some(f) = global.get(scope, hook.into()).and_then(|f| v8::Local::<v8::Function>::try_from(f).ok()) {
-        f.call(scope, global.into(), &[to.into(), own]);
+    if let Some(runtime) = scope.get_slot::<crate::model::Runtime>() {
+        if path == Path::new("livwerk:bindings") {
+            let bindings = v8::Local::new(scope, runtime.bindings.clone());
+            let key = string(scope, "bindings");
+            to.create_data_property(scope, key.into(), bindings);
+        } else {
+            let f = v8::Local::new(scope, runtime.meta.clone());
+            let this = v8::undefined(scope).into();
+            let own = module.get_module_namespace();
+            f.call(scope, this, &[to.into(), own]);
+        }
     }
 }
 
@@ -43,7 +50,7 @@ pub(crate) fn module_at<'s>(scope: &mut v8::PinScope<'s, '_>, path: &Path) -> Op
         return Some(v8::Local::new(scope, known));
     }
     let own = bridge(scope).borrow_mut().source(&path);
-    match own.unwrap_or_else(|| std::fs::read_to_string(&path).map_err(|e| format!("读不了模块 {}:{e}", path.display()))) {
+    match own.unwrap_or_else(|| std::fs::read_to_string(&path).map_err(|e| format!("Cannot read module {}: {e}", path.display()))) {
         Ok(text) => compile(scope, path, &text),
         Err(e) => {
             throw(scope, &e);
@@ -92,7 +99,7 @@ fn resolve<'s>(context: v8::Local<'s, v8::Context>, specifier: v8::Local<'s, v8:
         None => {}
     }
     if !spec.starts_with("./") && !spec.starts_with("../") {
-        throw(scope, &format!("import \"{spec}\"(在 {}):只能按相对路径导入(./ 或 ../ 开头)", from.display()));
+        throw(scope, &format!("import \"{spec}\" (in {}): only relative imports starting with ./ or ../ are supported", from.display()));
         return None;
     }
     module_at(scope, &from.parent().unwrap_or(Path::new("")).join(spec))

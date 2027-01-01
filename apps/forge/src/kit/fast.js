@@ -76,5 +76,5 @@
     h ^= h >>> 16;
     return (h >>> 8) / 16777216;
   };
-  globalThis.__fast = { sin, cos, rand };
+  K.fast = { sin, cos, rand };
 })();

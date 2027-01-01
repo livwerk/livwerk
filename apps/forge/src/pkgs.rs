@@ -99,9 +99,27 @@ impl Pkg {
             _ => None,
         };
         let have = || e.as_object().map_or(".".to_string(), |m| m.keys().filter(|k| k.starts_with('.')).cloned().collect::<Vec<_>>().join("、"));
-        let to = to.ok_or_else(|| format!("包 {} 没有对外给 {}:它的 package.json 里 exports 有 {}", self.name(), if sub == "." { "入口".into() } else { sub.replacen('.', self.name(), 1) }, have()))?;
+        let to = to.ok_or_else(|| format!("Package {} does not export {}. Available package.json exports: {}", self.name(), if sub == "." { "entry point".into() } else { sub.replacen('.', self.name(), 1) }, have()))?;
         Ok(tidy(&self.dir.join(to)))
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn external_source(file: &Path) -> Result<bool, String> {
+    let Ok(full) = file.canonicalize() else { return Ok(false) };
+    for dir in full.ancestors().skip(1) {
+        let record = dir.join("livwerk.source.json");
+        let meta = match record.symlink_metadata() {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(format!("Cannot check source record: {e}")),
+            Ok(m) => m,
+        };
+        if !meta.is_file() || meta.len() > 65536 { return Ok(true); }
+        let data = std::fs::read(record).map_err(|e| e.to_string())?;
+        let Ok(info) = serde_json::from_slice::<Value>(&data) else { return Ok(true) };
+        if info["external"] != false || info["registry"] != "builtin" { return Ok(true); }
+    }
+    Ok(false)
 }
 
 pub fn members(from: &Path) -> Vec<Pkg> {
@@ -123,20 +141,20 @@ pub fn package(name: &str, from: &Path) -> Option<Pkg> {
 pub fn resolve(spec: &str, from: &Path) -> Result<PathBuf, String> {
     let home = from.parent().unwrap_or(Path::new(""));
     if spec.starts_with('#') {
-        let p = above(home).next().ok_or_else(|| format!("{spec} 是包里的别名,但 {} 往上没有 package.json", from.display()))?;
-        let to = Pkg::look(&p.json["imports"], spec, false).ok_or_else(|| format!("{} 的 package.json 里 imports 没有写 {spec}", p.dir.display()))?;
+        let p = above(home).next().ok_or_else(|| format!("{spec} is a package alias but no package.json was found above {}", from.display()))?;
+        let to = Pkg::look(&p.json["imports"], spec, false).ok_or_else(|| format!("{} has no package.json imports entry for {spec}", p.dir.display()))?;
         if !to.starts_with('.') {
             return resolve(&to, &p.dir.join("package.json"));
         }
         let at = tidy(&p.dir.join(to));
-        return if at.is_dir() { read(&at).ok_or_else(|| format!("{spec} 指到目录 {},里面没有 package.json:写到文件", at.display())).and_then(|p| p.export(".", false)) } else { Ok(at) };
+        return if at.is_dir() { read(&at).ok_or_else(|| format!("{spec} points to directory {} without a package.json. Specify a file", at.display())).and_then(|p| p.export(".", false)) } else { Ok(at) };
     }
     let (name, sub) = cut(spec);
     match package(name, home) {
         Some(p) => p.export(&sub, false),
         None => {
             let have: Vec<String> = members(home).iter().map(|p| p.name().to_string()).filter(|n| !n.is_empty()).collect();
-            Err(format!("没有找到包 {name}(在 {}):{};装别人的包用 bun add {name}", from.file_name().unwrap_or_default().to_string_lossy(), if have.is_empty() { "往上没有带 workspaces 的 package.json".to_string() } else { format!("工作区里有 {}", have.join("、")) }))
+            Err(format!("Cannot find package {name} in {}: {}. Install third-party packages with bun add {name}", from.file_name().unwrap_or_default().to_string_lossy(), if have.is_empty() { "no ancestor package.json with workspaces".to_string() } else { format!("workspace packages: {}", have.join("、")) }))
         }
     }
 }
@@ -152,7 +170,7 @@ fn section(p: &Pkg) -> Result<Value, ApiError> {
     let key = if p.json.get("livwerk").is_none() && p.json.get("forge").is_some() { "forge" } else { "livwerk" };
     let f = &p.json[key];
     if let Some(k) = f.as_object().and_then(|m| m.keys().find(|k| !OWN.contains(&k.as_str()))) {
-        return Err(ApiError::bad_args(format!("{} 的 {key} 一栏不认识 {k}:只有 {}", p.dir.join("package.json").display(), OWN.join("、"))));
+        return Err(ApiError::bad_args(format!("{}: unknown {key} entry {k}. Options: {}", p.dir.join("package.json").display(), OWN.join("、"))));
     }
     Ok(f.clone())
 }
@@ -163,11 +181,11 @@ fn begin(p: &Pkg) -> Result<Start, ApiError> {
         Some(e) => p.dir.join(e),
         None => crate::pkg::main_of(&p.dir).or_else(|_| p.export(".", false)).map_err(|_| {
             let l: Vec<String> = p.members().unwrap_or_default().iter().map(|p| p.name().to_string()).collect();
-            ApiError::bad_args(format!("{} 没写从哪跑起", p.dir.join("package.json").display())).hint(if l.is_empty() { "加上 \"livwerk\": { \"entry\": \"./main.livwerk.js\" }".to_string() } else { format!("指名跑一个包:livwerk run {}", l.join("、")) })
+            ApiError::bad_args(format!("{} has no entry point", p.dir.join("package.json").display())).hint(if l.is_empty() { "Add \"livwerk\": { \"entry\": \"./main.livwerk.js\" }".to_string() } else { format!("Specify a package: livwerk run {}", l.join("、")) })
         })?,
     };
     if !at.is_file() {
-        return Err(ApiError::not_found(format!("{} 写的入口 {} 不在", p.dir.join("package.json").display(), at.display())));
+        return Err(ApiError::not_found(format!("{} specifies missing entry {}", p.dir.join("package.json").display(), at.display())));
     }
     Ok(Start { script: tidy(&at).display().to_string(), out: f["out"].as_str().map(|o| tidy(&p.dir.join(o)).display().to_string()), forge: f })
 }
@@ -175,7 +193,7 @@ fn begin(p: &Pkg) -> Result<Start, ApiError> {
 pub fn start(arg: Option<&str>) -> Result<Start, ApiError> {
     let here = std::env::current_dir().unwrap_or_default();
     let Some(a) = arg else {
-        return above(&here).next().map_or_else(|| Err(ApiError::bad_args("后面要给脚本文件(或 - 从标准输入读)").hint("livwerk help script")), |p| begin(&p));
+        return above(&here).next().map_or_else(|| Err(ApiError::bad_args("Expected a script file or - for stdin").hint("livwerk help script")), |p| begin(&p));
     };
     let at = Path::new(a);
     if at.is_dir() {
@@ -195,7 +213,7 @@ pub fn start(arg: Option<&str>) -> Result<Start, ApiError> {
         Some(p) => begin(&p),
         None => {
             let l: Vec<String> = members(&here).iter().map(|p| p.name().to_string()).collect();
-            Err(ApiError::not_found(format!("没有文件 {a},也没有叫这个名字的包")).hint(if l.is_empty() { "livwerk run 后面给脚本文件,或者工作区里的包名".to_string() } else { format!("工作区里有 {}", l.join("、")) }))
+            Err(ApiError::not_found(format!("No file or package named {a}")).hint(if l.is_empty() { "Use livwerk run with a script file or workspace package name".to_string() } else { format!("workspace packages: {}", l.join("、")) }))
         }
     }
 }

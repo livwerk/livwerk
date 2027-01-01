@@ -1,14 +1,13 @@
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { V, Piece } = K;
   const word = (x, who) => {
-    if (typeof x !== "string" && typeof x !== "number" || !String(x).trim()) throw new Error(who + " 要一个短词,给的是 " + JSON.stringify(x));
+    if (typeof x !== "string" && typeof x !== "number" || !String(x).trim()) throw new Error(who + " requires a short word, got " + JSON.stringify(x));
     return String(x).trim().replace(/[.#|\s]+/g, "-");
   };
   K.identify = (p, { key, tags, ...rest }, back) => {
-    if (key !== undefined) p.key = word(key, K.say(p) + " 的 key");
-    if (tags !== undefined) p.tagged = [...new Set([].concat(tags).map((t) => word(t, K.say(p) + " 的 tags")))];
+    if (key !== undefined) p.key = word(key, K.say(p) + " key");
+    if (tags !== undefined) p.tagged = [...new Set([].concat(tags).map((t) => word(t, K.say(p) + " tags")))];
     return back ? p : rest;
   };
   const sizes = (i) => ({ configurable: true, get() { return K.glance(() => this.extent[i]) * this.size; } });
@@ -16,7 +15,7 @@
   Object.assign(Piece.prototype, {
     tag(...l) {
       K.touch(this.parent);
-      this.tagged = [...new Set([...(this.tagged ?? []), ...l.flat().map((t) => word(t, K.say(this) + " 的 tag"))])];
+      this.tagged = [...new Set([...(this.tagged ?? []), ...l.flat().map((t) => word(t, K.say(this) + " tag"))])];
       return this;
     },
     instance(name, o) {
@@ -24,11 +23,11 @@
       return Object.assign(this.clone(name, o), { twin: this.twin });
     },
     adjust(patch) {
-      if (!K.isPlain(patch)) throw new Error(K.say(this) + " 的 adjust 写只改哪几项:.adjust({ rough: 0.6 }),换整种材质用 .look");
+      if (!K.isPlain(patch)) throw new Error(K.say(this) + " adjust expects only the fields to change: .adjust({ rough: 0.6 }). Use .look for full replacement");
       const leaves = this.kind === "group" ? K.leavesOf(this).filter((p) => !p.hidden) : [this];
       for (const p of leaves) {
         const worn = K.wornBy(p), spec = worn == null ? {} : K.specOf(worn.mat);
-        if (!spec) throw new Error(K.say(p) + " 用的是料或实拍材质,不能只改几项:用 .material = 料.with({ … }).cut(),或 .look 换掉");
+        if (!spec) throw new Error(K.say(p) + " uses stock or photographic material. Instead of partial edits use .material = stock.with({ … }).cut() or replace it with .look");
         const { name, ...rest } = spec;
         p.look({ ...rest, ...patch });
       }
@@ -51,7 +50,7 @@
   };
   const byPath = (text) => {
     const l = text.split(",").map((t) => t.trim()).filter(Boolean);
-    if (!l.length) throw new Error("select 要写名字:select(\"Tree.Bauble\")、select(\"Gift.*\")、select({ tag: \"light\" })");
+    if (!l.length) throw new Error("Specify a name: select(\"Tree.Bauble\"), select(\"Gift.*\") or select({ tag: \"light\" })");
     const rules = l.map((t) => t.split(".").map((w) => (w === "**" ? null : seg(w))));
     const fits = (rule, path) => {
       if (!rule.length) return !path.length;
@@ -73,9 +72,9 @@
   };
   const byField = (q) => {
     const odd = Object.keys(q).find((k) => !FIELDS.includes(k));
-    if (odd) throw new Error("select 不认识 " + odd + ":有 " + FIELDS.join("、"));
-    if (q.deep !== undefined && typeof q.deep !== "boolean") throw new Error("select 的 deep 要 true 或 false");
-    for (const k of ["name", "kind", "part", "provide", "tag", "key"]) if (q[k] !== undefined && typeof q[k] !== "string") throw new Error("select 的 " + k + " 要一个词");
+    if (odd) throw new Error("Unknown select option " + odd + ". Options: " + FIELDS.join(", "));
+    if (q.deep !== undefined && typeof q.deep !== "boolean") throw new Error("select deep must be true or false");
+    for (const k of ["name", "kind", "part", "provide", "tag", "key"]) if (q[k] !== undefined && typeof q[k] !== "string") throw new Error("select " + k + " requires a word");
     const name = q.name === undefined ? null : glob(q.name), key = q.key === undefined ? null : glob(q.key);
     return (p) => (!name || name.test(p.name)) && (q.kind === undefined || p.kind === q.kind) && (q.part === undefined || p.unit?.id === q.part) && (q.provide === undefined || K.modelOf(p.unit)?.provide === q.provide) &&
       (q.tag === undefined || !!p.tagged?.includes(q.tag)) && (!key || p.key !== undefined && key.test(p.key)) && (q.material === undefined || worn(p, q.material));
@@ -109,7 +108,7 @@
   };
   for (const k of ["look", "adjust", "grow", "shift", "noise", "round", "set", "guide", "tag", "bend", "twist", "taper", "collide", "lock", "wear", "dust", "fade"]) {
     Selection.prototype[k] = function (...a) {
-      if (!this.length) throw new Error("这一次 select 一件也没选中,." + k + " 没有东西可改:select 只看得到写在它前面、已经建出来的零件");
+      if (!this.length) throw new Error("No matches for select. ." + k + " has nothing to modify: select sees only parts already created before it");
       this.forEach((p) => p[k](...a));
       return this;
     };
@@ -119,7 +118,7 @@
       const test = byPath(q);
       return pack(every(list, [], []).filter(([p, at]) => test(p, at)).map(([p]) => p));
     }
-    if (!K.isPlain(q)) throw new Error("select 写 \"Tree.Bauble\" 或 { tag: \"light\" }");
+    if (!K.isPlain(q)) throw new Error("Use select with \"Tree.Bauble\" or { tag: \"light\" }");
     const test = byField(q), all = q.deep ?? (deep || ["tag", "key", "material"].some((k) => q[k] !== undefined));
     return pack(every(list, [], [], all).filter(([p]) => test(p)).map(([p]) => p));
   };

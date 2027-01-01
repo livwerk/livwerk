@@ -173,7 +173,7 @@ fn build(mut core: Core, src: &str, keep: bool) -> Result<(Rc<RefCell<Core>>, en
 }
 
 fn ask(js: &mut engine_jshost::Js, words: &str) -> Result<Value, ApiError> {
-    let s = js.eval(words).map_err(|e| ApiError::new("script", e.lines().next().unwrap_or_default().to_string()))?;
+    let s = js.action("lookUp", words).map_err(|e| ApiError::new("script", e.lines().next().unwrap_or_default().to_string()))?;
     serde_json::from_str(&s).map_err(|e| ApiError::new("script", e.to_string()))
 }
 
@@ -183,7 +183,7 @@ fn pick(mut core: Core, args: &[String], o: &Opts, keep: bool) -> Result<(String
     (core.asked["render"], core.asked["plain"]) = (json!(false), json!(true));
     let json = core.json;
     let (core, mut js) = build(core, &look.src, keep)?;
-    let v = ask(&mut js, &format!("JSON.stringify(__kit.lookUp({}, {}))", json!(look.rays), look.cols > 0))?;
+    let v = ask(&mut js, &json!([look.rays, look.cols > 0]).to_string())?;
     let stale = format!("{:x}", core.borrow().libs.mark()) != look.mark;
     if json {
         return Ok((v.to_string(), 0));
@@ -223,8 +223,9 @@ pub fn run(mut core: Core, rest: &[String], o: &Opts, out: Option<String>, keep:
     let json = core.json;
     match what {
         "report" => {
-            let (_, mut js) = build(core, &src, keep)?;
-            let v = ask(&mut js, "JSON.stringify(scene.report())")?;
+            let (core, mut js) = build(core, &src, keep)?;
+            let report = crate::talk::query(&mut js, &core, "JSON.stringify(scene.report())").map_err(|e| ApiError::new("script", e))?;
+            let v: Value = serde_json::from_str(&report).map_err(|e| ApiError::new("script", e.to_string()))?;
             tell!("{}", if json { v.to_string() } else { lines(&v) });
             Ok(0)
         }

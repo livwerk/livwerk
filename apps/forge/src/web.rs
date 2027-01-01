@@ -73,9 +73,11 @@ impl Run {
         }
         let start = crate::pkgs::start(Some(&self.src)).map_err(plain)?;
         core.project = crate::pkgs::told(&start.forge);
+        core.libs.wrapper = None;
         Ok(match core.libs.solo(&self.src) {
             Some(code) => {
                 let at = PathBuf::from("/tmp/livwerk-1.mjs");
+                core.libs.wrapper = Some(at.clone());
                 core.libs.overlay.insert(at.clone(), code.clone());
                 json!({"key": at, "text": code})
             }
@@ -86,10 +88,10 @@ impl Run {
     pub fn finish(mut self, failed: Option<String>) -> i32 {
         let res = match failed {
             Some(e) => Err(crate::jslib::named(e)),
-            None => self.js.eval("__kit.end()").map(drop).map_err(crate::jslib::named),
+            None => self.js.action("end", "").map(drop).map_err(crate::jslib::named),
         };
         if res.is_ok() && self.opts.check {
-            let _ = self.js.eval("__kit.lined()");
+            let _ = self.js.action("lined", "");
         }
         let code = crate::runout::finish(&mut self.core.borrow_mut(), res, &self.dir, &self.opts, self.from, &self.src);
         crate::book::trim();
@@ -100,9 +102,9 @@ impl Run {
 pub fn link(b: &mut dyn Bridge, spec: &str, from: &Path) -> Result<Value, String> {
     let (key, text) = match b.library(spec, from, false) {
         Some(Ok(book)) if book.form == Form::Module => (book.path, book.text),
-        Some(Ok(book)) => return Err(format!("{} 是 CommonJS 的包,网页版只能用 ESM 的包", book.name)),
+        Some(Ok(book)) => return Err(format!("{} is CommonJS. The web host supports ESM only.", book.name)),
         Some(Err(e)) => return Err(e),
-        None => b.module(spec, from).unwrap_or_else(|| Err(format!("不能引用 {spec}")))?,
+        None => b.module(spec, from).unwrap_or_else(|| Err(format!("Unsupported import: {spec}")))?,
     };
     Ok(json!({"key": key, "text": text}))
 }

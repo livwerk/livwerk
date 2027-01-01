@@ -1,6 +1,5 @@
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { Fr } = K;
   if (engine.call("__asked", null).plain) K.shading = false;
   const down = (p) => (p.whole ? [p] : p.kids.length && p.kind === "group" ? p.kids.flatMap(down) : [p]);

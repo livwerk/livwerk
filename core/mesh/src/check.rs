@@ -32,31 +32,31 @@ impl Report {
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
         if self.tris == 0 {
-            out.push("没有三角形".to_string());
+            out.push("The mesh contains no triangles.".to_string());
         }
         if self.nan > 0 {
-            out.push(format!("{} 个顶点的坐标是 NaN 或无穷:多半是除了零(半径、长度给了 0)", self.nan));
+            out.push(format!("Vertices with NaN or infinite coordinates: {}. Check for division by zero, especially a zero radius or length.", self.nan));
         }
         if self.degenerate > 0 {
-            out.push(format!("{} 个三角形面积为零:焊点(weld)之后会去掉", self.degenerate));
+            out.push(format!("Zero-area triangles: {}. Weld coincident vertices to remove them.", self.degenerate));
         }
         if self.nonmanifold_edges > 0 {
-            out.push(format!("{} 条边被三个以上的面共用:有重叠的面或内部隔板,加厚、细分、自动权重在这里不可靠", self.nonmanifold_edges));
+            out.push(format!("Edges shared by three or more faces: {}. Remove overlapping faces or internal partitions before thickening, subdividing or computing skin weights.", self.nonmanifold_edges));
         }
         if self.flipped_edges > 0 {
-            out.push(format!("{} 条边两侧的面绕向相反:有面里外反了,画出来是黑的或看不见", self.flipped_edges));
+            out.push(format!("Edges with inconsistent winding: {}. Reverse the affected faces to prevent dark or invisible surfaces.", self.flipped_edges));
         }
         if self.bad_normals > 0 {
-            out.push(format!("{} 个角的法线朝里:重算法线(normals)", self.bad_normals));
+            out.push(format!("Inward-facing corner normals: {}. Recalculate the normals.", self.bad_normals));
         }
         if self.closed() && self.volume < 0.0 {
-            out.push("整个里外反了(体积是负的):翻面(flip)".to_string());
+            out.push("The mesh is inside out (negative volume). Reverse the winding of all faces.".to_string());
         }
         if self.uv_degenerate > 0 {
-            out.push(format!("{} 个三角形在 UV 上没有面积:贴图在这里拉成线,重展 UV", self.uv_degenerate));
+            out.push(format!("Triangles with zero UV area: {}. Unwrap the UVs again to avoid streaks in the texture.", self.uv_degenerate));
         }
         if self.bad_weights > 0 {
-            out.push(format!("{} 个顶点的蒙皮权重加起来不是 1:归一(rig.normalize)", self.bad_weights));
+            out.push(format!("Vertices whose skin weights do not add up to 1: {}. Normalize with rig.normalize.", self.bad_weights));
         }
         out
     }

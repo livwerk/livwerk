@@ -19,8 +19,12 @@ mod bundle;
 pub(crate) use bundle::attachment;
 #[path = "card_package.rs"]
 mod package;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "source.rs"] mod source;
 
 pub(crate) fn early(argv: &[String]) -> Option<Result<String, ApiError>> {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(result) = source::early(argv) { return Some(result); }
     if argv.iter().any(|a| a == "--describe") {
         let args: Vec<_> = argv.iter().map(String::as_str).filter(|a| !matches!(*a, "--json" | "--quiet")).collect();
         if let ["inspect", file, rest @ ..] = args.as_slice() && (card_name(file) || crate::bale::is(file)) {

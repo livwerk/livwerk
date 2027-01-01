@@ -1,4 +1,5 @@
 import { type Import, parse } from 'es-module-lexer'
+import { scopeModule, standardImports } from './scope'
 import type { Kernel } from './kernel'
 import type { Ask, Spot } from './protocol'
 
@@ -24,6 +25,7 @@ const spot = (key: string, text: string, at: number): Spot => {
 }
 
 export class Graph {
+  readonly scope: string
   readonly urls = new Map<string, string>()
   readonly uses = new Map<string, Spot>()
   private readonly units = new Map<string, Unit>()
@@ -34,7 +36,7 @@ export class Graph {
     private readonly main: string,
     private readonly invalid: Ask['invalid'],
     private readonly emit: (source: string) => string = (code) => url.createObjectURL(new Packet([code], { type: 'text/javascript' })),
-  ) {}
+  ) { this.scope = emit(scopeModule) }
 
   get keys(): string[] {
     return this.order.map((u) => u.key).filter((k) => k.startsWith(HERE))
@@ -60,7 +62,7 @@ export class Graph {
 
   gate(root: string): string {
     const make = (code: string) => url.createObjectURL(new Packet([code], { type: 'text/javascript' }))
-    return make(`import "${make('globalThis.__forge_begin()')}"; import "${root}";`)
+    return make(`import "${make('import { begin } from ' + JSON.stringify(this.scope) + '; begin()')}"; import "${root}";`)
   }
 
   private visit(key: string, text: string, way: string[]): void {
@@ -108,7 +110,11 @@ export class Graph {
       code += unit.text.slice(use.end + 1, from).replace(/[^\n]/g, '')
     }
     code += unit.text.slice(from)
-    if (unit.imports.some((i) => i.type === 'import-meta')) code = this.meta(unit.key, code)
+    if (unit.key === 'livwerk:bindings') code = 'export { bindings as default } from ' + JSON.stringify(this.scope)
+    else {
+      code += standardImports(code, this.scope)
+      if (unit.imports.some(i => i.type === 'import-meta')) code = this.meta(unit.key, code)
+    }
     unit.code = `${code}\n//# sourceURL=${unit.key.replace(/\s/g, encodeURIComponent)}`
     unit.url = this.emit(unit.code)
     this.urls.set(unit.key, unit.url)
@@ -127,6 +133,8 @@ export class Graph {
       }
     }
     const own = `{ get part() { return typeof part === "undefined" ? undefined : part; }, get default() { return ${value}; } }`
-    return `globalThis.__forge_meta(import.meta, ${JSON.stringify(key)}, ${key === this.main}, ${own}); ${code}${tail}`
+    let hook = 'livwerkMeta'
+    while (code.includes(hook)) hook += '_'
+    return `import { meta as ${hook} } from ${JSON.stringify(this.scope)}; ${hook}(import.meta, ${JSON.stringify(key)}, ${key === this.main}, ${own}); ${code}${tail}`
   }
 }

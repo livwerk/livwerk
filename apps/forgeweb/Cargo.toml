@@ -1,6 +1,6 @@
 [package]
 name = "forge-web"
-version = "0.10.0"
+version = "0.10.1"
 license-file.workspace = true
 edition.workspace = true
 publish.workspace = true

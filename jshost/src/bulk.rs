@@ -10,10 +10,10 @@ fn nums_in(v: v8::Local<v8::Value>) -> Result<(u32, Vec<u8>), String> {
     } else if v.is_int32_array() {
         NUMS_I32
     } else {
-        let what = if v.is_array() { "普通数组" } else if v.is_array_buffer_view() { "别的类型化数组" } else { "不是数组" };
-        return Err(format!("step.put 的数要是 Float32Array / Float64Array / Int32Array,交来的是{what}(不悄悄换算)"));
+        let what = if v.is_array() { "ordinary array" } else if v.is_array_buffer_view() { "another typed array" } else { "non-array" };
+        return Err(format!("step.put expects Float32Array / Float64Array / Int32Array, got {what} (no implicit conversions)"));
     };
-    let view = v8::Local::<v8::ArrayBufferView>::try_from(v).map_err(|_| "取不到数组的内容".to_string())?;
+    let view = v8::Local::<v8::ArrayBufferView>::try_from(v).map_err(|_| "Cannot access array data".to_string())?;
     let mut bytes = vec![0u8; view.byte_length()];
     view.copy_contents(&mut bytes);
     Ok((kind, bytes))
@@ -54,7 +54,7 @@ pub(crate) fn native_step_bulk(scope: &mut v8::PinScope, args: v8::FunctionCallb
         Some(Err(e)) => throw(scope, &format!("{name}:{e}")),
         Some(Ok((kind, out))) => match nums_out(scope, kind, out) {
             Some(v) => rv.set(v),
-            None => throw(scope, &format!("{name}:建不了交回的数组(种类 {kind} 不认识,或字节数不整)")),
+            None => throw(scope, &format!("{name}: cannot create return array (unknown type {kind} or misaligned byte count)")),
         },
     }
 }

@@ -66,14 +66,13 @@ pub fn read(mut core: Core, args: &[String]) -> Result<String, ApiError> {
         }})()"#),
     };
     core.libs.overlay.insert(entry.clone(), format!(
-        "import factory from {spec}; globalThis.__forgeCard = JSON.stringify({query});"
+        "import {{ scene }} from 'livwerk'; import factory from {spec}; export default JSON.stringify({query});"
     ));
     let core = Rc::new(RefCell::new(core));
     let error = |e| ApiError::new("script", crate::jslib::named(e));
     let mut js = crate::env::env(core.clone()).map_err(error)?;
     core.borrow_mut().reg = Default::default();
-    js.import(&entry).map_err(error)?;
-    let description = js.eval("globalThis.__forgeCard").map_err(error)?;
+    let description = js.import_result(&entry).map_err(error)?;
     match target {
         Some(out) => cards::save(&file, out, &description),
         None => Ok(description),

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 pub fn open(a: &Value) -> Result<Blend, ApiError> {
     let path = args::path(a, "path")?;
-    let bytes = std::fs::read(&path).map_err(|e| io_err("读文件", &path, e))?;
+    let bytes = std::fs::read(&path).map_err(|e| io_err("read file", &path, e))?;
     Blend::parse(&bytes)
 }
 

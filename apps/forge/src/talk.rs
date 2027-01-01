@@ -27,7 +27,7 @@ pub struct Sight {
 
 pub fn preview(view: &str, cell: u32, path: Option<&str>, pixels: &[[u32; 2]]) -> String {
     let o = json!({"view": view, "cell": cell, "path": path, "pixels": pixels});
-    format!("JSON.stringify(__kit.preview({o}))")
+    json!([o]).to_string()
 }
 
 pub fn picture(who: Option<&String>, path: &str, s: &Sight) -> String {
@@ -85,6 +85,18 @@ pub fn differ(now: &Core, src: &str, want: &str, path: &str, extra: &[&dyn engin
     crate::cmd_io::save_png(std::path::Path::new(path), &pic)?;
     (told["from"], told["picture"]) = (step, json!(path));
     Ok(told.to_string())
+}
+
+pub fn query(js: &mut engine_jshost::Js, core: &Rc<RefCell<Core>>, expression: &str) -> Result<String, String> {
+    let path = crate::temp().join(format!("livwerk-query-{}.mjs", crate::pid()));
+    let entry = engine_jshost::tidy(&std::path::absolute(path).map_err(|e| e.to_string())?);
+    let code = format!("import {{ scene }} from 'livwerk'; export default ({expression});");
+    core.borrow_mut().libs.overlay.insert(entry.clone(), code);
+    let result = js.import_result(&entry);
+    let libs = &mut core.borrow_mut().libs;
+    libs.overlay.remove(&entry);
+    libs.sources.remove(&entry);
+    result
 }
 
 pub fn question(l: &[String]) -> String {

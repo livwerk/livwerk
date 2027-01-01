@@ -163,7 +163,7 @@ pub fn wall(tris: &[[V3; 3]], min_wall: f32, samples: usize) -> Result<Wall, Api
     let areas: Vec<f64> = tris.iter().map(|t| len(cross(sub(t[1], t[0]), sub(t[2], t[0]))) as f64 * 0.5).collect();
     let total: f64 = areas.iter().sum();
     if total <= 0.0 || samples == 0 {
-        return Err(ApiError::bad_args("没有面积:网格是空的"));
+        return Err(ApiError::bad_args("No surface area: empty mesh"));
     }
     let bvh = crate::ray::Bvh::build(tris);
     let (lo, hi) = tris.iter().flatten().fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), p| (vmin(lo, *p), vmax(hi, *p)));
@@ -192,7 +192,7 @@ pub fn wall(tris: &[[V3; 3]], min_wall: f32, samples: usize) -> Result<Wall, Api
         }
     }
     if got.is_empty() {
-        return Err(ApiError::new("check_failed", "往里打的光线一条也没打中:不是封闭的实体(或者法线朝里)").hint("mesh.check {solid: true} 先查开口和翻面"));
+        return Err(ApiError::new("check_failed", "No inward rays hit the mesh. It may be open or have inward-facing normals").hint("Check for open edges and reversed faces with mesh.check {solid: true}"));
     }
     let mut th: Vec<f32> = got.iter().map(|g| g.0).collect();
     th.sort_by(|a, b| a.total_cmp(b));

@@ -92,13 +92,13 @@ pub fn issues(w: &World, zones: &[Zone]) -> Vec<Issue> {
             if worst.as_ref().is_some_and(|x| x.0 == z.who && x.1 >= miss) {
                 continue;
             }
-            out.retain(|x| !(x.kind == "挡路" && x.who[0] == z.who && x.text.contains("头顶")));
+            out.retain(|x| !(x.kind == "Blocked" && x.who[0] == z.who && x.text.contains("headroom")));
             worst = Some((z.who.clone(), miss));
-            format!("{} {}头顶只有 {},{by} 挡着,差 {}", z.who, z.what, cm(d), cm(miss))
+            format!("{} {}: headroom only {}, blocked by {by}, short by {}", z.who, z.what, cm(d), cm(miss))
         } else {
-            format!("{} {}要留 {} 深,{by} 挡着,只有 {},差 {}", z.who, z.what, cm(z.size[2]), cm(d), cm(miss))
+            format!("{} {} requires depth {}, blocked by {by}, only {} available, short by {}", z.who, z.what, cm(z.size[2]), cm(d), cm(miss))
         };
-        out.push(Issue { kind: "挡路", who: vec![z.who.clone()], by: Some(by), text, at, reach: len(z.size) * 0.7, weight: 70.0, deep: miss, fix: None, hot: [Vec::new(), vec![i]] });
+        out.push(Issue { kind: "Blocked", who: vec![z.who.clone()], by: Some(by), text, at, reach: len(z.size) * 0.7, weight: 70.0, deep: miss, fix: None, hot: [Vec::new(), vec![i]] });
     }
     out
 }

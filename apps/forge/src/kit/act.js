@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, Piece, Spot, Point } = K;
   const ONE = Object.freeze({ m: [X, Y, Z], t: [0, 0, 0] });
   const point = (a, p) => V.add(a.t, Fr.app(a.m, p));
@@ -16,7 +14,7 @@
   };
   K.ease = (name, who) => {
     if (name === undefined) return EASE.inout;
-    if (!EASE[name]) throw new Error(who + " 的 ease 是 " + Object.keys(EASE).join("、") + ",不是 " + name);
+    if (!EASE[name]) throw new Error(who + " ease must be " + Object.keys(EASE).join(", ") + ", got " + name);
     return EASE[name];
   };
   const KEYS = ["at", "for", "to", "hop", "hops", "spin", "lean", "grow", "roll", "pop", "hide", "every", "about", "ease"];
@@ -25,7 +23,7 @@
 
   API.go = (who, o = {}) => {
     const list = K.flat(typeof who === "string" ? API.solid(who) : who);
-    if (!list.length || list.some((p) => !(p instanceof Piece))) throw new Error("go 的第一个参数是零件(或几个零件、\"物体名\"):go(hat, { at: 1, for: 0.5, to: { up: 0.3 } })");
+    if (!list.length || list.some((p) => !(p instanceof Piece))) throw new Error("go expects a part, parts or object name first: go(hat, { at: 1, for: 0.5, to: { up: 0.3 } })");
     list.forEach((p) => K.touch(p.parent));
     if (K.swims(o)) {
       K.launch(list, o);
@@ -36,11 +34,11 @@
       return who;
     }
     const odd = Object.keys(o).find((k) => !KEYS.includes(k));
-    if (odd) throw new Error("go 不认识 " + odd + ":有 " + KEYS.join("、"));
+    if (odd) throw new Error("Unknown go option " + odd + ". Options: " + KEYS.join(", "));
     for (const p of list) {
-      for (let q = p.parent; q; q = q.parent) if (q.kind === "csg") throw new Error(K.say(p) + " 已经并进、挖进 " + K.say(q) + " 了,不能单独动:让 " + K.say(q) + " 动");
+      for (let q = p.parent; q; q = q.parent) if (q.kind === "csg") throw new Error(K.say(p) + " is already merged into or subtracted from " + K.say(q) + " and cannot move separately. Move " + K.say(q) + " instead");
       const at = o.at ?? 0, len = o.for ?? (o.pop || o.hide ? 0.45 : o.every ? Infinity : 1);
-      if (!Number.isFinite(at) || !(len > 0)) throw new Error("go 的 at、for 是秒数(for 要大于 0)");
+      if (!Number.isFinite(at) || !(len > 0)) throw new Error("go at and for must be seconds (for must be positive)");
       if (o.to || o.pop) p.afloat = true;
       const l = acts.get(p) ?? [];
       l.push({ ...o, at, len, ease: K.ease(o.ease ?? (o.pop ? "back" : undefined), "go") });
@@ -70,7 +68,7 @@
   };
   const offsetOf = (p, a) => {
     if (a.to === undefined) return [0, 0, 0];
-    if (plain(a.to)) return K.offset(a.to, () => 0, K.say(p) + " 的 to");
+    if (plain(a.to)) return K.offset(a.to, () => 0, K.say(p) + " to");
     return V.sub(K.spot(a.to, "above").find(null).p, rest(p).foot);
   };
 
@@ -90,7 +88,7 @@
       let m = [X, Y, Z], off = V.mul(a.off ??= offsetOf(p, a), k);
       const rot = (axis, deg) => { m = m.map((v) => V.turn(v, axis, deg)); };
       if (a.spin) rot(Y, a.spin * turn);
-      if (a.lean) for (const [, d, v] of K.wordsOf(a.lean, K.say(p) + " 的 lean")) rot(V.norm(V.cross(Y, d)), Number(v) * k);
+      if (a.lean) for (const [, d, v] of K.wordsOf(a.lean, K.say(p) + " lean")) rot(V.norm(V.cross(Y, d)), Number(v) * k);
       if (a.roll) {
         const flat = [off[0], 0, off[2]], l = V.len(flat);
         if (l > 1e-9) rot(V.cross(Y, V.norm(flat)), l / Math.max(1e-6, rest(p).r) * 180 / Math.PI);
@@ -136,7 +134,7 @@
       const keys = Array.from({ length: n + 1 }, (_, i) => { const d = K.delta(p, from + i / fps); return [...d.m[0], ...d.m[1], ...d.m[2], ...d.t].map((x) => Math.round(x * 1e6) / 1e6); });
       const same = keys.every((k) => k.every((x, i) => x === keys[0][i]));
       if (same && keys[0].every((x, i) => x === [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0][i])) continue;
-      if (p.shared) throw new Error(K.say(p) + " 已经和别的一样的零件合成了一批,不能单独动:go 要写在出图之前");
+      if (p.shared) throw new Error(K.say(p) + " has been batched with identical parts and cannot move separately. Use go before rendering");
       out.push({ ids: p.ids, from, fps, m: same ? [keys[0]] : keys });
     }
     return out;

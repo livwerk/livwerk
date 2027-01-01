@@ -1,45 +1,43 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS, Piece, Spot, Point, Line, Corner } = K;
-  const SAY = { mate: "贴合", align: "对齐", coaxial: "同轴", distance: "相距", angle: "夹角", tangent: "相切", on: "落在", pin: "钉在", hinge: "绕轴转", rail: "沿轨走", even: "等距", gear: "联动", fix: "固定", fit: "塞进", stair: "楼梯接", roof: "盖住", route: "走管" };
+  const SAY = { mate: "mate", align: "align", coaxial: "coaxial", distance: "distance", angle: "angle", tangent: "tangent", on: "on", pin: "pin", hinge: "hinge", rail: "rail", even: "even spacing", gear: "gear", fix: "fix", fit: "fit", stair: "stairs", roof: "roof", route: "route" };
   const MORE = { mate: ["gap"], align: ["gap"], coaxial: ["spin"], distance: ["value"], angle: ["value"], tangent: ["gap", "inside"], on: ["gap"], pin: [], hinge: ["range", "value", "gap", "seat"], rail: ["range", "value"], even: ["between"], gear: ["ratio", "base"], fix: [], fit: ["gap", "range", "value"], stair: ["width", "run", "steps", "side", "turn", "guard", "mat", "make"], roof: ["pitch", "eave", "verge", "thick", "shape", "along", "wall", "gutter", "gable", "mat", "make"], route: ["radius", "bend", "clear", "avoid", "loose", "mat", "make"] };
   const MANY = ["even", "fix", "roof"], slid = (r) => r.kind === "rail" || r.kind === "fit";
-  const HOW = "{ mate: [垫片.bottom, 法兰.top] }";
+  const HOW = "{ mate: [washer.bottom, flange.top] }";
   const plain = (x) => !!x && K.record(x);
-  const mm = (v) => +(Math.abs(v) * 1000).toPrecision(3) + " 毫米", deg = (v) => +Math.abs(v).toPrecision(3) + " 度";
-  const worded = (d) => Object.entries({ 上下: Y, 左右: X, 前后: Z }).find(([, a]) => Math.abs(V.dot(a, d)) > 0.9999)?.[0] ?? "[" + d.map((x) => +x.toFixed(2)).join(", ") + "]";
+  const mm = (v) => +(Math.abs(v) * 1000).toPrecision(3) + " mm", deg = (v) => +Math.abs(v).toPrecision(3) + " degrees";
+  const worded = (d) => Object.entries({ "up-down": Y, "left-right": X, "front-back": Z }).find(([, a]) => Math.abs(V.dot(a, d)) > 0.9999)?.[0] ?? "[" + d.map((x) => +x.toFixed(2)).join(", ") + "]";
 
   const label = K.labelOf = (x) => {
     if (x instanceof Piece) return x.name;
-    if (typeof x === "function") return "做出来的件";
+    if (typeof x === "function") return "generated part";
     if (x?.tag) return x.piece.name + "." + x.tag;
     if (x instanceof Line || x instanceof Corner) return x.piece.name + "." + x.label + (x.back ? ".far" : "");
-    if (x instanceof Spot) return x.piece.name + "." + (x.end !== undefined ? (x.end === 1 ? "tip" : x.end === 0 ? "root" : "along(" + x.end + ")") : x.sky ? "above" : ["top", "bottom", "left", "right", "front", "back"].find((w) => WORDS[w].every((v, i) => v === x.d[i])) ?? "一处") + (x.turns?.length ? ".turn" : "") + (Object.keys(x.off ?? {}).length ? ".slide" : "");
+    if (x instanceof Spot) return x.piece.name + "." + (x.end !== undefined ? (x.end === 1 ? "tip" : x.end === 0 ? "root" : "along(" + x.end + ")") : x.sky ? "above" : ["top", "bottom", "left", "right", "front", "back"].find((w) => WORDS[w].every((v, i) => v === x.d[i])) ?? "point") + (x.turns?.length ? ".turn" : "") + (Object.keys(x.off ?? {}).length ? ".slide" : "");
     return Array.isArray(x) ? "[" + x.join(", ") + "]" : Array.isArray(x?.point) ? "[" + x.point.map((v) => +v.toFixed(3)).join(", ") + "]" : String(x);
   };
-  const told = K.toldRule = (r) => SAY[r.say ?? r.kind] + " " + (r.kind === "gear" ? r.ends.join(" → ") : r.ends.map(label).join(r.kind === "roof" ? "、" : " ↔ ")) + (r.value !== undefined ? " " + r.value + (r.kind === "distance" || slid(r) ? " 米" : " 度") : "") + (r.gap > 0 || r.gap < 0 ? " 隔 " + r.gap + " 米" : "");
+  const told = K.toldRule = (r) => SAY[r.say ?? r.kind] + " " + (r.kind === "gear" ? r.ends.join(" → ") : r.ends.map(label).join(r.kind === "roof" ? ", " : " ↔ ")) + (r.value !== undefined ? " " + r.value + (r.kind === "distance" || slid(r) ? " m" : " degrees") : "") + (r.gap > 0 || r.gap < 0 ? " gap " + r.gap + " m" : "");
 
   const read = (raw, i, who) => {
-    if (!plain(raw)) throw new Error(who + " 的第 " + (i + 1) + " 条规则写成 " + HOW);
+    if (!plain(raw)) throw new Error(who + " rule " + (i + 1) + " should look like " + HOW);
     const kinds = Object.keys(raw).filter((k) => SAY[k]);
-    if (kinds.length !== 1) throw new Error(who + " 的第 " + (i + 1) + " 条规则要正好写一种关系(" + Object.keys(SAY).join("、") + "),写成 " + HOW);
+    if (kinds.length !== 1) throw new Error(who + " rule " + (i + 1) + " requires exactly one relation (" + Object.keys(SAY).join(", ") + "). Example: " + HOW);
     const kind = kinds[0], { [kind]: ends, name, ...more } = raw, odd = Object.keys(more).find((k) => !MORE[kind].includes(k));
-    if (odd) throw new Error(who + " 的 " + kind + " 不认识 " + odd + (MORE[kind].length ? ":有 name、" + MORE[kind].join("、") : ""));
+    if (odd) throw new Error(who + " " + kind + " does not recognize " + odd + (MORE[kind].length ? ". Options: name, " + MORE[kind].join(", ") : ""));
     const list = MANY.includes(kind) ? K.flat(ends) : ends;
-    if (MANY.includes(kind) && (!list.length || list.some((p) => !(p instanceof Piece)))) throw new Error(who + " 的 " + kind + " 里要写零件:{ " + kind + ": [" + (kind === "roof" ? "墙体" : "零件, …") + "] }");
-    if (!Array.isArray(list) || !MANY.includes(kind) && list.length !== 2) throw new Error(who + " 的 " + kind + " 要写两头:{ " + kind + ": [一头, 另一头] }");
-    if (["distance", "angle"].includes(kind) && !Number.isFinite(more.value)) throw new Error(who + " 的 " + kind + " 要写 value(" + (kind === "angle" ? "度" : "米") + ")");
-    if (more.range && !(Array.isArray(more.range) && more.range.length === 2 && more.range[0] <= more.range[1])) throw new Error(who + " 的 " + kind + " 的 range 写 [最小, 最大]");
-    if (kind === "gear" && !Number.isFinite(more.ratio)) throw new Error(who + " 的 gear 写成 { gear: [\"大轮\", \"小轮\"], ratio: -2.5 }:前一个动 1,后一个动 -2.5");
+    if (MANY.includes(kind) && (!list.length || list.some((p) => !(p instanceof Piece)))) throw new Error(who + " " + kind + " requires parts: { " + kind + ": [" + (kind === "roof" ? "walls" : "part, …") + "] }");
+    if (!Array.isArray(list) || !MANY.includes(kind) && list.length !== 2) throw new Error(who + " " + kind + " needs two ends: { " + kind + ": [first, second] }");
+    if (["distance", "angle"].includes(kind) && !Number.isFinite(more.value)) throw new Error(who + " " + kind + " requires value (" + (kind === "angle" ? "degrees" : "meters") + ")");
+    if (more.range && !(Array.isArray(more.range) && more.range.length === 2 && more.range[0] <= more.range[1])) throw new Error(who + " " + kind + " range must be [min, max]");
+    if (kind === "gear" && !Number.isFinite(more.ratio)) throw new Error(who + " gear should look like { gear: [\"large\", \"small\"], ratio: -2.5 }: one unit of motion on the first moves the second by -2.5");
     return { kind, ends: list, name, ...more };
   };
 
   const bodyOf = (asm, p) => {
     let q = p;
     while (q && q.parent !== asm) q = q.parent;
-    if (!q) throw new Error(K.say(p) + " 不在 " + K.say(asm) + " 里:assemble 的第二个参数要把用到的零件都列上");
+    if (!q) throw new Error(K.say(p) + " is not in " + K.say(asm) + ". List all parts in the second argument to assemble");
     return q;
   };
   const rough = (k) => ({ ...Fr.ID, s: k.size, flip: k.flip });
@@ -55,7 +53,7 @@
     if (x instanceof Piece) {
       if (need === "line" || need === "round" || r.kind === "align") return line(x.axis, need === "round");
       if (r.kind === "on" || r.kind === "distance" && K.axisOf(x).r) return line(x.axis, r.kind === "on");
-      throw new Error(K.say(asm) + " 的 " + told(r) + ":要写哪一面、哪条轴,不能只写 " + x.name + "(" + x.name + ".top、.axis、.hole(\"孔#1\")、.edge、.corner)");
+      throw new Error(K.say(asm) + " " + told(r) + ": specify a face or axis, not just " + x.name + "(" + x.name + ".top, .axis, .hole(\"hole#1\"), .edge, .corner)");
     }
     if (x instanceof Line && (need === "face" || need === "way" || r.kind === "align" && r.ends.some((e) => e !== x && !(e instanceof Line))) && x.line().mouth) { const a = x.find(body); return put("face", a.p, a.n); }
     if (x instanceof Line && r.kind === "pin") { const a = x.find(body); return put("point", a.p, a.n); }
@@ -73,13 +71,13 @@
     return put(Array.isArray(x) ? "point" : "face", a.p, a.n);
   };
   const fits = (asm, r, a, b) => {
-    const bad = (t) => { throw new Error(K.say(asm) + " 的 " + told(r) + ":" + t); };
-    if (a.body === b.body) bad("两头在同一件上");
-    if (r.kind === "mate" && (a.kind !== "face" || b.kind !== "face")) bad("mate 是面贴面,写 .top .bottom .left .right .front .back");
-    if (["coaxial", "hinge"].includes(r.kind) && (a.kind !== "line" || b.kind !== "line")) bad(r.kind + " 要两条轴:零件(用它自己的轴)、.axis、.hole(名)、.edge(两面)");
-    if (r.kind === "align" && a.kind !== b.kind) bad("align 要同一类:面对面、轴对轴、角对角");
-    if (r.kind === "tangent" && a.kind !== "face" && !a.r || r.kind === "tangent" && b.kind !== "face" && !b.r) bad("tangent 要圆的(cyl、ball、rod、孔)碰一个面或另一个圆的");
-    if (r.kind === "rail" && (a.kind === "point" || b.kind === "point")) bad("rail 要两个面或两条轴,沿第二个的方向走");
+    const bad = (t) => { throw new Error(K.say(asm) + " " + told(r) + ": " + t); };
+    if (a.body === b.body) bad("Both ends belong to the same part");
+    if (r.kind === "mate" && (a.kind !== "face" || b.kind !== "face")) bad("mate joins faces. Use .top, .bottom, .left, .right, .front or .back");
+    if (["coaxial", "hinge"].includes(r.kind) && (a.kind !== "line" || b.kind !== "line")) bad(r.kind + " needs two axes: a part (its own axis), .axis, .hole(name) or .edge(face1, face2)");
+    if (r.kind === "align" && a.kind !== b.kind) bad("align requires matching features: two faces, two axes or two corners");
+    if (r.kind === "tangent" && a.kind !== "face" && !a.r || r.kind === "tangent" && b.kind !== "face" && !b.r) bad("tangent requires a round feature (cyl, ball, rod or hole) against a face or another round feature");
+    if (r.kind === "rail" && (a.kind === "point" || b.kind === "point")) bad("rail requires two faces or two axes and slides along the second");
   };
 
   const checkPins = (asm, pins, rules, from) => {
@@ -93,7 +91,7 @@
     });
     const valid = (e) => e.kind === "point" && Number.isInteger(e.body) && !moving.has(e.body) && e.p.every(Number.isFinite);
     const near = 2e-6, limit = Math.SQRT2 * near;
-    const pitch = (d) => +((d * 1000).toPrecision(9)) + " 毫米";
+    const pitch = (d) => +((d * 1000).toPrecision(9)) + " mm";
     for (const [one, two] of pins) {
       if (!valid(one) || !valid(two)) continue;
       const [a, b] = one.body < two.body ? [one, two] : [two, one];
@@ -102,7 +100,7 @@
         const left = V.len(V.sub(a.p, p)), right = V.len(V.sub(b.p, q)), delta = Math.abs(left - right);
         const scale = Math.max(1, V.len(a.p), V.len(b.p), V.len(p), V.len(q));
         if (delta > limit + 32 * Number.EPSILON * scale) {
-          throw new Error(K.say(asm) + " 装不上:双点安装孔距不符," + K.say(asm.kids[a.body]) + " 孔距 " + pitch(left) + "," + K.say(asm.kids[b.body]) + " 孔距 " + pitch(right) + ",相差 " + pitch(delta));
+          throw new Error(K.say(asm) + " cannot be assembled: mounting hole spacing differs. " + K.say(asm.kids[a.body]) + " spacing " + pitch(left) + ", " + K.say(asm.kids[b.body]) + " spacing " + pitch(right) + ", difference " + pitch(delta));
         }
       }
       prior.push([a.p, b.p]);
@@ -128,16 +126,16 @@
         continue;
       }
       if (r.kind === "gear") {
-        const [a, b] = r.ends.map((n) => { const i = from.findIndex((q) => q.name === n && q.joint); if (i < 0) throw new Error(K.say(asm) + " 的 gear 里没有叫 " + n + " 的关节:有 " + from.filter((q) => q.joint).map((q) => q.name).join("、")); return i; });
+        const [a, b] = r.ends.map((n) => { const i = from.findIndex((q) => q.name === n && q.joint); if (i < 0) throw new Error(K.say(asm) + " gear references unknown joint " + n + ". Available joints: " + from.filter((q) => q.joint).map((q) => q.name).join(", ")); return i; });
         gears.push({ a, b, ratio: r.ratio, base: r.base ?? 0 });
         continue;
       }
       if (r.kind === "even") {
-        if (!Array.isArray(r.between) || r.between.length !== 2) throw new Error(K.say(asm) + " 的 even 要写 between: [这头的面, 那头的面]");
+        if (!Array.isArray(r.between) || r.between.length !== 2) throw new Error(K.say(asm) + " even requires between: [firstFace, lastFace]");
         const [a, b] = r.between.map((x) => port(asm, { ...r, kind: "mate" }, x));
-        if (a.body !== b.body) throw new Error(K.say(asm) + " 的 even:between 的两面要在同一件上");
+        if (a.body !== b.body) throw new Error(K.say(asm) + " even: both faces in between must belong to the same part");
         const d = V.dot(V.sub(b.p, a.p), a.d) < 0 ? V.mul(a.d, -1) : a.d, room = V.dot(V.sub(b.p, a.p), d), thick = r.ends.map((p) => { const q = rough(bodyOf(asm, p)); return (p.sup(Fr.dirBack(q, d)) + p.sup(Fr.dirBack(q, V.mul(d, -1)))) * q.s; }), gap = (room - thick.reduce((s, x) => s + x, 0)) / (r.ends.length + 1);
-        if (gap < 0) throw new Error(K.say(asm) + " 的 even:放不下,一共要 " + mm(thick.reduce((s, x) => s + x, 0)) + ",只有 " + mm(room));
+        if (gap < 0) throw new Error(K.say(asm) + " even: insufficient space. Required: " + mm(thick.reduce((s, x) => s + x, 0)) + ", available: " + mm(room));
         let at = 0;
         r.ends.forEach((p, i) => {
           const q = rough(p), n = V.mul(d, -1), side = Fr.dirBack(q, n);
@@ -150,11 +148,11 @@
       const [a, b] = r.ends.map((x) => port(asm, r, x));
       if (r.kind === "pin" && !r.gap && !r.joint) pins.push([a, b]);
       const kind = r.kind === "align" && a.kind === "point" ? "pin" : r.kind;
-      if (r.seat && !(Array.isArray(r.seat) && r.seat.length === 2)) throw new Error(K.say(asm) + " 的 hinge 的 seat 写成 [转的那件的端面, 它坐着的面]");
+      if (r.seat && !(Array.isArray(r.seat) && r.seat.length === 2)) throw new Error(K.say(asm) + " hinge seat must be [rotatingEndFace, supportingFace]");
       add({ ...r, kind }, a, b, { value: r.joint ? w.values[r.name] ?? undefined : r.value, ...(r.seat && { inside: true }) });
       if (r.seat) {
         const l = r.seat.map((x) => port(asm, { ...r, kind: "mate" }, x));
-        l.forEach((e, i) => { if (Math.abs(V.dot(e.d, [a, b][i].d)) < 0.98) throw new Error(K.say(asm) + " 的 hinge 的 seat 第 " + (i + 1) + " 面不和轴垂直:斜着的轴,.top 是朝天的那面,端面写 .tip(上端)、.root(下端)"); });
+        l.forEach((e, i) => { if (Math.abs(V.dot(e.d, [a, b][i].d)) < 0.98) throw new Error(K.say(asm) + " hinge seat face " + (i + 1) + " is not perpendicular to the axis. On a tilted axis .top faces up; use .tip (upper end) or .root (lower end)"); });
         add({ ...r, kind: "on", joint: false, name: undefined, range: undefined, ends: r.seat }, { ...l[0], kind: "point" }, l[1]);
       }
     }
@@ -184,9 +182,9 @@
     const out = engine.call("__mate", { bodies: w.from.map((f, i) => ({ m: f.m, t: f.t, still: i === 0 || m.fixed.has(asm.kids[i]) })), rules, gears, size, ...more });
     if (out.clash) {
       if (w.soft) return null;
-      const off = (g, r) => (g.turn !== undefined ? "差 " + deg(g.turn) : g.far !== undefined ? (["coaxial", "hinge"].includes(r.kind) ? "两轴差 " : "差 ") + mm(g.far) : "") + (g.is !== undefined && g.is !== null && r.value !== undefined ? "(实际 " + +g.is.toFixed(4) + ",要 " + r.value + ")" : "");
-      const l = out.clash.map(({ rule, off: g }) => "  " + told(from[rule]) + (g ? ":别的都照办,它" + off(g, from[rule]) : ""));
-      throw new Error(K.say(asm) + " 装不上," + (l.length === 1 ? "这一条做不到" : "这 " + l.length + " 条打架,去掉或改掉其中一条就行") + ":\n" + l.join("\n"));
+      const off = (g, r) => (g.turn !== undefined ? "off by " + deg(g.turn) : g.far !== undefined ? (["coaxial", "hinge"].includes(r.kind) ? "axes differ by " : "off by ") + mm(g.far) : "") + (g.is !== undefined && g.is !== null && r.value !== undefined ? " (actual " + +g.is.toFixed(4) + ", expected " + r.value + ")" : "");
+      const l = out.clash.map(({ rule, off: g }) => "  " + told(from[rule]) + (g ? ": with all other constraints satisfied, this one is " + off(g, from[rule]) : ""));
+      throw new Error(K.say(asm) + " cannot be assembled: " + (l.length === 1 ? "this constraint cannot be satisfied" : "these " + l.length + " constraints conflict. Remove or change one of them") + ":\n" + l.join("\n"));
     }
     return { ...out, from };
   };
@@ -209,13 +207,13 @@
   };
 
   const need = (p, what) => {
-    if (!p.mated) throw new Error(K.say(p) + " 不是 assemble 装出来的,没有 " + what);
+    if (!p.mated) throw new Error(K.say(p) + " was not built with assemble and has no " + what);
     return p.mated;
   };
   const jointsOf = (m) => m.rules.filter((r) => r.joint);
   const calm = (fn) => K.glance(fn);
   API.assemble = (name, parts, rules, o = {}) => {
-    if (typeof name !== "string" || !Array.isArray(rules)) throw new Error("assemble 写成 assemble(名, [零件, …], [规则, …]):第一件不动,别的照规则装上去;规则像 " + HOW);
+    if (typeof name !== "string" || !Array.isArray(rules)) throw new Error("Use assemble(name, [part, …], [rule, …]). The first part stays fixed; rules place the others. Example: " + HOW);
     const list = K.flat(parts), asm = K.make(name, "group", {}, o), l = K.flat(rules).map((r, i) => read(r, i, K.say(asm)));
     for (const r of l) if (r.kind === "fit" && typeof r.ends[0] === "function") list.push(r.ends[0] = K.fitMade(asm, r));
     asm.adopt(list, "assemble");
@@ -254,7 +252,7 @@
     return asm;
   };
   const move = (asm, fn) => {
-    if (asm.ids) throw new Error(K.say(asm) + " 已经造出来了:pose、drag 要写在出图、build() 之前");
+    if (asm.ids) throw new Error(K.say(asm) + " is already built. Use pose or drag before rendering or build()");
     fn(asm.mated);
     K.touch(asm);
     asm.kids.forEach((k) => { k.fixed = null; });
@@ -265,15 +263,15 @@
       const m = need(this, "pose"), l = jointsOf(m);
       for (const [n, v] of Object.entries(o)) {
         const r = l.find((x) => x.name === n);
-        if (!r) throw new Error(K.say(this) + " 没有叫 " + n + " 的关节:有 " + l.map((x) => x.name).join("、"));
-        if (!Number.isFinite(v) || r.range && (v < r.range[0] - 1e-9 || v > r.range[1] + 1e-9)) throw new Error(K.say(this) + " 的 " + n + " 只能 " + (r.range ?? ["任意"]).join(" … ") + (slid(r) ? " 米" : " 度") + ",给的是 " + v);
+        if (!r) throw new Error(K.say(this) + " has no joint named " + n + ". Available joints: " + l.map((x) => x.name).join(", "));
+        if (!Number.isFinite(v) || r.range && (v < r.range[0] - 1e-9 || v > r.range[1] + 1e-9)) throw new Error(K.say(this) + " " + n + " requires " + (r.range ?? ["any finite value in"]).join(" … ") + (slid(r) ? " m" : " degrees") + ", got " + v);
       }
       move(this, () => { Object.assign(m.values, o); m.goal = null; });
       return this;
     },
     drag(spot, to, { hold = [] } = {}) {
       const m = need(this, "drag"), p = K.glance(() => Fr.pointBack(this.world(), K.spot(to, "mid0").find(null).p));
-      if (!(spot instanceof Spot || spot instanceof Piece)) throw new Error(K.say(this) + " 的 drag 写成 .drag(灯头.front, [x, y, z]):拖零件的哪一处,拖到哪");
+      if (!(spot instanceof Spot || spot instanceof Piece)) throw new Error(K.say(this) + ": use .drag(lamp.front, [x, y, z]) to specify the point to drag and its destination");
       move(this, () => { m.goal = { spot, to: p, hold: [].concat(hold) }; });
       const now = calm(() => solve(this));
       return { reached: now.miss < 1e-4, miss: now.miss, joints: this.joints() };
@@ -284,7 +282,7 @@
     },
     free() {
       const m = need(this, "free"), now = calm(() => solve(this)), out = calm(() => run(this, now.start, { free: true })).free;
-      const say = (e) => (!e ? null : e.turn ? "绕" + worded(e.turn) + "的轴转" : e.slide ? "沿" + worded(e.slide) + "走" : [e.turns && (e.axis ? "绕" + worded(e.axis) + "的轴转" : "转 " + e.turns + " 个方向"), e.slides && "走 " + e.slides + " 个方向"].filter(Boolean).join("、"));
+      const say = (e) => (!e ? null : e.turn ? "rotate around the " + worded(e.turn) + " axis" : e.slide ? "slide along the " + worded(e.slide) + " axis" : [e.turns && (e.axis ? "rotate around the " + worded(e.axis) + " axis" : "rotate in " + e.turns + " directions"), e.slides && "slide in " + e.slides + " directions"].filter(Boolean).join(", "));
       const by = new Map();
       this.kids.forEach((k, i) => { const s = say(out.each[i]); if (s) by.set(s + "|" + k.name, [...(by.get(s + "|" + k.name) ?? []), k]); });
       return { count: out.count, loose: out.loose, parts: [...by].map(([s, l]) => ({ part: l[0].name + (l.length > 1 ? "×" + l.length : ""), can: s.split("|")[0] })) };
@@ -292,10 +290,10 @@
   });
 
   K.mateTree = (asm) => {
-    const m = asm.mated, now = calm(() => solve(asm)), f = asm.free(), out = [asm.name + "  " + asm.kids.length + " 件," + m.rules.length + " 条规则,剩 " + f.count + " 个自由度" + (f.count > f.loose ? "(关节 " + (f.count - f.loose) + " 个" + (f.loose ? ",没管住的 " + f.loose + " 个)" : ")") : "") + (m.goal && now.miss >= 1e-4 ? ",还差 " + mm(now.miss) + "够不着" : "")];
+    const m = asm.mated, now = calm(() => solve(asm)), f = asm.free(), out = [asm.name + "  " + asm.kids.length + " parts, " + m.rules.length + " constraints, " + f.count + " remaining degrees of freedom" + (f.count > f.loose ? " (joints: " + (f.count - f.loose) + " total" + (f.loose ? ", unconstrained: " + f.loose + " free)" : ")") : "") + (m.goal && now.miss >= 1e-4 ? ", target is " + mm(now.miss) + " out of reach" : "")];
     const pack2 = (l) => [...l.reduce((s, t) => s.set(t, (s.get(t) ?? 0) + 1), new Map())].map(([t, n]) => t + (n > 1 ? "  ×" + n : ""));
     const bare = (t) => t.replace(/#[^.\s]+/g, "");
-    const rows = [...jointsOf(m).map((r) => told({ ...r, value: undefined }) + "  " + r.name + " = " + (+now.at.get(r.name).toFixed(slid(r) ? 4 : 2) || 0) + (slid(r) ? " 米" : " 度") + (r.range ? "(" + r.range.join(" … ") + ")" : "")), ...pack2(m.rules.filter((r) => !r.joint).map((r) => bare(told(r)) + (r.note ? "  " + m.made.get(r).name + ":" + r.note : ""))), ...f.parts.map((p) => "还能动 " + p.part + ":" + p.can)];
+    const rows = [...jointsOf(m).map((r) => told({ ...r, value: undefined }) + "  " + r.name + " = " + (+now.at.get(r.name).toFixed(slid(r) ? 4 : 2) || 0) + (slid(r) ? " m" : " degrees") + (r.range ? "(" + r.range.join(" … ") + ")" : "")), ...pack2(m.rules.filter((r) => !r.joint).map((r) => bare(told(r)) + (r.note ? "  " + m.made.get(r).name + ":" + r.note : ""))), ...f.parts.map((p) => "Still free: " + p.part + ":" + p.can)];
     rows.forEach((t, i) => out.push((i === rows.length - 1 ? "└ " : "├ ") + t));
     return out.join("\n");
   };

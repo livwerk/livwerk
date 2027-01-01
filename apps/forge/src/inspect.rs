@@ -11,7 +11,7 @@ use engine_core_mesh::v::*;
 use std::collections::{BTreeMap, HashSet};
 
 pub const SHOW: [&str; 6] = ["persp", "front", "side", "top", "section", "parts"];
-const ALL: &str = "persp 透视、front 正、side 侧、back 背、left 左、top 顶、section 剖面、explode 爆炸、parts 分件、depth 深度、normal 法线、wire 布线、uv 贴图格子、zebra 斑马纹(条纹过接缝要连着、不折)";
+const ALL: &str = "persp, front, side, back, left, top, section, explode, parts, depth, normal, wire, uv, zebra (stripes should cross seams smoothly)";
 const W: u32 = 1200;
 const GAP: u32 = 4;
 const CELL: (u32, u32) = (397, 298);
@@ -80,12 +80,12 @@ fn one(look: &Look, ask: &Ask, name: &str, w: u32, h: u32, marks: &[(usize, V3)]
                 "parts" => panel::parts(look, &cam, near, w, h),
                 n => panel::shaded(look, &cam, near, w, h, if n == "persp" { Mode::Lit } else { Mode::parse(n)? }),
             };
-            (t, Some(cam), match name { "persp" => format!("透视  宽 {} 高 {} 深 {} 米", m(e[0]), m(e[1]), m(e[2])), "depth" => "深度(近亮远暗)".into(), "parts" => "分件".into(), "normal" => "法线".into(), "wire" => "布线".into(), "zebra" => "斑马纹".into(), _ => "贴图格子".into() })
+            (t, Some(cam), match name { "persp" => format!("Perspective  W {} H {} D {} m", m(e[0]), m(e[1]), m(e[2])), "depth" => "Depth (near light, far dark)".into(), "parts" => "Parts".into(), "normal" => "Normals".into(), "wire" => "Wireframe".into(), "zebra" => "Zebra".into(), _ => "UV grid".into() })
         }
         "front" | "side" | "right" | "left" | "back" | "top" => {
             let v = if name == "side" { "right" } else { name };
             let (cam, near) = panel::side(v, look.lo, look.hi, aspect);
-            let (word, p, q) = match v { "front" => ("正", e[0], e[1]), "back" => ("背", e[0], e[1]), "top" => ("顶", e[0], e[2]), "left" => ("左", e[2], e[1]), _ => ("侧", e[2], e[1]) };
+            let (word, p, q) = match v { "front" => ("Front", e[0], e[1]), "back" => ("Back", e[0], e[1]), "top" => ("Top", e[0], e[2]), "left" => ("Left", e[2], e[1]), _ => ("Side", e[2], e[1]) };
             (panel::shaded(look, &cam, near.max(0.02), w, h, Mode::Lit), Some(cam), format!("{word}  {} × {}", m(p), m(q)))
         }
         "section" => {
@@ -96,13 +96,13 @@ fn one(look: &Look, ask: &Ask, name: &str, w: u32, h: u32, marks: &[(usize, V3)]
             }
             let (u, at) = crate::slice::axis(&c, look.lo, look.hi)?;
             let (t, cam) = panel::section(look, None, u, at, w, h);
-            (t, Some(cam), format!("剖面 {} = {}", ["x", "y", "z"][u], m(at)))
+            (t, Some(cam), format!("Section {} = {}", ["x", "y", "z"][u], m(at)))
         }
         "explode" => {
             let all: Vec<u32> = (0..look.w.nodes.len() as u32).collect();
-            (panel::explode(look, ask.own.as_ref().unwrap_or(&all), w, h), None, "爆炸".to_string())
+            (panel::explode(look, ask.own.as_ref().unwrap_or(&all), w, h), None, "Exploded".to_string())
         }
-        x => return Err(ApiError::bad_args(format!("检查图没有 {x} 这一格:有 {ALL}"))),
+        x => return Err(ApiError::bad_args(format!("Unknown inspection view {x}. Available: {ALL}"))),
     };
     let lens = cam.as_ref().map_or(Value::Null, |c| crate::imprint::lens(&|x, y| c.ray(x, y, aspect)));
     if let Some(cam) = cam.filter(|_| name != "section") {
@@ -163,7 +163,7 @@ pub fn picture(st: &Stage, w: &World, sc: &RScene, shown: &[(Issue, usize)], ask
         if !lens.is_null() {
             cells.push(json!({"rect": [s.0, s.1, s.2, s.3], "lens": lens}));
         }
-        crate::voice::lap(&format!("图:{name}"));
+        crate::voice::lap(&format!("image: {name}"));
     }
     let cams = crate::audit_view::best(sc, w, &near.iter().map(|x| x.1).collect::<Vec<_>>(), NEAR.0 as f32 / NEAR.1 as f32);
     for (k, (n, i)) in near.iter().enumerate() {
@@ -173,14 +173,14 @@ pub fn picture(st: &Stage, w: &World, sc: &RScene, shown: &[(Issue, usize)], ask
         paste(&mut img, &t, x, y);
         let (px, most) = (x as f32 + 4.0, NEAR.0 as f32 - 8.0);
         let who = i.who.first().map_or("", String::as_str);
-        let what = match i.kind { "穿模" => format!("插进 {} {}", i.by.as_deref().unwrap_or(""), crate::audit::cm(i.deep)), "悬空" => format!("悬空 {},下面是 {}", crate::audit::cm(i.deep), i.by.as_deref().unwrap_or("空的")), k => format!("{k}{}", i.by.as_ref().map_or(String::new(), |b| format!(":{b}"))) };
+        let what = match i.kind { "Intersection" => format!("penetrates {} by {}", i.by.as_deref().unwrap_or(""), crate::audit::cm(i.deep)), "Floating" => format!("floating by {}, below: {}", crate::audit::cm(i.deep), i.by.as_deref().unwrap_or("nothing")), k => format!("{k}{}", i.by.as_ref().map_or(String::new(), |b| format!(":{b}"))) };
         ink::text(&mut img, px, (y + NEAR.1) as f32 + 16.0, 14.0, ink::DARK, &fit(who, 14.0, most));
         ink::text(&mut img, px, (y + NEAR.1) as f32 + 33.0, 13.0, [160, 60, 20, 255], &fit(&what, 13.0, most));
         if let Some(l) = ask.lines.get(who) {
             ink::text(&mut img, px, (y + NEAR.1) as f32 + 50.0, 13.0, [70, 90, 130, 255], &fit(l, 13.0, most));
         }
     }
-    crate::voice::lap("图:毛病特写");
+    crate::voice::lap("image: issue close-ups");
     Ok((img, cells))
 }
 

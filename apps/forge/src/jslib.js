@@ -12,16 +12,16 @@
     const l = new Error().stack.split("\n").filter((l) => l.includes("node_modules"));
     Error.stackTraceLimit = was;
     const m = l.length && /.*node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)/.exec(l[0]), f = l.length && /^\s*at (.+) \(/.exec(l[l.length - 1]);
-    return (m ? "库 " + m[1] : "有个库") + (f ? " 在 " + f[1].replace(/^Object\./, "") + " 里" : " ");
+    return (m ? "Library " + m[1] : "A library") + (f ? " in " + f[1].replace(/^Object\./, "") + " " : " ");
   };
   Math.random = () => {
-    if (!loading) throw new Error(who() + "调了 Math.random,每次结果不一样,所以不能用。改法:它收随机函数的,把 rand 传进去:let n = 0,再传 () => rand(n++);不收的,这个函数用不了,只拿库算点,形状自己建:solid(\"名\", { pos, tris })、tube、plate");
+    if (!loading) throw new Error(who() + "called Math.random, which is nondeterministic. If it accepts a random function, set let n = 0 and pass () => rand(n++). Otherwise use the library only for points and build geometry with solid(\"name\", { pos, tris }), tube or plate");
     seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
     return seed / 0x80000000;
   };
   const Real = Date;
   const now = () => {
-    if (!loading) throw new Error(who() + "读了当前时间,每次结果不一样,所以不能用:把时间当参数传给它");
+    if (!loading) throw new Error(who() + "read the current time, which is nondeterministic. Pass time as a parameter instead");
     return 0;
   };
   globalThis.Date = new Proxy(Real, {
