@@ -236,6 +236,7 @@ pub struct Grain {
     fibre: f32,
     deep: f32,
     rough: f32,
+    ray: f32,
 }
 
 pub struct Seen {
@@ -249,6 +250,7 @@ pub struct Bend {
     ripple: f32,
     row: f32,
     end: f32,
+    flat: f32,
 }
 
 const LEVELS: usize = 5;
@@ -290,24 +292,57 @@ impl Grain {
         let list = |k: &str, d: &[f32]| m.params.get(k).cloned().unwrap_or_else(|| d.to_vec());
         let three = |k: &str| { let v = list(k, &[0.0; 3]); [0, 1, 2].map(|i| v.get(i).copied().unwrap_or(0.0)) };
         let small = m.base_tex.as_ref().zip(m.data_tex.as_ref()).and_then(|(a, b)| levels(st, a, b)).ok_or_else(|| engine_api::ApiError::bad_args(format!("Material {mat} is not a stock material")))?;
-        Ok(Grain { small, wave: three("stock.wave"), pore: three("stock.pore"), mean: three("stock.mean").map(|x| x.max(1e-4)), fibre: list("stock.fibre", &[0.14])[0], deep: list("stock.deep", &[1.0])[0], rough: m.num("surf.rough") })
+        Ok(Grain { small, wave: three("stock.wave"), pore: three("stock.pore"), mean: three("stock.mean").map(|x| x.max(1e-4)), fibre: list("stock.fibre", &[0.14])[0], deep: list("stock.deep", &[1.0])[0], rough: m.num("surf.rough"), ray: list("stock.ray", &[0.0])[0] })
     }
 
-    pub fn bend(&self, at: [f32; 4], end: f32) -> Bend {
+    fn fleck(&self, p: V3, row: f32, wide: f32) -> f32 {
+        let r = fm::sqrtf(p[0] * p[0] + p[1] * p[1]).max(1e-4);
+        let turn = fm::atan2f(p[1], p[0]);
+        let (mut most, seed) = (0f32, (row * 97.0) as i32);
+        for (band, gap, long, thick) in [(0.031f32, 0.0052f32, 0.034f32, 0.00013f32), (0.013, 0.0021, 0.012, 0.00006)] {
+            let j = (r / band).floor();
+            let mid = (j + 0.5) * band;
+            let many = (core::f32::consts::TAU * mid / gap).round().max(3.0);
+            let t = (turn / core::f32::consts::TAU + 0.5) * many;
+            let i = t.floor();
+            let shift = chance(i as i32, j as i32, seed);
+            let z = p[2] / long + shift * 7.0;
+            let k = z.floor();
+            let own = |n: i32| chance(i as i32 * 31 + n, j as i32 * 17 + seed, k as i32 * 7 + n);
+            if own(1) > 0.72 {
+                continue;
+            }
+            let (dz, dr) = ((z - k - 0.5) * 2.0 / (0.55 + 0.4 * own(2)), (r - mid) * 2.0 / band / (0.6 + 0.4 * own(3)));
+            let lens = 1.0 - dz * dz - dr * dr;
+            if lens <= 0.0 {
+                continue;
+            }
+            let bow = 0.0011 * (cloud([p[2] * 60.0 + i, r * 90.0, row * 50.0]) - 0.5);
+            let off = ((t - i - 0.3 - 0.4 * own(4)) * gap * r / mid + bow).abs();
+            let (own, soft) = (thick * (0.7 + 0.9 * own(5)) * fm::sqrtf(lens), wide.max(0.00005));
+            most = most.max(((own + soft - off) / (2.0 * soft)).clamp(0.0, 1.0) * (own / soft).min(1.0) * lens.min(0.25) * 4.0);
+        }
+        most
+    }
+
+    pub fn bend(&self, at: [f32; 4], n: V3) -> Bend {
+        let end = n[2].abs();
         let (q, row) = ([at[0] * ACROSS, at[1], at[2]], at[3]);
         let (a, b) = ([q[0] * 2.6, q[1] * 2.6, q[2] * 0.42 + row * 97.0], [q[0] * 11.0, q[1] * 11.0, q[2] * 1.7 + row * 41.0]);
         let swap = |p: V3, k: f32| [p[1] + k, p[0] + k, p[2] + k];
         let w = [cloud(a), cloud(swap(a, 19.7)), cloud(b), cloud(swap(b, 7.3))].map(|x| x - 0.5);
         let ripple = (cloud([q[0] * 42.0, q[1] * 42.0, q[2] * 5.0 + row * 13.0]) - 0.5) * self.wave[1] * 0.42 + knot(q, row);
-        Bend { off: [w[0] * self.wave[0] + w[2] * self.wave[1], w[1] * self.wave[0] + w[3] * self.wave[1]], ripple, row: (w[0] + 0.8 * w[2] + 0.25 * (ripple / self.wave[1].max(1e-5)).clamp(-0.5, 0.5)) * 0.6 * self.wave[2], end }
+        Bend { off: [w[0] * self.wave[0] + w[2] * self.wave[1], w[1] * self.wave[0] + w[3] * self.wave[1]], ripple, row: (w[0] + 0.8 * w[2] + 0.25 * (ripple / self.wave[1].max(1e-5)).clamp(-0.5, 0.5)) * 0.6 * self.wave[2], end, flat: { let l = fm::sqrtf(q[0] * q[0] + q[1] * q[1]).max(1e-5); ((n[0] * q[0] + n[1] * q[1]) / l).abs() } }
     }
 
-    pub fn read(&self, at: [f32; 4], b: &Bend, blur: [usize; 2]) -> Seen {
+    pub fn read(&self, at: [f32; 4], b: &Bend, blur: [usize; 2], foot: f32) -> Seen {
         let p = [at[0] * ACROSS + b.off[0], at[1] + b.off[1]];
         let year = crate::scene::sample(&self.small[0][blur[0].min(LEVELS - 1)], [(fm::sqrtf(p[0] * p[0] + p[1] * p[1]) + b.ripple) / ACROSS, at[3] + b.row]);
         let cell = crate::scene::sample(&self.small[1][blur[1].min(LEVELS - 1)], [(p[0] + at[2] * 0.011) / TILE, (p[1] + at[2] * 0.015) / TILE]);
         let pore = cell[0] * year[3] * 1.25 + cell[3] * 0.5;
         let k = fm::powf(2.0, (cell[2] - 0.5) * 6.0 * self.fibre) * (1.0 - pore * self.pore[0]).max(0.05) * (1.0 - 0.4 * b.end * b.end);
+        let ray = if self.ray > 0.0 { self.ray * self.fleck([p[0], p[1], at[2]], at[3], foot * 0.5) } else { 0.0 };
+        let k = k * (1.0 + ray * if b.end > 0.6 { 0.12 } else { 0.26 - 0.62 * b.flat });
         Seen { color: [0, 1, 2].map(|i| self.mean[i] * fm::powf(year[i].max(1e-4) / self.mean[i], self.deep) * k), height: -pore * self.pore[1], rough: (self.rough + 0.16 * pore + 0.05 * (cell[2] - 0.5) + 0.2 * b.end * b.end).clamp(0.04, 1.0) }
     }
 }
