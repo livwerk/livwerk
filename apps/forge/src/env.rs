@@ -77,6 +77,8 @@ const KIT: &[(&str, &str)] = &[
     ("graft.js", include_str!("kit/graft.js")),
     ("instance.js", include_str!("kit/instance.js")),
     ("contract.js", include_str!("kit/contract.js")),
+    ("world.js", include_str!("kit/world.js")),
+    ("world_tiles.js", include_str!("kit/world_tiles.js")),
     ("last.js", include_str!("kit/last.js")),
 ];
 

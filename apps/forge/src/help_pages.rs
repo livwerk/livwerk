@@ -16,6 +16,7 @@ pub const PAGES: &[(&str, &str, u32)] = &[
     ("checking", include_str!("guide/checking.md"), PAGE),
     ("trees", include_str!("pages/trees.md"), PAGE),
     ("buildings", include_str!("pages/buildings.md"), PAGE),
+    ("worlds", include_str!("pages/worlds.md"), PAGE),
     ("physics", include_str!("pages/physics.md"), PAGE),
     ("film", include_str!("pages/film.md"), PAGE),
     ("sculpt", include_str!("pages/sculpt.md"), PAGE),
@@ -33,7 +34,7 @@ pub const ALIAS: &[(&str, &str)] = &[
     ("part", "parts"), ("parameters", "parts parameters"), ("vary", "parts parameters"), ("project", "parts files"), ("script", "parts files"), ("derive", "parts derive"), ("slots", "parts slots"), ("interface", "interfaces"), ("mount", "interfaces mount"), ("sockets", "interfaces mount"), ("replace", "interfaces replace"), ("upgrade", "interfaces replace"), ("package", "packages"), ("npm", "packages"), ("lock", "packages use"), ("pack", "packages zip"),
     ("budgets", "export budget"), ("report", "export budget"), ("rendering", "export render"), ("printing", "export print"),
     ("inspect", "checking inspect"), ("steps", "checking inspect"), ("ask", "checking"), ("check", "checking"), ("finish", "checking"), ("errors", "checking errors"), ("error", "checking errors"), ("troubleshooting", "checking errors"),
-    ("tree", "trees"), ("building", "buildings"), ("terrain", "buildings ground"), ("organic", "sculpt"), ("sculpting", "sculpt"), ("fit", "photo"), ("asset", "assets"), ("state", "interact"),
+    ("tree", "trees"), ("building", "buildings"), ("terrain", "buildings ground"), ("world", "worlds"), ("tiles", "worlds tiles"), ("streaming", "worlds tiles"), ("organic", "sculpt"), ("sculpting", "sculpt"), ("fit", "photo"), ("asset", "assets"), ("state", "interact"),
     ("import", "cli"), ("run", "cli run"), ("flags", "cli"), ("trace", "cli output"), ("commands", "groups"), ("all", "groups"), ("topic", "topics"),
 ];
 
