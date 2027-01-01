@@ -8,7 +8,7 @@ use std::rc::Rc;
 pub(crate) mod cards;
 
 pub fn read(mut core: Core, args: &[String]) -> Result<String, ApiError> {
-    let usage = || ApiError::bad_args("Usage: livwerk inspect parts/foo.livwerk.js --describe [--preset library] [--param width] [--slot handle]");
+    let usage = || ApiError::bad_args("Usage: livwerk inspect parts/foo.livwerk.js --describe [--preset library] [--param width] [--slot handle] [--contract]");
     let [src, flag, options @ ..] = args else { return Err(usage()) };
     if flag != "--describe" || !crate::pkg::script_name(src) {
         return Err(usage());
@@ -17,6 +17,8 @@ pub fn read(mut core: Core, args: &[String]) -> Result<String, ApiError> {
         [key, out] if key == "--card" => (&options[..0], Some(out)),
         _ => (options, None),
     };
+    let whole = target.is_some() || options.iter().any(|o| o == "--contract");
+    let options: Vec<String> = options.iter().filter(|o| *o != "--contract").cloned().collect();
     let mut filter = json!({});
     let mut preset = None;
     for pair in options.chunks(2) {
@@ -34,6 +36,9 @@ pub fn read(mut core: Core, args: &[String]) -> Result<String, ApiError> {
             return Err(usage());
         }
         filter[key] = json!(name);
+    }
+    if whole {
+        filter["contract"] = json!(true);
     }
     let path = Path::new(src);
     if !path.is_file() {
@@ -71,7 +76,9 @@ pub fn read(mut core: Core, args: &[String]) -> Result<String, ApiError> {
     let core = Rc::new(RefCell::new(core));
     let error = |e| ApiError::new("script", crate::jslib::named(e));
     let mut js = crate::env::env(core.clone()).map_err(error)?;
-    core.borrow_mut().reg = Default::default();
+    if !whole {
+        core.borrow_mut().reg = Default::default();
+    }
     let description = js.import_result(&entry).map_err(error)?;
     match target {
         Some(out) => cards::save(&file, out, &description),

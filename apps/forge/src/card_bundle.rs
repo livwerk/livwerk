@@ -11,7 +11,7 @@ pub(crate) fn attachment(argv: &[String], extra: &[&dyn engine_api::Plugin]) -> 
     let card = detail::load(file)?;
     let (reg, ctx) = crate::boot_with(extra);
     let core = crate::script::Core::new(reg, ctx);
-    let desc = crate::describe::read(core, &[(*src).to_owned(), "--describe".into()])?;
+    let desc = crate::describe::read(core, &[(*src).to_owned(), "--describe".into(), "--contract".into()])?;
     let path = engine_jshost::tidy(&std::path::absolute(src).map_err(io)?);
     if describe_card(&path, &desc)? != card { return Err(ApiError::bad_args("The author card differs from the card the factory produces now")); }
     let bytes = card.to_string().into_bytes();
