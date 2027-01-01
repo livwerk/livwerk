@@ -2,6 +2,7 @@
 (() => {
   const { V, Fr, Piece, Spot, dim, dims, designRule } = K;
   const holes = new WeakMap();
+  (K.keyed ??= []).push(holes);
   const border = (pose, size, normal, radius) => {
     const [u, v] = Fr.ID.m.filter((axis) => !V.dot(axis, normal));
     const center = V.mul(V.had(normal, size), 0.5);

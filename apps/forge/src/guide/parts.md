@@ -81,4 +81,5 @@ export default ({ height }, { knob: Knob = BallKnob }) => { … }
 ```
 
 - Swap: `Lamp.derive({ slots: { knob: LeafKnob } })`. The replacement's card must say `provide: "lamp.knob"`.
+- Mounting holes, swapping placed parts, upgrades: `help interfaces`.
 - Adjust the piece in a slot: `Lamp.derive({ size: 0.02 }, { slot: "knob" })`.
