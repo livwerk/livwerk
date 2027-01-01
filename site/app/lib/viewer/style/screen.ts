@@ -126,6 +126,13 @@ const dots = wgslFn(`fn dot_screen(c: vec3f, at: vec2f, cell: f32, turn: f32, mu
   return mix(c, ink, much * (1.0 - smoothstep(r - 0.6 / cell, r + 0.6 / cell, length(fract(g) - 0.5))));
 }`)
 
+const sheet = wgslFn(`fn she_paper(c: vec3f, at: vec2f, cell: f32, much: f32) -> vec3f {
+  let t = clamp(0.55 * she_wave(at / (2.6 * cell), 1.0) + 0.4 * she_wave(at / (5.0 * cell) + 9.0, 2.0) + 0.3 * she_wave(at / (1.3 * cell), 3.0), -1.0, 1.0);
+  let dark = 1.0 - clamp(dot(c, vec3f(0.3, 0.6, 0.1)), 0.0, 1.0);
+  return max(c * (1.0 + much * (0.16 * dark * t + 0.05 * t)), vec3f(0.0));
+}
+${noises('she')}`)
+
 type V4 = T.Node<'vec4'>
 const unit = (frame: Frame) => {
   const u = uniform(1)
@@ -185,6 +192,10 @@ export function passStep(p: Values, order: number): Step | null {
   if (p.pass === 'halftone') return {
     order,
     make: (input, frame) => vec4(dots((input as unknown as { rgb: T.Node<'vec3'> }).rgb, screenCoordinate.xy, unit(frame).mul(num(p.size, 7)), float(num(p.turn, 45)), float(num(p.amount, 0.6)), vec3(...tint(p.color, '#0d0a14'))) as unknown as T.Node<'vec3'>, 1) as Color,
+  }
+  if (p.pass === 'paper') return {
+    order,
+    make: (input, frame) => vec4(sheet((input as unknown as { rgb: T.Node<'vec3'> }).rgb, screenCoordinate.xy, unit(frame).mul(num(p.size, 1)), float(num(p.amount, 1))) as unknown as T.Node<'vec3'>, 1) as Color,
   }
   if (!['grade', 'vignette', 'grain'].includes(String(p.pass))) return null
   const on = p.pass === 'grade', size = uniform(new T.Vector2(1, 1))

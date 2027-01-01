@@ -39,6 +39,7 @@ class Sandbox {
   async run(code: string, size: [number, number], steps: number, params: number[][], again: boolean) {
     const { device } = this, [w, h] = size
     const lost = device.lost.then(() => { throw new Error('stopped the graphics card') })
+    lost.catch(() => {})
     device.pushErrorScope('validation')
     const module = device.createShaderModule({ code })
     const told = (await module.getCompilationInfo()).messages.find(m => m.type === 'error')
