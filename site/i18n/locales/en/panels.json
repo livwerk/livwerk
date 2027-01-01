@@ -20,6 +20,9 @@
     "updating": "Updating…",
     "tris": "{n} triangle | {n} triangles",
     "deselect": "Clear selection",
+    "open": "Open",
+    "shut": "Close",
+    "use": "Use",
     "noWebgl": "This browser can’t show 3D. WebGL 2 is turned off or unavailable. You can still edit and export.",
     "old": "The last run failed. This is the model from before it.",
     "rough": "Quick preview"

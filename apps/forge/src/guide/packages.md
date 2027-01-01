@@ -43,6 +43,12 @@ RippleLamp.derive({ height: 0.3, lacquer: "#193f46" })().on(stand)
 
 The entry file exports a `part` card and a default function: `help parts files`. Do not list `livwerk` in `dependencies`. Ask before running `npm publish`.
 
+## release: when a new version breaks models
+
+`livwerk registry` compares each part with the registry file it replaces. Removed or tighter parameters, slots, presets, mounting holes, joints, goals or piece names need a new major version; otherwise nothing is written. `--against owner/repo` compares with a published one, `--against none` skips it.
+
+`livwerk update` lists the same differences and stops at breaking ones until you add `--breaking`. `livwerk inspect <file> --describe --contract` prints what is compared. To move placed parts to a new version: `help interfaces replace`.
+
 ## workspace: several packages in one repository
 
 Root `package.json` with `"workspaces": ["packages/*"]`: they import each other by name without installing. `"livwerk": { "entry": "./main.livwerk.js", "out": "./out" }` lets `livwerk run` work with no arguments.

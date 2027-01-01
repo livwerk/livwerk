@@ -298,6 +298,7 @@
     return out.join("\n");
   };
 
+  const leadOf = (m, r) => { const g = r.name && m.rules.find((x) => x.kind === "gear" && x.ends[1] === r.name); return g ? { joint: g.ends[0], ratio: g.ratio } : undefined; };
   K.hinged = (p) => !!p.mated?.rules.some((r) => r.joint);
   K.jointed = (asm) => {
     const m = asm.mated, now = solve(asm), up = asm.kids.map((_, i) => i), root = (i) => (up[i] === i ? i : up[i] = root(up[i]));
@@ -309,7 +310,7 @@
       if (shut) have.add(pair(rules[i]));
       if (!r.joint && !shut) return [];
       const f = b.body === undefined ? Fr.ID : now.frames[b.body], at = V.add(f.t, Fr.app(f.m, b.p)), axis = Fr.app(f.m, b.d), v = shut ? 0 : now.at.get(r.name), [lo, hi] = r.range ?? (r.kind === "rail" ? [-1, 1] : [-180, 180]);
-      return [{ name: r.name ?? label(r.ends[0]), at, axis, range: [lo - v, hi - v], slide: r.kind === "rail" || undefined, led: !r.range || m.rules.some((g) => g.kind === "gear" && g.ends[1] === r.name) || undefined, mine: crew(a.body), base: b.body === undefined ? [] : crew(b.body) }];
+      return [{ name: r.name ?? label(r.ends[0]), at, axis, range: [lo - v, hi - v], slide: r.kind === "rail" || undefined, now: +v.toFixed(6), lead: leadOf(m, r), led: !r.range || m.rules.some((g) => g.kind === "gear" && g.ends[1] === r.name) || undefined, mine: crew(a.body), base: b.body === undefined ? [] : crew(b.body) }];
     });
   };
   K.poser = (asm) => {

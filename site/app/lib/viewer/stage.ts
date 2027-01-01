@@ -82,7 +82,12 @@ export class Stage {
     this.watcher.observe(host)
     const el = this.renderer.domElement
     el.addEventListener('pointerdown', (e) => (this.down = { x: e.clientX, y: e.clientY }))
-    el.addEventListener('click', (e) => Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) < 5 && this.options.onPick?.(this.pick(e), false))
+    el.addEventListener('click', (e) => {
+      if (Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) >= 5) return
+      const id = this.pick(e)
+      if (options.embed) this.operate(id)
+      this.options.onPick?.(id, false)
+    })
     el.addEventListener('dblclick', (e) => this.options.onPick?.(this.pick(e), true))
     this.resize()
     this.tick()
@@ -211,6 +216,17 @@ export class Stage {
   sizeOf(id: string) {
     const list = this.model?.parts.get(id)
     return list ? (boxOf(list).getSize(new THREE.Vector3()).toArray() as [number, number, number]) : null
+  }
+
+  operable(id: string) {
+    const operator = this.model?.operator, control = operator?.control(this.model?.parts.get(id)?.[0] ?? null)
+    return control ? { name: control.name, opens: control.do.some(d => 'open' in d), open: operator!.isOpen(control) } : null
+  }
+
+  operate(id: string) {
+    const operator = this.model?.operator, control = operator?.control(this.model?.parts.get(id)?.[0] ?? null)
+    if (control) operator!.press(control)
+    this.touch()
   }
 
   highlight(id: string, reset = false) {
@@ -386,6 +402,7 @@ export class Stage {
       this.wanted = true
     }
     this.controls.update(dt)
+    if (this.model?.operator?.step(dt)) this.wanted = true
     if (this.mixer && this.playing) {
       this.mixer.update(dt)
       this.wanted = true

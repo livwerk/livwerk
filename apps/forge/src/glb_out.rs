@@ -356,7 +356,8 @@ pub fn write_opts(st: &Stage, ids: &[String], save: &Save, warn: &mut Vec<String
     }
     more.clouds(&mut o, st.clouds.iter(), save.pack);
     more.lamps(&save.lamps, save.sun);
-    let top = more.top;
+    let mut top = more.top;
+    let interact = top.as_object_mut().and_then(|t| t.remove("interact"));
     let spare = if save.pack { crate::glb_pack::pack(&mut o.views, &o.accs, &mut o.bin) } else { None };
     let crate::glb_pic::Pictures { textures, images, end, data } = crate::glb_pic::write(st, &mut o, &tex_names, save, &mut used)?;
     let mut buffers = vec![json!({"byteLength": end})];
@@ -365,6 +366,9 @@ pub fn write_opts(st: &Stage, ids: &[String], save: &Save, warn: &mut Vec<String
         used.insert("EXT_meshopt_compression");
     }
     let mut doc = json!({"asset": {"version": "2.0", "generator": "Livwerk"}, "scene": 0, "scenes": [{"nodes": roots}], "nodes": nodes, "buffers": buffers});
+    if let Some(i) = interact {
+        doc["scenes"][0]["extras"]["livwerk"]["interact"] = i;
+    }
     if top.as_object().is_some_and(|t| !t.is_empty()) {
         doc["extensions"] = top;
     }

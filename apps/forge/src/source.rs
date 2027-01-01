@@ -1,4 +1,4 @@
-use super::{ApiError, Value, json, clean, detail, directory, leaf, open_limited, unique, valid, SIZE};
+use super::{ApiError, Value, json, clean, contract, detail, directory, leaf, open_limited, unique, valid, SIZE};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{Read, Write};
@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 #[path = "source_build.rs"] mod build;
+#[path = "source_check.rs"] mod check;
 #[path = "source_merge.rs"] mod merge;
 #[path = "source_registry.rs"] mod registry;
 #[path = "source_remote.rs"] mod remote;
@@ -25,10 +26,12 @@ const USAGE: &str = "livwerk search [words] [--provide interface] [--match key=v
 livwerk add <part>... [--registry source] [--dry-run] [--json]
   @ada/lamp               a part listed at livwerk.org/parts
   ada/my-parts/lamp       a part in any public GitHub repository; append #tag or #commit to choose a version
-livwerk update [part]... [--dry-run] [--diff] [--keep-local | --overwrite] [--json]
+livwerk update [part]... [--dry-run] [--diff] [--keep-local | --overwrite] [--breaking] [--json]
   Merges upstream changes into copied parts. Your edits stay; overlapping edits stop the update.
-livwerk registry [package folder | card.livwerk.json]... [--out registry.json]
+  A new version that removes parameters, slots, sockets, joints, goals or pieces needs --breaking.
+livwerk registry [package folder | card.livwerk.json]... [--out registry.json] [--against source | none]
   Writes the file that makes a GitHub repository installable. Commit it at the repository root.
+  Compares every part with the last registry and refuses a breaking change without a new major version.
 source: a GitHub owner/repository, an HTTPS URL or a local JSON file.
 Run add and update at the project root. Review copied code before use.";
 

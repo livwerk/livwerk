@@ -52,6 +52,10 @@
     for (const k of ["friction", "bounce"]) { const q = near(p, k); if (q) out[k] = q.phys[k]; }
     return Object.keys(out).length ? { ...USUAL, ...out } : undefined;
   };
+  K.weightOf = (p) => {
+    const rides = (q) => { for (let b = q.base; b; b = b.parent) if (b === p || rides(b)) return true; return false; };
+    return +[p, ...(p.parent?.kids ?? []).filter((q) => q !== p && !q.hidden && rides(q))].reduce((s, q) => s + weigh(q).mass, 0).toPrecision(6);
+  };
   K.weighed = (p) => !!(near(p, "mass") ?? near(p, "density")) || p.kind === "group" && !K.sealed(p) && p.kids.some(K.weighed);
   Piece.prototype.physics = function (o) {
     if (o === undefined) return K.physicsOf(this);
