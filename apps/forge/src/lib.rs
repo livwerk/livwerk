@@ -30,6 +30,7 @@ mod slice; mod sm; mod smoke; mod solid; mod space; mod splash; mod splat_ply; m
 mod surface; mod suv; mod suv_work; mod swe; mod sweep; mod talk; mod text3d; mod thaw; mod thin; mod thread; mod tnoise; mod toon; mod touch; mod tree; mod tree_light; mod trim; mod tree_mesh;
 mod ttf; mod turned; mod types; mod types_ts; mod unit; mod unwrap; mod usda; mod vary; mod version; mod view; mod visible; mod voice; mod vox; mod warp; mod way; mod wear; mod wear_size; mod weights; mod wtransfer; mod zone;
 mod disk; mod team; mod world;
+mod style; mod support; mod surface_more;
 pub mod kit;
 #[cfg(any(target_arch = "wasm32", feature = "node"))]
 extern crate engine_jsweb as engine_jshost;

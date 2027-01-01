@@ -295,6 +295,10 @@ pub fn ask(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
         "section" => crate::slice::section(&w, &if a["a"].is_null() { (0..w.nodes.len() as u32).collect() } else { find(&w, &a["a"])? }, a)?,
         "visible" => crate::sight::visible(&w, a)?,
         "sweep" => crate::sweep::sweep(&w, a)?,
+        "materials" => {
+            let own = if a["a"].is_null() { None } else { Some(find(&w, &a["a"])?.iter().map(|i| w.ids[w.nodes[*i as usize].id as usize].clone()).collect::<Vec<_>>()) };
+            crate::support::report(st, own.as_deref())
+        }
         "report" => crate::quality::report(core, &w)?,
         x => return Err(ApiError::not_found(format!("Unknown scene query: {x}"))),
     })

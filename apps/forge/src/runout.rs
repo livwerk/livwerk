@@ -216,6 +216,7 @@ fn write_all(core: &mut Core, dir: &Path, o: &Opts, report: &mut Value) -> Resul
     let st = core.ctx.get::<Stage>();
     let (objs, tris, size) = objects(st);
     clock.lap("objects");
+    (report["materials"], report["note"]) = crate::support::brief(st);
     let used: std::collections::BTreeSet<String> = st.objs.values().flat_map(|o| o.mesh.mats.iter().cloned()).collect();
     (report["objects"], report["tris"], report["size"], report["mats"]) = (json!(objs), json!(tris), size, json!(used));
     if tris == 0 {
