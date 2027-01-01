@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 21,
+  "tags": [
+    "mechanics",
+    "modules",
+    "motion"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Astronomical clock",
+      "blurb": "Real teeth from the spring to the planets. Take one wheel out and the clock stands still; slide it back on and everything turns."
+    }
+  }
+}

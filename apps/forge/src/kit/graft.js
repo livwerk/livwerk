@@ -75,6 +75,7 @@
         for (const s of Object.values(q.spots ?? {})) if (s.piece) s.piece = live(s.piece);
       }
       for (const k of ["base", "held", "twin"]) if (q[k]) q[k] = live(q[k]);
+      if (q.game?.hinge?.lead) q.game = { ...q.game, hinge: { ...q.game.hinge, lead: { ...q.game.hinge.lead, piece: live(q.game.hinge.lead.piece) } } };
       if (q.wiring?.part) q.wiring = { ...q.wiring, part: live(q.wiring.part) };
       if (q.wires) q.wires = q.wires.map((l) => l.map(live));
       if (!loaded(q) || !q.mated) continue;
