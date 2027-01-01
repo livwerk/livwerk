@@ -211,6 +211,23 @@
     height(x, z) {
       return this.land.height(x, z);
     }
+    tour(path, { above = 12, ahead = 40, tilt = 0.12, keys = 24, ...view } = {}) {
+      const p = smooth(path, 4, this.who + " tour"), floor = this.sea ?? -Infinity, run = [0];
+      p.forEach((q, i) => i && run.push(run[i - 1] + long(q[0] - p[i - 1][0], q[2] - p[i - 1][2])));
+      const ground = p.map((q) => Math.max(floor, this.height(q[0], q[2]))), wide = Math.ceil(ahead / 4);
+      const high = blur(blur(ground.map((_, i) => Math.max(...ground.slice(Math.max(0, i - wide), i + wide + 1))), wide), wide), all = run.at(-1);
+      const at = (s) => {
+        let i = 0;
+        while (i < run.length - 2 && run[i + 1] < s) i++;
+        const t = (s - run[i]) / (run[i + 1] - run[i] || 1);
+        return [mix(p[i][0], p[i + 1][0], t), mix(high[i], high[i + 1], Math.min(t, 1)) + above, mix(p[i][2], p[i + 1][2], t)];
+      };
+      const list = Array.from({ length: keys + 1 }, (_, k) => {
+        const eye = at(all * k / keys), to = at(all * k / keys + ahead);
+        return { ...view, eye, look: [to[0], to[1] - ahead * tilt, to[2]] };
+      });
+      return { ...list[0], to: list.slice(1), ease: "linear" };
+    }
     recipe(kind) {
       const at = /^cell (-?\d+) (-?\d+)$/.exec(kind);
       if (at && this.fill) return () => this.fill(this.area(+at[1], +at[2]));
@@ -228,7 +245,7 @@
     if (K.worlds.some((w) => w.name === name)) throw new Error("There is already a world named " + name);
     const w = new World(name, o);
     K.worlds.push(w);
-    return Object.freeze({ name, size: w.size, height: (x, z) => w.height(x, z), spot: (x, z) => w.land.spot(x, z) });
+    return Object.freeze({ name, size: w.size, height: (x, z) => w.height(x, z), spot: (x, z) => w.land.spot(x, z), tour: (path, more) => w.tour(path, more) });
   }, { noise, fbm, ridge });
   K.worldTools = { hash, chance, long };
 })();

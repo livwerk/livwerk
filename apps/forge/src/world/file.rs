@@ -216,7 +216,7 @@ impl Store {
             let c = self.chunk(k, g.lods[0])?;
             (tris, draws) = (tris + c.tris * g.at.len(), draws + c.ps.len());
             nodes[i + b.meshes.len()]["mesh"] = lods[0]["mesh"].clone();
-            nodes[i + b.meshes.len()]["extras"] = json!({"livwerk": {"part": "kind", "kind": g.kind, "count": g.at.len(), "lods": lods}});
+            nodes[i + b.meshes.len()]["extras"] = json!({"livwerk": {"part": "kind", "kind": g.kind, "count": g.at.len(), "unit": quant(k).s, "lods": lods}});
         }
         let mut uses: BTreeSet<String> = BTreeSet::new();
         let (mut images, mut textures) = (Vec::new(), Vec::new());

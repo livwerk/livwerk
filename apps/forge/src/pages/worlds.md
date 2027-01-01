@@ -55,4 +55,8 @@ Level 0 is full detail. Each level above covers four tiles below it; from level 
 
 ## camera: pictures and films of a world
 
-render and shot load only the tiles their camera path needs, with detail chosen for the closest moment of the shot, so nothing pops. Give positions with eye and look. Long flights: several shots use less memory.
+render and shot load only the tiles their camera path needs, with detail chosen for the closest moment of the shot, so nothing pops. Give positions with eye and look, or fly along a path at a height above the ground:
+
+shot(8, isle.tour([[-300, 80], [0, 160], [260, 40]], { above: 15, lens: 24 }))
+
+Long flights: several shots use less memory.

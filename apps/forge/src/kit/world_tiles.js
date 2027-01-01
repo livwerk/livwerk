@@ -184,6 +184,7 @@
     const s = w.start ?? {}, far = w.size * 0.55, at = s.eye ?? [-far * 0.3, Math.max(w.height(0, far * 0.6), w.sea ?? 0) + w.size * 0.12, far * 0.6], to = s.look ?? [0, w.height(0, 0), 0];
     return [...at, 720, ...K.V.norm(K.V.sub(to, at)), 1];
   };
+  const home = (w) => lay(w, [usual(w)], { tau: 2.5, most: 1.2e6 });
   const flush = K.flush;
   K.flush = () => {
     flush();
@@ -191,11 +192,17 @@
     for (const w of K.worlds) {
       if (w.laid) continue;
       w.laid = {};
-      lay(w, [usual(w)], { tau: 2.5, most: 1.2e6 });
+      home(w);
     }
+  };
+  const develop = K.develop;
+  K.develop = () => {
+    develop();
+    K.worlds.filter((w) => w.staged).forEach(home);
   };
   K.staged = (cams, size) => {
     for (const w of K.worlds) {
+      w.staged = true;
       const eyes = cams.map((c) => K.sight(c, size)), got = lay(w, eyes, { most: engine.call("__draft", null) ? 1.5e6 : 4e6, tau: engine.call("__draft", null) ? 2 : 1 });
       engine.call("__echo", w.name + ": " + got.tiles + " tiles for this camera (" + got.levels.map((n, l) => n + " at level " + l).join(", ") + "), " + (got.tris / 1e6).toFixed(2) + "M triangles stored, " + (got.shown / 1e6).toFixed(1) + "M drawn, about " + got.mb + " MB on the graphics card" + (w.laid.tau > 1.01 ? ", detail reduced " + w.laid.tau.toFixed(1) + "×" : ""));
     }
