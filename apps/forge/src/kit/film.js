@@ -26,7 +26,8 @@
     else if (o.sky) {
       if (typeof o.sky !== "object") throw new Error("shot sky expects numeric settings { pitch: 11, color: [1, 0.62, 0.32], intensity: 3 } (see help film.sky) or an environment map: import dusk from \"asset:name\"");
       API.forge.call("film.sky", o.sky);
-    } else if (!K.lit) API.forge.call("film.sky", {});
+    } else if (K.styleNow && !K.lamped) K.filmed();
+    else if (!K.lit) API.forge.call("film.sky", {});
     const look = engine.call("film.mark", K.photo?.show ? { photo: K.photo } : {}), last = shots.at(-1), fade = shots.length ? o.fade ?? 0 : 0;
     if (fade && !(fade > 0 && fade < Math.min(secs, last.secs))) throw new Error("fade is the crossfade duration in seconds and must be shorter than both shots");
     const start = last ? last.end - fade : 0;
@@ -196,9 +197,9 @@
     shots.forEach((s, i) => {
       if (only && !only.includes(i + 1)) return;
       const n = Math.max(1, Math.round(s.secs * fps)), { cam, sub } = eyesOf(s, i + 1, n, fps, size[0] / size[1]);
-      const meter = tone(s, i, cam);
+      const meter = ["cel", "paint"].includes(K.styleNow?.shade?.model) ? undefined : tone(s, i, cam);
       K.staged?.(cam, size);
-      const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, ...K.sampled(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: 3 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, meter, fur: K.furMark() || undefined, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
+      const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, ...K.sampled(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: 3 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, ...(K.styleNow ? { style: K.styleNow } : {}), meter, fur: K.furMark() || undefined, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
       device = r.device;
       issues.push(...r.issues.map((x) => "Shot " + (i + 1) + ": " + x));
       done.push({ path: r.path, secs: r.secs, fade: only ? 0 : s.fade });

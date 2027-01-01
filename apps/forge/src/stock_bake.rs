@@ -36,7 +36,20 @@ pub fn bake(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
         jobs.push((id, list, area));
     }
     let dense = dense.min(fm::sqrtf(room / all.max(1e-6)));
-    for (id, list, area) in jobs {
+    let near: Vec<f32> = jobs.iter().map(|(id, _, _)| {
+        let (lo, hi) = st.objs.get(id).map_or(([0.0; 3], [0.0; 3]), |o| o.bounds());
+        a["eyes"].as_array().into_iter().flatten().map(|e| {
+            let e: Vec<f32> = e.as_array().into_iter().flatten().filter_map(|x| x.as_f64().map(|x| x as f32)).collect();
+            if e.len() < 7 { return 0.0; }
+            let d = [0, 1, 2].map(|k| (lo[k] - e[k]).max(e[k] - hi[k]).max(0.0));
+            let mid = sub(mul(add(lo, hi), 0.5), [e[0], e[1], e[2]]);
+            if dot(mid, [e[4], e[5], e[6]]) < -dist(lo, hi) { 0.0 } else { e[3] * 1.15 / len(d).max(0.02) }
+        }).fold(dense, f32::max).min((dense * 5.0).max(900.0))
+    }).collect();
+    let want: f32 = jobs.iter().zip(&near).map(|(j, d)| j.2 * d * d).sum();
+    let fit = fm::sqrtf((room * 1.5 / want.max(1.0)).min(1.0));
+    for ((id, list, area), own) in jobs.into_iter().zip(near) {
+        let dense = (own * fit).max(dense);
         let (mut m, xf) = { let o = st.obj(&id)?; (o.mesh.clone(), o.xf) };
         let size = ((fm::sqrtf(area) * dense) as u32).next_multiple_of(64).clamp(128, most);
         m.attrs.retain(|x| x.name != Q);
@@ -76,11 +89,11 @@ pub fn bake(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
                 let foot = if even { a * 0.5 } else { (a * 0.25).max(b) };
                 let r = { let v = [at[0] * ACROSS, at[1]]; let l = hyp(v[0], v[1]).max(1e-4); hyp((real(dx)[0] * v[0] + dx[1] * v[1]) / l, (real(dy)[0] * v[0] + dy[1] * v[1]) / l) };
                 let level = |m: f32| (fm::logf((m / 1e-4).max(1.0)) * 1.442_695 + 0.5) as usize;
-                let bend = g.bend(at, nq[2].abs());
+                let bend = g.bend(at, nq);
                 let (mut col, mut rough, mut high) = ([0f32; 3], 0f32, 0f32);
                 for k in 0..TAPS {
                     let (i, j) = if even { ((k % 2) as f32 * 0.5 - 0.25, (k / 2) as f32 * 0.5 - 0.25) } else { ((k as f32 + 0.5) / TAPS as f32 - 0.5, 0.0) };
-                    let s = g.read([0, 1, 2, 3].map(|c| at[c] + main[c] * i + less[c] * j), &bend, [level(r * 0.25), level(foot)]);
+                    let s = g.read([0, 1, 2, 3].map(|c| at[c] + main[c] * i + less[c] * j), &bend, [level(r * 0.25), level(foot)], foot);
                     (col, rough, high) = (add(col, s.color), rough + s.rough, high + s.height);
                 }
                 let k = 1.0 / TAPS as f32;
