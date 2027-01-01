@@ -13,7 +13,7 @@
   const acts = new Map();
   const plain = (x) => x && K.record(x);
   K.cast = (who, use) => {
-    const list = K.flat(typeof who === "string" ? API.solid(who) : who);
+    const own = typeof who === "string" ? K.all.filter((p) => p.name === who && !p.hidden) : [], list = K.flat(own.length === 1 ? own : typeof who === "string" ? API.solid(who) : who);
     if (!list.length || list.some((p) => !(p instanceof Piece))) throw new Error(use);
     for (const p of list) for (let q = p.parent; q; q = q.parent) if (q.kind === "csg") throw new Error(K.say(p) + " is already merged into or subtracted from " + K.say(q) + " and cannot move separately. Move " + K.say(q) + " instead");
     return list;

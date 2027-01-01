@@ -50,8 +50,8 @@
     }
     const list = K.cast(who, "keys expects a part, parts, an object name or a light first: keys(ball, { to: [[0, { up: 0 }], [1, { up: 0.5 }]] })");
     if (!o || !K.isPlain(o)) throw new Error("keys expects properties with moments: keys(ball, { grow: [[0, 1], [0.2, [1.2, 0.8, 1.2]]] })");
-    const { joint, face, ...rest } = o, odd = Object.keys(rest).find((k) => !reader[k] && !skins[k]);
-    if (odd) throw new Error("keys does not recognize " + odd + ". Options: " + [...Object.keys(reader), ...SKIN, "joint", "face"].join(", "));
+    K.known(o, [...Object.keys(reader), ...SKIN, "joint", "face"], "keys");
+    const { joint, face, ...rest } = o;
     for (const p of list) {
       K.touch(p.parent);
       const made = Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, K.ramp(v, K.say(p) + " keys " + k, ease, (x) => (reader[k] ?? skins[k])(p, x))]));
