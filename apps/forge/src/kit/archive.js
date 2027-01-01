@@ -4,7 +4,7 @@
   const FLAGS = ["afloat", "through", "crew", "hidden", "husk", "slight", "asis", "own", "hung", "tagged", "key", "soft"];
   const keep = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== false && o[k] !== null).map((k) => [k, o[k]]));
   const tidy = (x) => (typeof x === "number" ? (Number.isFinite(x) ? +x.toPrecision(12) : null) : x);
-  const recorder = () => {
+  const recorder = (full) => {
     const ids = new Map(), parts = [], cells = new Map(), list = [], notes = [], wait = [];
     const outer = (p) => (p.parent?.kind === "csg" && p.parent.spec.chain && p.parent.kids[0] === p ? p.parent : p);
     const note = (p, why) => { notes.push({ part: p.name, reason: why }); return undefined; };
@@ -66,12 +66,18 @@
       const value = p.game?.rail?.value ?? p.game?.hinge?.value, f = p.local(), g = value ? K.jointFrame(p, f, -value) : f;
       return [g.m, g.t, g.s, g.flip ? 1 : 0].map((x) => (Array.isArray(x) ? x.flat().map(tidy) : x));
     };
-    const body = (c) => ({ kind: c.kind, spec: enc({ ...c.spec, box: undefined, steps: undefined, chain: undefined }), opts: enc({ ...c.opts, mat: undefined }), ...(c.stretch.some((k) => k !== 1) && { stretch: c.stretch }), ...(c.raw ? { raw: enc(c.raw) } : c.path && !c.raw ? { path: c.path() } : {}), ...(c.redo && { redo: enc(c.redo) }), ...(c.born && { born: { title: c.born.title, args: enc(c.born.args), own: c.born.own } }), ...keep(c, ["own", "asis", "drawn"].filter((k) => typeof c[k] === "boolean")) });
+    const solid = (c) => {
+      if (!full || c.kind !== "mesh" || c.redo && (c.redo[0] !== "mesh.kept" || c.redo[1].sheet && !c.redo[1].sheet.edges)) return {};
+      const f = c.ids && !c.redo ? c.world() : undefined, from = c.redo ? { key: c.redo[1].key } : { id: c.ids?.[0] ?? c.spec.id, ...(f && { frame: { m: f.m, t: f.t, s: f.s, flip: f.flip }, stretch: c.stretch }) };
+      const got = c.shared && !c.redo ? null : K.tellOff("__feel", { op: "pack", ...from }, K.say(c));
+      if (!got?.data) note(c, got ? "has too many triangles to save, so only its box is saved" : "has no mesh to save, so only its box is saved");
+      else if (!c.redo && c.opts.mat == null) note(c, "keeps its shape, but not the materials it was imported with");
+      return got ? { mesh: got.data ?? undefined, box: got.box } : {};
+    };
+    const body = (c) => ({ kind: c.kind, spec: enc({ ...c.spec, box: undefined, steps: undefined, chain: undefined }), opts: enc({ ...c.opts, mat: undefined }), ...(c.stretch.some((k) => k !== 1) && { stretch: c.stretch }), ...(c.raw ? { raw: enc(c.raw) } : c.path && !c.raw ? { path: c.path() } : {}), ...(c.redo && { redo: enc(c.redo) }), ...(c.born && { born: { title: c.born.title, args: enc(c.born.args), own: c.born.own } }), ...keep(c, ["own", "asis", "drawn"].filter((k) => typeof c[k] === "boolean")), ...solid(c) });
     const surface = (p, stock = p.stock) => (stock && p.opts.mat != null ? look(stock) : p.opts.mat != null ? look(p.opts.mat) : undefined);
     const record = (p) => {
       const kids = p.kids, at = p.placing, moves = p.nudges.map((n) => n.data), stepped = p.kind === "csg", chain = stepped && p.spec.chain, core = chain ? K.core(p) : p, out = { id: ids.get(p), name: p.name, ...keep(p, FLAGS), ...(p.size !== 1 && { size: p.size }), ...(p.flip && { flip: true }), frame: rest(p), ...(p.parent && { parent: part(outer(p.parent)) }), ...(chain && core.husk && { husk: true }) };
-      if (p.kind === "mesh" && !p.redo) note(p, "comes from an external mesh, so only its box is saved");
-      if (["mesh.kept"].includes(core.redo?.[0]) && !core.redo[1].sheet) note(p, "is a panel cut from another surface, so only its box is saved");
       const cutter = p.parent?.kind === "csg";
       if (at && !cutter && !(p.stood?.how ?? p.how)?.op && !moves.some((m) => m === undefined)) Object.assign(out, { placing: { method: at.method, args: at.args.slice(0, at.args.findLastIndex((x) => x !== undefined) + 1).map(enc) }, ...(moves.length && { moves: enc(moves) }) });
       else if (p.nudges.length && !cutter) note(p, "was nudged by a function, so its position is saved as a fixed frame");
@@ -106,13 +112,13 @@
     };
     return { part, run() { while (wait.length) record(wait.pop()); return { parts: parts.sort((a, b) => a.id - b.id), cells: list.sort((a, b) => a.id - b.id), notes }; }, ids, cells };
   };
-  const taken = () => K.glance(() => {
-    const r = recorder(), roots = K.roots();
+  const taken = (full) => K.glance(() => {
+    const r = recorder(full), roots = K.roots();
     roots.forEach(r.part);
     return { r, roots, data: r.run() };
   });
-  K.snapshot = () => {
-    const { r, roots, data } = taken();
+  K.snapshot = (full = true) => {
+    const { r, roots, data } = taken(full);
     return JSON.parse(JSON.stringify({ format: "livwerk.design", version: 1, tick: K.tick, roots: roots.map((p) => r.ids.get(p)), ...data }));
   };
 

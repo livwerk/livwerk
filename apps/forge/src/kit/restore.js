@@ -52,10 +52,19 @@
       cells.set(id, made2);
       return made2;
     };
+    const CORNERS = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [k & 1, k >> 1 & 1, k >> 2]), SIDES = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]].flatMap(([a, b, c, d]) => [a, b, c, a, c, d]);
     const redone = (row, body) => {
       const [make, how] = body.redo ?? [];
+      if (body.mesh) {
+        const got = K.tellOff("__feel", { op: "unpack", data: body.mesh }, "“" + row.name + "”");
+        return { spec: { id: K.fresh("_back"), box: got.box }, redo: ["mesh.kept", { key: got.key, ...(how?.cut !== undefined && { cut: dec(how.cut) }) }, ...(body.redo?.[2] ? [true] : [])] };
+      }
+      if (body.box) {
+        notes.push({ part: row.name, reason: "was saved as a box" });
+        return { spec: { id: K.fresh("_back"), box: body.box }, redo: ["mesh.raw", { pos: CORNERS.map((c) => c.map((k, i) => body.box[k][i])), tris: SIDES }] };
+      }
       if (make === "mesh.kept" && how.sheet) {
-        const { sheet } = how, { thick } = body.opts, got = K.tellOff("__feel", { op: sheet.edges ? "fill" : "sheet", sheet, thick });
+        const { sheet } = how, { thick } = body.opts, got = K.tellOff("__feel", { op: "sheet", sheet, thick, coarse: K.detail > 1 ? K.detail : undefined });
         return { spec: { id: K.fresh("_sheet"), box: got.box }, redo: [make, { ...how, key: got.key }, ...(body.redo[2] ? [true] : [])] };
       }
       return make && make !== "mesh.kept" ? { spec: { ...body.spec, id: K.fresh("_back") }, redo: body.redo } : null;
@@ -71,7 +80,7 @@
       }
       const p = K.make(row.name, body.kind, again?.spec ?? body.spec, opts);
       for (const k of ["own", "asis", "drawn"]) if (body[k]) p[k] = true;
-      if (again) p.redo = again.redo;
+      if (again) Object.assign(p, { redo: again.redo, own: true });
       if (body.stretch) p.stretch = body.stretch;
       if (body.path) { const l = body.path; p.path = () => l; }
       return p;
@@ -115,7 +124,7 @@
         for (const m of dec(row.moves ?? [])) m.shift ? p.shift(m.shift) : p.nudges.push((g) => ({ ...g, m: g.m.map((v) => V.turn(v, K.Y, m.spin)) }));
         return () => {
           const g = K.glance(() => { const now = p.local(), v = p.game?.rail?.value ?? p.game?.hinge?.value; return v ? K.jointFrame(p, now, -v) : now; });
-          if (V.len(V.sub(g.t, f.t)) > 1e-6 || g.m.some((c, i) => V.len(V.sub(c, f.m[i])) > 1e-6)) { still(); notes.push({ part: p.name, reason: "its ." + method + " position could not be repeated exactly and is fixed in place" }); }
+          if (V.len(V.sub(g.t, f.t)) > 1e-5 || g.m.some((c, i) => V.len(V.sub(c, f.m[i])) > 1e-6)) { still(); notes.push({ part: p.name, reason: "its ." + method + " position could not be repeated exactly and is fixed in place" }); }
         };
       } catch (e) {
         still();
@@ -186,7 +195,7 @@
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   K.syncDesign = (saved) => {
     valid(saved);
-    const now = K.snapshot(), pathsOf = (d) => { const rows = new Map(d.parts.map((p) => [p.id, p])), at = new Map(); const walk = (list, head) => { const count = new Map(); list.forEach((id) => { const { name } = rows.get(id); count.set(name, (count.get(name) ?? 0) + 1); }); const nth = new Map(); for (const id of list) { const row = rows.get(id), k = (nth.get(row.name) ?? 0) + 1; nth.set(row.name, k); const path = head + row.name + (row.key !== undefined ? "#" + row.key : count.get(row.name) > 1 ? "#" + k : ""); at.set(path, row); if (row.kids) walk(row.kids, path + "."); } }; walk(d.roots, ""); return at; };
+    const now = K.snapshot(false), pathsOf = (d) => { const rows = new Map(d.parts.map((p) => [p.id, p])), at = new Map(); const walk = (list, head) => { const count = new Map(); list.forEach((id) => { const { name } = rows.get(id); count.set(name, (count.get(name) ?? 0) + 1); }); const nth = new Map(); for (const id of list) { const row = rows.get(id), k = (nth.get(row.name) ?? 0) + 1; nth.set(row.name, k); const path = head + row.name + (row.key !== undefined ? "#" + row.key : count.get(row.name) > 1 ? "#" + k : ""); at.set(path, row); if (row.kids) walk(row.kids, path + "."); } }; walk(d.roots, ""); return at; };
     const [old, mine] = [saved, now].map(pathsOf), cellOf = (d) => new Map(d.cells.map((c) => [c.id, c])), [oldCells, newCells] = [saved, now].map(cellOf), live = new Map(K.everyPiece(K.roots()).map(([p, at]) => [at.join("."), p])), edits = [], missing = [];
     for (const [path, row] of old) {
       const here = mine.get(path), p = live.get(path);

@@ -1,4 +1,4 @@
-export const size = 822056;
+export const size = 823979;
 export const create = (function() {
 "use strict";
 class EngineError extends Error {
@@ -3286,7 +3286,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
         return;
       }
       bypass(p, id, mat, f, "external-mesh", bare);
-      if (f !== Fr.ID && (V.len(f.t) > 0 || f.s !== 1 || f.flip || p.how)) call("mesh.move", { id: p.spec.id, ...Fr.placed(f, p.stretch) });
+      if (p.stretch.some((k) => k !== 1) || f !== Fr.ID && (V.len(f.t) > 0 || f.s !== 1 || f.flip || p.how)) call("mesh.move", { id: p.spec.id, ...Fr.placed(f, p.stretch) });
       if (!bare && p.opts.mat !== undefined) call("mat.assign", { id: p.spec.id, mat, sel: {} });
       return;
     }
@@ -5780,12 +5780,16 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
 
   const raise = (p, key) => {
-    const l = [p, ...p.kids.flatMap(deep)], was = l.map((q) => SAVED.map((k) => q[k])), copy = l.some((q) => q.kind === "mesh" && !q.own);
+    const l = [p, ...p.kids.flatMap(deep)], was = l.map((q) => SAVED.map((k) => q[k])), copy = l.some((q) => q.kind === "mesh" && !q.own), put = l.filter((q) => q.kind === "mesh" && !q.own && q.ids).map((q) => [q, K.glance(() => q.world())]);
     const [quiet, shade, links, loaded, temps] = [K.quiet, K.shading, [...K.links], new Map(K.loaded), [...K.temps]];
     l.forEach((q) => SAVED.forEach((k) => { q[k] = undefined; }));
     if (copy) engine.call("__hold", "keep");
     [K.quiet, K.shading, K.feeling] = [true, false, true];
     try {
+      for (const [q, f] of put) {
+        const { id } = q.spec, turned = [0, 1, 2].map((i) => f.m.map((c) => c[i]));
+        for (const step of [{ at: V.mul(f.t, -1) }, { rot: Fr.euler(turned) }, { scale: Fr.placed(f, q.stretch).scale.map((k) => 1 / k) }]) engine.call("mesh.move", { id, ...step });
+      }
       K.raise(p, ({ ids, tags }) => engine.call("__feel", { op: "take", key, ids, names: tags.map(([r, rel]) => [r[0] + "|" + r[1] + "|" + r[2] + "#" + r[3], rel]), copy }));
     } finally {
       if (copy) {
@@ -12114,7 +12118,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const FLAGS = ["afloat", "through", "crew", "hidden", "husk", "slight", "asis", "own", "hung", "tagged", "key", "soft"];
   const keep = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== false && o[k] !== null).map((k) => [k, o[k]]));
   const tidy = (x) => (typeof x === "number" ? (Number.isFinite(x) ? +x.toPrecision(12) : null) : x);
-  const recorder = () => {
+  const recorder = (full) => {
     const ids = new Map(), parts = [], cells = new Map(), list = [], notes = [], wait = [];
     const outer = (p) => (p.parent?.kind === "csg" && p.parent.spec.chain && p.parent.kids[0] === p ? p.parent : p);
     const note = (p, why) => { notes.push({ part: p.name, reason: why }); return undefined; };
@@ -12176,12 +12180,18 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const value = p.game?.rail?.value ?? p.game?.hinge?.value, f = p.local(), g = value ? K.jointFrame(p, f, -value) : f;
       return [g.m, g.t, g.s, g.flip ? 1 : 0].map((x) => (Array.isArray(x) ? x.flat().map(tidy) : x));
     };
-    const body = (c) => ({ kind: c.kind, spec: enc({ ...c.spec, box: undefined, steps: undefined, chain: undefined }), opts: enc({ ...c.opts, mat: undefined }), ...(c.stretch.some((k) => k !== 1) && { stretch: c.stretch }), ...(c.raw ? { raw: enc(c.raw) } : c.path && !c.raw ? { path: c.path() } : {}), ...(c.redo && { redo: enc(c.redo) }), ...(c.born && { born: { title: c.born.title, args: enc(c.born.args), own: c.born.own } }), ...keep(c, ["own", "asis", "drawn"].filter((k) => typeof c[k] === "boolean")) });
+    const solid = (c) => {
+      if (!full || c.kind !== "mesh" || c.redo && (c.redo[0] !== "mesh.kept" || c.redo[1].sheet && !c.redo[1].sheet.edges)) return {};
+      const f = c.ids && !c.redo ? c.world() : undefined, from = c.redo ? { key: c.redo[1].key } : { id: c.ids?.[0] ?? c.spec.id, ...(f && { frame: { m: f.m, t: f.t, s: f.s, flip: f.flip }, stretch: c.stretch }) };
+      const got = c.shared && !c.redo ? null : K.tellOff("__feel", { op: "pack", ...from }, K.say(c));
+      if (!got?.data) note(c, got ? "has too many triangles to save, so only its box is saved" : "has no mesh to save, so only its box is saved");
+      else if (!c.redo && c.opts.mat == null) note(c, "keeps its shape, but not the materials it was imported with");
+      return got ? { mesh: got.data ?? undefined, box: got.box } : {};
+    };
+    const body = (c) => ({ kind: c.kind, spec: enc({ ...c.spec, box: undefined, steps: undefined, chain: undefined }), opts: enc({ ...c.opts, mat: undefined }), ...(c.stretch.some((k) => k !== 1) && { stretch: c.stretch }), ...(c.raw ? { raw: enc(c.raw) } : c.path && !c.raw ? { path: c.path() } : {}), ...(c.redo && { redo: enc(c.redo) }), ...(c.born && { born: { title: c.born.title, args: enc(c.born.args), own: c.born.own } }), ...keep(c, ["own", "asis", "drawn"].filter((k) => typeof c[k] === "boolean")), ...solid(c) });
     const surface = (p, stock = p.stock) => (stock && p.opts.mat != null ? look(stock) : p.opts.mat != null ? look(p.opts.mat) : undefined);
     const record = (p) => {
       const kids = p.kids, at = p.placing, moves = p.nudges.map((n) => n.data), stepped = p.kind === "csg", chain = stepped && p.spec.chain, core = chain ? K.core(p) : p, out = { id: ids.get(p), name: p.name, ...keep(p, FLAGS), ...(p.size !== 1 && { size: p.size }), ...(p.flip && { flip: true }), frame: rest(p), ...(p.parent && { parent: part(outer(p.parent)) }), ...(chain && core.husk && { husk: true }) };
-      if (p.kind === "mesh" && !p.redo) note(p, "comes from an external mesh, so only its box is saved");
-      if (["mesh.kept"].includes(core.redo?.[0]) && !core.redo[1].sheet) note(p, "is a panel cut from another surface, so only its box is saved");
       const cutter = p.parent?.kind === "csg";
       if (at && !cutter && !(p.stood?.how ?? p.how)?.op && !moves.some((m) => m === undefined)) Object.assign(out, { placing: { method: at.method, args: at.args.slice(0, at.args.findLastIndex((x) => x !== undefined) + 1).map(enc) }, ...(moves.length && { moves: enc(moves) }) });
       else if (p.nudges.length && !cutter) note(p, "was nudged by a function, so its position is saved as a fixed frame");
@@ -12216,13 +12226,13 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     };
     return { part, run() { while (wait.length) record(wait.pop()); return { parts: parts.sort((a, b) => a.id - b.id), cells: list.sort((a, b) => a.id - b.id), notes }; }, ids, cells };
   };
-  const taken = () => K.glance(() => {
-    const r = recorder(), roots = K.roots();
+  const taken = (full) => K.glance(() => {
+    const r = recorder(full), roots = K.roots();
     roots.forEach(r.part);
     return { r, roots, data: r.run() };
   });
-  K.snapshot = () => {
-    const { r, roots, data } = taken();
+  K.snapshot = (full = true) => {
+    const { r, roots, data } = taken(full);
     return JSON.parse(JSON.stringify({ format: "livwerk.design", version: 1, tick: K.tick, roots: roots.map((p) => r.ids.get(p)), ...data }));
   };
 
@@ -12316,10 +12326,19 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       cells.set(id, made2);
       return made2;
     };
+    const CORNERS = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [k & 1, k >> 1 & 1, k >> 2]), SIDES = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]].flatMap(([a, b, c, d]) => [a, b, c, a, c, d]);
     const redone = (row, body) => {
       const [make, how] = body.redo ?? [];
+      if (body.mesh) {
+        const got = K.tellOff("__feel", { op: "unpack", data: body.mesh }, "“" + row.name + "”");
+        return { spec: { id: K.fresh("_back"), box: got.box }, redo: ["mesh.kept", { key: got.key, ...(how?.cut !== undefined && { cut: dec(how.cut) }) }, ...(body.redo?.[2] ? [true] : [])] };
+      }
+      if (body.box) {
+        notes.push({ part: row.name, reason: "was saved as a box" });
+        return { spec: { id: K.fresh("_back"), box: body.box }, redo: ["mesh.raw", { pos: CORNERS.map((c) => c.map((k, i) => body.box[k][i])), tris: SIDES }] };
+      }
       if (make === "mesh.kept" && how.sheet) {
-        const { sheet } = how, { thick } = body.opts, got = K.tellOff("__feel", { op: sheet.edges ? "fill" : "sheet", sheet, thick });
+        const { sheet } = how, { thick } = body.opts, got = K.tellOff("__feel", { op: "sheet", sheet, thick, coarse: K.detail > 1 ? K.detail : undefined });
         return { spec: { id: K.fresh("_sheet"), box: got.box }, redo: [make, { ...how, key: got.key }, ...(body.redo[2] ? [true] : [])] };
       }
       return make && make !== "mesh.kept" ? { spec: { ...body.spec, id: K.fresh("_back") }, redo: body.redo } : null;
@@ -12335,7 +12354,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       }
       const p = K.make(row.name, body.kind, again?.spec ?? body.spec, opts);
       for (const k of ["own", "asis", "drawn"]) if (body[k]) p[k] = true;
-      if (again) p.redo = again.redo;
+      if (again) Object.assign(p, { redo: again.redo, own: true });
       if (body.stretch) p.stretch = body.stretch;
       if (body.path) { const l = body.path; p.path = () => l; }
       return p;
@@ -12379,7 +12398,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
         for (const m of dec(row.moves ?? [])) m.shift ? p.shift(m.shift) : p.nudges.push((g) => ({ ...g, m: g.m.map((v) => V.turn(v, K.Y, m.spin)) }));
         return () => {
           const g = K.glance(() => { const now = p.local(), v = p.game?.rail?.value ?? p.game?.hinge?.value; return v ? K.jointFrame(p, now, -v) : now; });
-          if (V.len(V.sub(g.t, f.t)) > 1e-6 || g.m.some((c, i) => V.len(V.sub(c, f.m[i])) > 1e-6)) { still(); notes.push({ part: p.name, reason: "its ." + method + " position could not be repeated exactly and is fixed in place" }); }
+          if (V.len(V.sub(g.t, f.t)) > 1e-5 || g.m.some((c, i) => V.len(V.sub(c, f.m[i])) > 1e-6)) { still(); notes.push({ part: p.name, reason: "its ." + method + " position could not be repeated exactly and is fixed in place" }); }
         };
       } catch (e) {
         still();
@@ -12450,7 +12469,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   K.syncDesign = (saved) => {
     valid(saved);
-    const now = K.snapshot(), pathsOf = (d) => { const rows = new Map(d.parts.map((p) => [p.id, p])), at = new Map(); const walk = (list, head) => { const count = new Map(); list.forEach((id) => { const { name } = rows.get(id); count.set(name, (count.get(name) ?? 0) + 1); }); const nth = new Map(); for (const id of list) { const row = rows.get(id), k = (nth.get(row.name) ?? 0) + 1; nth.set(row.name, k); const path = head + row.name + (row.key !== undefined ? "#" + row.key : count.get(row.name) > 1 ? "#" + k : ""); at.set(path, row); if (row.kids) walk(row.kids, path + "."); } }; walk(d.roots, ""); return at; };
+    const now = K.snapshot(false), pathsOf = (d) => { const rows = new Map(d.parts.map((p) => [p.id, p])), at = new Map(); const walk = (list, head) => { const count = new Map(); list.forEach((id) => { const { name } = rows.get(id); count.set(name, (count.get(name) ?? 0) + 1); }); const nth = new Map(); for (const id of list) { const row = rows.get(id), k = (nth.get(row.name) ?? 0) + 1; nth.set(row.name, k); const path = head + row.name + (row.key !== undefined ? "#" + row.key : count.get(row.name) > 1 ? "#" + k : ""); at.set(path, row); if (row.kids) walk(row.kids, path + "."); } }; walk(d.roots, ""); return at; };
     const [old, mine] = [saved, now].map(pathsOf), cellOf = (d) => new Map(d.cells.map((c) => [c.id, c])), [oldCells, newCells] = [saved, now].map(cellOf), live = new Map(K.everyPiece(K.roots()).map(([p, at]) => [at.join("."), p])), edits = [], missing = [];
     for (const [path, row] of old) {
       const here = mine.get(path), p = live.get(path);
