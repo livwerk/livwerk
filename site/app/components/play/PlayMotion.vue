@@ -24,9 +24,9 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 <template>
   <div class="flex items-center gap-1 pe-2">
     <UTooltip :text="t(playing ? 'stage.pause' : 'stage.play')">
-      <UButton :icon="playing ? 'i-lucide-pause' : 'i-lucide-play'" :aria-label="t(playing ? 'stage.pause' : 'stage.play')" @click="playing = !playing" />
+      <button type="button" class="grid cursor-pointer place-items-center p-2" :aria-label="t(playing ? 'stage.pause' : 'stage.play')" @click="playing = !playing"><UIcon :name="playing ? 'i-lucide-pause' : 'i-lucide-play'" class="size-4" /></button>
     </UTooltip>
     <input type="range" min="0" :max="secs" step="0.01" :value="now" :aria-label="t('stage.moment')" class="h-1 w-20 cursor-pointer accent-(--mark) sm:w-36" @input="seek">
-    <span class="figure w-9 text-end text-xs text-toned">{{ now.toFixed(1) }} s</span>
+    <span class="figure w-9 text-end text-xs">{{ now.toFixed(1) }} s</span>
   </div>
 </template>

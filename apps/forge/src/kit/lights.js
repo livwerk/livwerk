@@ -16,9 +16,9 @@
     list.push({ who, made, to: Math.max(...Object.values(made).map((f) => f.to)) });
   };
   K.lampEnd = () => list.reduce((m, x) => Math.max(m, x.to), 0);
-  K.staged = (from, to, fps) => {
+  K.staged = (from, to, fps, still) => {
     const some = (k, l) => (l.length ? { [k]: l } : {});
-    return { tracks: K.tracks(from, to, fps), ...some("plays", K.plays()), ...some("paints", K.paints(from, to, fps)), ...some("draws", K.draws(from, to, fps)), ...some("lights", K.lights(from, to, fps)) };
+    return { tracks: K.tracks(from, to, fps), ...some("plays", K.plays()), ...some("draws", K.draws(from, to, fps)), ...(still ? {} : { ...some("paints", K.paints(from, to, fps)), ...some("lights", K.lights(from, to, fps)) }) };
   };
   const shade = K.shade;
   K.shade = (a) => {
