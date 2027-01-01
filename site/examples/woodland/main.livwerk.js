@@ -3,17 +3,18 @@ import Birch from "@livwerk/trees/birch"
 import Oak from "@livwerk/trees/oak"
 import Pine from "@livwerk/trees/pine"
 
-const { seed, lush } = params({
+const { seed, lush, detail } = params({
   seed: { value: 1, min: 1, max: 99, step: 1, note: "Grows other trees" },
   lush: { value: 1, min: 0, max: 1.4, note: "How many leaves" },
+  detail: { value: 0.6, min: 0.2, max: 2, note: "Detail of the five trees in front" },
 })
 const turf = look({ color: "#6a7d3e", rough: 0.97, on: [{ noise: 2600, color: "#85804a", mix: 0.5 }, { noise: 240, color: "#50652f", mix: 0.5, bump: 6 }] })
 const lawn = cyl("clearing", { radius: 19, height: 0.9, round: 0.35, mat: turf }).at([0, -0.9, 0])
 
-Oak({ seed, lush, height: 9.5 }).at([-5.5, 0, 1])
-Birch({ seed: seed + 1, lush, height: 11, stems: 3 }).at([6.5, 0, 2.5])
-Birch({ seed: seed + 2, lush, height: 8.5 }).at([10.5, 0, -1.5])
-Pine({ seed: seed + 3, lush, height: 14 }).at([1, 0, -5])
+Oak({ seed, lush, detail, height: 9.5 }).at([-5.5, 0, 1])
+Birch({ seed: seed + 1, lush, detail, height: 11, stems: 3 }).at([6.5, 0, 2.5])
+Birch({ seed: seed + 2, lush, detail, height: 8.5 }).at([10.5, 0, -1.5])
+Pine({ seed: seed + 3, lush, detail, height: 14 }).at([1, 0, -5])
 
 const wood = [Pine, Oak, Birch, Pine].map((Tree, i) => Tree({ seed: seed + 10 + i, lush, detail: 0.2 }).named("far tree " + (i + 1)))
 crowd("wood", wood, Array.from({ length: 22 }, (_, i) => {
