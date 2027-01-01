@@ -225,6 +225,7 @@
   }
   API.ground = Object.freeze({ toString: () => "ground" });
   const groupSlots = new WeakMap();
+  (K.keyed ??= []).push(Object.assign(groupSlots, { carry() {} }));
   K.groupSlot = (child) => groupSlots.get(child);
   API.group = (name, list, o = {}) => {
     if (typeof name !== "string") throw new Error("group expects a name first: group(\"hat\", [brim, crown])");
