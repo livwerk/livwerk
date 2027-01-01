@@ -22,12 +22,12 @@
   };
   const shade = K.shade;
   K.shade = (a) => {
-    const top = (p) => { let hit = null; for (let q = p, i = 0; q && i < 64; q = K.carrier(q), i++) if (K.walks(q)) hit = q; return hit; }, by = new Map(), still = [];
-    for (const p of K.all) for (const id of K.leaf(p) ? p.ids ?? [] : []) { const q = top(p); if (q) by.set(id, q); else still.push(id); }
+    const top = (p) => { let hit = null; for (let q = p, i = 0; q && i < 64; q = K.carrier(q), i++) if (K.walks(q)) hit = q; return hit; }, loose = (p, q) => { for (let x = p, i = 0; x && x !== q && i < 64; x = K.carrier(x), i++) if (K.busy(x)) return true; return false; }, by = new Map(), apart = new Set(), still = [];
+    for (const p of K.all) for (const id of K.leaf(p) ? p.ids ?? [] : []) { const q = top(p); if (!q) { still.push(id); continue; } by.set(id, q); if (loose(p, q)) apart.add(id); }
     if (!by.size) return shade(a);
     const groups = new Map();
     for (const id of a.ids) { const q = by.get(id) ?? null; groups.set(q, [...(groups.get(q) ?? []), id]); }
-    for (const [q, ids] of groups) shade({ ...a, ids, among: q ? ids : a.among ? a.among.filter((id) => !by.has(id)) : [...new Set(still)] });
+    for (const [q, ids] of groups) shade({ ...a, ids, among: q ? [...ids.filter((id) => !apart.has(id)), "~"] : a.among ? a.among.filter((id) => !by.has(id)) : [...new Set(still)] });
   };
   K.lights = (from, to, fps) => {
     if (!list.length) return [];

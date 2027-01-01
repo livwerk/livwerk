@@ -75,6 +75,7 @@
     K.simmed = new Map(solid.map(({ p }) => [p, under(p)[0]]));
     K.simStart = new Map(solid.map(({ p, o }) => [p, o.at ?? 0]));
     K.simFree = solid.filter(({ o }) => o.at > 0).map(({ p, o }) => ({ ids: under(p), at: o.at }));
+    K.simSoft = new Set(all.filter((x) => !solid.includes(x)).flatMap(({ p }) => K.leavesOf(p)));
     K.turnover();
     if (keep) list.push(...all);
     return r;

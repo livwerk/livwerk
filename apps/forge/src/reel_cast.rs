@@ -61,7 +61,12 @@ impl Track {
         let q = ((t - self.from) * self.fps).clamp(0.0, (self.keys.len() - 1) as f32);
         let i = (q as usize).min(self.keys.len() - 1);
         let k = q - i as f32;
-        if k < 1e-5 || i + 1 >= self.keys.len() { self.keys[i] } else { mix(&self.keys[i], &self.keys[i + 1], k) }
+        if k < 1e-5 || i + 1 >= self.keys.len() {
+            return self.keys[i];
+        }
+        let (a, b) = (&self.keys[i], &self.keys[i + 1]);
+        let (p, q) = (len(a.x).max(1e-9), len(b.x).max(1e-9));
+        if p > q * 50.0 || q > p * 50.0 { if k < 0.5 { *a } else { *b } } else { mix(a, b, k) }
     }
 }
 

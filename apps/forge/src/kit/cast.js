@@ -13,7 +13,9 @@
   API.rig = (who, bones, o = {}) => {
     const USE = "rig expects a part and its bones, parents first: rig(body, { hips: [0, 0.5, 0], head: { on: \"hips\", at: [0, 0.9, 0] } })";
     if (!(who instanceof Piece) || !K.isPlain(bones) || !Object.keys(bones).length) throw new Error(USE);
-    K.known(o, ["soft"], "rig");
+    K.known(o, ["soft", "wear"], "rig");
+    const wear = K.flat(o.wear).flatMap(K.leavesOf);
+    for (const q of wear) if (!K.within(q, who)) throw new Error("rig wear expects parts inside " + K.say(who) + ", such as a shirt over the body, got " + K.say(q));
     if (crew.has(who)) throw new Error(K.say(who) + " already has bones");
     K.touch(who);
     const id = K.unique("rig." + who.name), names = Object.keys(bones), hold = [], rows = names.map((name, i) => {
@@ -30,7 +32,7 @@
     });
     call("rig.make", { id, bones: rows });
     for (const [q, bone] of hold) holds.set(q, new K.Bone(who, bone, [0, 0, 0]));
-    crew.set(who, { id, hold, soft: API.clamp(o.soft ?? 0.5, 0, 1), info: call("clip.find", { ids: [], rig: id }) });
+    crew.set(who, { id, hold, wear, soft: API.clamp(o.soft ?? 0.5, 0, 1), info: call("clip.find", { ids: [], rig: id }) });
     fresh();
     return who;
   };
@@ -125,13 +127,19 @@
   const bind = (p, c) => {
     if (c.ready) return;
     c.ready = true;
-    const held = new Set(c.hold.flatMap(([q]) => K.leavesOf(q).flatMap((x) => x.ids ?? [])));
-    for (const q of K.leavesOf(p)) for (const id of q.ids ?? []) {
+    const held = new Set(c.hold.flatMap(([q]) => K.leavesOf(q).flatMap((x) => x.ids ?? []))), rides = (q) => { for (let x = q; x && x !== p; x = x.parent) if (K.rideOf(x)) return true; return false; }, later = new Set(c.wear), skin = [];
+    for (const q of K.leavesOf(p)) if (!later.has(q) && !rides(q)) for (const id of q.ids ?? []) {
       if (c.from) {
         c.id ??= K.unique("rig." + p.name);
         c.place = Fr.placed(q.world(), q.stretch);
         call("clip.wear", { id, rig: c.from, into: c.id, ...c.place });
-      } else if (!held.has(id)) call("rig.skin", { id, rig: c.id, thick: true, falloff: API.lerp(10, 2, c.soft), diffuse: Math.round(API.lerp(0, 6, c.soft)), smooth: Math.round(API.lerp(2, 18, c.soft)) });
+      } else if (!held.has(id) && skin.push([q, id])) call("rig.skin", { id, rig: c.id, thick: true, falloff: API.lerp(10, 2, c.soft), diffuse: Math.round(API.lerp(0, 6, c.soft)), smooth: Math.round(API.lerp(2, 18, c.soft)) });
+    }
+    for (const q of later) for (const id of q.ids ?? []) {
+      const mid = K.box(q), far = ([x]) => { const b = K.box(x); return [0, 1, 2].reduce((s, k) => s + Math.abs(b.lo[k] + b.hi[k] - mid.lo[k] - mid.hi[k]) - (b.hi[k] - b.lo[k]), 0); }, from = skin.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
+      if (!from) throw new Error("rig wear needs a body under " + K.say(q) + " to copy its bending from. Leave at least one part out of wear and hold");
+      const r = call("rig.copy", { from: from[1], id });
+      if (r.farthest_mm > 60) engine.call("__warn", K.say(q) + " is up to " + (r.farthest_mm / 10).toFixed(1) + " cm away from " + K.say(from[0]) + ", which it bends with. Fit it closer, or rig wear may pull it oddly");
     }
   };
   const fitted = new Map();
@@ -232,7 +240,8 @@
   };
   K.baseRows = () => {
     if (baked) return baked;
-    baked = bake();
+    K.rowing = true;
+    try { baked = bake(); } finally { K.rowing = false; }
     for (const c of crew.values()) if (c.id) wanted.set(c.id, new Set([...(wanted.get(c.id) ?? []), ...c.hold.map(([, b]) => b)]));
     return baked;
   };

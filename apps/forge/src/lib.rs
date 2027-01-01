@@ -8,7 +8,7 @@ mod blend_out; mod blend_pose; mod blend_rig; mod blend_rigrep; mod blend_rot; m
 mod blend_solve; mod blend_space; mod blend_splineik; mod blend_tree; mod blend_unz; mod blend_view; mod blend_vis; mod book; mod budget; mod budget_draw; mod budget_join; mod budget_level; mod budget_say; mod budget_tex; mod budget_tris;
 
 mod bool_class; mod bool_ears;
-mod bool_isect; mod bool_kernel; mod bool_net; mod bool_solid; mod bool_split; mod bool_sure; mod bool_tri; mod bool_trim; mod bool_weave; mod bool_zone; mod boolean; mod cam; mod carry; mod charts; mod cli; mod cling; mod clip; mod cloth; mod cloth_line; mod cloth_make; mod cloth_net; mod cloth_patch; mod cloth_shirr; mod cloth_touch; mod cma; mod cmd_act; mod cmd_anim; mod cmd_anim2;
+mod bool_isect; mod bool_kernel; mod bool_net; mod bool_solid; mod bool_split; mod bool_sure; mod bool_tri; mod bool_trim; mod bool_weave; mod bool_zone; mod boolean; mod cam; mod carry; mod charts; mod clay; mod cli; mod cling; mod clip; mod cloth; mod cloth_line; mod cloth_make; mod cloth_net; mod cloth_patch; mod cloth_shirr; mod cloth_touch; mod cma; mod cmd_act; mod cmd_anim; mod cmd_anim2;
 mod cmd_bake; mod cmd_blend; mod cmd_card; mod cmd_char; mod cmd_clean; mod cmd_clip; mod cmd_cloth; mod cmd_crowd; mod cmd_curvy; mod cmd_csg; mod cmd_edit; mod cmd_extra;
 mod cmd_film; mod cmd_film_pass; mod cmd_folds; mod cmd_form; mod cmd_fuse; mod cmd_geo; mod cmd_geo2; mod cmd_grime; mod cmd_hand; mod cmd_garden;
 mod cmd_heightfield; mod cmd_img; mod cmd_inst; mod cmd_io; mod cmd_layers; mod cmd_mesh; mod cmd_morph;
@@ -75,6 +75,7 @@ impl Plugin for ForgePlugin {
         cmd_anim::register(reg);
         cmd_act::register(reg);
         cmd_time::register(reg);
+        clay::register(reg);
         cmd_film::register(reg);
         cmd_reel::register(reg);
         still::register(reg);

@@ -27,6 +27,7 @@ face(hero, { smile: 1 }, { at, for })                  shapes from livwerk.shape
 
 - hold: how long the end stays, true or seconds. Bones in hold: ride without bending.
 - Clips: livwerk.clip.gait (walk), clip.wave, clip.make, or those of an imported model. A clip made for another skeleton is refitted by bone names.
+- Clothes: rig(hero, bones, { wear: [shirt] }) makes them bend exactly like the body below. Buttons, badges and flowers: attach(badge, body) keeps them on the moving skin.
 - Walking in place: move the piece with go at the speed clip.gait returns.
 
 ## act: look, reach, grab, wave, blink, jump, sway
