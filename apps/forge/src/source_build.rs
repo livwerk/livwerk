@@ -10,10 +10,11 @@ pub(crate) fn publish(argv: &[String], extra: &[&dyn engine_api::Plugin]) -> Opt
 
 fn run(args: &[&str], extra: &[&dyn engine_api::Plugin]) -> Result<String> {
     let mut args = args.iter().copied();
-    let (mut out, mut paths) = (None, Vec::new());
+    let (mut out, mut against, mut paths) = (None, None, Vec::new());
     while let Some(arg) = args.next() {
         match arg {
             "--out" if out.is_none() => out = Some(value(&mut args)?),
+            "--against" if against.is_none() => against = Some(value(&mut args)?),
             path if clean(path) && !path.starts_with('-') => paths.push(path),
             _ => return Err(bad(USAGE)),
         }
@@ -32,7 +33,7 @@ fn run(args: &[&str], extra: &[&dyn engine_api::Plugin]) -> Result<String> {
             groups.insert(pkg.dir, cards);
         }
     }
-    write(groups, out.unwrap_or("registry.json"))
+    write(groups, out.unwrap_or("registry.json"), against)
 }
 
 fn packages(dir: &Path) -> Result<Vec<Pkg>> {
@@ -62,7 +63,7 @@ fn describe(pkg: &Pkg, extra: &[&dyn engine_api::Plugin]) -> Result<Vec<Value>> 
         let file = engine_jshost::tidy(&std::path::absolute(pkg.dir.join(target)).map_err(io)?);
         let (reg, ctx) = crate::boot_with(extra);
         let core = crate::script::Core::new(reg, ctx);
-        let text = crate::describe::read(core, &[file.display().to_string(), "--describe".into()])?;
+        let text = crate::describe::read(core, &[file.display().to_string(), "--describe".into(), "--contract".into()])?;
         let card = super::super::describe_card(&file, &text)?;
         match ["name", "version", "import", "declaredLicense"].iter().find(|&&k| !card["package"][k].is_string()) {
             Some(&"declaredLicense") => Err(bad(format!("{} needs a license with an SPDX identifier such as MIT", sheet.display()))),
@@ -110,7 +111,18 @@ fn versions(pkg: &Value, name: &str) -> Result<BTreeMap<String, String>> {
     }).collect()
 }
 
-fn write(groups: BTreeMap<PathBuf, Vec<Value>>, out: &str) -> Result<String> {
+fn published(against: Option<&str>, file: &Path) -> Result<Option<Catalog>> {
+    match against {
+        Some("none") => Ok(None),
+        Some(source) => match Store::default().open(source)? {
+            Source::Registry(r) => Ok(Some(r.catalog.clone())),
+            Source::Index(_) => Err(bad("--against expects a registry file, an owner/repository or none")),
+        },
+        None => Ok(workspace::maybe_large(file, LIMIT)?.and_then(|old| registry::parse(&old).ok())),
+    }
+}
+
+fn write(groups: BTreeMap<PathBuf, Vec<Value>>, out: &str, against: Option<&str>) -> Result<String> {
     let own: BTreeSet<String> = groups.values().flatten().filter_map(|c| c["package"]["name"].as_str().map(Into::into)).collect();
     let mut packages = Vec::new();
     let mut total = 0;
@@ -157,12 +169,13 @@ fn write(groups: BTreeMap<PathBuf, Vec<Value>>, out: &str) -> Result<String> {
         packages.push(item);
     }
     let body = pretty(&json!({"format":FORMAT,"packages":packages}));
-    registry::parse(body.as_bytes())?;
+    let now = registry::parse(body.as_bytes())?;
     let path = Path::new(out);
+    let changes = match published(against, path)? { Some(before) => check::release(&before, &now)?, None => Vec::new() };
     match workspace::maybe_large(path, LIMIT)? {
         None => File::create_new(path).map_err(io)?.write_all(body.as_bytes()).map_err(io)?,
         Some(old) if serde_json::from_slice::<Value>(&old).is_ok_and(|v| v["format"] == FORMAT) => fs::write(path, body).map_err(io)?,
         Some(_) => return Err(bad(format!("{out} exists and is not a Livwerk registry"))),
     }
-    Ok(json!({"registry":out,"packages":own.len(),"names":own}).to_string())
+    Ok(json!({"registry":out,"packages":own.len(),"names":own,"changes":changes}).to_string())
 }

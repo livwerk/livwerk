@@ -32,7 +32,7 @@
     return this;
   };
   const acts = (p, names) => {
-    if (!names.length) return p.states ? { who: p, toggle: Object.keys(p.states) } : { who: p, glow: true };
+    if (!names.length) return p.states ? { who: p, toggle: Object.keys(p.states) } : K.jointsIn(p).some((j) => !j.press) ? { who: p, open: true } : { who: p, glow: true };
     const odd = names.find((n) => !p.states?.[n]);
     if (odd) throw new Error(K.say(p) + " has no state " + odd + (p.states ? ". Options: " + Object.keys(p.states).join(", ") : ". First define .state(\"" + odd + "\", { … })"));
     return { who: p, toggle: names };
@@ -64,14 +64,13 @@
   const matsOf = (p) => (p.kind === "group" ? p.kids.flatMap(matsOf) : K.matsOf(p)).filter((m) => K.specOf(m)?.glow !== undefined);
   const idsOf = (p) => [...new Set(p.ids ?? p.kids.flatMap(idsOf))];
   const merged = (l) => {
-    const glow = [...new Set(l.filter((a) => a.glow).flatMap((a) => matsOf(a.who)))], moves = l.filter((a) => !a.glow).map((a) => ({ state: K.label(a.who), toggle: a.toggle }));
+    const glow = [...new Set(l.filter((a) => a.glow).flatMap((a) => matsOf(a.who)))], moves = l.filter((a) => a.toggle).map((a) => ({ state: K.label(a.who), toggle: a.toggle })), opens = [...new Set(l.filter((a) => a.open).flatMap((a) => K.openedBy(a.who)))];
     if (l.some((a) => a.glow) && !glow.length) throw new Error(K.say(l.find((a) => a.glow).who) + " has no emissive material to toggle. Use mat.emissive({ … }) or look glow");
-    return [...moves, ...(glow.length ? [{ glow }] : [])];
+    return [...moves, ...(opens.length ? [{ open: opens }] : []), ...(glow.length ? [{ glow }] : [])];
   };
   const round = (l) => l.map((x) => +x.toFixed(6));
   K.interact = () => {
     const live = [...wired].filter((p) => K.label(p)), used = (p) => ({ name: K.label(p), ids: idsOf(p) });
-    if (!live.length) return null;
     const states = live.filter((p) => p.states).map((p) => ({
       name: K.label(p), secs: usual,
       poses: Object.fromEntries(Object.entries(p.states).map(([k, l]) => [k, l.map(([q, s]) => {
@@ -80,6 +79,6 @@
       })])),
     }));
     const clicks = live.filter((p) => p.clicks).map((p) => ({ ...used(p), do: merged(p.clicks) }));
-    return { states, clicks };
+    return K.operated(states, clicks);
   };
 })();
