@@ -50,6 +50,7 @@ export class Layer {
       await this.show(anchor)
       lap('compile')
       this.state = 'ready'
+      if (this.shadow) this.live.shade()
       this.live.touch()
     } catch (e) {
       this.state = 'none'
@@ -78,7 +79,7 @@ export class Layer {
     const root = new T.Group()
     root.position.copy(anchor)
     root.add(...this.meshes)
-    return this.live.blocks.add(this.id, root, { box: new T.Box3(), compile: true })
+    return this.live.blocks.add(this.id, root, { box: new T.Box3(), compile: true, batch: false })
   }
 
   begin() {

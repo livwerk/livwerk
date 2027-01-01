@@ -1,9 +1,8 @@
 import * as T from 'three/webgpu'
+import { clear } from '../live/air/air'
 import type { Live } from '../live/live'
 import type { Setting, Triple } from '../live/setting'
 import type { World } from './stream'
-
-const REACH = 190, FROM: Triple = [-0.5, 0.62, 0.6]
 
 export function outdoor(world: World): Setting {
   const { start, size } = world.index.file.world, high = Math.max(...world.index.roots.map(r => r.info.box[4]), 1)
@@ -11,18 +10,24 @@ export function outdoor(world: World): Setting {
   const eye = flip(start?.eye, [0, high * 1.5 + 40, size * 0.6]), look = flip(start?.look, [0, high * 0.3, 0])
   return {
     name: 'world',
-    sky: { kind: 'gradient', low: 0xdbe7f6, high: 0x3f7fd0, ground: 0x8296a8 },
-    environment: 0.5,
-    sun: { at: FROM.map(v => v * 900) as Triple, target: [0, 0, 0], color: 0xffedd2, power: 4.3, reach: REACH, depth: 2200, soft: 2, bias: -0.0002, normalBias: 0.25 },
-    fill: { sky: 0xdce9ff, ground: 0x8d8a6e, power: 0.8 },
+    sky: { ...clear, sun: { azimuth: -42, up: 36, power: 5.2, tint: [1, 0.98, 0.95] }, haze: 1.5, clouds: { ...clear.clouds, cover: 0.3 }, fog: { density: 0, base: 0, height: 30, patch: 0.5 } },
+    environment: 1,
+    sun: { at: [-500, 620, 600], target: [0, 0, 0], color: 0xffedd2, power: 4.3, reach: 28, depth: 700, follow: true, levels: 3, bias: 0.06, normalBias: 1.6 },
+    fill: { sky: 0xffffff, ground: 0xffffff, power: 0 },
     bounce: { from: [1, 1, 1], color: 0xffffff, power: 0 },
     lamps: [],
-    haze: { color: 0xc5d8ee, density: 0.42 / size },
+    haze: { color: 0xffffff, density: 0 },
     floor: null,
+    turf: null,
+    rooms: null,
+    mist: { density: 0, reach: 200, power: 1 },
+    mirror: { reach: 40, thickness: 0.4, power: 1 },
+    optics: { aperture: 0, shutter: 0 },
     occlusion: { radius: 1.6, thickness: 1, amount: 0.8 },
-    glow: { power: 0.1, radius: 0.35, from: 1.5 },
+    glow: { power: 0.14, radius: 0.35, from: 1.4 },
     tone: 'filmic',
     exposure: 1,
+    adapt: null,
     surfaces: {},
     views: { start: { eye, look, lens: 24 } },
     lens: 24,
@@ -32,7 +37,7 @@ export function outdoor(world: World): Setting {
 
 export class Scenery {
   private sea?: T.Mesh<T.CircleGeometry, T.MeshStandardNodeMaterial>
-  private at = new T.Vector3(NaN)
+  private way = new T.Vector3()
   private off: () => void
 
   constructor(private live: Live, private world: World) {
@@ -43,24 +48,16 @@ export class Scenery {
       this.sea.position.y = level
       this.sea.receiveShadow = false
       this.sea.name = 'sea'
-      void live.blocks.add('world/sea', this.sea, { box: new T.Box3(), compile: true })
+      void live.blocks.add('world/sea', this.sea, { box: new T.Box3(), compile: true, batch: false })
     }
     this.off = live.every(() => this.follow(), 45)
   }
 
   private follow() {
-    const { camera, sun } = this.live, way = camera.getWorldDirection(new T.Vector3()), texel = REACH * 2 / 4096 * 64
-    const ground = Math.min(camera.position.y, 400)
-    const mid = camera.position.clone().addScaledVector(way.setY(0).normalize(), REACH * 0.55)
-    mid.y = camera.position.y - Math.min(ground, 60)
-    for (const k of ['x', 'y', 'z'] as const) mid[k] = Math.round(mid[k] / texel / 4) * texel * 4
+    const { camera } = this.live, way = camera.getWorldDirection(new T.Vector3())
     if (this.sea) this.sea.position.set(Math.round(camera.position.x / 100) * 100, this.sea.position.y, Math.round(camera.position.z / 100) * 100), this.sea.updateMatrixWorld()
-    if (mid.equals(this.at)) return false
-    this.at.copy(mid)
-    sun.target.position.copy(mid)
-    sun.position.copy(mid).add(new T.Vector3(...FROM).multiplyScalar(900))
-    sun.updateMatrixWorld()
-    sun.target.updateMatrixWorld()
+    if (way.dot(this.way) > 0.97) return false
+    this.way.copy(way)
     this.live.shade()
     return true
   }

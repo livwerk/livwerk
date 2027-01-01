@@ -26,7 +26,7 @@ export class World {
   readonly meter = new Meter()
   readonly state = new WorldState()
   readonly relief: Relief
-  readonly meadow?: Meadow
+  readonly meadow: Meadow
   private stamp = 0
   private held = new Map<string, Held>()
   private tau: number
@@ -61,10 +61,7 @@ export class World {
     this.relief = new Relief(index)
     this.state.changed = () => this.wake()
     this.copies = new Copies(live, index, this.library, this.state, () => this.used < this.budget, b => b.node ? this.relief.hides(b.node, this.eye) : false)
-    if (live.device.features.has('float32-filterable')) {
-      this.meadow = new Meadow(live, index.file.world.step, () => this.grids())
-      void live.blocks.add('world/meadow', this.meadow.root, { box: new T.Box3(), compile: true })
-    }
+    this.meadow = new Meadow(live, index.file.world.step, () => this.grids())
     source.attach?.(index)
     source.renew = key => this.renew(key)
     source.rank = key => this.rank(key)
@@ -115,7 +112,7 @@ export class World {
     this.balance(dt, need)
     this.upload()
     this.copies.update(this.live.camera.position, look.px, this.tau)
-    this.meadow?.update(this.live.camera.position, Math.max(this.ground(this.live.camera.position.x, this.live.camera.position.z), this.index.file.world.sea ?? -1e9), this.stamp)
+    this.meadow.update(this.live.camera.position, Math.max(this.ground(this.live.camera.position.x, this.live.camera.position.z), this.index.file.world.sea ?? -1e9), this.stamp)
     this.meter.frame(dt, cut, this, look)
     const moving = this.pace.lengthSq() > 1e-4 || fading || swinging || this.busy > 0 || this.uploads.length > 0 || this.dirty
     this.dirty = false
@@ -174,7 +171,7 @@ export class World {
     h.mix = first ? 1 : 0.02
     this.paint(h)
     made.batches.forEach(b => this.copies.add(b))
-    void this.live.blocks.add('world/' + h.node.key, made.root, { box: this.boxOf(h.node) })
+    void this.live.blocks.add('world/' + h.node.key, made.root, { box: this.boxOf(h.node), batch: false })
   }
 
   private under(n: Node) {
@@ -243,7 +240,7 @@ export class World {
         old.batches.forEach(b => this.copies.remove(b))
         made.batches.forEach(b => this.copies.add(b))
         this.paint(h)
-        await this.live.blocks.add('world/' + key, made.root, { box: this.boxOf(h.node) })
+        await this.live.blocks.add('world/' + key, made.root, { box: this.boxOf(h.node), batch: false })
       }
       free(old, this.library)
       this.wake()
@@ -317,8 +314,7 @@ export class World {
     }
     this.held.clear()
     this.copies.dispose()
-    this.live.blocks.remove('world/meadow')
-    this.meadow?.dispose()
+    this.meadow.dispose()
     this.uploads.splice(0).forEach(u => u())
     this.library.dispose()
     this.source.dispose?.()

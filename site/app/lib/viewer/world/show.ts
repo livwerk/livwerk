@@ -45,6 +45,7 @@ export class WorldShow {
       await live.init()
       const world = await World.open(live, source, options), setting = outdoor(world)
       live.set(setting)
+      live.look(setting.lens)
       const scenery = new Scenery(live, world), pilot = new Pilot(live, world), view = setting.views.start!
       pilot.face(view.eye, view.look)
       await world.covered()

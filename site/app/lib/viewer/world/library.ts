@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
-import { attribute, screenCoordinate, uniform, fract, dot, vec2, select } from 'three/tsl'
+import { attribute, select, uniform } from 'three/tsl'
+import { grain } from '../live/shadow'
 import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import type { WorldIndex } from './format'
 import { type Bytes, type Doc, type MaterialDef, type Primitive, type TextureRef, imageOf, numbers } from './glb'
@@ -9,7 +10,7 @@ import type { Source } from './source'
 export interface Piece { geometry: T.BufferGeometry; material: T.MeshStandardNodeMaterial }
 export type Fading = 'tile' | 'copy' | 'ground'
 
-const noise = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189))
+const noise = grain()
 type Float = T.Node<'float'>
 const own = uniform(1).onObjectUpdate(({ object }) => object?.userData.fade ?? 1)
 const shown = (f: Float) => select(f.greaterThanEqual(0), noise.lessThan(f), noise.greaterThanEqual(f.negate()))
