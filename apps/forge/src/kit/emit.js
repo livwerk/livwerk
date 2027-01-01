@@ -231,13 +231,13 @@
   const apart = engine.call("__asked", null).apart === true;
   const twins = (list) => {
     if (apart) return;
-    const by = new Map();
+    const by = new Map(), mover = K.movers();
     for (const p of list) {
       if (p.kind === "mesh" || p.kids.length && p.kind !== "csg" || p.ids || p.opts.over || K.moves(p) || K.footed(p) || K.hewn(p)) continue;
       const f = p.world();
       const t = p.kids.length ? K.tell(p) : null;
       if (t?.objs.length) continue;
-      const key = toArgs([p.kind, t ? t.desc : p.spec, p.stretch, p.soft, K.slackOf(p), K.layOf(p), { ...p.opts, mat: K.matOf(p) }, p.path && !p.pinned ? p.path() : p.pinned ? p.name + K.turnCount++ : 0, nameOf(p.twin ?? p), organic(p) ? f.s : 0]);
+      const key = toArgs([p.kind, t ? t.desc : p.spec, p.stretch, p.soft, K.slackOf(p), K.layOf(p), { ...p.opts, mat: K.matOf(p) }, p.path && !p.pinned ? p.path() : p.pinned ? p.name + K.turnCount++ : 0, nameOf(p.twin ?? p), organic(p) ? f.s : 0, mover(p)]);
       by.set(key, [...(by.get(key) ?? []), p]);
     }
     for (const l of by.values()) {

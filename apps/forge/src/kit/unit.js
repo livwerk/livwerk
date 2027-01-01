@@ -225,7 +225,7 @@
       l[0].seal.unit = key;
       K.dirty(l[0].seal);
     }
-    const one = l.length < 2 || K.moves(l[0]) || map.gear?.joints.length > 0, out = [];
+    const one = l.length < 2 || K.moves(l[0]) || map.gear?.joints.length > 0 || K.gaming() && new Set(l.map(K.movers())).size > 1, out = [];
     const put = (more) => engine.call("__unit", { op: "put", key, ...more });
     const note = (p, ids) => {
       const n = p.unit || map.note ? { ...map.note, ...(p.unit ? K.noteOf({ unit: { ...p.unit, error: undefined, game: undefined }, kind: "" }) : {}), ...p.unit?.game } : null;

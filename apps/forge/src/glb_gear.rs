@@ -61,7 +61,8 @@ pub fn gears(d: &mut Doc, o: &mut Out, st: &Stage, warn: &mut Vec<String>) {
     for j in st.gear["joints"].as_array().into_iter().flatten() {
         let ids: Vec<usize> = j["ids"].as_array().into_iter().flatten().filter_map(|x| d.of.get(x.as_str()?).copied()).collect();
         let (Some((&main, more)), Some(&base)) = (ids.split_first(), j["with"].as_str().and_then(|b| d.of.get(b))) else {
-            warn.push(format!("{} 的轴没写进去:它和别的零件合成了一批", j["of"].as_str().unwrap_or("?")));
+            let why = if j["with"].is_null() { "it is not attached to another piece. Place it first, e.g. .against(body.front)" } else { "its mesh was merged with other pieces" };
+            warn.push(format!("{}: hinge or rail left out, {why}", j["of"].as_str().unwrap_or("?")));
             continue;
         };
         for k in more {

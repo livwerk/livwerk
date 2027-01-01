@@ -114,23 +114,64 @@
       joints: g.joints.map((j) => ({ ...j, who: join(p, j.who), names: j.names.map((n) => join(p, n)), asm: j.asm === undefined ? undefined : join(p, j.asm), at: Fr.point(f, j.at).map(six), axis: V.norm(Fr.dir(f, j.axis)).map(six), range: j.slide ? j.range.map((x) => six(x * f.s)) : j.range })),
     };
   };
+  const climb = function* (p) {
+    for (let q = p, i = 0; q && i < 64; q = K.carrier(q), i++) yield q;
+  };
+  K.movers = () => {
+    const seen = new Map(), crews = new Map(), id = (p) => (seen.has(p) || seen.set(p, seen.size), seen.get(p));
+    return (p) => {
+      for (const q of climb(p)) {
+        if (q === K.home?.top) break;
+        if (turns([q]).length) return "p" + id(q);
+        const asm = q.parent;
+        if (!asm || !K.hinged(asm)) continue;
+        if (!crews.has(asm)) crews.set(asm, K.jointed(asm).map((j) => new Set(j.mine)));
+        const on = crews.get(asm).flatMap((s, i) => (s.has(q) ? [i] : []));
+        if (on.length) return "a" + id(asm) + ":" + on;
+      }
+      return "";
+    };
+  };
+  const built = (p) => {
+    const down = (q) => (q.ids?.length ? q.ids : q.kids.flatMap(down));
+    for (let top = p; top; top = top.parent) if (top.ids?.length) {
+      if (top === p) return p.ids;
+      const rel = K.rels(top).get(p), own = (top.tags ?? []).filter(([, n]) => rel && (n === rel || n.startsWith(rel + "."))).map(([[id]]) => id);
+      return own.length ? own : top.ids;
+    }
+    return down(p);
+  };
+  const across = (moving) => {
+    const crew = new Map(moving.map(([q]) => [q, []]));
+    if (crew.size) for (const x of K.all) if (!x.hidden) for (const q of climb(x)) if (q !== x) crew.get(q)?.push(x);
+    return moving.map(([q, j]) => {
+      const ids = new Set([...j.ids, ...crew.get(q).flatMap(built)]);
+      const host = (p) => (p.base ? built(p.base).find((id) => !ids.has(id)) : undefined), above = (p) => p && (host(p) ?? above(p.parent));
+      return Object.assign(j, { ids: [...ids], with: host(q) ?? j.with ?? above(q.parent), names: [...new Set([...j.names, ...crew.get(q).map(K.label).filter(Boolean)])] });
+    });
+  };
   K.joints = [];
   K.gears = (roots) => {
     const all = roots.map((r) => {
       const laid = [], loose = [];
       const seek = (p) => {
         if (p.whole) { if (p.gear && !p.shared) laid.push(p); }
-        else if (p.kind === "group") p.kids.forEach(seek);
-        else loose.push(p);
+        else if (p.kind === "group") {
+          if (turns([p]).length || K.hinged(p)) loose.push(p);
+          p.kids.forEach(seek);
+        } else loose.push(p);
       };
       seek(r);
-      if (!loose.length) return laid.map(K.placedGear);
+      if (!loose.length) return laid.map((p) => [p, K.placedGear(p)]);
       const tags = K.tagsOf(r), g = K.gearOf(r, tags);
       r.gear = g;
-      return [K.placedGear(r)];
-    }).filter((l) => l.some((g) => g.acts)).flat();
-    const solids = all.flatMap((g) => g.solids), joints = all.flatMap((g) => g.joints);
-    if (solids.length || joints.length) engine.call("stage.gear", { joints: joints.map(({ who, names, asm, led, ...j }) => j), solids });
+      return [[r, K.placedGear(r)]];
+    });
+    const moving = all.flat().flatMap(([p, g]) => turns(K.sealed(p) ? [p] : deep(p)).map(([q], i) => [q, g.joints[i]]).filter(([, j]) => j));
+    const used = new Set(across(moving).flatMap((j) => [...j.ids, j.with]));
+    const kept = all.filter((l) => l.some(([, g]) => g.acts || g.solids.some((s) => used.has(s.id)))).flat().map(([, g]) => g);
+    const solids = kept.flatMap((g) => g.solids), joints = kept.flatMap((g) => g.joints);
+    if (solids.length || joints.length) engine.call("stage.gear", { joints: joints.map(({ who, names, asm, led, ...j }) => j).sort((a, b) => a.ids.length - b.ids.length), solids });
     K.joints = joints;
   };
 })();
