@@ -23,6 +23,7 @@ pub struct Kind {
     pub mats: BTreeMap<String, Mat>,
     pub texs: BTreeMap<String, Arc<Tex>>,
     pub lods: Vec<Lod>,
+    pub wide: f32,
     pub mark: u128,
 }
 
@@ -185,7 +186,7 @@ impl Kind {
         if whole.nt() > 0 {
             k.levels(whole);
         }
-        k.mark = k.digest();
+        k.seal();
         Ok(k)
     }
 
@@ -214,14 +215,11 @@ impl Kind {
         }
     }
 
-    fn digest(&self) -> u128 {
+    fn seal(&mut self) {
         let mut h = Hash::default();
         self.put(&mut h);
-        h.end()
-    }
-
-    pub fn wide(&self) -> f32 {
-        self.lods.first().map_or(0.0, |l| { let (lo, hi) = l.mesh.bounds(); dist(lo, hi) })
+        self.mark = h.end();
+        self.wide = self.lods.first().map_or(0.0, |l| { let (lo, hi) = l.mesh.bounds(); dist(lo, hi) });
     }
 
     pub fn pick(&self, err: f32) -> usize {
@@ -251,8 +249,8 @@ impl Kind {
         let texs = (0..n).map(|_| Some((r.text()?, Pack::get(&mut r)?))).collect::<Option<_>>()?;
         let n = r.word()?;
         let lods = (0..n).map(|_| Some(Lod { err: f32::get(&mut r)?, mesh: Mesh::get(&mut r)? })).collect::<Option<_>>()?;
-        let mut k = Kind { mats, texs, lods, mark: 0 };
-        k.mark = k.digest();
+        let mut k = Kind { mats, texs, lods, ..Kind::default() };
+        k.seal();
         Some(k)
     }
 }

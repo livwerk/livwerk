@@ -197,7 +197,7 @@
   K.staged = (cams, size) => {
     for (const w of K.worlds) {
       const eyes = cams.map((c) => K.sight(c, size)), got = lay(w, eyes, { most: engine.call("__draft", null) ? 1.5e6 : 4e6, tau: engine.call("__draft", null) ? 2 : 1 });
-      engine.call("__echo", w.name + ": " + got.tiles + " of " + got.all + " tiles loaded for this camera, " + (got.tris / 1e6).toFixed(2) + "M triangles stored, " + (got.shown / 1e6).toFixed(1) + "M drawn" + (w.laid.tau > 1.01 ? ", detail reduced " + w.laid.tau.toFixed(1) + "×" : ""));
+      engine.call("__echo", w.name + ": " + got.tiles + " tiles for this camera (" + got.levels.map((n, l) => n + " at level " + l).join(", ") + "), " + (got.tris / 1e6).toFixed(2) + "M triangles stored, " + (got.shown / 1e6).toFixed(1) + "M drawn, about " + got.mb + " MB on the graphics card" + (w.laid.tau > 1.01 ? ", detail reduced " + w.laid.tau.toFixed(1) + "×" : ""));
     }
   };
 

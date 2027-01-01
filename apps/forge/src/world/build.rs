@@ -28,9 +28,9 @@ const FEW: usize = 60_000;
 const LIFT: f32 = 0.03;
 
 pub struct Skin<'a> {
-    pub name: &'a dyn Fn(&str) -> String,
-    pub tile: &'a dyn Fn(&str) -> f32,
-    pub tint: &'a dyn Fn(&str) -> V3,
+    pub name: &'a (dyn Fn(&str) -> String + Sync),
+    pub tile: &'a (dyn Fn(&str) -> f32 + Sync),
+    pub tint: &'a (dyn Fn(&str) -> V3 + Sync),
 }
 
 fn stand(g: &Ground, p: &Put, size: f32) -> Xf {
@@ -75,7 +75,7 @@ pub fn build(s: &Spec, kinds: &Kinds, skin: &Skin) -> Built {
     }
     let list: Vec<(&String, &Arc<Kind>, Vec<&Put>)> = s.puts.iter().filter_map(|(n, l)| {
         let k = kinds.get(n)?;
-        let wide = k.wide();
+        let wide = k.wide;
         Some((n, k, l.iter().filter(|p| wide * p.scale > fine * 1.2 || s.at[0] == 0).collect::<Vec<_>>()))
     }).filter(|x| !x.2.is_empty()).collect();
     let cost = |err: f32| -> usize { list.iter().map(|(_, k, l)| k.lods[k.pick(err)].mesh.nt() * l.len()).sum() };

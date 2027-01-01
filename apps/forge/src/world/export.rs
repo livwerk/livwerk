@@ -186,7 +186,7 @@ pub fn export(js: &mut Js, core: &Shared, dir: &Path, ask: &Ask, again: &dyn Fn(
             continue;
         }
         let lods = (0..k.lods.len()).map(|l| store.kind_files(&looks.st, k, l)).collect::<Result<Vec<_>, _>>()?;
-        index.kinds.insert(n.clone(), json!({"mark": mark, "wide": k.wide(), "lods": lods}));
+        index.kinds.insert(n.clone(), json!({"mark": mark, "wide": k.wide, "lods": lods}));
     }
     index.kinds.retain(|k, _| used.contains(k));
     index.files = old.files;

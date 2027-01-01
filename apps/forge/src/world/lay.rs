@@ -7,6 +7,10 @@ use engine_api::{ApiError, Value, json};
 use engine_core_mesh::v::*;
 use std::collections::BTreeMap;
 
+const TRI: usize = 240;
+const COPY: usize = 200;
+const ROOM: f64 = 1600.0;
+
 struct Eye {
     at: V3,
     px: f32,
@@ -30,7 +34,7 @@ pub fn lay(w: &mut Worlds, st: &mut Stage, a: &Value, specs: &[Spec], kinds: &Ki
         (n.clone(), average(m, &t))
     }).collect();
     let skin = Skin { name: &|n| n.to_string(), tile: &tile, tint: &|n| texs.get(n).copied().unwrap_or([1.0; 3]) };
-    let parts: Vec<_> = live.iter().map(|s| build(s, kinds, &skin)).collect();
+    let parts = crate::par::rows(live.len() as u32, &|i| build(live[i as usize], kinds, &skin));
     let mut crowd: BTreeMap<(String, usize), Vec<Xf>> = BTreeMap::new();
     for (s, b) in live.iter().zip(&parts) {
         let home = Xf::translate([s.origin[0], 0.0, s.origin[1]]);
@@ -39,7 +43,7 @@ pub fn lay(w: &mut Worlds, st: &mut Stage, a: &Value, specs: &[Spec], kinds: &Ki
             for x in &g.at {
                 let x = home.mul(*x);
                 let big = len(x.y).max(1e-3);
-                let want = eyes.iter().map(|e| (dist(e.at, x.t) - k.wide() * big * 0.5).max(0.3) / e.px).fold(f32::MAX, f32::min) * tau / big;
+                let want = if g.lods.len() == 1 { 0.0 } else { eyes.iter().map(|e| (dist(e.at, x.t) - k.wide * big * 0.5).max(0.3) / e.px).fold(f32::MAX, f32::min) * tau / big };
                 let i = if g.lods.len() == 1 { g.lods[0] } else { k.pick(want) };
                 crowd.entry((g.kind.clone(), i)).or_default().push(x);
             }
@@ -52,8 +56,14 @@ pub fn lay(w: &mut Worlds, st: &mut Stage, a: &Value, specs: &[Spec], kinds: &Ki
         stored += if nt * l.len() > crate::scene::CROWD { nt + l.len() / 2 } else { nt * l.len() };
         shown += nt * l.len();
     }
-    let told = json!({"tiles": live.len(), "all": specs.len(), "tris": stored, "shown": shown, "over": stored > most});
-    if stored > most {
+    let used: std::collections::BTreeSet<&String> = crowd.keys().map(|k| &k.0).collect();
+    let texels: usize = used.iter().flat_map(|k| kinds[*k].texs.values()).map(|t| (t.w * t.h) as usize).sum();
+    let mb = (stored * TRI + crowd.values().map(Vec::len).sum::<usize>() * COPY + texels * 4) as f64 / 1e6;
+    let mut levels = vec![0usize; live.iter().map(|s| s.at[0] as usize + 1).max().unwrap_or(0)];
+    live.iter().for_each(|s| levels[s.at[0] as usize] += 1);
+    let over = stored > most || mb > ROOM;
+    let told = json!({"tiles": live.len(), "levels": levels, "tris": stored, "shown": shown, "mb": mb.round(), "over": over});
+    if over {
         return Ok(told);
     }
     for id in w.laid.remove(&world).unwrap_or_default() {
