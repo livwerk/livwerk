@@ -23,6 +23,7 @@
     const axis = slide ? d : { left: Y, right: neg(Y), top: neg(X), bottom: X }[side];
     return { at, axis, slide };
   };
+  K.localJoint = localJoint;
   K.jointFrame = (p, f, value) => {
     for (let q = p; q; q = q.parent) {
       if (q.flip || q.held || q.guest || q.mated) throw new Error(K.say(p) + ": initial joint positions cannot be set on mirrored, assembled or borrowed parts");

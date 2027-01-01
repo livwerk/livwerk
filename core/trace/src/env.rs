@@ -1,7 +1,7 @@
 use engine_core_base::fm;
 use engine_core_mesh::v::*;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Env {
     pub path: String,
     pub w: usize,

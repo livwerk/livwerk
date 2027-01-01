@@ -1,0 +1,17 @@
+import { box, cyl, film, keys, look, shot, slab } from "livwerk"
+import "./main.livwerk.js"
+
+const table = box("table", { size: [1.6, 0.03, 0.8], round: 0.004, mat: look({ color: "#8a5f3f", rough: 0.5, on: { noise: [3, 90], color: "#6e472c", mix: 0.45 } }) }).center([0, -0.015, 0.1])
+const wall = box("wall", { size: [3, 1.8, 0.04], mat: { color: "#2f4a4c", rough: 0.95 } }).center([0, 0.6, -0.42])
+const book = (name, size, at, spin, color) => box(name, { size, round: 0.002, mat: { color, rough: 0.7 } }).center(at, { spin })
+const lower = book("lower book", [0.2, 0.026, 0.145], [0.26, 0.013, -0.04], 12, "#7c2f2a")
+const upper = book("upper book", [0.175, 0.02, 0.13], [0.255, 0.036, -0.035], -6, "#c9a05a")
+
+film({ size: [1280, 720], fps: 24, spp: 48 })
+keys("sky", { power: [[0, 1], [0.8, 1], [2.4, 0.55], [5.4, 0.55], [7, 1]] })
+keys("sun", { power: [[0, 1], [0.8, 1], [2.4, 0.35], [5.4, 0.35], [7, 1]] })
+shot(7.8, {
+  look: [0.02, 0.2, 0], eye: [0.34, 0.33, 1.05], lens: 46, f: 4,
+  to: { look: [0.01, 0.23, 0], eye: [-0.3, 0.42, 0.86] },
+  sky: { pitch: 34, yaw: -50, intensity: 0.9, sky: [0.16, 0.2, 0.27], horizon: [0.2, 0.19, 0.2], ground: [0.1, 0.08, 0.07] },
+})

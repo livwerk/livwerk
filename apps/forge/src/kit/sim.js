@@ -53,7 +53,15 @@
     return r;
   };
   K.waiting = () => list.length > 0;
-  K.simulate = (secs) => (list.length ? run(secs, false) : null);
+  K.forget = () => list.splice(0);
+  K.simulate = (secs, keep) => {
+    if (!list.length) return null;
+    const all = [...list], r = run(secs, false);
+    K.simmed = new Map(all.filter(({ o }) => !o.cloth && !o.jelly).map(({ p }) => [p, under(p)[0]]));
+    K.turnover();
+    if (keep) list.push(...all);
+    return r;
+  };
   API.wind = (o, gust = 0.5) => { K.air = { wind: speed(o, "wind"), gust }; };
   const airs = [];
   const FIRE = ["size", "at", "for", "smoke", "heat", "glow", "color", "seed", "k"], SMOKE = ["size", "at", "for", "thick", "color", "seed", "k"];

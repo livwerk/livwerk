@@ -147,9 +147,7 @@ defineExpose({
         </UTooltip>
       </div>
       <div class="pointer-events-auto flex rounded-lg border border-default bg-default/90 p-0.5 shadow-sm" role="group" :aria-label="t('stage.display')">
-        <UTooltip v-if="animated" :text="t(playing ? 'stage.pause' : 'stage.play')">
-          <UButton :icon="playing ? 'i-lucide-pause' : 'i-lucide-play'" :aria-label="t(playing ? 'stage.pause' : 'stage.play')" @click="playing = !playing" />
-        </UTooltip>
+        <PlayMotion v-if="animated" v-model="playing" />
         <UTooltip v-for="x in flags" :key="x.id" :text="t(`stage.show.${x.id}`)">
           <UButton :icon="x.icon" :aria-label="t(`stage.show.${x.id}`)" :aria-pressed="prefs.saved[x.id]" :class="prefs.saved[x.id] ? 'bg-inverted text-inverted hover:bg-inverted' : ''" @click="prefs.saved[x.id] = !prefs.saved[x.id]" />
         </UTooltip>
