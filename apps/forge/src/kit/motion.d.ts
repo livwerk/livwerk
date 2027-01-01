@@ -1,5 +1,5 @@
 interface Bone extends Spot { readonly bone: string }
-interface Piece { bone(name: string): Bone }
+interface Piece { bone(name: string, along?: number): Bone }
 type Moments<T> = [seconds: number, value: T][];
 type Grow = number | V3;
 interface When { at?: number; for?: number; ease?: Ease }

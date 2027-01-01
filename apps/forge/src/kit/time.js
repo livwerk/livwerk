@@ -23,7 +23,7 @@
     if (look[what]) return look[what](p, t);
     const [kind, name] = what.split(/:(.*)/s);
     if (kind === "joint") { const j = K.jointNow(p, t); if (name === undefined || name === "") return j; if (!(name in j)) throw new Error("No joint " + name + ". Available: " + Object.keys(j).join(", ")); return j[name]; }
-    if (kind === "bone") return K.nowAt(p.bone(name), t);
+    if (kind === "bone") return K.nowAt(p.bone(name, 0), t);
     if (kind === "gap") return K.meet(p, find(name), t).gap;
     if (kind === "deep") return K.meet(p, find(name), t).deep;
     if (K.SKIN.includes(kind)) return K.skinned(p, t)[kind] ?? null;
@@ -62,7 +62,7 @@
     return { gap: deep > 0 ? -deep : gap, deep };
   };
   const now = (t) => ({
-    time: t, at: (x) => K.nowAt(find(x), t), turn: (x) => look.turn(find(x), t), speed: (x) => look.speed(find(x), t), joint: (x) => K.jointNow(find(x), t), bone: (x, n) => K.nowAt(find(x).bone(n), t),
+    time: t, at: (x) => K.nowAt(find(x), t), turn: (x) => look.turn(find(x), t), speed: (x) => look.speed(find(x), t), joint: (x) => K.jointNow(find(x), t), bone: (x, n) => K.nowAt(find(x).bone(n, 0), t),
     gap: (a, b) => K.meet(find(a), find(b), t).gap, deep: (a, b) => K.meet(find(a), find(b), t).deep,
   });
   const when = (test, o = {}) => {

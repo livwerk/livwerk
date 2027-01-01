@@ -37,6 +37,7 @@
       run(w.fn, hit.time, hit);
     }
   };
+  K.hitsLeft = () => waiting.length > 0;
   const idsOf = (p) => K.leavesOf(p).flatMap((q) => q.ids ?? []);
   K.unfold = (total) => {
     if (!waiting.length) return K.simulate(total);

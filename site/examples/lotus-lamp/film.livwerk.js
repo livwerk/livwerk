@@ -7,10 +7,13 @@ const book = (name, size, at, spin, color) => box(name, { size, round: 0.002, ma
 const lower = book("lower book", [0.2, 0.026, 0.145], [0.26, 0.013, -0.04], 12, "#7c2f2a")
 const upper = book("upper book", [0.175, 0.02, 0.13], [0.255, 0.036, -0.035], -6, "#c9a05a")
 
-livwerk.light.set({ name: "bulb", position: [0, 0.303, 0], radius: 0.0125, range: 3, color: [1, 0.62, 0.3], intensity: 0.22 })
-keys("bulb", { power: [[0, 0.02], [0.8, 0.02], [2.5, 1], [5.5, 1], [6.9, 0.02]] })
-keys("sky", { power: [[0, 1], [0.8, 1], [2.4, 0.7], [5.4, 0.7], [7, 1]] })
-keys("sun", { power: [[0, 1], [0.8, 1], [2.4, 0.5], [5.4, 0.5], [7, 1]] })
+const warm = [1, 0.62, 0.32]
+livwerk.light.set({ name: "bulb", position: [0, 0.303, 0], radius: 0.0125, range: 1, color: warm, intensity: 0.035 })
+livwerk.light.set({ name: "pool", position: [0, 0.37, 0], radius: 0.03, range: 3, color: warm, intensity: 0.3 })
+keys("bulb", { power: [[0, 0.04], [0.8, 0.04], [2.5, 1], [5.5, 1], [6.9, 0.04]] })
+keys("pool", { power: [[0, 0], [1.1, 0], [2.7, 1], [5.4, 1], [6.6, 0]] })
+keys("sky", { power: [[0, 1], [0.8, 1], [2.6, 0.45], [5.4, 0.45], [7, 1]] })
+keys("sun", { power: [[0, 1], [0.8, 1], [2.6, 0.2], [5.4, 0.2], [7, 1]] })
 film({ size: [1280, 720], fps: 24, spp: 48 })
 shot(7.8, {
   look: [0.03, 0.19, 0], eye: [0.34, 0.36, 1.0], lens: 46, f: 5.6,

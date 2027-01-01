@@ -170,8 +170,14 @@
   };
   const shoot = () => {
     const asked = engine.call("__asked", null), web = asked.web;
-    if (engine.call("__bare", null) || web && web !== "video") return;
-    if (!shots.length) return void (K.span = K.lasts());
+    if (engine.call("__bare", null)) return;
+    if (!shots.length) {
+      K.span = K.lasts();
+      if (K.hitsLeft()) K.unfold(K.span);
+      return;
+    }
+    K.pace = cfg.fps ?? 24;
+    if (web && web !== "video") return void K.unfold(K.span = shots.at(-1).end);
     if (web && (cfg.hdr || cfg.sound || shots.some(s => s.fade))) throw new Error("Browser video supports SDR shots with hard cuts and no soundtrack. Remove hdr, sound and fade for this export.");
     K.season();
     const draft = engine.call("__draft", null), dir = (engine.call("__out", null) ?? ".").replace(/\\/g, "/");
@@ -179,7 +185,6 @@
     const even = (x) => Math.max(64, Math.round(x * k / 2) * 2), fps = draft ? Math.min(12, cfg.fps ?? 24) : cfg.fps ?? 24;
     const size = [even(w), even(h)], quality = draft ? { spp: 8, denoise: 1, steps: 1, ai: false } : { spp: cfg.spp ?? 16, denoise: 0.7, steps: 4 };
     const total = K.span = shots.at(-1).end, issues = [], done = [], sim = K.unfold(total);
-    K.pace = cfg.fps ?? 24;
     if (asked.render === false && engine.call("__out", null) === null) return;
     const air = K.burn(total), wet = K.flow(total, draft), only = engine.call("__only", null);
     if (sim && !draft && !sim.breaks.length && K.wantsBreak) issues.push("No fracture occurred. Impact was too weak; decrease tough");

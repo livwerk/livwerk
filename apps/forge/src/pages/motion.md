@@ -40,7 +40,7 @@ Passes smoothly through the values; ease: "linear" or "step" changes that.
 ## carry: pick up, let go, trail behind, react
 
 ```
-attach(cup, hand.front, { at: 1, snap: 0.2 })    from then on it moves with the hand; attach(cup.back, …) grips by a spot; also hero.bone("handR")
+attach(cup, hand.front, { at: 1, snap: 0.2 })    from then on it moves with the hand; attach(cup.back, …) grips by a spot; also hero.bone("handR"), its tip
 release(cup, { at: 3 })                          falls with the speed it had; fall: false glides to a stop
 follow(bee, flower, { lag: 0.3, face: true })    keeps its distance, late by lag
 event(2, () => { go(a, { at: 0 }); … })          at inside counts from 2 s

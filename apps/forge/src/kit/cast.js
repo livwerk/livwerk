@@ -28,7 +28,7 @@
       return { name, parent: b.on, head: where(b.at), ...(b.to !== undefined && { tail: where(b.to) }) };
     });
     call("rig.make", { id, bones: rows });
-    crew.set(who, { id, hold, soft: o.soft, info: call("clip.find", { ids: [], rig: id }) });
+    crew.set(who, { id, hold, soft: API.clamp(o.soft ?? 0.5, 0, 1), info: call("clip.find", { ids: [], rig: id }) });
     fresh();
     return who;
   };
@@ -52,9 +52,10 @@
     if (!all.includes(n)) throw new Error(K.say(p) + " has no bone " + n + ". " + (near(all, n).length ? "Did you mean " + near(all, n).slice(0, 3).join(" or ") + "?" : "Bones: " + all.join(", ")));
     return n;
   };
-  Piece.prototype.bone = function (name) {
-    const p = owner(this), b = boned(p, "bone").bones.find((x) => x.name === check(p, name, "bone")), k = crew.get(p).from ? K.glance(() => p.world()) : null;
-    return new K.Bone(p, name, k ? Fr.point(k, b.head) : b.head);
+  Piece.prototype.bone = function (name, along = 1) {
+    if (!(along >= 0 && along <= 1)) throw new Error(K.say(this) + " bone expects how far along it, 0 (the joint) to 1 (the tip), got " + JSON.stringify(along));
+    const p = owner(this), b = boned(p, "bone").bones.find((x) => x.name === check(p, name, "bone")), k = crew.get(p).from ? K.glance(() => p.world()) : null, at = V.mix(b.head, b.tail, along);
+    return new K.Bone(p, name, k ? Fr.point(k, at) : at);
   };
 
   const COMMON = ["at", "for", "hold", "fade", "layer", "ease", "weight"], PLAY = [...COMMON, "loop", "speed", "from", "bones", "add", "by"];
@@ -129,22 +130,25 @@
         c.place = Fr.placed(q.world(), q.stretch);
         call("clip.wear", { id, rig: c.from, into: c.id, ...c.place });
       } else if (held.has(id)) call("rig.attach", { id, rig: c.id, bone: held.get(id) });
-      else call("rig.skin", { id, rig: c.id, ...(c.soft !== undefined && { falloff: API.lerp(8, 1, API.clamp(c.soft, 0, 1)) }) });
+      else call("rig.skin", { id, rig: c.id, thick: true, falloff: API.lerp(10, 2, c.soft), diffuse: Math.round(API.lerp(0, 6, c.soft)), smooth: Math.round(API.lerp(2, 18, c.soft)) });
     }
   };
   const fitted = new Map();
   const clipFor = (p, c, clip) => {
-    if (!clip.bones.length || clip.rig === c.id) return clip.id;
+    if (!clip.bones.length || clip.rig === c.id) return { id: clip.id };
     const key = clip.id + ">" + c.id;
     if (fitted.has(key)) return fitted.get(key);
     const id = K.unique("~" + key);
+    let keyed;
     if (clip.rig === c.from) call("clip.shift", { id, from: clip.id, rig: c.id, ...c.place });
     else {
-      const r = call("clip.retarget", { id, from: clip.id, to: c.id }), lost = clip.bones.filter((b) => !r.pairs.some(([s]) => s === b));
+      const r = call("clip.retarget", { id, from: clip.id, to: c.id });
+      keyed = r.pairs.filter(([s]) => clip.bones.includes(s)).map(([, d]) => d);
+      const lost = clip.bones.filter((b) => !r.pairs.some(([s]) => s === b));
       if (lost.length) engine.call("__warn", K.say(p) + " play " + clip.id + ": no matching bone for " + lost.slice(0, 6).join(", ") + (lost.length > 6 ? " …" : "") + ", so those parts stay still");
     }
-    fitted.set(key, id);
-    return id;
+    fitted.set(key, { id, keyed });
+    return fitted.get(key);
   };
   const bake = () => {
     for (const [p, c] of crew) bind(p, c);
@@ -158,8 +162,12 @@
         const end = o.for !== undefined ? at + o.for : o.loop === true || x.tree ? undefined : at + once * (typeof o.loop === "number" ? o.loop : 1);
         Object.assign(row, { layer: o.add && low ? 1500 : low ? 0 : layers.get(o.layer), end, hold: o.hold ?? (low && !o.add), fade: [o.fade === undefined && lead ? 0 : fade, fade], loop: !!o.loop || x.tree, speed: o.speed, from: o.from, add: o.add, bones: x.bones && wing(p, x.bones) });
         x.end = end ?? at + secs;
-        if (x.tree) Object.assign(row, { by: x.by, tree: x.clips.map(([k, , clip]) => [k, clipFor(p, c, clip)]) });
-        else row.clip = clipFor(p, c, x.clips[0][2]);
+        if (x.tree) Object.assign(row, { by: x.by, tree: x.clips.map(([k, , clip]) => [k, clipFor(p, c, clip).id]) });
+        else {
+          const { id, keyed } = clipFor(p, c, x.clips[0][2]);
+          row.clip = id;
+          if (keyed && (!low || o.add)) row.bones = row.bones ? row.bones.filter((b) => keyed.includes(b)) : keyed;
+        }
       } else if (x.kind === "pose") {
         x.clip ??= (() => { const id = K.unique("~pose"); call("clip.hold", { id, rig: c.id, bones: x.set }); return id; })();
         const len = o.for ?? 0.4;
