@@ -42,6 +42,7 @@ pub struct Cast<'a> {
     skins: Skins,
     draws: Draws,
     driven: Vec<(usize, Arc<Motion>)>,
+    free: BTreeMap<usize, f32>,
     pools: Vec<(usize, Arc<crate::pool::Pool>)>,
     sprays: Vec<(usize, Arc<crate::spray::Spray>)>,
     now: Vec<Xf>,
@@ -60,7 +61,12 @@ impl Track {
         let q = ((t - self.from) * self.fps).clamp(0.0, (self.keys.len() - 1) as f32);
         let i = (q as usize).min(self.keys.len() - 1);
         let k = q - i as f32;
-        if k < 1e-5 || i + 1 >= self.keys.len() { self.keys[i] } else { mix(&self.keys[i], &self.keys[i + 1], k) }
+        if k < 1e-5 || i + 1 >= self.keys.len() {
+            return self.keys[i];
+        }
+        let (a, b) = (&self.keys[i], &self.keys[i + 1]);
+        let (p, q) = (len(a.x).max(1e-9), len(b.x).max(1e-9));
+        if p > q * 50.0 || q > p * 50.0 { if k < 0.5 { *a } else { *b } } else { mix(a, b, k) }
     }
 }
 
@@ -82,6 +88,7 @@ impl<'a> Cast<'a> {
                 tracks.push(Track { who, from: crate::args::f(x, "from", 0.0), fps: crate::args::f(x, "fps", 24.0).max(1.0), keys });
             }
         }
+        let free = a["free"].as_array().into_iter().flatten().flat_map(|x| crate::args::strs(x, "ids").into_iter().filter_map(|n| spot.get(n.as_str()).copied()).map(|i| (i, crate::args::f(x, "at", 0.0))).collect::<Vec<_>>()).collect();
         let plays = Mixer::new(st, &a["plays"])?;
         let bent = ids.iter().filter(|i| { let o = &st.objs[*i]; plays.faces.contains(i) || o.rig.as_ref().or(o.follow.as_ref().map(|f| &f.0)).is_some_and(|r| plays.rigs.contains(r)) }).cloned().collect();
         let mut sc = RScene::bare(st, if drawn { &ids } else { &[] }, &Default::default());
@@ -104,7 +111,7 @@ impl<'a> Cast<'a> {
         }
         let skins = Skins::new(&mut sc, &ids, if drawn { &a["paints"] } else { &Value::Null });
         let draws = Draws::new(st, &ids, &a["draws"])?;
-        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, pools, sprays, now: vec![Xf::ID; n], played: f32::NAN, boxes, worn: Vec::new() })
+        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, free, pools, sprays, now: vec![Xf::ID; n], played: f32::NAN, boxes, worn: Vec::new() })
     }
 
     pub fn at(&self, t: f32) -> Vec<Xf> {
@@ -114,7 +121,9 @@ impl<'a> Cast<'a> {
             tr.who.iter().for_each(|i| l[*i] = x);
         }
         for (i, m) in &self.driven {
-            l[*i] = m.at(t).unwrap_or(Xf::ID);
+            if self.free.get(i).is_none_or(|from| t >= *from) {
+                l[*i] = m.at(t).unwrap_or(Xf::ID);
+            }
         }
         l
     }
@@ -211,6 +220,17 @@ impl<'a> Cast<'a> {
                 let p = [0, 1, 2].map(|c| if k >> c & 1 == 0 { lo[c] } else { hi[c] });
                 if let (Some(x), Some(y)) = (c0.project(a[i].point(p), aspect), c1.project(b[i].point(p), aspect)) {
                     if x.0.abs() < 1.3 && x.1.abs() < 1.3 {
+                        let d = ((x.0 - y.0) * w as f32, (x.1 - y.1) * h as f32);
+                        most = most.max((d.0 * d.0 + d.1 * d.1).sqrt() * 0.5);
+                    }
+                }
+            }
+        }
+        if !self.bent.is_empty() && let (Ok(x), Ok(y)) = (self.shapes(t0), self.shapes(t1)) {
+            for (i, id) in self.ids.iter().enumerate().filter(|(i, _)| a[*i].det().abs() > 1e-6 && b[*i].det().abs() > 1e-6) {
+                let (Some((p, _)), Some((q, _))) = (x.get(id), y.get(id)) else { continue };
+                for (p, q) in p.iter().zip(q).step_by((p.len() / 300).max(1)) {
+                    if let (Some(x), Some(y)) = (c0.project(a[i].point(*p), aspect), c1.project(b[i].point(*q), aspect)) && x.0.abs() < 1.3 && x.1.abs() < 1.3 {
                         let d = ((x.0 - y.0) * w as f32, (x.1 - y.1) * h as f32);
                         most = most.max((d.0 * d.0 + d.1 * d.1).sqrt() * 0.5);
                     }

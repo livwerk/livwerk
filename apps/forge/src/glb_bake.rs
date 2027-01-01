@@ -67,7 +67,7 @@ pub(crate) fn overlaps(m: &Mesh, keep: &dyn Fn(usize) -> bool) -> bool {
     twice * 50 > all.max(1)
 }
 
-fn mean(t: &Tex) -> V3 {
+pub fn mean(t: &Tex) -> V3 {
     let lut = crate::color::lut();
     let step = (t.px.len() / 4 / 4096).max(1);
     let (mut s, mut n) = ([0f32; 3], 0f32);

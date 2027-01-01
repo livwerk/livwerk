@@ -18,16 +18,16 @@
   K.lampEnd = () => list.reduce((m, x) => Math.max(m, x.to), 0);
   K.sampled = (from, to, fps, still) => {
     const some = (k, l) => (l.length ? { [k]: l } : {});
-    return { tracks: K.tracks(from, to, fps), ...some("plays", K.plays()), ...some("draws", K.draws(from, to, fps)), ...(still ? {} : { ...some("paints", K.paints(from, to, fps)), ...some("lights", K.lights(from, to, fps)) }) };
+    return { tracks: K.tracks(from, to, fps), ...(!still && K.simFree?.length ? { free: K.simFree } : {}), ...some("plays", K.plays()), ...some("draws", K.draws(from, to, fps)), ...(still ? {} : { ...some("paints", K.paints(from, to, fps)), ...some("lights", K.lights(from, to, fps)) }) };
   };
   const shade = K.shade;
   K.shade = (a) => {
-    const top = (p) => { let hit = null; for (let q = p, i = 0; q && i < 64; q = K.carrier(q), i++) if (K.walks(q)) hit = q; return hit; }, by = new Map(), still = [];
-    for (const p of K.all) for (const id of K.leaf(p) ? p.ids ?? [] : []) { const q = top(p); if (q) by.set(id, q); else still.push(id); }
+    const top = (p) => { let hit = null; for (let q = p, i = 0; q && i < 64; q = K.carrier(q), i++) if (K.walks(q)) hit = q; return hit; }, loose = (p, q) => { for (let x = p, i = 0; x && x !== q && i < 64; x = K.carrier(x), i++) if (K.busy(x)) return true; return false; }, by = new Map(), apart = new Set(), still = [];
+    for (const p of K.all) for (const id of K.leaf(p) ? p.ids ?? [] : []) { const q = top(p); if (!q) { still.push(id); continue; } by.set(id, q); if (loose(p, q) || K.playing() && K.facesOf(p).length) apart.add(id); }
     if (!by.size) return shade(a);
     const groups = new Map();
     for (const id of a.ids) { const q = by.get(id) ?? null; groups.set(q, [...(groups.get(q) ?? []), id]); }
-    for (const [q, ids] of groups) shade({ ...a, ids, among: q ? ids : a.among ? a.among.filter((id) => !by.has(id)) : [...new Set(still)] });
+    for (const [q, ids] of groups) shade({ ...a, ids, among: q ? [...ids.filter((id) => !apart.has(id)), "~"] : a.among ? a.among.filter((id) => !by.has(id)) : [...new Set(still)] });
   };
   K.lights = (from, to, fps) => {
     if (!list.length) return [];

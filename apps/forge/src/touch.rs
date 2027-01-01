@@ -303,7 +303,10 @@ pub fn meet(a: &Put, b: &Put, flush: f32) -> Option<Meet> {
 fn fresh(a: &Put, b: &Put, flush: f32) -> Option<Meet> {
     let tol = tol(a, b);
     let Some(g) = gap(a, b, tol) else {
-        let whole = |x: &Put, y: &Put| y.s.closed && (0..3).all(|k| x.lo[k] >= y.lo[k] && x.hi[k] <= y.hi[k]) && y.within(x.x.point(x.s.tris[0][0]));
+        let whole = |x: &Put, y: &Put| y.s.closed && (0..3).all(|k| x.lo[k] >= y.lo[k] && x.hi[k] <= y.hi[k]) && {
+            let n = x.s.tris.len();
+            (0..5).filter(|k| y.within(x.x.point(x.s.tris[k * (n - 1) / 4][0]))).count() > 2
+        };
         let (x, y) = (whole(a, b), whole(b, a));
         if !x && !y {
             return None;
