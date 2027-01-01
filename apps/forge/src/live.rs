@@ -73,6 +73,9 @@ fn talk((mut s, token): (TcpStream, String), ask: Value) -> Option<Value> {
 }
 
 pub fn send(argv: &[String]) -> Option<i32> {
+    if argv.iter().any(|a| a == "-") {
+        return None;
+    }
     let (stamp, dir) = (stamp(), home()?);
     let at = dir.join(format!("live-{stamp}.json"));
     let mut line = reach(&at);
@@ -85,8 +88,8 @@ pub fn send(argv: &[String]) -> Option<i32> {
         }
     }
     let r = talk(line?, json!({"argv": argv, "cwd": std::env::current_dir().ok()?.display().to_string()}))?;
-    print!("{}", r["out"].as_str().unwrap_or_default());
-    eprint!("{}", r["err"].as_str().unwrap_or_default());
+    voice::pour(&mut std::io::stdout().lock(), r["out"].as_str().unwrap_or_default().as_bytes());
+    voice::pour(&mut std::io::stderr().lock(), r["err"].as_str().unwrap_or_default().as_bytes());
     Some(r["code"].as_i64().unwrap_or(1) as i32)
 }
 

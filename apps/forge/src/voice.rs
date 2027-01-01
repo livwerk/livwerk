@@ -1,4 +1,6 @@
+use std::io::{ErrorKind, Write};
 use std::sync::Mutex;
+use std::time::Duration;
 
 static HELD: Mutex<Option<[String; 2]>> = Mutex::new(None);
 
@@ -12,17 +14,39 @@ fn put(k: usize, s: &str) -> bool {
     }
 }
 
+fn patient(mut go: impl FnMut() -> std::io::Result<usize>) -> Option<usize> {
+    loop {
+        match go() {
+            Ok(n) => return Some(n),
+            Err(e) if e.kind() == ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(2)),
+            Err(e) if e.kind() == ErrorKind::Interrupted => {}
+            Err(_) => return None,
+        }
+    }
+}
+
+pub fn pour(to: &mut impl Write, b: &[u8]) {
+    let mut at = 0;
+    while at < b.len() {
+        match patient(|| to.write(&b[at..])) {
+            Some(n) if n > 0 => at += n,
+            _ => return,
+        }
+    }
+    patient(|| to.flush().map(|_| 0));
+}
+
 pub fn out(s: impl AsRef<str>) {
     let s = format!("{}\n", s.as_ref());
     if !put(0, &s) {
-        print!("{s}");
+        pour(&mut std::io::stdout().lock(), s.as_bytes());
     }
 }
 
 pub fn err(s: impl AsRef<str>) {
     let s = format!("{}\n", s.as_ref());
     if !put(1, &s) {
-        eprint!("{s}");
+        pour(&mut std::io::stderr().lock(), s.as_bytes());
     }
 }
 
