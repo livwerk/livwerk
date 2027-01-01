@@ -4,11 +4,11 @@ import { AT, type Color, type Frame, type Step } from '../live/steps'
 import { type StyleSpec, type Values, num, tint } from './pack'
 import { marks, noises, tones } from './tones.wgsl'
 
-const ink = wgslFn(`fn ink_draw(tex: texture_2d<f32>, color: vec4f, at0: vec2f, u: f32, a: vec4f, pen: vec3f) -> vec4f {
+const ink = wgslFn(`fn ink_draw(tex: texture_2d<f32>, nrm: texture_2d<f32>, color: vec4f, at0: vec2f, u: f32, a: vec4f, pen: vec3f) -> vec4f {
   let at = floor(at0);
   let here = ink_px(tex, at);
   let id = ink_id(here.a);
-  let n = ink_normal(here.a);
+  let n = ink_px(nrm, at).xyz;
   let wide = a.x * u * (1.0 + a.w * ink_wave(at / (34.0 * u), 5.0));
   let reach = max(wide * 0.62, 0.8);
   var best = 99.0;
@@ -23,7 +23,7 @@ const ink = wgslFn(`fn ink_draw(tex: texture_2d<f32>, color: vec4f, at0: vec2f, 
       var k2 = 0.0;
       if (max(oid, id) < 1.5) { continue; }
       if (oid != id) { k2 = select(a.y + 0.2, 1.0, min(oid, id) < 1.5); }
-      else if (id > 1.5 && dot(ink_normal(o.a), n) < a.z) { k2 = a.y * 0.8; }
+      else if (id > 1.5 && dot(ink_px(nrm, at + d * r).xyz, n) < a.z) { k2 = a.y * 0.8; }
       if (k2 > 0.0) {
         let far = r / max(k2, 0.05);
         if (far < best) { best = far; if (oid > 1.5 && id < 1.5) { own = o.rgb; } }
@@ -36,7 +36,7 @@ const ink = wgslFn(`fn ink_draw(tex: texture_2d<f32>, color: vec4f, at0: vec2f, 
 }
 ${marks('ink')}${noises('ink')}`)
 
-const gouache = wgslFn(`fn gou_paint(tex: texture_2d<f32>, at0: vec2f, u: f32, mid: vec4f, paper: vec3f, wash: vec3f, wash2: vec3f, pen: vec3f, a: vec4f, b: vec4f) -> vec4f {
+const gouache = wgslFn(`fn gou_paint(tex: texture_2d<f32>, nrm: texture_2d<f32>, at0: vec2f, u: f32, mid: vec4f, paper: vec3f, wash: vec3f, wash2: vec3f, pen: vec3f, a: vec4f, b: vec4f) -> vec4f {
   let at = floor(at0);
   let tooth = clamp(0.55 * gop_wave(at / (2.6 * u), 1.0) + 0.4 * gop_wave(at / (5.0 * u) + 9.0, 2.0) + 0.3 * gop_wave(at / (1.3 * u), 3.0), -1.0, 1.0);
   let p = (at - mid.xy) / mid.zw;
@@ -64,7 +64,7 @@ const gouache = wgslFn(`fn gou_paint(tex: texture_2d<f32>, at0: vec2f, u: f32, m
         let dab = gop_px(tex, mid2);
         let own = gop_id(dab.a);
         if (own < 1.5 || own != id) { continue; }
-        let n = gop_normal(dab.a);
+        let n = gop_px(nrm, mid2).xyz;
         let w = length(n.xy);
         let lean = gop_rand(s, key + 3.0) - 0.5;
         var dir = mix(normalize(vec2f(0.55 + lean, 0.8)), vec2f(n.y, n.x) / max(w, 1e-3), step(0.28, w));
@@ -97,7 +97,7 @@ const gouache = wgslFn(`fn gou_paint(tex: texture_2d<f32>, at0: vec2f, u: f32, m
     let e = gop_px(tex, o + vec2f(cos(t), sin(t)) * max(b.x * u * 0.6, 0.8));
     let ei = gop_id(e.a);
     if (ei != mi && max(ei, mi) > 1.5) { line += 1.0; }
-    else if (mi > 1.5 && dot(gop_normal(e.a), gop_normal(m.a)) < b.y) { line += 0.7; }
+    else if (mi > 1.5 && dot(gop_px(nrm, o + vec2f(cos(t), sin(t)) * max(b.x * u * 0.6, 0.8)).xyz, gop_px(nrm, o).xyz) < b.y) { line += 0.7; }
   }
   let run = smoothstep(-0.55, 0.1, gop_cloud(at / (60.0 * u), 35.0));
   line = smoothstep(0.5, 3.0, line) * (0.55 + 0.45 * run) * smoothstep(-0.95, 0.1, tooth + 0.5) * a.z;
@@ -141,7 +141,7 @@ export function inkStep(spec: StyleSpec): Step {
     order: AT.lens - 50,
     make(input, frame) {
       const a = vec4(num(line.width, 2), num(line.inner, 0.6), Math.cos(num(line.crease, 40) * Math.PI / 180), num(line.wobble, 0.25))
-      return ink(frame.color, input, screenCoordinate.xy, unit(frame), a, vec3(...tint(line.color, '#1c1626'))) as unknown as V4 as Color
+      return ink(frame.color, frame.normal, input, screenCoordinate.xy, unit(frame), a, vec3(...tint(line.color, '#1c1626'))) as unknown as V4 as Color
     },
   }
 }
@@ -171,7 +171,7 @@ export function paintStep(spec: StyleSpec, box: () => T.Box3): Step {
       const a = vec4(num(shade.brush, 1), num(back.strength, 0.62), num(line.strength, 0.85), num(line.loose, 1))
       const b = vec4(num(line.width, 1.7), Math.cos(num(line.crease, 34) * Math.PI / 180), num(back.tooth, 1), 0)
       const hue = (v: unknown, or: string) => vec3(...tint(v, or))
-      return gouache(frame.color, screenCoordinate.xy, u, mid, hue(back.paper, '#f3ead9'), hue(back.wash, '#b9d0cc'), hue(back.wash2, '#eccba0'), hue(line.color, '#3a2a2b'), a, b) as unknown as Color
+      return gouache(frame.color, frame.normal, screenCoordinate.xy, u, mid, hue(back.paper, '#f3ead9'), hue(back.wash, '#b9d0cc'), hue(back.wash2, '#eccba0'), hue(line.color, '#3a2a2b'), a, b) as unknown as Color
     },
   }
 }
