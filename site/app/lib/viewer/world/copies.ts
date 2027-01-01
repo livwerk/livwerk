@@ -7,6 +7,7 @@ import { Layer } from './layer'
 import type { Library } from './library'
 import { type WorldState, placeOf } from './state'
 import { swing } from './swing'
+import type { Turns } from './turns'
 
 export interface Batch {
   kind: string
@@ -38,7 +39,7 @@ export class Copies {
   tris = 0
   draws = 0
 
-  constructor(private live: Live, private index: WorldIndex, private library: Library, private state: WorldState, private budget: () => boolean, private hides: (b: Batch) => boolean) {
+  constructor(private live: Live, private index: WorldIndex, private library: Library, private turns: Turns, private state: WorldState, private budget: () => boolean, private hides: (b: Batch) => boolean) {
     state.onMove = () => this.rearrange()
   }
 
@@ -48,7 +49,7 @@ export class Copies {
       const info = this.index.file.kinds[name]!
       const layer = (l: { files: number[] }, i: number) => {
         const file = l.files.map(f => this.index.name(f)).find(f => f.endsWith('.bin'))!
-        return new Layer(this.live, this.library, 'world/copy/' + name + '/' + i, name + '~' + (i + 1), file, this.index.files.get(file)?.gpu ?? 0, i < 3 || i >= info.lods.length)
+        return new Layer(this.live, this.library, this.turns, 'world/copy/' + name + '/' + i, name + '~' + (i + 1), file, this.index.files.get(file)?.gpu ?? 0, i < 3 || i >= info.lods.length, i >= info.lods.length)
       }
       k = { name, info, batches: new Set(), unit: 1, mid: new T.Vector3(), lods: info.lods.map(layer), moves: (info.moves ?? []).map((m, i) => layer(m, info.lods.length + i)) }
       this.kinds.set(name, k)
@@ -79,7 +80,6 @@ export class Copies {
   remove(b: Batch) {
     const k = this.of(b.kind)
     k.batches.delete(b)
-    if (!k.batches.size) this.release(k)
   }
 
   private release(k: Kind) {
@@ -156,7 +156,6 @@ export class Copies {
     this.drawn = this.tris = this.draws = 0
     this.reach = []
     for (const k of this.kinds.values()) {
-      if (!k.batches.size) continue
       for (const l of k.lods) l.begin()
       for (const l of k.moves) l.begin()
       const wide = k.info.wide
@@ -249,10 +248,10 @@ export class Copies {
     return { ready: all.filter(l => l.state === 'ready').length, loading: all.filter(l => l.state === 'wait').map(l => l.id.slice(11)), slow }
   }
 
-  tidy() {
-    for (const k of this.kinds.values()) {
-      if (!k.batches.size) this.release(k)
-      else for (const l of [...k.lods.slice(0, -1), ...k.moves]) if (!l.asked && !l.count) l.free()
+  tidy(now: number, tight: boolean) {
+    for (const k of this.kinds.values()) for (const l of [...k.lods, ...k.moves]) {
+      if (k.batches.size && (l.asked || l.count)) l.used = now
+      else if (now - l.used > (tight ? 2 : 90)) l.free()
     }
   }
 

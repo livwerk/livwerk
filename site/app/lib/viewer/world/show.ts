@@ -2,10 +2,13 @@ import * as T from 'three/webgpu'
 import { connect } from '../live/device'
 import { Live } from '../live/live'
 import { auto } from '../settings/auto'
+import { Draft, type Sketch } from './draft'
 import { Pilot } from './pilot'
-import { Scenery, outdoor } from './scenery'
+import { type Place, Scenery, outdoor } from './scenery'
 import type { Source } from './source'
 import { type Options, World } from './stream'
+
+export interface Early { live: Live; pilot: Pilot }
 
 export class WorldShow {
   private off: () => void
@@ -38,21 +41,46 @@ export class WorldShow {
     }
   }
 
-  static async open(host: HTMLElement, source: Source, failed: (cause: unknown) => void, options?: Options) {
+  static async open(host: HTMLElement, source: Source, failed: (cause: unknown) => void, { sketch, begun, ...options }: Options & { sketch?: Sketch; begun?: (view: Early) => void } = {}) {
     const device = await connect(false)
     const live = new Live(host, device, auto(undefined, 'day', { top: '#ffffff', low: '#ffffff', dark: false }), failed)
     try {
       await live.init()
-      const world = await World.open(live, source, options), setting = outdoor(world)
-      live.set(setting)
-      live.look(setting.lens)
-      const scenery = new Scenery(live, world), pilot = new Pilot(live, world), view = setting.views.start!
-      pilot.face(view.eye, view.look)
+      const pilot = new Pilot(live), draft = sketch && new Draft(sketch)
+      let scenery: Scenery | undefined
+      const settle = (place: Place) => {
+        const setting = outdoor(place), view = setting.views.start!
+        live.set(setting)
+        live.look(setting.lens)
+        scenery = new Scenery(live, place)
+        pilot.face(view.eye, view.look)
+      }
+      if (draft) {
+        pilot.land = draft
+        settle({ ...sketch, high: sketch.high.reduce((a, b) => Math.max(a, b), 10) / 10 })
+        await live.blocks.add('world/draft', draft.mesh, { compile: true, batch: false })
+        begun?.({ live, pilot })
+      }
+      const world = await World.open(live, source, options)
+      if (live.disposed) {
+        world.dispose()
+        throw new DOMException('Closed', 'AbortError')
+      }
+      pilot.land = world
+      if (!scenery) {
+        const { world: info } = world.index.file
+        settle({ ...info, high: Math.max(...world.index.roots.map(r => r.info.box[4]), 1) })
+      }
       await world.covered()
-      const show = new WorldShow(live, world, pilot, scenery)
+      if (draft) {
+        live.blocks.remove('world/draft')
+        draft.dispose()
+      }
+      const show = new WorldShow(live, world, pilot, scenery!)
       Object.assign(live.canvas, { live, world: show })
       return show
     } catch (e) {
+      source.dispose?.()
       live.dispose()
       throw e
     }

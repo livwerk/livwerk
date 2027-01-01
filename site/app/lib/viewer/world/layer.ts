@@ -2,8 +2,9 @@ import * as T from 'three/webgpu'
 import type { Live } from '../live/live'
 import type { Doc } from './glb'
 import type { Library } from './library'
+import type { Turns } from './turns'
 
-const START = 1025
+const START = 1025, FAR = 4097
 const EACH = 68
 
 export class Layer {
@@ -11,13 +12,14 @@ export class Layer {
   count = 0
   drawn = 0
   asked = false
+  used = 0
   took: Record<string, number> = {}
   box = new T.Box3()
   private meshes: T.InstancedMesh[] = []
   private room = 0
   private bytes = 0
 
-  constructor(private live: Live, private library: Library, readonly id: string, private name: string, readonly file: string, private weight: number, private shadow: boolean) {}
+  constructor(private live: Live, private library: Library, private turns: Turns, readonly id: string, private name: string, readonly file: string, private weight: number, private shadow: boolean, private touchable: boolean) {}
 
   async load(doc: Doc, anchor: T.Vector3, alive: () => boolean) {
     const at = doc.meshes.findIndex(m => m.name === this.name)
@@ -39,11 +41,11 @@ export class Layer {
         this.state = 'none'
         return
       }
-      this.room = START
+      this.room ||= this.touchable || made.length > 1 || this.shadow ? START : FAR
       this.box.makeEmpty()
       this.meshes = made.map(([g, m]) => {
         const p = g.getAttribute('position')
-        for (let i = 0; i < p.count; i++) this.box.expandByPoint(new T.Vector3(p.getX(i), p.getY(i), p.getZ(i)))
+        if (this.touchable) for (let i = 0; i < p.count; i++) this.box.expandByPoint(new T.Vector3(p.getX(i), p.getY(i), p.getZ(i)))
         return this.mesh(g, m)
       })
       this.weigh()
@@ -75,11 +77,13 @@ export class Layer {
     return out
   }
 
-  private show(anchor: T.Vector3) {
-    const root = new T.Group()
+  private async show(anchor: T.Vector3) {
+    const root = new T.Group(), { meshes } = this
     root.position.copy(anchor)
-    root.add(...this.meshes)
-    return this.live.blocks.add(this.id, root, { box: new T.Box3(), compile: true, batch: false })
+    root.add(...meshes)
+    root.updateMatrixWorld(true)
+    for (const m of meshes) await this.turns.alone(() => this.live.disposed ? undefined : this.live.compile(m))
+    if (this.meshes === meshes) await this.live.blocks.add(this.id, root, { box: new T.Box3(), batch: false })
   }
 
   begin() {

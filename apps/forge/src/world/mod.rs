@@ -33,7 +33,7 @@ fn names<'a>(l: impl Iterator<Item = &'a Spec>) -> Vec<String> {
 
 pub fn call(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
     if a["op"] == "here" {
-        core.asked["worlds"] = a["names"].clone();
+        core.asked["worlds"] = a["worlds"].clone();
         return Ok(Value::Null);
     }
     let list = a["tiles"].as_array().map_or(&[][..], Vec::as_slice);

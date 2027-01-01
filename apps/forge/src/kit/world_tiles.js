@@ -207,7 +207,7 @@
   K.flush = () => {
     flush();
     if (!K.worlds.length || asked() || K.testing) return;
-    if (engine.call("__asked", null).web) return void engine.call("__world", { op: "here", names: K.worlds.map((w) => w.name) });
+    if (engine.call("__asked", null).web) return void engine.call("__world", { op: "here", worlds: K.worlds.map((w) => (w.drawn ??= w.sketch())) });
     for (const w of K.worlds) {
       if (w.laid) continue;
       w.laid = {};

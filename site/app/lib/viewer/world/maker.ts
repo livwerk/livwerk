@@ -59,6 +59,7 @@ export class RecipeSource implements Source {
   private start?: Omit<ToBuilder & { type: 'start' }, 'type' | 'world'>
   private hand?: Hand
   private file?: WorldFile
+  private opening?: Promise<WorldFile>
   private index_?: WorldIndex
   private shared = new Map<string, ArrayBuffer>()
   private jobs = new Set<string>()
@@ -91,9 +92,14 @@ export class RecipeSource implements Source {
     this.index_ = index
   }
 
-  async index() {
+  index() {
+    return this.opening ??= this.begin()
+  }
+
+  private async begin() {
     const [engine, sources] = await Promise.all([download(this.base, () => undefined, false), new Sources().update({ ...this.recipe.files }, () => true)])
     this.start = { module: engine.module, kit: engine.kit, sources: sources!.sources, invalid: sources!.invalid, entry: this.recipe.entry, vars: this.recipe.vars }
+    if (this.closed) throw new DOMException('Closed', 'AbortError')
     this.hand = new Hand({ ...this.start, world: { export: true } })
     const plan = (await this.hand.ask({ op: 'open' })).ok as Plan
     const tiles = plan.boxes.map(([l, i, j, lo, hi]): TileInfo => {

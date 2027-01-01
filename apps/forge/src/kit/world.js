@@ -236,6 +236,15 @@
       });
       return { ...list[0], to: list.slice(1), ease: "linear" };
     }
+    sketch() {
+      const n = 96, S = this.size / n, m = n + 1, high = [], tint = [], h = (i, j) => high[API.clamp(j, 0, n) * m + API.clamp(i, 0, n)];
+      for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) high.push(this.height(this.from[0] + i * S, this.from[1] + j * S));
+      for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+        const rise = long(h(i + 1, j) - h(i - 1, j), h(i, j + 1) - h(i, j - 1)) / (2 * S);
+        tint.push(shade(this.ground.color(this.land.point(this.from[0] + i * S, this.from[1] + j * S, h(i, j), rise)), this.who));
+      }
+      return { name: this.name, size: this.size, sea: this.sea, start: this.start && { eye: this.start.eye, look: this.start.look }, n, high: high.map((y) => Math.round(y * 10)), tint };
+    }
     recipe(kind) {
       const at = /^cell (-?\d+) (-?\d+)$/.exec(kind), inner = / inside$/.test(kind) && this.insides[kind.slice(0, -7)];
       if (inner) return inner;

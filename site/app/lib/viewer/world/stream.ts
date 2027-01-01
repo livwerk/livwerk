@@ -10,6 +10,7 @@ import { Meter } from './meter'
 import { type Look, Selector, type Wanted } from './select'
 import type { Source } from './source'
 import { Relief } from './relief'
+import { Turns } from './turns'
 import { WorldState } from './state'
 import { type Made, free, make } from './tile'
 
@@ -33,8 +34,9 @@ export class World {
   private off: () => void
   private last = new T.Vector3(NaN)
   private pace = new T.Vector3()
-  private uploads: (() => void)[] = []
+  readonly turns = new Turns()
   private busy = 0
+  left = 0
   private dirty = true
   private gone = false
   private eye: Point = [0, 0, 0]
@@ -54,13 +56,10 @@ export class World {
     this.live.renderer.highPrecision = true
     const ktx = new KTX2Loader().setTranscoderPath('/vendor/basis/').detectSupport(live.renderer as never)
     this.selector = new Selector(index)
-    this.library = new Library(index, source, ktx, () => live.grade.anisotropy, t => new Promise(done => this.uploads.push(() => {
-      if (!this.gone) live.renderer.initTexture(t)
-      done()
-    })), () => this.wake())
+    this.library = new Library(index, source, ktx, () => live.grade.anisotropy, t => this.turns.run(() => { if (!this.gone) live.renderer.initTexture(t) }), () => this.wake())
     this.relief = new Relief(index)
     this.state.changed = () => this.wake()
-    this.copies = new Copies(live, index, this.library, this.state, () => this.used < this.budget, b => b.node ? this.relief.hides(b.node, this.eye) : false)
+    this.copies = new Copies(live, index, this.library, this.turns, this.state, () => this.used < this.budget, b => b.node ? this.relief.hides(b.node, this.eye) : false)
     this.meadow = new Meadow(live, index.file.world.step, () => this.grids())
     source.attach?.(index)
     source.renew = key => this.renew(key)
@@ -70,7 +69,9 @@ export class World {
 
   async covered() {
     const until = performance.now() + 20000
+    this.turns.limit = 40
     while (!this.gone && performance.now() < until && !this.index.roots.every(r => this.held.get(r.key)?.on)) await new Promise(done => setTimeout(done, 30))
+    this.turns.limit = 4
     this.meter.reset()
   }
 
@@ -109,12 +110,14 @@ export class World {
     this.show(open)
     for (const h of this.held.values()) if (h.placed) h.made!.root.visible = !this.relief.hides(h.node, this.eye)
     this.load(need)
+    this.left = 0
+    for (const key of need.keys()) if (!this.held.get(key)?.made) this.left++
     this.balance(dt, need)
-    this.upload()
+    this.turns.step()
     this.copies.update(this.live.camera.position, look.px, this.tau)
     this.meadow.update(this.live.camera.position, Math.max(this.ground(this.live.camera.position.x, this.live.camera.position.z), this.index.file.world.sea ?? -1e9), this.stamp)
     this.meter.frame(dt, cut, this, look)
-    const moving = this.pace.lengthSq() > 1e-4 || fading || swinging || this.busy > 0 || this.uploads.length > 0 || this.dirty
+    const moving = this.pace.lengthSq() > 1e-4 || fading || swinging || this.busy > 0 || this.turns.waiting > 0 || this.dirty
     this.dirty = false
     return moving
   }
@@ -204,7 +207,7 @@ export class World {
       const data = await this.source.read(node.info.file, h.stop.signal)
       const made = await make(node, data, this.library, this.copies, () => this.fade(h))
       if (this.gone || this.held.get(node.key) !== h) return free(made, this.library)
-      await this.live.compile(made.root)
+      await this.turns.alone(() => this.gone ? undefined : this.live.compile(made.root))
       if (this.gone || this.held.get(node.key) !== h) return free(made, this.library)
       h.made = made
       this.gpu += h.gpu = node.info.gpu
@@ -230,7 +233,7 @@ export class World {
     try {
       const data = await this.source.read(h.node.info.file, h.stop.signal)
       const made = await make(h.node, data, this.library, this.copies, () => this.fade(h))
-      await this.live.compile(made.root)
+      await this.turns.alone(() => this.gone ? undefined : this.live.compile(made.root))
       if (this.gone || this.held.get(key) !== h || h.seq !== seq) return free(made, this.library)
       const old = h.made
       h.made = made
@@ -257,11 +260,6 @@ export class World {
     return new T.Box3(new T.Vector3(a, b, c), new T.Vector3(d, e, f))
   }
 
-  private upload() {
-    const end = performance.now() + 3
-    while (this.uploads.length && performance.now() < end) this.uploads.shift()!()
-  }
-
   private balance(dt: number, need: Map<string, Wanted>) {
     const over = this.used > this.budget, base = this.options.error ?? 1.25
     this.library.lean = this.used > this.budget * 0.9
@@ -269,7 +267,7 @@ export class World {
     else if (this.used < this.budget * 0.75) this.tau = Math.max(base, this.tau * (1 - dt * (this.used < this.budget * 0.5 ? 0.5 : 0.1)))
     if (this.clock - this.swept < 0.5) return
     this.swept = this.clock
-    this.copies.tidy()
+    this.copies.tidy(this.clock, this.used > this.budget * 0.7)
     const idle = [...this.held.values()].filter(h => h.node.up && h.made && !h.placed && !h.on && !need.has(h.node.key)).sort((a, b) => a.used - b.used)
     for (const h of idle) if (this.used > this.budget * 0.7 || this.clock - h.used > 25) this.drop(h)
   }
@@ -315,7 +313,7 @@ export class World {
     this.held.clear()
     this.copies.dispose()
     this.meadow.dispose()
-    this.uploads.splice(0).forEach(u => u())
+    this.turns.clear()
     this.library.dispose()
     this.source.dispose?.()
   }

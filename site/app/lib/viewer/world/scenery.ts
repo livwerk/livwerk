@@ -2,10 +2,10 @@ import * as T from 'three/webgpu'
 import { clear } from '../live/air/air'
 import type { Live } from '../live/live'
 import type { Setting, Triple } from '../live/setting'
-import type { World } from './stream'
 
-export function outdoor(world: World): Setting {
-  const { start, size } = world.index.file.world, high = Math.max(...world.index.roots.map(r => r.info.box[4]), 1)
+export interface Place { size: number; high: number; sea?: number; start?: { eye?: Triple; look?: Triple } }
+
+export function outdoor({ start, size, high }: Place): Setting {
   const flip = (p: readonly number[] | undefined, other: Triple): Triple => (p ? [-p[0]!, p[1]!, p[2]!] : other)
   const eye = flip(start?.eye, [0, high * 1.5 + 40, size * 0.6]), look = flip(start?.look, [0, high * 0.3, 0])
   return {
@@ -40,11 +40,10 @@ export class Scenery {
   private way = new T.Vector3()
   private off: () => void
 
-  constructor(private live: Live, private world: World) {
-    const level = world.index.file.world.sea
+  constructor(private live: Live, { sea: level, size }: Place) {
     if (level !== undefined) {
       const mat = new T.MeshStandardNodeMaterial({ color: 0x0e3445, roughness: 0.16, metalness: 0 })
-      this.sea = new T.Mesh(new T.CircleGeometry(world.index.file.world.size * 6, 96).rotateX(-Math.PI / 2), mat)
+      this.sea = new T.Mesh(new T.CircleGeometry(size * 6, 96).rotateX(-Math.PI / 2), mat)
       this.sea.position.y = level
       this.sea.receiveShadow = false
       this.sea.name = 'sea'
