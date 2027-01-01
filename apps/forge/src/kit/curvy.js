@@ -32,7 +32,7 @@
   const laid = (name, o, sheet, thick) => {
     const who = "sheet “" + name + "”";
     sheet.face = facing(o, who);
-    const got = K.tellOff("__feel", { op: "sheet", sheet, thick }, who);
+    const got = K.tellOff("__feel", { op: "sheet", sheet, thick, coarse: K.detail > 1 ? K.detail : undefined }, who);
     return Object.assign(own(name, o, "mesh.kept", { key: got.key, sheet }, !thick), { spec: { id: K.fresh("_sheet"), box: got.box }, off: got.off });
   };
   const strand = (l, who, fit) => {

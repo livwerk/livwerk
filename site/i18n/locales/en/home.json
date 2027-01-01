@@ -5,16 +5,15 @@
     "lead": "JavaScript builds the geometry. Pick a part to find the line that made it. You or your AI agent can change that line and rebuild the model.",
     "open": "Try a 30-second edit",
     "clockAction": "Edit the Orrery",
-    "lesson": "Hands-on  /  Ripple lamp",
-    "choose": "Number of wave peaks",
+    "lesson": "Hands-on  /  Track C",
+    "choose": "Spokes per wheel",
     "fallback": "Static preview. Open the editor to try your changes.",
     "nextLesson": "Next lesson: swap parts on the Tide lamp",
     "read": "Read the docs",
-    "hint": "Drag a highlighted number in the code, or open the editor to export your GLB or source.",
+    "hint": "The whole car is code, down to the tire tread and the dashboard. Open the editor to swing the doors, repaint it or export a GLB.",
     "edit": "Edit & export",
-    "source": "Source code of the lamp",
+    "source": "Source code of the car",
     "drag": "{name}, drag to change",
-    "lampAlt": "A table lamp: a glowing cylinder inside a ring of wooden fins whose heights follow a wave",
     "sizes": {
       "title": "Change one number and the rest follows",
       "body": "Parts are placed by how they relate to each other. The legs go under the seat, the rungs run from one leg to the next. Nobody typed in where a rung ends, so a taller stool with six legs is the same file with two values changed.",
@@ -59,7 +58,7 @@
       "title": "From a first edit to a reusable model",
       "read": {
         "title": "Change the rule.",
-        "body": "Each fin gets its height from the same wave. Change the formula once and every fin takes its new shape, even if you double the number of fins."
+        "body": "Every spoke comes from the same profile. Change it once and all four wheels follow, however many spokes you ask for."
       },
       "check": {
         "title": "Give AI a line to fix.",
@@ -67,7 +66,7 @@
       },
       "glb": {
         "title": "Choose what to share.",
-        "body": "Send a GLB to a viewer, the source to a collaborator, or a versioned npm package to someone who needs the lamp in a dozen sizes."
+        "body": "Send a GLB to a viewer, the source to a collaborator, or a versioned npm package to someone who needs the part in a dozen sizes."
       }
     },
     "examples": {
@@ -80,8 +79,8 @@
       "clasp": "Sixteen curled leaves, each shaped in code."
     },
     "medium": "Edit in JavaScript.",
-    "live": "One number reshapes the lamp.",
-    "liveBody": "Select 5 to turn three crests into five. Then tap a wooden fin to see its source line.",
+    "live": "One number respokes the car.",
+    "liveBody": "Select 5 and all four wheels rebuild in your browser. Then tap any part to see the line of JavaScript that made it.",
     "install": {
       "link": "Install",
       "title": "Start with a lamp.",
@@ -127,6 +126,11 @@
       "notices": "Third-party notices",
       "source": "Source on GitHub",
       "embed": "In your app"
-    }
+    },
+    "carAlt": "A white mid-engine track car with orange accents, a tall rear wing and ten-spoke wheels",
+    "load": "Load the 3D car",
+    "building": "Rebuilding four wheels…",
+    "built": "Four wheels rebuilt in {time}",
+    "back": "Back to main.livwerk.js"
   }
 }

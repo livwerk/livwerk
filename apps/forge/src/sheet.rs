@@ -172,29 +172,47 @@ impl Sheet {
         Spot { p: x, du: rate(pu), dv: rate(pv) }
     }
 
-    pub fn grid(&self, slack: f32) -> (Vec<Vec<Spot>>, [usize; 2]) {
-        let need = |along: usize| {
+    pub fn grid(&self, slack: f32, least: f32) -> (Vec<Vec<Spot>>, [usize; 2]) {
+        let stops = |along: usize| -> Vec<f32> {
             let spans = if self.shut[along] { [self.net[0].len(), self.net.len()][along] } else { [self.net[0].len(), self.net.len()][along].saturating_sub(3).max(1) };
             let probe = |t: f32, s: f32| if along == 0 { self.calm(t, s).p } else { self.calm(s, t).p };
-            let mut most = 1f32;
+            let count = spans * 4;
+            let mut need = vec![least; count];
             for s in 0..=8 {
-                for i in 0..spans * 4 {
-                    let h = 1.0 / (spans * 4) as f32;
+                for (i, n) in need.iter_mut().enumerate() {
+                    let h = 1.0 / count as f32;
                     let (a, b, c) = (probe(i as f32 * h, s as f32 / 8.0), probe((i as f32 + 0.5) * h, s as f32 / 8.0), probe((i as f32 + 1.0) * h, s as f32 / 8.0));
-                    most = most.max(dist(b, mul(add(a, c), 0.5)) / slack.max(1e-7));
+                    *n = n.max(dist(b, mul(add(a, c), 0.5)) / slack.max(1e-7));
                 }
             }
-            ((spans * 4) as f32 * most.sqrt().min(24.0)).ceil() as usize
+            let need: Vec<f32> = need.into_iter().map(|n| n.sqrt().min(24.0)).collect();
+            if least >= 1.0 {
+                let n = ((count as f32 * need.iter().copied().fold(1f32, f32::max)).ceil() as usize).clamp(4, 400);
+                return (0..=n).map(|i| i as f32 / n as f32).collect();
+            }
+            let dense: Vec<f32> = (0..count).map(|i| need[i.saturating_sub(1)..(i + 2).min(count)].iter().copied().fold(0f32, f32::max)).collect();
+            let all = dense.iter().sum::<f32>();
+            let n = (all.ceil() as usize).clamp(4, 400);
+            let (mut far, mut i) = (0f32, 0);
+            let inner = (1..n).map(|k| {
+                let want = all * k as f32 / n as f32;
+                while i + 1 < count && far + dense[i] < want {
+                    far += dense[i];
+                    i += 1;
+                }
+                (i as f32 + ((want - far) / dense[i]).clamp(0.0, 1.0)) / count as f32
+            });
+            std::iter::once(0.0).chain(inner).chain([1.0]).collect()
         };
-        let (nu, nv) = (need(0).clamp(4, 400), need(1).clamp(4, 400));
-        let mut rows: Vec<f32> = (0..=nv).map(|j| j as f32 / nv as f32).collect();
+        let us = stops(0);
+        let mut rows = stops(1);
         for k in &self.kinks {
             let e = k.soft.iter().sum::<f32>() / k.soft.len() as f32;
             rows.extend([-6.0, -3.5, -2.0, -1.2, -0.6, -0.25, 0.0, 0.25, 0.6, 1.2, 2.0, 3.5, 6.0].map(|x| k.v + k.wide * e * x).into_iter().filter(|v| (0.0..=1.0).contains(v)));
         }
         rows.sort_by(f32::total_cmp);
         rows.dedup_by(|a, b| *a - *b < 1e-6);
-        (rows.iter().map(|v| (0..=nu).map(|i| self.at(i as f32 / nu as f32, *v)).collect()).collect(), [nu, rows.len() - 1])
+        (rows.iter().map(|v| us.iter().map(|u| self.at(*u, *v)).collect()).collect(), [us.len() - 1, rows.len() - 1])
     }
 }
 

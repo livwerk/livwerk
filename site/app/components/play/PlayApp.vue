@@ -121,8 +121,8 @@ watch(() => files.active, () => !wide.value && (prefs.saved.side = false))
 
 onMounted(() => {
   if (!wide.value) prefs.saved.side = false
-  const hero = takeHero(location.hash)
-  run.boot(locale.value, hero?.runtime).then(() => door.arrive(hero)).finally(() => { arrived.value = true })
+  const lesson = takeLesson(location.search)
+  run.boot(locale.value, lesson?.runtime).then(() => door.arrive(lesson)).finally(() => { arrived.value = true })
   addEventListener('keydown', press)
   visualViewport?.addEventListener('resize', fit)
   addEventListener('hashchange', door.again)

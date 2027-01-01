@@ -41,8 +41,9 @@ export function useDoor() {
     return true
   }
 
-  async function example(id: string, finish?: string) {
+  async function example(id: string, finish?: string, spokes = 0) {
     const p = await loadExample(id)
+    if (p && id === 'supercar' && spokes >= 5 && spokes <= 14) p.vars.spokes = Math.round(spokes)
     if (p && finish && showcases.find(s => s.source?.example === id)?.shots.some(shot => shot.finish === finish)) p.vars.finish = finish
     if (p) enter(p, textOf(examples.find((e) => e.id === id)?.text).title ?? id)
     return !!p
@@ -72,7 +73,7 @@ export function useDoor() {
     }
   }
 
-  async function arrive(hero?: ReturnType<typeof takeHero>) {
+  async function arrive(lesson?: ReturnType<typeof takeLesson>) {
     const { hash, query } = route
     const text = (value: unknown) => typeof value === 'string' ? value : ''
     const id = text(query.example), spec = text(query.part)
@@ -85,22 +86,15 @@ export function useDoor() {
     const had = await files.restore()
     if (had) files.loaded = true
     if (hash || id || spec) history.replaceState(history.state, '', location.pathname)
-    if (link) {
-      enter(link, link.name)
-      if (hero) {
-        run.initialDirection = hero.direction
-        run.initialSheet = hero.sheet
-        if (hero.glb) {
-          run.owner = files.epoch
-          run.glb = hero.glb
-          run.rough = true
-        }
-        run.selected = hero.picked
-        if (hero.picked) run.gotoPart(hero.picked)
-      }
+    if (link) return enter(link, link.name)
+    if (id && (await example(id, typeof query.finish === 'string' ? query.finish : undefined, Number(query.spokes)))) {
+      if (!lesson) return
+      run.initialDirection = lesson.direction
+      run.initialSheet = lesson.sheet
+      run.selected = lesson.picked
+      if (lesson.picked) run.gotoPart(lesson.picked)
       return
     }
-    if (id && (await example(id, typeof query.finish === 'string' ? query.finish : undefined))) return
     if (spec && (await part(spec, text(query.slot), text(query.with)))) return
     if (had) {
       if (!files.empty) void run.start()

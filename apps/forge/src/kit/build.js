@@ -215,7 +215,7 @@
   });
   API.words = (name, str, o = {}) => {
     const id = K.fresh("_" + name);
-    const how = { text: str, size: o.size ?? 0.1, depth: o.depth ?? 0.02, font: o.font, align: "center" };
+    const how = { text: str, size: o.size ?? 0.1, depth: o.depth ?? 0.02, font: o.font, align: "center", steps: K.detail > 1 ? Math.max(2, Math.round(6 / Math.sqrt(K.detail))) : undefined };
     return Object.assign(new Piece(name, "mesh", { id }, o), { own: true, redo: ["mesh.text", how] });
   };
 })();

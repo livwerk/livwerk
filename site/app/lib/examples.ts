@@ -7,6 +7,7 @@ export interface ExampleInfo {
   tags: string[]
   stage?: 'snownight' | 'webgpu'
   cover?: string
+  ready?: string
   text: Record<string, { title: string; blurb: string }>
 }
 

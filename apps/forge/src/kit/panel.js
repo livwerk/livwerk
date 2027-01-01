@@ -22,7 +22,7 @@
     });
     const out = [], [from, to] = shut ? [3, n + 3] : [0, m - 1];
     for (let i = from; i < to; i++) {
-      const h = t[i + 1] - t[i], many = 24;
+      const h = t[i + 1] - t[i], many = Math.max(6, Math.round(24 / Math.max(1, K.detail)));
       for (let j = 0; j < many; j++) {
         const b = j / many, a = 1 - b;
         out.push([0, 1].map((k) => a * q[i][k] + b * q[i + 1][k] + ((a ** 3 - a) * bend[k][i] + (b ** 3 - b) * bend[k][i + 1]) * h * h / 6));
@@ -58,7 +58,7 @@
     const got = l.curve ? curved(l.line, who) : K.ring(l.line, who);
     if (Array.isArray(got) && Array.isArray(got[0])) return got.map((p) => [p[0] + (l.at?.[0] ?? 0), p[1] + (l.at?.[1] ?? 0)]);
     if (!Array.isArray(l.at) || l.at.length !== 2) throw new Error(who + " line requires a center at when specifying a radius: " + WRITE[l.from]);
-    const [a, b] = [].concat(got), n = 180;
+    const [a, b] = [].concat(got), n = Math.round(180 / Math.sqrt(Math.max(1, K.detail)));
     return Array.from({ length: n }, (_, i) => [l.at[0] + a * Math.cos(2 * Math.PI * i / n), l.at[1] + (b ?? a) * Math.sin(2 * Math.PI * i / n)]);
   };
   const cuts = (l, o, inside, who) => [].concat(l ?? []).flatMap((c, i) => {
@@ -113,7 +113,7 @@
     K.allowed("panel", name, o, OWN);
     const list = [...cuts(o.inside, o, true, who), ...cuts(o.outside, o, false, who)], rim = o.rim === true ? { hem: o.hem, round: o.round, lip: o.lip } : o.rim;
     if (!list.length && !rim) throw new Error(who + " requires inside (keep interior) or outside (remove interior)");
-    const got = K.tellOff("__feel", { op: "panel", of: under(base), cuts: list, rim, thick: o.thick }, who);
+    const got = K.tellOff("__feel", { op: "panel", of: under(base), cuts: list, rim, thick: o.thick, coarse: K.detail > 1 ? K.detail : undefined }, who);
     if (!got) throw new Error(who + " has nothing left after cutting");
     got.missed.forEach((k) => engine.call("__warn", who + " cut " + (k + 1) + " missed the surface. Check from and line placement"));
     const { inside, outside, gap, hem, round, lip, thick, skin, rim: _, ...more } = o;
