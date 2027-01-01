@@ -1,6 +1,5 @@
 use std::io::{ErrorKind, Write};
 use std::sync::Mutex;
-use std::time::Duration;
 
 static HELD: Mutex<Option<[String; 2]>> = Mutex::new(None);
 
@@ -14,11 +13,18 @@ fn put(k: usize, s: &str) -> bool {
     }
 }
 
+pub fn nap(ms: u64) {
+    #[cfg(not(target_arch = "wasm32"))]
+    std::thread::sleep(std::time::Duration::from_millis(ms));
+    #[cfg(target_arch = "wasm32")]
+    let _ = ms;
+}
+
 fn patient(mut go: impl FnMut() -> std::io::Result<usize>) -> Option<usize> {
     loop {
         match go() {
             Ok(n) => return Some(n),
-            Err(e) if e.kind() == ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(2)),
+            Err(e) if e.kind() == ErrorKind::WouldBlock => nap(2),
             Err(e) if e.kind() == ErrorKind::Interrupted => {}
             Err(_) => return None,
         }
