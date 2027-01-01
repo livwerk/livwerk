@@ -1,4 +1,4 @@
-export const size = 598928;
+export const size = 599005;
 export const create = (function() {
 "use strict";
 class EngineError extends Error {
@@ -495,7 +495,7 @@ return (native, standardMath = Math) => {
       } catch (e) {
         if (!(e instanceof EngineError)) throw e;
         const more = (e.hint ? "\n  Hint: " + e.hint : "") + (e.ctx ? "\n  Context: " + JSON.stringify(e.ctx) : "");
-        throw new Error(name + " failed (" + e.code + "):" + e.detail + more, { cause: e });
+        throw new Error(name + " failed (" + e.code + "): " + e.detail + more, { cause: e });
       }
     },
     var(name, dflt) {
@@ -2137,7 +2137,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (odd) throw new Error("Unknown look option " + odd + ". Options: " + SPEC.filter((k) => !["one", "kind", ...Object.keys(ONLY)].includes(k)).join(", "));
     if (spec.kind === undefined) {
       const no = Object.keys(ONLY).find((k) => spec[k] !== undefined);
-      if (no) throw new Error("look does not support " + no + ":" + ONLY[no]);
+      if (no) throw new Error("look does not support " + no + ": " + ONLY[no]);
       [].concat(spec.on ?? []).forEach(open);
     }
     if (spec.color !== undefined && color(spec.color, "look") !== spec.color) spec = { ...spec, color: color(spec.color, "look") };
@@ -3395,7 +3395,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (/^(light\.|film\.sky|render\.set)/.test(name)) K.lit = true;
     if (name === "film.sky") K.photo = null;
     if (K.quiet) return args;
-    if (name === "file.save" && args?.live !== undefined) K.live = args.live, args = Object.fromEntries(Object.entries(args).filter(([k]) => k !== "live"));
+    if (name === "file.save" && args?.live !== undefined) K.live = args.live, args = Object.fromEntries(Object.entries({ ...(args.live ? { bake: false } : {}), ...args }).filter(([k]) => k !== "live"));
     for (const w of K.watching) w.bad = true;
     if (typeof args?.id === "string") K.sites.set(args.id, new Error());
     if (name === "file.load" && args.id) K.files.add(args.id);
@@ -4212,7 +4212,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     }
     if (r.open) fail(K.say(whose.get(id)) + " is an open sheet with a boundary near " + where(r.open.at) + ". Give it thickness first");
     if (!r.tris) throw new Error(K.say(p) + " after " + SAY[more.op] + " has nothing left. Check the placement of " + many(rest.map((x) => whose.get(x))) + " in the scene");
-    if (r.missed && !K.baring) engine.call("__warn", K.say(p) + " " + SAY[more.op] + ":" + many(r.missed.map((x) => whose.get(x))) + " did not intersect it; " + (more.op === "union" ? "the union still has separate pieces" : "nothing was removed"));
+    if (r.missed && !K.baring) engine.call("__warn", K.say(p) + " " + SAY[more.op] + ": " + many(r.missed.map((x) => whose.get(x))) + " did not intersect it; " + (more.op === "union" ? "the union still has separate pieces" : "nothing was removed"));
     call("mesh.delete", { ids: rest });
     return r;
   };
@@ -5169,7 +5169,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 (() => {
   const { V, Fr, X, Y, Z, WORDS, Piece, Spot, Line } = K;
   const neg = (v) => V.mul(v, -1), cm = (v) => +(v * 100).toFixed(1) + " cm", m2 = (v) => +v.toFixed(2) + " m", spot = (p) => "[" + p.map((x) => +x.toFixed(3)).join(", ") + "]";
-  const bad = (asm, r, t) => { throw new Error(K.say(asm) + " " + K.toldRule(r) + ":" + t); };
+  const bad = (asm, r, t) => { throw new Error(K.say(asm) + " " + K.toldRule(r) + ": " + t); };
   const num = (asm, r, k, dflt, least = 0) => {
     const v = r[k] ?? dflt;
     if (!Number.isFinite(v) || v < least) bad(asm, r, k + " requires a " + (least > 0 ? "positive " : "") + "number, got " + r[k]);
@@ -5268,7 +5268,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       m.fixed.add(piece);
       m.made.set(r, piece);
       r.note = note;
-      if (!quiet) for (const t of told) engine.call("__warn", K.say(asm) + " " + K.toldRule(r) + ":" + t);
+      if (!quiet) for (const t of told) engine.call("__warn", K.say(asm) + " " + K.toldRule(r) + ": " + t);
       K.touch(asm);
     }
   };
@@ -5665,7 +5665,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       return engine.call(name, a);
     } catch (e) {
       if (!(e instanceof EngineError)) throw e;
-      throw new Error((who ? who + ":" : "") + e.detail + (e.hint ? ". " + e.hint : ""));
+      throw new Error((who ? who + ": " : "") + e.detail + (e.hint ? ". " + e.hint : ""));
     }
   };
   K.glance = (fn) => {
@@ -5839,7 +5839,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   K.preview = ({ view, cell, path, pixels }) => {
     const out = { view, cell };
     if (path) {
-      API.forge.view.sheet({ path, views: [view], cell, aa: 1 });
+      API.forge.view.sheet({ path, views: view.split(","), cell, aa: 1 });
       out.path = path;
     }
     if (!pixels.length) return out;
@@ -6771,7 +6771,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   K.sites = new Map();
   const site = (name) => {
-    const full = name.replace(/ 的 \d+ 个零件$|、.*$| 等 \d+ 个$/, "");
+    const full = name.replace(/ \(\d+ parts\)$|, .*$| and \d+ more$/, "");
     let best = null;
     for (const [p, l] of labels) if ((full === l || full.startsWith(l + ".")) && (!best || l.length > best[1].length)) best = [p, l];
     if (!best) return where(K.sites.get(full.replace(/#.*$/, "").split(".")[0]));
@@ -7120,8 +7120,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const [one, part] = Array.isArray(x) && x.length === 2 && typeof x[1] === "number" ? x : [x, 1];
       if (!(one instanceof Piece) && typeof one !== "string") throw new Error(who + " variants must be parts, object names or [part, weight]" + (one === undefined ? ": function did not return a part. Use return inside braces" : ""));
       if (one instanceof Piece) {
-        if (one.parent) throw new Error(who + ":" + K.say(one) + " already belongs to " + K.say(one.parent) + " (group)");
-        if (one.how && !one.shell) throw new Error(who + ":" + K.say(one) + " is a template. Do not place it separately. Build it facing forward with the origin at ground level");
+        if (one.parent) throw new Error(who + ": " + K.say(one) + " already belongs to " + K.say(one.parent) + " (group)");
+        if (one.how && !one.shell) throw new Error(who + ": " + K.say(one) + " is a template. Do not place it separately. Build it facing forward with the origin at ground level");
         one.hidden = true;
       }
       const name = String(one), n = (names.get(name) ?? 0) + 1;
@@ -7223,7 +7223,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const r = API.forge.call("scatter.crowd", JSON.parse(JSON.stringify({ id: jobs.length > 1 ? name + "." + (i + 1) : name, kinds, ...j })));
       c.crowd.ids.push(...r.objects);
       for (const [k, n] of Object.entries(r.kinds)) sum[k] = (sum[k] ?? 0) + n;
-      if (r.short) engine.call("__warn", who + ":" + r.short);
+      if (r.short) engine.call("__warn", who + ": " + r.short);
     }
     const n = Object.values(sum).reduce((x, y) => x + y, 0);
     c.crowd.count = n;
@@ -7881,7 +7881,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const r = engine.call("clean.low", JSON.parse(JSON.stringify({ ids, name, tris: o.tris, size: o.bake === false ? 0 : o.size, tol: mm(o.tol), fill: mm(o.fill), parts, apart, eye, mid: o.mid, far: o.far, textures: o.textures, format: o.format, dir: engine.call("__draft", null) ? undefined : dir })));
       const countText = (n) => (n >= 1e4 ? +(n / 1e3).toFixed(1) + "K" : String(n)), l = r.levels;
       const say = [name + " low-poly: " + countText(r.was) + " → " + l.map((x) => ({ near: "near ", mid: "medium ", far: "far " })[x.level] + countText(x.tris) + " (silhouette deviation " + +x.outline_mm[1].toFixed(1) + " mm)").join(", ")];
-      for (const p of r.parts) say.push("  " + p.name.split(".").pop() + ":" + p.how + "," + countText(p.was) + " → " + countText(p.tris) + (p.note ? "(" + p.note + ")" : ""));
+      for (const p of r.parts) say.push("  " + p.name.split(".").pop() + ": " + p.how + ", " + countText(p.was) + " → " + countText(p.tris) + (p.note ? " (" + p.note + ")" : ""));
       if (r.gone.length) say.push("  removed (hidden from outside): " + r.gone.join(", "));
       engine.call("__echo", say.join("\n"));
       for (const id of [...r.mid, ...r.far]) engine.call("mesh.delete", { ids: id });
