@@ -1,3 +1,4 @@
+mod cmd_fur; mod fur; mod fur_cast; mod fur_comb; mod fur_sway; mod reel_coat; mod reel_trail; mod ride;
 mod arap; mod args; mod ask; mod atlas; mod audit; mod audit_view; mod bake; mod bake2; mod bale; mod ballnrm; mod bite; mod blend; mod blend_anim;
 mod blend_assets; mod blend_attr; mod blend_bbone; mod blend_bbskin; mod blend_bones; mod blend_bpt; mod blend_check; mod blend_clips; mod blend_con;
 mod blend_conact; mod blend_concurve; mod blend_coneval; mod blend_contrack; mod blend_curve; mod blend_drv; mod blend_drveval; mod blend_expr;
@@ -79,6 +80,7 @@ impl Plugin for ForgePlugin {
         still::register(reg);
         cmd_curvy::register(reg);
         cmd_sim::register(reg);
+        cmd_fur::register(reg);
         cmd_smoke::register(reg);
         if trial() {
             cmd_water::register(reg);
