@@ -2,7 +2,7 @@
 (() => {
   const { Piece, Selection } = K;
   const instances = new WeakMap();
-  const REPLAY = ["look", "adjust", "noise", "round", "bevel", "set", "tag", "guide", "collide", "lock", "hinge", "rail", "wear", "dust", "fade", "bend", "twist", "taper", "subdivide", "melt", "state", "onClick", "shift", "grow", "mirror", "on", "under", "hang", "against", "beside", "inside", "at", "center", "pin", "connect", "frame", "replace", "update", "physics", "button", "anchor", "socket"];
+  const REPLAY = ["look", "adjust", "noise", "round", "bevel", "set", "tag", "guide", "collide", "lock", "hinge", "drives", "rail", "wear", "dust", "fade", "bend", "twist", "taper", "subdivide", "melt", "state", "onClick", "shift", "grow", "mirror", "on", "under", "hang", "against", "beside", "inside", "at", "center", "pin", "connect", "frame", "replace", "update", "physics", "button", "anchor", "socket"];
   const KEPT = ["tag", "lock", "shift", "grow", "mirror", "on", "under", "hang", "against", "beside", "inside", "at", "center", "pin", "connect", "frame", "replace", "update"];
   const STUCK = ["union", "subtract", "intersect", "wrap", "fillet", "quads", "moss"];
   const LAST = ["look", "set"];
