@@ -69,6 +69,7 @@ pub struct Done {
     pub breaks: Vec<(String, f32)>,
     pub calm: bool,
     pub lost: Vec<String>,
+    pub told: Value,
 }
 
 fn hulls(m: &[Mesh], centre: V3) -> Vec<(Pose, SharedShape)> {
@@ -393,6 +394,6 @@ impl<'a> World<'a> {
             soft.extend(done);
         }
         motions.extend(soft.into_iter().map(|(k, l)| (k, Arc::new(Motion { fps, keys: Keys::Soft(l) }))));
-        Done { motions, shards, breaks: self.lumps.iter().filter_map(|l| Some((l.ids[0].clone(), l.broke?))).collect(), calm, lost }
+        Done { motions, shards, breaks: self.lumps.iter().filter_map(|l| Some((l.ids[0].clone(), l.broke?))).collect(), calm, lost, told: Value::Null }
     }
 }
