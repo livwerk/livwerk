@@ -12,6 +12,7 @@ pub const PAGES: &[(&str, &str, u32)] = &[
     ("parts", include_str!("guide/parts.md"), PAGE),
     ("packages", include_str!("guide/packages.md"), PAGE),
     ("interfaces", include_str!("pages/interfaces.md"), PAGE),
+    ("machines", include_str!("pages/machines.md"), PAGE),
     ("export", include_str!("guide/export.md"), PAGE),
     ("checking", include_str!("guide/checking.md"), PAGE),
     ("trees", include_str!("pages/trees.md"), PAGE),
@@ -22,6 +23,7 @@ pub const PAGES: &[(&str, &str, u32)] = &[
     ("motion", include_str!("pages/motion.md"), PAGE),
     ("character", include_str!("pages/character.md"), PAGE),
     ("film", include_str!("pages/film.md"), PAGE),
+    ("styles", include_str!("pages/styles.md"), PAGE),
     ("fur", include_str!("pages/fur.md"), PAGE),
     ("sculpt", include_str!("pages/sculpt.md"), PAGE),
     ("photo", include_str!("pages/photo.md"), PAGE),
@@ -36,10 +38,10 @@ pub const ALIAS: &[(&str, &str)] = &[
     ("kit shapes", "shapes"), ("kit place", "placement"), ("place", "placement"), ("rooms", "placement room"), ("spots", "placement relation"), ("measure", "placement measure"),
     ("kit repeat", "repetition"), ("repeat", "repetition"), ("kit look", "materials basic"), ("material", "materials"), ("looks", "materials"), ("kit stock", "materials wood"), ("stock", "materials wood"), ("kit ware", "examples"),
     ("boolean", "booleans"), ("kit curvy", "surfaces"), ("curvy", "surfaces"), ("kit assemble", "joints assemble"), ("game", "joints hinge"), ("joint", "joints"), ("mechanisms", "joints assemble"), ("door", "joints hinge"), ("doors", "joints hinge"), ("drawers", "joints hinge"),
-    ("part", "parts"), ("parameters", "parts parameters"), ("vary", "parts parameters"), ("project", "parts files"), ("script", "parts files"), ("derive", "parts derive"), ("slots", "parts slots"), ("goals", "parts goals"), ("release", "packages release"), ("button", "interact"), ("interface", "interfaces"), ("mount", "interfaces mount"), ("sockets", "interfaces mount"), ("replace", "interfaces replace"), ("upgrade", "interfaces replace"), ("package", "packages"), ("npm", "packages"), ("lock", "packages use"), ("pack", "packages zip"),
+    ("part", "parts"), ("parameters", "parts parameters"), ("vary", "parts parameters"), ("project", "parts files"), ("script", "parts files"), ("derive", "parts derive"), ("slots", "parts slots"), ("goals", "parts goals"), ("release", "packages release"), ("gears", "machines"), ("wheel", "machines"), ("axle", "machines"), ("drives", "machines"), ("button", "interact"), ("interface", "interfaces"), ("mount", "interfaces mount"), ("sockets", "interfaces mount"), ("replace", "interfaces replace"), ("upgrade", "interfaces replace"), ("package", "packages"), ("npm", "packages"), ("lock", "packages use"), ("pack", "packages zip"),
     ("budgets", "export budget"), ("report", "export budget"), ("rendering", "export render"), ("printing", "export print"),
     ("inspect", "checking inspect"), ("steps", "checking inspect"), ("ask", "checking"), ("check", "checking"), ("finish", "checking"), ("errors", "checking errors"), ("error", "checking errors"), ("troubleshooting", "checking errors"),
-    ("tree", "trees"), ("hair", "fur"), ("plush", "fur"), ("feathers", "fur"), ("building", "buildings"), ("terrain", "buildings ground"), ("world", "worlds"), ("tiles", "worlds tiles"), ("streaming", "worlds tiles"), ("organic", "sculpt"), ("sculpting", "sculpt"), ("fit", "photo"), ("asset", "assets"), ("state", "interact"), ("animation", "motion"), ("animate", "motion"), ("timeline", "motion check"), ("characters", "character"), ("bones", "character"), ("skeleton", "character"),
+    ("tree", "trees"), ("style", "styles"), ("anime", "styles"), ("illustration", "styles"), ("shader", "styles shader"), ("shaders", "styles shader"), ("hair", "fur"), ("plush", "fur"), ("feathers", "fur"), ("building", "buildings"), ("terrain", "buildings ground"), ("world", "worlds"), ("tiles", "worlds tiles"), ("streaming", "worlds tiles"), ("organic", "sculpt"), ("sculpting", "sculpt"), ("fit", "photo"), ("asset", "assets"), ("state", "interact"), ("animation", "motion"), ("animate", "motion"), ("timeline", "motion check"), ("characters", "character"), ("bones", "character"), ("skeleton", "character"),
     ("import", "cli"), ("run", "cli run"), ("flags", "cli"), ("trace", "cli output"), ("commands", "groups"), ("all", "groups"), ("topic", "topics"),
 ];
 

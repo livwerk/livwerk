@@ -28,8 +28,8 @@
       const at = q === top ? "" : nameOf(q);
       if (at === undefined) continue;
       for (const kind of SIMPLE) if (q.game?.[kind]) {
-        const { side, range, value, press } = q.game[kind];
-        add(at || q.name.replace(/[.#|]/g, "_"), { kind, side, unit: UNIT[kind], range: [...range], value: value ?? API.clamp(0, ...range), press, set: q.game[kind].set, piece: q });
+        const { side, range, value, press, endless, lead } = q.game[kind];
+        add(at || q.name.replace(/[.#|]/g, "_"), { kind, side, unit: UNIT[kind], range: [...range], value: value ?? API.clamp(0, ...range), press, endless, driven: lead ? true : undefined, set: q.game[kind].set, piece: q });
       }
       if (!q.mated) continue;
       const rules = q.mated.rules.filter((r) => r.joint);
@@ -61,14 +61,17 @@
     K.touch(q);
     if (Math.abs(value - j.closed) > 1e-12) q.afloat = true;
     q.fixed = null;
+    if (set && q.game[j.kind].lead) throw new Error(K.say(q) + " is turned by " + K.say(q.game[j.kind].lead.piece) + ". Move that one");
     q.game = { ...q.game, [j.kind]: { ...q.game[j.kind], value, set } };
+    for (const [p, ratio] of K.followers(q)) put({ piece: p, kind: "hinge", closed: 0 }, value * ratio, undefined);
   };
   K.openJoints = (who, entries) => {
     const all = K.jointsIn(who), jobs = entries.flatMap(([name, share]) => {
       if (!num(share) || share < -1 || share > 1) throw new Error(K.say(who) + " opened expects a share from 0 (closed) to 1 (fully open), got " + share + (num(share) ? ". For degrees or meters use .pose({ " + JSON.stringify(name ?? "joint") + ": " + share + " })" : ""));
-      const list = name === undefined ? all.filter((j) => !j.driven && !j.press) : pick(who, all, name);
+      const list = name === undefined ? all.filter((j) => !j.driven && !j.press && !j.endless) : pick(who, all, name);
       if (!list.length) pick(who, all, "any");
       return list.map((j) => {
+        if (j.endless) throw new Error(K.say(who) + " " + j.name + " turns endlessly and has no open position. Use .pose({ " + JSON.stringify(j.name) + ": degrees })");
         if (share < 0 && Math.abs(j.near - j.closed) < 1e-12) throw new Error(K.say(who) + " " + j.name + " opens in one direction only, range " + j.range.join(" … ") + " " + j.unit);
         return [j, valueOf(j, share)];
       });

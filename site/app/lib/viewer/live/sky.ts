@@ -1,6 +1,8 @@
 import * as T from 'three/webgpu'
 import { mix, screenUV, smoothstep, uniform, vec4 } from 'three/tsl'
-import type { Gradient, Studio } from './setting'
+import type { Air } from './air/air'
+import { Heaven } from './air/heaven'
+import type { Gradient, Sky, Studio } from './setting'
 
 function paint(width: number, height: number, at: (d: T.Vector3, out: T.Color) => void) {
   const data = new Uint16Array(width * height * 4), dir = new T.Vector3(), tint = new T.Color()
@@ -57,24 +59,51 @@ function studio(sky: Studio) {
 
 export class Dome {
   private texture?: T.Texture
+  private top = uniform(new T.Color())
+  private low = uniform(new T.Color())
+  private size: [number, number]
+  heaven?: Heaven
 
-  constructor(private scene: T.Scene) {}
+  constructor(private scene: T.Scene, private device: GPUDevice, size: [number, number]) {
+    this.size = size
+  }
 
-  set(sky: Gradient | Studio) {
-    this.texture?.dispose()
+  backdrop() {
+    return mix(this.top, this.low, smoothstep(0, 1, screenUV.y)) as unknown as T.Node<'vec3'>
+  }
+
+  set(sky: Sky, size = this.size) {
+    const same = this.heaven && sky.kind === 'air' && size[0] === this.size[0]
+    this.size = size
+    if (same) return this.heaven!.set(sky as Air)
+    this.clear()
+    if (sky.kind === 'air') {
+      this.heaven = new Heaven(this.device, sky, size)
+      this.scene.add(this.heaven.mesh)
+      this.scene.environment = this.heaven.gpu.env
+      this.scene.fogNode = this.heaven.haze()
+      return
+    }
     this.texture = sky.kind === 'studio' ? studio(sky) : gradient(sky)
     this.scene.environment = this.texture
     if (sky.kind === 'studio') {
-      const top = uniform(new T.Color(sky.top)), low = uniform(new T.Color(sky.low))
-      this.scene.background = null
-      this.scene.backgroundNode = vec4(mix(top, low, smoothstep(0, 1, screenUV.y)), 1)
-    } else {
-      this.scene.backgroundNode = null
-      this.scene.background = this.texture
-    }
+      this.top.value.set(sky.top)
+      this.low.value.set(sky.low)
+      this.scene.backgroundNode = vec4(this.backdrop(), 1)
+    } else this.scene.background = this.texture
+  }
+
+  private clear() {
+    this.scene.background = null
+    this.scene.backgroundNode = null
+    this.scene.fogNode = null
+    this.texture?.dispose()
+    this.texture = undefined
+    this.heaven?.dispose()
+    this.heaven = undefined
   }
 
   dispose() {
-    this.texture?.dispose()
+    this.clear()
   }
 }

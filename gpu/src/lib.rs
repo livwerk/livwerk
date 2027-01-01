@@ -4,6 +4,7 @@ mod coat;
 mod live;
 mod net;
 mod pack;
+mod pass;
 mod pipecache;
 mod run;
 
@@ -11,6 +12,7 @@ pub use clean::{Filter, Near, SLOTS, Whole};
 pub use coat::bytes as coat_bytes;
 pub use live::Live;
 pub use pipecache::{notify, spent};
+pub use pass::{Ask, pass};
 
 use engine_core_mesh::v::*;
 use engine_core_trace::{Coat, Frame, Scene, Shot};

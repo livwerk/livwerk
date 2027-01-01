@@ -6,6 +6,7 @@ import { examples } from '~/lib/examples'
 import { cards, choices, describe } from '~/lib/viewer/settings'
 import { useProject } from '~/stores/project'
 import { usePrefs } from '~/stores/prefs'
+import { styleIn, styleNames } from '~/lib/viewer/style/pack'
 import { useRun } from '~/stores/run'
 
 const emit = defineEmits<{ examples: []; leave: [] }>()
@@ -35,6 +36,9 @@ let retired = false
 let device: GPUDevice | undefined
 let generation = 0
 let drawn = -1
+const looks = ['model', ...styleNames]
+const notice = ref('')
+let dressing = 0
 
 const toggle = () => document.fullscreenElement ? document.exitFullscreen() : panel.value?.requestFullscreen()
 const fullscreen = () => { expanded.value = document.fullscreenElement === panel.value }
@@ -63,6 +67,24 @@ function failed(reason: unknown) {
   if (!run.villa) emit('leave')
 }
 
+async function dress() {
+  const live = stage?.live, mine = ++dressing
+  if (!live) return
+  notice.value = ''
+  const { builtinStyle, makeStyle } = await import('~/lib/viewer/style')
+  const spec = prefs.saved.style === 'model' ? run.glb && styleIn(run.glb) : builtinStyle(prefs.saved.style)
+  try {
+    const made = spec ? await makeStyle(spec, live) : null
+    if (mine !== dressing || stage?.live !== live) return made?.style.dispose?.()
+    live.style(made?.style ?? null)
+    if (made?.notes.length) notice.value = t('live.styleSimpler', { why: made.notes.join('; ') })
+  } catch (e) {
+    if (mine !== dressing) return
+    live.style(null)
+    notice.value = t('live.styleFailed', { why: e instanceof Error ? e.message : String(e) })
+  }
+}
+
 async function draw(bytes: ArrayBuffer | null) {
   if (!stage || !bytes) return
   const mine = ++generation, owner = run.owner
@@ -71,12 +93,20 @@ async function draw(bytes: ArrayBuffer | null) {
     await stage.load(bytes, camera.value, drawn !== owner)
     if (mine !== generation || !stage) return
     drawn = owner
+    await dress()
     animated.value = stage.animated
-    named.value = Object.keys(stage.live.setting.views)
+    named.value = run.villa ? Object.keys(stage.live.setting.views) : []
     shown.value = true
     status.value = 'ready'
     if (run.selected) stage.select(run.selected)
   } catch (e) { if (mine === generation) failed(e) }
+}
+
+const turns = ref(0)
+const handle = computed(() => (turns.value, shown.value && run.selected && stage?.operable(run.selected)) || null)
+function operate() {
+  stage?.operate(run.selected)
+  turns.value++
 }
 
 let press: { x: number; y: number } | null = null
@@ -100,8 +130,9 @@ watch(camera, name => stage?.look(name))
 watch(() => run.selected, id => stage?.select(id))
 watch(() => run.glb, draw)
 watch(playing, on => { if (stage) stage.playing = on })
+watch(() => prefs.saved.style, dress)
 watch(() => prefs.saved.quality, q => { if (stage) stage.quality = q as Quality })
-watch(() => [prefs.saved.light, mode.value, scene.value], () => stage?.refresh(), { flush: 'post' })
+watch(() => [prefs.saved.light, prefs.saved.cinema, mode.value, scene.value], () => { stage?.refresh(); void dress() }, { flush: 'post' })
 
 onMounted(async () => {
   try {
@@ -112,7 +143,7 @@ onMounted(async () => {
     device = await connect(run.villa)
     if (retired || !host.value) return device.destroy()
     const box = host.value
-    stage = new Make(box, device, bounds => describe(scene.value, prefs.saved.light as typeof choices[number], bounds, box, mode.value === 'dark' || night.value), failed)
+    stage = new Make(box, device, bounds => describe(scene.value, prefs.saved.light as typeof choices[number], bounds, box, mode.value === 'dark' || night.value, prefs.saved.cinema), failed)
     stage.live.onTier = now => { tier.value = now }
     await stage.init()
     if (retired || !stage) return
@@ -158,15 +189,21 @@ defineExpose({ look, focus: () => stage?.focus(run.selected), picture: () => sta
           <button v-for="(icon, v) in icons" :key="v" class="grid cursor-pointer place-items-center rounded-lg bg-black/70 p-2 hover:bg-black" :title="t('stage.view.' + v)" :aria-label="t('stage.view.' + v)" @click="look(v)"><UIcon :name="icon" class="size-4" /></button>
         </template>
         <PlayMotion v-if="animated" v-model="playing" class="rounded-lg bg-black/70" />
+        <button class="grid cursor-pointer place-items-center rounded-lg p-2" :class="prefs.saved.cinema ? 'bg-(--mark) text-black' : 'bg-black/70 hover:bg-black'" :title="t('live.cinema')" :aria-label="t('live.cinema')" :aria-pressed="prefs.saved.cinema" @click="prefs.saved.cinema = !prefs.saved.cinema"><UIcon name="i-lucide-aperture" class="size-4" /></button>
         <select v-model="prefs.saved.light" :aria-label="t('live.light')" :title="t('live.light')" class="cursor-pointer rounded-lg bg-black/70 px-2 py-2 text-xs">
           <option v-for="c in choices" :key="c" :value="c" class="bg-neutral-900">{{ t('live.lights.' + c) }}</option>
+        </select>
+        <select v-model="prefs.saved.style" :aria-label="t('live.style')" :title="t('live.style')" class="cursor-pointer rounded-lg bg-black/70 px-2 py-2 text-xs">
+          <option v-for="s in looks" :key="s" :value="s" class="bg-neutral-900">{{ t('live.styles.' + s) }}</option>
         </select>
         <select v-model="prefs.saved.quality" :aria-label="t('live.quality')" :title="t('live.quality')" class="cursor-pointer rounded-lg bg-black/70 px-2 py-2 text-xs">
           <option v-for="q in qualities" :key="q" :value="q" class="bg-neutral-900">{{ t('live.tiers.' + q) }}{{ q === 'auto' && prefs.saved.quality === 'auto' ? ' · ' + t('live.tiers.' + tier) : '' }}</option>
         </select>
       </div>
+      <p v-if="notice" role="status" class="absolute inset-x-3 bottom-12 mx-auto w-fit max-w-lg rounded-md bg-black/80 px-3 py-2 text-xs">{{ notice }}</p>
       <div class="absolute start-3 bottom-3 flex gap-1">
         <button v-if="!run.villa" type="button" class="cursor-pointer rounded-md bg-black/70 px-3 py-1 text-xs hover:bg-black" @click="emit('leave')">{{ t('live.leave') }}</button>
+        <button v-if="handle" type="button" class="cursor-pointer rounded-md bg-(--mark) px-3 py-1 text-xs font-semibold text-black" @click="operate">{{ t(!handle.opens ? 'stage.use' : handle.open ? 'stage.shut' : 'stage.open') }}</button>
         <button v-if="!run.error" type="button" class="cursor-pointer rounded-md bg-black/70 px-3 py-1 text-xs hover:bg-black" @click="toggle">{{ t(expanded ? 'live.shrink' : 'live.expand') }}</button>
       </div>
       <p class="figure pointer-events-none absolute end-3 bottom-3 rounded-md bg-black/70 px-3 py-1 text-xs" role="status">WebGPU · {{ run.error ? t('live.last') : run.running ? label : t('stage.tris', { n: run.report?.tris.toLocaleString() ?? 0 }, run.report?.tris ?? 0) }}</p>

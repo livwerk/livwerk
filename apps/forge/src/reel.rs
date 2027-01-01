@@ -17,6 +17,14 @@ use std::time::Instant;
 struct Eyes(Vec<Vec<f32>>);
 
 impl Eyes {
+    fn read(a: &Value) -> Result<Eyes, ApiError> {
+        let eyes = Eyes(a["cam"].as_array().into_iter().flatten().map(|k| k.as_array().into_iter().flatten().filter_map(|x| x.as_f64().map(|x| x as f32)).collect::<Vec<f32>>()).collect());
+        if eyes.0.is_empty() || eyes.0.iter().any(|k| k.len() != 12) {
+            return Err(args::bad("cam", "Each moment needs 12 numbers: position, direction, up, tangent of half the view angle, focus distance, aperture radius", &Value::Null));
+        }
+        Ok(eyes)
+    }
+
     fn at(&self, q: f32) -> Camera {
         let q = q.clamp(0.0, (self.0.len() - 1) as f32);
         let i = (q as usize).min(self.0.len() - 1);
@@ -134,6 +142,7 @@ struct Out {
     filter: Option<crate::gpu::Filter>,
     scale: Option<f32>,
     wide: u32,
+    style: Value,
 }
 
 type Px = (Vec<u8>, Vec<u8>);
@@ -155,7 +164,8 @@ impl Out {
         let t0 = Instant::now();
         let cam = l[mid].cam;
         let auto = *self.auto.get_or_insert_with(|| display::meter(&fr, set.display.auto));
-        let shown = display::present(&fr, &set.display, &cam, auto);
+        let mut shown = display::present(&fr, &set.display, &cam, auto);
+        crate::style::after(&mut shown, self.size.0 as usize, &self.style, (1, set.time), None);
         self.watch.see(&fr, &shown, &cam, &l[mid].at);
         let px = (bytes(&shown, self.size.0), if self.hdr.is_some() { bright(&fr.rgb, self.size.0, auto * set.display.exposure) } else { Vec::new() });
         self.cost[2] += t0.elapsed().as_secs_f64();
@@ -182,10 +192,7 @@ struct Open<'a> {
 
 fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32)) -> Result<Open<'a>, ApiError> {
     let from = args::f(a, "from", 0.0);
-    let eyes = Eyes(a["cam"].as_array().into_iter().flatten().map(|k| k.as_array().into_iter().flatten().filter_map(|x| x.as_f64().map(|x| x as f32)).collect::<Vec<f32>>()).collect());
-    if eyes.0.is_empty() || eyes.0.iter().any(|k| k.len() != 12) {
-        return Err(args::bad("cam", "Each moment needs 12 numbers: position, direction, up, tangent of half the view angle, focus distance, aperture radius", &Value::Null));
-    }
+    let eyes = Eyes::read(a)?;
     let n = (eyes.0.len() - 1).max(1);
     let mut cast = Cast::new(st, a)?;
     cast.dress(&(0..=n).map(|f| eyes.at(f as f32)).collect::<Vec<Camera>>(), h, if args::b(a, "ai", true) { 0.8 } else { 1.3 }, from)?;
@@ -224,6 +231,13 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     let (w, h) = (size.first().map_or(1280, |x| *x as u32).clamp(64, 4096) / 2 * 2, size.get(1).map_or(720, |x| *x as u32).clamp(64, 4096) / 2 * 2);
     let (fps, from) = (args::f(a, "fps", 24.0).clamp(1.0, 120.0), args::f(a, "from", 0.0));
     let (spp, shutter) = (args::u(a, "spp", 48).clamp(1, 4096), args::f(a, "shutter", 0.5).clamp(0.0, 1.0));
+    if crate::style::flat(&a["style"]) {
+        let eyes = Eyes::read(a)?;
+        let many = (eyes.0.len() - 1).max(1);
+        let mut cast = Cast::new(st, a)?;
+        cast.dress(&(0..=many).map(|f| eyes.at(f as f32)).collect::<Vec<Camera>>(), h, 1.3, from)?;
+        return crate::style::reel::shoot(cast, set, a, &crate::style::reel::Take { size: (w, h), many, fps, from, eye: &|q| eyes.at(q) });
+    }
     let Open { mut look, eyes, device, fallback } = open(st, set, view.is_none(), a, (w, h))?;
     let n = (eyes.0.len() - 1).max(1);
     let cast = &look.cast;
@@ -231,7 +245,7 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     let fixed = std::sync::Arc::new(cast.live().iter().map(|x| !x).collect::<Vec<bool>>());
     let still = st.plumes.is_empty() && eyes.still() && !cast.moving() && !look.ruffles && look.lit.idle() && !(look.set.fog.on() && look.set.fog.wind != [0.0; 3]);
     let steps = if !still && shutter > 0.0 { args::u(a, "steps", 4).clamp(1, 16).min(spp) } else { 1 };
-    let mut out = Out { enc: Enc::new(&path, w, h, fps, 12, false)?, hdr: if args::b(a, "hdr", false) { Some(Enc::new(&path.with_extension("hdr.mp4"), w, h, fps, 12, true)?) } else { None }, watch: Watch::new(cast, &args::strs(a, "subject"), fps), auto: a["meter"].as_f64().map(|x| x as f32), strength: args::f(a, "denoise", 0.6), picks: [n / 12, n / 2, n - 1 - n / 12], thumbs: Vec::new(), size: (w, h), cost: [0.0; 4], filter: if matches!(look.rig, Rig::Fast(_)) { crate::gpu::Filter::new(w, h, args::b(a, "ai", true)).ok() } else { None }, scale: None, wide: args::u(a, "thumb", 384) };
+    let mut out = Out { enc: Enc::new(&path, w, h, fps, 12, false)?, hdr: if args::b(a, "hdr", false) { Some(Enc::new(&path.with_extension("hdr.mp4"), w, h, fps, 12, true)?) } else { None }, watch: Watch::new(cast, &args::strs(a, "subject"), fps), auto: a["meter"].as_f64().map(|x| x as f32), strength: args::f(a, "denoise", 0.6), picks: [n / 12, n / 2, n - 1 - n / 12], thumbs: Vec::new(), size: (w, h), cost: [0.0; 4], filter: if matches!(look.rig, Rig::Fast(_)) { crate::gpu::Filter::new(w, h, args::b(a, "ai", true)).ok() } else { None }, scale: None, wide: args::u(a, "thumb", 384), style: a["style"].clone() };
     let fur = crate::fur_cast::tell(&cast.worn, &cast.ids);
     if still {
         let cam = eyes.at(0.0);
