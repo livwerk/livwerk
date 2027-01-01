@@ -167,7 +167,7 @@
         if (opts !== undefined) {
           const value = opts?.value, unit = what === "rail" ? " m" : " degrees";
           if (!opts || typeof opts !== "object" || Array.isArray(opts) || !Number.isFinite(value) || !(range[0] <= value && value <= range[1])) throw new Error(say(this) + " " + what + " expects {value: initialValue} as the third argument, in the range " + range.join(" … ") + unit);
-          if (this.seal || K.under(this) || this.held || this.mated || this.guest || this.flip) throw new Error(say(this) + " " + what + ": initial position requires an unsealed, unassembled, unmirrored standalone part");
+          if (this.held || this.mated || this.guest) throw new Error(say(this) + " " + what + ": initial position requires a part outside assemble");
           joint.value = value;
           joint.range = [range[0], range[1]];
         }

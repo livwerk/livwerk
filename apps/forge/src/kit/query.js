@@ -3,6 +3,7 @@
   const { V, Fr, Piece, Spot, Point } = K;
   const SAVED = ["ids", "gone", "whole", "shared", "refs", "tags", "gear"];
   const deep = (p) => (K.sealed(p) ? [p] : [p, ...p.kids.flatMap(deep)]);
+  const within = (p) => (Object.getOwnPropertyDescriptor(p, "kids")?.get ? [] : p.kids.flatMap((k) => [k, ...within(k)]));
   K.tellOff = (name, a, who) => {
     try {
       return engine.call(name, a);
@@ -37,6 +38,7 @@
       [K.quiet, K.shading, K.loaded, K.feeling] = [quiet, shade, loaded, false];
       K.links.splice(0, K.links.length, ...links);
       l.forEach((q, i) => SAVED.forEach((k, j) => { q[k] = was[i][j]; }));
+      l.filter((q) => K.sealed(q) && !q.ids).forEach((q) => within(q).forEach((k) => SAVED.forEach((f) => { k[f] = undefined; })));
     }
   };
   const bodyOf = (p) => {
