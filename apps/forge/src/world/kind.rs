@@ -10,6 +10,7 @@ use std::sync::Arc;
 pub const FAR: &str = "world.far";
 pub const LEAF: &str = "world.leaf";
 const PLAIN: usize = 1200;
+const FLAT: f32 = 0.07;
 const LEAST: [usize; 2] = [40, 10];
 
 #[derive(Clone)]
@@ -220,6 +221,14 @@ impl Kind {
         let leafy = crate::thin::leafy(&whole);
         let plain = painted(&whole, self, leafy);
         let (mut want, mut last) = (nt / 4, 0f32);
+        let pictured: Vec<bool> = whole.mats.iter().map(|m| self.mats.get(m).is_some_and(|m| m.base_tex.is_some() || m.normal_tex.is_some())).collect();
+        let (mut with, mut all) = (0f32, 1e-9f32);
+        for t in 0..nt {
+            let a = len(whole.face_normal(t));
+            all += a;
+            with += if pictured[whole.tri_mat[t] as usize] { a } else { 0.0 };
+        }
+        let shown = with / all;
         self.lods.push(Lod { mesh: whole, err: 0.0 });
         while want >= LEAST[leafy as usize] {
             let rich = want > PLAIN;
@@ -229,7 +238,8 @@ impl Kind {
                 want /= 4;
                 continue;
             }
-            last = off(&plain, &mesh).max(last * 1.2).max(1e-4);
+            let worn = if rich { 0.0 } else { FLAT * shown };
+            last = off(&plain, &mesh).max(last * 1.2).max(worn).max(1e-4);
             self.lods.push(Lod { mesh, err: last });
             want /= 4;
         }

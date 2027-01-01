@@ -4,7 +4,10 @@ import type { Node } from './format'
 import { type Doc, numbers, open } from './glb'
 import type { Library } from './library'
 
+export interface Grid { x: number; z: number; side: number; high: Float32Array; tint: Uint8Array }
+
 export interface Made {
+  grid?: Grid
   root: T.Group
   batches: Batch[]
   ground: T.Mesh[]
@@ -28,6 +31,19 @@ async function copies(doc: Doc, node: Doc['nodes'][number], bytes: (b: number) =
     rows[n * ROW + 16] = size.y / unit
   }
   return { count, rows }
+}
+
+function grid(mesh: T.Mesh, from: T.Vector3, wide: number, step: number): Grid {
+  const p = mesh.geometry.getAttribute('position'), c = mesh.geometry.getAttribute('color').array as Uint8Array, v = new T.Vector3(), side = Math.round(wide / step) + 1
+  const out: Grid = { x: from.x - wide / 2, z: from.z - wide / 2, side, high: new Float32Array(side * side).fill(-1e9), tint: new Uint8Array(side * side * 4) }
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrix)
+    const at = Math.round((v.z + wide / 2) / step) * side + Math.round((v.x + wide / 2) / step)
+    if (!(v.y > out.high[at]!)) continue
+    out.high[at] = v.y
+    out.tint.set(c.subarray(i * 4, i * 4 + 4), at * 4)
+  }
+  return out
 }
 
 export async function make(node: Node, data: ArrayBuffer, library: Library, crowd: Copies, fade: () => number): Promise<Made> {
@@ -62,7 +78,10 @@ export async function make(node: Node, data: ArrayBuffer, library: Library, crow
       mesh.matrixAutoUpdate = false
       mesh.updateMatrix()
       made.parts.push(mesh)
-      if (own?.part === 'ground') made.ground.push(mesh)
+      if (own?.part === 'ground') {
+        made.ground.push(mesh)
+        if (!node.level) made.grid = grid(mesh, from, library.index.file.world.cell, library.index.file.world.step)
+      }
       root.add(mesh)
     }))
   }))

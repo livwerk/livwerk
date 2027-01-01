@@ -14,7 +14,7 @@ pub fn source(core: &Core) -> u128 {
     if let Some(k) = &core.keep {
         k.stamp(&mut h);
     }
-    h.text(&format!("world-2 {} {:x} {:?} {}", crate::version::line(true), core.libs.mark(), core.vars, core.draft));
+    h.text(&format!("world-3 {} {:x} {:?} {}", crate::version::line(true), core.libs.mark(), core.vars, core.draft));
     h.end()
 }
 

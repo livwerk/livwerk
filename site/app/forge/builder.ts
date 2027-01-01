@@ -39,7 +39,7 @@ async function start(m: ToBuilder & { type: 'start' }) {
   if (first.err !== undefined) throw new Error(first.err)
   graph = new Graph(kernel, ROOT + m.entry, m.invalid)
   const root = graph.build(first.ok.key, first.ok.text)
-  await realm.connect(graph.scope)
+  await realm.connect(graph.scope, () => undefined)
   await import(/* @vite-ignore */ graph.gate(root))
   post({ type: 'started' })
 }

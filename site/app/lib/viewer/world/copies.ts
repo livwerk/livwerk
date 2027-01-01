@@ -192,7 +192,7 @@ export class Copies {
             if (i >= 0) k.lods[i]!.put(rows, o, x, y, z, show)
             continue
           }
-          const want = k.info.inside ? 0 : d * tau / px / big
+          const want = k.info.inside || k.moves.length && d < TOUCH ? 0 : d * tau / px / big
           i = this.best(k, want, d < 80)
           if (i < 0) continue
           if (i < 2 && d < 120) k.lods[i]!.sharpen()

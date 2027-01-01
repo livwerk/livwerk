@@ -53,6 +53,8 @@ world.json lists tiles with level, box, error in meters, sizes and the shared fi
 
 Level 0 is full detail. Each level above covers four tiles below it; from level 3 objects melt into one mesh. Skirts hide the seams between levels.
 
+In the Playground a script with world() opens in a streaming view: tiles are built around the camera while you fly, F walks, a click opens doors. Exported tiles open the same way at /world?src=<address of world.json>; &budget=600 sets graphics memory in MB. Streaming report shows tiles, memory, waits and slow frames.
+
 ## camera: pictures and films of a world
 
 render and shot load only the tiles their camera path needs, with detail chosen for the closest moment of the shot, so nothing pops. Give positions with eye and look, or fly along a path at a height above the ground:

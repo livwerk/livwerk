@@ -5,6 +5,7 @@ import { Copies } from './copies'
 import { type Node, type Point, WorldIndex } from './format'
 import { ready } from './glb'
 import { Library } from './library'
+import { Meadow } from './meadow'
 import { Meter } from './meter'
 import { type Look, Selector, type Wanted } from './select'
 import type { Source } from './source'
@@ -25,6 +26,8 @@ export class World {
   readonly meter = new Meter()
   readonly state = new WorldState()
   readonly relief: Relief
+  readonly meadow?: Meadow
+  private stamp = 0
   private held = new Map<string, Held>()
   private tau: number
   private off: () => void
@@ -58,6 +61,10 @@ export class World {
     this.relief = new Relief(index)
     this.state.changed = () => this.wake()
     this.copies = new Copies(live, index, this.library, this.state, () => this.used < this.budget, b => b.node ? this.relief.hides(b.node, this.eye) : false)
+    if (live.device.features.has('float32-filterable')) {
+      this.meadow = new Meadow(live, index.file.world.step, () => this.grids())
+      void live.blocks.add('world/meadow', this.meadow.root, { box: new T.Box3(), compile: true })
+    }
     source.attach?.(index)
     source.renew = keys => keys.forEach(k => void this.renew(k))
     this.off = live.every(dt => this.step(dt), 40)
@@ -73,6 +80,10 @@ export class World {
   get used() { return this.gpu + this.library.gpu }
   get error() { return this.tau }
   get tiles() { return this.held }
+
+  private *grids() {
+    for (const h of this.held.values()) if (h.on && h.made?.grid) yield h.made.grid
+  }
 
   wake() {
     this.dirty = true
@@ -103,6 +114,7 @@ export class World {
     this.balance(dt, need)
     this.upload()
     this.copies.update(this.live.camera.position, look.px, this.tau)
+    this.meadow?.update(this.live.camera.position, Math.max(this.ground(this.live.camera.position.x, this.live.camera.position.z), this.index.file.world.sea ?? -1e9), this.stamp)
     this.meter.frame(dt, cut, this, look)
     const moving = this.pace.lengthSq() > 1e-4 || fading || swinging || this.busy > 0 || this.uploads.length > 0 || this.dirty
     this.dirty = false
@@ -149,6 +161,7 @@ export class World {
       const on = pick.has(key)
       if (on === h.on) continue
       h.on = on
+      if (!h.node.level) this.stamp++
       if (on && !h.placed) this.place(h)
       else if (h.placed) this.paint(h)
     }
@@ -264,6 +277,13 @@ export class World {
   }
 
   ground(x: number, z: number) {
+    const { step } = this.index.file.world
+    for (const g of this.grids()) {
+      const u = (x - g.x) / step, v = (z - g.z) / step, i = Math.floor(u), j = Math.floor(v)
+      if (i < 0 || j < 0 || i >= g.side - 1 || j >= g.side - 1) continue
+      const at = (a: number, b: number) => g.high[(j + b) * g.side + i + a]!, s = u - i, t = v - j
+      return (at(0, 0) * (1 - s) + at(1, 0) * s) * (1 - t) + (at(0, 1) * (1 - s) + at(1, 1) * s) * t
+    }
     const ray = new T.Raycaster(new T.Vector3(x, 5000, z), new T.Vector3(0, -1, 0))
     let best = -Infinity
     for (const h of this.held.values()) {
@@ -290,6 +310,8 @@ export class World {
     }
     this.held.clear()
     this.copies.dispose()
+    this.live.blocks.remove('world/meadow')
+    this.meadow?.dispose()
     this.uploads.splice(0).forEach(u => u())
     this.library.dispose()
     this.source.dispose?.()
