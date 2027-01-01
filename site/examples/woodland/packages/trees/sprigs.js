@@ -7,7 +7,7 @@ const dice = (seed) => { let n = seed * 977; return () => rand(n++) }
 
 const sheet = () => {
   const m = { pos: [], uv: [], color: [], tris: [] }
-  m.put = (p, c) => { m.pos.push(p); m.uv.push([0, 0]); m.color.push([...c.map((x) => Math.round(255 * min(1, max(0, x)))), 255]); return m.pos.length - 1 }
+  m.put = (p, c) => { m.pos.push(p); m.uv.push([0, 0]); m.color.push([...c.map((x) => Math.round(255 * min(1, max(0, 1.3 * x)))), 255]); return m.pos.length - 1 }
   return m
 }
 

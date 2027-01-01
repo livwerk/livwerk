@@ -1,0 +1,34 @@
+import { box, hide, mm, params } from "livwerk"
+import Curtain from "@livwerk/workshop/curtain"
+import Glass from "@livwerk/workshop/glass"
+import Jar from "@livwerk/workshop/jar"
+import Pendant from "@livwerk/workshop/pendant"
+import Room from "@livwerk/workshop/room"
+import Shelf from "@livwerk/workshop/shelf"
+import Stool from "@livwerk/workshop/stool"
+import Tools from "@livwerk/workshop/tools"
+import Workbench from "@livwerk/workshop/workbench"
+
+const { width, lamps, curtain } = params({
+  width: { value: 5.2, min: 4.8, max: 7, unit: "m", note: "Width of the room" },
+  lamps: { value: 14, min: 0, max: 40, note: "Light of the lamps" },
+  curtain: { value: 0.32, min: 0.15, max: 1, note: "1 closes the curtain" },
+})
+const depth = 3.6, back = -depth / 2, x = (width - 0.3) / 4
+Room({ width, depth, windows: 2 })
+export const bench = Workbench({ width: 2 }).at([x - 0.05, 0, back + 0.46])
+Curtain({ width: 1.5, height: 1.42, closed: curtain }).pin([x, 1.04, back], { by: [0, 0, 0] })
+Tools({ width: 1 }).pin([0.02, 1.2, back], { by: [0, 0, 0] })
+Stool({}).at([x - 0.5, 0, -0.45], { spin: 20 })
+for (const at of [x + 0.5, x - 0.6]) Pendant({ drop: 0.56, power: lamps }).pin([at, 2.6, back + 0.75], { by: [0, 0, 0] })
+
+const top = bench.inner("bench top")
+export const mat = box("leather mat", { size: [0.44, mm(4), 0.34], round: mm(1.5), mat: hide({ color: "#3f5a4c" }).cut() }).on(top, { back: 0.44 })
+export const water = Glass({}).on(top, { left: 0.27, back: 0.5 })
+Jar({ goods: "balls", fill: 0.6, radius: 0.05, seed: 9 }).on(top, { left: 0.86, back: 0.24 })
+Jar({ goods: "pins", fill: 0.5, height: 0.1, seed: 4 }).on(top, { left: 0.8, back: 0.38 })
+
+const shelf = { width: 1.3, tiers: 3, step: 0.32, low: 1, z: -0.75 }
+Shelf({ width: shelf.width, tiers: shelf.tiers, step: shelf.step }).pin([width / 2, shelf.low, shelf.z], { by: [0, 0, 0], spin: -90 })
+const jars = [[0, -0.48, "balls", 0.7], [0, -0.34, "pins", 0.5], [0, -0.2, "balls", 0.3], [1, 0.1, "pins", 0.8], [1, 0.26, "balls", 0.5], [2, -0.4, "balls", 0.2]]
+jars.forEach(([tier, along, goods, fill], i) => Jar({ goods, fill, seed: i + 1, height: 0.13 + 0.03 * (i % 3) }).at([width / 2 - 0.13, shelf.low + shelf.step * tier + mm(28), shelf.z + along]))

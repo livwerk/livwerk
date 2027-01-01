@@ -5,10 +5,10 @@ fn one_minus_cos(sin2: f32) -> f32 {
     return s / (1.0 + sqrt(1.0 - s));
 }
 
-struct Lobes { n: vec3f, ng: vec3f, v: vec3f, nv: f32, a: f32, f0: vec3f, p_spec: f32, diff: vec3f, p_diff: f32, sheen: vec3f, sr: f32, ks: f32, env: f32, thin: f32, back: vec3f, side: vec4f }
+struct Lobes { n: vec3f, ng: vec3f, v: vec3f, nv: f32, a: f32, f0: vec3f, p_spec: f32, diff: vec3f, p_diff: f32, sheen: vec3f, sr: f32, ks: f32, env: f32, thin: f32, back: vec3f, side: vec4f, tone: vec3f }
 
 fn lobes_diffuse(n: vec3f, diff: vec3f) -> Lobes {
-    return Lobes(n, n, n, 1.0, 1.0, vec3f(0.0), 0.0, diff, 1.0, vec3f(0.0), 0.3, 1.0, 1.0, 0.0, vec3f(0.0), vec4f(0.0));
+    return Lobes(n, n, n, 1.0, 1.0, vec3f(0.0), 0.0, diff, 1.0, vec3f(0.0), 0.3, 1.0, 1.0, 0.0, vec3f(0.0), vec4f(0.0), vec3f(1.0));
 }
 
 fn wider(a: f32, aniso: f32) -> f32 {
@@ -120,7 +120,7 @@ fn lobes_eval(lo: Lobes, l: vec3f) -> Eval {
     let s = lobes_spec(lo, l);
     let cl = dot(lo.n, l);
     let c = (1.0 - lo.thin) * max(cl, 0.0) + lo.thin * max(-cl, 0.0);
-    var f = s.fc + lo.diff * (c / PI);
+    var f = s.fc + select(lo.diff, lo.diff * lo.tone, cl < 0.0) * (c / PI);
     if sheen_on(lo.sheen) {
         f += lo.sheen * sheen_fcos(lo.n, lo.v, l, lo.sr);
     }

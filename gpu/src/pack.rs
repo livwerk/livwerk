@@ -90,7 +90,8 @@ pub fn skins(mats: &[engine_core_trace::Mat]) -> (Vec<u32>, Vec<u32>) {
         out.extend([f(m.tint[0]), f(m.tint[1]), f(m.tint[2]), f(m.emit)]);
         out.extend([f(m.emit_rgb[0]), f(m.emit_rgb[1]), f(m.emit_rgb[2]), f(m.spec)]);
         out.extend([f(m.transmit), f(m.ior), f(m.sss), f(m.sss_radius)]);
-        out.extend([f(m.sss_color[0]), f(m.sss_color[1]), f(m.sss_color[2]), f(m.thin)]);
+        let through = if m.sss > 0.0 { m.sss_color } else { m.tone };
+        out.extend([f(through[0]), f(through[1]), f(through[2]), f(m.thin)]);
         out.extend([f(m.absorb[0]), f(m.absorb[1]), f(m.absorb[2]), f(m.env_gain)]);
         out.extend([f(m.env_spec), f(start as f32), f(m.shadow_sheer), f(m.fiber as u32 as f32)]);
         let w = m.pool.unwrap_or_default();
