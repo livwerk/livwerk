@@ -1,8 +1,10 @@
+import type { Air } from './air/air'
+
 export type Triple = [number, number, number]
 
 export interface Gradient { kind: 'gradient'; low: number; high: number; ground: number }
 export interface Studio { kind: 'studio'; top: string; low: string; dark: boolean }
-export type Sky = Gradient | Studio
+export type Sky = Gradient | Studio | Air
 
 export interface Sun {
   at: Triple
@@ -11,7 +13,8 @@ export interface Sun {
   power: number
   reach: number
   depth: number
-  soft: number
+  follow: boolean
+  levels: number
   bias: number
   normalBias: number
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { clear } from '../live/air/air'
 import type { Setting, Triple } from '../live/setting'
 
 export type Mood = 'studio' | 'day' | 'night'
@@ -11,8 +12,8 @@ export function auto(given: T.Box3 | undefined, mood: Mood, paper: { top: string
   const mid = box.getCenter(new T.Vector3())
   const from = (x: number, y: number, z: number): Triple => [mid.x + x * span, mid.y + y * span, mid.z + z * span]
   const base: Triple = [mid.x, box.min.y - span * 0.0004, mid.z]
-  const reach = span * 0.75, texel = reach * 2 / 4096
-  const sun = { target: mid.toArray() as Triple, reach, depth: span * 5, soft: 3, bias: -0.0002, normalBias: texel * 2.5 }
+  const reach = span * 0.75
+  const sun = { target: mid.toArray() as Triple, reach, depth: span * 5, follow: false, levels: 1, bias: span * 0.0006, normalBias: 1.6 }
   const common = {
     lamps: [],
     bounce: { from: [1, 1, 1] as Triple, color: 0xffffff, power: 0 },
@@ -51,12 +52,12 @@ export function auto(given: T.Box3 | undefined, mood: Mood, paper: { top: string
   return {
     ...common,
     name: mood,
-    sky: { kind: 'gradient', low: 0xe5eeff, high: 0x4286de, ground: 0x8e8a78 },
-    environment: 0.55,
+    sky: clear,
+    environment: 1,
     sun: { ...sun, at: from(-1.1, 1.3, 1.25), color: 0xffe9c8, power: 4.2 },
-    fill: { sky: 0xdfeaff, ground: 0xcdbda2, power: 0.75 },
-    haze: { color: 0xc6dcf5, density: 0.006 / span },
-    floor: { color: 0xa9a796, rough: 0.95, size: span * 9, at: base },
+    fill: { sky: 0xffffff, ground: 0xffffff, power: 0 },
+    haze: { color: 0xffffff, density: 0 },
+    floor: { color: 0x8d8a78, rough: 0.95, size: 6000, at: base },
     glow: { power: 0.14, radius: 0.35, from: 1.4 },
     tone: 'filmic',
     exposure: 1,

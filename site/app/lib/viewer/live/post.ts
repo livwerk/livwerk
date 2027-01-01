@@ -1,11 +1,13 @@
 import * as T from 'three/webgpu'
-import { pass } from 'three/tsl'
+import { Fn, context, mrt, normalView, output, pass, roughness, rtt, vec4, velocity } from 'three/tsl'
 import type { Live } from './live'
 import { type Color, type Frame, type Step, builtin } from './steps'
 
+const clearOf = (node: () => T.Node) => Fn((builder: T.NodeBuilder) => builder.material?.transparent ? vec4(0) : node() as T.Node<'vec4'>)()
+
 export class Post {
   readonly pipeline: T.RenderPipeline
-  private pass?: T.PassNode
+  private main?: T.PassNode
   private trash: { dispose(): void }[] = []
   private syncs: (() => void)[] = []
   private stale = true
@@ -25,6 +27,7 @@ export class Post {
     return Object.entries(all)
       .filter((e): e is [string, Step] => !!e[1] && !this.off.has(e[0]))
       .sort((a, b) => a[1].order - b[1].order)
+      .map(e => e[1])
   }
 
   private clean() {
@@ -36,17 +39,29 @@ export class Post {
   private build() {
     this.stale = false
     this.clean()
-    this.pass = pass(this.live.scene, this.live.camera)
-    this.trash.push(this.pass)
+    const { live } = this, { scene, camera, grade } = live, steps = this.steps()
+    const keep = <X extends { dispose(): void }>(item: X) => { this.trash.push(item); return item }
+    const main = this.main = keep(pass(scene, camera)).setResolutionScale(grade.scale)
+    const targets = mrt({ output, normal: clearOf(() => vec4(normalView, roughness)), velocity: clearOf(() => vec4(velocity, 0, 1)) })
+    for (const name of ['normal', 'velocity']) targets.setBlendMode(name, new T.BlendMode(T.MaterialBlending))
+    main.setMRT(targets)
+    const color = main.getTextureNode(), next: T.Node[] = [], given: object[] = []
     const frame: Frame = {
-      live: this.live,
-      color: this.pass.getTextureNode(),
-      depth: this.pass.getTextureNode('depth'),
-      keep: item => { this.trash.push(item); return item },
+      live,
+      color,
+      depth: main.getTextureNode('depth'),
+      normal: main.getTextureNode('normal'),
+      velocity: main.getTextureNode('velocity'),
+      keep,
       sync: update => { this.syncs.push(update) },
+      texture: input => input as unknown === color ? color : keep(rtt(input, null, null, { resolutionScale: grade.scale }) as unknown as T.TextureNode),
+      later: (node, use) => { next.push(node); given.push(use) },
     }
-    let out = frame.color as unknown as Color
-    for (const [, step] of this.steps()) out = step.make(out, frame) ?? out
+    for (const step of steps) step.gather?.(frame)
+    if (given.length) main.contextNode = context(Object.assign({}, ...given)) as unknown as T.ContextNode<unknown>
+    let out = color as unknown as Color
+    for (const step of steps) out = step.make?.(out, frame) ?? out
+    for (const node of next) out = out.add((node as Color).r.mul(0)) as Color
     this.pipeline.outputNode = out
     this.pipeline.needsUpdate = true
   }
@@ -60,12 +75,14 @@ export class Post {
   async compile(root: T.Object3D) {
     const { renderer, scene, camera } = this.live
     if (this.stale) this.build()
-    const target = renderer.getRenderTarget(), mrt = renderer.getMRT()
-    renderer.setRenderTarget(this.pass!.renderTarget)
-    renderer.setMRT(this.pass!.getMRT())
+    const p = this.main!, old = { target: renderer.getRenderTarget(), mrt: renderer.getMRT(), context: renderer.contextNode }
+    renderer.setRenderTarget(p.renderTarget)
+    renderer.setMRT(p.getMRT())
+    if (p.contextNode) renderer.contextNode = p.contextNode as typeof renderer.contextNode
     const work = renderer.compileAsync(root, camera, scene)
-    renderer.setRenderTarget(target)
-    renderer.setMRT(mrt)
+    renderer.setRenderTarget(old.target)
+    renderer.setMRT(old.mrt)
+    renderer.contextNode = old.context
     await work
   }
 

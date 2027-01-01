@@ -135,6 +135,7 @@ export class LiveStage {
     const rect = canvas.getBoundingClientRect()
     if (!rect.width || !rect.height) return ''
     const ray = new T.Raycaster()
+    ray.layers.enable(1)
     ray.setFromCamera(new T.Vector2(2 * (x - rect.left) / rect.width - 1, 1 - 2 * (y - rect.top) / rect.height), camera)
     const hit = ray.intersectObject(this.model.root)[0]
     for (let node: T.Object3D | undefined = hit?.object ?? this.display?.pick(ray.ray); node; node = node.parent ?? undefined) {

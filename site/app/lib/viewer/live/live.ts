@@ -6,6 +6,7 @@ import { type Style, Looks } from './looks'
 import { Post } from './post'
 import type { Setting } from './setting'
 import { merge } from './setting'
+import { jig } from './shadow'
 import { Dome } from './sky'
 import { Governor, type Tier, grades } from './tier'
 import { type Tick, Ticks } from './ticks'
@@ -32,6 +33,7 @@ export class Live {
   private last = 0
   private due = 0
   private lens: number
+  readonly eye = { position: new T.Vector3(), scale: 1, limit: 1 }
   setting: Setting
   tier: Tier = 'high'
   playing = true
@@ -43,10 +45,12 @@ export class Live {
   get fps() { return this.governor.fps }
   get time() { return this.clock.value }
   get sun() { return this.lights.sun }
+  get heaven() { return this.dome.heaven }
 
   constructor(private host: HTMLElement, readonly device: GPUDevice, setting: Setting, private failed: (cause: unknown) => void) {
     const renderer = this.renderer = new T.WebGPURenderer({ device, reversedDepthBuffer: true })
     renderer.onDeviceLost = info => { if (!this.disposed) failed(info) }
+    renderer.frameAutoUpdate = false
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFShadowMap
     this.base = this.setting = setting
@@ -55,7 +59,7 @@ export class Live {
     this.blocks = new Blocks(this)
     this.ticks = new Ticks(() => this.touch())
     this.lights = new Lights(this.scene)
-    this.dome = new Dome(this.scene)
+    this.dome = new Dome(this.scene, device, this.grade.sky)
     this.post = new Post(this)
     this.governor = new Governor(tier => this.step(tier), () => failed(new Error('GPU frame time is too high')))
     this.scene.add(this.blocks.group)
@@ -80,6 +84,7 @@ export class Live {
   }
 
   style(style: Style | null) {
+    this.setting = merge(this.base, style?.setting)
     this.looks.use(style)
     this.apply()
   }
@@ -91,8 +96,8 @@ export class Live {
     this.scene.environmentIntensity = s.environment
     this.camera.near = s.camera.near
     this.camera.far = s.camera.far
-    this.dome.set(s.sky)
-    this.lights.set(s, this.grade.shadow)
+    this.dome.set(s.sky, this.grade.sky)
+    this.lights.set(s, this.grade.shadow, this.dome)
     this.looks.use(this.looks.style)
     this.post.rebuild()
     this.look(s.lens)
@@ -107,7 +112,8 @@ export class Live {
     if (this.tier === tier) return
     this.tier = tier
     this.governor.reset()
-    this.lights.set(this.setting, this.grade.shadow)
+    this.dome.set(this.setting.sky, this.grade.sky)
+    this.lights.set(this.setting, this.grade.shadow, this.dome)
     this.post.rebuild()
     this.fit()
     this.onTier?.(tier)
@@ -118,7 +124,7 @@ export class Live {
   }
 
   shade() {
-    this.lights.sun.shadow.needsUpdate = true
+    this.lights.shade()
   }
 
   compile(root: T.Object3D) {
@@ -144,7 +150,7 @@ export class Live {
     this.look(this.lens)
   }
 
-  touch = (frames = 1) => {
+  touch = (frames = this.grade.settle) => {
     if (this.disposed) return
     if (!this.frame && !this.flying) this.governor.rest()
     this.due = Math.max(this.due, frames)
@@ -159,7 +165,8 @@ export class Live {
       this.last = now
       if (this.playing) this.clock.value += dt
       try {
-        if (this.ticks.run(dt, this.clock.value)) this.due = Math.max(this.due, 1)
+        if (this.ticks.run(dt, this.clock.value)) this.due = this.grade.settle
+        if (this.sky()) this.due = Math.max(this.due, 1)
         if (this.due) this.paint()
         else this.governor.rest()
       } catch (e) { return this.failed(e) }
@@ -167,23 +174,46 @@ export class Live {
     if (this.due || this.flying) this.frame ||= requestAnimationFrame(this.loop)
   }
 
+  private sky() {
+    return !!this.heaven && this.heaven.frame(this.camera, this.clock.value, this.playing)
+  }
+
+  private draw() {
+    this.renderer.updateFrame()
+    jig.value = (jig.value + 1) % 64
+    this.camera.updateMatrixWorld()
+    this.eye.position.setFromMatrixPosition(this.camera.matrixWorld)
+    this.eye.scale = this.host.clientHeight * this.renderer.getPixelRatio() / (2 * Math.tan(this.camera.fov * Math.PI / 360))
+    this.eye.limit = this.grade.error
+    this.blocks.group.updateMatrixWorld()
+    if (this.blocks.sync()) this.shade()
+    this.lights.frame(this.camera)
+    this.post.render()
+  }
+
   private paint() {
     this.due--
     this.flying++
-    this.post.render()
+    this.draw()
     this.device.queue.onSubmittedWorkDone().then(() => {
       this.flying--
       if (!this.disposed) this.governor.mark(performance.now(), this.tier, this.quality === 'auto')
     }, this.failed)
   }
 
-  async settled() {
-    this.post.render()
-    await this.device.queue.onSubmittedWorkDone()
+  async settled(frames = 2) {
+    for (let i = 0; i < frames || (i < 60 && this.heaven && !this.heaven.gpu.settled); i++) {
+      this.sky()
+      this.draw()
+      if (i % 2) await this.device.queue.onSubmittedWorkDone()
+    }
+    this.governor.reset()
+    this.touch()
   }
 
   async picture() {
-    this.post.render()
+    await this.settled(this.grade.settle)
+    this.draw()
     return new Promise<Blob | null>(done => this.canvas.toBlob(done))
   }
 

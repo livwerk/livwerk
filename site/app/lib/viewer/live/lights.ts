@@ -1,34 +1,62 @@
 import * as T from 'three/webgpu'
-import { positionWorld, smoothstep, uniform, vec3 } from 'three/tsl'
+import { mix, output, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
+import { sunlight, toward } from './air/air'
+import type { Heaven } from './air/heaven'
 import type { Setting } from './setting'
+import { SunShadow } from './shadow'
+import type { Dome } from './sky'
 
 export class Lights {
-  readonly sun = new T.DirectionalLight()
+  sun = new T.DirectionalLight()
+  private shadow?: SunShadow
+  private key = ''
+  private veil?: Heaven
   private fill = new T.HemisphereLight()
   private bounce = new T.DirectionalLight()
   private lamps: T.PointLight[] = []
   private floor?: T.Mesh<T.CircleGeometry, T.MeshStandardNodeMaterial>
 
   constructor(private scene: T.Scene) {
-    this.sun.castShadow = true
-    this.sun.shadow.autoUpdate = false
-    scene.add(this.fill, this.sun, this.sun.target, this.bounce)
+    scene.add(this.fill, this.bounce)
   }
 
-  set(s: Setting, size: number) {
-    const { sun, fill, bounce } = this, light = s.sun, shadow = sun.shadow
-    sun.color.set(light.color)
-    sun.intensity = light.power
-    sun.position.set(...light.at)
+  private cast(s: Setting, size: number, heaven?: Heaven) {
+    const { reach, target, depth, follow, levels, bias, normalBias } = s.sun
+    const plan = { reach, target, depth, follow, levels: follow ? levels : 1, bias, normalBias }, key = plan.levels + (heaven ? ' air' : '')
+    if (this.key === key && this.veil === heaven) return this.shadow!.set(plan, size)
+    this.drop()
+    this.key = key
+    this.veil = heaven
+    const sun = this.sun = new T.DirectionalLight()
+    sun.castShadow = true
+    sun.shadow.autoUpdate = false
+    this.shadow = new SunShadow(sun, plan, size)
+    if (heaven) this.shadow.veil = heaven.shadow()
+    sun.shadow.shadowNode = this.shadow
+    this.scene.add(sun, sun.target)
+  }
+
+  private drop() {
+    this.sun.removeFromParent()
+    this.sun.target.removeFromParent()
+    this.shadow?.dispose()
+    this.sun.dispose()
+  }
+
+  set(s: Setting, size: number, dome: Dome) {
+    const { heaven } = dome
+    this.cast(s, size, heaven)
+    const { sun, fill, bounce } = this, light = s.sun
     sun.target.position.set(...light.target)
-    Object.assign(shadow.camera, { left: -light.reach, right: light.reach, top: light.reach, bottom: -light.reach, near: light.depth * 0.005, far: light.depth })
-    shadow.camera.updateProjectionMatrix()
-    shadow.normalBias = light.normalBias
-    shadow.bias = light.bias
-    shadow.radius = light.soft
-    if (shadow.mapSize.x !== size) {
-      shadow.mapSize.set(size, size)
-      shadow.map?.setSize(size, size)
+    if (s.sky.kind === 'air') {
+      const d = toward(s.sky.sun.azimuth, s.sky.sun.up), beam = sunlight(s.sky)
+      sun.color.setRGB(...beam)
+      sun.intensity = 1
+      sun.position.set(...d).multiplyScalar(light.depth / 2).add(sun.target.position)
+    } else {
+      sun.color.set(light.color)
+      sun.intensity = light.power
+      sun.position.set(...light.at)
     }
     fill.color.set(s.fill.sky)
     fill.groundColor.set(s.fill.ground)
@@ -50,17 +78,24 @@ export class Lights {
       lamp.distance = l.reach
       lamp.position.set(...l.at)
     })
-    this.ground(s)
-    shadow.needsUpdate = true
+    this.ground(s, s.sky.kind === 'studio' ? dome.backdrop() : undefined)
   }
 
-  private ground(s: Setting) {
+  shade() {
+    this.shadow?.renew()
+  }
+
+  frame(camera: T.Camera) {
+    this.shadow?.place(camera)
+  }
+
+  private ground(s: Setting, backdrop?: T.Node<'vec3'>) {
     this.clear()
     if (!s.floor) return
     const { color, rough, size, at } = s.floor
-    const mat = new T.MeshStandardNodeMaterial({ color, roughness: rough, metalness: 0, transparent: true })
+    const mat = new T.MeshStandardNodeMaterial({ color, roughness: rough, metalness: 0 })
     const mid = uniform(new T.Vector3(...at))
-    mat.opacityNode = smoothstep(1, 0.2, positionWorld.sub(mid).mul(vec3(1, 0, 1)).length().div(size))
+    if (backdrop) mat.outputNode = vec4(mix(backdrop, output.rgb, smoothstep(1, 0.2, positionWorld.sub(mid).mul(vec3(1, 0, 1)).length().div(size))), 1)
     this.floor = new T.Mesh(new T.CircleGeometry(size, 96).rotateX(-Math.PI / 2), mat)
     this.floor.position.set(...at)
     this.floor.receiveShadow = true
@@ -78,6 +113,7 @@ export class Lights {
 
   dispose() {
     this.clear()
-    for (const l of [this.sun, this.fill, this.bounce, ...this.lamps]) l.dispose()
+    this.drop()
+    for (const l of [this.fill, this.bounce, ...this.lamps]) l.dispose()
   }
 }

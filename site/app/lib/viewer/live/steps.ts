@@ -1,7 +1,9 @@
 import * as T from 'three/webgpu'
-import { renderOutput } from 'three/tsl'
+import { renderOutput, screenUV, texture, vec2, velocity } from 'three/tsl'
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js'
 import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js'
+import { sharpen } from 'three/examples/jsm/tsl/display/SharpenNode.js'
+import { taau } from 'three/examples/jsm/tsl/display/TAAUNode.js'
 import type { Live } from './live'
 
 export type Color = T.Node<'vec4'>
@@ -10,33 +12,49 @@ export interface Frame {
   live: Live
   color: T.TextureNode
   depth: T.TextureNode
+  normal: T.TextureNode
+  velocity: T.TextureNode
   keep<X extends { dispose(): void }>(item: X): X
   sync(update: () => void): void
+  texture(input: Color): T.TextureNode
+  later(node: T.Node, use: Record<string, T.Node>): void
 }
 
 export interface Step {
   order: number
-  make(input: Color, frame: Frame): Color | null
+  gather?(frame: Frame): void
+  make?(input: Color, frame: Frame): Color | null
 }
 
 export const AT = { light: 100, air: 200, steady: 300, lens: 400, tone: 500, ink: 600 } as const
 
 const tones = { filmic: T.ACESFilmicToneMapping, neutral: T.NeutralToneMapping, agx: T.AgXToneMapping }
 
+export const before = () => screenUV.sub(velocity.xy.mul(vec2(0.5, -0.5)))
+
 const occlusion: Step = {
   order: AT.light,
-  make(input, { live, depth, keep, sync }) {
-    const { amount } = live.setting.occlusion
-    if (!amount) return null
-    const { scale, samples } = live.grade.occlusion
-    const contact = keep(ao(depth, null!, live.camera))
-    contact.resolutionScale = scale
-    contact.samples.value = samples
+  gather({ live, depth, normal, keep, sync, later }) {
+    const { amount } = live.setting.occlusion, level = live.grade.occlusion
+    if (!amount || !level) return
+    const contact = keep(ao(depth, normal, live.camera))
+    contact.resolutionScale = level.scale
+    contact.samples.value = level.samples
+    contact.useTemporalFiltering = true
     sync(() => {
       contact.radius.value = live.setting.occlusion.radius
       contact.thickness.value = live.setting.occlusion.thickness
     })
-    return input.mul(contact.getTextureNode().r.mul(amount).add(1 - amount)) as Color
+    const made = contact.getTextureNode(), old = texture(made.value)
+    later(made, { ao: old.sample(before()).r.mul(amount).add(1 - amount) })
+  },
+}
+
+const steady: Step = {
+  order: AT.steady,
+  make(input, { live, depth, velocity, keep, texture }) {
+    const whole = keep(taau(texture(input), depth, velocity, live.camera))
+    return whole.getTextureNode() as unknown as Color
   },
 }
 
@@ -54,4 +72,9 @@ const tone: Step = {
   make: (input, { live }) => renderOutput(input, tones[live.setting.tone], T.SRGBColorSpace) as Color,
 }
 
-export const builtin: Record<string, Step> = { occlusion, glow, tone }
+const crisp: Step = {
+  order: AT.tone + 50,
+  make: (input, { keep }) => keep(sharpen(input, 0.5)) as unknown as Color,
+}
+
+export const builtin: Record<string, Step> = { occlusion, steady, glow, tone, crisp }

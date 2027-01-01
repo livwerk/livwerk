@@ -16,6 +16,7 @@ type Dressed = T.Mesh & { [worn]?: T.Material | T.Material[] }
 
 export class Looks {
   private made = new Map<T.Material, T.Material>()
+  private plan = ''
   style: Style | null = null
 
   constructor(private live: Live) {}
@@ -60,11 +61,15 @@ export class Looks {
   }
 
   use(style: Style | null) {
+    const plan = JSON.stringify(this.live.setting.surfaces)
+    if (style === this.style && plan === this.plan) return
     for (const b of this.live.blocks) this.undress(b.root)
     this.forget()
     if (this.style !== style) this.style?.dispose?.()
     this.style = style
+    this.plan = plan
     for (const b of this.live.blocks) this.dress(b.root)
+    void this.live.blocks.renew()
   }
 
   forget() {
