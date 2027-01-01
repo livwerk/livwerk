@@ -18,6 +18,8 @@ pub const PAGES: &[(&str, &str, u32)] = &[
     ("buildings", include_str!("pages/buildings.md"), PAGE),
     ("worlds", include_str!("pages/worlds.md"), PAGE),
     ("physics", include_str!("pages/physics.md"), PAGE),
+    ("motion", include_str!("pages/motion.md"), PAGE),
+    ("character", include_str!("pages/character.md"), PAGE),
     ("film", include_str!("pages/film.md"), PAGE),
     ("sculpt", include_str!("pages/sculpt.md"), PAGE),
     ("photo", include_str!("pages/photo.md"), PAGE),
@@ -34,7 +36,7 @@ pub const ALIAS: &[(&str, &str)] = &[
     ("part", "parts"), ("parameters", "parts parameters"), ("vary", "parts parameters"), ("project", "parts files"), ("script", "parts files"), ("derive", "parts derive"), ("slots", "parts slots"), ("goals", "parts goals"), ("release", "packages release"), ("button", "interact"), ("interface", "interfaces"), ("mount", "interfaces mount"), ("sockets", "interfaces mount"), ("replace", "interfaces replace"), ("upgrade", "interfaces replace"), ("package", "packages"), ("npm", "packages"), ("lock", "packages use"), ("pack", "packages zip"),
     ("budgets", "export budget"), ("report", "export budget"), ("rendering", "export render"), ("printing", "export print"),
     ("inspect", "checking inspect"), ("steps", "checking inspect"), ("ask", "checking"), ("check", "checking"), ("finish", "checking"), ("errors", "checking errors"), ("error", "checking errors"), ("troubleshooting", "checking errors"),
-    ("tree", "trees"), ("building", "buildings"), ("terrain", "buildings ground"), ("world", "worlds"), ("tiles", "worlds tiles"), ("streaming", "worlds tiles"), ("organic", "sculpt"), ("sculpting", "sculpt"), ("fit", "photo"), ("asset", "assets"), ("state", "interact"),
+    ("tree", "trees"), ("building", "buildings"), ("terrain", "buildings ground"), ("world", "worlds"), ("tiles", "worlds tiles"), ("streaming", "worlds tiles"), ("organic", "sculpt"), ("sculpting", "sculpt"), ("fit", "photo"), ("asset", "assets"), ("state", "interact"), ("animation", "motion"), ("animate", "motion"), ("timeline", "motion check"), ("characters", "character"), ("bones", "character"), ("skeleton", "character"),
     ("import", "cli"), ("run", "cli run"), ("flags", "cli"), ("trace", "cli output"), ("commands", "groups"), ("all", "groups"), ("topic", "topics"),
 ];
 

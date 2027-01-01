@@ -4,6 +4,9 @@ import { Dimensions } from './dims'
 import { ContactShadow, fitGrid, makeGrid } from './floor'
 import { type Model, boxOf, freeModel, ghost, makeLoader, readModel } from './model'
 import { Display, type DisplayInfo, type DisplayOptions } from './display'
+import { standing } from './framing'
+import { operable } from './operate'
+import { Player } from './player'
 import { reuse } from './reuse'
 import { studioLight } from './studio'
 
@@ -43,8 +46,7 @@ export class Stage {
   private settings: DisplayOptions = { scope: 'All', anchor: '', radius: 1, detail: 'Auto' }
   private glow: THREE.Group | null = null
   private glowMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false })
-  private mixer: THREE.AnimationMixer | null = null
-  private phase = 0
+  private player: Player | null = null
   private timer = new THREE.Timer()
   private watcher: ResizeObserver
   private frame = 0
@@ -139,11 +141,9 @@ export class Stage {
     const next = await readModel(this.loader, data, !!this.options.onDisplay)
     if (mine !== this.queue) return freeModel(next)
     const old = this.model
-    const clip = old?.clips[0]
-    if (fresh || !old) this.phase = 0
-    else if (clip?.duration && this.mixer) this.phase = this.mixer.clipAction(clip).time / clip.duration
-    this.mixer?.stopAllAction()
-    this.mixer = null
+    const phase = fresh || !this.player?.secs ? 0 : this.player.time / this.player.secs
+    this.player?.stop()
+    this.player = null
     this.display?.dispose()
     this.display = undefined
     const hot = !fresh && !!this.options.onDisplay
@@ -155,12 +155,7 @@ export class Stage {
     if (fresh) this.settings = { scope: 'All', anchor: '', radius: 1, detail: 'Auto' }
     this.model = next
     this.scene.add(next.root)
-    if (next.clips.length) {
-      this.mixer = new THREE.AnimationMixer(next.root)
-      this.mixer.clipAction(next.clips[0]!).play()
-      this.mixer.setTime(this.phase * next.clips[0]!.duration)
-      next.root.updateMatrixWorld(true)
-    }
+    if (next.clips.length) this.player = new Player(next, phase)
     this.paintWire()
     if (fresh || !old) {
       this.glide = null
@@ -200,14 +195,18 @@ export class Stage {
       freeModel(this.model)
     }
     this.model = null
-    this.mixer = null
+    this.player = null
     this.contact.group.visible = false
     this.highlight('')
   }
 
   get animated() {
-    return !!this.mixer
+    return !!this.player
   }
+
+  get moment() { return { time: this.player?.time ?? 0, secs: this.player?.secs ?? 0 } }
+
+  seek(time: number) { this.player?.seek(time); this.touch() }
 
   get names() {
     return [...(this.model?.parts.keys() ?? [])]
@@ -219,13 +218,11 @@ export class Stage {
   }
 
   operable(id: string) {
-    const operator = this.model?.operator, control = operator?.control(this.model?.parts.get(id)?.[0] ?? null)
-    return control ? { name: control.name, opens: control.do.some(d => 'open' in d), open: operator!.isOpen(control) } : null
+    return operable(this.model, id)
   }
 
   operate(id: string) {
-    const operator = this.model?.operator, control = operator?.control(this.model?.parts.get(id)?.[0] ?? null)
-    if (control) operator!.press(control)
+    operable(this.model, id)?.press()
     this.touch()
   }
 
@@ -296,15 +293,7 @@ export class Stage {
 
   private aim(box: THREE.Box3, dir: THREE.Vector3, now: boolean) {
     if (box.isEmpty()) return
-    const pad = this.options.embed ? 1.2 : 1.3
-    const mid = box.getCenter(new THREE.Vector3())
-    const size = box.getSize(new THREE.Vector3())
-    const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize()
-    const up = new THREE.Vector3().crossVectors(dir, right)
-    const half = (a: THREE.Vector3) => (Math.abs(a.x) * size.x + Math.abs(a.y) * size.y + Math.abs(a.z) * size.z) / 2
-    const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
-    const away = Math.max(half(up) / t, half(right) / (t * this.camera.aspect)) * pad + half(dir)
-    const to = mid.clone().addScaledVector(dir, Math.max(away, 1e-3))
+    const { mid, to } = standing(this.camera, box, dir, this.options.embed ? 1.2 : 1.3)
     if (now) {
       this.camera.position.copy(to)
       this.controls.target.copy(mid)
@@ -403,8 +392,8 @@ export class Stage {
     }
     this.controls.update(dt)
     if (this.model?.operator?.step(dt)) this.wanted = true
-    if (this.mixer && this.playing) {
-      this.mixer.update(dt)
+    if (this.player && this.playing) {
+      this.player.step(dt)
       this.wanted = true
     }
     const pending = this.display?.pending

@@ -46,7 +46,7 @@
       else bodies.push({ ids, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), bounce: o.bounce, heavy: o.heavy, grip: o.grip, pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
     }
     const clean = (x) => JSON.parse(JSON.stringify(x));
-    const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, tracks: K.tracks(0, secs, 30), wind: K.air?.wind, gust: K.air?.gust }));
+    const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ...K.sampled(0, secs, 30, true), wind: K.air?.wind, gust: K.air?.gust }));
     if (!probe) list.splice(0);
     API.forge.echo(r.cached ? "Physics: reused the saved " + secs.toFixed(1) + " s simulation" : "Physics: simulated " + secs.toFixed(1) + " s in " + (r.ms / 1000).toFixed(1) + " s");
     K.wantsBreak = bodies.some((b) => b.pieces);
@@ -54,7 +54,15 @@
     return r;
   };
   K.waiting = () => list.length > 0;
-  K.simulate = (secs) => (list.length ? run(secs, false) : null);
+  K.forget = () => list.splice(0);
+  K.simulate = (secs, keep) => {
+    if (!list.length) return null;
+    const all = [...list], r = run(secs, false);
+    K.simmed = new Map(all.filter(({ o }) => !o.cloth && !o.jelly).map(({ p }) => [p, under(p)[0]]));
+    K.turnover();
+    if (keep) list.push(...all);
+    return r;
+  };
   API.wind = (o, gust = 0.5) => { K.air = { wind: speed(o, "wind"), gust }; };
   const airs = [];
   const FIRE = ["size", "at", "for", "smoke", "heat", "glow", "color", "seed", "k"], SMOKE = ["size", "at", "for", "thick", "color", "seed", "k"];

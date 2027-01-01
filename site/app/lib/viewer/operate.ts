@@ -141,3 +141,8 @@ export class Operator {
     return busy
   }
 }
+
+export function operable(model: { parts: Map<string, Object3D[]>; operator?: Operator | null } | null | undefined, id: string) {
+  const operator = model?.operator, control = operator?.control(model?.parts.get(id)?.[0] ?? null)
+  return operator && control ? { name: control.name, opens: control.do.some(d => 'open' in d), open: operator.isOpen(control), press: () => operator.press(control) } : null
+}

@@ -3,11 +3,13 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { Operator, interactOf } from './operate'
+import { type Tint, readTints } from './player'
 
 export interface Model {
   root: THREE.Group
   box: THREE.Box3
   clips: THREE.AnimationClip[]
+  tints?: Tint[]
   names: Map<THREE.Object3D, string>
   parts: Map<string, THREE.Object3D[]>
   operator?: Operator | null
@@ -70,7 +72,7 @@ export async function readModel(loader: GLTFLoader, data: ArrayBuffer, cache = f
   })
   root.updateMatrixWorld(true)
   const interact = interactOf(root)
-  return { root, box: boxOf([root]), clips: gltf.animations, names, parts, operator: interact && new Operator(interact, byNode, root) }
+  return { root, box: boxOf([root]), clips: gltf.animations, tints: await readTints(gltf), names, parts, operator: interact && new Operator(interact, byNode, root) }
 }
 
 export function boxOf(list: THREE.Object3D[]) {

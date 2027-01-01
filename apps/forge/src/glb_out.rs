@@ -164,6 +164,8 @@ pub struct Save {
 }
 
 pub fn write_opts(st: &Stage, ids: &[String], save: &Save, warn: &mut Vec<String>) -> Result<Vec<u8>, ApiError> {
+    let dressed = crate::glb_act::dress(st, warn)?;
+    let st = dressed.as_ref().unwrap_or(st);
     let mut o = Out::default();
     let (mut nodes, mut roots, mut meshes, mut skins, mut anims): (Vec<Value>, Vec<usize>, Vec<Value>, Vec<Value>, Vec<Value>) = Default::default();
     let mut materials: Vec<Value> = Vec::new();
@@ -316,7 +318,7 @@ pub fn write_opts(st: &Stage, ids: &[String], save: &Save, warn: &mut Vec<String
         }
         }
     }
-    for (name, clip) in st.clips.iter().filter(|(_, c)| rig_base.contains_key(c.rig.as_str()) || c.morph.iter().any(|t| obj_node.contains_key(&t.obj))) {
+    for (name, clip) in st.clips.iter().filter(|(n, c)| !n.starts_with('~') && (rig_base.contains_key(c.rig.as_str()) || c.morph.iter().any(|t| obj_node.contains_key(&t.obj)))) {
         let (mut samplers, mut channels) = (Vec::new(), Vec::new());
         crate::glb_chan::write_weight_channels(&mut o, st, clip, &obj_node, &mut samplers, &mut channels);
         let Some(&base) = rig_base.get(clip.rig.as_str()) else {
@@ -353,6 +355,7 @@ pub fn write_opts(st: &Stage, ids: &[String], save: &Save, warn: &mut Vec<String
     if !save.still {
         more.bodies(st, warn);
         crate::glb_gear::gears(&mut more, &mut o, st, warn);
+        anims.splice(0..0, crate::glb_act::write(st, &mut more, &mut o, &mut crate::glb_act::Rigged { base: &rig_base, mats: &mat_ids, materials: &mut materials }, ids)?);
     }
     more.clouds(&mut o, st.clouds.iter(), save.pack);
     more.lamps(&save.lamps, save.sun);

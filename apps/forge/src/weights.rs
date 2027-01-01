@@ -13,11 +13,12 @@ pub struct Opts {
     pub allow: Vec<bool>,
     pub mat_allow: Vec<(u16, Vec<bool>)>,
     pub max_influences: usize,
+    pub thick: bool,
 }
 
 impl Default for Opts {
     fn default() -> Opts {
-        Opts { grid: 64, falloff: 3.0, diffuse: 2, smooth: 2, allow: Vec::new(), mat_allow: Vec::new(), max_influences: 4 }
+        Opts { grid: 64, falloff: 3.0, diffuse: 2, smooth: 2, allow: Vec::new(), mat_allow: Vec::new(), max_influences: 4, thick: false }
     }
 }
 
@@ -161,6 +162,28 @@ pub fn auto(m: &mut Mesh, rig: &Rig, o: &Opts) -> Stats {
         }
         field.push(d);
     }
+    let wide: Vec<f32> = if o.thick {
+        let mut deep: Vec<u32> = outside.iter().map(|x| if *x { 0 } else { u32::MAX }).collect();
+        let mut line: std::collections::VecDeque<u32> = (0..total as u32).filter(|c| outside[*c as usize]).collect();
+        let hop = [1, n[0], n[0] * n[1]];
+        while let Some(c) = line.pop_front() {
+            for s in hop {
+                for q in [c.checked_sub(s as u32), c.checked_add(s as u32)].into_iter().flatten().filter(|q| (*q as usize) < total) {
+                    if deep[q as usize] == u32::MAX {
+                        deep[q as usize] = deep[c as usize] + 1;
+                        line.push_back(q);
+                    }
+                }
+            }
+        }
+        segs.iter().map(|(a, b)| {
+            let mut l: Vec<u32> = (0..=12).map(|k| deep[at(cell_of(lerp(*a, *b, k as f32 / 12.0)))]).filter(|d| *d > 0).collect();
+            l.sort_unstable();
+            l.get(l.len() / 2).map_or(h, |d| *d as f32 * h)
+        }).collect()
+    } else {
+        vec![1.0; nb]
+    };
     let ids: Vec<u32> = (0..total as u32).filter(|c| inside[*c as usize]).collect();
     let mut slot = vec![u32::MAX; total];
     for (k, c) in ids.iter().enumerate() {
@@ -168,7 +191,7 @@ pub fn auto(m: &mut Mesh, rig: &Rig, o: &Opts) -> Stats {
     }
     let mut w: Vec<f32> = vec![0.0; ids.len() * nb];
     for (k, c) in ids.iter().enumerate() {
-        let near = (0..nb).map(|b| field[b][*c as usize]).fold(f32::INFINITY, f32::min);
+        let near = (0..nb).map(|b| (field[b][*c as usize] + 0.5 * h) / wide[b]).fold(f32::INFINITY, f32::min);
         if !near.is_finite() {
             continue;
         }
@@ -176,7 +199,7 @@ pub fn auto(m: &mut Mesh, rig: &Rig, o: &Opts) -> Stats {
         for b in 0..nb {
             let d = field[b][*c as usize];
             if d.is_finite() {
-                let x = engine_core_base::fm::powf((d + 0.5 * h) / (near + 0.5 * h), -o.falloff);
+                let x = engine_core_base::fm::powf((d + 0.5 * h) / wide[b] / near, -o.falloff);
                 w[k * nb + b] = x;
                 sum += x;
             }
