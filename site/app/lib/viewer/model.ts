@@ -10,7 +10,7 @@ export interface Model {
   clips: THREE.AnimationClip[]
   names: Map<THREE.Object3D, string>
   parts: Map<string, THREE.Object3D[]>
-  operator: Operator | null
+  operator?: Operator | null
 }
 
 let ktx: KTX2Loader | undefined
