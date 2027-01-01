@@ -1,4 +1,5 @@
 use crate::bvh::{Bvh, recip};
+use crate::coat::Fiber;
 use crate::mat::{Alpha, Mat};
 use crate::tex::{Texels, sample};
 use crate::tri::tri_hit;
@@ -20,6 +21,19 @@ pub trait Geo: Send + Sync {
         let t = self.tri(k);
         [self.pos(t[0]), self.pos(t[1]), self.pos(t[2])]
     }
+    fn items(&self) -> usize {
+        self.tris()
+    }
+    fn item_box(&self, k: usize) -> (V3, V3) {
+        let p = self.tri_pos(k);
+        (vmin(vmin(p[0], p[1]), p[2]), vmax(vmax(p[0], p[1]), p[2]))
+    }
+    fn strike(&self, k: usize, o: V3, d: V3, tmin: f32, tmax: f32) -> Option<(usize, f32, f32, f32)> {
+        tri_hit(&self.tri_pos(k), o, d).filter(|h| h.0 > tmin && h.0 < tmax).map(|(t, u, v)| (k, t, u, v))
+    }
+    fn fiber(&self, _k: usize, _u: f32, _v: f32) -> Option<Fiber> {
+        None
+    }
 }
 
 pub struct Blas {
@@ -29,12 +43,7 @@ pub struct Blas {
 
 impl Blas {
     pub fn new(geo: Arc<dyn Geo>) -> Blas {
-        let boxes: Vec<(V3, V3)> = (0..geo.tris())
-            .map(|k| {
-                let p = geo.tri_pos(k);
-                (vmin(vmin(p[0], p[1]), p[2]), vmax(vmax(p[0], p[1]), p[2]))
-            })
-            .collect();
+        let boxes: Vec<(V3, V3)> = (0..geo.items()).map(|k| geo.item_box(k)).collect();
         Blas { bvh: Arc::new(Bvh::build(&boxes)), geo }
     }
 }
@@ -57,6 +66,15 @@ impl Inst {
         let ident = xf == IDENT;
         Inst { blas, xf, inv: if ident { IDENT } else { inverse(&xf) }, ident, mat, tint, obj }
     }
+}
+
+pub(crate) fn hull(b: &Blas, i: &Inst) -> (V3, V3) {
+    let (lo, hi) = b.bvh.bounds();
+    (0..8).fold(([f32::MAX; 3], [f32::MIN; 3]), |(a, b), c| {
+        let q = [if c & 1 == 0 { lo[0] } else { hi[0] }, if c & 2 == 0 { lo[1] } else { hi[1] }, if c & 4 == 0 { lo[2] } else { hi[2] }];
+        let p = xf_point(&i.xf, q);
+        (vmin(a, p), vmax(b, p))
+    })
 }
 
 pub fn inverse(m: &[[f32; 4]; 3]) -> [[f32; 4]; 3] {
@@ -113,17 +131,7 @@ pub struct Scene {
 
 impl Scene {
     pub fn new(blas: Vec<Blas>, inst: Vec<Inst>, mats: Vec<Mat>, texs: Vec<Arc<dyn Texels>>, names: Vec<String>) -> Scene {
-        let boxes: Vec<(V3, V3)> = inst
-            .iter()
-            .map(|i| {
-                let (lo, hi) = blas[i.blas as usize].bvh.bounds();
-                (0..8).fold(([f32::MAX; 3], [f32::MIN; 3]), |(a, b), c| {
-                    let q = [if c & 1 == 0 { lo[0] } else { hi[0] }, if c & 2 == 0 { lo[1] } else { hi[1] }, if c & 4 == 0 { lo[2] } else { hi[2] }];
-                    let p = xf_point(&i.xf, q);
-                    (vmin(a, p), vmax(b, p))
-                })
-            })
-            .collect();
+        let boxes: Vec<(V3, V3)> = inst.iter().map(|i| hull(&blas[i.blas as usize], i)).collect();
         let top = Bvh::build(&boxes);
         let (lo, hi) = if inst.is_empty() { ([-0.5; 3], [0.5; 3]) } else { top.bounds() };
         Scene { blas, inst, top, mats, texs, names, lo, hi, bump: true }
@@ -181,11 +189,11 @@ impl Scene {
             let (ol, dl) = if inst.ident { (o, d) } else { (xf_point(&inst.inv, o), xf_dir(&inst.inv, d)) };
             let mut got = None;
             let t = b.bvh.walk_from(ol, recip(dl), tmin, tmax, |k, tmax| {
-                let (t, u, v) = tri_hit(&b.geo.tri_pos(k as usize), ol, dl)?;
-                if !(t > tmin && t < tmax) || !self.accept(inst, k as usize, u, v, kind, seed) {
+                let (k, t, u, v) = b.geo.strike(k as usize, ol, dl, tmin, tmax)?;
+                if !self.accept(inst, k, u, v, kind, seed) {
                     return None;
                 }
-                got = Some(Hit { t, inst: ii, tri: k, u, v });
+                got = Some(Hit { t, inst: ii, tri: k as u32, u, v });
                 Some(if shadow { f32::NEG_INFINITY } else { t })
             });
             got.map(|h| {
@@ -213,6 +221,7 @@ pub struct Surf {
     pub tint: V3,
     pub tp: [V3; 3],
     pub tuv: [V2; 3],
+    pub fiber: Option<Fiber>,
 }
 
 impl Scene {
@@ -230,10 +239,15 @@ impl Scene {
         let tuv = [g.uv(i[0]), g.uv(i[1]), g.uv(i[2])];
         let uv = [0, 1].map(|c| tuv[0][c] * w[0] + tuv[1][c] * w[1] + tuv[2][c] * w[2]);
         let (ca, cb, cc) = (g.col(i[0]), g.col(i[1]), g.col(i[2]));
-        let col = core::array::from_fn(|c| ca[c] * w[0] + cb[c] * w[1] + cc[c] * w[2]);
+        let fiber = g.fiber(k, h.u, h.v);
+        let mut col: [f32; 4] = core::array::from_fn(|c| ca[c] * w[0] + cb[c] * w[1] + cc[c] * w[2]);
+        if let Some(f) = fiber.filter(|f| f.wet > 0.0) {
+            let c = crate::fur::damp([col[0], col[1], col[2]], f.wet);
+            col = [c[0], c[1], c[2], col[3]];
+        }
         let p = add(add(mul(tp[0], w[0]), mul(tp[1], w[1])), mul(tp[2], w[2]));
         let mat = (inst.mat + g.mat(k)) as usize;
-        Surf { p, ng, n, uv, col, mat, obj: inst.obj + g.obj(k), tint: inst.tint, tp, tuv }
+        Surf { p, ng, n, uv, col, mat, obj: inst.obj + g.obj(k), tint: inst.tint, tp, tuv, fiber }
     }
 }
 

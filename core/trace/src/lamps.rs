@@ -78,8 +78,9 @@ impl Shot<'_> {
         if mode == crate::lobes::Direct::Bsdf {
             return sum;
         }
-        let org = |d: V3| if lo.thin > 0.0 && dot(d, lo.ng) < 0.0 { lo.back } else { p };
-        for l in &self.lamps {
+        let org = |d: V3| if let Some(f) = &lo.fur { madd(p, d, f.lift) } else if lo.thin > 0.0 && dot(d, lo.ng) < 0.0 { lo.back } else { p };
+        let only = lo.fur.as_ref().filter(|f| f.deep && (2..=32).contains(&self.lamps.len())).map(|_| ((r.f32() * self.lamps.len() as f32) as usize).min(self.lamps.len() - 1));
+        for (_, l) in self.lamps.iter().enumerate().filter(|(i, _)| only.is_none_or(|k| k == *i)) {
             match l {
                 Ready::Dir { to, right, up, hx, hy, focus, l0, .. } => {
                     let (r2, u, v) = disk(r);
@@ -120,6 +121,9 @@ impl Shot<'_> {
                     }
                 }
             }
+        }
+        if only.is_some() {
+            sum = mul(sum, self.lamps.len() as f32);
         }
         if let Some(env) = &self.setup.sky.map {
             if let Some((to, pl)) = env.sample(r.f32(), r.f32()) {
