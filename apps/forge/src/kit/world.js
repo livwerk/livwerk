@@ -59,7 +59,7 @@
     y.forEach((v, i) => sum.push(sum[i] + v));
     return y.map((_, i) => { const k = Math.min(r, i, y.length - 1 - i); return (sum[i + k + 1] - sum[i - k]) / (2 * k + 1); });
   };
-  const WAY = ["path", "type", "width", "shoulder", "depth", "look", "level", "kind", "every", "side", "turn"], EVERY = 2, GRID = 32, REACH = 24;
+  const WAY = ["path", "type", "width", "shoulder", "depth", "look", "level", "kind", "every", "side", "turn", "rough"], EVERY = 2, GRID = 32, REACH = 24;
   const keyOf = (i, j) => (i + 32768) * 65536 + j + 32768;
 
   class Land {
@@ -97,7 +97,7 @@
       const p = smooth(o.path, EVERY, who), n = p.length, raw = p.map((q) => (Number.isNaN(q[1]) ? this.padded(q[0], q[2]) : q[1]));
       let y = type === "line" ? raw : blur(blur(raw, Math.ceil(half * 2)), Math.ceil(half * 2));
       if (type === "river") y = y.map(((low) => (v) => (low = Math.min(low, v)))(Infinity));
-      const right = p.map((_, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], l = long(b[0] - a[0], b[2] - a[2]) || 1; return [(b[2] - a[2]) / l, -(b[0] - a[0]) / l]; });
+      const worn = o.rough ?? 0, right = p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], l = (long(b[0] - a[0], b[2] - a[2]) || 1) / (1 + worn * 2 * noise(q[0] * 0.13, q[2] * 0.13, 97)); return [(b[2] - a[2]) / l, -(b[0] - a[0]) / l]; });
       const run = [0];
       for (let i = 1; i < n; i++) run.push(run[i - 1] + long(p[i][0] - p[i - 1][0], p[i][2] - p[i - 1][2]));
       const line = { name, type, half, p, y, right, run, depth: o.depth ?? half * 0.5, shoulder: o.shoulder ?? (type === "river" ? half * 2 : half * 1.2), level: o.level ?? type !== "line", mat: o.look === undefined ? undefined : K.paint(o.look), kind: o.kind, every: o.every ?? 4, side: [].concat(o.side ?? 0), turn: o.turn ?? 0 };

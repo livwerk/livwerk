@@ -52,12 +52,19 @@ export class Layer {
       await this.show(anchor)
       lap('compile')
       this.state = 'ready'
-      if (this.shadow) this.live.shade()
+      this.cast()
       this.live.touch()
     } catch (e) {
       this.state = 'none'
       console.warn('World copies', this.id, e)
     }
+  }
+
+  private cast() {
+    if (this.shadow) for (const m of this.meshes) void this.turns.alone(() => {
+      m.castShadow = true
+      this.live.shade()
+    })
   }
 
   private weigh() {
@@ -72,7 +79,7 @@ export class Layer {
     out.instanceMatrix.setUsage(T.DynamicDrawUsage)
     out.count = 0
     out.frustumCulled = false
-    out.castShadow = this.shadow
+    out.castShadow = false
     out.receiveShadow = true
     return out
   }
@@ -135,7 +142,7 @@ export class Layer {
       return next
     })
     this.weigh()
-    void this.show(anchor)
+    void this.show(anchor).then(() => this.cast())
   }
 
   sharpen() {

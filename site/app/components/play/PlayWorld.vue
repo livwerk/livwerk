@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Early, WorldShow } from '~/lib/viewer/world/show'
-import type { Sketch } from '~/lib/viewer/world/draft'
+import type { Sketch } from '~/lib/viewer/world/format'
 import { useProject } from '~/stores/project'
 import { useRun } from '~/stores/run'
 

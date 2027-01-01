@@ -271,7 +271,7 @@
   K.worldAsk = ({ op, world, tiles, boxes: all }) => {
     const w = world == null ? K.worlds[0] : K.worlds.find((x) => x.name === world);
     if (!w) throw new Error("No world named " + world + ". Available: " + K.worlds.map((x) => x.name).join(", "));
-    if (op === "plan") return { name: w.name, size: w.size, cell: w.cell, step: w.step, top: w.top, seed: w.seed, sea: w.sea, start: w.start && { eye: w.start.eye, look: w.start.look }, kinds: Object.keys(w.kinds), sites: w.sites.filter((s) => s.make).map((s) => s.kind), fill: !!w.fill, texture: w.texture, ...(all && { boxes: boxes(w) }) };
+    if (op === "plan") return { name: w.name, size: w.size, cell: w.cell, step: w.step, top: w.top, seed: w.seed, sea: w.sea, start: w.start && { eye: w.start.eye, look: w.start.look }, kinds: Object.keys(w.kinds), sites: w.sites.filter((s) => s.make).map((s) => s.kind), fill: !!w.fill, texture: w.texture, sketch: w.sketch(), ...(all && { boxes: boxes(w) }) };
     tell("tiles", tiles.map((t) => tile(w, ...t)), { world: w.name });
     return null;
   };

@@ -1,7 +1,5 @@
 import * as T from 'three/webgpu'
-import type { Point } from './format'
-
-export interface Sketch { name: string; size: number; sea?: number; start?: { eye?: Point; look?: Point }; n: number; high: number[]; tint: number[] }
+import type { Sketch } from './format'
 
 const DROP = 2
 

@@ -26,7 +26,7 @@ interface Kind { name: string; info: KindInfo; lods: Layer[]; moves: Layer[]; in
 export interface Hit { id: string; part: number; kind: string; distance: number }
 
 export const ROW = 17
-const BAND = 0.75, INSIDE = 22, TOUCH = 40, ZERO = new T.Vector3()
+const BAND = 0.75, INSIDE = 22, TOUCH = 40, SPECK = 4, ZERO = new T.Vector3()
 
 export class Copies {
   private kinds = new Map<string, Kind>()
@@ -158,12 +158,12 @@ export class Copies {
     for (const k of this.kinds.values()) {
       for (const l of k.lods) l.begin()
       for (const l of k.moves) l.begin()
-      const wide = k.info.wide
+      const wide = k.info.wide, end = wide * px / SPECK
       for (const b of k.batches) {
         const whole = b.fade()
         if (whole === 0) continue
         const away = b.box.distanceToPoint(eye), inside = away < 60
-        if (k.info.inside && away > wide + INSIDE || !inside && (!this.cone.intersectsBox(b.box) || this.hides(b))) continue
+        if (b.fixed < 0 && away > end * 2.5 || k.info.inside && away > wide + INSIDE || !inside && (!this.cone.intersectsBox(b.box) || this.hides(b))) continue
         const dx = b.from.x - this.anchor.x, dy = b.from.y, dz = b.from.z - this.anchor.z, { rows } = b
         for (let n = 0, o = 0; n < b.count; n++, o += ROW) {
           if (b.hidden?.has(n)) continue
@@ -174,6 +174,9 @@ export class Copies {
           if (k.info.inside) {
             if (d > INSIDE) continue
             show = Math.min(whole, Math.max(1e-3, (INSIDE - d) / 5))
+          } else if (b.fixed < 0 && d > end * big * 0.85) {
+            if (d > end * big) continue
+            if (show === 1) show = Math.max(1e-3, (1 - d / (end * big)) / 0.15)
           }
           if (inside && d > 45) {
             ball.center.set(x + this.anchor.x, y, z + this.anchor.z)

@@ -1,9 +1,10 @@
 import * as T from 'three/webgpu'
+import { cameraPosition, color, float, mix, mx_noise_float, normalize, positionWorld, smoothstep, textureLevel, transformNormalToView, vec2, vec3 } from 'three/tsl'
 import { clear } from '../live/air/air'
 import type { Live } from '../live/live'
 import type { Setting, Triple } from '../live/setting'
 
-export interface Place { size: number; high: number; sea?: number; start?: { eye?: Triple; look?: Triple } }
+export interface Place { size: number; high: number; sea?: number; start?: { eye?: Triple; look?: Triple }; bed?: { n: number; high: number[] } }
 
 export function outdoor({ start, size, high }: Place): Setting {
   const flip = (p: readonly number[] | undefined, other: Triple): Triple => (p ? [-p[0]!, p[1]!, p[2]!] : other)
@@ -38,11 +39,22 @@ export function outdoor({ start, size, high }: Place): Setting {
 export class Scenery {
   private sea?: T.Mesh<T.CircleGeometry, T.MeshStandardNodeMaterial>
   private way = new T.Vector3()
+  private deep?: T.DataTexture
   private off: () => void
 
-  constructor(private live: Live, { sea: level, size }: Place) {
+  constructor(private live: Live, { sea: level, size, bed }: Place) {
     if (level !== undefined) {
-      const mat = new T.MeshStandardNodeMaterial({ color: 0x0e3445, roughness: 0.16, metalness: 0 })
+      const mat = new T.MeshStandardNodeMaterial({ color: 0x0b2c3b, roughness: 0.12, metalness: 0 }), flat = positionWorld.xz, away = positionWorld.sub(cameraPosition).length()
+      const wave = (by: number, x: number, z: number) => mx_noise_float(vec3(flat.mul(by).add(vec2(live.clock.mul(x), live.clock.mul(z))), live.clock.mul(0.25)))
+      const tilt = vec2(wave(0.9, 0.5, 0.2), wave(0.9, -0.2, 0.45).add(0.1)).mul(smoothstep(160, 8, away)).mul(0.05).add(vec2(wave(0.13, 0.12, 0.05), wave(0.11, 0.04, -0.1)).mul(smoothstep(1400, 60, away)).mul(0.035))
+      mat.normalNode = transformNormalToView(normalize(vec3(tilt.x, 1, tilt.y)))
+      if (bed) {
+        const m = bed.n + 1
+        this.deep = new T.DataTexture(Uint16Array.from(bed.high, h => T.DataUtils.toHalfFloat(h / 10 - level)), m, m, T.RedFormat, T.HalfFloatType)
+        Object.assign(this.deep, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, needsUpdate: true })
+        const at = vec2(float(size / 2).sub(positionWorld.x), positionWorld.z.add(size / 2)).mul(bed.n / size).add(0.5).div(m), depth = textureLevel(this.deep, at, float(0)).r.negate()
+        mat.colorNode = mix(color(0x3f6f68), color(0x0b2c3b), smoothstep(-1, 11, depth.add(mx_noise_float(flat.mul(0.03)).mul(1.5))))
+      }
       this.sea = new T.Mesh(new T.CircleGeometry(size * 6, 96).rotateX(-Math.PI / 2), mat)
       this.sea.position.y = level
       this.sea.receiveShadow = false
@@ -67,5 +79,6 @@ export class Scenery {
     this.live.blocks.remove('world/sea')
     this.sea.geometry.dispose()
     this.sea.material.dispose()
+    this.deep?.dispose()
   }
 }

@@ -2,7 +2,8 @@ import * as T from 'three/webgpu'
 import { connect } from '../live/device'
 import { Live } from '../live/live'
 import { auto } from '../settings/auto'
-import { Draft, type Sketch } from './draft'
+import { Draft } from './draft'
+import type { Sketch } from './format'
 import { Pilot } from './pilot'
 import { type Place, Scenery, outdoor } from './scenery'
 import type { Source } from './source'
@@ -41,12 +42,12 @@ export class WorldShow {
     }
   }
 
-  static async open(host: HTMLElement, source: Source, failed: (cause: unknown) => void, { sketch, begun, ...options }: Options & { sketch?: Sketch; begun?: (view: Early) => void } = {}) {
+  static async open(host: HTMLElement, source: Source, failed: (cause: unknown) => void, { sketch: given, begun, ...options }: Options & { sketch?: Sketch; begun?: (view: Early) => void } = {}) {
     const device = await connect(false)
     const live = new Live(host, device, auto(undefined, 'day', { top: '#ffffff', low: '#ffffff', dark: false }), failed)
     try {
       await live.init()
-      const pilot = new Pilot(live), draft = sketch && new Draft(sketch)
+      const sketch = given ?? (await source.index()).world.sketch, pilot = new Pilot(live), draft = sketch && new Draft(sketch)
       let scenery: Scenery | undefined
       const settle = (place: Place) => {
         const setting = outdoor(place), view = setting.views.start!
@@ -57,7 +58,7 @@ export class WorldShow {
       }
       if (draft) {
         pilot.land = draft
-        settle({ ...sketch, high: sketch.high.reduce((a, b) => Math.max(a, b), 10) / 10 })
+        settle({ ...sketch, bed: sketch, high: sketch.high.reduce((a, b) => Math.max(a, b), 10) / 10 })
         await live.blocks.add('world/draft', draft.mesh, { compile: true, batch: false })
         begun?.({ live, pilot })
       }
