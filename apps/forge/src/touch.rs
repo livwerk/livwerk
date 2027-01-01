@@ -167,7 +167,12 @@ fn scan(a: &Put, b: &Put, lo: V3, hi: V3, tol: f32, flush: f32) -> (Meet, bool) 
             for x in &ra {
                 for y in &rb {
                     let (s, e) = (x.s.max(y.s), x.e.min(y.e));
-                    if e - s > tol * 0.3 {
+                    let sure = || {
+                        let mut p = o;
+                        p[u] += (s + e) * 0.5;
+                        [a, b].iter().all(|q| !q.s.closed || q.within(p))
+                    };
+                    if e - s > tol * 0.3 && (e - s <= tol || sure()) {
                         put((s + e) * 0.5, e - s, if x.cs || y.ce { far } else { y.e - x.s }, if x.ce || y.cs { far } else { x.e - y.s }, way);
                     }
                     let mut p = o;
@@ -300,13 +305,20 @@ pub fn meet(a: &Put, b: &Put, flush: f32) -> Option<Meet> {
     KEPT.of(h.end(), || fresh(a, b, flush))
 }
 
+fn wraps(y: &Put, p: V3) -> bool {
+    let o = y.inv.point(p);
+    let turns: f64 = y.s.tris.iter().map(|t| {
+        let [a, b, c] = t.map(|q| sub(q, o));
+        let (x, y, z) = (len(a), len(b), len(c));
+        engine_core_base::fm::atan2f(dot(a, cross(b, c)), x * y * z + dot(a, b) * z + dot(b, c) * x + dot(c, a) * y) as f64
+    }).sum();
+    turns.abs() > core::f64::consts::PI
+}
+
 fn fresh(a: &Put, b: &Put, flush: f32) -> Option<Meet> {
     let tol = tol(a, b);
     let Some(g) = gap(a, b, tol) else {
-        let whole = |x: &Put, y: &Put| y.s.closed && (0..3).all(|k| x.lo[k] >= y.lo[k] && x.hi[k] <= y.hi[k]) && {
-            let n = x.s.tris.len();
-            (0..5).filter(|k| y.within(x.x.point(x.s.tris[k * (n - 1) / 4][0]))).count() > 2
-        };
+        let whole = |x: &Put, y: &Put| y.s.closed && (0..3).all(|k| x.lo[k] >= y.lo[k] && x.hi[k] <= y.hi[k]) && wraps(y, x.x.point(x.s.tris[0][0]));
         let (x, y) = (whole(a, b), whole(b, a));
         if !x && !y {
             return None;
