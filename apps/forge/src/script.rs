@@ -45,6 +45,7 @@ pub struct Core {
     pub project: Value,
     held: Vec<crate::stage::Stage>,
     pub started: std::time::SystemTime,
+    pub src: String,
 }
 
 #[derive(Clone, Debug)]
@@ -72,7 +73,7 @@ pub fn inline(v: &Value, max: usize) -> String {
 
 impl Core {
     pub fn new(reg: Registry, ctx: Ctx) -> Core {
-        Core { reg, ctx, json: false, quiet: false, loud: true, trace: Default::default(), checks: Vec::new(), vars: serde_json::Map::new(), failed_checks: 0, count: 0, capture: None, terse: false, last_err: None, files: BTreeSet::new(), warnings: Vec::new(), keep: None, draft: false, only: None, out: None, film: None, bare: false, libs: Default::default(), inputs: None, tunes: Vec::new(), tuned: Default::default(), units: Default::default(), params: Vec::new(), asked: json!({}), lines: Default::default(), placed: None, manifest: Value::Null, pics: Vec::new(), preview: false, accept: false, project: Value::Null, held: Vec::new(), started: std::time::SystemTime::now() }
+        Core { reg, ctx, json: false, quiet: false, loud: true, trace: Default::default(), checks: Vec::new(), vars: serde_json::Map::new(), failed_checks: 0, count: 0, capture: None, terse: false, last_err: None, files: BTreeSet::new(), warnings: Vec::new(), keep: None, draft: false, only: None, out: None, film: None, bare: false, libs: Default::default(), inputs: None, tunes: Vec::new(), tuned: Default::default(), units: Default::default(), params: Vec::new(), asked: json!({}), lines: Default::default(), placed: None, manifest: Value::Null, pics: Vec::new(), preview: false, accept: false, project: Value::Null, held: Vec::new(), started: std::time::SystemTime::now(), src: String::new() }
     }
 
     pub fn say(&mut self, line: String) {
@@ -229,6 +230,7 @@ impl Core {
             "unit" => crate::unit::call(self, a)?,
             "space" => crate::ask::ask(self, a)?,
             "mate" => crate::mate_tell::call(a)?,
+            "world" => crate::world::call(self, a)?,
             "feel" => crate::feel::feel(self, a)?,
             "project" => self.project.clone(),
             "own" => { crate::fence::read(Path::new(a.as_str().unwrap_or_default()))?; let (id, src) = self.libs.own(Path::new(a.as_str().unwrap_or_default())); json!({"id": id, "src": src}) }
@@ -353,6 +355,7 @@ pub fn run_src(js: &mut Js, core: &Rc<RefCell<Core>>, src: &str) -> Result<(), S
     if src != "-" {
         js.main(Path::new(src));
     }
+    core.borrow_mut().src = src.to_string();
     let solo = core.borrow_mut().libs.solo(src);
     let done = match solo {
         Some(text) => run_text(js, core, &text, true),

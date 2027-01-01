@@ -129,7 +129,17 @@ fn shoot(ctx: &engine_api::Ctx, st: &Stage, a: &Value, time: Option<f32>) -> Res
     let mut scenes = Vec::with_capacity(sub as usize);
     for i in 0..sub {
         let tt = if sub > 1 { t + shutter * (i as f32 / (sub - 1) as f32 - 0.5) } else { t };
-        scenes.push(RScene::build(st, &ids, &posed_at(st, a, &ids, tt)?));
+        let posed = posed_at(st, a, &ids, tt)?;
+        let mut sc = RScene::staged(st, &ids, &posed, None);
+        if !sc.pelts.is_empty() {
+            let size = args::floats(a, "size");
+            let (w, h) = (size.first().map_or(960, |x| *x as u32), size.get(1).map_or(540, |x| *x as u32));
+            let cam = setup_for(ctx, a, &sc, w, h)?.cam;
+            sc.comb(st, &posed, &[cam], h, 0.7);
+            let coats = sc.coats.clone();
+            sc.sc.dress(&coats);
+        }
+        scenes.push(sc);
     }
     let thin = args::f(a, "thin", engine_core_trace::scene::THIN).clamp(0.0, 1.0);
     scenes.iter_mut().for_each(|s| s.sc.set_thin(thin));

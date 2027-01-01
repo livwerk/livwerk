@@ -78,6 +78,8 @@ fn schlick3(f0: vec3f, c: f32) -> vec3f {
 
 struct Eval { fc: vec3f, pm: f32 }
 
+struct FurStep { ok: bool, rgb: vec3f, n: vec3f, o: vec3f, d: vec3f, w: vec3f, pm: f32 }
+
 fn lobes_spec(lo: Lobes, l: vec3f) -> Eval {
     let nl = dot(lo.n, l);
     if lo.p_spec <= 0.0 || nl <= 0.0 || dot(l, lo.ng) <= 0.0 {
@@ -112,6 +114,9 @@ fn spec_weight(lo: Lobes, h: vec3f, l: vec3f) -> SpecW {
 }
 
 fn lobes_eval(lo: Lobes, l: vec3f) -> Eval {
+    if lo.sr < 0.0 {
+        return fur_eval(l);
+    }
     let s = lobes_spec(lo, l);
     let cl = dot(lo.n, l);
     let c = (1.0 - lo.thin) * max(cl, 0.0) + lo.thin * max(-cl, 0.0);
@@ -171,7 +176,7 @@ fn local_one(l: Lamp, p: vec3f, lo: Lobes, mis: bool) -> vec3f {
     let b = dot(to, v);
     let disc = max(b * b - (d2 - r2), 0.0);
     let t = select(b - sqrt(disc), b + sqrt(disc), inside);
-    let org = select(p, lo.back, lo.thin > 0.0 && dot(to, lo.ng) < 0.0);
+    let org = leave(lo, p, to);
     if l.d.y != 0.0 && blocked(org, to, max(t - 1e-3, 1e-4)) {
         return vec3f(0.0);
     }
@@ -233,7 +238,11 @@ fn local_some(p: vec3f, lo: Lobes, mis: bool) -> vec3f {
 fn nee(p: vec3f, lo: Lobes, mis: bool) -> vec3f {
     var sum = vec3f(0.0);
     let many = P.flags.z > 32u;
+    let only = one_lamp(lo);
     for (var i = 0u; i < P.flags.z; i++) {
+        if only < P.flags.z && i != only {
+            continue;
+        }
         let l = lamps[i];
         if l.a.w == 0.0 {
             let u = rnd();
@@ -245,7 +254,7 @@ fn nee(p: vec3f, lo: Lobes, mis: bool) -> vec3f {
             let c = 1.0 / ql;
             let pl = 1.0 / (PI * l.b.w * l.c.w * c * c * c);
             let e = lobes_eval(lo, d);
-            let org = select(p, lo.back, lo.thin > 0.0 && dot(d, lo.ng) < 0.0);
+            let org = leave(lo, p, d);
             if any3(e.fc) && !blocked(org, d, 1e9) {
                 var w = 1.0;
                 if mis {
@@ -262,12 +271,13 @@ fn nee(p: vec3f, lo: Lobes, mis: bool) -> vec3f {
     if many {
         sum += local_some(p, lo, mis);
     }
+    sum = sum * select(1.0, f32(P.flags.z), only < P.flags.z);
     if env_on() {
         let sp = env_sample(rnd(), rnd());
         if sp.w > 0.0 {
             let to = sp.xyz;
             let e = lobes_eval(lo, to);
-            let org = select(p, lo.back, lo.thin > 0.0 && dot(to, lo.ng) < 0.0);
+            let org = leave(lo, p, to);
             if any3(e.fc) && !blocked(org, to, 1e9) {
                 var w = 1.0;
                 if mis {

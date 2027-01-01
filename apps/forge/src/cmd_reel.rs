@@ -25,7 +25,7 @@ fn read(p: &std::path::Path) -> Result<Tex, ApiError> {
 pub fn register(reg: &mut Registry) {
     reg.command("film.mark", "记下此刻的灯、天光、背景、雾,给 film.shot 用", |ctx, a| {
         let s = crate::runtime::setup(ctx);
-        let mut hash = mark(&s);
+        let (mut hash, auto) = (mark(&s), s.display.auto);
         let st = stage(ctx);
         let p = &a["photo"];
         let view = match p["path"].as_str() {
@@ -39,8 +39,12 @@ pub fn register(reg: &mut Registry) {
             None => None,
         };
         st.looks.push((Arc::new(s), view));
-        Ok(json!({"look": st.looks.len() - 1, "hash": hash}))
+        Ok(json!({"look": st.looks.len() - 1, "hash": hash, "auto": auto}))
     }).open().inner().aside();
+
+    reg.command("clip.lamps", "Names of the lights, in order", |ctx, _| {
+        Ok(json!({"lamps": crate::runtime::names(ctx)}))
+    }).open().inner().readonly();
 
     reg.command("film.shot", "拍一个镜头存成视频(shot(…) 用的)", |ctx, a| {
         let st = ctx.get::<Stage>();
@@ -48,10 +52,10 @@ pub fn register(reg: &mut Registry) {
         crate::reel::shoot(st, (*set).clone(), view, a)
     }).open().inner().readonly();
 
-    reg.command("film.clash", "动起来以后有没有互相插进去", |ctx, a| {
+    reg.command("film.meter", "量一个镜头开头有多亮,几个镜头用同一个曝光基准(shot(…) 用的)", |ctx, a| {
         let st = ctx.get::<Stage>();
-        let c = crate::reel_cast::Cast::new(st, a)?;
-        Ok(json!({"issues": crate::reel_hit::clashes(st, &c, &args::floats(a, "times"))}))
+        let (set, view) = st.looks.get(args::u(&a["look"], "look", 0) as usize).cloned().ok_or_else(|| ApiError::bad_args("先 film.mark"))?;
+        crate::reel::probe(st, (*set).clone(), view, a)
     }).open().inner().readonly();
 
     reg.command("film.cut", "把几个镜头接成一部片子,出一张分镜图", |ctx, a| {

@@ -18,6 +18,7 @@ struct One {
 pub struct Watch {
     who: Vec<(usize, V3, V3)>,
     ids: Vec<usize>,
+    coat: Vec<usize>,
     l: Vec<One>,
     fps: f32,
 }
@@ -25,7 +26,8 @@ pub struct Watch {
 impl Watch {
     pub fn new(c: &Cast, subject: &[String], fps: f32) -> Watch {
         let ids = c.ids.iter().enumerate().filter(|(_, n)| subject.contains(n)).map(|(i, _)| i).collect();
-        Watch { who: c.points(subject, 400), ids, l: Vec::new(), fps }
+        let coat = c.ids.iter().enumerate().filter(|(_, n)| c.st.furs.get(*n).is_some_and(|f| f.on.iter().any(|o| subject.contains(&o.0)))).map(|(i, _)| i).collect();
+        Watch { who: c.points(subject, 400), ids, coat, l: Vec::new(), fps }
     }
 
     pub fn see(&mut self, f: &Frame, shown: &[V3], cam: &Camera, at: &[Xf]) {
@@ -53,7 +55,7 @@ impl Watch {
             inside += 1.0;
             let k = ((1.0 - y) * 0.5 * f.h as f32) as usize * f.w as usize + ((x + 1.0) * 0.5 * f.w as f32) as usize;
             let far = dist(p, cam.pos);
-            if f.id[k] as usize == i + 1 || f.depth[k] > far * 0.97 - 1e-3 {
+            if f.id[k] as usize == i + 1 || self.coat.iter().any(|c| f.id[k] as usize == c + 1) || f.depth[k] > far * 0.97 - 1e-3 {
                 seen += 1.0;
             } else if f.id[k] > 0 {
                 *blocks.entry(f.id[k] as usize - 1).or_default() += 1;

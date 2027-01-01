@@ -79,6 +79,13 @@ async function draw(bytes: ArrayBuffer | null) {
   } catch (e) { if (mine === generation) failed(e) }
 }
 
+const turns = ref(0)
+const handle = computed(() => (turns.value, shown.value && run.selected && stage?.operable(run.selected)) || null)
+function operate() {
+  stage?.operate(run.selected)
+  turns.value++
+}
+
 let press: { x: number; y: number } | null = null
 function pick(e: MouseEvent) {
   if (!stage || !press || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) return
@@ -157,7 +164,7 @@ defineExpose({ look, focus: () => stage?.focus(run.selected), picture: () => sta
         <template v-else>
           <button v-for="(icon, v) in icons" :key="v" class="grid cursor-pointer place-items-center rounded-lg bg-black/70 p-2 hover:bg-black" :title="t('stage.view.' + v)" :aria-label="t('stage.view.' + v)" @click="look(v)"><UIcon :name="icon" class="size-4" /></button>
         </template>
-        <button v-if="animated" class="grid cursor-pointer place-items-center rounded-lg bg-black/70 p-2 hover:bg-black" :aria-label="t(playing ? 'stage.pause' : 'stage.play')" @click="playing = !playing"><UIcon :name="playing ? 'i-lucide-pause' : 'i-lucide-play'" class="size-4" /></button>
+        <PlayMotion v-if="animated" v-model="playing" class="rounded-lg bg-black/70" />
         <button class="grid cursor-pointer place-items-center rounded-lg p-2" :class="prefs.saved.cinema ? 'bg-(--mark) text-black' : 'bg-black/70 hover:bg-black'" :title="t('live.cinema')" :aria-label="t('live.cinema')" :aria-pressed="prefs.saved.cinema" @click="prefs.saved.cinema = !prefs.saved.cinema"><UIcon name="i-lucide-aperture" class="size-4" /></button>
         <select v-model="prefs.saved.light" :aria-label="t('live.light')" :title="t('live.light')" class="cursor-pointer rounded-lg bg-black/70 px-2 py-2 text-xs">
           <option v-for="c in choices" :key="c" :value="c" class="bg-neutral-900">{{ t('live.lights.' + c) }}</option>
@@ -168,6 +175,7 @@ defineExpose({ look, focus: () => stage?.focus(run.selected), picture: () => sta
       </div>
       <div class="absolute start-3 bottom-3 flex gap-1">
         <button v-if="!run.villa" type="button" class="cursor-pointer rounded-md bg-black/70 px-3 py-1 text-xs hover:bg-black" @click="emit('leave')">{{ t('live.leave') }}</button>
+        <button v-if="handle" type="button" class="cursor-pointer rounded-md bg-(--mark) px-3 py-1 text-xs font-semibold text-black" @click="operate">{{ t(!handle.opens ? 'stage.use' : handle.open ? 'stage.shut' : 'stage.open') }}</button>
         <button v-if="!run.error" type="button" class="cursor-pointer rounded-md bg-black/70 px-3 py-1 text-xs hover:bg-black" @click="toggle">{{ t(expanded ? 'live.shrink' : 'live.expand') }}</button>
       </div>
       <p class="figure pointer-events-none absolute end-3 bottom-3 rounded-md bg-black/70 px-3 py-1 text-xs" role="status">WebGPU · {{ run.error ? t('live.last') : run.running ? label : t('stage.tris', { n: run.report?.tris.toLocaleString() ?? 0 }, run.report?.tris ?? 0) }}</p>

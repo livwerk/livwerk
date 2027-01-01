@@ -27,7 +27,7 @@ box("drawer", { size: [0.46, 0.14, 0.018], mat: { color: "#2f5d50", rough: 0.4 }
 ```
 
 - Place the knob on the door and it moves with the door.
-- Started open: also `float: true` in the placement, because an open door barely touches its body.
+- Open or close later: `door.opened(0.4)`, `chest.opened({ drawer: 1 })`. Push buttons and clicks: `help interact`.
 - The GLB carries joints and collision shapes (KHR physics). `.collide(false)` leaves a piece out.
 
 ## assemble: constraints, lids, gears

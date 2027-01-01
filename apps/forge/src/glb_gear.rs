@@ -38,24 +38,82 @@ fn hull(d: &mut Doc, o: &mut Out, of: usize, points: &Value) -> (usize, Value) {
     (child(d, of, json!({"name": "collider"})), json!({"mesh": mesh, "convexHull": true}))
 }
 
+fn turned(v: &Value) -> V3 {
+    let a = norm(v3(v));
+    [a[0], -a[1], -a[2]]
+}
+
+fn nodes(d: &Doc, v: &Value) -> Value {
+    json!(v.as_array().into_iter().flatten().filter_map(|x| d.of.get(x.as_str()?)).collect::<Vec<_>>())
+}
+
+fn pose(d: &Doc, p: &Value) -> Value {
+    let mut out = p.clone();
+    out["nodes"] = nodes(d, &p["ids"]);
+    for k in ["move", "pivot"] {
+        out[k] = json!(fx(v3(&p[k])));
+    }
+    out["up"] = json!(turned(&p["up"]));
+    out["lean"] = json!(p["lean"].as_array().into_iter().flatten().map(|l| json!([turned(&l[0]), l[1]])).collect::<Vec<_>>());
+    if let Some(m) = out.as_object_mut() {
+        m.remove("ids");
+    }
+    out
+}
+
+fn interact(d: &Doc, gear: &Value) -> Value {
+    let all = &gear["interact"];
+    let wanted = all["joints"].as_array();
+    let joints: Vec<Value> = gear["joints"].as_array().into_iter().flatten().filter(|j| wanted.is_some_and(|l| l.contains(&j["name"]))).map(|j| {
+        let (slide, now) = (j["slide"].as_bool() == Some(true), j["now"].as_f64().unwrap_or(0.0));
+        let ends = [0, 1].map(|k| ((j["range"][k].as_f64().unwrap_or(0.0) + now) * 1e6).round() / 1e6);
+        let mut out = json!({"name": j["name"], "kind": if slide { "rail" } else { "hinge" }, "nodes": nodes(d, &j["ids"]), "at": fx(v3(&j["at"])), "axis": if slide { fx(norm(v3(&j["axis"]))) } else { turned(&j["axis"]) }, "range": ends, "value": now});
+        for k in ["press", "lead"] {
+            if !j[k].is_null() {
+                out[k] = j[k].clone();
+            }
+        }
+        out
+    }).collect();
+    let controls: Vec<Value> = all["controls"].as_array().into_iter().flatten().map(|c| json!({"name": c["name"], "nodes": nodes(d, &c["ids"]), "do": c["do"]})).collect();
+    let states: Vec<Value> = all["states"].as_array().into_iter().flatten().map(|s| {
+        let poses: serde_json::Map<String, Value> = s["poses"].as_object().into_iter().flatten().map(|(k, l)| (k.clone(), json!(l.as_array().into_iter().flatten().map(|p| pose(d, p)).collect::<Vec<_>>()))).collect();
+        json!({"name": s["name"], "secs": s["secs"], "poses": poses})
+    }).collect();
+    json!({"version": all["version"], "joints": joints, "controls": controls, "states": states})
+}
+
 pub fn gears(d: &mut Doc, o: &mut Out, st: &Stage, warn: &mut Vec<String>) {
     if st.gear.is_null() {
         return;
     }
+    if !st.gear["interact"].is_null() {
+        d.top["interact"] = interact(d, &st.gear);
+    }
+    if ["solids", "joints"].iter().all(|k| st.gear[*k].as_array().is_none_or(Vec::is_empty)) {
+        return;
+    }
+    let mut mats: Vec<Value> = d.top[PHYS]["physicsMaterials"].as_array().cloned().unwrap_or_default();
     let mut shapes: Vec<Value> = d.top[SHAPES]["shapes"].as_array().cloned().unwrap_or_default();
     for s in st.gear["solids"].as_array().into_iter().flatten() {
         let id = s["id"].as_str().unwrap_or_default();
         let (Some(&node), Some(ob)) = (d.of.get(id), st.objs.peek(id)) else { continue };
+        let rub = s["phys"].is_object().then(|| {
+            let (f, b) = (&s["phys"]["friction"], &s["phys"]["bounce"]);
+            let m = json!({"staticFriction": f, "dynamicFriction": f, "restitution": b});
+            mats.iter().position(|x| *x == m).unwrap_or_else(|| { mats.push(m); mats.len() - 1 })
+        });
+        let body = |geometry: Value| rub.map_or_else(|| json!({"geometry": geometry}), |m| json!({"geometry": geometry, "physicsMaterial": m}));
         if s["lo"].is_array() || s["points"].is_array() {
             let (on, geometry) = if s["points"].is_array() { hull(d, o, node, &s["points"]) } else { block(d, node, s, &mut shapes) };
-            d.nodes[on]["extensions"][PHYS]["collider"] = json!({"geometry": geometry});
+            d.nodes[on]["extensions"][PHYS]["collider"] = body(geometry);
             continue;
         }
         if ob.inst.len() > 1 || st.phys.contains_key(id) {
             continue;
         }
         let (geometry, on) = d.geometry(ob, node, s["shape"].as_str().unwrap_or("hull"), &mut shapes);
-        d.nodes[on]["extensions"][PHYS]["collider"] = json!({"geometry": geometry});
+        d.nodes[on]["extensions"][PHYS]["collider"] = body(geometry);
     }
     let mut joints = Vec::new();
     for j in st.gear["joints"].as_array().into_iter().flatten() {
@@ -89,12 +147,15 @@ pub fn gears(d: &mut Doc, o: &mut Out, st: &Stage, warn: &mut Vec<String>) {
             json!([{"angularAxes": [0], "min": lo.to_radians(), "max": hi.to_radians()}, {"angularAxes": [1, 2], "min": 0.0, "max": 0.0}, {"linearAxes": [0, 1, 2], "min": 0.0, "max": 0.0}])
         };
         joints.push(json!({"limits": limits}));
-        d.nodes[main]["extensions"][PHYS]["motion"] = json!({});
+        d.nodes[main]["extensions"][PHYS]["motion"] = if j["mass"].is_number() { json!({"mass": j["mass"]}) } else { json!({}) };
         d.nodes[b]["extensions"][PHYS]["joint"] = json!({"connectedNode": a, "joint": joints.len() - 1, "enableCollision": false});
     }
     d.used.insert(PHYS);
     if d.top[PHYS].is_null() {
         d.top[PHYS] = json!({});
+    }
+    if !mats.is_empty() {
+        d.top[PHYS]["physicsMaterials"] = json!(mats);
     }
     if !joints.is_empty() {
         d.top[PHYS]["physicsJoints"] = json!(joints);

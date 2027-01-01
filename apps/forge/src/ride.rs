@@ -1,0 +1,70 @@
+use crate::carry::bary;
+use crate::ray::Bvh;
+use engine_core_mesh::v::*;
+use engine_core_mesh::{Mesh, topo};
+
+#[derive(Clone, Copy, Debug)]
+pub struct Anchor {
+    pub tri: u32,
+    pub w: [f32; 3],
+    pub off: V3,
+}
+
+#[derive(Clone, Debug)]
+pub struct Ride {
+    tris: Vec<[u32; 3]>,
+    weld: Vec<u32>,
+    many: usize,
+    pub list: Vec<Anchor>,
+}
+
+impl Ride {
+    pub fn on(m: &Mesh, list: Vec<Anchor>) -> Ride {
+        let w = topo::weld(&m.pos, 0.0);
+        Ride { tris: (0..m.nt()).map(|t| m.tri(t).map(|v| v as u32)).collect(), many: w.n, weld: w.class.iter().map(|c| *c as u32).collect(), list }
+    }
+
+    pub fn bind(m: &Mesh, pts: &[V3]) -> Ride {
+        let soup: Vec<[V3; 3]> = (0..m.nt()).map(|t| m.tri_pos(t)).collect();
+        let (bvh, (lo, hi)) = (Bvh::build(&soup), m.bounds());
+        let reach = len(sub(hi, lo)) * 4.0 + 1.0;
+        let list = pts.iter().map(|p| bvh.nearest(*p, reach).map_or(Anchor { tri: 0, w: [1.0, 0.0, 0.0], off: [0.0; 3] }, |(t, q, _)| Anchor { tri: t, w: bary(&soup[t as usize], q), off: [0.0; 3] })).collect();
+        let mut me = Ride::on(m, list);
+        let seats = me.at(&m.pos, &me.normals(&m.pos));
+        for ((a, s), p) in me.list.iter_mut().zip(seats).zip(pts) {
+            let d = sub(*p, s.t);
+            a.off = [dot(d, s.x), dot(d, s.y), dot(d, s.z)];
+        }
+        me
+    }
+
+    pub fn normals(&self, pos: &[V3]) -> Vec<V3> {
+        let mut sum = vec![[0f32; 3]; self.many];
+        for t in &self.tris {
+            let [a, b, c] = t.map(|v| pos[v as usize]);
+            let n = cross(sub(b, a), sub(c, a));
+            for v in t {
+                let k = self.weld[*v as usize] as usize;
+                sum[k] = add(sum[k], n);
+            }
+        }
+        self.weld.iter().map(|c| norm_or(sum[*c as usize], Y)).collect()
+    }
+
+    pub fn seat(&self, a: &Anchor, pos: &[V3], nrm: &[V3]) -> Xf {
+        let t = self.tris[a.tri as usize].map(|v| v as usize);
+        let mix = |l: &[V3]| add(add(mul(l[t[0]], a.w[0]), mul(l[t[1]], a.w[1])), mul(l[t[2]], a.w[2]));
+        let (p, n, e) = (mix(pos), norm_or(mix(nrm), Y), sub(pos[t[1]], pos[t[0]]));
+        let x = norm_or(madd(e, n, -dot(e, n)), perp(n));
+        let y = cross(n, x);
+        Xf { x, y, z: n, t: madd(madd(madd(p, x, a.off[0]), y, a.off[1]), n, a.off[2]) }
+    }
+
+    pub fn at(&self, pos: &[V3], nrm: &[V3]) -> Vec<Xf> {
+        const RUN: usize = 4096;
+        crate::par::rows_if(self.list.len() > RUN, self.list.len().div_ceil(RUN) as u32, &|k| {
+            let from = k as usize * RUN;
+            self.list[from..(from + RUN).min(self.list.len())].iter().map(|a| self.seat(a, pos, nrm)).collect::<Vec<Xf>>()
+        }).into_iter().flatten().collect()
+    }
+}

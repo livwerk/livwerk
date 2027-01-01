@@ -16,15 +16,17 @@ struct Upgrade {
     edits: Vec<Edit>,
     told: Vec<(&'static str, String)>,
     clashes: Vec<String>,
+    breaking: Vec<String>,
     diffs: String,
 }
 
 pub(super) fn run(args: &[&str], json: bool) -> Result<String> {
-    let (mut dry, mut diff, mut clash, mut words) = (false, false, Clash::Stop, Vec::new());
+    let (mut dry, mut diff, mut breaking, mut clash, mut words) = (false, false, false, Clash::Stop, Vec::new());
     for &arg in args {
         match arg {
             "--dry-run" => dry = true,
             "--diff" => (dry, diff) = (true, true),
+            "--breaking" => breaking = true,
             "--keep-local" if clash == Clash::Stop => clash = Clash::Local,
             "--overwrite" if clash == Clash::Stop => clash = Clash::Upstream,
             word if clean(word) && !word.starts_with('-') => words.push(word),
@@ -65,10 +67,15 @@ pub(super) fn run(args: &[&str], json: bool) -> Result<String> {
         let change = upgrade(&mut store, local, pick, clash)?;
         external |= !pick.origin.official();
         rows.push(json!({"name":name,"directory":local.dir,"status":if dry { "available" } else { "updated" },"from":have,"version":version,
-            "files":change.told.iter().map(|(how, path)| json!({"path":path,"status":how})).collect::<Vec<_>>(),"conflicts":change.clashes}));
+            "files":change.told.iter().map(|(how, path)| json!({"path":path,"status":how})).collect::<Vec<_>>(),"conflicts":change.clashes,"breaking":change.breaking}));
         lines.push(format!("{} {name} {have} → {version} ({})", if dry { "available" } else { "updated" }, local.dir));
         lines.extend(change.told.iter().map(|(how, path)| format!("  {how} {path}")));
+        lines.extend(change.breaking.iter().map(|text| format!("  breaking: {text}")));
         upgrades.push(change);
+    }
+    let broken: Vec<_> = upgrades.iter().flat_map(|u| u.breaking.iter().cloned()).collect();
+    if !broken.is_empty() && !breaking && !dry {
+        return Err(bad(format!("This update breaks models that use these parts; nothing was updated:\n  {}", broken.join("\n  "))).hint("Adjust the models afterwards and repeat with --breaking, or stay on this version. livwerk update --dry-run lists everything"));
     }
     let clashes: Vec<_> = upgrades.iter().flat_map(|u| u.clashes.iter().cloned()).collect();
     if !clashes.is_empty() && !dry {
@@ -151,7 +158,7 @@ fn upgrade(store: &mut Store, local: &Local, pick: &Pick, clash: Clash) -> Resul
     if before.is_empty() && let Some(base) = &base {
         before = base.files.iter().map(|(path, text)| (path.clone(), workspace::digest(text))).collect();
     }
-    let mut out = Upgrade::default();
+    let mut out = Upgrade { breaking: base.as_ref().map(|b| &b.cards).or(local.record["cards"].as_array()).map_or(Vec::new(), |old| check::breaking(old, &pick.item.cards)), ..Upgrade::default() };
     let paths: BTreeSet<&String> = before.keys().chain(pick.item.files.keys()).collect();
     for path in paths {
         if !registry::allowed(path) { return Err(bad(format!("Invalid file in {}/{RECORD}", local.dir))); }

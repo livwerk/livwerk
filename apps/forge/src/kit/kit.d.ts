@@ -29,7 +29,7 @@ interface Around { height: number | `${number}%`; azimuth?: number; offset?: num
 interface Put { sink?: number | boolean | `${number}%`; gap?: number; lean?: Words; spin?: number; follow?: boolean; float?: boolean; through?: boolean; by?: Grip | Where }
 type Grip = "origin" | "center" | "bottom" | "top" | "left" | "right" | "front" | "back" | "tip" | "root" | (string & {});
 type At = Put & Offs & { u?: number | `${number}%`; v?: number | `${number}%` };
-interface SocketHow { at: Where; facing?: Side | V3; size?: number | [min: number, max: number]; depth?: number; turn?: [min: number, max: number]; gap?: number; by?: string; note?: string }
+interface SocketHow { at?: Where; facing?: Side | V3; size?: number | [min: number, max: number]; depth?: number; turn?: [min: number, max: number]; gap?: number; by?: string; note?: string }
 interface Socket extends Spot { readonly name: string }
 interface Spot { slide(o: Offs & { u?: number | `${number}%`; v?: number | `${number}%` }): Spot; turn(o: Words): Spot }
 interface Line extends Spot { readonly radius: number }
@@ -287,8 +287,8 @@ declare var scene: {
   facing(to: View | Who | V3, o?: { of?: Who; within?: number }): { who: string; off: number }[];
   freeSpace(on: Who, o?: FreeAsk): Free[]; emptySpace(on: Who, o?: FreeAsk): Free[];
   report(): any;
-  describe(factory: PartFactory, filter?: { param?: string; slot?: string }): PieceDescription & { kind: "factory"; derived: boolean };
-  describe(piece: Piece, filter?: { param?: string; slot?: string; source?: boolean; joints?: boolean }): PieceDescription;
+  describe(factory: PartFactory, filter?: { param?: string; slot?: string; contract?: boolean }): PieceDescription & { kind: "factory"; derived: boolean };
+  describe(piece: Piece, filter?: { param?: string; slot?: string; source?: boolean; joints?: boolean; contract?: boolean }): PieceDescription;
   contour(points: V3[]): Contour3;
   between(a: Spot, b: Spot, o?: { gap?: RoomGap }): Room; between(a: Piece | string, b: Piece | string): string[];
   manual(): void;
@@ -362,7 +362,6 @@ declare function snow(on: Many<Piece | Crowd>, o?: Snow): Piece;
 type Snow = { depth?: number; cover?: number; patch?: number; melt?: number; press?: Many<Piece>; against?: Many<Piece>; bank?: number; lip?: number; lumps?: number; steep?: number; least?: number; cell?: number; seed?: number; mat?: Look; name?: string };
 declare function film(o: { size?: [number, number]; fps?: number; spp?: number; shutter?: number; sound?: string | { path: string; from?: number; gain?: number }; hdr?: boolean }): void;
 declare function shot(secs: number, o?: View & { to?: Many<View>; follow?: boolean; ease?: Ease; shake?: boolean | number; fade?: number; sky?: object | (() => void) }): { secs: number; start: number; end: number; at(k: number): number };
-declare function go<T extends Many<Piece> | string>(who: T, o: { at?: number; for?: number; ease?: Ease; [what: string]: unknown }): T;
 declare function settle(secs?: number): { calm: boolean };
 declare function wind(o: Words, gust?: number): void;
 declare function fire(where: Where, o?: { size?: number; at?: number; for?: number; smoke?: number; heat?: number; glow?: number; color?: string; seed?: number }): void;

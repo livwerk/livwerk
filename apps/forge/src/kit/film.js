@@ -8,7 +8,9 @@
   const KEYS = [...VIEW, "to", "follow", "ease", "shake", "fade", "sky"];
   const known = (o, l, who) => {
     const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
+    if (!odd) return;
+    const like = K.nearWord(odd, l);
+    throw new Error(who + " does not recognize " + odd + (like ? ". Did you mean " + like + "?" : ".") + " Options: " + l.join(", "));
   };
   API.film = (o) => {
     known(o, ["size", "fps", "spp", "sound", "hdr", "shutter"], "film");
@@ -139,6 +141,12 @@
     return { cam, sub: [...new Set(l[0].sub.spot || !s.o.look || s.to.some((x) => x.look !== undefined) ? [] : l[0].sub.all.flatMap(K.leavesOf).flatMap((p) => p.ids ?? []))] };
   };
 
+  K.eyeAt = (t, aspect) => {
+    const i = shots.findIndex((s) => t < s.end), no = i < 0 ? shots.length - 1 : i, s = shots[no];
+    if (!s) return null;
+    const n = Math.max(1, Math.round(s.secs * 24)), { cam } = eyesOf(s, no + 1, n, 24, aspect);
+    return cam[API.clamp(Math.round((t - s.start) * 24), 0, n)];
+  };
   K.shotEyes = () => {
     const [w, h] = cfg.size ?? [1280, 720];
     return engine.call("__bare", null) ? [] : shots.flatMap((s, i) => {
@@ -157,25 +165,40 @@
   Object.assign(K, { VIEW, known });
 
   K.film = () => {
-    const web = engine.call("__asked", null).web;
-    if (!shots.length || engine.call("__bare", null) || web && web !== "video") return;
+    shoot();
+    if (K.span > 0 && (K.acting() || K.simmed?.size) && !engine.call("__bare", null)) engine.call("clip.act", { secs: K.span, fps: 30, ...K.sampled(0, K.span, 30) });
+  };
+  const shoot = () => {
+    const asked = engine.call("__asked", null), web = asked.web;
+    if (engine.call("__bare", null)) return;
+    if (!shots.length) {
+      K.span = K.lasts();
+      if (K.hitsLeft()) K.unfold(K.span);
+      return;
+    }
+    K.pace = cfg.fps ?? 24;
+    if (web && web !== "video") return void K.unfold(K.span = shots.at(-1).end);
     if (web && (cfg.hdr || cfg.sound || shots.some(s => s.fade))) throw new Error("Browser video supports SDR shots with hard cuts and no soundtrack. Remove hdr, sound and fade for this export.");
     K.season();
     const draft = engine.call("__draft", null), dir = (engine.call("__out", null) ?? ".").replace(/\\/g, "/");
     const [w, h] = cfg.size ?? [1280, 720], k = draft ? Math.min(1, 640 / Math.max(w, h)) : 1;
     const even = (x) => Math.max(64, Math.round(x * k / 2) * 2), fps = draft ? Math.min(12, cfg.fps ?? 24) : cfg.fps ?? 24;
     const size = [even(w), even(h)], quality = draft ? { spp: 8, denoise: 1, steps: 1, ai: false } : { spp: cfg.spp ?? 16, denoise: 0.7, steps: 4 };
-    const total = shots.at(-1).end, issues = [], done = [], sim = K.simulate(total), air = K.burn(total), wet = K.flow(total, draft), only = engine.call("__only", null);
+    const total = K.span = shots.at(-1).end, issues = [], done = [], sim = K.unfold(total);
+    if (asked.render === false && engine.call("__out", null) === null) return;
+    K.groom(total);
+    const air = K.burn(total), wet = K.flow(total, draft), only = engine.call("__only", null);
     if (sim && !draft && !sim.breaks.length && K.wantsBreak) issues.push("No fracture occurred. Impact was too weak; decrease tough");
-    if (K.acting()) {
-      const loose = new Set(K.all.filter((p) => p.through).flatMap((p) => p.ids ?? [])), tracks = K.tracks(0, total, 8).filter((x) => !x.ids.every((id) => loose.has(id))), many = Math.min(24, Math.ceil(total * 2));
-      if (tracks.length) issues.push(...API.forge.call("film.clash", { tracks, times: Array.from({ length: many + 1 }, (_, i) => total * i / many) }).issues);
-    }
+    if (sim) issues.push(...engine.call("clip.faults", {}).map((x) => x.text));
+    if (K.acting()) issues.push(...K.clashes(total).issues);
+    const tone = K.tone(shots, size, (s, i) => eyesOf(s, i + 1, 1, fps, size[0] / size[1]).cam);
     let device = "";
     shots.forEach((s, i) => {
       if (only && !only.includes(i + 1)) return;
       const n = Math.max(1, Math.round(s.secs * fps)), { cam, sub } = eyesOf(s, i + 1, n, fps, size[0] / size[1]);
-      const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, tracks: K.tracks(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: 3 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
+      const meter = tone(s, i, cam);
+      K.staged?.(cam, size);
+      const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, ...K.sampled(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: 3 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, meter, fur: K.furMark() || undefined, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
       device = r.device;
       issues.push(...r.issues.map((x) => "Shot " + (i + 1) + ": " + x));
       done.push({ path: r.path, secs: r.secs, fade: only ? 0 : s.fade });

@@ -1,4 +1,4 @@
-# Film: camera moves, animation, fire, smoke
+# Film: shots, camera moves, fire, smoke
 
 Needs ffmpeg on the desktop. A script with shot writes an mp4 and a storyboard next to the model. Try --draft first.
 
@@ -20,8 +20,6 @@ shot(seconds, view): shots follow one another.
   lens f focus   focal length in mm, aperture, what is sharp
   side follow shake roll fade ease   framing and motion
   sky      { pitch: 11, color: [1, 0.62, 0.32], intensity: 3 }; help film.sky
-go(piece, { at, for, … }): seconds; attached pieces follow.
-  to hop spin lean grow pop hide about   what it does
-  every: 2    repeats every 2 seconds
+Moving things: help motion (go, keys, attach, characters, checks).
 Physics options work too (help physics). Film only: fire(spot, { size }), smoke(spot, { size, color }).
 film({ size, fps, sound: "music.mp3", hdr }) is optional. Signatures: help api film shot go.

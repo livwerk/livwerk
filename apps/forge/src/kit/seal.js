@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const { V, Fr, Piece } = K;
-  const HELD = ["kids", "stood", "spec", "opts", "spots", "path", "soft", "mated", "born", "redo", "raw", "pinned", "zones"];
+  const HELD = ["kids", "stood", "spec", "opts", "spots", "path", "soft", "mated", "born", "redo", "raw", "pinned", "zones", "gauges"];
   const kept = new Map(), fresh = new Set();
   K.watching = [];
   K.epoch = 0;
@@ -105,10 +105,17 @@
     return p;
   };
   K.again = (p) => shut(p.unit, p.seal, p.run);
-  const shut = (unit, r, run) => {
-    const p = K.make(r.name, r.kind, {}, {});
+  K.dress = (from, to) => {
+    const q = K.make(from.name, from.kind, {}, {});
+    K.all.splice(K.all.indexOf(q), 1);
+    Object.defineProperties(to, Object.getOwnPropertyDescriptors(q));
+    shut(from.unit, from.seal, from.run, to);
+    for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(from))) if ("value" in d) to[k] = d.value;
+    return to;
+  };
+  const shut = (unit, r, run, p = K.make(r.name, r.kind, {}, {})) => {
     HELD.forEach((k) => Object.defineProperty(p, k, { configurable: true, enumerable: true, get: () => { open(p, run); return p[k]; }, set: (v) => { open(p, run); p[k] = v; } }));
-    return Object.assign(p, { unit, seal: r, run, key: r.identity, own: r.own, asis: r.asis, slight: r.slight, locked: r.locked, afloat: r.afloat, through: r.through, crew: r.crew, tagged: r.tagged });
+    return Object.assign(p, { unit, seal: r, run, key: r.identity, own: r.own, asis: r.asis, slight: r.slight, locked: r.locked, afloat: r.afloat, through: r.through, crew: r.crew, tagged: r.tagged, phys: r.phys });
   };
   const open = (p, run) => {
     HELD.forEach((k) => delete p[k]);
@@ -150,7 +157,7 @@
       return p;
     }
     const at = rels(p), rel = (q) => { for (let x = q; x; x = x.parent) if (at.has(x)) return at.get(x); };
-    Object.assign(r, { name: p.name, identity: p.key, own: p.own, asis: p.asis, slight: p.slight, locked: p.locked, kind: p.kind, afloat: p.afloat, through: p.through, crew: p.crew, tagged: p.tagged, mats: [...rec.mats].map(([id, m]) => [m[0], m[1], id, m[2]]) });
+    Object.assign(r, { name: p.name, identity: p.key, own: p.own, asis: p.asis, slight: p.slight, locked: p.locked, kind: p.kind, afloat: p.afloat, through: p.through, crew: p.crew, tagged: p.tagged, phys: p.phys, mats: [...rec.mats].map(([id, m]) => [m[0], m[1], id, m[2]]) });
     r.game = own.some((q) => q !== p && (q.game || K.sealed(q) && q.seal.game)) || own.some((q) => !K.sealed(q) && K.hinged(q));
     if (!p.stood && p.kind !== "group" && p.kind !== "csg") r.drawn = !!(p.asis || p.path || p.kind === "lathe" || p.kind === "extrude" || p.kids.length);
     if (p.stood) r.rest = K.glance(() => p.stood.local());

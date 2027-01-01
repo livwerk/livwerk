@@ -11,12 +11,18 @@ pub const PAGES: &[(&str, &str, u32)] = &[
     ("joints", include_str!("guide/joints.md"), PAGE),
     ("parts", include_str!("guide/parts.md"), PAGE),
     ("packages", include_str!("guide/packages.md"), PAGE),
+    ("interfaces", include_str!("pages/interfaces.md"), PAGE),
     ("export", include_str!("guide/export.md"), PAGE),
     ("checking", include_str!("guide/checking.md"), PAGE),
     ("trees", include_str!("pages/trees.md"), PAGE),
     ("buildings", include_str!("pages/buildings.md"), PAGE),
+    ("worlds", include_str!("pages/worlds.md"), PAGE),
     ("physics", include_str!("pages/physics.md"), PAGE),
+    ("ropes", include_str!("pages/ropes.md"), PAGE),
+    ("motion", include_str!("pages/motion.md"), PAGE),
+    ("character", include_str!("pages/character.md"), PAGE),
     ("film", include_str!("pages/film.md"), PAGE),
+    ("fur", include_str!("pages/fur.md"), PAGE),
     ("sculpt", include_str!("pages/sculpt.md"), PAGE),
     ("photo", include_str!("pages/photo.md"), PAGE),
     ("assets", include_str!("pages/assets.md"), PAGE),
@@ -25,14 +31,15 @@ pub const PAGES: &[(&str, &str, u32)] = &[
 ];
 
 pub const ALIAS: &[(&str, &str)] = &[
+    ("rope", "ropes"), ("chain", "ropes"), ("cloth", "physics cloth"), ("jelly", "physics jelly"), ("simulate", "physics simulate"),
     ("start", "guide"), ("livwerk", "guide"), ("kit", "guide"), ("kit all", "guide"), ("api", "guide"),
     ("kit shapes", "shapes"), ("kit place", "placement"), ("place", "placement"), ("rooms", "placement room"), ("spots", "placement relation"), ("measure", "placement measure"),
     ("kit repeat", "repetition"), ("repeat", "repetition"), ("kit look", "materials basic"), ("material", "materials"), ("looks", "materials"), ("kit stock", "materials wood"), ("stock", "materials wood"), ("kit ware", "examples"),
     ("boolean", "booleans"), ("kit curvy", "surfaces"), ("curvy", "surfaces"), ("kit assemble", "joints assemble"), ("game", "joints hinge"), ("joint", "joints"), ("mechanisms", "joints assemble"), ("door", "joints hinge"), ("doors", "joints hinge"), ("drawers", "joints hinge"),
-    ("part", "parts"), ("parameters", "parts parameters"), ("vary", "parts parameters"), ("project", "parts files"), ("script", "parts files"), ("derive", "parts derive"), ("slots", "parts slots"), ("package", "packages"), ("npm", "packages"), ("lock", "packages use"), ("pack", "packages zip"),
+    ("part", "parts"), ("parameters", "parts parameters"), ("vary", "parts parameters"), ("project", "parts files"), ("script", "parts files"), ("derive", "parts derive"), ("slots", "parts slots"), ("goals", "parts goals"), ("release", "packages release"), ("button", "interact"), ("interface", "interfaces"), ("mount", "interfaces mount"), ("sockets", "interfaces mount"), ("replace", "interfaces replace"), ("upgrade", "interfaces replace"), ("package", "packages"), ("npm", "packages"), ("lock", "packages use"), ("pack", "packages zip"),
     ("budgets", "export budget"), ("report", "export budget"), ("rendering", "export render"), ("printing", "export print"),
     ("inspect", "checking inspect"), ("steps", "checking inspect"), ("ask", "checking"), ("check", "checking"), ("finish", "checking"), ("errors", "checking errors"), ("error", "checking errors"), ("troubleshooting", "checking errors"),
-    ("tree", "trees"), ("building", "buildings"), ("terrain", "buildings ground"), ("organic", "sculpt"), ("sculpting", "sculpt"), ("fit", "photo"), ("asset", "assets"), ("state", "interact"),
+    ("tree", "trees"), ("hair", "fur"), ("plush", "fur"), ("feathers", "fur"), ("building", "buildings"), ("terrain", "buildings ground"), ("world", "worlds"), ("tiles", "worlds tiles"), ("streaming", "worlds tiles"), ("organic", "sculpt"), ("sculpting", "sculpt"), ("fit", "photo"), ("asset", "assets"), ("state", "interact"), ("animation", "motion"), ("animate", "motion"), ("timeline", "motion check"), ("characters", "character"), ("bones", "character"), ("skeleton", "character"),
     ("import", "cli"), ("run", "cli run"), ("flags", "cli"), ("trace", "cli output"), ("commands", "groups"), ("all", "groups"), ("topic", "topics"),
 ];
 

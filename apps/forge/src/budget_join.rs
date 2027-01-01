@@ -16,8 +16,21 @@ fn names(v: &Value) -> impl Iterator<Item = &str> {
 }
 
 pub fn geared(st: &Stage) -> BTreeSet<String> {
-    let own = list(&st.gear, "solids").filter_map(|s| s["id"].as_str().map(str::to_string));
+    let own = crate::glb_act::busy(st).into_iter().chain(list(&st.gear, "solids").filter_map(|s| s["id"].as_str().map(str::to_string)));
     own.chain(list(&st.gear, "joints").flat_map(|j| names(&j["ids"]).chain(j["with"].as_str()).map(str::to_string).collect::<Vec<_>>())).collect()
+}
+
+fn rename(v: &mut Value, to: &dyn Fn(&str) -> String) {
+    match v {
+        Value::Array(l) => l.iter_mut().for_each(|x| rename(x, to)),
+        Value::Object(m) => for (k, x) in m.iter_mut() {
+            if k != "ids" { rename(x, to); continue; }
+            let mut l: Vec<String> = Vec::new();
+            names(x).map(to).for_each(|n| if !l.contains(&n) { l.push(n) });
+            *x = json!(l);
+        },
+        _ => {}
+    }
 }
 
 fn swings(st: &Stage) -> BTreeMap<String, String> {
@@ -25,6 +38,7 @@ fn swings(st: &Stage) -> BTreeMap<String, String> {
     for (k, j) in list(&st.gear, "joints").enumerate() {
         names(&j["ids"]).for_each(|i| out.entry(i.to_string()).or_default().push_str(&format!("{k},")));
     }
+    crate::glb_act::busy(st).into_iter().for_each(|i| { let own = format!("{i},"); out.entry(i).or_default().push_str(&own); });
     out
 }
 
@@ -86,6 +100,9 @@ fn merge(st: &mut Stage, ids: &mut Vec<String>, set: &[String], base: &str) -> S
             names(&j["ids"]).map(to).for_each(|n| if !l.contains(&n) { l.push(n) });
             j["ids"] = json!(l);
             j["with"] = j["with"].as_str().map_or(Value::Null, |w| json!(to(w)));
+        }
+        if !gear["interact"].is_null() {
+            rename(&mut gear["interact"], &to);
         }
     }
     let mut whole = Mesh::new();

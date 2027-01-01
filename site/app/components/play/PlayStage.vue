@@ -107,6 +107,13 @@ const selected = computed(() => {
   return { id, size, at: run.sheet.lines[id] }
 })
 
+const turns = ref(0)
+const handle = computed(() => (turns.value, activeView.value && selected.value && stage?.operable(selected.value.id)) || null)
+function operate() {
+  if (selected.value) stage?.operate(selected.value.id)
+  turns.value++
+}
+
 const views: { id: View; icon: string }[] = [
   { id: 'home', icon: 'i-lucide-box' },
   { id: 'front', icon: 'i-lucide-square' },
@@ -148,9 +155,7 @@ defineExpose({
         </UTooltip>
       </div>
       <div class="pointer-events-auto flex rounded-lg border border-default bg-default/90 p-0.5 shadow-sm" role="group" :aria-label="t('stage.display')">
-        <UTooltip v-if="animated" :text="t(playing ? 'stage.pause' : 'stage.play')">
-          <UButton :icon="playing ? 'i-lucide-pause' : 'i-lucide-play'" :aria-label="t(playing ? 'stage.pause' : 'stage.play')" @click="playing = !playing" />
-        </UTooltip>
+        <PlayMotion v-if="animated" v-model="playing" />
         <UTooltip v-if="gpu" :text="t('live.enter')">
           <UButton icon="i-lucide-sun" :aria-label="t('live.enter')" @click="prefs.saved.live = true" />
         </UTooltip>
@@ -168,6 +173,7 @@ defineExpose({
         <span class="marked figure truncate px-1 font-semibold">{{ selected.id }}</span>
         <span v-if="selected.size" class="whitespace-nowrap text-muted">{{ f.size(selected.size) }}</span>
         <button v-if="selected.at" type="button" class="figure cursor-pointer truncate text-toned underline decoration-accented underline-offset-3 hover:text-highlighted" @click="run.gotoPart(selected.id, true)">{{ selected.at.file }}:{{ selected.at.line }}</button>
+        <UButton v-if="handle" size="xs" :icon="!handle.opens ? 'i-lucide-pointer' : handle.open ? 'i-lucide-door-closed' : 'i-lucide-door-open'" :label="t(!handle.opens ? 'stage.use' : handle.open ? 'stage.shut' : 'stage.open')" @click="operate" />
         <UButton icon="i-lucide-x" size="xs" :aria-label="t('stage.deselect')" @click="run.selected = ''" />
       </div>
       <span v-else />

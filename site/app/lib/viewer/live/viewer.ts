@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { activeView, sceneInfo, sceneStage } from '../active'
 import { Display, type DisplayOptions } from '../display'
 import { type Model, boxOf, freeModel, makeLoader, readModel } from '../model'
+import { operable } from '../operate'
+import { Player } from '../player'
 import { reuse } from '../reuse'
 import { lawn } from './lawn'
 import { Live, type Quality } from './live'
@@ -20,7 +22,7 @@ export class LiveStage {
   private controls: OrbitControls
   private model?: Model
   private display?: Display
-  private mixer?: T.AnimationMixer
+  private player?: Player
   private settings: DisplayOptions = { scope: 'All', anchor: '', radius: 1, detail: 'Full' }
   private selected = ''
   private view = ''
@@ -49,11 +51,16 @@ export class LiveStage {
       return busy || !!this.display?.pending
     }, 90)
     this.live.every(dt => {
-      if (!this.mixer || !this.live.playing) return false
-      this.mixer.update(dt)
+      if (!this.player || !this.live.playing) return false
+      this.player.step(dt)
       this.live.shade()
       return true
     }, 10)
+    this.live.every(dt => {
+      const busy = !!this.model?.operator?.step(dt)
+      if (busy) this.live.shade()
+      return busy
+    }, 12)
   }
 
   init() {
@@ -61,7 +68,17 @@ export class LiveStage {
   }
 
   get animated() {
-    return !!this.mixer
+    return !!this.player
+  }
+
+  get moment() {
+    return { time: this.player?.time ?? 0, secs: this.player?.secs ?? 0 }
+  }
+
+  seek(time: number) {
+    this.player?.seek(time)
+    this.live.shade()
+    this.live.touch()
   }
 
   set playing(on: boolean) {
@@ -132,6 +149,15 @@ export class LiveStage {
     else if (this.settings.detail !== 'Full') this.configure({})
   }
 
+  operable(id: string) {
+    return operable(this.model, id)
+  }
+
+  operate(id: string) {
+    this.operable(id)?.press()
+    this.live.touch()
+  }
+
   focus(id: string) {
     const parts = this.model?.parts.get(id)
     if (!parts?.length) return this.look(this.view)
@@ -166,8 +192,9 @@ export class LiveStage {
       for (const m of [o.material].flat()) if (m.map) m.map.anisotropy = live.grade.anisotropy
     })
     this.display?.dispose()
-    this.mixer?.stopAllAction()
-    this.mixer = undefined
+    const phase = fresh || !this.player?.secs ? 0 : this.player.time / this.player.secs
+    this.player?.stop()
+    this.player = undefined
     if (old && activeView.value?.model === old) activeView.value = null
     live.blocks.remove('model')
     const kept = old ? reuse(old, model) : new Set<T.Object3D>()
@@ -178,10 +205,7 @@ export class LiveStage {
     }
     await live.blocks.add('model', model.root, { box: model.box })
     this.sow()
-    if (model.clips[0]) {
-      this.mixer = new T.AnimationMixer(model.root)
-      this.mixer.clipAction(model.clips[0]).play()
-    }
+    if (model.clips[0]) this.player = new Player(model, phase)
     if (!old || fresh || view !== this.view) this.look(view)
     activeView.value = { model, camera: live.camera, canvas: live.canvas, scene: live.scene, controls: this.controls, touch: () => live.touch() }
     sceneStage.value = this
