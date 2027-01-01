@@ -152,6 +152,13 @@ export const useRun = defineStore('run', () => {
       controller.signal.throwIfAborted()
       if (preview) return { id: mine, ok: true, cancelled: false, error: null, ...preview, ms: { total: performance.now() - since.value, script: 0, villa: 1 } }
     }
+    if (!formal && !scope) {
+      const controller = download = new AbortController()
+      const { readyMade } = await import('~/lib/viewer/ready')
+      const ready = await readyMade(project, controller.signal)
+      controller.signal.throwIfAborted()
+      if (ready) return { id: mine, ok: true, cancelled: false, error: null, ...ready, ms: { total: performance.now() - since.value, script: 0 } }
+    }
     const result = await host.run({
       files: project.files,
       entry: module || project.entry,

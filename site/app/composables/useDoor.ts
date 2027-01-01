@@ -36,8 +36,9 @@ export function useDoor() {
     run.start()
   }
 
-  async function example(id: string, finish?: string) {
+  async function example(id: string, finish?: string, spokes = 0) {
     const p = await loadExample(id)
+    if (p && id === 'supercar' && spokes >= 5 && spokes <= 14) p.vars.spokes = Math.round(spokes)
     if (p && finish && showcases.find(s => s.source?.example === id)?.shots.some(shot => shot.finish === finish)) p.vars.finish = finish
     if (p) enter(p, textOf(examples.find((e) => e.id === id)?.text).title ?? id)
     return !!p
@@ -81,7 +82,7 @@ export function useDoor() {
     if (had) files.loaded = true
     if (hash || id || spec) history.replaceState(history.state, '', location.pathname)
     if (link) return enter(link, link.name)
-    if (id && (await example(id, typeof query.finish === 'string' ? query.finish : undefined))) return
+    if (id && (await example(id, typeof query.finish === 'string' ? query.finish : undefined, Number(query.spokes)))) return
     if (spec && (await part(spec, text(query.slot), text(query.with)))) return
     if (had) return void run.start()
     if (examples[0]) return void (await example(examples[0].id))

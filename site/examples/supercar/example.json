@@ -1,0 +1,17 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 0.7,
+  "tags": [
+    "mechanical",
+    "modules",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "ready": "/hero/supercar",
+  "text": {
+    "en": {
+      "title": "Track C",
+      "blurb": "A mid-engine track car in code alone: body, cabin, V8 and tire tread. Swing the doors, lift the engine cover or respoke the wheels."
+    }
+  }
+}

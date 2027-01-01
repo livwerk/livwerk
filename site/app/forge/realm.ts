@@ -83,6 +83,18 @@ export class Realm {
 interface Piece { parent?: Piece; kind?: string; shell?: boolean; game?: unknown; twin?: Piece; added?: boolean; hidden?: boolean; ids?: string[]; site?: Error; kids?: Piece[]; seal?: unknown; name?: string }
 interface Kit { all: Piece[]; sites: Map<string, Error> }
 
+function inside(piece: Piece, path: string[]): Piece {
+  const [name, ...rest] = path
+  if (!name || piece.seal) return piece
+  for (const kid of piece.kids ?? []) {
+    if (kid.shell || kid.name === 'pair') {
+      const found = inside(kid, path)
+      if (found !== kid) return found
+    } else if (kid.name === name || kid.name === name.replace(/\d+$/, '')) return inside(kid, rest)
+  }
+  return piece
+}
+
 function places(kit: Kit | undefined, find: (stack: string) => { file: string; line?: number; column?: number } | null): Record<string, { file: string; line?: number; column?: number }> {
   const out: Record<string, { file: string; line?: number; column?: number }> = {}
   if (!kit) return out
@@ -92,8 +104,13 @@ function places(kit: Kit | undefined, find: (stack: string) => { file: string; l
   }
   for (const piece of kit.all) {
     if (!piece.ids?.length || !piece.site) continue
-    const at = find(String(piece.site.stack ?? ''))
-    if (at) for (const id of piece.ids) out[id] = at
+    const seen = new Map<Piece, ReturnType<typeof find>>()
+    for (const id of piece.ids) {
+      const from = inside(piece, id.split('.').slice(1))
+      if (!seen.has(from)) seen.set(from, find(String((from.site ?? piece.site).stack ?? '')))
+      const at = seen.get(from)
+      if (at) out[id] = at
+    }
   }
   return out
 }
