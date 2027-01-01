@@ -73,7 +73,7 @@
     };
     return designRule(p, relation, rule, refs, check);
   };
-  K.longBoxes = new WeakSet();
+  (K.keyed ??= []).push(K.longBoxes = new WeakSet());
   const make = (name, shape, opts) => {
     if (shape !== "rod") opts = { ...opts, section: dims(opts?.section, 2, "section") };
     else dim(opts?.radius, "rod radius");

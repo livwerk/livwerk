@@ -29,7 +29,7 @@ interface Around { height: number | `${number}%`; azimuth?: number; offset?: num
 interface Put { sink?: number | boolean | `${number}%`; gap?: number; lean?: Words; spin?: number; follow?: boolean; float?: boolean; through?: boolean; by?: Grip | Where }
 type Grip = "origin" | "center" | "bottom" | "top" | "left" | "right" | "front" | "back" | "tip" | "root" | (string & {});
 type At = Put & Offs & { u?: number | `${number}%`; v?: number | `${number}%` };
-interface SocketHow { at: Where; facing?: Side | V3; size?: number | [min: number, max: number]; depth?: number; turn?: [min: number, max: number]; gap?: number; by?: string; note?: string }
+interface SocketHow { at?: Where; facing?: Side | V3; size?: number | [min: number, max: number]; depth?: number; turn?: [min: number, max: number]; gap?: number; by?: string; note?: string }
 interface Socket extends Spot { readonly name: string }
 interface Spot { slide(o: Offs & { u?: number | `${number}%`; v?: number | `${number}%` }): Spot; turn(o: Words): Spot }
 interface Line extends Spot { readonly radius: number }

@@ -16,6 +16,7 @@
     const shape = typeof own === "string" ? own : SHAPE[p.kind] ?? "hull";
     return { shape, at: (p.mid.some((x) => Math.abs(x) > 1e-9) ? mid : at).map(six), rot: rot.map(six), size: size.map(six) };
   };
+  const aimed = (f, { axis, slide }) => V.mul(V.norm(Fr.dir(f, axis)), f.flip && !slide ? -1 : 1).map(six);
   const localJoint = (p, what) => {
     const { side } = p.game[what], slide = what === "rail";
     const d = K.WORDS[side];
@@ -23,13 +24,10 @@
     const axis = slide ? d : { left: Y, right: neg(Y), top: neg(X), bottom: X }[side];
     return { at, axis, slide };
   };
-  K.localJoint = localJoint;
-  K.jointFrame = (p, f, value) => {
-    for (let q = p; q; q = q.parent) {
-      if (q.flip || q.held || q.guest || q.mated) throw new Error(K.say(p) + ": initial joint positions cannot be set on mirrored, assembled or borrowed parts");
-    }
+  K.jointFrame = (p, f, value, kind) => {
+    if (p.held || p.guest || p.mated) throw new Error(K.say(p) + ": initial joint positions cannot be set on assembled or borrowed parts");
     if (!value) return f;
-    if (p.game.rail) return Fr.then(f, { ...Fr.ID, t: V.mul(K.WORDS[p.game.rail.side], value) });
+    if (kind ? kind === "rail" : p.game.rail) return Fr.then(f, { ...Fr.ID, t: V.mul(K.WORDS[p.game.rail.side], value) });
     const { at, axis } = localJoint(p, "hinge");
     const m = Fr.ID.m.map((c) => V.turn(c, axis, value));
     return Fr.then(f, { ...Fr.ID, m, t: V.sub(at, Fr.app(m, at)) });
@@ -37,7 +35,7 @@
   const turn = (p, root, what) => {
     const joint = p.game[what], f = p.seen(root), { at, axis, slide } = localJoint(p, what);
     const range = joint.value === undefined ? joint.range : joint.range.map((x) => x - joint.value);
-    return { of: p.name, at: Fr.point(f, at).map(six), axis: V.norm(Fr.dir(f, axis)).map(six), range: slide ? range.map((x) => six(x * f.s)) : range, slide: slide || undefined };
+    return { of: p.name, at: Fr.point(f, at).map(six), axis: aimed(f, { axis, slide }), range: slide ? range.map((x) => six(x * f.s)) : range, slide: slide || undefined };
   };
   const turns = (l) => l.flatMap((q) => ["hinge", "rail"].filter((w) => q.game?.[w]).map((w) => [q, w]));
   K.describeJoints = (p, pathOf, children) => {
@@ -64,7 +62,7 @@
     }
     return { joints, jointCount, jointsDeferred };
   };
-  const mated = (l, root) => l.filter(K.hinged).flatMap((q) => { const f = q.seen(root); return K.jointed(q).map((j) => ({ ...j, asm: q, at: Fr.point(f, j.at).map(six), axis: V.norm(Fr.dir(f, j.axis)).map(six), range: j.slide ? j.range.map((x) => six(x * f.s)) : j.range.map(six) })); });
+  const mated = (l, root) => l.filter(K.hinged).flatMap((q) => { const f = q.seen(root); return K.jointed(q).map((j) => ({ ...j, asm: q, at: Fr.point(f, j.at).map(six), axis: aimed(f, j), range: j.slide ? j.range.map((x) => six(x * f.s)) : j.range.map(six) })); });
   const riding = (p, on) => {
     for (let q = K.carrier(p), i = 0; q && i < 64; q = K.carrier(q), i++) if (q === on) return true;
     return false;
@@ -112,7 +110,7 @@
         const w = Fr.then(f, { ...Fr.ID, m });
         return { id, shape: own ?? (kind === "ball" || kind === "csg" || flat(w) && (kind !== "cylinder" || Math.abs(w.m[1][1]) > 0.99) ? SHAPE[kind] : undefined) ?? "hull" };
       }),
-      joints: g.joints.map((j) => ({ ...j, who: join(p, j.who), names: j.names.map((n) => join(p, n)), asm: j.asm === undefined ? undefined : join(p, j.asm), at: Fr.point(f, j.at).map(six), axis: V.norm(Fr.dir(f, j.axis)).map(six), range: j.slide ? j.range.map((x) => six(x * f.s)) : j.range })),
+      joints: g.joints.map((j) => ({ ...j, who: join(p, j.who), names: j.names.map((n) => join(p, n)), asm: j.asm === undefined ? undefined : join(p, j.asm), at: Fr.point(f, j.at).map(six), axis: aimed(f, j), range: j.slide ? j.range.map((x) => six(x * f.s)) : j.range })),
     };
   };
   const climb = function* (p) {

@@ -3,7 +3,7 @@ interface Piece { bone(name: string): Bone }
 type Moments<T> = [seconds: number, value: T][];
 type Grow = number | V3;
 interface When { at?: number; for?: number; ease?: Ease }
-interface GoHow extends When { to?: Words | Where; hop?: number; hops?: number; spin?: number; lean?: Words; grow?: Grow; roll?: boolean; pop?: boolean; hide?: boolean; path?: Piece | Where[]; face?: boolean; orbit?: number; joint?: number | Record<string, number>; every?: number; stagger?: number; about?: Where | "center" | "foot" | "top" }
+interface GoHow extends When { to?: Words | Where; hop?: number; hops?: number; spin?: number; lean?: Words; grow?: Grow; roll?: boolean; pop?: boolean; hide?: boolean; path?: Piece | Where[]; face?: boolean; orbit?: number; joint?: number | Record<string, number>; open?: number | Record<string, number>; every?: number; stagger?: number; about?: Where | "center" | "foot" | "top" }
 interface GoPhysics { at?: number; fall?: boolean; break?: boolean | number; cloth?: boolean; jelly?: boolean; push?: Words; turn?: Words; spin?: number; bounce?: number; heavy?: number; grip?: number; tough?: number; pin?: unknown; stiff?: number; inner?: Look; seed?: number }
 declare function go<T extends Many<Piece> | string>(who: T, how: GoHow | GoPhysics | { swim: Words | Where[]; [what: string]: unknown }): T;
 interface Keyed { to?: Moments<Words | Where>; spin?: Moments<number>; lean?: Moments<Words>; grow?: Moments<Grow>; hide?: Moments<boolean | number>; color?: Moments<Hex>; rough?: Moments<number>; metal?: Moments<number>; glow?: Moments<Hex | 0 | { color?: Hex; temperature?: number; power?: number }>; joint?: Moments<number> | Record<string, Moments<number>>; face?: Record<string, Moments<number>> }

@@ -4,6 +4,7 @@
   const FIELDS = ["left", "right", "up", "down", "front", "back", "spin", "lean", "grow", "glow", "hide"], usual = 0.6;
   let tape = null;
   const wired = K.wired = new Set();
+  (K.keyed ??= []).push(wired);
   const free = (p) => {
     p.freed = true;
     for (let q = p.parent; q; q = q.parent) K.touch(q);

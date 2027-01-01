@@ -22,7 +22,7 @@ go(car, { path: road | [[0, 0, 0], [1, 0, 1]], for: 4 })    its front leads; fac
 go(moon, { orbit: 360, about: planet, every: 8 })           one circle every 8 s
 go(boat, { to: { up: 0.02 }, every: 3 })                    back and forth forever
 go(tiles, { pop: true, stagger: 0.05 })                     one after another
-go(lamp, { joint: { elbow: 80 }, for: 1 })                  hinge, rail and assemble joints; go(door, { joint: 90 })
+go(chest, { open: { drawer: 1 }, for: 0.5 })                0 closed, 1 fully open; joint: { elbow: 80 } in degrees or meters
 ```
 
 ## keys: values at moments, for one property each

@@ -9,7 +9,7 @@
     const m = [0, 1, 2].map((i) => [r[0][i], r[1][i], r[2][i]]);
     return { m, t: V.mul(Fr.app(m, a.t), -1) };
   };
-  const KEYS = ["at", "for", "to", "hop", "hops", "spin", "lean", "grow", "roll", "pop", "hide", "path", "face", "orbit", "joint", "every", "stagger", "about", "ease"];
+  const KEYS = ["at", "for", "to", "hop", "hops", "spin", "lean", "grow", "roll", "pop", "hide", "path", "face", "orbit", "joint", "open", "every", "stagger", "about", "ease"];
   const acts = new Map();
   const plain = (x) => x && K.record(x);
   K.cast = (who, use) => {
@@ -49,7 +49,8 @@
       if (o.grow !== undefined) a.grow = big(o.grow, say);
       if (o.path !== undefined) a.way = K.way(o.path, say);
       if (o.joint !== undefined) K.jointGo(p, o.joint, a);
-      if (o.joint !== undefined && !KEYS.some((k) => !["at", "for", "joint", "every", "stagger", "ease"].includes(k) && o[k] !== undefined)) return;
+      if (o.open !== undefined) K.jointOpen(p, o.open, a);
+      if ((o.joint ?? o.open) !== undefined && !KEYS.some((k) => !["at", "for", "joint", "open", "every", "stagger", "ease"].includes(k) && o[k] !== undefined)) return;
       const l = acts.get(p) ?? [];
       l.push(a);
       l.sort((a, b) => a.at - b.at);
