@@ -22,7 +22,7 @@ export const part = {
 
 export default ({ width, height, depth, drawers, timber, paint }, { pull: Pull = BarPull }) => {
   const legs = mm(150), oak = wood({ color: timber }), inner = look({
-    name: "birch", color: "#d9be94", rough: 0.62, size: 512,
+    name: "birch", color: "#d9be94", rough: 0.62, size: 512, tile: 0.19,
     on: [{ noise: [5, 160], color: "#c3a171", mix: 0.5 }],
   })
   const front = paint ? { color: paint, rough: 0.5 } : oak
