@@ -27,6 +27,7 @@ pub fn shoot(mut cast: Cast, mut set: Setup, a: &Value, t: &Take) -> Result<Valu
     let mut watch = Watch::new(&cast, &args::strs(a, "subject"), t.fps);
     let mut slow = Slow::new(&cast);
     let mut hand = super::Hand::default();
+    let mut lit = crate::reel_skin::Lit::new(&set, &a["lights"]);
     let mut enc = Enc::new(&path, w, h, t.fps, 12, false)?;
     let picks = [t.many / 12, t.many / 2, t.many - 1 - t.many / 12];
     let (mut thumbs, mut told, mut last): (Vec<Tex>, Vec<String>, Option<Vec<u8>>) = (Vec::new(), Vec::new(), None);
@@ -36,6 +37,8 @@ pub fn shoot(mut cast: Cast, mut set: Setup, a: &Value, t: &Take) -> Result<Valu
             set.cam = (t.eye)(f as f32);
             set.cam.aperture = 0.0;
             set.time = now;
+            lit.shine(&mut set, now);
+            cast.paint(now);
             let (at, _, tris) = cast.step(now, true, Some((&set.cam, w as f32 / h as f32)))?;
             let sc = slow.scene(&cast, &tris);
             let d = draw(&View { sc: &sc, set: &set, floor: u32::MAX, size: (w, h), seed: 1, time: now, at: Some(&at) }, style, &mut hand);
@@ -63,5 +66,8 @@ pub fn shoot(mut cast: Cast, mut set: Setup, a: &Value, t: &Take) -> Result<Valu
     crate::cmd_io::save_png(&pic, &strip)?;
     let mut issues = watch.tell(&names);
     issues.extend(told);
+    if !cast.st.plumes.is_empty() {
+        issues.push("Smoke and fire are left out: drawn styles do not show them yet. Use the realistic style for this shot".into());
+    }
     Ok(json!({"path": path.display().to_string(), "passes": [pic.display().to_string()], "device": "cpu", "frames": t.many, "secs": t.many as f32 / t.fps, "issues": issues, "style": style["name"], "ms": t0.elapsed().as_millis() as u64}))
 }

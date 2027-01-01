@@ -159,7 +159,7 @@ pub fn numbers(x: &[f64; 4]) -> Value {
 }
 
 pub fn husk(st: &Stage) -> Stage {
-    Stage { mats: st.mats.clone(), texs: st.texs.clone(), tiles: st.tiles.clone(), rigs: st.rigs.clone(), clips: st.clips.clone(), clouds: st.clouds.clone(), motions: st.motions.clone(), phys: st.phys.clone(), notes: st.notes.clone(), gear: st.gear.clone(), budget: st.budget.clone(), ..Stage::default() }
+    Stage { mats: st.mats.clone(), texs: st.texs.clone(), tiles: st.tiles.clone(), rigs: st.rigs.clone(), clips: st.clips.clone(), clouds: st.clouds.clone(), motions: st.motions.clone(), phys: st.phys.clone(), notes: st.notes.clone(), gear: st.gear.clone(), act: st.act.clone(), budget: st.budget.clone(), ..Stage::default() }
 }
 
 pub fn count(st: &Stage, ids: &[String]) -> [f64; 2] {

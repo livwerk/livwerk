@@ -14,5 +14,5 @@ export const activeView = shallowRef<{
   touch: () => void
 } | null>(null)
 
-export const sceneStage = shallowRef<Pick<Stage, 'configure' | 'focus'> | null>(null)
+export const sceneStage = shallowRef<Pick<Stage, 'configure' | 'focus' | 'moment' | 'seek'> | null>(null)
 export const sceneInfo = shallowRef<DisplayInfo | null>(null)

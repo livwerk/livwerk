@@ -55,6 +55,11 @@ pub fn setup(ctx: &Ctx) -> Setup {
     Setup { cam, lamps, sky, backdrop, fog:v.fog.clone(), display:v.display, time:0.0, open:0.0 }
 }
 
+pub fn names(ctx: &Ctx) -> Vec<String> {
+    let (lights, rows) = (ctx.get::<light::Lights>(), &ctx.get::<View>().rows);
+    std::iter::once("sun".to_string()).chain(lights.more.keys().cloned()).chain((1..=rows.len()).map(|k| format!("lamp {k}"))).collect()
+}
+
 pub fn written(ctx: &Ctx) -> (Option<[f32;6]>,Vec<[f32;13]>) {
     let sun = ctx.get::<light::Lights>().key.map(|k| [k.yaw,k.pitch,k.color[0],k.color[1],k.color[2],k.intensity]);
     (sun, ctx.get::<View>().rows.clone())
