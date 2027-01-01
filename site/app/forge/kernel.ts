@@ -25,6 +25,7 @@ interface Exports {
   forge_linked: () => number
   forge_call: (name: number, nameLen: number, args: number, argsLen: number) => number
   forge_finish: (ptr: number, len: number) => number
+  forge_world: (ptr: number, len: number) => number
   forge_types: () => number
 }
 
@@ -144,7 +145,7 @@ export class Kernel {
     }
   }
 
-  private ask<T>(name: 'forge_boot' | 'forge_start' | 'forge_link', ask: unknown): Answer<T> {
+  private ask<T>(name: 'forge_boot' | 'forge_start' | 'forge_link' | 'forge_world', ask: unknown): Answer<T> {
     return this.into(() => {
       const len = this.wasm[name](...this.give(JSON.stringify(ask)))
       return JSON.parse(this.read(this.wasm.forge_out(), len)) as Answer<T>
@@ -161,6 +162,10 @@ export class Kernel {
 
   link(spec: string, from: string): Answer<{ key: string; text: string }> {
     return this.ask('forge_link', { spec, from })
+  }
+
+  world(ask: unknown): Answer<unknown> {
+    return this.ask('forge_world', ask)
   }
 
   linked(): Answer<null> {

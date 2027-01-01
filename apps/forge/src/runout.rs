@@ -223,7 +223,9 @@ fn write_all(core: &mut Core, dir: &Path, o: &Opts, report: &mut Value) -> Resul
     let used: std::collections::BTreeSet<String> = st.objs.values().flat_map(|o| o.mesh.mats.iter().cloned()).collect();
     (report["objects"], report["tris"], report["size"], report["mats"]) = (json!(objs), json!(tris), size, json!(used));
     if tris == 0 {
-        if report["error"].is_null() {
+        if !core.asked["worlds"].is_null() {
+            report["worlds"] = core.asked["worlds"].clone();
+        } else if report["error"].is_null() {
             core.warn("Empty scene: model.glb and sheet.png were not written".into());
         }
         return Ok(());
