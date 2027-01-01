@@ -13,7 +13,7 @@ export interface Model {
 
 let ktx: KTX2Loader | undefined
 
-export function makeLoader(renderer: THREE.WebGLRenderer) {
+export function makeLoader(renderer: Parameters<KTX2Loader['detectSupport']>[0]) {
   ktx ??= new KTX2Loader().setTranscoderPath('/vendor/basis/')
   ktx.detectSupport(renderer)
   return new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder)
