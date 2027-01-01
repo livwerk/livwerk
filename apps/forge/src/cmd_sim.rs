@@ -6,6 +6,7 @@ use engine_api::{ApiError, Registry, Value, json};
 use engine_core_mesh::v::*;
 
 pub fn register(reg: &mut Registry) {
+    crate::sim_rope::register(reg);
     reg.command("sim.run", "物理:掉落、碰撞、碎裂、布料、软的东西(go 的 fall、break、cloth、jelly 和 settle 用的)", |ctx, a| {
         let secs = args::f(a, "secs", 4.0).clamp(0.05, 600.0);
         let found = {
@@ -53,10 +54,31 @@ pub fn register(reg: &mut Registry) {
                 }
             }
         } else {
+            for (n, m) in &done.motions {
+                if let (Keys::Soft(l), Some(o)) = (&m.keys, st.objs.get(n)) {
+                    let (own, want) = (l.first().map_or(0, |p| p.len()), o.mesh.nv());
+                    if own != want || !o.inst.is_empty() {
+                        return Err(ApiError::bad_args(format!("{n} has {want} vertices and {} instances, but its simulated shape has {own} vertices", o.inst.len())).hint("Report this; the mesh changed between building and simulating"));
+                    }
+                }
+            }
             st.motions.extend(done.motions.iter().map(|(k, m)| (k.clone(), m.clone())));
         }
         tell["hash"] = json!(format!("{:032x}", h.end()));
         Ok(tell)
+    }).open().inner();
+    reg.command("sim.dice", "软的东西先把大三角形切小,才弯得动(go 的 jelly 用的)", |ctx, a| {
+        let (ids, cells) = (args::strs(a, "ids"), args::f(a, "cells", 500.0).max(8.0));
+        let st = stage(ctx);
+        for id in &ids {
+            let o = st.obj_mut(id)?;
+            o.realize();
+            let (lo, hi) = o.bounds();
+            let size = (o.mesh.volume().abs() as f32 * o.xf.det().abs()).max((hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2]) * 0.02);
+            let edge = engine_core_base::fm::powf(size / cells, 1.0 / 3.0) * 0.62 / engine_core_base::fm::powf(o.xf.det().abs().max(1e-9), 1.0 / 3.0);
+            crate::cmd_shade::refine(&mut o.mesh, edge, 90_000);
+        }
+        Ok(json!({"ids": ids}))
     }).open().inner();
     reg.command("sim.at", "刚才那次模拟里某个物体在某些时刻的位置、范围、速度(simulate 的 at 用的)", |ctx, a| {
         let Some(done) = crate::sim_keep::last() else { return Err(ApiError::bad_args("No simulation has run yet")) };

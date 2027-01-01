@@ -1,8 +1,8 @@
 use crate::args;
 use crate::reel_cast::Cast;
-use crate::sim::{Blob, DT, Lump, Ride, Sheet, Soft, World, num, vc};
+use crate::sim::{Blob, DT, Lump, Ride, Sheet, World, num, vc};
 use crate::sim_hits::Hits;
-use crate::sim_soft::{held, pins};
+use crate::sim_soft::{Soft, held, pins};
 use crate::stage::Stage;
 use engine_api::{ApiError, Value};
 use engine_core_mesh::v::*;
@@ -52,8 +52,13 @@ fn soup(m: &Mesh) -> Vec<[V3; 3]> {
     (0..m.nt()).map(|t| m.tri_pos(t)).collect()
 }
 
-fn soft(id: &str, class: Vec<u32>, lead: usize, c: &Value) -> Soft {
-    Soft { id: id.into(), class, lead, at: args::f(c, "at", 0.0).max(0.0), push: num(c, "push"), turn: num(c, "turn"), live: false, wall: None, until: f32::MAX, landed: None, calm: None, worst: [1.0, 1.0, 0.0] }
+fn lead_of(cast: &Cast, lumps: &[Lump], leads: &mut Vec<Ride>, who: &str) -> u32 {
+    let ride = match cast.ids.iter().position(|x| x == who) {
+        None => Ride::Still,
+        Some(i) => lumps.iter().position(|l| l.ids.iter().any(|x| x == who)).map_or(Ride::Track(i), Ride::Lump),
+    };
+    leads.push(ride);
+    leads.len() as u32 - 1
 }
 
 impl<'a> World<'a> {
@@ -75,6 +80,10 @@ impl<'a> World<'a> {
             let centre = mul(add(lo, hi), 0.5);
             size.push(dist(lo, hi));
             let (bounce, grip, heavy) = (args::f(b, "bounce", 0.25).clamp(0.0, 0.98), args::f(b, "grip", 0.6).max(0.0), args::f(b, "heavy", 1.0).max(0.01));
+            let heavy = match b["mass"].as_f64() {
+                Some(m) => (m as f32 / body_shape(hulls(&meshes, centre), 0.0, 0.0, 1.0 / 400.0).build().mass().max(1e-9) / 400.0).max(1e-5),
+                None => heavy,
+            };
             let n = args::u(b, "pieces", 0) as usize;
             let mut shards = Vec::new();
             if n > 1 {
@@ -102,7 +111,8 @@ impl<'a> World<'a> {
             lumps.push(Lump { ids, centre, body, at, push: num(b, "push"), turn: num(b, "turn"), bounce, grip, heavy, tough: args::f(b, "tough", 1.0), shards, live: false, broke: None, was: [0.0; 3] });
         }
         let list: Vec<&Value> = a["cloths"].as_array().into_iter().flatten().collect();
-        let (with_soft, with_cloth) = (!list.is_empty(), list.iter().any(|c| c["jelly"] != true));
+        let cords: Vec<&Value> = a["ropes"].as_array().into_iter().flatten().collect();
+        let (with_soft, with_cloth) = (!list.is_empty() || !cords.is_empty(), list.iter().any(|c| c["jelly"] != true));
         let (mut blobs, mut sheets, mut walls, mut rides, mut leads): (Vec<Blob>, Vec<Sheet>, Vec<Wall>, Vec<Ride>, Vec<Ride>) = Default::default();
         if with_soft {
             for (k, l) in lumps.iter().enumerate() {
@@ -126,13 +136,13 @@ impl<'a> World<'a> {
             let pos: Vec<V3> = weld.rep.iter().map(|r| m.pos[*r as usize]).collect();
             let tris: Vec<[u32; 3]> = m.idx.chunks_exact(3).map(|t| [0, 1, 2].map(|k| weld.class[t[k] as usize])).filter(|t| t[0] != t[1] && t[1] != t[2] && t[0] != t[2]).collect();
             let (stiff, heavy, grip) = (args::f(c, "stiff", 0.3).clamp(0.0, 1.0), args::f(c, "heavy", 1.0).max(0.01), args::f(c, "grip", 0.5).max(0.0));
-            let mut of = soft(&id, weld.class, lead, c);
+            let mut of = Soft::new(&id, weld.class, lead, c);
             taken.push(id.clone());
             size.push(dist(m.bounds().0, m.bounds().1));
             if c["jelly"] == true {
                 let hold = held(&pos, &c["hold"]);
                 of.until = c["hold"].as_array().into_iter().flatten().filter_map(|h| h["until"].as_f64()).map(|x| x as f32).fold(f32::MAX, f32::min);
-                let jelly = Jelly::new(&pos, &tris, &hold.iter().map(|p| p.0).collect::<Vec<_>>(), Recipe { stiff, density: 1000.0 * heavy, grip, damp: args::f(c, "damp", 2.5).max(0.0), kick: c["spring"].as_f64().map(|x| x as f32), cells: args::u(c, "cells", 700).clamp(8, 6000) as usize });
+                let jelly = Jelly::new(&pos, &tris, &hold.iter().map(|p| p.0).collect::<Vec<_>>(), Recipe { stiff, density: 1000.0 * heavy, grip, damp: args::f(c, "damp", 2.5).max(0.0), kick: c["spring"].as_f64().map(|x| x as f32), cells: args::u(c, "cells", 500).clamp(8, 6000) as usize });
                 if with_cloth {
                     of.wall = Some(walls.len() as u32);
                     walls.push(Wall::new(soup(&m), grip));
@@ -140,14 +150,17 @@ impl<'a> World<'a> {
                 }
                 blobs.push(Blob { of, jelly });
             } else {
-                let pins = pins(&pos, &c["hold"], |who| {
-                    let i = cast.ids.iter().position(|x| x == who)?;
-                    let ride = lumps.iter().position(|l: &Lump| l.ids.iter().any(|x| x == who)).map_or(Ride::Track(i), Ride::Lump);
-                    leads.push(ride);
-                    Some(leads.len() as u32 - 1)
-                });
+                let pins = pins(&pos, &c["hold"], |who| Some(lead_of(&cast, &lumps, &mut leads, who)));
                 sheets.push(Sheet { of, cloth: Cloth::new(pos, tris, pins, Fabric { stiff, weight: 0.22 * heavy, thick: args::f(c, "thick", 0.0), grip }) });
             }
+        }
+        let mut ropes = Vec::new();
+        for c in cords {
+            let mut l = crate::sim_rope::line(c, &mut |who| Some(lead_of(&cast, &lumps, &mut leads, who)))?;
+            let f = l.rope.frames(&l.joints);
+            l.skin.rebind(&f, &st.obj(&l.of.id)?.whole().pos);
+            taken.push(l.of.id.clone());
+            ropes.push(l);
         }
         let secs = args::f(a, "secs", 4.0);
         let probe: Vec<Vec<Xf>> = (0..=24).map(|k| cast.at(secs * k as f32 / 24.0)).collect();
@@ -202,6 +215,6 @@ impl<'a> World<'a> {
         size.sort_by(f32::total_cmp);
         let typical = size.get(size.len() / 2).copied().unwrap_or(1.0);
         w.integration_parameters.length_unit = (typical * 1.2).clamp(0.02, 1.0);
-        Ok(World { w, cast, lumps, blobs, sheets, walls, rides, leads, movers, pieces, bits: Vec::new(), air: Air { wind: num(a, "wind"), gust: args::f(a, "gust", 0.5), ground }, floor_grip: 1.0, hits })
+        Ok(World { w, cast, lumps, blobs, sheets, ropes, walls, rides, leads, movers, pieces, bits: Vec::new(), air: Air { wind: num(a, "wind"), gust: args::f(a, "gust", 0.5), ground }, floor_grip: 1.0, hits })
     }
 }

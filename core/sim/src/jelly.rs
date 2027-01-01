@@ -260,6 +260,7 @@ impl Jelly {
                 self.x[i] = madd(self.x[i], self.v[i], h);
             }
             bodies.iter_mut().for_each(|b| b.drift(h));
+            self.swell(h);
             self.springs(h);
             self.swell(h);
             for (i, t) in &hits {
@@ -341,22 +342,20 @@ impl Jelly {
             let (low, top) = self.deep[w];
             let b = &mut bodies[k];
             let y = b.middle(&b.pose)[1];
-            if sums[w].0 <= 0.0 {
-                self.deep[w] = (0.0, 0.0);
-                continue;
-            }
             if top == 0.0 && low == 0.0 {
-                self.deep[w] = (y, b.middle(&start[k])[1]);
+                if sums[w].0 > 0.0 && b.v[1] < -0.3 {
+                    self.deep[w] = (y, b.middle(&start[k])[1]);
+                }
                 continue;
             }
             if y < low {
                 self.deep[w].0 = y;
             } else if b.v[1] > 0.0 && top - low > 1e-4 {
-                let full = fm::sqrtf(2.0 * 9.81 * high.max(0.0));
                 let part = ((y - low) / (top - low)).clamp(0.0, 1.0);
-                b.v[1] = b.v[1].max(full * fm::sqrtf(part));
-                if part >= 1.0 {
-                    b.v[1] = full;
+                let full = fm::sqrtf(2.0 * 9.81 * (high - (y - top).max(0.0)).max(0.0));
+                b.v[1] = if part < 1.0 { b.v[1].max(full * fm::sqrtf(part)) } else { full };
+                if part >= 1.0 && sums[w].0 <= 0.0 {
+                    self.deep[w] = (0.0, 0.0);
                 }
             }
         }

@@ -44,16 +44,21 @@
     if (odd) throw new Error(K.say(p) + " pin does not recognize " + odd + ". Use { spot: \"top\", until: 2 } or { spot: \"corners\", by: hand, from: 1, until: 3 }");
     return { ...place(x.spot, p), from: x.from, until: x.until, by };
   }));
+  const weight = (p, o) => {
+    const own = K.physicsSet(p);
+    return { bounce: o.bounce ?? own?.bounce, grip: o.grip ?? own?.friction, heavy: o.heavy, mass: K.weighed(p) ? K.physicsOf(p).mass * (o.heavy ?? 1) : undefined };
+  };
   const run = (secs, bake, probe) => {
     const bodies = [], cloths = [];
     for (const { p, o } of list) {
       const ids = [...new Set(under(p))], who = K.say(p);
       if (!ids.length) throw new Error(who + " was not built and cannot fall");
-      if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip, damp: o.damp, spring: o.spring, cells: o.fine === undefined ? undefined : Math.round(700 * o.fine) });
-      else bodies.push({ ids, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), bounce: o.bounce, heavy: o.heavy, grip: o.grip, pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
+      if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip, damp: o.damp, spring: o.spring, cells: o.fine === undefined ? undefined : Math.round(500 * o.fine) });
+      else bodies.push({ ids, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), ...weight(p, o), pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
     }
-    const clean = (x) => JSON.parse(JSON.stringify(x));
-    const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, tracks: K.tracks(0, secs, 30), wind: K.air?.wind, gust: K.air?.gust }));
+    const clean = (x) => JSON.parse(JSON.stringify(x)), ropes = K.lines(), soft = cloths.filter((c) => c.jelly);
+    for (const c of soft) API.forge.call("sim.dice", clean({ ids: [c.id], cells: c.cells }));
+    const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, tracks: K.tracks(0, secs, 30), wind: K.air?.wind, gust: K.air?.gust }));
     if (!probe) list.splice(0);
     API.forge.echo(r.cached ? "Physics: reused the saved " + secs.toFixed(1) + " s simulation" : "Physics: simulated " + secs.toFixed(1) + " s in " + (r.ms / 1000).toFixed(1) + " s");
     K.wantsBreak = bodies.some((b) => b.pieces);
@@ -61,7 +66,7 @@
     return r;
   };
   K.waiting = () => list.length > 0;
-  K.simulate = (secs) => (list.length ? run(secs, false) : null);
+  K.simulate = (secs) => (list.length || K.lines().length ? run(secs, false) : null);
   API.wind = (o, gust = 0.5) => { K.air = { wind: speed(o, "wind"), gust }; };
   const airs = [];
   const FIRE = ["size", "at", "for", "smoke", "heat", "glow", "color", "seed", "k"], SMOKE = ["size", "at", "for", "thick", "color", "seed", "k"];
@@ -88,18 +93,19 @@
     return { calm: r.calm, cached: r.cached, ms: r.ms, breaks: r.breaks, hits, at, of: (x) => parts(x)[0] ?? null, landed: (x) => parts(x)[0]?.landed ?? hits(x)[0]?.time ?? null, parts: own.size };
   };
   API.simulate = (secs = 4) => {
-    if (!list.length) throw new Error("simulate requires a prior go(part, { fall: true }), cloth or jelly");
+    if (!list.length && !K.cords.length) throw new Error("simulate requires a prior go(part, { fall: true }), cloth or jelly, or a rope");
     const quiet = K.quiet;
     K.quiet = true;
     K.flush();
     try {
+      K.tried = secs;
       return report(run(secs, false, true));
     } finally {
       K.quiet = quiet;
     }
   };
-  API.settle = (secs = 4) => {
-    if (!list.length) throw new Error("settle requires a prior go(part, { fall: true }) to let falling parts come to rest");
+  API.settle = (secs = K.tried ?? 4) => {
+    if (!list.length && !K.cords.length) throw new Error("settle requires a prior go(part, { fall: true }) to let falling parts come to rest");
     K.quiet = true;
     K.flush();
     const r = run(secs, true);

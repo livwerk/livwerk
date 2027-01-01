@@ -4,6 +4,27 @@ use engine_api::Value;
 use engine_core_mesh::v::*;
 use engine_core_sim::cloth::Pin;
 
+pub struct Soft {
+    pub id: String,
+    pub class: Vec<u32>,
+    pub lead: usize,
+    pub at: f32,
+    pub push: V3,
+    pub turn: V3,
+    pub live: bool,
+    pub wall: Option<u32>,
+    pub until: f32,
+    pub landed: Option<f32>,
+    pub calm: Option<f32>,
+    pub worst: [f32; 3],
+}
+
+impl Soft {
+    pub fn new(id: &str, class: Vec<u32>, lead: usize, c: &Value) -> Soft {
+        Soft { id: id.into(), class, lead, at: args::f(c, "at", 0.0).max(0.0), push: num(c, "push"), turn: num(c, "turn"), live: false, wall: None, until: f32::MAX, landed: None, calm: None, worst: [1.0, 1.0, 0.0] }
+    }
+}
+
 pub fn held(pos: &[V3], hold: &Value) -> Vec<(usize, V3)> {
     let one = std::slice::from_ref(hold);
     let (lo, hi) = pos.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, *p), vmax(h, *p)));

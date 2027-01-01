@@ -2,6 +2,8 @@ use crate::args;
 use crate::motion::{GONE, Keys, Motion};
 use crate::reel_cast::Cast;
 use crate::sim_hits::Hits;
+use crate::sim_rope::Line;
+use crate::sim_soft::Soft;
 use crate::stage::Obj;
 use engine_api::{Value, json};
 use engine_core_mesh::Mesh;
@@ -54,21 +56,6 @@ pub struct Lump {
     pub was: V3,
 }
 
-pub struct Soft {
-    pub id: String,
-    pub class: Vec<u32>,
-    pub lead: usize,
-    pub at: f32,
-    pub push: V3,
-    pub turn: V3,
-    pub live: bool,
-    pub wall: Option<u32>,
-    pub until: f32,
-    pub landed: Option<f32>,
-    pub calm: Option<f32>,
-    pub worst: [f32; 3],
-}
-
 pub struct Blob {
     pub of: Soft,
     pub jelly: Jelly,
@@ -106,6 +93,7 @@ pub struct World<'a> {
     pub lumps: Vec<Lump>,
     pub blobs: Vec<Blob>,
     pub sheets: Vec<Sheet>,
+    pub ropes: Vec<Line>,
     pub walls: Vec<Wall>,
     pub rides: Vec<Ride>,
     pub leads: Vec<Ride>,
@@ -130,7 +118,7 @@ impl World<'_> {
         xf_of(&(*self.w.bodies[h].position() * Pose::from_translation(vc(mul(centre, -1.0)))))
     }
 
-    fn pose(&self, r: &Ride, at: &[Xf]) -> Xf {
+    pub fn pose(&self, r: &Ride, at: &[Xf]) -> Xf {
         match r {
             Ride::Still => Xf::ID,
             Ride::Track(i) => at[*i],
@@ -211,11 +199,12 @@ impl World<'_> {
     }
 
     fn wobble(&mut self, t: f32, now: &[Xf], next: &[Xf]) {
-        if self.blobs.is_empty() {
+        if self.blobs.is_empty() && self.ropes.is_empty() {
             return;
         }
         let (mut bodies, who, whose) = self.bodies();
-        let at: Vec<Place> = self.rides.iter().zip(&whose).map(|(r, k)| match k {
+        let first: Vec<Xf> = bodies.iter().map(|b| b.pose).collect();
+        let at: Vec<Place> = if self.blobs.is_empty() { Vec::new() } else { self.rides.iter().zip(&whose).map(|(r, k)| match k {
             Some(k) => {
                 let mut b = bodies[*k].clone();
                 b.drift(DT);
@@ -225,7 +214,7 @@ impl World<'_> {
                 Ride::Lump(k) if self.lumps[*k].broke.is_none() => { let i = self.cast.ids.iter().position(|x| *x == self.lumps[*k].ids[0]).unwrap_or(0); Place::new(now[i], next[i]) }
                 r => Place::new(self.pose(r, now), self.pose(r, next)),
             },
-        }).collect();
+        }).collect() };
         let floor = self.air.ground.map(|g| (g, self.floor_grip));
         for b in &mut self.blobs {
             let (a, z) = (&now[b.of.lead], &next[b.of.lead]);
@@ -240,7 +229,11 @@ impl World<'_> {
                     b.jelly.free();
                     b.of.until = f32::MAX;
                 }
-                let l = b.jelly.step(DT, 5, (a, z), &self.walls, &at, b.of.wall.unwrap_or(u32::MAX), &whose, &mut bodies, floor);
+                let l = b.jelly.step(DT, 4, (a, z), &self.walls, &at, b.of.wall.unwrap_or(u32::MAX), &whose, &mut bodies, floor);
+                for (b, x) in bodies.iter_mut().zip(&first) {
+                    b.pose = *x;
+                    b.v[1] += 9.81 * DT;
+                }
                 if !l.is_empty() {
                     b.of.landed.get_or_insert(t);
                 }
@@ -255,6 +248,8 @@ impl World<'_> {
             let v = b.jelly.volume();
             b.of.worst = [b.of.worst[0].min(v), b.of.worst[1].max(v), 0.0];
         }
+        bodies.iter_mut().for_each(|b| b.drift(DT));
+        self.tug(&mut bodies, &whose, next);
         for (b, h) in bodies.iter().zip(who) {
             let (v, w) = b.change(DT);
             if len(v) > 1e-7 || len(w) > 1e-7 {
@@ -274,11 +269,12 @@ impl World<'_> {
     }
 
     fn drape(&mut self, t: f32, before: &[Xf], tied: &[Xf], now: &[Xf], next: &[Xf]) {
-        if self.sheets.is_empty() {
+        if self.sheets.is_empty() && self.ropes.is_empty() {
             return;
         }
         let at: Vec<Place> = self.rides.iter().zip(before).map(|(r, a)| Place::new(*a, self.pose(r, next))).collect();
         let leads: Vec<Place> = self.leads.iter().zip(tied).map(|(r, a)| Place::new(*a, self.pose(r, next))).collect();
+        self.swing(t, &at, &leads);
         for s in &mut self.sheets {
             let (a, z) = (&now[s.of.lead], &next[s.of.lead]);
             if t < s.of.at {
@@ -303,6 +299,7 @@ impl World<'_> {
         let mut keys: BTreeMap<String, Vec<Xf>> = BTreeMap::new();
         let mut soft: BTreeMap<String, Vec<Vec<V3>>> = BTreeMap::new();
         let mut now = self.cast.at(0.0);
+        self.warm(&now);
         for f in 0..frames {
             for l in &self.lumps {
                 let x = if l.broke.is_some() { GONE } else { self.whole(l.body, l.centre) };
@@ -314,6 +311,9 @@ impl World<'_> {
             for b in &self.blobs {
                 let x = b.jelly.shape();
                 soft.entry(b.of.id.clone()).or_default().push(b.of.class.iter().map(|k| x[*k as usize]).collect());
+            }
+            for l in &mut self.ropes {
+                soft.entry(l.of.id.clone()).or_default().push(l.shape());
             }
             for s in &mut self.sheets {
                 soft.entry(s.of.id.clone()).or_default().push(s.of.class.iter().map(|k| s.cloth.x[*k as usize]).collect());
@@ -328,7 +328,7 @@ impl World<'_> {
             for k in 0..EVERY {
                 let t = (f * EVERY + k) as f32 * DT;
                 let next = self.cast.at(t + DT);
-                let before: Vec<Xf> = if self.sheets.is_empty() { Vec::new() } else { self.rides.iter().map(|r| self.pose(r, &now)).collect() };
+                let before: Vec<Xf> = if self.sheets.is_empty() && self.ropes.is_empty() { Vec::new() } else { self.rides.iter().map(|r| self.pose(r, &now)).collect() };
                 let tied: Vec<Xf> = self.leads.iter().map(|r| self.pose(r, &now)).collect();
                 self.drive(t + DT, &next);
                 self.wobble(t, &now, &next);
@@ -361,6 +361,9 @@ impl World<'_> {
         for b in &self.blobs {
             let [cells, nodes, feelers] = b.jelly.count();
             told.insert(b.of.id.clone(), json!({"kind": "jelly", "landed": time(b.of.landed), "still": time(b.of.calm), "volume": [r(b.of.worst[0]), r(b.of.worst[1])], "cells": cells, "nodes": nodes, "feelers": feelers}));
+        }
+        for l in &self.ropes {
+            told.insert(l.of.id.clone(), json!({"kind": "rope", "length": r(l.rope.of.length), "stretch": r(l.rope.worst), "taut": r(l.taut), "pull": r(l.of.worst[2]), "pieces": l.rope.parts.len()}));
         }
         for s in &self.sheets {
             told.insert(s.of.id.clone(), json!({"kind": "cloth", "landed": time(s.of.landed), "still": time(s.of.calm), "stretch": r(s.of.worst[0]), "deep": r(s.of.worst[1]), "crossings": engine_core_sim::cloth_feel::crossings(&s.cloth)}));
