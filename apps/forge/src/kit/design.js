@@ -2,6 +2,8 @@
 (() => {
   const { V, Fr, Piece, Spot } = K;
   const rules = new WeakMap(), pivots = new WeakMap();
+  (K.keyed ??= []).push(pivots, Object.assign(rules, { carry: (p, fresh = [], home) => rules.set(p, [...fresh, ...(rules.get(p) ?? []).slice(home.rules)]) }));
+  K.ruleCount = (p) => rules.get(p)?.length ?? 0;
   K.constructors = [];
   K.designRule = (p, kind, data, refs = [], measure) => {
     if (K.watching.length) for (const rec of K.watching) rec.dynamic = true;

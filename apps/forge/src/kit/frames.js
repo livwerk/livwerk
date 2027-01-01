@@ -25,12 +25,12 @@
       return K.room({ ...world, s: 1 }, V.mul(info.size, world.s), { owner: host, name, refs: [host], attach: true, steps: [{ name }] });
     };
     Object.defineProperties(host, {
-      region: { value: resolve },
-      wall: { value: (side) => {
+      region: { configurable: true, value: resolve },
+      wall: { configurable: true, value: (side) => {
         if (!host.walls || !K.facesOfBox.includes(side) || !host.walls[side]) throw new Error("No wall on " + side);
         return host.walls[side];
       } },
-      inside: { get() {
+      inside: { configurable: true, get() {
         const fn = Piece.prototype.inside.bind(host);
         const keys = ["width", "height", "depth", "size", "center", "name", "border", "split", "face", "fit", "inset", "avoid", "grid", "at", "named", "fill"];
         for (const key of keys) Object.defineProperty(fn, key, { get() {
@@ -72,7 +72,7 @@
     if (pose) host.place((me, rough) => Fr.then(pose, rough), "span posts");
     const inside = { size: cavity, f: { ...Fr.ID, t: mid } };
     attach(host, () => ({ inside }));
-    Object.defineProperty(host, "walls", { value: Object.freeze(walls) });
+    Object.defineProperty(host, "walls", { configurable: true, value: Object.freeze(walls) });
     return designRule(host, "frame", { size, inside: cavity, walls: Object.keys(walls), rise, overhang: over }, [...(o.between ?? []), o.below]);
   };
   const tray = API.tray = (...args) => {
