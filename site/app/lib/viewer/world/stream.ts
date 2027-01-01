@@ -270,7 +270,7 @@ export class World {
     if (this.clock - this.swept < 0.5) return
     this.swept = this.clock
     this.copies.tidy()
-    const idle = [...this.held.values()].filter(h => h.made && !h.placed && !h.on && !need.has(h.node.key)).sort((a, b) => a.used - b.used)
+    const idle = [...this.held.values()].filter(h => h.node.up && h.made && !h.placed && !h.on && !need.has(h.node.key)).sort((a, b) => a.used - b.used)
     for (const h of idle) if (this.used > this.budget * 0.7 || this.clock - h.used > 25) this.drop(h)
   }
 
