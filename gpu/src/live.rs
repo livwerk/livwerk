@@ -310,24 +310,25 @@ impl Live {
         let k = 1.0 / self.done.max(1) as f32;
         let w = self.w as usize;
         let word = |i: usize| u32::from_le_bytes([dep[i * 4], dep[i * 4 + 1], dep[i * 4 + 2], dep[i * 4 + 3]]);
-        type Row = (Vec<V3>, Vec<f32>, Vec<V3>, Vec<V3>, Vec<f32>, Vec<(u32, [u32; 2])>);
+        type Row = (Vec<V3>, Vec<f32>, Vec<V3>, Vec<V3>, Vec<f32>, Vec<(u32, [u32; 2], f32)>);
         let rows: Vec<Row> = engine_core_trace::par::rows(self.h, 0, &|y| {
             let l = y as usize * w..(y as usize + 1) * w;
             (l.clone().map(|i| mul(v3(&rgb, i), k)).collect(), l.clone().map(|i| fl(&rgb, i * 4 + 3) * k).collect(), l.clone().map(|i| mul(v3(&alb, i), k)).collect(), l.clone().map(|i| norm(v3(&nrm, i))).collect(), l.clone().map(|i| fl(&dep, i * 4)).collect(), l.map(|i| {
                 let (id, t) = (word(i * 4 + 1), word(i * 4 + 2));
-                (id, [if self.furry.contains(&id) { t } else { self.back.get(t as usize).copied().unwrap_or(t) }, word(i * 4 + 3)])
+                (id, [if self.furry.contains(&id) { t } else { self.back.get(t as usize).copied().unwrap_or(t) }, word(i * 4 + 3)], fl(&nrm, i * 4 + 3) * k)
             }).collect())
         });
-        let mut f = Frame { w: self.w, h: self.h, rgb: Vec::new(), alpha: Vec::new(), albedo: Vec::new(), normal: Vec::new(), depth: Vec::new(), id: Vec::new(), spot: Vec::new() };
+        let mut f = Frame { w: self.w, h: self.h, rgb: Vec::new(), alpha: Vec::new(), albedo: Vec::new(), normal: Vec::new(), depth: Vec::new(), id: Vec::new(), spot: Vec::new(), pure: Vec::new() };
         for r in rows {
             f.rgb.extend(r.0);
             f.alpha.extend(r.1);
             f.albedo.extend(r.2);
             f.normal.extend(r.3);
             f.depth.extend(r.4);
-            for (id, spot) in r.5 {
+            for (id, spot, pure) in r.5 {
                 f.id.push(id);
                 f.spot.push(spot);
+                f.pure.push(pure);
             }
         }
         Ok(f)

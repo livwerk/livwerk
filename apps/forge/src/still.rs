@@ -56,7 +56,7 @@ fn clean(fr: Frame, set: &Setup, view: Option<&crate::photo::View>, n: usize, ke
     let raw = held.fr.rgb.clone();
     let smart = crate::gpu::guard(|| {
         let g = crate::gpu::Filter::new(w, h, true)?;
-        g.put(0, &held.irr, &held.fr.depth, &held.fr.normal, &held.fr.id, &held.fr.albedo)?;
+        g.put(0, &held.irr, &held.fr.depth, &held.fr.normal, &held.fr.id, &held.fr.albedo, &[])?;
         crate::reel_clean::clean(&[&held], 0, 1.0, Some(&g), exposure)
     });
     let mut out = smart.unwrap_or_else(|_| {

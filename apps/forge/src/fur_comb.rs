@@ -57,7 +57,7 @@ impl Comb<'_> {
         let b = cross(t, a);
         let q = |i: u32| rnd(w.seed ^ 0x3d1, k as u32 * 8 + i);
         let stray = if q(0) > 0.96 { 1.9 } else { 1.0 };
-        let (turn, off) = (2.0 * fm::PIF * q(1), w.fluff * (1.0 - 0.75 * self.wet) * 0.75 * fm::sqrtf(q(2)) * stray);
+        let (turn, off) = (2.0 * fm::PIF * q(1), w.fluff * (1.0 - 0.9 * self.wet) * 0.75 * fm::sqrtf(q(2)) * stray);
         let to = add(mul(a, off * fm::cosf(turn)), mul(b, off * fm::sinf(turn)));
         let (fa, fb) = (2.0 * fm::PIF * q(3), 2.0 * fm::PIF * q(4));
         let fuzz = far * w.frizz * (0.3 + 0.7 * dry) * 0.09;
@@ -110,11 +110,11 @@ impl Fur {
         let (w, g) = (&self.want, &self.guides[i]);
         let much = fm::sqrtf(g.comb[0] * g.comb[0] + g.comb[1] * g.comb[1]).min(1.0);
         let side = if much > 1e-4 { add(mul(seat.x, g.comb[0] / much), mul(seat.y, g.comb[1] / much)) } else { seat.x };
-        let (step, droop) = (w.length / (KNOTS - 1) as f32, w.droop + 0.9 * wet);
+        let (step, droop) = (w.length / (KNOTS - 1) as f32, w.droop + 1.5 * wet);
         let mut out = [[0f32; 3]; KNOTS];
         for k in 1..KNOTS {
             let s = (k as f32 - 0.5) / (KNOTS - 1) as f32;
-            let a = w.lean * much * (0.45 + 0.75 * s) * 1.45;
+            let a = (w.lean + (0.75 - w.lean).max(0.0) * 0.7 * wet) * much * (0.45 + 0.75 * s) * 1.45;
             let d = add(mul(seat.z, fm::cosf(a)), mul(side, fm::sinf(a)));
             out[k] = madd(out[k - 1], norm_or(madd(d, [0.0, -1.0, 0.0], droop * s), seat.z), step);
         }

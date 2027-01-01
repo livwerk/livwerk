@@ -79,7 +79,7 @@ pub fn register(reg: &mut Registry) {
         let id = args::s(a, "id", "").to_string();
         let f = st.furs.get(&id).cloned().ok_or_else(|| ApiError::not_found(format!("No fur named {id}")))?;
         let wind = args::v3(a, "wind", [0.0; 3])?;
-        let air = crate::fur_sway::Air { wind, gust: args::f(a, "gust", 0.5).clamp(0.0, 2.0), stiff: part(a, "stiff", 0.4), drag: part(a, "drag", 0.3) };
+        let air = crate::fur_sway::Air { wind, gust: args::f(a, "gust", 0.5).clamp(0.0, 2.0), stiff: part(a, "stiff", 0.5), drag: part(a, "drag", 0.3) };
         let c = crate::reel_cast::Cast::of(st, a, st.objs.keys().cloned().collect(), false)?;
         let s = crate::fur_sway::run(&f, &c, args::f(a, "secs", 0.0).clamp(0.0, 600.0), &air)?;
         let told = json!({"id": id, "guides": f.guides.len(), "bent": (s.most * 100.0).round() / 100.0});

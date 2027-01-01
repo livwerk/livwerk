@@ -47,6 +47,12 @@ fur(body, {
 })
 ```
 
+## motion: inertia, wind, contact
+
+In a film the coat swings with its piece, bends in wind({ left: 4 }) and is pressed aside by other pieces, cloth included. Pictures settle it against what it touches.
+stiff   0 is floppy, 1 springs back at once, default 0.5      drag   how soon it comes to rest
+sway: false keeps the combed shape.
+
 ## wet: soaked fur
 
 wet: 0.8 darkens the fur, pulls it into points and lets it hang. In a film it can change: wet: [[0, 0], [1, 0], [1.3, 1], [6, 0.2]] as [seconds, amount].

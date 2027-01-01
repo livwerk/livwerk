@@ -113,7 +113,7 @@ impl Spread {
         let q = |a: f64, i: u32| { let x = rnd(seed, i) as f64 + a * (k as f64 + 1.0); x - x.floor() };
         let r = q(0.819_172_513_396_164_4, 0) * self.area;
         let t = self.cum.partition_point(|c| *c < r).min(self.cum.len() - 1);
-        let (u, v) = (q(0.671_043_606_703_789_3, 1) as f32, q(0.549_700_477_901_970_2, 2) as f32);
+        let (u, v) = (rnd(seed ^ 0x1f3, k * 2), rnd(seed ^ 0x1f3, k * 2 + 1));
         let s = u.sqrt();
         Anchor { tri: t as u32, w: [1.0 - s, s * (1.0 - v), s * v], off: [0.0; 3] }
     }

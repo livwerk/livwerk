@@ -76,10 +76,13 @@ impl Filter {
         self.net.is_some()
     }
 
-    pub fn put(&self, slot: usize, irr: &[V3], depth: &[f32], nrm: &[V3], id: &[u32], albedo: &[V3]) -> Result<(), String> {
+    pub fn put(&self, slot: usize, irr: &[V3], depth: &[f32], nrm: &[V3], id: &[u32], albedo: &[V3], torn: &[bool]) -> Result<(), String> {
         let q = &device()?.queue;
         q.write_buffer(&self.slots[slot][0], 0, &raw(irr.iter().zip(depth).map(|(c, d)| [c[0], c[1], c[2], *d])));
-        q.write_buffer(&self.slots[slot][1], 0, &raw(nrm.iter().zip(id).zip(albedo).map(|((n, i), a)| [n[0], n[1], n[2], if *i == 0 { 0.0 } else { *i as f32 + dot(*a, [0.2126, 0.7152, 0.0722]).clamp(0.0, 1.0).sqrt() * 0.9 }])));
+        q.write_buffer(&self.slots[slot][1], 0, &raw(nrm.iter().zip(id).zip(albedo).enumerate().map(|(k, ((n, i), a))| {
+            let own = if *i == 0 { 0.0 } else { *i as f32 + dot(*a, [0.2126, 0.7152, 0.0722]).clamp(0.0, 1.0).sqrt() * 0.9 };
+            [n[0], n[1], n[2], if torn.get(k) == Some(&true) { -own } else { own }]
+        })));
         q.submit([]);
         Ok(())
     }

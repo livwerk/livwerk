@@ -143,7 +143,7 @@ pub fn render(shot: &Shot, sc: &RScene, w: u32, h: u32, o: &Toon) -> Frame {
             }
         }
     }
-    let mut f = Frame { w, h, rgb: Vec::new(), alpha: Vec::new(), albedo: Vec::new(), normal: Vec::new(), depth: Vec::new(), id: Vec::new(), spot: Vec::new() };
+    let mut f = Frame { w, h, rgb: Vec::new(), alpha: Vec::new(), albedo: Vec::new(), normal: Vec::new(), depth: Vec::new(), id: Vec::new(), spot: Vec::new(), pure: Vec::new() };
     let k = 1.0 / (aa * aa) as f32;
     let a = aa as usize;
     for y in 0..h as usize {

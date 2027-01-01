@@ -389,11 +389,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     if k == 0 {
         acc_rgb[i] = vec4f(s.rgb, s.alpha);
         acc_alb[i] = vec4f(s.albedo, 0.0);
-        acc_nrm[i] = vec4f(s.normal, 0.0);
+        acc_nrm[i] = vec4f(s.normal, 1.0);
         acc_dep[i] = vec4u(bitcast<u32>(s.depth), s.id, spot);
     } else {
         acc_rgb[i] += vec4f(s.rgb, s.alpha);
         acc_alb[i] += vec4f(s.albedo, 0.0);
-        acc_nrm[i] += vec4f(s.normal, 0.0);
+        acc_nrm[i] += vec4f(s.normal, select(0.0, 1.0, s.id == acc_dep[i].y));
     }
 }

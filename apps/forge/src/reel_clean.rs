@@ -14,6 +14,7 @@ pub struct Held {
     pub air: Vec<crate::plume::Now>,
     pub fixed: Option<std::sync::Arc<Vec<bool>>>,
     pub trail: Trail,
+    pub torn: Vec<bool>,
 }
 
 impl Held {
@@ -41,11 +42,27 @@ impl Held {
         if view.is_some() {
             fr.rgb.iter_mut().zip(&behind).for_each(|(c, b)| *c = add(*c, *b));
         }
-        Held { fr, cam, at, irr, behind, slot, air, fixed: (set.fog.on() && view.is_none()).then(|| fixed.clone()), trail: Trail::default() }
+        Held { fr, cam, at, irr, behind, slot, air, fixed: (set.fog.on() && view.is_none()).then(|| fixed.clone()), trail: Trail::default(), torn: Vec::new() }
     }
 
     fn tone(&self, k: usize) -> f32 {
         dot(self.fr.albedo[k], [0.2126, 0.7152, 0.0722]).clamp(0.0, 1.0).sqrt() * 0.9
+    }
+
+    pub fn follow(&mut self, trail: Trail) {
+        let (w, h) = (self.fr.w as usize, self.fr.h as usize);
+        if trail.hairy() {
+            let f = &self.fr;
+            self.torn = engine_core_trace::par::rows(f.h, 0, &|y| (0..w).map(|x| {
+                let (y, i) = (y as usize, y as usize * w + x);
+                f.pure[i] < 0.8 && (y.saturating_sub(1)..(y + 2).min(h)).any(|b| (x.saturating_sub(1)..(x + 2).min(w)).any(|a| trail.furry(f.id[b * w + a])))
+            }).collect::<Vec<bool>>()).into_iter().flatten().collect();
+        }
+        self.trail = trail;
+    }
+
+    pub fn whole(&self, i: usize) -> bool {
+        self.torn.get(i) != Some(&true)
     }
 
     pub fn spot(&self, i: usize, aspect: f32) -> V3 {
@@ -88,7 +105,7 @@ impl Held {
             }
             let k = yy as usize * f.w as usize + xx as usize;
             let near = (f.depth[k] - far).abs();
-            if f.id[k] == id && if loose { near < 0.05 * far + 1e-3 } else { near < 0.02 * far + 1e-3 && dot(f.normal[k], n) > turn && (self.tone(k) - tone).abs() < 0.13 } {
+            if f.id[k] == id && self.whole(k) && if loose { near < 0.05 * far + 1e-3 } else { near < 0.02 * far + 1e-3 && dot(f.normal[k], n) > turn && (self.tone(k) - tone).abs() < 0.13 } {
                 sum = madd(sum, self.irr[k], w);
                 all += w;
             }
@@ -111,14 +128,14 @@ pub fn clean(l: &[&Held], mid: usize, strength: f32, filter: Option<&Filter>, sc
             };
             let done = g.run(me.slot, &me.cam, &near, strength, g.smart().then_some(whole))?;
             if g.smart() {
-                return Ok(Frame { w: f.w, h: f.h, rgb: done, alpha: f.alpha.clone(), albedo: Vec::new(), normal: Vec::new(), depth: f.depth.clone(), id: f.id.clone(), spot: Vec::new() });
+                return Ok(Frame { w: f.w, h: f.h, rgb: done, alpha: f.alpha.clone(), albedo: Vec::new(), normal: Vec::new(), depth: f.depth.clone(), id: f.id.clone(), spot: Vec::new(), pure: Vec::new() });
             }
             done
         }
         _ => slow(l, mid, strength),
     };
     let rgb = engine_core_trace::par::rows(f.h, 0, &|y| (y as usize * f.w as usize..(y as usize + 1) * f.w as usize).map(|i| if f.id[i] == 0 { f.rgb[i] } else { add([0, 1, 2].map(|k| irr[i][k] * f.albedo[i][k].max(0.02)), me.behind[i]) }).collect::<Vec<V3>>()).into_iter().flatten().collect();
-    Ok(Frame { w: f.w, h: f.h, rgb, alpha: f.alpha.clone(), albedo: Vec::new(), normal: Vec::new(), depth: f.depth.clone(), id: f.id.clone(), spot: Vec::new() })
+    Ok(Frame { w: f.w, h: f.h, rgb, alpha: f.alpha.clone(), albedo: Vec::new(), normal: Vec::new(), depth: f.depth.clone(), id: f.id.clone(), spot: Vec::new(), pure: Vec::new() })
 }
 
 fn slow(l: &[&Held], mid: usize, strength: f32) -> Vec<V3> {
@@ -133,7 +150,7 @@ fn slow(l: &[&Held], mid: usize, strength: f32) -> Vec<V3> {
             let i = y * w + x;
             let id = f.id[i];
             let own = me.irr[i];
-            if id == 0 || l.len() < 2 {
+            if id == 0 || l.len() < 2 || !me.whole(i) {
                 return own;
             }
             let tone = me.tone(i);
@@ -175,7 +192,7 @@ fn slow(l: &[&Held], mid: usize, strength: f32) -> Vec<V3> {
         return irr;
     }
     let rgb = irr.iter().zip(&f.albedo).map(|(c, a)| [0, 1, 2].map(|k| c[k] * a[k].max(0.02))).collect();
-    let mut out = Frame { w: f.w, h: f.h, rgb, alpha: vec![1.0; irr.len()], albedo: f.albedo.clone(), normal: f.normal.clone(), depth: f.depth.clone(), id: f.id.clone(), spot: Vec::new() };
+    let mut out = Frame { w: f.w, h: f.h, rgb, alpha: vec![1.0; irr.len()], albedo: f.albedo.clone(), normal: f.normal.clone(), depth: f.depth.clone(), id: f.id.clone(), spot: Vec::new(), pure: Vec::new() };
     engine_core_trace::post::denoise(&mut out, strength, 0);
     out.rgb.iter().zip(&f.albedo).map(|(c, a)| [0, 1, 2].map(|k| c[k] / a[k].max(0.02))).collect()
 }

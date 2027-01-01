@@ -155,7 +155,7 @@ fn around(l: &[V3], more: f32) -> (V3, V3) {
 
 pub fn run(f: &Fur, c: &Cast, secs: f32, air: &Air) -> Result<Sway, ApiError> {
     let w = &f.want;
-    let freq = (1.5 + 11.0 * air.stiff) * (0.014 / w.length).powf(0.35).clamp(0.3, 2.5);
+    let freq = (2.0 + 13.0 * air.stiff) * (0.014 / w.length).powf(0.35).clamp(0.3, 2.5);
     let spot: BTreeMap<&str, usize> = c.ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
     let frames = (secs * FPS).ceil() as usize + 1;
     let body = |t: f32| -> Result<(Vec<V3>, Shapes, Vec<Xf>), ApiError> {

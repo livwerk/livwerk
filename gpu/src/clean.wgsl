@@ -152,7 +152,7 @@ fn smooth_(@builtin(global_invocation_id) g: vec3u) {
     let step = i32(u.k.x);
     let c = src[i];
     let gb = b[i];
-    if gb.w < 1.0 {
+    if abs(gb.w) < 1.0 {
         dst[i] = c;
         return;
     }
@@ -169,7 +169,7 @@ fn smooth_(@builtin(global_invocation_id) g: vec3u) {
             }
             let j = u32(y * w + x);
             let q = b[j];
-            if !alike(q.w, gb.w) {
+            if !alike(abs(q.w), abs(gb.w)) {
                 continue;
             }
             let v = src[j];

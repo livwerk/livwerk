@@ -69,6 +69,14 @@ impl Trail {
         Ok(Trail { time: t, soft, coats: coats.iter().map(|c| (c.obj, c.clone())).collect(), lost: c.loose() })
     }
 
+    pub fn hairy(&self) -> bool {
+        !self.coats.is_empty()
+    }
+
+    pub fn furry(&self, id: u32) -> bool {
+        self.coats.contains_key(&id.wrapping_sub(1))
+    }
+
     pub fn idle(&self) -> bool {
         self.soft.is_empty() && self.coats.is_empty() && self.lost.is_empty()
     }
