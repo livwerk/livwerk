@@ -43,7 +43,8 @@ pub struct Cast<'a> {
     draws: Draws,
     driven: Vec<(usize, Arc<Motion>)>,
     pools: Vec<(usize, Arc<crate::pool::Pool>)>,
-    sprays: Vec<(usize, Arc<crate::spray::Spray>)>,
+    sprays: Vec<(usize, Arc<dyn crate::pour::Flowing>)>,
+    wets: Vec<(usize, Arc<crate::pour::Wet>)>,
     now: Vec<Xf>,
     played: f32,
     boxes: Vec<(V3, V3)>,
@@ -89,7 +90,8 @@ impl<'a> Cast<'a> {
         let driven = ids.iter().enumerate().filter_map(|(i, k)| Some((i, st.motions.get(k)?.clone()))).collect();
         let own = |l: &dyn Fn(&String) -> bool| ids.iter().enumerate().filter(|(_, k)| l(k)).map(|(i, _)| i).collect::<Vec<usize>>();
         let pools: Vec<(usize, Arc<crate::pool::Pool>)> = own(&|k| st.pools.contains_key(k)).into_iter().map(|i| (i, st.pools[&ids[i]].clone())).collect();
-        let sprays: Vec<(usize, Arc<crate::spray::Spray>)> = own(&|k| st.sprays.contains_key(k)).into_iter().map(|i| (i, st.sprays[&ids[i]].clone())).collect();
+        let sprays: Vec<(usize, Arc<dyn crate::pour::Flowing>)> = own(&|k| st.sprays.contains_key(k)).into_iter().map(|i| (i, st.sprays[&ids[i]].clone())).collect();
+        let wets: Vec<(usize, Arc<crate::pour::Wet>)> = own(&|k| st.wets.contains_key(k)).into_iter().map(|i| (i, st.wets[&ids[i]].clone())).collect();
         let skin = |sc: &RScene, i: usize| if !drawn { None } else { sc.soup.mat.get(sc.spans[i].0 as usize).map(|m| *m as usize) };
         for (i, p) in &pools {
             if let Some(k) = skin(&sc, *i) {
@@ -103,7 +105,7 @@ impl<'a> Cast<'a> {
         }
         let skins = Skins::new(&mut sc, &ids, if drawn { &a["paints"] } else { &Value::Null });
         let draws = Draws::new(st, &ids, &a["draws"])?;
-        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, pools, sprays, now: vec![Xf::ID; n], played: f32::NAN, boxes })
+        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, pools, sprays, wets, now: vec![Xf::ID; n], played: f32::NAN, boxes })
     }
 
     pub fn at(&self, t: f32) -> Vec<Xf> {
@@ -128,6 +130,13 @@ impl<'a> Cast<'a> {
         }
         self.draws.shape(self.st, t, &mut out);
         Ok(out)
+    }
+
+    pub fn poured(&self, t: f32) -> BTreeMap<String, (Vec<V3>, Vec<V3>)> {
+        self.sprays.iter().map(|(i, s)| {
+            let l = s.place(t, 0.0, 0, self.st.objs[&self.ids[*i]].mesh.pos[0]);
+            (self.ids[*i].clone(), (l.iter().flat_map(|x| x.p.map(v3)).collect(), l.iter().flat_map(|x| x.n.map(v3)).collect()))
+        }).collect()
     }
 
     pub fn pose(&self, rig: &str, t: f32) -> Result<Vec<crate::rig::Local>, ApiError> {
@@ -160,7 +169,8 @@ impl<'a> Cast<'a> {
         }
         for (i, x) in next.iter().enumerate() {
             let own = shapes.get(&self.ids[i]);
-            if own.is_none() && (!bake || *x == self.now[i]) {
+            let damp = self.wets.iter().find(|w| w.0 == i && fresh).map(|w| w.1.at(t));
+            if own.is_none() && damp.is_none() && (!bake || *x == self.now[i]) {
                 continue;
             }
             let (start, n) = self.sc.spans[i];
@@ -171,7 +181,12 @@ impl<'a> Cast<'a> {
                     Some((p, q)) if p.len() == m.nv() => { let v = m.tri(k as usize); (v.map(|j| p[j]), v.map(|j| q[j])) }
                     _ => (self.sc.soup.pos[g], self.sc.soup.nrm[g]),
                 };
-                out.push(if bake { flat(g as u32, p.map(|p| x.point(p)), q.map(|q| x.normal(q))) } else { flat(g as u32, p, q) });
+                let mut one = if bake { flat(g as u32, p.map(|p| x.point(p)), q.map(|q| x.normal(q))) } else { flat(g as u32, p, q) };
+                if let Some(l) = &damp {
+                    let v = m.tri(k as usize % m.nt().max(1));
+                    (0..3).for_each(|j| one.n[j][3] = l.get(v[j]).copied().unwrap_or(0.0));
+                }
+                out.push(one);
             }
         }
         self.now = next.clone();
@@ -217,7 +232,7 @@ impl<'a> Cast<'a> {
     }
 
     pub fn moving(&self) -> bool {
-        !self.skins.idle() || self.draws.names().next().is_some() || !self.plays.idle() || !self.driven.is_empty() || !self.pools.is_empty() || self.tracks.iter().any(|t| t.keys.iter().any(|k| *k != t.keys[0]))
+        !self.skins.idle() || self.draws.names().next().is_some() || !self.plays.idle() || !self.driven.is_empty() || !self.pools.is_empty() || !self.sprays.is_empty() || !self.wets.is_empty() || self.tracks.iter().any(|t| t.keys.iter().any(|k| *k != t.keys[0]))
     }
 
     pub fn sampled(&self, i: usize, picks: &[u32], t: f32) -> Vec<(V3, V3)> {
@@ -241,7 +256,7 @@ impl<'a> Cast<'a> {
     pub fn live(&self) -> Vec<bool> {
         let mut live = vec![false; self.ids.len()];
         self.tracks.iter().flat_map(|t| &t.who).for_each(|i| live[*i] = true);
-        self.driven.iter().map(|d| d.0).chain(self.pools.iter().map(|d| d.0)).chain(self.sprays.iter().map(|d| d.0)).for_each(|i| live[i] = true);
+        self.driven.iter().map(|d| d.0).chain(self.pools.iter().map(|d| d.0)).chain(self.sprays.iter().map(|d| d.0)).chain(self.wets.iter().map(|d| d.0)).for_each(|i| live[i] = true);
         self.ids.iter().enumerate().for_each(|(i, n)| live[i] |= self.bent.contains(n));
         self.draws.names().filter_map(|n| self.ids.iter().position(|i| i == n)).for_each(|i| live[i] = true);
         live
@@ -262,19 +277,21 @@ impl<'a> Cast<'a> {
 
 type Tree = Arc<engine_core_trace::bvh::Bvh>;
 
+type Own = ([V3; 3], [V3; 3], [f32; 3]);
+
 pub struct Slow {
     still: Option<(Arc<Soup>, Tree, Vec<Tree>)>,
-    tris: BTreeMap<u32, ([V3; 3], [V3; 3])>,
+    tris: BTreeMap<u32, Own>,
     live: Vec<bool>,
 }
 
-fn part(s: &Soup, keep: impl Fn(usize) -> bool, own: &BTreeMap<u32, ([V3; 3], [V3; 3])>) -> Soup {
+fn part(s: &Soup, keep: impl Fn(usize) -> bool, own: &BTreeMap<u32, Own>) -> Soup {
     let l: Vec<usize> = (0..s.pos.len()).filter(|g| keep(*g)).collect();
     Soup {
         pos: l.iter().map(|g| own.get(&(*g as u32)).map_or(s.pos[*g], |x| x.0)).collect(),
         nrm: l.iter().map(|g| own.get(&(*g as u32)).map_or(s.nrm[*g], |x| x.1)).collect(),
         uv: l.iter().map(|g| s.uv[*g]).collect(),
-        col: l.iter().map(|g| s.col[*g]).collect(),
+        col: l.iter().map(|g| own.get(&(*g as u32)).filter(|x| x.2 != [0.0; 3]).map_or(s.col[*g], |x| [0, 1, 2].map(|k| { let c = s.col[*g][k]; let d = |v: u8| (v as f32 * (1.0 - 0.5 * x.2[k])) as u8; [d(c[0]), d(c[1]), d(c[2]), c[3]] }))).collect(),
         mat: l.iter().map(|g| s.mat[*g]).collect(),
         obj: l.iter().map(|g| s.obj[*g]).collect(),
     }
@@ -286,7 +303,7 @@ impl Slow {
     }
 
     pub fn scene(&mut self, c: &Cast, new: &[Tri]) -> Scene {
-        new.iter().for_each(|t| drop(self.tris.insert(t.at, (t.p.map(v3), t.n.map(v3)))));
+        new.iter().for_each(|t| drop(self.tris.insert(t.at, (t.p.map(v3), t.n.map(v3), t.n.map(|n| n[3])))));
         let s = &c.sc.soup;
         let crowd = &c.sc.bvh;
         let (still, tree, kinds) = self.still.get_or_insert_with(|| {

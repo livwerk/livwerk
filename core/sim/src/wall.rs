@@ -35,6 +35,7 @@ impl Place {
 #[derive(Clone, Copy, Debug)]
 pub struct Touch {
     pub wall: u32,
+    pub tri: u32,
     pub from: V3,
     pub to: V3,
     pub n: V3,
@@ -210,7 +211,7 @@ impl Wall {
             }
             None => c,
         };
-        Some(Touch { wall: own, from: at.now.point(old), to: at.next.point(c), n: norm_or(at.next.normal(n), Y), gap })
+        Some(Touch { wall: own, tri: t as u32, from: at.now.point(old), to: at.next.point(c), n: norm_or(at.next.normal(n), Y), gap })
     }
 
     pub fn closest(&self, p: V3, reach: f32) -> Option<(usize, V3)> {

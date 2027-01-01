@@ -33,6 +33,9 @@ fn span(l: &[Put]) -> f32 {
 impl<'a> Scan<'a> {
     pub fn new(st: &'a Stage, c: &'a Cast<'a>) -> Scan<'a> {
         let rest = c.ids.iter().map(|id| {
+            if st.sprays.contains_key(id) || st.pools.contains_key(id) {
+                return Vec::new();
+            }
             let o = &st.objs[id];
             let parts = solids(&o.mesh, &[]);
             o.places().iter().take(200).flat_map(|x| parts.iter().flatten().map(|s| (s.clone(), *x))).take(300).collect()
@@ -46,6 +49,9 @@ impl<'a> Scan<'a> {
 
     pub fn puts(&self, i: usize, n: &Now) -> Vec<Put> {
         let x = n.at[i];
+        if self.rest[i].is_empty() {
+            return Vec::new();
+        }
         if let Some((pos, _)) = n.shapes.get(&self.c.ids[i]) {
             let mut m = self.st.objs[&self.c.ids[i]].mesh.clone();
             if m.nv() == pos.len() {
@@ -62,7 +68,7 @@ impl<'a> Scan<'a> {
 
     fn bounds(&self, i: usize, n: &Now) -> Option<(V3, V3)> {
         let x = n.at[i];
-        if x.det().abs() < 1e-9 {
+        if x.det().abs() < 1e-9 || self.rest[i].is_empty() {
             return None;
         }
         let over = |it: &mut dyn Iterator<Item = V3>| it.fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, p), vmax(h, p)));

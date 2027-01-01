@@ -164,12 +164,31 @@ fn layer_k(m: Mat, i: u32, s: Surf) -> f32 {
     return pat_mask(u32(pt.c.z), pt.b.x, u32(pt.c.w), pt.b.z, pt.b.w, s.p, s.n) * pt.a.w;
 }
 
+fn wet_at(s: Surf) -> f32 {
+    let k = vec3f(nrm[s.tri * 3u].w, nrm[s.tri * 3u + 1u].w, nrm[s.tri * 3u + 2u].w);
+    if s.who != 0u || k.x + k.y + k.z <= 0.0 || mats[s.mat].w.x > 0.5 {
+        return 0.0;
+    }
+    let a = tri_p(s.tri, 0u);
+    let e = tri_p(s.tri, 1u) - a;
+    let f = tri_p(s.tri, 2u) - a;
+    let n = cross(e, f);
+    let q = max(dot(n, n), 1e-30);
+    let u = dot(cross(s.p - a, f), n) / q;
+    let v = dot(cross(e, s.p - a), n) / q;
+    return clamp(k.x * (1.0 - u - v) + k.y * u + k.z * v, 0.0, 1.0);
+}
+
 fn base_at(s: Surf) -> vec4f {
     let m = mats[s.mat];
     var c = tex_or_one(m.tex.x, s.uv) * m.base * s.col * vec4f(m.c.xyz, 1.0);
     for (var i = 0u; i < m.info.y; i++) {
         let k = layer_k(m, i, s);
         c = vec4f(c.xyz + (pats[u32(m.h.y) + i].a.xyz - c.xyz) * k, c.w);
+    }
+    let wet = wet_at(s);
+    if wet > 0.0 && m.a.w < 0.5 {
+        c = vec4f(pow(max(c.xyz, vec3f(0.0)), vec3f(1.0 + 0.45 * wet)) * (1.0 - 0.38 * wet), c.w);
     }
     return c;
 }
@@ -211,6 +230,11 @@ fn rmc(s: Surf) -> vec3f {
         if pt.c.y >= 0.0 {
             mt += (pt.c.y - mt) * k;
         }
+    }
+    let wet = wet_at(s);
+    if wet > 0.0 {
+        r = r + (min(r, 0.22) - r) * wet * 0.75;
+        coat = max(coat, wet * 0.85);
     }
     return vec3f(clamp(r, 0.02, 1.0), clamp(mt, 0.0, 1.0), clamp(coat, 0.0, 1.0));
 }

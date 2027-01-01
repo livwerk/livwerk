@@ -54,7 +54,8 @@ fn strip(st: &Stage, a: &Value) -> Result<Value, ApiError> {
     let (w, h) = (size.first().map_or(320, |x| *x as u32).clamp(64, 1280), size.get(1).map_or(240, |x| *x as u32).clamp(64, 1280));
     let mut scenes = Vec::new();
     for t in &times {
-        let posed = standing(st, &c, &scan.now(*t)?);
+        let mut posed = standing(st, &c, &scan.now(*t)?);
+        posed.extend(c.poured(*t));
         let mut sc = RScene::build(st, &ids, &posed);
         let skins = Skins::new(&mut sc, &ids, &a["paints"]);
         skins.paint(&mut sc.sc.mats, *t);

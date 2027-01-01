@@ -82,7 +82,7 @@ impl World<'_> {
                 r.set_angvel(r.angvel() + vc(w), true);
             }
         }
-        if !self.sheets.is_empty() {
+        if self.blobs.iter().any(|b| b.of.wall.is_some()) {
             for b in &self.blobs {
                 if let Some(k) = b.of.wall {
                     let (x, m) = (b.jelly.shape(), &self.cast.st.objs[&b.of.id].mesh);
@@ -110,7 +110,7 @@ impl World<'_> {
                 s.cloth.v.iter_mut().for_each(|v| *v = add(*v, s.of.push));
                 s.of.live = true;
             }
-            if s.cloth.step(t, DT, (a, z), walls, &at, u32::MAX, &leads, air) {
+            if s.cloth.step(t, DT, (a, z), walls, &at, s.of.wall.unwrap_or(u32::MAX), &leads, air) {
                 s.of.landed.get_or_insert(t);
             }
             s.of.calm = if s.cloth.speed() < 0.05 { s.of.calm.or(Some(t)) } else { None };
@@ -126,6 +126,12 @@ impl World<'_> {
         {
             let _ = many;
             self.sheets.iter_mut().for_each(one);
+        }
+        for s in &self.sheets {
+            if let Some(k) = s.of.wall {
+                let m = &self.cast.st.objs[&s.of.id].mesh;
+                self.walls[k as usize].reshape((0..m.nt()).map(|t| m.tri(t).map(|i| s.cloth.x[s.of.class[i] as usize])));
+            }
         }
         self.recoil();
     }

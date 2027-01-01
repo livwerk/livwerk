@@ -1,6 +1,7 @@
 use crate::digest::{Hash, In, Out, Pack, Sink};
 use crate::keep::Keep;
 use crate::motion::{Keys, Motion};
+use crate::pour::{Pour, Wet};
 use crate::sim::Done;
 use crate::stage::{Obj, Stage};
 use engine_api::Value;
@@ -8,7 +9,7 @@ use engine_core_mesh::v::V3;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-const MADE_OF: &[&str] = &[include_str!("sim.rs"), include_str!("sim_make.rs"), include_str!("sim_step.rs"), include_str!("mixer.rs"), include_str!("sim_rope.rs"), include_str!("sim_hits.rs"), include_str!("sim_soft.rs"), include_str!("sim_keep.rs"), include_str!("frac.rs"), include_str!("solid.rs"), include_str!("motion.rs"), "rapier 0.36"];
+const MADE_OF: &[&str] = &[include_str!("sim.rs"), include_str!("sim_make.rs"), include_str!("sim_flow.rs"), include_str!("pour.rs"), include_str!("sim_step.rs"), include_str!("mixer.rs"), include_str!("sim_rope.rs"), include_str!("sim_hits.rs"), include_str!("sim_soft.rs"), include_str!("sim_keep.rs"), include_str!("frac.rs"), include_str!("solid.rs"), include_str!("motion.rs"), "rapier 0.36"];
 const OUTSIDE: &[&str] = &["bake", "probe"];
 
 static LAST: Mutex<Option<(u128, Arc<Done>)>> = Mutex::new(None);
@@ -75,6 +76,10 @@ fn freeze(d: &Done, ms: f64) -> Vec<u8> {
     d.calm.put(&mut o);
     d.lost.put(&mut o);
     o.text(&d.told.to_string());
+    o.word(d.pours.len() as u32);
+    d.pours.iter().for_each(|(n, p)| { o.text(n); p.freeze(&mut o); });
+    o.word(d.wets.len() as u32);
+    d.wets.iter().for_each(|(n, w)| { o.text(n); w.freeze(&mut o); });
     o.0
 }
 
@@ -96,7 +101,12 @@ fn thaw(b: &[u8]) -> Option<(Done, f64)> {
     }
     let n = r.word()?;
     let shards = (0..n).map(|_| Some((r.text()?, Obj::get(&mut r)?))).collect::<Option<Vec<_>>>()?;
-    Some((Done { motions, shards, breaks: Pack::get(&mut r)?, calm: bool::get(&mut r)?, lost: Pack::get(&mut r)?, told: serde_json::from_str(&r.text()?).ok()? }, ms))
+    let (breaks, calm, lost, told) = (Pack::get(&mut r)?, bool::get(&mut r)?, Pack::get(&mut r)?, serde_json::from_str(&r.text()?).ok()?);
+    let n = r.word()?;
+    let pours = (0..n).map(|_| Some((r.text()?, Arc::new(Pour::thaw(&mut r)?)))).collect::<Option<Vec<_>>>()?;
+    let n = r.word()?;
+    let wets = (0..n).map(|_| Some((r.text()?, Arc::new(Wet::thaw(&mut r)?)))).collect::<Option<BTreeMap<_, _>>>()?;
+    Some((Done { motions, shards, breaks, calm, lost, told, pours, wets }, ms))
 }
 
 pub fn last() -> Option<Arc<Done>> {

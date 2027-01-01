@@ -1,6 +1,8 @@
 use crate::args;
 use crate::motion::{GONE, Keys, Motion};
 use crate::reel_cast::Cast;
+use crate::pour::{Pour, Wet};
+use crate::sim_flow::{Damp, Tank};
 use crate::sim_hits::Hits;
 use crate::sim_rope::Line;
 use crate::sim_soft::Soft;
@@ -82,6 +84,8 @@ pub struct Done {
     pub calm: bool,
     pub lost: Vec<String>,
     pub told: Value,
+    pub pours: Vec<(String, Arc<Pour>)>,
+    pub wets: BTreeMap<String, Arc<Wet>>,
 }
 
 pub fn num(a: &Value, k: &str) -> V3 {
@@ -95,6 +99,9 @@ pub struct World<'a> {
     pub blobs: Vec<Blob>,
     pub sheets: Vec<Sheet>,
     pub ropes: Vec<Line>,
+    pub tanks: Vec<Tank>,
+    pub damps: BTreeMap<String, Damp>,
+    pub owners: Vec<Vec<(u32, String)>>,
     pub walls: Vec<Wall>,
     pub rides: Vec<Ride>,
     pub leads: Vec<Ride>,
@@ -203,6 +210,7 @@ impl World<'_> {
                 let x = b.jelly.shape();
                 soft.entry(b.of.id.clone()).or_default().push(b.of.class.iter().map(|k| x[*k as usize]).collect());
             }
+            self.tanks.iter_mut().for_each(Tank::keep);
             for l in &mut self.ropes {
                 soft.entry(l.of.id.clone()).or_default().push(l.shape());
             }
@@ -224,7 +232,7 @@ impl World<'_> {
                 let t = (f * EVERY + k) as f32 * DT;
                 let next = self.cast.at(t + DT);
                 self.flesh(t + DT);
-                let before: Vec<Xf> = if self.sheets.is_empty() && self.ropes.is_empty() { Vec::new() } else { self.rides.iter().map(|r| self.pose(r, &now)).collect() };
+                let before: Vec<Xf> = if self.sheets.is_empty() && self.ropes.is_empty() && self.tanks.is_empty() { Vec::new() } else { self.rides.iter().map(|r| self.pose(r, &now)).collect() };
                 let tied: Vec<Xf> = self.leads.iter().map(|r| self.pose(r, &now)).collect();
                 self.drive(t + DT, &next);
                 self.wobble(t, &now, &next);
@@ -233,6 +241,7 @@ impl World<'_> {
                 self.hits.after(t + DT, &self.w, &self.cast, &self.lumps);
                 self.burst(t + DT);
                 self.drape(t, &before, &tied, &now, &next);
+                self.flow(t, &before, &next);
                 now = next;
             }
         }
@@ -258,12 +267,17 @@ impl World<'_> {
             let [cells, nodes, feelers] = b.jelly.count();
             told.insert(b.of.id.clone(), json!({"kind": "jelly", "landed": time(b.of.landed), "still": time(b.of.calm), "volume": [r(b.of.worst[0]), r(b.of.worst[1])], "cells": cells, "nodes": nodes, "feelers": feelers}));
         }
+        for k in &self.tanks {
+            told.insert(k.id.clone(), k.tell());
+        }
+        let wets = self.dried();
+        let pours = std::mem::take(&mut self.tanks).into_iter().map(|k| k.finish(fps)).collect();
         for l in &self.ropes {
             told.insert(l.of.id.clone(), json!({"kind": "rope", "length": r(l.rope.of.length), "stretch": r(l.rope.worst), "taut": r(l.taut), "pull": r(l.of.worst[2]), "pieces": l.rope.parts.len()}));
         }
         for s in &self.sheets {
             told.insert(s.of.id.clone(), json!({"kind": "cloth", "landed": time(s.of.landed), "still": time(s.of.calm), "stretch": r(s.of.worst[0]), "deep": r(s.of.worst[1]), "crossings": engine_core_sim::cloth_feel::crossings(&s.cloth)}));
         }
-        Done { motions, shards, breaks: self.lumps.iter().filter_map(|l| Some((l.ids[0].clone(), l.broke?))).collect(), calm, lost, told: json!({"soft": told, "hits": self.hits.out, "fault": guard.faults.first().map(|f| f.say())}) }
+        Done { motions, shards, breaks: self.lumps.iter().filter_map(|l| Some((l.ids[0].clone(), l.broke?))).collect(), calm, lost, told: json!({"soft": told, "hits": self.hits.out, "fault": guard.faults.first().map(|f| f.say())}), pours, wets }
     }
 }
