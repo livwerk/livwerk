@@ -21,6 +21,7 @@ const scope = computed(() => {
   return 'Entry · ' + t.file
 })
 const phase = computed(() => {
+  if (run.phase === 'image' || run.phase === 'video') return 'Rendering'
   if (run.running) return run.phase === 'export' ? 'Exporting' : run.phase === 'sketch' ? 'Drafting' : 'Building'
   if (run.error) return 'Failed'
   if (run.stale) return 'Out of date'
@@ -80,7 +81,9 @@ function quality(value: typeof run.quality) {
       <div v-if="run.draftMs && !run.rough" class="flex justify-between gap-2"><span>First draft</span><span>{{ time(run.draftMs.total) }}</span></div>
       <template v-if="!run.ms.villa">
         <div class="flex justify-between gap-2"><span>Kernel</span><span>{{ run.ms.warm ? 'Warm' : 'Cold' }}</span></div>
+        <div v-if="run.ms.threads" class="flex justify-between gap-2"><span>WASM threads</span><span>{{ run.ms.tasks ? run.ms.threads : 1 }}</span></div>
         <div class="flex justify-between gap-2"><span>Sources prepared</span><span>{{ run.draftMs?.changed ?? run.ms.changed }} / {{ files.paths.length }}</span></div>
+        <div v-if="run.ms.reusedModules" class="flex justify-between gap-2"><span>Modules reused</span><span>{{ run.ms.reusedModules }}</span></div>
         <div class="flex justify-between gap-2"><span>Source data read</span><span>{{ size(run.ms.readBytes) }}</span></div>
         <div v-if="run.draftMs?.skippedRoots" class="flex justify-between gap-2"><span>Draft roots skipped</span><span>{{ run.draftMs.skippedRoots }}</span></div>
         <div class="flex justify-between gap-2"><span>GLB sent</span><span>{{ size(run.ms.sentBytes) }} / {{ size(run.ms.glbBytes) }}</span></div>

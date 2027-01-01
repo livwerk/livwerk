@@ -25,16 +25,20 @@ export class Realm {
 
   constructor(private readonly kit: KitFile, private readonly log: (level: ForgeLog['level'], text: string) => void) {}
 
+  initialize() {
+    this.runtime = this.kit.create({
+      call: (name: string, args: string) => (this.kernel as Kernel).call(name, args),
+      vars: this.vars,
+      now: () => this.tick() - this.start,
+      log: (text: string) => this.say(text),
+      heap: () => '{}',
+    })
+  }
+
   readonly run: KernelHost['scripts'] = (code) => {
     if (!this.runtime) {
       if (this.kit.size !== code.length) throw new Error('kit.js and forge.wasm come from different builds')
-      this.runtime = this.kit.create({
-        call: (name: string, args: string) => (this.kernel as Kernel).call(name, args),
-        vars: this.vars,
-        now: () => this.tick() - this.start,
-        log: (text: string) => this.say(text),
-        heap: () => '{}',
-      })
+      this.initialize()
       return ''
     }
     const at = code.indexOf('\n')

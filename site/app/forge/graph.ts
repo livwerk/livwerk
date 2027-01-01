@@ -1,7 +1,7 @@
 import { type Import, parse } from 'es-module-lexer'
 import { broken, scopeModule, standardImports } from './scope'
 import type { Kernel } from './kernel'
-import type { Ask, Spot } from './protocol'
+import type { Ask, Scans, Spot } from './protocol'
 
 export class Fault extends Error {
   constructor(
@@ -13,11 +13,12 @@ export class Fault extends Error {
   }
 }
 
-interface Unit { key: string; text: string; imports: readonly Import[]; deps: string[]; code: string; url: string }
+interface Unit { file?: string; globals?: string; key: string; text: string; imports: readonly Import[]; deps: string[]; code: string; url: string }
 
 const url = URL
 const Packet = Blob
 const HERE = '/model/'
+const decode = new TextDecoder()
 
 const spot = (key: string, text: string, at: number): Spot => {
   const before = text.slice(0, at)
@@ -26,6 +27,8 @@ const spot = (key: string, text: string, at: number): Spot => {
 
 export class Graph {
   readonly scope: string
+  readonly fresh: Scans = new Map()
+  reused = 0
   readonly urls = new Map<string, string>()
   readonly uses = new Map<string, Spot>()
   private readonly units = new Map<string, Unit>()
@@ -36,6 +39,7 @@ export class Graph {
     private readonly main: string,
     private readonly invalid: Ask['invalid'],
     private readonly emit: (source: string, key: string) => string = (code) => url.createObjectURL(new Packet([code], { type: 'text/javascript' })),
+    private readonly scans?: Scans,
   ) { this.scope = emit(scopeModule, '') }
 
   get keys(): string[] {
@@ -69,14 +73,18 @@ export class Graph {
     const file = key.slice(HERE.length)
     const bad = key.startsWith(HERE) && Object.hasOwn(this.invalid, file) && this.invalid[file]
     if (bad) throw new Fault('syntax', { text: bad.text }, { file: key, line: bad.line, column: bad.column })
+    const raw = this.scans && key.startsWith(HERE) && this.kernel.disk.read(key)
+    const cacheable = raw && decode.decode(raw) === text
+    const scan = cacheable ? this.scans?.get(file) : undefined
     let imports: readonly Import[]
     try {
-      ;[imports] = parse(text, key)
+      imports = scan?.imports ?? parse(text, key)[0]
+      if (scan) this.reused++
     } catch {
       const { text: why, ...at } = broken(text)
       throw new Fault('syntax', why ? { text: why } : {}, { file: key, ...at })
     }
-    const unit: Unit = { key, text, imports, deps: [], code: '', url: '' }
+    const unit: Unit = { key, text, imports, file: cacheable ? file : undefined, globals: scan?.globals, deps: [], code: '', url: '' }
     this.units.set(key, unit)
     const trail = [...way, key]
     for (const use of imports) {
@@ -113,7 +121,9 @@ export class Graph {
     code += unit.text.slice(from)
     if (unit.key === 'livwerk:bindings') code = 'export { bindings as default } from ' + JSON.stringify(this.scope)
     else {
-      code += standardImports(code, this.scope)
+      const globals = unit.globals ?? standardImports(code)
+      if (unit.file && unit.globals === undefined) this.fresh.set(unit.file, { imports: unit.imports, globals })
+      if (globals) code += globals + JSON.stringify(this.scope) + ';'
       if (unit.imports.some(i => i.type === 'import-meta')) code = this.meta(unit.key, code)
     }
     unit.code = `${code}\n//# sourceURL=${unit.key.replace(/\s/g, encodeURIComponent)}`

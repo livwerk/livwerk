@@ -1,5 +1,8 @@
 export type ForgeVar = number | string | boolean
 
+export type RenderMode = 'image' | 'video'
+export interface RenderFile { name: string; type: string; bytes: ArrayBuffer }
+
 export interface RunRequest {
   files: Record<string, string>
   entry: string
@@ -8,6 +11,7 @@ export interface RunRequest {
   sketch?: boolean
   check?: boolean
   detail?: number | string
+  render?: RenderMode
   preview?: boolean
   cold?: boolean
   isolate?: string
@@ -59,6 +63,7 @@ export interface RunResult {
   ok: boolean
   cancelled: boolean
   glb: ArrayBuffer | null
+  media?: RenderFile[]
   report: ForgeReport | null
   error: ForgeError | null
   ms: { total: number; script: number; [stage: string]: number }
@@ -75,6 +80,7 @@ export type ForgeStage = 'download' | 'boot' | 'idle' | 'link' | 'script' | 'exp
 export interface ForgeStatus {
   stage: ForgeStage
   progress?: number
+  frames?: number
   message?: string
 }
 

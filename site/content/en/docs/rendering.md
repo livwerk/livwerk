@@ -20,7 +20,7 @@ render("studio", { from: { left: -25, up: 24 }, frame: 0.9, lens: 70 })
 
 ![A glazed teal cup of tea in a photo studio](/docs/rendering-1.webp)
 
-`render` sets up the lights, the backdrop and the exposure, and writes a PNG next to the other outputs.
+`render` sets up the lights, the backdrop and the exposure, and writes a PNG next to the other outputs. In the Playground, choose **Export**, then **Render image**.
 
 | Setting | Look |
 | --- | --- |
@@ -55,4 +55,8 @@ Use `--render studio` to try a setting without editing the file and `--render no
 
 ## Video
 
-On the desktop, `film`, `shot` and `go` make short clips with camera moves, animated pieces, physics, fire and smoke. This needs `ffmpeg` and does not run in the Playground. See `livwerk help film`.
+`film`, `shot` and `go` make short clips with camera moves, animated pieces, physics, fire and smoke. See `livwerk help film`.
+
+On the desktop this needs `ffmpeg`. In the Playground, choose **Export**, then **Render video from shots**. It needs a browser with WebCodecs and nothing else to install.
+
+The browser makes SDR video with hard cuts and no sound. If the script uses `hdr`, `sound` or `fade`, the export stops and tells you to remove them. Rendering uses the processor, so start with a small `size` and a low `spp`. Fire and smoke take the longest.

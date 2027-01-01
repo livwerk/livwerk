@@ -49,7 +49,7 @@ This has practical consequences:
 
 ## Where it runs
 
-The [Playground](/playground) runs Livwerk in the browser, with nothing to install. The desktop command line, `livwerk`, runs the same source with threads and a GPU renderer. It also handles packages, project folders and batch work.
+The [Playground](/playground) runs Livwerk in the browser, with nothing to install. The desktop command line, `livwerk`, runs the same source on all your cores and with a GPU renderer. It also handles packages, project folders and batch work.
 
 The output shown in these docs comes from the current version. Livwerk 0.10.0 printed its command-line messages in Chinese; later versions print them in English.
 

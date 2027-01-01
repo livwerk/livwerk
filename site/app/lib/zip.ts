@@ -1,13 +1,25 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { Project } from './project'
+import { bakeValues } from './source/scan'
 import { cleanPath, pickEntry } from './project'
 
 const TEXT = /\.(m?js|ts|json|md|txt|svg|csv|toml|lock|css|obj)$/i
 const SKIP = /(^|\/)(\.git|node_modules\/\.cache|__MACOSX|\.DS_Store)(\/|$)/
 const MAX = 20_000_000
 
-export function packZip(p: Project) {
-  return zipSync(Object.fromEntries(Object.entries(p.files).map(([k, v]) => [k, strToU8(v)])), { level: 6 })
+const settings = '.livwerk-playground.json'
+
+export function packZip(project: Project, onPending?: (names: string[]) => void) {
+  const { files, vars, entry } = bakeValues(project)
+  const pending = Object.keys(vars)
+  const paths = Object.keys(files)
+  if (pending.length || pickEntry(paths, files['package.json']) !== entry || common(paths)) {
+    let path = settings
+    while (Object.hasOwn(files, path)) path = '.' + path
+    files[path] = JSON.stringify({ format: 'livwerk/playground/1', entry, vars }, null, 2)
+    if (pending.length) onPending?.(pending)
+  }
+  return zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])), { level: 6 })
 }
 
 function common(paths: string[]) {
@@ -22,6 +34,15 @@ function build(name: string, raw: Record<string, string>): Project | null {
   for (const p of paths) {
     const path = cleanPath(p.slice(cut.length))
     if (path) files[path] = raw[p]!
+  }
+  for (const path of Object.keys(files).filter(p => /^\.+livwerk-playground\.json$/.test(p)).sort()) {
+    try {
+      const meta = JSON.parse(files[path]!)
+      if (meta?.format !== 'livwerk/playground/1' || typeof meta.entry !== 'string' || !Object.hasOwn(files, meta.entry)) continue
+      const vars = Object.fromEntries(Object.entries(meta.vars ?? {}).filter(([, v]) => ['number', 'boolean', 'string'].includes(typeof v))) as Project['vars']
+      delete files[path]
+      return { name, entry: meta.entry, files, vars, from: 'file' }
+    } catch {}
   }
   const entry = pickEntry(Object.keys(files), files['package.json'])
   return entry ? { name, entry, files, vars: {}, from: 'file' } : null

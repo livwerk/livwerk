@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { ForgeError, ForgeIssue, ForgeLog, ForgeReport, ForgeRuntime, ForgeStatus, RunResult } from '~/forge/types'
+import type { ForgeError, ForgeIssue, ForgeLog, ForgeReport, ForgeRuntime, ForgeStatus, RenderMode, RunResult } from '~/forge/types'
 import { useProject } from './project'
 import { usePrefs } from './prefs'
 import { guarded, guardResult } from '~/lib/guard/gate'
@@ -20,7 +20,7 @@ const LOG_LIMIT = 1000
 const SETTLE = 320
 
 type Preview = 'sketch' | 'run'
-type Mode = Preview | 'export'
+type Mode = Preview | 'export' | RenderMode
 export type Target = { part: string } | { file: string } | { section: string }
 
 export const useRun = defineStore('run', () => {
@@ -51,6 +51,9 @@ export const useRun = defineStore('run', () => {
   const spot = shallowRef<Spot | null>(null)
   const types = shallowRef<{ path: string; text: string }[]>([])
   const owner = ref(-1)
+  const initialSheet = shallowRef<Pick<ForgeReport, 'lines' | 'params'>>()
+  const sheet = computed(() => report.value ?? initialSheet.value)
+  const initialDirection = shallowRef<[number, number, number]>()
 
   let runtime: ForgeRuntime | null = null
   let turn = 0
@@ -70,12 +73,12 @@ export const useRun = defineStore('run', () => {
     })
   }
 
-  async function boot(locale: string) {
+  async function boot(locale: string, warm?: ForgeRuntime | null) {
     if (runtime) return
     const mine = ++session
-    const { createForge } = await import('~/forge')
-    if (mine !== session) return
-    const host = runtime = createForge({ locale })
+    const host = warm ?? (await import('~/forge')).createForge({ locale })
+    if (mine !== session) return host.dispose()
+    runtime = host
     host.onStatus(s => { if (runtime === host) status.value = s })
     host.onLog(log)
     host.ready.then(async r => {
@@ -115,6 +118,8 @@ export const useRun = defineStore('run', () => {
     draftMs.value = null
     logs.value = []
     owner.value = -1
+    initialDirection.value = undefined
+    initialSheet.value = undefined
   }
 
   function clear() {
@@ -138,14 +143,15 @@ export const useRun = defineStore('run', () => {
 
   async function compile(mode: Mode, mine: number, host: ForgeRuntime): Promise<RunResult> {
     const protectedBuild = guarded(files)
-    const formal = mode === 'export' || protectedBuild
+    const render = mode === 'image' || mode === 'video' ? mode : undefined
+    const formal = mode === 'export' || !!render || protectedBuild
     const scope = formal ? null : target.value
     const project = files.project
     const module = scope && 'file' in scope ? scope.file : ''
     const isolate = scope && 'part' in scope ? scope.part : undefined
     const vars = { ...project.vars }
     if (scope && 'section' in scope) vars.only = scope.section
-    if (villa.value && !scope) {
+    if (villa.value && !scope && !render) {
       const controller = download = new AbortController()
       const { villaCache } = await import('~/lib/viewer/villa-cache')
       const preview = await villaCache(project, controller.signal, p => { if (mine === turn) progress.value = p })
@@ -160,6 +166,7 @@ export const useRun = defineStore('run', () => {
       check: protectedBuild || (mode === 'run' && !scope && prefs.saved.check),
       preview: !formal,
       cold: formal,
+      render,
       isolate,
     })
     if (module && result.report) result.report.params = []
@@ -168,11 +175,12 @@ export const useRun = defineStore('run', () => {
 
   async function build(mode: Mode) {
     cancel()
-    if (!runtime || !files.loaded || (villa.value && !gpuReady.value && mode !== 'export')) return null
+    const formal = mode === 'export' || mode === 'image' || mode === 'video'
+    if (!runtime || !files.loaded || (villa.value && !gpuReady.value && !formal)) return null
     const mine = turn
     const epoch = files.epoch
     const protect = guarded(files)
-    if (protect && mode !== 'export') mode = 'run'
+    if (protect && !formal) mode = 'run'
     running.value = true
     phase.value = mode
     since.value = performance.now()
@@ -191,9 +199,10 @@ export const useRun = defineStore('run', () => {
         await guardResult(files, result, current)
         if (!current()) return null
       }
-      if (mode === 'export') return result.glb
       error.value = null
+      if (formal) return result
       stale.value = false
+      initialSheet.value = undefined
       report.value = result.report
       rough.value = mode === 'sketch'
       if (rough.value) draftMs.value = result.ms
@@ -202,7 +211,7 @@ export const useRun = defineStore('run', () => {
       owner.value = epoch
       if (mode === 'run' && selected.value && !result.report.objects.some(o => o.id === selected.value)) selected.value = ''
       glb.value = result.glb
-      return result.glb
+      return result
     } catch (e) {
       if (mine !== turn) return null
       error.value = { message: String((e as Error)?.message ?? e) }
@@ -263,8 +272,12 @@ export const useRun = defineStore('run', () => {
     return villa.value && !scope ? start() : progressive()
   }
 
-  function finest() {
-    return build('export')
+  async function finest() {
+    return (await build('export'))?.glb
+  }
+
+  async function render(mode: RenderMode) {
+    return (await build(mode))?.media
   }
 
   function invalidate() {
@@ -280,7 +293,7 @@ export const useRun = defineStore('run', () => {
   watch([() => files.project.entry, () => files.project.files], invalidate, { deep: true, flush: 'sync' })
   watch(() => JSON.stringify(files.project.vars, (key, v) => villa.value && key === 'shot' ? undefined : v), invalidate, { flush: 'sync' })
   watch(() => files.project.vars.shot, () => {
-    if (villa.value && phase.value === 'export') stop()
+    if (villa.value && ['export', 'image', 'video'].includes(phase.value ?? '')) stop()
   }, { flush: 'sync' })
   watch(() => prefs.saved.auto, auto => {
     if (!auto) {
@@ -297,7 +310,7 @@ export const useRun = defineStore('run', () => {
   }
 
   function gotoPart(id: string, focus = false) {
-    const at = report.value?.lines[id]
+    const at = sheet.value?.lines[id]
     if (at) goto(at.file, at.line, undefined, focus)
     return !!at
   }
@@ -306,5 +319,5 @@ export const useRun = defineStore('run', () => {
   const warnings = computed<string[]>(() => (error.value ? [] : (checked.value?.warnings ?? [])))
   const booting = computed(() => ['download', 'boot'].includes(status.value.stage) && !version.value)
 
-  return { target, quality, phase, draftMs, preview, villa, gpuReady, progress, status, version, running, stale, since, glb, report, rough, error, ms, logs, selected, spot, types, owner, issues, warnings, booting, boot, start, live, soon, finest, stop, clear, shutdown, goto, gotoPart }
+  return { target, quality, phase, draftMs, preview, villa, gpuReady, progress, status, version, running, stale, since, glb, report, rough, error, ms, logs, selected, spot, types, owner, initialDirection, initialSheet, sheet, issues, warnings, booting, boot, start, live, soon, finest, render, stop, clear, shutdown, goto, gotoPart }
 })

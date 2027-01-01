@@ -11,14 +11,14 @@ const f = useFormat()
 const mode = useColorMode()
 const localePath = useLocalePath()
 const lines = paintLines(source)
-const { vars, sheet, glb, status, awake, busy, failed, show, set } = useHero(source, '/hero/ripple-lamp')
+const { vars, sheet, glb, status, awake, busy, failed, show, set, warm, handoff } = useHero(source, '/hero/ripple-lamp')
 const host = ref<HTMLElement>()
 const drawn = ref(false)
 const flat = ref(false)
 const picked = ref('')
 const hit = computed(() => (picked.value ? sheet.value.lines[picked.value]?.line : undefined))
 const paramOf = (name: string) => sheet.value.params.find((p) => p.name === name)
-const loading = computed(() => awake.value && ['download', 'boot'].includes(status.value.stage))
+const loading = computed(() => busy.value && awake.value && ['download', 'boot'].includes(status.value.stage))
 const codePanel = ref<HTMLPreElement>()
 const peaks = computed(() => vars.value.peaks ?? paramOf('peaks')?.value ?? 3)
 watch([picked, hit] as const, ([, line]) => {
@@ -60,7 +60,17 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => stage?.dispose())
 
-const link = () => navigateTo(localePath('/playground') + packLink({ name: 'ripple-lamp', entry: brand.entry, files: { [brand.entry]: source }, vars: vars.value }))
+function prepare() {
+  void preloadRouteComponents(localePath('/playground'))
+  void warm()
+}
+
+function link() {
+  const hash = packLink({ name: 'ripple-lamp', entry: brand.entry, files: { [brand.entry]: source }, vars: vars.value })
+  const view = stage?.view()
+  handoff(hash, picked.value, view?.camera.position.clone().sub(view.controls.target).normalize().toArray())
+  return navigateTo(localePath('/playground') + hash)
+}
 </script>
 
 <template>
@@ -91,7 +101,7 @@ const link = () => navigateTo(localePath('/playground') + packLink({ name: 'ripp
       <div class="min-w-0 bg-(--sheet)">
         <div class="flex min-h-11 flex-wrap items-center gap-x-4 border-b border-default ps-4 pe-2 text-sm">
           <p class="min-w-0 flex-1 truncate py-2 font-mono text-xs text-toned" aria-live="polite">{{ hit ? picked + ' → ' + brand.entry + ':' + hit : brand.entry }}</p>
-          <UButton trailing-icon="i-lucide-arrow-right" @click="link">{{ t('home.edit') }}</UButton>
+          <UButton trailing-icon="i-lucide-arrow-right" @pointerenter="prepare" @focus="prepare" @click="link">{{ t('home.edit') }}</UButton>
         </div>
         <pre ref="codePanel" class="scroll-thin max-h-64 overflow-auto lg:max-h-[28rem] py-4 font-mono text-[0.78125rem] leading-[1.62]" tabindex="0" :aria-label="t('home.source')"><code class="block w-max min-w-full"><span v-for="(line, i) in lines" :key="i" class="block pe-6 ps-2" :class="hit === i + 1 && 'line-hit'"><span class="inline-block w-10 pe-4 text-end text-dimmed select-none">{{ i + 1 }}</span><template v-for="(b, j) in line" :key="j"><HomeKnob v-if="b.knob && b.knob.value !== undefined" :name="b.knob.name" :value="vars[b.knob.name] ?? b.knob.value" :param="paramOf(b.knob.name)" @set="(v) => set(b.knob!.name, v)" /><span v-else :style="b.look ? { color: `var(--code-token-${b.look})` } : undefined">{{ b.text }}</span></template></span></code></pre>
       </div>

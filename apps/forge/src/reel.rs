@@ -193,7 +193,13 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
         let fr = look.frame(&[(from, cam)], spp * 4, 1)?;
         let one = out.hold(Held::new(fr, cam, look.cast.at(from), &look.set, view.as_ref(), 0, std::mem::take(&mut look.air), &fixed))?;
         let px = out.paint(&[&one], 0, &look.set)?;
+        #[cfg(not(target_arch = "wasm32"))]
         (0..n).try_for_each(|i| out.put(i, &px))?;
+        #[cfg(target_arch = "wasm32")]
+        {
+            out.enc.repeat(&px.0, n as u32)?;
+            out.thumbs = vec![thumb(&px.0, w, h, out.wide); 3];
+        }
     } else {
         let reach = if out.strength > 0.0 { 2usize } else { 0 };
         let (mut ring, mut next): (VecDeque<Held>, usize) = (VecDeque::new(), 0);

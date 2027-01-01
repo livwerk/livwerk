@@ -17,23 +17,28 @@ export function useDoor() {
   const textOf = useLocaleText()
 
   function enter(next: Project, label: string) {
-    run.clear()
-    const old = files.open(next)
-    run.start()
+    const old = files.open({ ...next, name: files.freshName(next.name) })
+    if (!files.empty) void run.start()
     if (!old) return
-    const kept = files.shelf[0]!
     toast.add({
       title: t('door.opened', { name: label }),
       description: t('door.kept', { name: old.name }),
       duration: 9000,
-      actions: [{ label: t('play.undo'), color: 'neutral', variant: 'outline', onClick: () => back(kept) }],
+      actions: [{ label: t('play.undo'), color: 'neutral', variant: 'outline', onClick: () => reopen(old.id) }],
     })
   }
 
-  function back(kept: (typeof files.shelf)[number]) {
-    run.clear()
-    files.unshelve(kept)
-    run.start()
+  async function reopen(id: string, copy = false) {
+    if (!copy && files.currentId === id) return true
+    const item = await files.read(id)
+    if (!item) {
+      toast.add({ title: t('projects.unavailable'), color: 'error' })
+      return false
+    }
+    if (copy) files.open({ ...item.project, name: files.freshName(t('projects.copyName', { name: item.project.name })) })
+    else files.open(item.project, item)
+    if (!files.empty) void run.start()
+    return true
   }
 
   async function example(id: string, finish?: string) {
@@ -67,7 +72,7 @@ export function useDoor() {
     }
   }
 
-  async function arrive() {
+  async function arrive(hero?: ReturnType<typeof takeHero>) {
     const { hash, query } = route
     const text = (value: unknown) => typeof value === 'string' ? value : ''
     const id = text(query.example), spec = text(query.part)
@@ -80,10 +85,27 @@ export function useDoor() {
     const had = await files.restore()
     if (had) files.loaded = true
     if (hash || id || spec) history.replaceState(history.state, '', location.pathname)
-    if (link) return enter(link, link.name)
+    if (link) {
+      enter(link, link.name)
+      if (hero) {
+        run.initialDirection = hero.direction
+        run.initialSheet = hero.sheet
+        if (hero.glb) {
+          run.owner = files.epoch
+          run.glb = hero.glb
+          run.rough = true
+        }
+        run.selected = hero.picked
+        if (hero.picked) run.gotoPart(hero.picked)
+      }
+      return
+    }
     if (id && (await example(id, typeof query.finish === 'string' ? query.finish : undefined))) return
     if (spec && (await part(spec, text(query.slot), text(query.with)))) return
-    if (had) return void run.start()
+    if (had) {
+      if (!files.empty) void run.start()
+      return
+    }
     if (examples[0]) return void (await example(examples[0].id))
     enter(blank(), 'untitled')
   }
@@ -100,5 +122,5 @@ export function useDoor() {
     history.replaceState(history.state, '', location.pathname)
   }
 
-  return { enter, back, example, bring, arrive, again }
+  return { enter, reopen, example, bring, arrive, again }
 }

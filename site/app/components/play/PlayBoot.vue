@@ -19,6 +19,7 @@ const pct = computed(() => (run.status.stage === 'download' ? (run.status.progre
       <p class="font-semibold text-error">{{ t('boot.failed') }}</p>
       <p class="mt-1 text-muted">{{ run.status.message }}</p>
     </div>
+    <p v-else-if="files.empty && !run.error" class="max-w-xs text-center text-sm text-toned">{{ t('boot.empty') }}</p>
     <div v-else-if="run.booting" class="relative w-64 self-end rounded-xl bg-default/95 p-4 text-sm shadow-sm" role="status">
       <p class="flex justify-between font-medium text-highlighted">
         <span>{{ t(run.status.stage === 'download' ? 'boot.download' : 'boot.start') }}</span>

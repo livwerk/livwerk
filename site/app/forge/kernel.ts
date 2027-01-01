@@ -1,9 +1,12 @@
+import type { VideoFrameData } from './protocol'
 import { Disk } from './disk'
 import { Exit, wasi } from './wasi'
 
 export type Scripts = (() => unknown)[]
 
 export interface KernelHost {
+  spawn?: (arg: number) => number
+  frame?: (data: VideoFrameData) => boolean
   scripts: (code: string) => unknown
   fault: (error: unknown) => string
   print: (fd: 1 | 2, text: string) => void
@@ -12,6 +15,8 @@ export interface KernelHost {
 interface Exports {
   memory: WebAssembly.Memory
   _initialize?: () => void
+  __tls_base?: WebAssembly.Global
+  wasi_thread_start: (id: number, arg: number) => void
   forge_room: (len: number) => number
   forge_out: () => number
   forge_boot: (ptr: number, len: number) => number
@@ -43,7 +48,7 @@ export class Kernel {
   private readonly encoder = new TextEncoder()
   private readonly decoder = new TextDecoder()
 
-  constructor(module: WebAssembly.Module, host: KernelHost, memory: ArrayBuffer | null) {
+  constructor(module: WebAssembly.Module, host: KernelHost, memory: ArrayBuffer | null, private readonly shared?: WebAssembly.Memory, initialized = false) {
     const wall = Date.now
     const tick = performance.now.bind(performance)
     const origin = BigInt(Math.round(performance.timeOrigin * 1e6))
@@ -51,6 +56,8 @@ export class Kernel {
     this.disk = new Disk(real)
     let pending = new Uint8Array(0)
     const instance = new WebAssembly.Instance(module, {
+      env: shared ? { memory: shared } : {},
+      wasi: { 'thread-spawn': (arg: number) => host.spawn?.(arg) ?? -1 },
       wasi_snapshot_preview1: wasi({
         memory: () => this.wasm.memory.buffer as ArrayBuffer,
         disk: this.disk,
@@ -63,6 +70,11 @@ export class Kernel {
         },
       }) as WebAssembly.ModuleImports,
       forge_host: {
+        send_frame: (ptr: number, width: number, height: number, fps: number, count: number) => {
+          if (!host.frame) return 0
+          const rgb = new Uint8Array(this.wasm.memory.buffer, ptr >>> 0, width * height * 3).slice().buffer
+          return Number(host.frame({ rgb, width, height, fps, count }))
+        },
         run_script: (ptr: number, len: number, failed: number) => {
           let bad = 0
           let text: string
@@ -81,6 +93,8 @@ export class Kernel {
       },
     })
     this.wasm = instance.exports as unknown as Exports
+    if (shared && !(this.wasm._initialize && this.wasm.__tls_base)) throw new Error('Shared WASM requires WASI reactor initialization')
+    if (initialized) return
     if (memory) {
       const missing = memory.byteLength - this.wasm.memory.buffer.byteLength
       if (missing > 0) this.wasm.memory.grow(missing / PAGE)
@@ -88,16 +102,29 @@ export class Kernel {
     } else this.wasm._initialize?.()
   }
 
+  thread(id: number, arg: number) {
+    this.wasm.wasi_thread_start(id, arg)
+  }
+
+  get tls(): number {
+    return this.wasm.__tls_base?.value ?? 0
+  }
+
+  set tls(base: number) {
+    this.wasm.__tls_base!.value = base
+  }
+
   get bytes(): number {
     return this.wasm.memory.buffer.byteLength
   }
 
   fork(): ArrayBuffer {
-    return (this.wasm.memory.buffer as ArrayBuffer).slice(0)
+    return new Uint8Array(this.wasm.memory.buffer).slice().buffer
   }
 
   private read(ptr: number, len: number): string {
-    return this.decoder.decode(new Uint8Array(this.wasm.memory.buffer, ptr >>> 0, len >>> 0))
+    const bytes = new Uint8Array(this.wasm.memory.buffer, ptr >>> 0, len >>> 0)
+    return this.decoder.decode(this.shared ? bytes.slice() : bytes)
   }
 
   private give(text: string): [number, number] {

@@ -17,12 +17,20 @@
     "undo": "Undo",
     "name": "Project name",
     "saved": "Saved in this browser",
-    "saveFailed": "Not saved: this browser is blocking storage"
+    "saveFailed": "Unable to save in this browser. Export a ZIP to keep your work."
   },
   "menu": {
     "glb": "Model (GLB)",
     "zip": "Project (ZIP)",
-    "picture": "Picture (PNG)",
+    "sourceZip": "Source without overrides (ZIP)",
+    "zipPending": "Playground will restore these settings from the ZIP. For the CLI, pass them with --var. {names}",
+    "picture": "Viewport (PNG)",
+    "render": "Render image (PNG)",
+    "film": "Render video from shots",
+    "rendering": "Rendering the full scene",
+    "frames": "{count} frames",
+    "filming": "Rendering video from shot()",
+    "renderWhy": "Rendering runs locally on the CPU. Keep this tab open or use Stop to cancel.",
     "import": "Import ZIP or files…",
     "building": "Building the full-resolution GLB",
     "buildingWhy": "The preview uses smaller textures. This takes longer.",
@@ -35,6 +43,7 @@
     "first": "Building the model…",
     "failed": "The engine could not start",
     "noModel": "The script stopped before it produced a model. The Problems tab says where.",
+    "empty": "Start typing in the code editor or open an example to explore a model.",
     "idle": "Stopped. Run the script to build the model."
   },
   "editor": {
@@ -62,7 +71,7 @@
   },
   "door": {
     "opened": "Opened {name}",
-    "kept": "Your changes to {name} are kept under Examples.",
+    "kept": "Find {name} in Projects.",
     "noEntry": "No @:{'brand.ext'} file found in there.",
     "badFile": "That file could not be read",
     "badLink": "This share link is damaged or incomplete.",
@@ -70,12 +79,31 @@
     "skipped": "Skipped files that aren’t text: {names}",
     "drop": "Drop a ZIP or source files to open them"
   },
+  "projects": {
+    "title": "Projects",
+    "hint": "Saved automatically in this browser. Export a ZIP to back up your work.",
+    "new": "New project",
+    "search": "Search projects",
+    "recent": "Recently opened",
+    "current": "Current",
+    "save": "Save",
+    "saving": "Saving…",
+    "duplicate": "Duplicate",
+    "copyName": "Copy of {name}",
+    "rename": "Rename",
+    "delete": "Delete",
+    "confirm": "Delete “{name}” from this browser?",
+    "cancel": "Cancel",
+    "unavailable": "Could not open this project. Try refreshing the list.",
+    "failed": "Could not update the project in this browser.",
+    "empty": "No matching projects",
+    "actions": "Actions for {name}",
+    "backup": "Export ZIP"
+  },
   "examples": {
     "title": "Examples",
-    "hint": "Pick one to open it. Unsaved work is set aside, not lost.",
+    "hint": "Each example opens as a separate project.",
     "all": "All",
-    "shelf": "Set aside",
-    "shelfHint": "Projects you had changed when you opened something else.",
     "files": "{n} file | {n} files"
   },
   "tag": {

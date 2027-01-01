@@ -61,6 +61,7 @@
     const want = engine.call("__asked", null).render, usual = engine.call("__project", null)?.render;
     const base = typeof usual === "string" ? { look: usual, o: {} } : usual ? { look: usual.look, o: Object.fromEntries(Object.entries(usual).filter(([k]) => k !== "look")) } : null;
     if (want === false || engine.call("__bare", null)) return [];
+    if (!list.length && engine.call("__asked", null).web === "image") return [base ?? { look: "studio", o: {} }];
     const all = list.length ? list.map((x) => ({ look: want ?? x.look, o: { ...base?.o, ...x.o } })) : want ? [{ look: want, o: base?.o ?? {} }] : [];
     for (const x of all) if (!LOOKS[x.look]) throw new Error("Unknown preset " + x.look + ". Available: " + Object.keys(LOOKS).join(", "));
     return all;

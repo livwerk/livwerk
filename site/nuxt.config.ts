@@ -10,6 +10,9 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   modules: ['./modules/docs/index', './modules/uilocales', './modules/assets', './modules/llms', '@nuxt/ui', '@pinia/nuxt', '@nuxtjs/i18n'],
   telemetry: false,
+  routeRules: {
+    '/**': { headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' } },
+  },
   devtools: { enabled: false },
   css: ['~/assets/css/main.css'],
   ui: { fonts: false, theme: { colors: ['primary', 'neutral', 'error', 'warning'] } },
@@ -41,7 +44,7 @@ export default defineNuxtConfig({
     prerender: { crawlLinks: true, failOnError: !process.env.SITE_DRAFT, routes: docRoutes(root) },
   },
   vite: {
-    worker: { format: 'es' },
+    worker: { format: 'es', rolldownOptions: { output: { entryFileNames: '_nuxt/workers/[name]-[hash].js' } } },
     build: { chunkSizeWarningLimit: 6000, assetsInlineLimit: 0 },
   },
   typescript: { strict: true },

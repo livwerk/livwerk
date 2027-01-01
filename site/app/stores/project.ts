@@ -1,73 +1,148 @@
 import { defineStore } from 'pinia'
 import type { ForgeVar } from '~/forge/types'
 import { type Project, blank, cleanPath, pickEntry, plain } from '~/lib/project'
-import { vault } from '~/lib/vault'
-
-export interface Kept extends Project {
-  at: number
-}
+import { vault, projectId, summary, type SavedProject, type ProjectInfo } from '~/lib/vault'
 
 export const useProject = defineStore('project', () => {
   const project = ref<Project>(blank())
   const active = ref(project.value.entry)
   const tabs = ref<string[]>([project.value.entry])
   const origin = ref('')
-  const shelf = ref<Kept[]>([])
+  const currentId = ref('')
+  const recent = shallowRef<ProjectInfo[]>([])
   const loaded = ref(false)
   const saveFailed = ref(false)
+  const saving = ref(false)
   const epoch = ref(0)
 
   const paths = computed(() => Object.keys(project.value.files).sort(byPath))
   const print = (p: Project) => JSON.stringify([p.entry, Object.entries(p.files).sort(([a], [b]) => (a < b ? -1 : 1)), p.vars])
   const dirty = computed(() => print(project.value) !== origin.value)
-
+  const empty = computed(() => !project.value.files[project.value.entry]?.trim() && paths.value.length === 1)
+  const pending = new Map<string, SavedProject>()
+  const failed = new Set<string>()
   let timer: ReturnType<typeof setTimeout> | undefined
-  async function save() {
-    clearTimeout(timer)
-    timer = undefined
-    saveFailed.value = !(await vault.set('current', plain({ ...project.value })) && await vault.set('origin', origin.value))
+  let switching = false
+  let revision = 0
+
+  function update(items: ProjectInfo[]) {
+    const rows = new Map(items.map(item => [item.id, item]))
+    for (const item of pending.values()) rows.set(item.id, summary(item))
+    recent.value = [...rows.values()].sort((a, b) => b.at - a.at)
   }
-  watch(project, () => {
+
+  async function refresh() {
+    try {
+      update(await vault.list())
+    } catch {
+      saveFailed.value = true
+    }
+  }
+
+  async function persist(item: SavedProject, current: boolean) {
+    pending.set(item.id, item)
+    update(recent.value)
+    const ok = await vault.save(item, current).catch(() => false)
+    if (pending.get(item.id) === item) {
+      if (ok) {
+        pending.delete(item.id)
+        failed.delete(item.id)
+      } else failed.add(item.id)
+      saveFailed.value = failed.size > 0
+    }
+    return ok
+  }
+
+  async function save() {
     if (!loaded.value) return
     clearTimeout(timer)
-    timer = setTimeout(save, 400)
-  }, { deep: true })
-  const flush = () => timer && save()
-
-  async function restore() {
-    const [kept, from, rack] = await Promise.all([vault.get<Project>('current'), vault.get<string>('origin'), vault.get<Kept[]>('shelf')])
-    shelf.value = rack ?? []
-    if (!kept?.files || !(kept.entry in kept.files)) return false
-    seat(kept, from ?? print(kept))
-    return true
+    timer = undefined
+    const mine = ++revision
+    saving.value = true
+    await persist({ id: currentId.value, project: plain(project.value), at: Date.now(), origin: origin.value }, true)
+    if (revision === mine) saving.value = false
   }
 
-  function seat(next: Project, from?: string) {
+  watch(project, () => {
+    if (!loaded.value || switching) return
+    revision++
+    saving.value = true
+    clearTimeout(timer)
+    timer = setTimeout(save, 400)
+  }, { deep: true, flush: 'sync' })
+  const flush = () => timer && save()
+
+  function seat(next: Project, id: string, from: string) {
+    switching = true
+    currentId.value = id
     project.value = plain(next)
-    origin.value = from ?? print(next)
+    origin.value = from
     tabs.value = [next.entry]
     active.value = next.entry
     epoch.value++
+    switching = false
   }
 
-  function open(next: Project) {
-    const old = dirty.value && loaded.value ? { ...plain(project.value), at: Date.now() } : null
-    if (old) {
-      shelf.value = [old, ...shelf.value].slice(0, 12)
-      vault.set('shelf', plain(shelf.value as never))
+  async function restore() {
+    if (loaded.value) return true
+    try {
+      const kept = await vault.restore()
+      await refresh()
+      if (kept) seat(kept.project, kept.id, kept.origin)
+      return !!kept
+    } catch {
+      saveFailed.value = true
+      return false
     }
-    seat(next)
+  }
+
+  function freshName(raw: string) {
+    const base = raw.trim().slice(0, 80) || 'untitled'
+    const names = new Set(recent.value.map(item => item.name))
+    if (loaded.value) names.add(project.value.name)
+    let name = base
+    for (let i = 2; names.has(name); i++) {
+      const suffix = ' (' + i + ')'
+      name = base.slice(0, 80 - suffix.length) + suffix
+    }
+    return name
+  }
+
+  function open(next: Project, saved?: SavedProject) {
+    const old = loaded.value && dirty.value ? { id: currentId.value, name: project.value.name } : null
+    flush()
+    seat(next, saved?.id ?? projectId(), saved?.origin ?? print(next))
     loaded.value = true
-    save()
+    void save()
     return old
   }
 
-  function unshelve(kept: Kept) {
-    shelf.value = shelf.value.filter((k) => k.at !== kept.at)
-    const { at: _, ...next } = kept
-    open(next)
-    origin.value = ''
-    vault.set('shelf', plain(shelf.value as never))
+  async function read(id: string) {
+    if (id === currentId.value) return { id, project: plain(project.value), origin: origin.value, at: Date.now() }
+    return pending.get(id) ?? await vault.read(id).catch(() => undefined)
+  }
+
+  async function renameProject(id: string, name: string) {
+    if (id === currentId.value) {
+      project.value.name = name
+      await save()
+      return true
+    }
+    const item = await read(id)
+    if (!item) return false
+    return persist({ ...item, at: Date.now(), project: { ...item.project, name } }, false)
+  }
+
+  async function deleteProject(id: string) {
+    if (currentId.value === id) return false
+    const ok = await vault.remove(id).catch(() => false)
+    if (ok) {
+      pending.delete(id)
+      failed.delete(id)
+      saveFailed.value = failed.size > 0
+      recent.value = recent.value.filter(row => row.id !== id)
+    }
+    return ok
   }
 
   function show(path: string) {
@@ -131,7 +206,7 @@ export const useProject = defineStore('project', () => {
     else project.value.vars[name] = value
   }
 
-  return { project, active, tabs, shelf, loaded, saveFailed, epoch, paths, dirty, restore, open, unshelve, show, close, write, create, rename, remove, setVar, save, flush }
+  return { project, active, tabs, origin, currentId, recent, loaded, saving, saveFailed, epoch, paths, dirty, empty, freshName, restore, open, refresh, read, renameProject, deleteProject, show, close, write, create, rename, remove, setVar, save, flush }
 })
 
 export function byPath(a: string, b: string) {

@@ -182,7 +182,7 @@ onBeforeUnmount(stop)
       <p v-if="changed" role="status">Edits pending. Build to compare.</p>
       <button class="primary w-full" :disabled="!built || !!busy || changed || run.running || !files.loaded" @click="open">Open as new project</button>
       <p v-if="notice" role="status" class="text-success">{{ notice }}</p>
-      <p v-if="files.dirty" class="text-muted">Current changes will move to the shelf.</p>
+      <p v-if="files.dirty" class="text-muted">Your current work will stay in Projects.</p>
       <details>
         <summary>Generated JavaScript · {{ result.project.entry }}</summary>
         <pre class="scroll-thin mt-2 max-h-56 overflow-auto">{{ code }}</pre>

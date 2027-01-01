@@ -54,7 +54,7 @@ function session() {
     }
   }, { flush: 'sync' })
   files.$onAction(({ name }) => {
-    if (name === 'open' || name === 'restore' || name === 'unshelve') reset()
+    if (name === 'open' || name === 'restore') reset()
   })
 
   async function check(result: RunResult, current: () => boolean) {

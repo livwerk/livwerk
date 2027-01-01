@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import { examples } from '~/lib/examples'
-import { useProject } from '~/stores/project'
 
 const open = defineModel<boolean>('open', { required: true })
 const { t, te } = useI18n()
-const f = useFormat()
-const files = useProject()
 const door = useDoor()
 const textOf = useLocaleText()
 const tag = ref('')
@@ -36,19 +33,6 @@ function pick(id: string) {
           </button>
         </li>
       </ul>
-      <section v-if="files.shelf.length" class="mt-10 border-t border-default pt-5">
-        <h3 class="text-sm font-semibold text-highlighted">{{ t('examples.shelf') }}</h3>
-        <p class="mt-1 text-sm text-muted">{{ t('examples.shelfHint') }}</p>
-        <ul class="mt-3">
-          <li v-for="k in files.shelf" :key="k.at">
-            <button type="button" class="flex w-full cursor-pointer items-baseline gap-3 px-2 py-1.5 text-start text-sm hover:bg-elevated" @click="open = false; door.back(k)">
-              <span class="figure min-w-0 flex-1 truncate text-highlighted">{{ k.name }}</span>
-              <span class="text-muted">{{ t('examples.files', { n: Object.keys(k.files).length }, Object.keys(k.files).length) }}</span>
-              <time class="text-muted">{{ f.when(k.at) }}</time>
-            </button>
-          </li>
-        </ul>
-      </section>
     </template>
   </USlideover>
 </template>

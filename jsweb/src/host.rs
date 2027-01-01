@@ -2,6 +2,11 @@
 unsafe extern "C" {
     fn run_script(code: *const u8, len: usize, failed: *mut u32) -> usize;
     fn take_text(to: *mut u8);
+    fn send_frame(rgb: *const u8, width: u32, height: u32, fps: f32, count: u32) -> i32;
+}
+
+pub fn video_frame(px: &[u8], width: u32, height: u32, fps: f32, count: u32) -> bool {
+    px.len() == width as usize * height as usize * 3 && unsafe { send_frame(px.as_ptr(), width, height, fps, count) != 0 }
 }
 
 pub fn run(code: &str) -> Result<String, String> {

@@ -242,6 +242,10 @@ export class Stage {
     this.aim(this.model.box, DIRS[view], now)
   }
 
+  orient(direction: [number, number, number]) {
+    if (this.model) this.aim(this.model.box, new THREE.Vector3(...direction), true)
+  }
+
   focus(id: string) {
     const list = this.model?.parts.get(id)
     const area = this.settings.anchor === id ? this.display?.area : undefined

@@ -35,6 +35,7 @@ impl Run {
         let from = Instant::now();
         let on = |k: &str| ask[k].as_bool() == Some(true);
         let text = |k: &str, d: &str| ask[k].as_str().unwrap_or(d).to_string();
+        engine_core_trace::par::set_width(ask["threads"].as_u64().unwrap_or(1) as usize);
         crate::fence::lower();
         crate::studio::set(false);
         crate::glb_bake::LIVE.store(false, Relaxed);
@@ -44,6 +45,7 @@ impl Run {
         let mut core = Core::new(reg, ctx);
         core.draft = on("draft");
         core.quiet = false;
+        core.trace = crate::talk::Trace::Own;
         core.asked["render"] = json!(false);
         core.asked["plain"] = json!(false);
         if !ask["detail"].is_null() {
@@ -69,6 +71,10 @@ impl Run {
         core.started = std::time::SystemTime::now();
         core.vars = ask["vars"].as_object().cloned().unwrap_or_default();
         self.opts.check = ask["check"].as_bool() == Some(true);
+        core.asked["web"] = json!(ask["render"].as_str().unwrap_or("preview"));
+        if core.asked["web"] == "image" {
+            core.asked["render"] = Value::Null;
+        }
         core.asked["plain"] = json!(ask["sketch"].as_bool() == Some(true));
         crate::glb_bake::LIVE.store(ask["preview"].as_bool() == Some(true), Relaxed);
         self.src = ask["entry"].as_str().map(str::to_owned).unwrap_or_else(|| crate::pkg::main_of(Path::new("/model")).unwrap_or_else(|_| PathBuf::from("/model/main.livwerk.js")).display().to_string());

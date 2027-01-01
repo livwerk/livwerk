@@ -1,7 +1,18 @@
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static WIDTH: std::cell::Cell<usize> = const { std::cell::Cell::new(1) };
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn set_width(n: usize) {
+    WIDTH.set(n.clamp(1, 8));
+}
+
 pub fn rows<T: Send>(h: u32, threads: usize, f: &(dyn Fn(u32) -> T + Sync)) -> Vec<T> {
-    let want = if cfg!(target_arch = "wasm32") {
-        1
-    } else if threads == 0 {
+    #[cfg(target_arch = "wasm32")]
+    let want = if h < 16 { 1 } else { WIDTH.get().min(if threads == 0 { usize::MAX } else { threads }) };
+    #[cfg(not(target_arch = "wasm32"))]
+    let want = if threads == 0 {
         std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).clamp(1, 16)
     } else {
         threads

@@ -1,5 +1,7 @@
 import { parser as base } from '@lezer/javascript'
 import type { SyntaxNode, Tree } from '@lezer/common'
+import type { Project } from '~/lib/project'
+import { isScript } from '~/lib/project'
 import type { ForgeVar } from '~/forge/types'
 
 export interface Knob {
@@ -80,11 +82,24 @@ export function print(value: ForgeVar) {
 
 export function setKnobs(src: string, values: Record<string, ForgeVar>) {
   const done = new Set<string>()
-  const hits = scan(src).filter((k) => k.name in values).sort((a, b) => b.from - a.from)
+  const hits = scan(src).filter((k) => Object.hasOwn(values, k.name)).sort((a, b) => b.from - a.from)
   let text = src
   for (const k of hits) {
-    text = text.slice(0, k.from) + print(values[k.name]!) + text.slice(k.to)
+    text = text.slice(0, k.from) + JSON.stringify(values[k.name]!) + text.slice(k.to)
     done.add(k.name)
   }
   return { text, done }
+}
+
+export function bakeValues(project: Project, values = project.vars): Project {
+  const files = { ...project.files }
+  const vars = { ...values }
+  const order = [project.entry, ...Object.keys(files).filter(path => path !== project.entry && isScript(path)).sort()]
+  for (const path of order) {
+    if (!Object.keys(vars).length) break
+    const { text, done } = setKnobs(files[path]!, vars)
+    files[path] = text
+    for (const name of done) delete vars[name]
+  }
+  return { ...project, files, vars }
 }

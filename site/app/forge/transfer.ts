@@ -2,17 +2,41 @@ import type { Block, Outcome } from './protocol'
 import { join } from './batches'
 
 export class Frame {
+  private history = new Map<string, Uint8Array>()
+  private historyBytes = 0
   private parts = new Map<string, Uint8Array>()
   private order: string[] = []
   private last: ArrayBuffer | null = null
 
   keys() {
-    return this.last?.byteLength ? Array.from(this.parts.keys()) : []
+    return [...this.parts, ...this.history].filter(([, data]) => data.byteLength).map(([key]) => key)
+  }
+
+  private remember(next: Map<string, Uint8Array>) {
+    const limit = 32 * 1024 * 1024
+    for (const key of next.keys()) {
+      const data = this.history.get(key)
+      if (data) {
+        this.history.delete(key)
+        this.historyBytes -= data.byteLength
+      }
+    }
+    for (const [key, data] of this.parts) {
+      if (next.has(key) || !key.startsWith('batch:') || !data.byteLength || data.byteLength > limit) continue
+      this.history.set(key, data.buffer === this.last ? data.slice() : data)
+      this.historyBytes += data.byteLength
+    }
+    while (this.historyBytes > limit || this.history.size > 512) {
+      const [key, data] = this.history.entries().next().value!
+      this.history.delete(key)
+      this.historyBytes -= data.byteLength
+    }
   }
 
   accept({ blocks, glb, ms, split }: Outcome) {
     if (!blocks) {
       ms.sentBytes = ms.glbBytes = glb?.byteLength ?? 0
+      this.remember(new Map())
       this.parts.clear()
       this.order = []
       this.last = null
@@ -22,7 +46,7 @@ export class Frame {
     const next = new Map<string, Uint8Array>()
     let at = 0
     const buffers = blocks.map(({ key, bytes, length }) => {
-      const data = glb ? new Uint8Array(glb, at, length) : bytes ? new Uint8Array(bytes) : next.get(key) ?? this.parts.get(key)
+      const data = glb ? new Uint8Array(glb, at, length) : bytes ? new Uint8Array(bytes) : next.get(key) ?? this.parts.get(key) ?? this.history.get(key)
       if (!data?.byteLength) throw new Error('Missing preview data')
       at += data.byteLength
       next.set(key, data)
@@ -40,6 +64,8 @@ export class Frame {
         at += b.byteLength
       }
     }
+    ms.restoredBlocks = blocks.filter(b => !b.bytes && this.history.has(b.key)).length
+    this.remember(next)
     this.order = blocks.map(b => b.key)
     this.parts = next
     this.last = data

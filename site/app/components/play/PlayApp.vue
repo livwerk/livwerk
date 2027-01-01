@@ -20,6 +20,7 @@ useMarket()
 const door = useDoor()
 const toast = useToast()
 const wide = useMediaQuery('(min-width: 900px)')
+const showProjects = ref(false)
 const showExamples = ref(false)
 const arrived = ref(false)
 const showShare = ref(false)
@@ -120,7 +121,8 @@ watch(() => files.active, () => !wide.value && (prefs.saved.side = false))
 
 onMounted(() => {
   if (!wide.value) prefs.saved.side = false
-  run.boot(locale.value).then(() => door.arrive()).finally(() => { arrived.value = true })
+  const hero = takeHero(location.hash)
+  run.boot(locale.value, hero?.runtime).then(() => door.arrive(hero)).finally(() => { arrived.value = true })
   addEventListener('keydown', press)
   visualViewport?.addEventListener('resize', fit)
   addEventListener('hashchange', door.again)
@@ -140,7 +142,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden" :style="tall ? { height: tall } : undefined" @dragover.prevent="dragging = true" @dragleave.self="dragging = false" @drop.prevent="dropped">
-    <PlayBar @examples="showExamples = true" @share="showShare = true" @keys="showKeys = true" @import="picker?.click()" @reset="reset" @picture="picture" />
+    <PlayBar @projects="showProjects = true" @examples="showExamples = true" @share="showShare = true" @keys="showKeys = true" @import="picker?.click()" @reset="reset" @picture="picture" />
     <h1 class="sr-only">{{ t('play.title') }}</h1>
 
     <div v-if="wide" class="flex min-h-0 flex-1">
@@ -191,6 +193,7 @@ onBeforeUnmount(() => {
       </PlayDock>
     </div>
 
+    <PlayProjects v-model:open="showProjects" @created="page = 'code'" @import="picker?.click()" />
     <PlayExamples v-model:open="showExamples" />
     <PlayShare v-model:open="showShare" />
     <PlayKeys v-model:open="showKeys" />

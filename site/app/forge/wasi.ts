@@ -32,7 +32,7 @@ export function wasi(host: WasiHost): Record<string, (...args: never[]) => numbe
   let next = 4
   const view = () => new DataView(host.memory())
   const bytes = (ptr: number, len: number) => new Uint8Array(host.memory(), ptr >>> 0, len >>> 0)
-  const text = (ptr: number, len: number) => decoder.decode(bytes(ptr, len))
+  const text = (ptr: number, len: number) => decoder.decode(bytes(ptr, len).slice())
   const under = (fd: number, ptr: number, len: number) => {
     const base = open.get(fd)
     return base ? `${base.path}/${text(ptr, len)}` : undefined
@@ -172,7 +172,7 @@ export function wasi(host: WasiHost): Record<string, (...args: never[]) => numbe
       let done = 0
       if (fd === 1 || fd === 2) {
         for (const from of vectors(ptr, n)) {
-          say(fd, decoder.decode(from))
+          say(fd, decoder.decode(from.slice()))
           done += from.length
         }
       } else {

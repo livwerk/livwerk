@@ -157,7 +157,9 @@
   Object.assign(K, { VIEW, known });
 
   K.film = () => {
-    if (!shots.length || engine.call("__bare", null)) return;
+    const web = engine.call("__asked", null).web;
+    if (!shots.length || engine.call("__bare", null) || web && web !== "video") return;
+    if (web && (cfg.hdr || cfg.sound || shots.some(s => s.fade))) throw new Error("Browser video supports SDR shots with hard cuts and no soundtrack. Remove hdr, sound and fade for this export.");
     K.season();
     const draft = engine.call("__draft", null), dir = (engine.call("__out", null) ?? ".").replace(/\\/g, "/");
     const [w, h] = cfg.size ?? [1280, 720], k = draft ? Math.min(1, 640 / Math.max(w, h)) : 1;

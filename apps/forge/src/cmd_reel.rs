@@ -64,7 +64,9 @@ pub fn register(reg: &mut Registry) {
         }
         let s = &a["sound"];
         let sound = s["path"].as_str().map(|p| (p, args::f(s, "from", 0.0), args::f(s, "gain", 1.0)));
-        join(&l, &path, args::f(a, "fps", 24.0), sound, false)?;
+        if !cfg!(target_arch = "wasm32") {
+            join(&l, &path, args::f(a, "fps", 24.0), sound, false)?;
+        }
         let hdr = args::b(a, "hdr", false).then(|| path.with_extension("hdr.mp4"));
         if let Some(p) = &hdr {
             let wide: Vec<Bit> = l.iter().map(|b| Bit { path: std::path::Path::new(&b.path).with_extension("hdr.mp4").display().to_string(), secs: b.secs, fade: b.fade }).collect();

@@ -21,7 +21,7 @@ export function broken(code: string): { text?: string; line?: number; column?: n
   }
 }
 
-export function standardImports(code: string, url: string): string {
+export function standardImports(code: string): string {
   const needed = new Set(builtins.filter(name => code.includes(name)))
   if (!needed.size) return ''
   const bind = (pattern: Pattern) => {
@@ -43,5 +43,5 @@ export function standardImports(code: string, url: string): string {
     }
   }
   for (const item of parse(code, { ecmaVersion: 'latest', sourceType: 'module' }).body) declared(item)
-  return needed.size ? '\nimport { ' + [...needed].join(', ') + ' } from ' + JSON.stringify(url) + ';' : ''
+  return needed.size ? '\nimport { ' + [...needed].join(', ') + ' } from ' : ''
 }

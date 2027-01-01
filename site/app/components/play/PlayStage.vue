@@ -24,7 +24,7 @@ let drawn = -1
 let ticket = 0
 const scope = effectScope()
 
-const known = (id: string) => !!run.report?.lines[id]
+const known = (id: string) => !!run.sheet?.lines[id]
 
 function pick(id: string, twice: boolean) {
   if (twice) return stage?.focus(id)
@@ -52,6 +52,10 @@ async function draw() {
   try {
     const model = await stage.load(run.glb, drawn !== owner)
     if (!model || mine !== ticket || sceneStage.value !== stage) return
+    if (run.initialDirection) {
+      stage.orient(run.initialDirection)
+      run.initialDirection = undefined
+    }
     drawn = owner
     animated.value = stage.animated
     lost.value = ''
@@ -98,9 +102,9 @@ onBeforeUnmount(() => {
 
 const selected = computed(() => {
   const id = run.selected
-  if (!id || !run.report) return null
-  const size = (activeView.value && stage?.sizeOf(id)) ?? run.report.objects.find((o) => o.id === id)?.size
-  return { id, size, at: run.report.lines[id] }
+  if (!id || !run.sheet) return null
+  const size = (activeView.value && stage?.sizeOf(id)) ?? run.report?.objects.find((o) => o.id === id)?.size
+  return { id, size, at: run.sheet.lines[id] }
 })
 
 const views: { id: View; icon: string }[] = [
@@ -165,12 +169,13 @@ defineExpose({
       <span v-else />
       <button v-if="sceneInfo && sceneInfo.scope !== 'All'" type="button" class="pointer-events-auto cursor-pointer rounded-xs bg-default/95 px-2 py-1 text-xs" @click="stage?.configure({ scope: 'All', anchor: '' })">{{ sceneInfo.scope }} · Show all</button>
       <p v-if="run.error && run.glb" class="rounded-xs bg-default px-2 py-1 text-xs text-error" role="status">{{ t('stage.old') }}</p>
+      <p v-else-if="run.glb && !run.report && run.running" class="rounded-xs bg-default/90 px-2 py-1 text-xs text-toned" role="status">{{ t('stage.updating') }}</p>
       <p v-else-if="run.report" class="figure rounded-xs bg-default/90 px-2 py-1 text-xs text-toned" aria-live="polite">
         <span v-if="sceneInfo && (sceneInfo.pending || sceneInfo.demand)" class="me-3">{{ sceneInfo.visible }}/{{ sceneInfo.total }} meshes</span>
         <span v-if="late" class="me-3 text-highlighted">{{ t('stage.updating') }}<span v-if="spent > 1" class="ms-1">{{ f.seconds(spent) }}</span></span>
         <span v-if="run.rough">{{ t('stage.rough') }}</span><template v-else><span>{{ t('stage.tris', { n: f.count(run.report.tris) }, run.report.tris) }}</span><span v-if="run.ms" class="ms-3">{{ f.time(run.ms.total) }}</span></template>
       </p>
     </div>
-    <div v-if="late && run.glb" class="absolute inset-x-0 top-0 h-0.5 overflow-hidden"><span class="busy block h-full w-1/3 bg-(--mark)" /></div>
+    <div v-if="(late || !run.report && run.running) && run.glb" class="absolute inset-x-0 top-0 h-0.5 overflow-hidden"><span class="busy block h-full w-1/3 bg-(--mark)" /></div>
   </section>
 </template>

@@ -17,6 +17,43 @@ pub fn ready() -> Result<(), ApiError> {
     Command::new(tool()).arg("-version").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().map(drop).map_err(no_tool)
 }
 
+#[cfg(target_arch = "wasm32")]
+pub struct Enc {
+    w: u32,
+    h: u32,
+    fps: f32,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl Enc {
+    pub fn new(path: &Path, w: u32, h: u32, fps: f32, _: u32, hdr: bool) -> Result<Enc, ApiError> {
+        if hdr {
+            return Err(ApiError::bad_args("HDR video requires the desktop app"));
+        }
+        if let Some(d) = path.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        Ok(Enc { w, h, fps })
+    }
+
+    pub fn put(&mut self, px: &[u8]) -> Result<(), ApiError> {
+        self.repeat(px, 1)
+    }
+
+    pub fn repeat(&self, px: &[u8], count: u32) -> Result<(), ApiError> {
+        if engine_jshost::video_frame(px, self.w, self.h, self.fps, count) {
+            Ok(())
+        } else {
+            Err(ApiError::bad_args("Video output is unavailable in this build"))
+        }
+    }
+
+    pub fn end(self) -> Result<(), ApiError> {
+        Ok(())
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub struct Enc {
     child: Child,
     size: usize,
@@ -24,6 +61,7 @@ pub struct Enc {
 
 const HDR: [&str; 14] = ["-c:v", "libx265", "-pix_fmt", "yuv420p10le", "-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc", "-tag:v", "hvc1", "-x265-params", "log-level=error:hdr-opt=1:repeat-headers=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:max-cll=1000,200:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1)"];
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Enc {
     pub fn new(path: &Path, w: u32, h: u32, fps: f32, crf: u32, hdr: bool) -> Result<Enc, ApiError> {
         if let Some(d) = path.parent() {

@@ -3,7 +3,6 @@ import { plain, type Project } from '~/lib/project'
 import { useProject } from '~/stores/project'
 import { useRun } from '~/stores/run'
 import { baseline } from './baseline'
-import { vault } from '~/lib/vault'
 import { Book, equal, importedOrigin, type Frame } from './frames'
 import { Journal } from './journal'
 
@@ -26,7 +25,6 @@ function recorder() {
   let timer: ReturnType<typeof setTimeout> | undefined
   let since = 0
   let initial: { project: Project, resume: boolean } | undefined
-  let original: string | undefined
   let opening = false
   let restoring = files.loaded
   let seekId = 0
@@ -139,7 +137,7 @@ function recorder() {
       focus(book.append(project, root, 'Reopened original', branch))
       return
     }
-    const pristine = resume && files.dirty && importedOrigin(project, original)
+    const pristine = resume && files.dirty && importedOrigin(project, files.origin)
     if (pristine) {
       const prior = roots.find(f => equal(book.project(f), pristine))
       const base = prior ?? book.append(pristine, undefined, 'Original')
@@ -152,8 +150,7 @@ function recorder() {
   async function load() {
     loading.value = true
     try {
-      const [frames, origin] = await Promise.all([journal.load(), vault.get<string>('origin')])
-      original = origin
+      const frames = await journal.load()
       if (disposed) return
       for (const f of frames) book.index(f)
       journal.failed.value = false
@@ -182,7 +179,7 @@ function recorder() {
     if (name === 'start' && !preview.value && !installing) snapshot()
   })
   files.$onAction(({ name }) => {
-    if (!installing && (name === 'open' || name === 'restore' || name === 'unshelve')) {
+    if (!installing && (name === 'open' || name === 'restore')) {
       snapshot()
       finish()
       restoring = name === 'restore'

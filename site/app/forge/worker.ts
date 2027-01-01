@@ -2,7 +2,7 @@ import { init } from 'es-module-lexer'
 import { diff } from './blocks'
 import { Fault, Graph } from './graph'
 import { Dead, Kernel } from './kernel'
-import type { Work, Failure, FromWorker, Mood, Outcome, Spot, ToWorker } from './protocol'
+import type { Work, Failure, FromWorker, Outcome, Spot, ToWorker } from './protocol'
 import { type KitFile, Realm } from './realm'
 import { seal } from './seal'
 
@@ -56,26 +56,41 @@ async function open(message: ToWorker & { type: 'open' }): Promise<void> {
   tell({ type: 'opened' })
 }
 
-function wake(memory: ArrayBuffer | null, mood: Mood): void {
+let video = false
+let launched = 0
+let parallel = false
+function wake({ memory, mood, shared, threads, tls }: ToWorker & { type: 'wake' }): void {
   const from = tick()
+  parallel = !!shared
   realm = new Realm(kit, (level, line) => tell({ type: 'log', log: { run, level, text: line } }))
   kernel = new Kernel(
     module,
     {
+      spawn: arg => {
+        const id = ++launched + 2
+        tell({ type: 'spawn', id, arg })
+        return id
+      },
+      frame: data => {
+        if (!video) return false
+        tell({ type: 'frame', data }, [data.rgb])
+        return true
+      },
       scripts: realm.run,
       fault: (error) => (stack = text(error)),
       print: (fd, line) => {
         if (fd === 1) tell({ type: 'log', log: { run, level: 'log', text: line } })
       },
     },
-    memory,
+    memory, shared, tls !== undefined,
   )
+  if (tls !== undefined) kernel.tls = tls
   realm.kernel = kernel
   const ready = tick()
   if (memory) tell({ type: 'back', memory }, [memory])
   seal(named)
   if (mood.off !== null) realm.vars.off = mood.off
-  const got = kernel.boot({ entry: `${ROOT}main.livwerk.js`, out: OUT, draft: mood.draft, detail: mood.detail, vars: {} })
+  const got = kernel.boot({ threads, entry: `${ROOT}main.livwerk.js`, out: OUT, draft: mood.draft, detail: mood.detail, vars: {} })
   if (got.err !== undefined) throw new Error(got.err)
   tell({ type: 'awake', version: got.ok.version, ms: { hydrate: ready - from, boot: tick() - ready } })
 }
@@ -103,9 +118,10 @@ const settled = async (work: Promise<unknown>, begun: () => boolean): Promise<vo
 async function script(ask: Work, lap: (name: string) => void): Promise<void> {
   tell({ type: 'stage', stage: 'link' })
   const entry = ROOT + ask.entry
-  const first = kernel.start({ entry, vars: ask.vars, check: ask.check, sketch: ask.sketch, preview: ask.preview, isolate: ask.isolate, reuse: ask.preview && !ask.check ? ask.reuse.filter(key => key.startsWith('batch:')) : undefined })
+  const first = kernel.start({ entry, render: ask.render, vars: ask.vars, check: ask.check, sketch: ask.sketch, preview: ask.preview, isolate: ask.isolate, reuse: ask.preview && !ask.check ? ask.reuse.filter(key => key.startsWith('batch:')) : undefined })
   if (first.err !== undefined) throw new Fault('raw', { text: first.err }, { file: ask.entry })
-  graph = new Graph(kernel, entry, ask.invalid)
+  if (ask.render === 'image') realm.initialize()
+  graph = new Graph(kernel, entry, ask.invalid, undefined, ask.cold ? undefined : ask.scans)
   const root = graph.build(first.ok.key, first.ok.text)
   tell({ type: 'stage', stage: 'script' })
   let begun = false
@@ -127,6 +143,7 @@ const clean = (message: string) => message.replaceAll(ROOT, '').replace(/\((?:åœ
 
 async function go(ask: Work): Promise<void> {
   run = ask.id
+  video = ask.render === 'video'
   const from = tick()
   const ms: Record<string, number> = {}
   let mark = from
@@ -178,6 +195,16 @@ async function go(ask: Work): Promise<void> {
     }
     ms.readBytes = read
     if (!outcome.failure) {
+      if (ask.render === 'image') {
+        const paths = outcome.report?.files
+        outcome.media = []
+        for (const path of Array.isArray(paths) ? paths : []) {
+          if (typeof path !== 'string' || !path.startsWith(OUT + '/') || !path.endsWith('.png')) continue
+          const bytes = kernel.disk.read(path)
+          if (bytes) outcome.media.push({ name: path.slice(OUT.length + 1).replaceAll('/', '-'), type: 'image/png', bytes: bytes.slice().buffer })
+        }
+        if (!outcome.media.length) throw new Error('No PNG was produced. Use a relative render name.')
+      }
       const batches = outcome.report?.batches
       if (ask.preview && !ask.check && Array.isArray(batches)) {
         const known = new Set(ask.reuse)
@@ -202,9 +229,15 @@ async function go(ask: Work): Promise<void> {
   lap('collect')
   ms.memory = Math.round(kernel.bytes / 1048576)
   const move = outcome.blocks?.flatMap(b => b.bytes ? [b.bytes] : []) ?? []
-  tell({ type: 'done', outcome }, outcome.glb ? [outcome.glb] : move)
-  const memory = !ask.cold && !outcome.failure && !kernel.dead && kernel.bytes <= MOST ? kernel.fork() : null
-  tell({ type: 'kept', memory }, memory ? [memory] : [])
+  ms.tasks = launched
+  ms.reusedModules = graph?.reused ?? 0
+  if (!outcome.failure) outcome.scans = graph?.fresh
+  const transfer = outcome.glb ? [outcome.glb] : move
+  for (const file of outcome.media ?? []) transfer.push(file.bytes)
+  tell({ type: 'done', outcome }, transfer)
+  const keep = !ask.cold && !outcome.failure && !kernel.dead && kernel.bytes <= MOST
+  const memory = keep && !parallel ? kernel.fork() : null
+  tell({ type: 'kept', memory, tls: keep && parallel ? kernel.tls : undefined }, memory ? [memory] : [])
 }
 
 const take = (bytes: Uint8Array) => bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer as ArrayBuffer : bytes.slice().buffer
@@ -219,6 +252,6 @@ const guarded = async (work: () => void | Promise<void>) => {
 
 port.addEventListener('message', ({ data }) => {
   if (data.type === 'open') void guarded(() => open(data))
-  else if (data.type === 'wake') void guarded(() => wake(data.memory, data.mood))
+  else if (data.type === 'wake') void guarded(() => wake(data))
   else void guarded(() => go(data.ask))
 })

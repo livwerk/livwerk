@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ForgeParam, ForgeVar } from '~/forge/types'
 import { initial } from '~/lib/params'
-import { setKnobs } from '~/lib/source/scan'
+import { bakeValues } from '~/lib/source/scan'
 import { useProject } from '~/stores/project'
 import { useRun } from '~/stores/run'
 
@@ -9,7 +9,7 @@ const { t } = useI18n()
 const toast = useToast()
 const files = useProject()
 const run = useRun()
-const list = computed(() => run.report?.params ?? [])
+const list = computed(() => run.sheet?.params ?? [])
 const vars = computed(() => files.project.vars)
 const valueOf = (p: ForgeParam) => vars.value[p.name] ?? initial(p)
 const touched = computed(() => list.value.filter((p) => p.name in vars.value && vars.value[p.name] !== initial(p)))
@@ -33,19 +33,11 @@ function reset(p?: ForgeParam) {
 }
 
 function bake() {
-  const left: Record<string, ForgeVar> = Object.fromEntries(touched.value.map((p) => [p.name, vars.value[p.name]!]))
-  const order = [files.project.entry, ...files.paths.filter((p) => p !== files.project.entry && /\.m?js$/.test(p))]
-  for (const path of order) {
-    if (!Object.keys(left).length) break
-    const { text, done } = setKnobs(files.project.files[path]!, left)
-    if (!done.size) continue
-    files.write(path, text)
-    for (const name of done) {
-      delete left[name]
-      files.setVar(name, undefined)
-    }
-  }
-  const missed = Object.keys(left)
+  const values = Object.fromEntries(touched.value.map(p => [p.name, vars.value[p.name]!]))
+  const next = bakeValues(files.project, values)
+  for (const [path, text] of Object.entries(next.files)) files.write(path, text)
+  for (const name of Object.keys(values)) if (!Object.hasOwn(next.vars, name)) files.setVar(name, undefined)
+  const missed = Object.keys(next.vars)
   toast.add(missed.length ? { title: t('params.bakeMissed', { names: missed.join(', ') }), color: 'warning' } : { title: t('params.baked') })
   run.start()
 }

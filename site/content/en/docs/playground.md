@@ -31,12 +31,20 @@ Your work is kept in this browser. It is not uploaded, and it is gone if you cle
 
 **Share** packs the whole project into a link. The source is inside the link itself and nothing is stored on a server. Large projects make links that some chat apps cut off. Send the ZIP instead.
 
-**Export** gives you the model as a GLB, the project as a ZIP, or a picture. The ZIP runs on the command line without changes.
+**Export** gives you the model as a GLB, the project as a ZIP, or a picture of the current view. The ZIP runs on the command line without changes.
+
+Two more entries make finished output in the browser:
+
+- **Render image** draws the pictures your script asks for with `render()`. A script without one gets a studio picture. Several pictures arrive as a ZIP.
+- **Render video from shots** turns the `shot()` calls in your script into an MP4, or a WebM if the browser cannot encode H.264.
+
+Both run on your processor and can take minutes. Keep the tab open, or press **Stop** to cancel. [Rendering](/docs/rendering) covers the settings and the limits.
 
 ## What is different from the desktop
 
-- One thread, no GPU. Expect builds to be slower. See [Performance](/docs/performance).
-- No `render()` pictures and no video. The 3D view is a live preview.
+- Up to eight threads, and no GPU for builds or renders. Expect both to be slower. See [Performance](/docs/performance).
+- `render()` and `shot()` do nothing while you edit. The 3D view is a live preview, and **Export** makes the finished pictures and video.
+- Video has no HDR, no soundtrack and no fades between shots.
 - No npm packages, no imports from URLs, no dynamic `import()`.
 - No access to files outside the project.
 

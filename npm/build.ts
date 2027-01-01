@@ -40,8 +40,9 @@ export async function browser(dest: string) {
   const digest = (data: Uint8Array | string) => createHash('sha256').update(data).digest('hex')
   const wasm = await readFile(join(assets, 'forge.wasm'))
   const kit = await readFile(join(assets, 'kit.js'))
-  const hash = digest((digest(wasm) + digest(kit)).toUpperCase()).slice(0, 12)
-  if (pkg.version !== info.version || info.wasm !== wasm.length || info.kit !== kit.length || hash !== info.hash) {
+  const threads = await readFile(join(assets, 'forge-threads.wasm'))
+  const hash = digest((digest(wasm) + digest(threads) + digest(kit)).toUpperCase()).slice(0, 12)
+  if (pkg.version !== info.version || info.wasm !== wasm.length || info.threaded !== threads.length || info.kit !== kit.length || hash !== info.hash) {
     throw Error('Rebuild the matching Livwerk web kernel and kit before packaging')
   }
   await bundle(dest, join(dir, 'browser-worker.ts'), 'browser')

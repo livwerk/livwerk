@@ -56,7 +56,7 @@ function exportRelease(zip: boolean) {
 }
 function copy() {
   const r = trusted.value
-  if (!r || !files.loaded || !confirm('Open this trusted source as a separate project? Only unsaved changes in the current project go to the recent shelf.')) return
+  if (!r || !files.loaded || !confirm('Open this trusted source as a separate project? Find your current work under Projects.')) return
   files.open(asProject(r))
   void run.start()
   emit('close')
