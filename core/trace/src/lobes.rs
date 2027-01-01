@@ -65,6 +65,7 @@ pub struct Lobes {
     pub back: V3,
     pub side: V3,
     pub wide: f32,
+    pub fur: Option<crate::fur::Fur>,
 }
 
 pub fn wider(a: f32, aniso: f32) -> f32 {
@@ -94,7 +95,7 @@ pub fn schlick3(f0: V3, c: f32) -> V3 {
 
 impl Lobes {
     pub fn diffuse(n: V3, diff: V3) -> Lobes {
-        Lobes { n, ng: n, v: n, nv: 1.0, a: 1.0, f0: [0.0; 3], p_spec: 0.0, diff, p_diff: 1.0, sheen: [0.0; 3], sr: 0.3, ks: 1.0, env: 1.0, thin: 0.0, back: [0.0; 3], side: [0.0; 3], wide: 0.0 }
+        Lobes { n, ng: n, v: n, nv: 1.0, a: 1.0, f0: [0.0; 3], p_spec: 0.0, diff, p_diff: 1.0, sheen: [0.0; 3], sr: 0.3, ks: 1.0, env: 1.0, thin: 0.0, back: [0.0; 3], side: [0.0; 3], wide: 0.0, fur: None }
     }
 
     fn spread(&self, h: V3) -> f32 {
@@ -146,6 +147,9 @@ impl Lobes {
     }
 
     pub fn eval(&self, l: V3) -> (V3, f32) {
+        if let Some(f) = &self.fur {
+            return f.eval(l);
+        }
         let (fs, ps) = self.spec(l);
         let cl = dot(self.n, l);
         let c = (1.0 - self.thin) * cl.max(0.0) + self.thin * (-cl).max(0.0);

@@ -33,6 +33,9 @@ fn span(l: &[Put]) -> f32 {
 impl<'a> Scan<'a> {
     pub fn new(st: &'a Stage, c: &'a Cast<'a>) -> Scan<'a> {
         let rest = c.ids.iter().map(|id| {
+            if st.furs.contains_key(id) {
+                return Vec::new();
+            }
             let o = &st.objs[id];
             let parts = solids(&o.mesh, &[]);
             o.places().iter().take(200).flat_map(|x| parts.iter().flatten().map(|s| (s.clone(), *x))).take(300).collect()

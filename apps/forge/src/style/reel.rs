@@ -40,14 +40,17 @@ pub fn shoot(mut cast: Cast, mut set: Setup, a: &Value, t: &Take) -> Result<Valu
             lit.shine(&mut set, now);
             cast.paint(now);
             let (at, _, tris) = cast.step(now, true, Some((&set.cam, w as f32 / h as f32)))?;
-            let sc = slow.scene(&cast, &tris);
+            let mut sc = slow.scene(&cast, &tris);
+            if !cast.worn.is_empty() {
+                sc.dress(&cast.coats(now)?);
+            }
             let d = draw(&View { sc: &sc, set: &set, floor: u32::MAX, size: (w, h), seed: 1, time: now, at: Some(&at) }, style, &mut hand);
             for x in d.told.as_array().into_iter().flatten().filter_map(Value::as_str) {
                 if !told.iter().any(|y| y == x) {
                     told.push(x.into());
                 }
             }
-            let fr = Frame { w, h, rgb: Vec::new(), alpha: Vec::new(), albedo: Vec::new(), normal: Vec::new(), depth: d.depth, id: d.id };
+            let fr = Frame { w, h, rgb: Vec::new(), alpha: Vec::new(), albedo: Vec::new(), normal: Vec::new(), depth: d.depth, id: d.id, pure: Vec::new(), spot: Vec::new() };
             watch.see(&fr, &d.rgb, &set.cam, &at);
             last = Some(bytes(&d.rgb, w));
         }

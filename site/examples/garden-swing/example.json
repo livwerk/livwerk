@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 15.7,
+  "tags": [
+    "furniture",
+    "physics",
+    "motion"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Garden swing",
+      "blurb": "A plank on two twisted ropes and a lantern on a chain. Nothing is keyframed in film.livwerk.js: one push, and the ropes do the rest."
+    }
+  }
+}

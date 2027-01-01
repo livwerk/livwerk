@@ -20,6 +20,7 @@ pub struct Dot {
     pub rough: f32,
     pub metal: f32,
     pub wet: f32,
+    pub hair: bool,
 }
 
 pub struct Want {
@@ -180,8 +181,14 @@ impl Eye<'_> {
             let (rough, metal, coat) = self.sc.rough_metal_coat(&s);
             let e = self.sc.emit(&s, base);
             let peak = e[0].max(e[1]).max(e[2]);
+            let (n, p, strand) = if m.fiber {
+                let along = engine_core_trace::surf::frame(&s.tp, &s.tuv, s.n).map_or(n, |f| f.1);
+                (norm_or(add(mul(n, 0.35), along), n), madd(p, self.key, 0.02 * len(sub(self.sc.hi, self.sc.lo))), 0.74 + 0.34 * s.uv[1].clamp(0.0, 1.0))
+            } else {
+                (n, p, 1.0)
+            };
             let alb = if peak > 0.02 { mul(e, 1.0 / peak) } else { self.paint(&s, gone) };
-            out = Dot { alb, n, p: s.p, z: if out.veil > 0 { out.z } else { gone }, id: s.obj + 1, lit: self.open(p, n, at), glow: peak, rough: if coat > 0.3 { rough.min(0.2 + 0.3 * m.coat_rough) } else { rough }, metal, wet: coat, ..out };
+            out = Dot { alb: mul(alb, strand), n, p: s.p, z: if out.veil > 0 { out.z } else { gone }, id: s.obj + 1, lit: self.open(p, n, at), glow: peak, rough: if coat > 0.3 { rough.min(0.2 + 0.3 * m.coat_rough) } else { rough }, metal, wet: coat, hair: m.fiber, ..out };
             break;
         }
         out
@@ -213,7 +220,7 @@ fn occlude(sc: &Scene, f: &Film, want: &Want) -> Vec<f32> {
     let at = |x: usize, y: usize| &f.dots[(y * aa + aa / 2) * w * aa + x * aa + aa / 2];
     let raw = crate::par::rows(h as u32, &|y| (0..w).map(|x| {
         let q = at(x, y as usize);
-        if q.id == 0 {
+        if q.id == 0 || q.hair {
             return 0.0;
         }
         let (t, b) = basis(q.n);

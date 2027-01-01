@@ -55,7 +55,7 @@ pub fn lines(f: &Film, pen: &Pen, floor: u32) -> Ink {
             let mut best: Option<Mark> = None;
             for j in [if x + 1 < w { i + 1 } else { i }, if y + 1 < h { i + w } else { i }] {
                 let b = &f.dots[j];
-                if j == i || bare(a) && bare(b) && a.veil == b.veil {
+                if j == i || a.hair && b.hair || bare(a) && bare(b) && a.veil == b.veil {
                     continue;
                 }
                 let first = if bare(a) && a.veil == 0 { j } else if bare(b) && b.veil == 0 || a.z <= b.z { i } else { j };

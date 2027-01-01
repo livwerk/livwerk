@@ -30,6 +30,7 @@ pub struct Sample {
     pub normal: V3,
     pub depth: f32,
     pub id: u32,
+    pub spot: [u32; 2],
 }
 
 impl<'a> Shot<'a> {
@@ -82,7 +83,8 @@ impl<'a> Shot<'a> {
         let mut first: Option<f32> = None;
         let mut inside: Option<V3> = None;
         let mut met = false;
-        while bounce <= self.bounces {
+        let mut spare = 0;
+        while bounce <= self.bounces + spare {
             let hit = self.sc.cast(o, d, 1e-4, far, Kind::Seen);
             if let (Some(a), Some(h)) = (inside, hit.as_ref()) {
                 thr = vmul3(thr, a.map(|x| fm::expf(-x * h.t)));
@@ -124,6 +126,7 @@ impl<'a> Shot<'a> {
             let base = self.sc.base(&s);
             if bounce == 0 && first.is_none() {
                 first = Some(h.t + if skips > 0 { len(sub(o, o0)) } else { 0.0 });
+                out.spot = [h.tri, ((h.v * 65535.0 + 0.5) as u32) << 16 | (h.u * 65535.0 + 0.5) as u32];
             }
             if m.alpha == Alpha::Blend && r.f32() > base[3] && skips < 32 {
                 o = madd(s.p, d, 1e-4 * (1.0 + len(s.p)));
@@ -132,6 +135,26 @@ impl<'a> Shot<'a> {
                 continue;
             }
             met = false;
+            if let Some(f) = &s.fiber {
+                let fur = crate::fur::Fur::new(f, d, [base[0], base[1], base[2]], bounce > 0);
+                if bounce == 0 {
+                    out = Sample { alpha: 1.0, albedo: [base[0], base[1], base[2]], normal: norm_or(madd(fur.w, f.off, 0.5 / f.r.max(1e-9)), fur.w), depth: h.t, id: s.obj + 1, ..out };
+                }
+                let lo = fur.lobes(m.env_gain);
+                rgb = add(rgb, vmul3(thr, self.nee(s.p, &lo, true, r)));
+                let Some((to, w, p)) = fur.pick(r) else { break };
+                (thr, o, d, pm, gain, inside) = (vmul3(thr, w), madd(s.p, to, fur.lift), to, p, m.env_gain, None);
+                bounce += 1;
+                spare = (spare + 1).min(crate::fur::SPARE);
+                if bounce > 2 {
+                    let keep = (0.76 * thr[0].max(thr[1]).max(thr[2])).clamp(0.05, 0.8);
+                    if r.f32() > keep {
+                        break;
+                    }
+                    thr = mul(thr, 1.0 / keep);
+                }
+                continue;
+            }
             let front = dot(s.ng, d) < 0.0;
             let ng = if front { s.ng } else { mul(s.ng, -1.0) };
             let n = crate::surf::facing(self.sc.shading_normal(&s), ng, d);
@@ -212,7 +235,7 @@ impl<'a> Shot<'a> {
             let p_spec = if se + de > 0.0 { (se / (se + de)).clamp(0.04, 1.0) } else { 1.0 };
             let ss = if m.sss > 0.0 { m.sss.min(1.0) } else { 0.0 };
             let at = madd(s.p, ng, lift);
-            let lo = Lobes { n, ng, v: mul(d, -1.0), nv: cos_in.max(1e-4), a: fine, side, wide, f0, p_spec, diff: mul(kd, 1.0 - ss), p_diff: (1.0 - p_spec) * (1.0 - ss), sheen: m.sheen, sr: m.sheen_rough, ks, env: m.env_gain, thin: m.thin, back: madd(s.p, ng, -lift) };
+            let lo = Lobes { n, ng, v: mul(d, -1.0), nv: cos_in.max(1e-4), a: fine, side, wide, f0, p_spec, diff: mul(kd, 1.0 - ss), p_diff: (1.0 - p_spec) * (1.0 - ss), sheen: m.sheen, sr: m.sheen_rough, ks, env: m.env_gain, thin: m.thin, back: madd(s.p, ng, -lift), fur: None };
             rgb = add(rgb, vmul3(thr, self.nee(at, &lo, true, r)));
             inside = None;
             if r.f32() < p_spec {

@@ -1,10 +1,12 @@
 pub mod bvh;
+pub mod coat;
 pub mod color;
 pub mod dirs;
 pub mod display;
 pub mod env;
 pub mod fog;
 pub mod frame;
+pub mod fur;
 pub mod lamps;
 pub mod lobes;
 pub mod mat;
@@ -20,6 +22,7 @@ pub mod trace;
 pub mod tri;
 pub mod wnoise;
 
+pub use coat::{Coat, Feel};
 pub use frame::Frame;
 pub use mat::{Alpha, Layer, Mat};
 pub use scene::{Blas, Geo, Hit, Inst, Kind, Scene, Surf};

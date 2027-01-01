@@ -155,6 +155,7 @@ pub struct Stage {
     pub plumes: Vec<std::sync::Arc<crate::plume::Plume>>,
     pub pools: BTreeMap<String, std::sync::Arc<crate::pool::Pool>>,
     pub sprays: BTreeMap<String, std::sync::Arc<crate::spray::Spray>>,
+    pub furs: BTreeMap<String, std::sync::Arc<crate::fur::Fur>>,
     pub links: Vec<(String, String)>,
     pub afloat: Vec<String>,
     pub crews: Vec<String>,

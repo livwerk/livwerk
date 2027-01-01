@@ -57,8 +57,9 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
     var inside = vec3f(0.0);
     var in_water = false;
     var met = false;
+    var spare = 0u;
     loop {
-        if bounce > P.dims.w + cross {
+        if bounce > P.dims.w + cross + spare {
             break;
         }
         let hit = closest(o, d, 1e-4, far, true);
@@ -123,15 +124,12 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
         let base = base_at(s);
         if bounce == 0u && first < 0.0 {
             first = hit.t + select(head, length(o - o0), skips > 0u);
+            spot = vec2u(hit.tri, pack2x16unorm(vec2f(hit.u, hit.v)));
         }
         if m.w.x > 0.5 {
             let q = sea_hit(s, hit, d, first, bounce == 0u, m.w.y);
             if bounce == 0u {
-                out.alpha = 1.0;
-                out.albedo = vec3f(q.albedo);
-                out.normal = q.n;
-                out.depth = hit.t + head;
-                out.id = s.obj + 1u;
+                out = Sample(vec3f(0.0), 1.0, vec3f(q.albedo), q.n, hit.t + head, s.obj + 1u);
             }
             rgb += thr * q.rgb;
             thr = thr * q.thr;
@@ -158,6 +156,27 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
             }
         }
         met = false;
+        if is_fur(hit.who) {
+            let f = fur_step(s, d, base.xyz, m.g.w, bounce);
+            if bounce == 0u {
+                out = Sample(rgb, 1.0, base.xyz, f.n, hit.t + head, s.obj + 1u);
+            }
+            rgb += thr * f.rgb;
+            thr = thr * f.w;
+            o = f.o;
+            d = f.d;
+            pm = f.pm;
+            gain = m.g.w;
+            in_water = false;
+            bounce += 1u;
+            spare = min(spare + 1u, FUR_SPARE);
+            let keep = select(1.0, clamp(0.76 * max(max(thr.x, thr.y), thr.z), 0.05, 0.8), bounce > 2u);
+            if !f.ok || (keep < 1.0 && rnd() > keep) {
+                break;
+            }
+            thr = thr / keep;
+            continue;
+        }
         let front = dot(s.ng, d) < 0.0;
         var ng = select(-s.ng, s.ng, front);
         var n = facing(shading_normal(s), ng, d);
@@ -370,11 +389,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     if k == 0 {
         acc_rgb[i] = vec4f(s.rgb, s.alpha);
         acc_alb[i] = vec4f(s.albedo, 0.0);
-        acc_nrm[i] = vec4f(s.normal, 0.0);
-        acc_dep[i] = vec2u(bitcast<u32>(s.depth), s.id);
+        acc_nrm[i] = vec4f(s.normal, 1.0);
+        acc_dep[i] = vec4u(bitcast<u32>(s.depth), s.id, spot);
     } else {
         acc_rgb[i] += vec4f(s.rgb, s.alpha);
         acc_alb[i] += vec4f(s.albedo, 0.0);
-        acc_nrm[i] += vec4f(s.normal, 0.0);
+        acc_nrm[i] += vec4f(s.normal, select(0.0, 1.0, s.id == acc_dep[i].y));
     }
 }
