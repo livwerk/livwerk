@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check npm trusted publisher connections without publishing
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
