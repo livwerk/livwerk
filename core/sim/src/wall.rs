@@ -112,6 +112,10 @@ impl Wall {
         self.bend();
     }
 
+    pub fn bends(&self) -> bool {
+        self.was.is_some()
+    }
+
     pub fn is_empty(&self) -> bool {
         self.tris.is_empty()
     }

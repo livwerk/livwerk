@@ -151,6 +151,7 @@ impl<'a> World<'a> {
                 blobs.push(Blob { of, jelly });
             } else {
                 let pins = pins(&pos, &c["hold"], |who| Some(lead_of(&cast, &lumps, &mut leads, who)));
+                of.worst = [1.0, 0.0, 0.0];
                 sheets.push(Sheet { of, cloth: Cloth::new(pos, tris, pins, Fabric { stiff, weight: 0.22 * heavy, thick: args::f(c, "thick", 0.0), grip }) });
             }
         }

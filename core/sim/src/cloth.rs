@@ -5,7 +5,7 @@ use engine_core_mesh::noise;
 use engine_core_mesh::v::*;
 use std::collections::{BTreeMap, BinaryHeap};
 
-pub const SUB: usize = 6;
+pub const SUB: usize = 12;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Fabric {
@@ -40,6 +40,8 @@ pub struct Cloth {
     mass: f32,
     pub landed: bool,
     pub stretch: f32,
+    pub back: Vec<(V3, V3)>,
+    quiet: f32,
 }
 
 pub struct Air {
@@ -106,7 +108,7 @@ impl Cloth {
         let area: f32 = tris.iter().map(|t| len(cross(sub(rest[t[1] as usize], rest[t[0] as usize]), sub(rest[t[2] as usize], rest[t[0] as usize]))) * 0.5).sum();
         of.thick = of.thick.max(edge * 0.12).max(0.0015);
         let n = rest.len();
-        Cloth { x: rest.clone(), v: vec![[0.0; 3]; n], fixed: vec![false; n], leash: Vec::new(), pins, mass: of.weight * area / n.max(1) as f32, of, edge, landed: false, stretch: 1.0, pull, fold, rest, tris }
+        Cloth { x: rest.clone(), v: vec![[0.0; 3]; n], fixed: vec![false; n], leash: Vec::new(), pins, mass: of.weight * area / n.max(1) as f32, of, edge, landed: false, stretch: 1.0, back: Vec::new(), quiet: 0.0, pull, fold, rest, tris }
     }
 
     pub fn carry(&mut self, now: &Xf, next: &Xf, dt: f32) {
@@ -150,17 +152,35 @@ impl Cloth {
         }
     }
 
-    fn press(x: &mut [V3], prev: &[V3], fixed: &[bool], c: &Press, grip: f32, thick: f32, u: f32) {
+    fn limit(x: &mut [V3], fixed: &[bool], l: &[Link], most: f32, back: bool) -> bool {
+        let mut any = false;
+        for k in 0..l.len() {
+            let (a, b, rest) = l[if back { l.len() - 1 - k } else { k }];
+            let (a, b) = (a as usize, b as usize);
+            let (d, want) = (sub(x[b], x[a]), rest * most);
+            let far = dot(d, d);
+            if far <= want * want {
+                continue;
+            }
+            let (wa, wb) = match (fixed[a], fixed[b]) { (true, true) => continue, (true, false) => (0.0, 1.0), (false, true) => (1.0, 0.0), _ => (0.5, 0.5) };
+            let l = fm::sqrtf(far);
+            let c = (l - want) / l;
+            (x[a], x[b], any) = (madd(x[a], d, c * wa), madd(x[b], d, -c * wb), true);
+        }
+        any
+    }
+
+    fn press(x: &mut [V3], prev: &[V3], fixed: &[bool], c: &Press, grip: f32, thick: f32, u: f32) -> Option<(V3, V3)> {
         let who = || c.who.iter().zip(c.share).filter(|(i, s)| *s > 0.0 && !fixed[**i as usize]).map(|(i, s)| (*i as usize, s));
         let give: f32 = who().map(|(_, s)| s * s).sum();
         if give < 1e-6 {
-            return;
+            return None;
         }
         let at = |l: &[V3]| c.who.iter().zip(c.share).fold([0.0; 3], |a, (i, s)| madd(a, l[*i as usize], s));
         let (p, q) = (at(x), lerp(c.from, c.to, u));
         let deep = thick - dot(sub(p, q), c.n);
         if deep <= 0.0 {
-            return;
+            return None;
         }
         let ride = mul(sub(c.to, c.from), 1.0 / SUB as f32);
         let slip = sub(sub(madd(p, c.n, deep), at(prev)), ride);
@@ -169,6 +189,7 @@ impl Cloth {
         let drag = if l > 1e-9 { -((grip * deep.max(1e-5) * 3.0) / l).min(1.0) } else { 0.0 };
         let by = add(mul(c.n, deep), mul(side, drag));
         who().for_each(|(i, s)| x[i] = madd(x[i], by, s / give));
+        Some((q, mul(by, 1.0 / give)))
     }
 
     fn apart(&mut self, prev: &[V3], l: &[Layer]) {
@@ -193,13 +214,27 @@ impl Cloth {
 
     pub fn step(&mut self, t: f32, dt: f32, own: (&Xf, &Xf), walls: &[Wall], at: &[Place], skip: u32, leads: &[Place], air: &Air) -> bool {
         self.grip(t, own.0, leads);
+        if self.speed() < 0.03 && self.landed && air.wind == [0.0; 3] && !self.stirred(walls, at, leads) {
+            self.quiet += dt;
+        } else {
+            self.quiet = 0.0;
+        }
+        if self.quiet > 0.25 {
+            self.v.fill([0.0; 3]);
+            self.back.iter_mut().for_each(|b| *b = ([0.0; 3], [0.0; 3]));
+            return true;
+        }
         let h = dt / SUB as f32;
         let hits = touches(self, walls, at, skip, dt);
         let near = layers(self, dt);
         let push = gusts(&self.x, &self.v, &self.tris, air, t, h / self.mass);
+        let pace = fm::sqrtf(self.v.iter().map(|v| dot(*v, *v)).sum::<f32>() / self.x.len().max(1) as f32);
+        let keep = (1.0 - 0.6 * h) * if self.landed && pace < 0.06 && air.wind == [0.0; 3] { 0.97 } else { 1.0 };
         let bend = 0.002 + 0.25 * self.of.stiff * self.of.stiff;
         let n = self.x.len();
         let mut touched = false;
+        self.back.clear();
+        self.back.resize(walls.len(), ([0.0; 3], [0.0; 3]));
         for s in 0..SUB {
             let u = (s + 1) as f32 / SUB as f32;
             let prev = self.x.clone();
@@ -227,8 +262,13 @@ impl Cloth {
             }
             self.apart(&prev, &near);
             for c in &hits {
-                Self::press(&mut self.x, &prev, &self.fixed, c, self.of.grip * walls[c.wall as usize].grip * 1.4, self.of.thick, u);
+                if let Some((q, by)) = Self::press(&mut self.x, &prev, &self.fixed, c, self.of.grip * walls[c.wall as usize].grip * 1.4, self.of.thick, u) {
+                    let p = &mut self.back[c.wall as usize];
+                    let j = mul(by, -self.mass / h);
+                    (p.0, p.1) = (add(p.0, j), add(p.1, cross(q, j)));
+                }
             }
+            self.apart(&prev, &near);
             if let Some(g) = air.ground {
                 for i in (0..n).filter(|i| !self.fixed[*i]) {
                     if self.x[i][1] < g + self.of.thick {
@@ -238,14 +278,31 @@ impl Cloth {
                     }
                 }
             }
+            for k in 0..3 {
+                if !Self::limit(&mut self.x, &self.fixed, &self.pull, 1.05, k % 2 == 1) {
+                    break;
+                }
+            }
             for i in 0..n {
-                self.v[i] = mul(sub(self.x[i], prev[i]), (1.0 - 0.6 * h) / h);
+                self.v[i] = mul(sub(self.x[i], prev[i]), keep / h);
             }
         }
         touched |= hits.iter().any(|c| c.share[0] == 1.0 && dot(sub(self.x[c.who[0] as usize], c.to), c.n) < self.of.thick * 1.05);
         self.landed |= touched;
         self.stretch = self.longest();
         touched
+    }
+
+    fn stirred(&self, walls: &[Wall], at: &[Place], leads: &[Place]) -> bool {
+        if self.pins.iter().any(|p| p.on && p.lead.is_some_and(|k| leads[k as usize].now != leads[k as usize].next)) {
+            return true;
+        }
+        let (lo, hi) = self.x.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, *p), vmax(h, *p)));
+        walls.iter().zip(at).filter(|(w, p)| !w.is_empty() && (w.bends() || p.now != p.next)).any(|(w, p)| {
+            let (l, h) = w.bounds();
+            let (a, b) = (0..8).map(|i| p.next.point([0, 1, 2].map(|a| if i >> a & 1 == 0 { l[a] } else { h[a] }))).fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, p), vmax(h, p)));
+            (0..3).all(|k| a[k] < hi[k] + 0.1 && b[k] > lo[k] - 0.1)
+        })
     }
 
     pub fn longest(&self) -> f32 {

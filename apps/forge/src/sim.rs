@@ -275,21 +275,55 @@ impl World<'_> {
         let at: Vec<Place> = self.rides.iter().zip(before).map(|(r, a)| Place::new(*a, self.pose(r, next))).collect();
         let leads: Vec<Place> = self.leads.iter().zip(tied).map(|(r, a)| Place::new(*a, self.pose(r, next))).collect();
         self.swing(t, &at, &leads);
-        for s in &mut self.sheets {
+        let (walls, air, many) = (&self.walls, &self.air, self.sheets.len() > 1);
+        let one = |s: &mut Sheet| {
             let (a, z) = (&now[s.of.lead], &next[s.of.lead]);
             if t < s.of.at {
                 s.cloth.carry(a, z, DT);
-                continue;
+                return;
             }
             if !s.of.live {
                 s.cloth.v.iter_mut().for_each(|v| *v = add(*v, s.of.push));
                 s.of.live = true;
             }
-            if s.cloth.step(t, DT, (a, z), &self.walls, &at, u32::MAX, &leads, &self.air) {
+            if s.cloth.step(t, DT, (a, z), walls, &at, u32::MAX, &leads, air) {
                 s.of.landed.get_or_insert(t);
             }
             s.of.calm = if s.cloth.speed() < 0.05 { s.of.calm.or(Some(t)) } else { None };
             s.of.worst[0] = s.of.worst[0].max(s.cloth.stretch);
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        if many {
+            std::thread::scope(|k| self.sheets.iter_mut().for_each(|s| drop(k.spawn(|| one(s)))));
+        } else {
+            self.sheets.iter_mut().for_each(one);
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = many;
+            self.sheets.iter_mut().for_each(one);
+        }
+        self.recoil();
+    }
+
+    fn recoil(&mut self) {
+        let mut all: BTreeMap<(u32, u32), (RigidBodyHandle, V3, V3)> = BTreeMap::new();
+        for s in self.sheets.iter().filter(|s| s.of.live) {
+            for (r, (j, l)) in self.rides.iter().zip(&s.cloth.back).filter(|x| x.1.0 != [0.0; 3]) {
+                if let Some((h, _)) = self.handle(r).filter(|h| self.w.bodies[h.0].is_dynamic()) {
+                    let e = all.entry(h.into_raw_parts()).or_insert((h, [0.0; 3], [0.0; 3]));
+                    (e.1, e.2) = (add(e.1, *j), add(e.2, *l));
+                }
+            }
+        }
+        for (h, j, l) in all.into_values() {
+            let b = &mut self.w.bodies[h];
+            let v = mul(j, 1.0 / b.mass().max(1e-6));
+            let most = (len(v3(b.linvel())) * 0.5 + 0.05) / len(v).max(1e-9);
+            let k = most.min(1.0);
+            b.apply_impulse(vc(mul(j, k)), true);
+            let turn = sub(l, cross(v3(b.center_of_mass()), j));
+            b.apply_torque_impulse(vc(mul(turn, k)), true);
         }
     }
 

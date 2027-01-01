@@ -15,7 +15,7 @@ pub struct Press {
 
 pub type Layer = (u32, u32);
 
-const MANY: usize = 1500;
+const MANY: usize = 9000;
 
 fn split<T: Send>(n: usize, f: &(dyn Fn(usize) -> T + Sync)) -> Vec<T> {
     if n < MANY {
@@ -79,7 +79,7 @@ pub fn layers(c: &Cloth, dt: f32) -> Vec<Layer> {
             }
             let d = sub(c.x[j], p);
             let reach = gap + (len(sub(c.v[i], c.v[j])) * dt).min(slack);
-            if dot(d, d) < reach * reach && dist(c.rest[i], c.rest[j]) > gap * 1.5 {
+            if dot(d, d) < reach * reach && dist(c.rest[i], c.rest[j]) > gap * 1.3 {
                 out.push((i as u32, j as u32));
             }
         });
