@@ -106,7 +106,7 @@
     },
     water: {
       own: ["tint", "clarity", "ripple", "size", "seed"],
-      make: ({ tint = "#8fd0cf", clarity = 2, ripple = 0.15, size = 180, seed = 1 }) => {
+      make: ({ tint = "#a9dedb", clarity = 3, ripple = 0.15, size = 180, seed = 1 }) => {
         if (!(clarity > 0)) throw new Error("mat.water clarity is how many meters you can see into the water: 0.3 murky, 2 a pond, 20 a clear sea");
         part("mat.water", "ripple", ripple);
         const absorb = read(tint).map((x) => num(Math.min(400, -Math.log(API.clamp(x ** 2.2, 0.004, 0.98)) / clarity)));

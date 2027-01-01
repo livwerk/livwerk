@@ -27,7 +27,7 @@ pub fn shoot(mut cast: Cast, mut set: Setup, a: &Value, t: &Take) -> Result<Valu
     let mut watch = Watch::new(&cast, &args::strs(a, "subject"), t.fps);
     let mut slow = Slow::new(&cast);
     let mut hand = super::Hand::default();
-    let mut lit = crate::reel_skin::Lit::new(&set, &a["lights"]);
+    let lit = crate::reel_skin::Lit::new(&set, &a["lights"]);
     let mut enc = Enc::new(&path, w, h, t.fps, 12, false)?;
     let picks = [t.many / 12, t.many / 2, t.many - 1 - t.many / 12];
     let (mut thumbs, mut told, mut last): (Vec<Tex>, Vec<String>, Option<Vec<u8>>) = (Vec::new(), Vec::new(), None);
