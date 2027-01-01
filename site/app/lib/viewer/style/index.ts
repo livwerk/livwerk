@@ -1,5 +1,4 @@
 import * as T from 'three/webgpu'
-import { positionWorld, smoothstep, uniform, vec3 } from 'three/tsl'
 import { AT, type Step } from '../live/steps'
 import type { Live } from '../live/live'
 import type { Style } from '../live/looks'
@@ -32,7 +31,7 @@ function rig(spec: StyleSpec, live: Live): Patch<Setting> {
   return {
     sky: { kind: 'gradient', low: hex(back.horizon ?? back.paper, '#cfeefa'), high: hex(back.top ?? back.paper, '#3f8fe0'), ground: hex(back.floor ?? back.horizon ?? back.paper, '#f6efe2') },
     environment: 0, sun: { at, color: 0xffffff, power: 1, soft: spec.shade?.model === 'paint' ? 6 : 1 }, fill: { power: 0 }, bounce: { power: 0 }, lamps: [], haze: { density: 0 }, floor: null,
-    occlusion: { amount: 0 }, glow: { power: bloom ? num(bloom.amount, 0.2) * 0.8 : 0, radius: 0.5, from: num(bloom?.at, 0.75) }, exposure: 1,
+    occlusion: { amount: 0 }, glow: { power: bloom ? num(bloom.amount, 0.2) * 0.25 : 0, radius: 0.35, from: 0.5 + num(bloom?.at, 0.75) / 2 }, exposure: 1,
   }
 }
 
@@ -40,10 +39,7 @@ function ground(spec: StyleSpec, live: Live) {
   const box = live.blocks.bounds()
   if (box.isEmpty()) return null
   const size = box.getSize(new T.Vector3()).length(), mid = box.getCenter(new T.Vector3()), paint = spec.shade?.model === 'paint'
-  const mat = flatMaterial({ ...spec, shade: { ...spec.shade, rim: 0, gloss: 0 } }, new T.MeshPhysicalMaterial({ color: paint ? 0xffffff : hex(spec.back?.floor, '#f6efe2'), roughness: 1, name: 'floor' })) as T.NodeMaterial & { opacityNode: unknown }
-  mat.transparent = true
-  mat.opacityNode = smoothstep(1, 0.35, positionWorld.sub(uniform(mid)).mul(vec3(1, 0, 1)).length().div(size * 4))
-  Object.assign(mat, { blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor })
+  const mat = flatMaterial({ ...spec, shade: { ...spec.shade, rim: 0, gloss: 0 } }, new T.MeshPhysicalMaterial({ color: paint ? 0xffffff : hex(spec.back?.floor, '#f6efe2'), roughness: 1, name: 'floor' }), undefined, { mid, reach: size * 4, far: paint ? [1, 1, 1] : tint(spec.back?.horizon, '#cfeefa') })
   const mesh = new T.Mesh(new T.CircleGeometry(size * 4, 64).rotateX(-Math.PI / 2), mat)
   mesh.position.set(mid.x, box.min.y - size * 0.0004, mid.z)
   mesh.receiveShadow = true

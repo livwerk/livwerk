@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { cameraPosition, float, normalView, normalWorld, output, positionWorld, texture, uniform, vec3, vec4, wgslFn } from 'three/tsl'
+import { cameraPosition, float, mix, normalView, normalWorld, output, positionWorld, smoothstep, texture, uniform, vec3, vec4, wgslFn } from 'three/tsl'
 import { type StyleSpec, direction, num, tint } from './pack'
 import { tones } from './tones.wgsl'
 
@@ -147,7 +147,9 @@ class FlatMaterial extends T.NodeMaterial {
 
 export type Extra = (parts: { albedo: Node<'vec3'>; normal: Node<'vec3'>; view: Node<'vec3'>; key: Node<'vec3'>; lit: Node<'float'>; rough: number; metal: number; color: Node<'vec3'> }) => Node<'vec3'>
 
-export function flatMaterial(spec: StyleSpec, source: T.Material, extra?: Extra): T.Material {
+export interface Ground { mid: T.Vector3; reach: number; far: [number, number, number] }
+
+export function flatMaterial(spec: StyleSpec, source: T.Material, extra?: Extra, ground?: Ground): T.Material {
   const from = source as Source, paint = spec.shade?.model === 'paint'
   const { shade = {}, shadow = {} } = spec
   const key = uniform(new T.Vector3(...direction(spec.light?.lamps?.[0]?.from)))
@@ -187,7 +189,9 @@ export function flatMaterial(spec: StyleSpec, source: T.Material, extra?: Extra)
     const color = (paint ? gouache : cel)(albedo, normalWorld, view, key, lit, float(rough), float(metal), float(wet), vec3(...glow.toArray()), a, b, c, cool, warm) as unknown as Node<'vec3'>
     return extra ? extra({ albedo, normal: normalWorld as unknown as Node<'vec3'>, view: view as unknown as Node<'vec3'>, key: key as unknown as Node<'vec3'>, lit, rough, metal, color }) : color
   }
-  const id = uniform(0).onObjectUpdate(({ object }) => 2 + (object!.id * 7) % 29)
-  made.outputNode = vec4(output.rgb, mark(id, normalView) as unknown as Node<'float'>)
+  const id = ground ? uniform(1) : uniform(0).onObjectUpdate(({ object }) => 2 + (object!.id * 7) % 29)
+  const away = ground && smoothstep(0.35, 1, positionWorld.sub(uniform(ground.mid)).mul(vec3(1, 0, 1)).length().div(ground.reach))
+  const seen = ground ? mix(output.rgb, vec3(...ground.far), away!) : output.rgb
+  made.outputNode = vec4(seen, mark(id, normalView) as unknown as Node<'float'>)
   return made
 }

@@ -113,6 +113,13 @@
         return surface("water", { name: ["water", tint, clarity, ripple].join(" "), color: "#ffffff", rough: 0.02, seed, "surf.absorb": absorb, clear: 1, ior: 1.33, ...(ripple ? { on: [{ ripple: size, bump: num(size * 0.1 * ripple), amount: 0.45, mix: 0 }], size: 1024 } : {}) });
       },
     },
+    jelly: {
+      own: ["color", "clarity", "rough"],
+      make: ({ color = "#e0432f", clarity = 0.05, rough = 0.05 }) => {
+        if (!(clarity > 0)) throw new Error("mat.jelly clarity is the thickness in meters that shows the full color: 0.02 dense, 0.05 a pudding, 0.2 pale");
+        return surface("jelly", { name: ["jelly", color, clarity].join(" "), color: "#ffffff", rough, clear: 1, ior: 1.35, "surf.absorb": read(color).map((x) => num(Math.min(400, -Math.log(API.clamp(x ** 2.2, 0.004, 0.98)) / clarity))) });
+      },
+    },
     ice: {
       own: ["tint", "frost", "cracks", "seed"],
       make: ({ tint = "#cfeaf2", frost = 0.25, cracks = 0.5, seed = 1 }) => surface("ice", {

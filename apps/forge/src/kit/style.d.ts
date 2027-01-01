@@ -14,6 +14,7 @@ interface MatSet extends Record<"gold" | "silver" | "brass" | "copper" | "steel"
   paper: MatOf<{ color?: Hex }>;
   carPaint: MatOf<{ color?: Hex; flake?: number }>;
   water: MatOf<{ tint?: Hex; clarity?: number; ripple?: number; size?: number; seed?: number }>;
+  jelly: MatOf<{ color?: Hex; clarity?: number; rough?: number }>;
   ice: MatOf<{ tint?: Hex; frost?: number; cracks?: number; seed?: number }>;
 }
 declare var mat: Readonly<MatSet>;

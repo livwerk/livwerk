@@ -21,6 +21,7 @@ const ink = wgslFn(`fn ink_draw(tex: texture_2d<f32>, color: vec4f, at0: vec2f, 
       let o = ink_px(tex, at + d * r);
       let oid = ink_id(o.a);
       var k2 = 0.0;
+      if (max(oid, id) < 1.5) { continue; }
       if (oid != id) { k2 = select(a.y + 0.2, 1.0, min(oid, id) < 1.5); }
       else if (id > 1.5 && dot(ink_normal(o.a), n) < a.z) { k2 = a.y * 0.8; }
       if (k2 > 0.0) {
@@ -48,6 +49,7 @@ const gouache = wgslFn(`fn gou_paint(tex: texture_2d<f32>, at0: vec2f, u: f32, m
   let here = gop_px(tex, at);
   let id = gop_id(here.a);
   if (id == 1.0) { c *= mix(vec3f(1.0), here.rgb, smoothstep(0.05, 0.3, 1.0 - here.g)); }
+  if (id > 1.5) { c = mix(c, here.rgb, 0.86); }
   for (var l = 0; l < 3; l++) {
     let size = u * a.x * array<f32, 3>(21.0, 11.0, 5.5)[l];
     let cell = size * 0.62;

@@ -28,7 +28,7 @@ Ready-made: `mat.brass()`, `mat.ceramic({ color })`, `mat.oak()`, `mat.leather()
 oak walnut maple pine cherry mahogany teak ash birch ebony   { color, finish: raw satin oiled lacquered }
 leather { color, grain, age }   suede linen denim wool paper
 concrete { finish: smooth polished formed, pores }   terrazzo marble granite terracotta
-water { tint, clarity, ripple }   ice { frost, cracks }   glass frostedGlass gem
+water { tint, clarity, ripple }   jelly { color, clarity }   ice { frost, cracks }   glass frostedGlass gem
 gold silver brass copper steel chrome { finish: polished satin brushed aged }
 ceramic pearl plastic rubber carPaint satin silk velvet emissive
 ```
