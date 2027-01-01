@@ -4,6 +4,8 @@ import { Dimensions } from './dims'
 import { ContactShadow, fitGrid, makeGrid } from './floor'
 import { type Model, boxOf, freeModel, ghost, makeLoader, readModel } from './model'
 import { Display, type DisplayInfo, type DisplayOptions } from './display'
+import { backdrop, standing } from './framing'
+import { operable } from './operate'
 import { Player } from './player'
 import { reuse } from './reuse'
 import { studioLight } from './studio'
@@ -82,7 +84,12 @@ export class Stage {
     this.watcher.observe(host)
     const el = this.renderer.domElement
     el.addEventListener('pointerdown', (e) => (this.down = { x: e.clientX, y: e.clientY }))
-    el.addEventListener('click', (e) => Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) < 5 && this.options.onPick?.(this.pick(e), false))
+    el.addEventListener('click', (e) => {
+      if (Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) >= 5) return
+      const id = this.pick(e)
+      if (options.embed) this.operate(id)
+      this.options.onPick?.(id, false)
+    })
     el.addEventListener('dblclick', (e) => this.options.onPick?.(this.pick(e), true))
     this.resize()
     this.tick()
@@ -101,15 +108,7 @@ export class Stage {
     this.scene.environment = this.env.texture
     this.scene.environmentIntensity = dark ? 0.88 : 0.84
     this.backdrop?.dispose()
-    const pic = Object.assign(document.createElement('canvas'), { width: 4, height: 256 })
-    const ctx = pic.getContext('2d')!
-    const fall = ctx.createLinearGradient(0, 0, 0, 256)
-    fall.addColorStop(0, color('--stage-top'))
-    fall.addColorStop(1, color('--stage-low'))
-    ctx.fillStyle = fall
-    ctx.fillRect(0, 0, 4, 256)
-    this.backdrop = new THREE.CanvasTexture(pic)
-    this.backdrop.colorSpace = THREE.SRGBColorSpace
+    this.backdrop = backdrop(color('--stage-top'), color('--stage-low'))
     this.scene.background = this.backdrop
     this.glowMat.color.set(color('--mark'))
     this.grid.material.uniforms.ink!.value.set(color('--ui-text-highlighted'))
@@ -210,6 +209,15 @@ export class Stage {
     return list ? (boxOf(list).getSize(new THREE.Vector3()).toArray() as [number, number, number]) : null
   }
 
+  operable(id: string) {
+    return operable(this.model, id)
+  }
+
+  operate(id: string) {
+    operable(this.model, id)?.press()
+    this.touch()
+  }
+
   highlight(id: string, reset = false) {
     this.selected = id
     if (!reset && id && this.model?.parts.has(id) && (this.settings.scope === 'Solo' || this.settings.scope === 'Context')) this.settings.anchor = id
@@ -277,15 +285,7 @@ export class Stage {
 
   private aim(box: THREE.Box3, dir: THREE.Vector3, now: boolean) {
     if (box.isEmpty()) return
-    const pad = this.options.embed ? 1.2 : 1.3
-    const mid = box.getCenter(new THREE.Vector3())
-    const size = box.getSize(new THREE.Vector3())
-    const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize()
-    const up = new THREE.Vector3().crossVectors(dir, right)
-    const half = (a: THREE.Vector3) => (Math.abs(a.x) * size.x + Math.abs(a.y) * size.y + Math.abs(a.z) * size.z) / 2
-    const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
-    const away = Math.max(half(up) / t, half(right) / (t * this.camera.aspect)) * pad + half(dir)
-    const to = mid.clone().addScaledVector(dir, Math.max(away, 1e-3))
+    const { mid, to } = standing(this.camera, box, dir, this.options.embed ? 1.2 : 1.3)
     if (now) {
       this.camera.position.copy(to)
       this.controls.target.copy(mid)
@@ -383,6 +383,7 @@ export class Stage {
       this.wanted = true
     }
     this.controls.update(dt)
+    if (this.model?.operator?.step(dt)) this.wanted = true
     if (this.player && this.playing) {
       this.player.step(dt)
       this.wanted = true

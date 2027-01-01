@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { Operator, interactOf } from './operate'
 import { type Tint, readTints } from './player'
 
 export interface Model {
@@ -11,6 +12,7 @@ export interface Model {
   tints?: Tint[]
   names: Map<THREE.Object3D, string>
   parts: Map<string, THREE.Object3D[]>
+  operator?: Operator | null
 }
 
 let ktx: KTX2Loader | undefined
@@ -50,9 +52,11 @@ export async function readModel(loader: GLTFLoader, data: ArrayBuffer, cache = f
   const root = gltf.scene as THREE.Group
   const names = new Map<THREE.Object3D, string>()
   const parts = new Map<string, THREE.Object3D[]>()
+  const byNode = new Map<number, THREE.Object3D>()
   const nodes = (gltf.parser.json.nodes ?? []) as { name?: string }[]
   root.traverse((o) => {
     const at = gltf.parser.associations.get(o)?.nodes
+    if (at !== undefined) byNode.set(at, o)
     const name = at === undefined ? undefined : nodes[at]?.name
     if (name) {
       names.set(o, name)
@@ -67,7 +71,8 @@ export async function readModel(loader: GLTFLoader, data: ArrayBuffer, cache = f
     }
   })
   root.updateMatrixWorld(true)
-  return { root, box: boxOf([root]), clips: gltf.animations, tints: await readTints(gltf), names, parts }
+  const interact = interactOf(root)
+  return { root, box: boxOf([root]), clips: gltf.animations, tints: await readTints(gltf), names, parts, operator: interact && new Operator(interact, byNode, root) }
 }
 
 export function boxOf(list: THREE.Object3D[]) {

@@ -14,9 +14,9 @@ fn usage() -> ApiError {
 
 #[path = "card_detail.rs"]
 mod detail;
-#[path = "card_bundle.rs"]
-mod bundle;
+#[path = "card_bundle.rs"] mod bundle;
 pub(crate) use bundle::attachment;
+#[path = "card_contract.rs"] mod contract;
 #[path = "card_package.rs"]
 mod package;
 #[cfg(not(target_arch = "wasm32"))]
