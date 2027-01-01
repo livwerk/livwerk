@@ -105,7 +105,7 @@ pub(crate) fn prim_arrays(m: &Mesh, mi: usize) -> (Vec<usize>, Vec<u32>) {
     (verts, idx)
 }
 
-fn prims(o: &mut Out, m: &Mesh, lod: Option<&str>, quant: Option<Quant>, pack: bool, mat_id: &mut dyn FnMut(&str) -> usize) -> Vec<Value> {
+pub(crate) fn prims(o: &mut Out, m: &Mesh, lod: Option<&str>, quant: Option<Quant>, pack: bool, mat_id: &mut dyn FnMut(&str) -> usize) -> Vec<Value> {
     let mut out = Vec::new();
     let colored = m.col.iter().any(|c| *c != [255; 4]);
     for (mi, name) in m.mats.iter().enumerate() {
