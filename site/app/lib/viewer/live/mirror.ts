@@ -9,7 +9,7 @@ export const mirror: Step = {
     const { power } = live.setting.mirror, level = live.grade.mirror
     if (!power || !level) return
     const trace = keep(ssr(color as unknown as T.Node<'vec4'>, depth as unknown as T.Node<'vec4'>, normal as unknown as T.Node<'vec3'>, { camera: live.camera, reflectNonMetals: true, roughnessNode: normal.a as unknown as T.Node<'float'> }))
-    trace.resolutionScale = level.scale * live.grade.scale
+    trace.resolutionScale = level.scale * live.post.scale
     trace.quality.value = level.quality
     const size = live.renderer.getDrawingBufferSize(new T.Vector2())
     trace.setSize(Math.max(size.x, 256), Math.max(size.y, 256))

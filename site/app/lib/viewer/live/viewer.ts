@@ -40,6 +40,7 @@ export class LiveStage {
       clearTimeout(this.replan)
       this.replan = setTimeout(() => this.configure({}), 130)
     })
+    this.live.onSetting = () => this.sow()
     this.live.alive = !matchMedia('(prefers-reduced-motion: reduce)').matches
     this.live.every(dt => {
       this.live.focus = this.live.camera.position.distanceTo(this.controls.target)
@@ -93,7 +94,6 @@ export class LiveStage {
   refresh() {
     this.live.set(this.describe(this.model?.box))
     this.range()
-    this.sow()
   }
 
   private sow() {

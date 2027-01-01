@@ -8,6 +8,7 @@ export interface Style {
   setting?: Patch<Setting>
   material?(source: T.Material, mesh: T.Mesh, live: Live): T.Material | undefined
   steps?: Record<string, Step | null>
+  batch?: boolean
   dispose?(): void
 }
 

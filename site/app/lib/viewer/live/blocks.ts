@@ -7,6 +7,7 @@ export interface Block {
   readonly root: T.Object3D
   readonly box: T.Box3
   batches?: Batches
+  readonly batched: boolean
 }
 
 export interface BlockOptions {
@@ -39,7 +40,8 @@ export class Blocks {
     this.live.looks.dress(root)
     root.updateMatrixWorld(true)
     const box = options.box ?? new T.Box3().setFromObject(root)
-    const batches = options.batch === false ? undefined : await Batches.build(root, this.live.eye, options.detail !== false)
+    const batched = options.batch !== false
+    const batches = !batched || this.live.looks.style?.batch === false ? undefined : await Batches.build(root, this.live.eye, options.detail !== false)
     if (options.compile) {
       if (batches) await this.live.compile(batches.group)
       await this.live.compile(root)
@@ -51,7 +53,7 @@ export class Blocks {
     }
     this.wait.delete(id)
     this.drop(id)
-    const block: Block = { id, root, box, batches }
+    const block: Block = { id, root, box, batches, batched }
     this.all.set(id, block)
     this.group.add(root)
     if (batches) this.group.add(batches.group)
@@ -79,8 +81,9 @@ export class Blocks {
 
   async renew() {
     for (const b of [...this.all.values()]) {
-      if (!b.batches) continue
-      b.batches.dispose()
+      b.batches?.dispose()
+      b.batches = undefined
+      if (!b.batched || this.live.looks.style?.batch === false) continue
       const next = b.batches = await Batches.build(b.root, this.live.eye, true)
       if (this.all.get(b.id) !== b || b.batches !== next) { next.dispose(); continue }
       this.group.add(next.group)

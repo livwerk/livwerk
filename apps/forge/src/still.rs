@@ -179,6 +179,12 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
     if let Some(img) = drawn {
         return Ok((img, json!({"device": "cpu", "size": [w, h], "tris": sc.tris(), "ms": r(t0.elapsed().as_secs_f64())})));
     }
+    if crate::style::flat(&a["style"]) {
+        sc.sc.dress(&sc.coats);
+        let v = crate::style::View { sc: &sc.sc, set: &set, floor: if a["floor"].is_object() { ids.len() as u32 + 1 } else { u32::MAX }, size: (w, h), seed: args::u(a, "seed", 1), time: 0.0, at: None };
+        let crate::style::Drawn { rgb, told, .. } = crate::style::draw(&v, &a["style"], &mut Default::default());
+        return Ok((crate::style::picture(&rgb, w, h), json!({"device": "cpu", "size": [w, h], "tris": sc.tris(), "ms": r(t0.elapsed().as_secs_f64()), "changed": told})));
+    }
     let g = &a["glow"];
     let mut lights = lantern::find(&sc, args::f(g, "gain", 0.0), args::u(g, "most", 1600) as usize);
     set.lamps.extend(lights.iter().map(Lantern::lamp));
@@ -213,12 +219,14 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
     bloom(&mut fr.rgb, w as usize, h as usize, args::f(&a["display"], "bloom", 0.0));
     let auto = display::meter(&fr, set.display.auto);
     let auto = args::floats(&a["display"], "auto_range").get(..2).map_or(auto, |r| auto.clamp(r[0], r[1]));
-    let shown = display::present(&fr, &set.display, &set.cam, auto);
+    let mut shown = display::present(&fr, &set.display, &set.cam, auto);
+    let told = crate::style::after(&mut shown, w as usize, &a["style"], (args::u(a, "seed", 1), 0.0), None);
     let mut img = Tex::new(w, h, true);
     for (px, c) in img.px.chunks_exact_mut(4).zip(&shown) {
         px.copy_from_slice(&[crate::color::to_byte(c[0]), crate::color::to_byte(c[1]), crate::color::to_byte(c[2]), 255]);
     }
     let mut out = json!({"device": device, "size": [w, h], "spp": spp, "tris": sc.tris(), "lamps": lights.len(), "exposure": fm::roundf(auto * 100.0) / 100.0, "ms": r(t0.elapsed().as_secs_f64()), "spent": {"scene": r(built), "trace": r(traced - built), "post": r(t0.elapsed().as_secs_f64() - traced)}});
+    out["changed"] = told;
     if !sc.coats.is_empty() {
         out["fur"] = furs;
     }
@@ -229,6 +237,10 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
 }
 
 pub fn register(reg: &mut Registry) {
+    reg.command("style.pack", "记下场景用的风格包(scene.style 用的),写进 GLB 给网页查看器", |ctx, a| {
+        crate::stage::stage(ctx).style = a["style"].clone();
+        Ok(json!({"style": a["style"]["name"]}))
+    }).open().inner();
     reg.command("film.still", "照一套布景出一张成片(render(…) 用的)", |ctx, a| {
         let path = args::path(a, "path")?;
         let (img, mut out) = if a["quick"] == true { quick(ctx.get::<Stage>(), a)? } else { shoot(ctx.get::<Stage>(), a)? };

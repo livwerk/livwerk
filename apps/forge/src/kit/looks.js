@@ -111,6 +111,7 @@
     [c[3], c[4], c[5], c[6], c[7], c[8]] = [c[3] / w, 0, c[5] / w, 0, 1, 0];
     return { cam: c, shift: [0, -lean / c[9]] };
   };
+  K.softLens = soft;
   K.LOOKS = {
     studio: { set: studio }, snownight: { set: snownight }, clay: { set: clay },
     miniature: { set: miniature, view: { from: { left: 30, up: 30 }, lens: 85 }, lens: soft(0.02) },

@@ -19,6 +19,7 @@ export class Post {
   private syncs: (() => void)[] = []
   private stale = true
   private again = false
+  scale = 1
   readonly off = new Set<string>()
 
   constructor(private live: Live) {
@@ -56,9 +57,9 @@ export class Post {
   private build() {
     this.stale = false
     this.clean()
-    const { live } = this, { scene, camera, grade } = live, steps = this.steps()
+    const { live } = this, { scene, camera, grade } = live, steps = this.steps(), scale = this.scale = steps.includes(basic.steady!) ? grade.scale : 1
     const keep = <X extends { dispose(): void }>(item: X) => { this.trash.push(item); return item }
-    const main = this.main = keep(pass(scene, camera)).setResolutionScale(grade.scale)
+    const main = this.main = keep(pass(scene, camera)).setResolutionScale(scale)
     const a = live.now.mul(vec4(positionWorld, 1)), b = live.before.mul(vec4(positionWorld, 1)), drift = a.xy.div(a.w).sub(b.xy.div(b.w))
     const targets = mrt({ output, normal: clearOf(() => vec4(normalView, roughness)), velocity: clearOf(o => vec4(still(o) ? drift : velocity, 0, 1)) })
     for (const name of ['normal', 'velocity']) targets.setBlendMode(name, new T.BlendMode(T.MaterialBlending))
@@ -72,7 +73,7 @@ export class Post {
       velocity: main.getTextureNode('velocity'),
       keep,
       sync: update => { this.syncs.push(update) },
-      texture: input => input as unknown === color ? color : keep(rtt(input, null, null, { resolutionScale: grade.scale }) as unknown as T.TextureNode),
+      texture: input => input as unknown === color ? color : keep(rtt(input, null, null, { resolutionScale: scale }) as unknown as T.TextureNode),
       later: (node, use) => {
         if (node) next.push(node)
         for (const [key, value] of Object.entries(use)) {

@@ -98,6 +98,7 @@ pub fn tell(core: &Core, report: &Value, dir: &Path, src: &str) {
     if !core.quiet {
         let warnings = report["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str).take(4);
         out.extend(warnings.map(|w| format!("Warning: {}", w.chars().take(240).collect::<String>())));
+        out.extend(report["note"].as_str().map(|n| format!("Note: {n}")));
         let changes: Vec<&str> = report["changes"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
         if !changes.is_empty() {
             out.push(format!("Changes since last run:\n  {}", changes.join("\n  ")));

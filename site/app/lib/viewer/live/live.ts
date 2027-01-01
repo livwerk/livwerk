@@ -52,6 +52,7 @@ export class Live {
   ambient?: Ambient
   disposed = false
   onTier?: (tier: Tier) => void
+  onSetting?: () => void
 
   get canvas() { return this.renderer.domElement as HTMLCanvasElement }
   get grade() { return grades[this.tier] }
@@ -116,6 +117,7 @@ export class Live {
     this.looks.use(this.looks.style)
     this.post.rebuild()
     this.look(this.lens)
+    this.onSetting?.()
   }
 
   private enclose() {

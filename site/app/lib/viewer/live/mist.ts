@@ -10,7 +10,7 @@ const run = wgslFn(march, [wgsl(seen)])
 export const mist: Step = {
   order: AT.air,
   make(input, { live, depth, keep, sync, texture: flat }) {
-    const { heaven, cover, setting, grade } = live, steps = grade.mist
+    const { heaven, cover, setting } = live, steps = live.grade.mist
     const on = !!heaven && !!cover && steps > 0 && (setting.mist.density > 0 || heaven.fog.value.x > 0)
     if (heaven) heaven.fog.value.w = on ? 1 : 0
     if (!on) return null
@@ -34,7 +34,7 @@ export const mist: Step = {
         map0: texture(pick(0).map!), map1: texture(pick(1).map!), map2: texture(pick(2).map!),
         at0: place(0), at1: place(1), at2: place(2), range: vec3(pick(0).range, pick(1).range, pick(2).range),
       })
-    })() as unknown as T.Node, null, null, { resolutionScale: grade.scale * 0.5 }) as unknown as T.TextureNode)
+    })() as unknown as T.Node, null, null, { resolutionScale: live.post.scale * 0.5 }) as unknown as T.TextureNode)
     const color = flat(input)
     return Fn(() => {
       const size = vec2(textureSize(marched, 0)), at = uv().mul(size).sub(0.5), base = at.floor(), part = at.fract()

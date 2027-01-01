@@ -97,7 +97,7 @@ export class Lights {
 
   private ground(s: Setting, backdrop?: T.Node<'vec3'>) {
     this.clear()
-    if (!s.floor) return
+    if (!s.floor?.size) return
     const { color, rough, size, at } = s.floor
     const mat = new T.MeshStandardNodeMaterial({ color, roughness: rough, metalness: 0 })
     if (s.turf) {

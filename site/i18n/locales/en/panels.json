@@ -47,6 +47,10 @@
     "cinema": "Depth of field and motion blur",
     "light": "Lighting",
     "lights": { "auto": "Auto light", "studio": "Studio", "day": "Daylight", "night": "Night" },
+    "style": "Style",
+    "styles": { "model": "As modeled", "realistic": "Realistic", "anime": "Anime", "illustration": "Illustration" },
+    "styleSimpler": "Simplified in this view: {why}",
+    "styleFailed": "This style could not start here: {why}",
     "quality": "Quality",
     "tiers": { "auto": "Auto", "high": "High", "medium": "Medium", "low": "Low" }
   },
