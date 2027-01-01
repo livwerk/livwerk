@@ -145,7 +145,7 @@ class FlatMaterial extends T.NodeMaterial {
   }
 }
 
-export type Extra = (parts: { albedo: Node<'vec3'>; normal: Node<'vec3'>; view: Node<'vec3'>; key: Node<'vec3'>; lit: Node<'float'>; rough: number; metal: number; color: Node<'vec3'> }) => Node<'vec3'>
+export type Extra = (parts: { albedo: Node<'vec3'>; normal: Node<'vec3'>; view: Node<'vec3'>; key: Node<'vec3'>; lit: Node<'float'>; rough: Node<'float'>; metal: Node<'float'>; color: Node<'vec3'> }) => Node<'vec3'>
 
 export interface Ground { mid: T.Vector3; reach: number; far: [number, number, number] }
 
@@ -176,8 +176,9 @@ export function flatMaterial(spec: StyleSpec, source: T.Material, extra?: Extra,
   }
   made.colorNode = albedo
   const glow = from.emissive?.clone().multiplyScalar(from.emissiveIntensity ?? 1) ?? new T.Color(0)
-  const rough = from.metalnessMap || from.roughnessMap ? Math.min(from.roughness, 0.6) : from.roughness ?? 0.6
-  const metal = from.metalness ?? 0, wet = from.clearcoat ?? 0
+  const orm = from.metalnessMap ?? from.roughnessMap, data = orm && texture(orm).bias(float(3)) as unknown as { g: Node<'float'>; b: Node<'float'> }
+  const times = (x: Node<'float'> | undefined, k: number) => x ? (x as unknown as { mul(k: number): Node<'float'> }).mul(k) : float(k) as unknown as Node<'float'>
+  const rough = times(data?.g, from.roughness ?? 0.6), metal = times(data?.b, from.metalness ?? 0), wet = from.clearcoat ?? 0
   const a = uniform(new T.Vector4(num(shade.chroma, 1.1), num(shadow.edge, 0.1), Math.max(0.02, num(shadow.soft, 0.02)), num(shade.light, 0.04)))
   const b = uniform(paint
     ? new T.Vector4(num(shadow.dark, 0.46), 0, num(shade.steps, 3), num(shade.unify, 0.07))
@@ -186,7 +187,7 @@ export function flatMaterial(spec: StyleSpec, source: T.Material, extra?: Extra,
   const cool = vec3(...toLab(tint(shadow.color, paint ? '#4d5386' : '#5b57d6')) as [number, number, number])
   const warm = paint ? vec3(...toLab(tint(shade.warm, '#f2c883')) as [number, number, number]) : vec3(...tint(shade.rim_color, '#fffaf0'))
   made.shade = lit => {
-    const color = (paint ? gouache : cel)(albedo, normalWorld, view, key, lit, float(rough), float(metal), float(wet), vec3(...glow.toArray()), a, b, c, cool, warm) as unknown as Node<'vec3'>
+    const color = (paint ? gouache : cel)(albedo, normalWorld, view, key, lit, rough, metal, float(wet), vec3(...glow.toArray()), a, b, c, cool, warm) as unknown as Node<'vec3'>
     return extra ? extra({ albedo, normal: normalWorld as unknown as Node<'vec3'>, view: view as unknown as Node<'vec3'>, key: key as unknown as Node<'vec3'>, lit, rough, metal, color }) : color
   }
   const id = ground ? uniform(1) : uniform(0).onObjectUpdate(({ object }) => 2 + (object!.id * 7) % 29)

@@ -226,6 +226,9 @@ fn preview(core: &Core, dir: &Path, src: &str, reuse: &[String]) -> Option<()> {
     let mut report = json!({"ok": true, "draft": core.draft, "params": core.params, "warnings": warnings, "tris": tris, "objects": objects, "size": sub(hi, lo), "batches": keys});
     report["incremental"] = crate::unit::incremental(core, src, true);
     report["parts"] = crate::unit::report(core);
+    if st.style.is_object() {
+        report["style"] = st.style.clone();
+    }
     if let Some(k) = &core.keep {
         report["reused"] = json!({"commands": k.hits, "saved_ms": k.saved_ms.round()});
         k.tidy(core.started);
