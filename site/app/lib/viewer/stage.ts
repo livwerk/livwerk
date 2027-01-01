@@ -4,7 +4,7 @@ import { Dimensions } from './dims'
 import { ContactShadow, fitGrid, makeGrid } from './floor'
 import { type Model, boxOf, freeModel, ghost, makeLoader, readModel } from './model'
 import { Display, type DisplayInfo, type DisplayOptions } from './display'
-import { standing } from './framing'
+import { backdrop, standing } from './framing'
 import { operable } from './operate'
 import { Player } from './player'
 import { reuse } from './reuse'
@@ -108,15 +108,7 @@ export class Stage {
     this.scene.environment = this.env.texture
     this.scene.environmentIntensity = dark ? 0.88 : 0.84
     this.backdrop?.dispose()
-    const pic = Object.assign(document.createElement('canvas'), { width: 4, height: 256 })
-    const ctx = pic.getContext('2d')!
-    const fall = ctx.createLinearGradient(0, 0, 0, 256)
-    fall.addColorStop(0, color('--stage-top'))
-    fall.addColorStop(1, color('--stage-low'))
-    ctx.fillStyle = fall
-    ctx.fillRect(0, 0, 4, 256)
-    this.backdrop = new THREE.CanvasTexture(pic)
-    this.backdrop.colorSpace = THREE.SRGBColorSpace
+    this.backdrop = backdrop(color('--stage-top'), color('--stage-low'))
     this.scene.background = this.backdrop
     this.glowMat.color.set(color('--mark'))
     this.grid.material.uniforms.ink!.value.set(color('--ui-text-highlighted'))

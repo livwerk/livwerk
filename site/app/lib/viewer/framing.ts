@@ -10,3 +10,16 @@ export function standing(camera: THREE.PerspectiveCamera, box: THREE.Box3, dir: 
   const away = Math.max(half(up) / t, half(right) / (t * camera.aspect)) * pad + half(dir)
   return { mid, to: mid.clone().addScaledVector(dir, Math.max(away, 1e-3)) }
 }
+
+export function backdrop(top: string, low: string) {
+  const pic = Object.assign(document.createElement('canvas'), { width: 4, height: 256 })
+  const ctx = pic.getContext('2d')!
+  const fall = ctx.createLinearGradient(0, 0, 0, 256)
+  fall.addColorStop(0, top)
+  fall.addColorStop(1, low)
+  ctx.fillStyle = fall
+  ctx.fillRect(0, 0, 4, 256)
+  const texture = new THREE.CanvasTexture(pic)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
