@@ -1,4 +1,4 @@
-export const size = 599005;
+export const size = 651317;
 export const create = (function() {
 "use strict";
 class EngineError extends Error {
@@ -1317,6 +1317,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
 
   K.walk = (piece, t) => {
+    if (K.longBoxes.has(piece)) return { at: [0, (t - 0.5) * piece.extent[1], 0], along: K.Y, r: 0 };
     if (!piece.path && piece.kind !== "cylinder") throw new Error(K.say(piece) + " has no endpoints. tip, root and along require an elongated part such as cyl, limb, tube or rod");
     const p = piece.path ? piece.path().map((q) => V.had(q, piece.stretch)) : [[0, -piece.sup([0, -1, 0]), 0], [0, piece.sup([0, 1, 0]), 0]];
     const cut = p.slice(1).map((q, i) => V.len(V.sub(q, p[i])));
@@ -1622,9 +1623,12 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const HOW = ["sink", "gap", "lean", "spin", "follow", "float", "through", "by"];
   const rest = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !HOW.includes(k)));
   const heightOf = (p, d) => p.sup(d) + p.sup(neg(d));
-  const link = (a, b, o) => {
+  const link = (a, b, o, kind) => {
     if (o.gap > 0) a.afloat = true;
     a.meant(o);
+    const { by, gap, sink, spin } = o;
+    a.placement = kind;
+    a.placementData = { by: typeof by === "string" ? by : undefined, gap, sink, spin };
     if (b) {
       K.links.push([a, b]);
       a.base = b;
@@ -1718,12 +1722,12 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   Object.assign(Piece.prototype, {
     on(x, o = {}) {
       const s = at(x, "above", o);
-      link(this, s.piece, o);
+      link(this, s.piece, o, "on");
       return this.place(seat(s, o), "reposition");
     },
     under(x, o = {}) {
       const s = at(x, "bottom", o);
-      link(this, s.piece, o);
+      link(this, s.piece, o, "under");
       return this.place((me) => {
         const a = s.find(me.parent);
         return pose(me, o, Y, a.m[2], me.foot(neg(Y)), a.p, [0, (typeof o.sink === "number" ? o.sink : 0) - (o.gap ?? 0), 0]);
@@ -1731,7 +1735,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     },
     hang(x, o = {}) {
       const s = at(x, "bottom", o);
-      link(this, s.piece, { ...o, gap: 0 });
+      link(this, s.piece, { ...o, gap: 0 }, "hang");
       this.hung = true;
       return this.place((me) => {
         const a = s.find(me.parent);
@@ -1743,7 +1747,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     },
     against(x, o = {}) {
       const s = at(x, "front", o), hug = o.follow ?? (o.u !== undefined || o.v !== undefined);
-      link(this, s.piece, o);
+      link(this, s.piece, o, "against");
       return this.place((me) => {
         const a = s.find(me.parent), out = hug ? a.n : V.flat(a.n, Y);
         if (V.len(out) < 0.2) throw new Error(K.say(me) + ": target face points up or down. Use on to rest on it, hang or under to suspend, or follow: true to align the back flush");
@@ -1756,7 +1760,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const d = WORDS[word];
       if (!(x instanceof Piece)) throw new Error("beside requires a target part");
       if (!d || d[1]) throw new Error("beside expects left, right, front or back as its second argument");
-      if (!o.gap) link(this, x, o);
+      if (!o.gap) link(this, x, o, "beside");
       this.base = undefined;
       return this.place((me) => {
         const f = x.seen(me.parent), more = K.offset(rest(o), (a) => x.sup(a), K.say(me), d);
@@ -1772,7 +1776,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     },
     inside(x, o = {}) {
       if (!(x instanceof Piece)) throw new Error("inside requires a container part");
-      link(this, x, o);
+      link(this, x, o, "inside");
       return this.place((me) => {
         const f = x.seen(me.parent);
         const p = Fr.point(f, V.add(x.mid, K.offset(rest(o), (a) => x.sup(a), K.say(me))));
@@ -1805,7 +1809,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     },
     pin(x, o = {}) {
       const s = at(x, "mid0", o);
-      link(this, s.piece, o);
+      link(this, s.piece, o, "pin");
+      if (Array.isArray(x)) this.placementData.at = [...x];
       return this.place((me) => {
         const a = s.find(me.parent);
         const own = K.grip(me, o, () => me.mid);
@@ -1922,7 +1927,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       let p = x;
       while (p.shell) p = p.kids[0];
       p = K.core(p);
-      if (K.warped(x) || (!p.path && p.kind !== "cylinder")) throw new Error(who + " must be an elongated part supporting along");
+      if (K.warped(x) || (!p.path && p.kind !== "cylinder" && !K.longBoxes.has(p))) throw new Error(who + " must be an elongated part supporting along");
       return (t) => x.along(t);
     }
     if (!Array.isArray(x) || x.length !== 2 || x[0] === undefined || x[1] === undefined) throw new Error(who + " must be [start, end] or an elongated part supporting along");
@@ -5866,6 +5871,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const { site, owner } = info.source;
     Object.assign(out, { status: "piece", site, owner });
     if (info.source.slot) out.slot = info.source.slot;
+    if (info.relations) out.relations = info.relations;
     if (!owner?.path || !owner.part) return out;
     const model = owner.path === piece ? info : describe(owner.path);
     if (!model?.params || model.source.owner?.part !== owner.part || model.source.owner.path !== owner.path) return out;
@@ -6554,107 +6560,146 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return { count, gap };
   };
   const dims = ([width, height, depth]) => ({ width, height, depth });
-  const room = (f, size) => Object.freeze({
-    ...dims(size), get size() { return [...size]; }, get center() { return [...f.t]; },
-    inset(gap) {
-      const [inner, offset] = inset(size, margins({ gap }, "inset"), "inset");
-      return room({ ...f, t: Fr.point(f, offset) }, inner);
-    },
-    face(side, thickness) {
-      if (!faces.includes(side)) throw new Error("face side must name a face: " + faces.join(", "));
-      const d = WORDS[side], i = axis(d);
-      if (!positive(thickness) || thickness > size[i]) throw new Error("face thickness must be positive (meters) and cannot exceed the available " + names[i]);
-      const span = [...size];
-      span[i] = thickness;
-      const offset = V.mul(d, (size[i] - thickness) / 2);
-      return room({ ...f, t: Fr.point(f, offset) }, span);
-    },
-    avoid(o) {
-      check(o, ["along", "obstacles", "gap"], "avoid");
-      const { along, obstacles } = o, gap = meters(o.gap);
-      if (!sides.includes(along)) throw new Error("avoid along must name a direction: " + sides.join(", "));
-      const pieces = new Set(Array.isArray(obstacles) ? obstacles : [obstacles]);
-      for (const p of pieces) if (!(p instanceof Piece)) throw new Error("avoid obstacles must be a part or an array of parts");
-      const d = WORDS[along], i = axis(d), half = size.map((x) => x / 2);
-      const eps = size.map((x) => Math.max(1e-8, x * 5e-7));
-      const cuts = [];
-      for (const p of pieces) {
-        const [lo, hi] = K.boundsIn(p, f);
-        if (half.some((h, j) => j !== i && Math.min(h, hi[j]) - Math.max(-h, lo[j]) <= eps[j])) continue;
-        const a = Math.max(-half[i], (d[i] > 0 ? lo[i] : -hi[i]) - gap);
-        const b = Math.min(half[i], (d[i] > 0 ? hi[i] : -lo[i]) + gap);
-        if (b - a > eps[i]) cuts.push([a, b]);
-      }
-      if (!cuts.length) return [this];
-      cuts.sort((a, b) => a[0] - b[0]);
-      const free = [];
-      let cursor = -half[i];
-      const emit = (end) => {
-        if (end - cursor <= eps[i]) return;
+  const store = new WeakMap();
+  K.regionData = (r) => {
+    const stored = store.get(r);
+    if (!stored) throw new Error("Expected a Room");
+    return stored;
+  };
+  const room = K.room = (f, size, meta = {}) => {
+    const sub = (g, span, step, props) => room(g, span, { ...meta, steps: [...(meta.steps ?? []), step], ...props });
+    const cell = Object.freeze({
+      name: meta.name,
+      named(name) {
+        if (typeof name !== "string" || !name.trim()) throw new Error("Room name must be nonempty");
+        return sub(f, size, { name }, { name });
+      },
+      at(side, offsets = {}) { return K.roomPoint(this, side, offsets); },
+      get border() { return K.roomBorder(this); },
+      grid(o) { return K.gridRooms(this, o); },
+      fill(target, o) { return this.fit(target, o); },
+      ...dims(size), get size() { return [...size]; }, get center() { return [...f.t]; },
+      inset(gap) {
+        const [inner, offset] = inset(size, margins({ gap }, "inset"), "inset");
+        return sub({ ...f, t: Fr.point(f, offset) }, inner, { inset: gap });
+      },
+      face(side, thickness) {
+        if (!faces.includes(side)) throw new Error("face side must name a face: " + faces.join(", "));
+        const d = WORDS[side], i = axis(d);
+        if (!positive(thickness) || thickness > size[i]) throw new Error("face thickness must be positive (meters) and cannot exceed the available " + names[i]);
         const span = [...size];
-        span[i] = end - cursor;
-        free.push(room({ ...f, t: Fr.point(f, V.mul(d, (cursor + end) / 2)) }, span));
-      };
-      for (const [a, b] of cuts) {
-        emit(a);
-        cursor = Math.max(cursor, b);
-      }
-      emit(half[i]);
-      return free;
-    },
-    split(o) {
-      check(o, ["along", "count", "tracks", "gap", "item"], "split");
-      const { along, tracks, item } = o, fixed = "item" in o;
-      if (!sides.includes(along)) throw new Error("split along must name a direction: " + sides.join(", "));
-      if (("count" in o) === ("tracks" in o)) throw new Error("split requires exactly one of count and tracks");
-      if ("tracks" in o && (!Array.isArray(tracks) || !tracks.length)) throw new Error("split tracks must be a nonempty array");
-      const d = WORDS[along], i = axis(d);
-      let count = tracks ? tracks.length : o.count, gap;
-      if (fixed) {
-        if (tracks) throw new Error("split cannot combine item and tracks");
-        ({ count, gap } = fixedRow(size[i], item, count, o.gap));
-      } else {
-        gap = meters(o.gap);
-        if (!Number.isSafeInteger(count) || count < 1) throw new Error("split count must be a positive integer");
-      }
-      const available = size[i] - gap * (count - 1);
-      const equal = fixed ? item : available / count;
-      if (!positive(equal)) throw new Error("split leaves no usable " + names[i] + " after gaps. Reduce gap or cell count");
-      const lengths = tracks && trackSizes(tracks, available), gaps = [];
-      const at = (step, length) => {
-        const span = [...size];
-        span[i] = length;
-        return room({ ...f, t: Fr.point(f, V.mul(d, step)) }, span);
-      };
-      let cursor = -size[i] / 2;
-      const cells = Array.from({ length: count }, (_, j) => {
-        const length = lengths ? lengths[j] : equal;
-        const step = lengths ? cursor + length / 2 : (j - (count - 1) / 2) * (equal + gap);
-        cursor = step + length / 2;
-        if (gap && j < count - 1) gaps.push(at(cursor + gap / 2, gap));
-        cursor += gap;
-        return at(step, length);
-      });
-      return Object.defineProperty(cells, "gaps", { value: gaps });
-    },
-    fit(target, o = {}) {
-      const [inner, offset] = inset(size, margins(o, "fit"), "fit");
-      const p = typeof target === "function" ? target(dims(inner)) : target;
-      if (!(p instanceof Piece)) throw new Error("fit expects a part. If using a function, return the part");
-      const place = (me, rough) => {
-        if (me.nudges.length || me.guest) throw new Error(K.say(me) + " cannot be fitted with offsets or attachments. Use a standalone part");
-        const extent = V.mul(me.extent, rough.s);
-        extent.forEach((x, i) => {
-          if (!Number.isFinite(x) || x < 0 || x > inner[i] + 1e-9) throw new Error(K.say(me) + " does not fit in the cell: " + names[i] + " " + x + " m, available " + names[i] + " is only " + inner[i] + " m");
+        span[i] = thickness;
+        const offset = V.mul(d, (size[i] - thickness) / 2);
+        return sub({ ...f, t: Fr.point(f, offset) }, span, { face: side, thickness }, { axis: i, normal: d, round: undefined });
+      },
+      avoid(o) {
+        check(o, ["along", "obstacles", "gap"], "avoid");
+        const { along, obstacles } = o, gap = meters(o.gap);
+        if (!sides.includes(along)) throw new Error("avoid along must name a direction: " + sides.join(", "));
+        const pieces = new Set(Array.isArray(obstacles) ? obstacles : [obstacles]);
+        for (const p of pieces) if (!(p instanceof Piece)) throw new Error("avoid obstacles must be a part or an array of parts");
+        const d = WORDS[along], i = axis(d), half = size.map((x) => x / 2);
+        const eps = size.map((x) => Math.max(1e-8, x * 5e-7));
+        const cuts = [];
+        for (const p of pieces) {
+          const [lo, hi] = K.boundsIn(p, f);
+          if (half.some((h, j) => j !== i && Math.min(h, hi[j]) - Math.max(-h, lo[j]) <= eps[j])) continue;
+          const a = Math.max(-half[i], (d[i] > 0 ? lo[i] : -hi[i]) - gap);
+          const b = Math.min(half[i], (d[i] > 0 ? hi[i] : -lo[i]) + gap);
+          if (b - a > eps[i]) cuts.push([a, b]);
+        }
+        if (!cuts.length) return [this];
+        cuts.sort((a, b) => a[0] - b[0]);
+        const free = [];
+        let cursor = -half[i];
+        const emit = (end) => {
+          if (end - cursor <= eps[i]) return;
+          const span = [...size];
+          span[i] = end - cursor;
+          free.push(sub({ ...f, t: Fr.point(f, V.mul(d, (cursor + end) / 2)) }, span, { avoid: along, gap }, { refs: [...(meta.refs ?? []), ...pieces] }));
+        };
+        for (const [a, b] of cuts) {
+          emit(a);
+          cursor = Math.max(cursor, b);
+        }
+        emit(half[i]);
+        return free;
+      },
+      split(o) {
+        check(o, ["along", "count", "tracks", "gap", "item", "divider", "names"], "split");
+        if (o.divider !== undefined) {
+          if ("gap" in o) throw new Error("split divider supplies the gap. Omit gap");
+          const { divider, ...rest } = o, spec = K.panelSpec(divider, "divider");
+          const cells = this.split({ ...rest, gap: spec.thick });
+          const dividers = cells.gaps.map((strip, index) => K.divider(strip, spec, index, cells.length, o.along));
+          return Object.defineProperty(cells, "dividers", { value: dividers });
+        }
+        const { along, tracks, item } = o, fixed = "item" in o;
+        if (!sides.includes(along)) throw new Error("split along must name a direction: " + sides.join(", "));
+        if (("count" in o) === ("tracks" in o)) throw new Error("split requires exactly one of count and tracks");
+        if ("tracks" in o && (!Array.isArray(tracks) || !tracks.length)) throw new Error("split tracks must be a nonempty array");
+        const d = WORDS[along], i = axis(d);
+        let count = tracks ? tracks.length : o.count, gap;
+        if (fixed) {
+          if (tracks) throw new Error("split cannot combine item and tracks");
+          ({ count, gap } = fixedRow(size[i], item, count, o.gap));
+        } else {
+          gap = meters(o.gap);
+          if (!Number.isSafeInteger(count) || count < 1 || count > itemLimit) throw new Error("split count must be a positive integer up to " + itemLimit);
+        }
+        const available = size[i] - gap * (count - 1);
+        const equal = fixed ? item : available / count;
+        if (!positive(equal)) throw new Error("split leaves no usable " + names[i] + " after gaps. Reduce gap or cell count");
+        const lengths = tracks && trackSizes(tracks, available), gaps = [];
+        const labels = o.names;
+        if (labels !== undefined && (!Array.isArray(labels) || labels.length !== count || labels.some((s) => typeof s !== "string" || !s.trim()) || new Set(labels).size !== count)) throw new Error("split names must be distinct and match the cell count");
+        const at = (step, length, index, strip = false) => {
+          const span = [...size];
+          span[i] = length;
+          return sub({ ...f, t: Fr.point(f, V.mul(d, step)) }, span, { split: along, index, count, gap, track: tracks?.[index], strip }, { axis: i, name: strip ? undefined : labels?.[index] });
+        };
+        let cursor = -size[i] / 2;
+        const cells = Array.from({ length: count }, (_, j) => {
+          const length = lengths ? lengths[j] : equal;
+          const step = lengths ? cursor + length / 2 : (j - (count - 1) / 2) * (equal + gap);
+          cursor = step + length / 2;
+          if (gap && j < count - 1) gaps.push(at(cursor + gap / 2, gap, j, true));
+          cursor += gap;
+          return at(step, length, j);
         });
-        return Fr.then(f, { ...rough, t: V.sub(offset, Fr.point(rough, me.mid)) });
-      };
-      if (p.parent) throw new Error(K.say(p) + " already belongs to a group. Fit the group or fit before grouping");
-      p.open("fit into cell");
-      place(p, { ...Fr.ID, s: p.size, flip: p.flip });
-      return p.place(place, "fit into cell");
-    },
-  });
+        return Object.defineProperties(cells, {
+          gaps: { value: gaps }, dividers: { value: [], configurable: true },
+          get: { value: (name) => {
+            const match = cells.find((cell) => cell.name === name);
+            if (!match) throw new Error("Unknown cell: " + name);
+            return match;
+          } },
+        });
+      },
+      fit(target, o = {}) {
+        const [inner, offset] = inset(size, margins(o, "fit"), "fit");
+        const p = K.fitTarget(target, inner, meta.axis, dims(inner));
+        if (!(p instanceof Piece)) throw new Error("fit expects a part. If using a function, return the part");
+        const place = (me, rough) => {
+          if (me.nudges.length || me.guest) throw new Error(K.say(me) + " cannot be fitted with offsets or attachments. Use a standalone part");
+          const envelope = K.layoutBounds.get(me);
+          const extent = V.mul(envelope?.size ?? me.extent, rough.s);
+          extent.forEach((x, i) => {
+            if (!Number.isFinite(x) || x < 0 || x > inner[i] + 1e-9) throw new Error(K.say(me) + " does not fit in the cell: " + names[i] + " " + x + " m, available " + names[i] + " is only " + inner[i] + " m");
+          });
+          return Fr.then(f, { ...rough, t: V.sub(offset, Fr.point(rough, envelope?.mid ?? me.mid)) });
+        };
+        if (p.parent) throw new Error(K.say(p) + " already belongs to a group. Fit the group or fit before grouping");
+        p.open("fit into cell");
+        place(p, { ...Fr.ID, s: p.size, flip: p.flip });
+        p.place(place, "fit into cell");
+        const ref = { ...f, t: Fr.point(f, offset) };
+        return K.designRule(p, "fit", { room: meta.name, steps: meta.steps, available: inner, gap: o.gap }, meta.refs, K.fitMeasure(ref, inner, meta));
+      },
+    });
+    store.set(cell, { f, size, meta });
+    return cell;
+  };
 
   const face = (s) => {
     if (!(s instanceof Spot) || s.constructor !== Spot || s.piece?.kind !== "box" || s.sky || s.end !== undefined || s.turns.length || Object.keys(s.off).length) throw new Error("scene.between requires original faces of two boxes, e.g. left.right and right.left");
@@ -6689,7 +6734,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       return hi - lo;
     });
     const [size, offset] = inset(span, g, "scene.between");
-    return room({ ...f, t: Fr.point(f, V.add(center, offset)) }, size);
+    return room({ ...f, t: Fr.point(f, V.add(center, offset)) }, size, { refs: [first, second], axis: i, steps: [{ between: true, gap: o.gap }] });
   };
 })();
 
@@ -7012,7 +7057,11 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       }));
     }
     if (factory) return out;
-    if (source) out.source = sourceOf(p);
+    if (source) {
+      out.source = sourceOf(p);
+      const rules = K.explain(p, piecePath);
+      if (rules.length) out.relations = rules;
+    }
     if (joints) Object.assign(out, K.describeJoints(p, piecePath, (q) => data(q, "kids")));
     const info = shape(p) ?? shapes.get(p.seal);
     if (!info) return { ...out, deferred: true };
@@ -7034,6 +7083,9 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   API.scene = Object.freeze({
     edit: K.editScene,
     describe,
+    design: (who) => K.design(who == null ? K.roots() : K.flat(seek(who))),
+    dependents: (who, o) => K.dependents(K.flat(seek(who)), o),
+    checkDesign: (who) => K.checkDesign(who == null ? K.roots() : K.flat(seek(who))),
     manual,
     add,
     get: (name) => pick(name)[0],
@@ -8958,7 +9010,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       for (const [p, n] of K.named(list)) {
         if (out.length >= MOST) return;
         const path = head + n, shut = K.sealed(p), unit = p.unit && { part: p.unit.id, params: plain(p.unit.params) };
-        out.push({ path, kind: p.kind, key: p.key, tags: p.tagged, ...unit, made: shut ? undefined : madeOf(p), steps: !shut && p.kind === "csg" ? K.short(JSON.stringify(plain(p.spec.steps))) : undefined, mat: shut ? undefined : matOf(p), at: K.short(JSON.stringify(where(p))), lock: p.locked, site: K.siteOf(p), sockets: !shut && p.spots && K.socketsOf(p).length ? K.socketsOf(p).map((s) => s.name) : undefined });
+        const relations = shut ? [] : K.explain(p, (q) => q && K.label(q));
+        out.push({ path, relations: relations.length ? relations : undefined, kind: p.kind, key: p.key, tags: p.tagged, ...unit, made: shut ? undefined : madeOf(p), steps: !shut && p.kind === "csg" ? K.short(JSON.stringify(plain(p.spec.steps))) : undefined, mat: shut ? undefined : matOf(p), at: K.short(JSON.stringify(where(p))), lock: p.locked, site: K.siteOf(p), sockets: !shut && p.spots && K.socketsOf(p).length ? K.socketsOf(p).map((s) => s.name) : undefined });
         if (!shut && p.kind === "group") walk(p.kids, path + ".");
       }
     };
@@ -8979,11 +9032,17 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       return {};
     }
     const info = API.scene.describe(p, { source: true }), out = { site: K.siteOf(p), part: p.unit?.id, tags: p.tagged, key: p.key };
+    if (info.relations) out.relations = info.relations;
+    const reference = (_, x) => {
+      if (x instanceof Piece) return K.label(x) ?? x.name;
+      if (x instanceof K.Spot) return { part: x.piece && (K.label(x.piece) ?? x.piece.name), along: x.end, direction: x.d };
+      return x;
+    };
     if (p.kind !== "group") {
       const s = K.wornBy(p) == null ? null : K.specOf(K.wornBy(p).mat);
       out.mat = s ? s.name ?? s.color ?? "material" : K.matOf(p);
       const b = K.core(p).born;
-      if (b) out.made = JSON.parse(JSON.stringify({ [b.title]: Object.fromEntries(Object.entries({ ...(K.first[b.title] ? { [K.first[b.title]]: b.args[0], ...b.args[1] } : b.args[0]) }).filter(([k, v]) => !["mat", "key", "tags"].includes(k) && typeof v !== "function").map(([k, v]) => [k, Array.isArray(v) && v.length > 6 ? v.length + " points" : v])) }));
+      if (b) out.made = JSON.parse(JSON.stringify({ [b.title]: Object.fromEntries(Object.entries({ ...(K.first[b.title] ? { [K.first[b.title]]: b.args[0], ...b.args[1] } : b.args[0]) }).filter(([k, v]) => !["mat", "key", "tags"].includes(k) && typeof v !== "function").map(([k, v]) => [k, Array.isArray(v) && v.length > 6 ? v.length + " points" : v])) }, reference));
     }
     const owner = info.source?.owner?.path && API.scene.describe(API.scene.get(info.source.owner.path));
     if (owner?.params) out.editable = Object.fromEntries(Object.entries(owner.params).map(([k, { value, min, max }]) => [k, { value, min, max }]));
@@ -9175,8 +9234,923 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 
 "use strict";
 (() => {
+  const { V, Fr, Piece, Spot } = K;
+  const rules = new WeakMap(), pivots = new WeakMap();
+  K.constructors = [];
+  K.designRule = (p, kind, data, refs = [], measure) => {
+    if (K.watching.length) for (const rec of K.watching) rec.dynamic = true;
+    const targets = [...new Set(refs.map((x) => x instanceof Piece ? x : x?.piece).filter((x) => x instanceof Piece && x !== p))];
+    const list = rules.get(p) ?? [];
+    list.push({ kind, data, targets, measure });
+    rules.set(p, list);
+    return p;
+  };
+  const json = (data) => JSON.parse(JSON.stringify(data, (_, v) => v instanceof Piece ? v.name : v instanceof Spot ? v.piece?.name : v));
+  const explain = K.explain = (p, name) => {
+    const resolve = (q) => name(K.inner(q)[0] ?? q) ?? q.name;
+    const out = (rules.get(p) ?? []).map(({ kind, data, targets }) => ({ kind, ...json(data), sources: targets.map(resolve) }));
+    if (K.sealed(p)) return out;
+    if (p.placement && !p.base) out.push({ kind: p.placement, ...p.placementData, sources: [] });
+    if (p.base) out.push({ kind: p.wiring ? "connect" : p.placement ?? "place", socket: p.wiring?.name, ...p.placementData, sources: [resolve(p.base)] });
+    if (p.raw?.some((x) => x instanceof Spot)) {
+      const pts = p.raw.filter((x) => x instanceof Spot);
+      out.push({ kind: "path", along: pts.map((x) => x.end ?? null), sources: pts.map((x) => x.piece && resolve(x.piece)).filter(Boolean) });
+    }
+    for (const kind of ["rail", "hinge"]) {
+      const j = p.game?.[kind];
+      if (j) out.push({ kind, side: j.side, range: [...j.range], value: j.value, sources: [] });
+    }
+    for (const r of p.mated?.rules ?? []) {
+      const sources = r.ends.flatMap((x) => {
+        const piece = x instanceof Piece ? x : x?.piece;
+        return typeof x === "string" ? [x] : piece ? [resolve(piece)] : [];
+      });
+      out.push({ kind: r.kind, name: r.name, range: r.range?.slice(), value: p.mated.values[r.name], sources });
+    }
+    if (p.parent?.shell) out.push(...explain(p.parent, name));
+    return out;
+  };
+  const visit = (roots, fn) => K.glance(() => {
+    const paths = new Map(K.everyPiece(K.roots()).map(([p, path]) => [p, path.join(".")]));
+    const seen = new Set(), name = (x) => paths.get(x) ?? x?.name;
+    const walk = (p) => {
+      if (!(p instanceof Piece)) throw new Error("design expects parts or part names");
+      if (seen.has(p) || p.hidden) return;
+      seen.add(p);
+      if (!p.shell && !(p.kind === "group" && p.name === "pair")) fn(p, name);
+      if (p.kind === "group") p.kids.forEach(walk);
+    };
+    roots.forEach(walk);
+  });
+  K.design = (roots) => {
+    const parts = [];
+    visit(roots, (p, name) => {
+      const s = p.spec;
+      const size = p.kind === "box" ? [...s.size] : undefined;
+      let parent = p.parent;
+      while (parent?.shell || parent?.kind === "group" && parent.name === "pair") parent = parent.parent;
+      parts.push({ path: name(p), parent: name(parent), kind: p.kind, size, relations: explain(p, name) });
+    });
+    return { parts };
+  };
+  K.dependents = (roots, options = {}) => {
+    K.options(options, ["deep"], "dependents");
+    const { parts } = K.design(K.roots()), edges = new Map();
+    for (const { path, relations } of parts) {
+      for (const { sources } of relations) for (const source of sources) {
+        if (!edges.has(source)) edges.set(source, new Set());
+        edges.get(source).add(path);
+      }
+    }
+    const input = new Set(K.design(roots).parts.map((p) => p.path));
+    const reached = new Set(input), pending = [...input];
+    for (const name of pending) for (const item of edges.get(name) ?? []) if (!reached.has(item)) {
+      reached.add(item);
+      if (options.deep !== false) pending.push(item);
+    }
+    return [...reached].filter((name) => !input.has(name));
+  };
+  K.checkDesign = (roots) => {
+    const issues = [];
+    let checked = 0;
+    visit(roots, (p, name) => {
+      for (const { kind, measure } of rules.get(p) ?? []) if (measure) {
+        checked++;
+        const error = measure(p);
+        if (!Number.isFinite(error) || error > 1e-6) issues.push({ path: name(p), kind, error });
+      }
+    });
+    return { ok: !issues.length, checked, issues };
+  };
+  K.roomError = (p, f, size, exact) => {
+    const value = p.game?.rail?.value ?? p.game?.hinge?.value;
+    const rest = value ? Fr.then(p.parent?.world() ?? Fr.ID, K.jointFrame(p, p.local(), -value)) : p.world();
+    const local = Fr.then(Fr.inv(f), rest);
+    return Math.max(0, ...Fr.ID.m.flatMap((axis, i) => [axis, V.mul(axis, -1)].map((d) => {
+      const delta = V.dot(local.t, d) + local.s * p.sup(Fr.dirBack(local, d)) - size[i] / 2;
+      return exact ? Math.abs(delta) : delta;
+    })));
+  };
+  const length = (factor) => (x) => {
+    const convert = (v) => {
+      if (!Number.isFinite(v)) throw new Error("Length requires a finite number");
+      return v / factor;
+    };
+    return Array.isArray(x) ? x.map(convert) : convert(x);
+  };
+  API.mm = length(1000);
+  API.cm = length(100);
+  K.dim = (v, name, zero = false) => {
+    if (!Number.isFinite(v) || (zero ? v < 0 : v <= 0)) throw new Error(name + " must be " + (zero ? "nonnegative" : "positive") + " meters");
+    return v;
+  };
+  K.dims = (size, n, name) => {
+    if (!Array.isArray(size) || size.length !== n) throw new Error(name + " requires " + n + " dimensions");
+    return Array.from(size, (x) => K.dim(x, name));
+  };
+  K.options = (o, keys, who) => {
+    if (!o || !K.record(o)) throw new Error(who + " expects named options");
+    for (const key of Object.keys(o)) if (!keys.includes(key)) throw new Error(who + " does not recognize " + key + ". Options: " + keys.join(", "));
+  };
+  K.specArgs = (args, fallback) => {
+    const name = typeof args[0] === "string" ? args.shift() : fallback;
+    if (!name.trim()) throw new Error(fallback + " requires a nonempty name");
+    return [name, ...args];
+  };
+  K.define = (make, defaults) => {
+    const base = { ...defaults };
+    const fn = (...args) => {
+      const head = typeof args[0] === "string" ? [args.shift()] : [];
+      return make(...head, { ...base, ...args[0] });
+    };
+    return Object.assign(fn, { derive: (o) => K.define(make, { ...base, ...o }) });
+  };
+  API.recipe = (make, defaults = {}) => {
+    if (typeof make !== "function") throw new Error("recipe requires a factory");
+    return K.define(make, defaults);
+  };
+  Piece.prototype.port = function (name, target) {
+    if (typeof name !== "string" || !name.trim()) throw new Error("A port requires a name");
+    const table = pivots.get(this) ?? new Map();
+    if (target === undefined) {
+      if (!table.has(name)) throw new Error(K.say(this) + " has no port named " + name);
+      return table.get(name);
+    }
+    if (table.has(name)) throw new Error("Duplicate port: " + name);
+    const { axis, seat } = target;
+    if (!(axis instanceof K.Line) || !(seat instanceof Spot)) throw new Error("A pivot port needs an axis and a seat");
+    for (const ref of [axis, seat]) {
+      let q = ref.piece;
+      while (q && q !== this) q = q.parent;
+      if (!q) throw new Error("Port endpoints must belong to " + K.say(this));
+    }
+    table.set(name, Object.freeze({ name, axis, seat }));
+    pivots.set(this, table);
+    return K.designRule(this, "port", { name }, [axis, seat]);
+  };
+  API.hinge = (name, still, moving, { seat, ...o } = {}) => {
+    const asPair = (x) => {
+      if (!(x instanceof Piece)) return x;
+      let core = x;
+      while (core.shell) core = core.kids[0];
+      return { axis: x.axis, face: core.kind === "cylinder" || core.path };
+    };
+    const a = asPair(still), b = asPair(moving);
+    const fixedFace = a.face ? still.tip : a.seat, movingFace = b.face ? moving.root : b.seat;
+    const faces = seat ?? (fixedFace && movingFace ? [fixedFace, movingFace] : undefined);
+    return { ...o, name, hinge: [b.axis ?? b, a.axis ?? a], ...(faces && { seat: [faces[1], faces[0]] }) };
+  };
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, Y, Z, WORDS, Spot, dim, dims, room, designRule } = K;
+  const faces = K.facesOfBox = ["left", "top", "front", "right", "bottom", "back"];
+  const axisOf = K.axisOfFace = (side) => {
+    if (!faces.includes(side)) throw new Error("Expected a box face, got " + side);
+    return faces.indexOf(side) % 3;
+  };
+  const dir = (v, name) => {
+    const a = K.vec(v, name);
+    if (!(V.len(a) > 1e-9)) throw new Error(name + " must be nonzero");
+    return V.norm(a);
+  };
+  API.region = (...args) => {
+    const [name, o] = K.specArgs(args, "region");
+    K.options(o, ["size", "center", "up", "front"], "region");
+    const size = dims(o.size, 3, name), t = K.vec(o.center ?? [0, size[1] / 2, 0], "center");
+    const y = dir(o.up ?? Y, "up"), z = dir(o.front ?? Z, "front");
+    if (V.len(V.cross(y, z)) < 1e-6) throw new Error("region up and front must not be parallel");
+    return room({ ...Fr.ID, t, m: Fr.basis(y, z) }, size, { name, steps: [{ name }] });
+  };
+  class Anchor extends Spot {
+    constructor(f, n, p, owner, radial) {
+      super(owner, n);
+      this.pose = owner ? Fr.then(Fr.inv(owner.world()), f) : f;
+      this.point = p;
+      this.radial = radial;
+    }
+    find(space) {
+      const f = this.piece ? Fr.then(this.piece.seen(space), this.pose) : this.pose;
+      const n = Fr.dir(f, this.d), m = Fr.ID.m.map((v) => Fr.dir(f, v));
+      return { p: Fr.point(f, this.point), n, m, t: K.tangent(n), who: this.piece };
+    }
+    slide(o) {
+      const a = Object.assign(Object.create(Anchor.prototype), this);
+      a.point = V.add(this.point, K.offset(o, () => 0, "anchor", this.d));
+      return a;
+    }
+    turn() { throw new Error("Cannot turn a fixed anchor"); }
+  }
+  K.Anchor = Anchor;
+  K.roomPoint = (r, side, offsets) => {
+    const { f, size, meta } = K.regionData(r);
+    if (side !== "center") axisOf(side);
+    const n = side === "center" ? Y : WORDS[side];
+    const p = side === "center" ? [0, 0, 0] : V.mul(V.had(n, size), 0.5);
+    const off = K.offset(offsets, (d) => Math.abs(V.dot(size, d)) / 2, "room", n);
+    return new Anchor(f, n, V.add(p, off), meta.owner);
+  };
+  K.faceData = (target) => {
+    if (target?.constructor !== Spot || !target.piece || target.end !== undefined || target.sky || target.turns.length || Object.keys(target.off).length) throw new Error("Use an original face like top.bottom");
+    const p = target.piece, n = target.d, axis = n.findIndex(Boolean);
+    if (axis < 0 || !(p.kind === "box" || p.kind === "cylinder" && axis === 1)) throw new Error("Expected a box face or flat cylinder end");
+    const f = p.world(), size = V.mul(p.extent, f.s);
+    if (p.kind === "cylinder") {
+      const r = (n[1] > 0 ? p.spec.r_top : p.spec.r) * f.s;
+      size[0] = r * 2 * p.stretch[0];
+      size[2] = r * 2 * p.stretch[2];
+    }
+    const t = Fr.point(f, V.add(V.flat(p.mid, n), V.mul(n, p.sup(n))));
+    const axes = axis === 1 ? [0, 2] : axis === 0 ? [2, 1] : [0, 1];
+    return { p, f: { ...f, s: 1, t }, n, axis, axes, size };
+  };
+  K.fitMeasure = (f, size, meta, exact = false) => {
+    const ref = meta.owner ?? meta.refs?.[0];
+    const rel = ref && Fr.then(Fr.inv(ref.world()), f);
+    return (p) => {
+      const now = ref ? Fr.then(ref.world(), rel) : Fr.then(p.parent?.world() ?? Fr.ID, f);
+      return K.roomError(p, now, size, exact);
+    };
+  };
+  const boards = new WeakMap();
+  const specOf = K.panelSpec = (target, role) => {
+    if (typeof target === "number") target = API.board(target);
+    if (typeof target === "function" && !boards.has(target)) target = target();
+    if (target && K.record(target) && !boards.has(target)) target = API.board(target);
+    const spec = boards.get(target);
+    if (!spec) throw new Error(role + " requires a board recipe, not an existing part");
+    return { ...spec, name: spec.name ?? role };
+  };
+  const build = K.makeBoard = (spec, size, axis) => {
+    const { name = "board", thick, up, overhang, ...opts } = spec;
+    const span = [...size];
+    if (thick > size[axis] + 1e-9) throw new Error(name + " exceeds the available thickness");
+    span[axis] = thick;
+    return designRule(API.box(name, { ...opts, size: span }), "board", { axis, thick, size: span });
+  };
+  const board = API.board = (...args) => {
+    const [name, raw, extra] = K.specArgs(args, "board"), o = typeof raw === "number" ? { ...extra, thick: raw } : raw;
+    if (extra && typeof raw !== "number") throw new Error("Pass a single board options object");
+    const { size, ...other } = o ?? {};
+    const thick = dim(o?.thick, "board thickness");
+    const spec = { ...other, name: name === "board" ? undefined : name, thick };
+    if (size !== undefined) {
+      const [w, d] = dims(size, 2, "board size");
+      return build(spec, [w, thick, d], 1);
+    }
+    const recipe = Object.freeze({
+      thick,
+      derive: (more) => board(name, { ...other, ...more }),
+      fit: (r, options) => r.fit(recipe, options),
+      cover: (side, options) => K.cover(spec, side, options),
+      between: (a, b, options) => K.shelf(spec, a, b, options),
+    });
+    boards.set(recipe, spec);
+    return recipe;
+  };
+  board.define = (o) => {
+    if (o?.size !== undefined) throw new Error("board.define accepts thickness and style, not size");
+    const spec = specOf(board(o), "board");
+    const fn = K.define(board, o);
+    fn.derive = (patch) => board.define({ ...o, ...patch });
+    boards.set(fn, { ...spec, name: undefined });
+    return fn;
+  };
+  K.fitTarget = (target, inner, axis, dimensions) => {
+    if (boards.has(target)) return build(boards.get(target), inner, axis ?? 1);
+    return typeof target === "function" ? target(dimensions) : target;
+  };
+  K.divider = (r, spec, index, count, along) => {
+    const { f, size, meta } = K.regionData(r);
+    const p = build(spec, size, meta.axis);
+    const owner = meta.owner;
+    if (owner && meta.attach) {
+      if (owner.ids || owner.held || K.sealed(owner)) throw new Error("Split the frame before assembling or rendering it");
+      const relative = Fr.then(Fr.inv(owner.world()), f);
+      p.place((me, rough) => Fr.then(relative, rough), "mount divider");
+      K.touch(owner);
+      owner.adopt([p], "divider");
+    } else r.fit(p);
+    return designRule(p, "divider", { along, index, count, thick: spec.thick, steps: meta.steps }, meta.refs, K.fitMeasure(f, size, meta, true));
+  };
+  K.cover = (spec, face, options = {}) => {
+    K.options(options, ["gap", "overhang"], "cover");
+    const { p, f, n, axis, size } = K.faceData(face);
+    const overhang = dim(options.overhang ?? spec.overhang ?? 0, "overhang", true), gap = dim(options.gap ?? 0, "gap", true);
+    const span = size.map((x, i) => i === axis ? spec.thick : x + 2 * overhang);
+    const pose = { ...f, t: Fr.point(f, V.mul(n, gap + spec.thick / 2)) };
+    const q = build(spec, span, axis).place((me, rough) => Fr.then(pose, rough), "cover face");
+    return designRule(q, "cover", { overhang, gap, axis }, [p], K.fitMeasure(pose, span, { owner: p }, true));
+  };
+  K.shelf = (spec, a, b, options = {}) => {
+    const { align = "bottom", gap = 0 } = options;
+    const r = K.between(a, b, { gap });
+    if (axisOf(align) === K.regionData(r).meta.axis) throw new Error("board align must be across the span");
+    return r.face(align, spec.thick).fit(board(spec.name ?? "board", spec));
+  };
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, Piece, X, Z, dims, dim, panelSpec, makeBoard, designRule } = K;
+  const placeBetween = ({ between, below, height, depth, gap = 0 }) => {
+    if (!Array.isArray(between) || between.length !== 2 || !between.every((p) => p instanceof Piece) || !(below instanceof Piece)) throw new Error("frame between requires two posts and below: top");
+    dim(gap, "frame gap", true);
+    const f = { ...below.world(), s: 1 };
+    const ends = between.map((leg) => {
+      const rel = Fr.then(Fr.inv(f), leg.world());
+      const half = (v) => rel.s * leg.sup(Fr.dirBack(rel, v));
+      return { lo: rel.t[0] - half([-1, 0, 0]), hi: rel.t[0] + half(X), front: rel.t[2] + half(Z) };
+    }).sort((a, b) => a.lo - b.lo);
+    const [a, b] = ends, w = dim(b.lo - a.hi - gap * 2, "frame span");
+    const size = dims([w, height, depth], 3, "frame size");
+    const at = [(a.hi + b.lo) / 2, -below.sup([0, -1, 0]) * below.world().s - gap, Math.min(a.front, b.front) - depth / 2];
+    return { size, pose: { ...f, t: Fr.point(f, [at[0], at[1] - height, at[2]]) } };
+  };
+  const attach = K.attachRooms = (host, get) => {
+    const resolve = (name) => {
+      const regions = get();
+      const info = Object.hasOwn(regions, name) ? regions[name] : undefined;
+      if (!info) throw new Error("Unknown region: " + name);
+      const f = host.world(), local = info.f;
+      const world = Fr.then(f, local);
+      return K.room({ ...world, s: 1 }, V.mul(info.size, world.s), { owner: host, name, refs: [host], attach: true, steps: [{ name }] });
+    };
+    Object.defineProperties(host, {
+      region: { value: resolve },
+      wall: { value: (side) => {
+        if (!host.walls || !K.facesOfBox.includes(side) || !host.walls[side]) throw new Error("No wall on " + side);
+        return host.walls[side];
+      } },
+      inside: { get() {
+        const fn = Piece.prototype.inside.bind(host);
+        const keys = ["width", "height", "depth", "size", "center", "name", "border", "split", "face", "fit", "inset", "avoid", "grid", "at", "named", "fill"];
+        for (const key of keys) Object.defineProperty(fn, key, { get() {
+          const r = resolve("inside"), v = r[key];
+          return typeof v === "function" ? v.bind(r) : v;
+        } });
+        return fn;
+      } },
+    });
+    return host;
+  };
+  const frame = API.frame = (...args) => {
+    const [name, o] = K.specArgs(args, "frame");
+    K.options(o, ["size", "height", "depth", "between", "below", "gap", ...K.facesOfBox, "mat", "tags", "key", "float", "through"], "frame");
+    if (o.size !== undefined && [o.between, o.height, o.depth, o.gap, o.below].some((x) => x !== undefined)) throw new Error("Use either frame size or between, below, height and depth");
+    const { size, pose } = o.size === undefined ? placeBetween(o) : { size: dims(o.size, 3, "frame size") };
+    const walls = {}, specs = {};
+    for (const side of K.facesOfBox) if (o[side] != null && o[side] !== false) specs[side] = panelSpec(o[side], side);
+    if (!Object.keys(specs).length) throw new Error("A frame requires at least one board");
+    const w = (s) => specs[s]?.thick ?? 0;
+    const [width, height, depth] = size;
+    const rise = dim(specs.bottom?.up ?? 0, "bottom up", true), over = dim(specs.top?.overhang ?? 0, "top overhang", true);
+    const cavity = dims([width - w("left") - w("right"), height - rise - w("bottom") - w("top"), depth - w("front") - w("back")], 3, name + " inside");
+    const mid = [(w("right") - w("left")) / 2, rise + w("bottom") + cavity[1] / 2, (w("back") - w("front")) / 2];
+    const place = (side, span, center) => {
+      const spec = specs[side];
+      if (!spec) return;
+      const axis = K.axisOfFace(side);
+      const part = makeBoard(spec, span, axis).center(center);
+      walls[side] = designRule(part, "wall", { side, span, center }, [], (p) => K.roomError(p, Fr.then(p.parent.world(), { ...Fr.ID, t: center }), span, true));
+    };
+    place("top", [width + over * 2, w("top"), depth + over * 2], [0, height - w("top") / 2, 0]);
+    const sideH = height - w("top");
+    for (const [side, s] of [["left", 1], ["right", -1]]) place(side, [w(side), sideH, depth], [s * (width - w(side)) / 2, sideH / 2, 0]);
+    place("bottom", [cavity[0], w("bottom"), depth], [mid[0], rise + w("bottom") / 2, 0]);
+    for (const [side, s] of [["front", 1], ["back", -1]]) place(side, [cavity[0], cavity[1], w(side)], [mid[0], mid[1], s * (depth - w(side)) / 2]);
+    const { key, tags, mat, float, through } = o;
+    const host = API.group(name, Object.values(walls), { key, tags, mat, float, through });
+    if (pose) host.place((me, rough) => Fr.then(pose, rough), "span posts");
+    const inside = { size: cavity, f: { ...Fr.ID, t: mid } };
+    attach(host, () => ({ inside }));
+    Object.defineProperty(host, "walls", { value: Object.freeze(walls) });
+    return designRule(host, "frame", { size, inside: cavity, walls: Object.keys(walls), rise, overhang: over }, [...(o.between ?? []), o.below]);
+  };
+  const tray = API.tray = (...args) => {
+    const [name, o] = K.specArgs(args, "tray");
+    const { wall, bottom = wall, front = wall, size, ...rest } = o;
+    const build = ({ width, height, depth }) => frame(name, { ...rest, size: [width, height, depth], left: wall, right: wall, back: wall, bottom, front });
+    if (!size) return build;
+    const [width, height, depth] = dims(size, 3, "tray size");
+    return build({ width, height, depth });
+  };
+  API.shell = (...args) => {
+    const [name, { wall, open = "top", ...o }] = K.specArgs(args, "shell");
+    const skip = [].concat(open);
+    skip.forEach(K.axisOfFace);
+    const walls = Object.fromEntries(K.facesOfBox.filter((k) => !skip.includes(k)).map((k) => [k, wall]));
+    return frame(name, { ...walls, ...o });
+  };
+  for (const make of [frame, tray, API.shell]) make.define = (o) => K.define(make, o);
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, Y, Z, Spot, Piece, dim, dims, designRule } = K;
+  const unit = (d, label) => {
+    if (!Array.isArray(d) || d.length !== 3 || !d.every(Number.isFinite) || V.len(d) < 1e-8) throw new Error(label + " requires a nonzero direction");
+    return V.norm(d);
+  };
+  const at = (x, space) => {
+    if (x === API.ground) throw new Error("ground is a plane; use support(at, { to: ground })");
+    if (x == null) throw new Error("Missing span endpoint");
+    return K.spot(x, "mid0").find(space).p;
+  };
+  const groundAt = (target, space) => {
+    if (target === API.ground || typeof target === "number") return target === API.ground ? 0 : dimSigned(target, "support elevation");
+    if (!(target instanceof Spot)) throw new Error("Support requires ground, an elevation or a horizontal face");
+    const face = target.find(space);
+    if (Math.abs(face.n[1]) < 0.999999) throw new Error("Support needs a horizontal plane");
+    return face.p[1];
+  };
+  const dimSigned = (v, name) => {
+    if (!Number.isFinite(v)) throw new Error(name + " must be finite");
+    return v;
+  };
+  const endpoints = (a, b, o, space) => {
+    const from = at(a, space), to = at(b, space);
+    const y = unit(V.sub(to, from), "Span"), trim = o.trim ?? 0;
+    if (Array.isArray(trim) && trim.length !== 2) throw new Error("trim expects a length or a pair");
+    const [left, right] = Array.isArray(trim) ? trim : [trim, trim];
+    const start = V.add(from, V.mul(y, dimSigned(left, "trim")));
+    const end = V.sub(to, V.mul(y, dimSigned(right, "trim")));
+    const length = dim(V.dot(y, V.sub(end, start)), "span after trim");
+    let front = o.front ?? (Math.abs(y[1]) > 0.98 ? Z : Y);
+    if (o.below) {
+      if (!(o.below instanceof Piece) || Math.abs(y[1]) > 1e-6) throw new Error("below requires a horizontal beam and a top piece");
+      const underside = o.below.bottom.find(space);
+      if (Math.abs(underside.n[1]) < 0.999999) throw new Error("below requires a horizontal bottom");
+      start[1] = end[1] = underside.p[1] - o.section[1] / 2 - dim(o.gap ?? 0, "beam gap", true);
+      front = Y;
+    }
+    const roll = dimSigned(o.spin ?? 0, "spin");
+    const z = V.flat(unit(front, "front"), y);
+    if (V.len(z) < 1e-7) throw new Error("Span front must not be parallel to its axis");
+    const m = Fr.basis(y, V.turn(z, y, roll));
+    return { start, end, length, m };
+  };
+  const support = (anchor, o, space) => {
+    const { splay = 0, sink = 0, to = API.ground } = o;
+    if (!Number.isFinite(splay) || Math.abs(splay) >= 90) throw new Error("splay must be between -90 and 90 degrees");
+    const end = V.add(at(anchor, space), [0, dim(sink, "sink", true), 0]);
+    const floor = groundAt(to, space);
+    const basis = anchor instanceof Spot ? anchor.find(space).m : Fr.ID.m;
+    const outward = o.outward ?? (anchor.radial && Fr.app(basis, anchor.radial));
+    if (splay && !outward) throw new Error("splay needs a ring/corner anchor or an explicit outward direction");
+    const d = unit(V.flat(outward ?? Z, Y), "outward");
+    const y = V.sub(V.mul(Y, API.cosd(splay)), V.mul(d, API.sind(splay)));
+    const m = Fr.basis(y, Math.abs(basis[2][1]) < 0.99 ? basis[2] : Z);
+    const sole = o.section ? (Math.abs(m[0][1]) * o.section[0] + Math.abs(m[2][1]) * o.section[1]) / 2 : o.radius * Math.abs(API.sind(splay));
+    const length = dim((end[1] - floor - sole) / y[1], "support length");
+    return { start: V.sub(end, V.mul(y, length)), end, length, m, floor };
+  };
+  const build = (name, shape, opts, limits, solve, refs, relation) => {
+    const { section, ...style } = opts, round = shape === "rod";
+    const geometry = solve(null), { start, end, length, m } = geometry;
+    const p = round ? API.rod(name, { ...style, height: length }) : API.box(name, { ...style, size: [section[0], length, section[1]] });
+    const t = round ? start : V.mix(start, end, 0.5);
+    p.place((me, rough) => ({ ...rough, t, m }), "span");
+    if (!round) K.longBoxes.add(p);
+    const rule = { ...limits, length, section, radius: opts.radius, top: opts.top, derived: ["length", "orientation", "center"] };
+    const check = (part) => {
+      const goal = solve(part.parent), f = part.local(), h = part.extent[1];
+      const a = Fr.point(f, [0, round ? 0 : -h / 2, 0]), b = Fr.point(f, [0, round ? h : h / 2, 0]);
+      return Math.max(V.len(V.sub(a, goal.start)), V.len(V.sub(b, goal.end)), goal.floor == null ? 0 : Math.abs(f.t[1] - f.s * part.sup(Fr.dirBack(f, [0, -1, 0])) - goal.floor));
+    };
+    return designRule(p, relation, rule, refs, check);
+  };
+  K.longBoxes = new WeakSet();
+  const make = (name, shape, opts) => {
+    if (shape !== "rod") opts = { ...opts, section: dims(opts?.section, 2, "section") };
+    else dim(opts?.radius, "rod radius");
+    const construct = (a, b, options = {}) => {
+      K.options(options, ["below", "gap", "trim", "spin", "front", "align", "offset"], "between");
+      const { below, trim, spin, gap, align, offset, front } = options;
+      if (align || offset) {
+        const r = K.between(a, b), { meta, size, f } = K.regionData(r), i = meta.axis;
+        const c = offset ? K.offset(offset, () => 0, "span offset") : [0, 0, 0];
+        if (align) {
+          const j = K.axisOfFace(align);
+          if (i === j) throw new Error("Span alignment must be across its length");
+          const reach = opts.section ? opts.section[j === (i === 1 ? 2 : 1) ? 1 : 0] / 2 : Math.max(opts.radius, opts.top ?? 0);
+          c[j] += K.WORDS[align][j] * (size[j] / 2 - reach - dim(gap ?? 0, "gap", true));
+        }
+        if (c[i]) throw new Error("Span offset cannot change the length");
+        const face = (s) => new K.Anchor(f, a.d, c.map((x, j) => j === i ? s * size[i] * a.d[i] / 2 : x), a.piece);
+        const ends = [face(-1), face(1)];
+        return build(name, shape, opts, options, (space) => endpoints(...ends, { ...options, front: front ?? Fr.dir(f, i === 1 ? Z : Y), section: opts.section }, space), [a, b], "between");
+      }
+      if (gap && !below || below && !opts.section) throw new Error("Use gap with below or align on a beam");
+      return build(name, shape, opts, { trim, spin, gap, front }, (space) => endpoints(a, b, { ...options, section: opts.section }, space), [a, b, below], "between");
+    };
+    const stand = (anchor, options = {}) => {
+      if (anchor == null || anchor === API.ground) throw new Error("Specify a support mounting point");
+      K.options(options, ["splay", "sink", "outward", "to"], "support");
+      const { to = API.ground, ...limits } = options;
+      const plane = to === API.ground ? "ground" : typeof to === "number" ? to : "face";
+      return build(name, shape, opts, { ...limits, plane }, (space) => support(anchor, { ...options, section: opts.section, radius: opts.radius }, space), [anchor, to], "support");
+    };
+    return Object.freeze({ between: construct, support: stand, from: (a) => ({ to: (b, o) => a === API.ground ? stand(b, o) : construct(a, b, o) }) });
+  };
+  for (const shape of ["beam", "post"]) {
+    const fn = API[shape] = (...args) => {
+      const [name, opts] = K.specArgs(args, shape);
+      return make(name, shape, opts);
+    };
+    fn.define = (o) => K.define(fn, o);
+  }
+  K.constructors.push(() => {
+    const { box, rod } = API;
+    API.box = (...args) => {
+      const [name, opts] = K.specArgs([...args], "box");
+      if (opts?.from === undefined && opts?.to === undefined) return box(...args);
+      const { from, to, ...other } = opts;
+      if (other.size !== undefined || !Array.isArray(from) || !Array.isArray(to)) throw new Error("box requires size or two opposite corners from and to");
+      const a = K.vec(from, "from"), b = K.vec(to, "to");
+      const size = dims(V.sub(a, b).map(Math.abs), 3, "box span");
+      const p = box(name, { ...other, size }).center(V.mix(a, b, 0.5));
+      return designRule(p, "corners", { from: a, to: b, derived: ["size", "center"] });
+    };
+    API.rod = (...args) => {
+      const [name, o] = K.specArgs([...args], "rod");
+      return o?.radius !== undefined && o.height === undefined ? make(name, "rod", o) : rod(...args);
+    };
+    API.rod.define = (o) => K.define(API.rod, o);
+  });
+})();
+
+"use strict";
+(() => {
+  const { Fr, V, Piece, Anchor, dim, designRule } = K;
+  const countOf = K.patternCount = (n) => {
+    if (!Number.isInteger(n) || n < 1 || n > 100000) throw new Error("Pattern count must be an integer from 1 to 100000");
+    return n;
+  };
+  const pairMap = (list, closed, fn, keys = [], except) => {
+    if (!Array.isArray(list) || typeof fn !== "function") throw new Error("Expected an array and a pair callback");
+    const result = [];
+    const n = list.length, end = closed && n > 2 ? n : n - 1;
+    for (let i = 0; i < end; i++) {
+      if (except?.includes(keys[i] ?? i)) continue;
+      const a = list[i], b = list[(i + 1) % n], p = fn(a, b, i, keys[i]);
+      if (p instanceof Piece) designRule(p, "edge", { closed, index: i, count: n, side: keys[i] }, [a, b]);
+      result.push(p);
+    }
+    return result;
+  };
+  API.pairs = (list, fn) => pairMap(list, false, fn);
+  API.cycle = (list, fn) => pairMap(list, true, fn);
+  API.loop = (list, o, fn) => {
+    if (typeof o === "function") return API.cycle(list, o);
+    const t = o?.along;
+    if (!(Number.isFinite(t) && t >= 0 && t <= 1)) throw new Error("loop along must be between 0 and 1");
+    return API.cycle(list, (a, b, i) => fn(a.along(t), b.along(t), i));
+  };
+  const pattern = (list, kind, closed, options, sides = []) => {
+    const props = {
+      edges: { value: (o, fn) => {
+        const skip = o?.except == null ? [] : [].concat(o.except);
+        if (skip.some((x) => !sides.includes(x) && !Number.isInteger(x))) throw new Error("Unknown edge in except");
+        return pairMap(list, closed, fn ?? o, sides, skip);
+      } },
+      pairs: { value: (fn) => API.pairs(list, fn) },
+      loop: { value: (o, fn) => API.loop(list, o, fn) },
+      map: { value: (fn, self) => {
+        const out = Array.prototype.map.call(list, (a, i) => {
+          const item = fn.call(self, a, i, list);
+          if (item instanceof Piece && a instanceof Anchor) designRule(item, kind, { ...options, index: i, count: list.length }, [a]);
+          return item;
+        });
+        return pattern(out, kind, closed, options, sides);
+      } },
+    };
+    sides.forEach((s, i) => { props[s] = { get: () => [list[i], list[(i + 1) % list.length]] }; });
+    return Object.defineProperties(list, props);
+  };
+  const mount = (face) => {
+    const { p, f, n, axes: [u, v], size } = K.faceData(face);
+    const make = (x, y) => {
+      const point = [0, 0, 0];
+      point[u] = x;
+      point[v] = y;
+      return new Anchor(f, n, point, p, V.norm(point));
+    };
+    return { make, width: size[u], height: size[v], u, v, f, p, n };
+  };
+  API.ring = (face, o) => {
+    K.options(o, ["count", "radius", "from", "span"], "ring");
+    const { count, radius = "100%", from = 0, span = 360 } = o;
+    countOf(count);
+    if (!Number.isFinite(from) || !Number.isFinite(span) || !span || Math.abs(span) > 360) throw new Error("Invalid ring angle or span");
+    const { make, width, height } = mount(face);
+    const r = dim(K.amount(radius, Math.min(width, height) / 2, "ring"), "ring radius", true);
+    const closed = Math.abs(span) === 360;
+    const list = Array.from({ length: count }, (_, i) => {
+      const a = from + span * i / (closed ? count : Math.max(1, count - 1));
+      return make(r * API.sind(a), r * API.cosd(a));
+    });
+    return pattern(list, "ring", closed, { radius, span, from });
+  };
+  const corners = (face, o = {}) => {
+    K.options(o, ["inset"], "corners");
+    const { make, width, height, u, v } = mount(face);
+    const { inset = 0 } = o, [x, y] = Array.isArray(inset) ? inset : [inset, inset];
+    const a = width / 2 - dim(x, "inset", true), b = height / 2 - dim(y, "inset", true);
+    if (!(a > 0 && b > 0)) throw new Error("Corner inset exceeds half the surface size");
+    const sides = [K.facesOfBox[v], K.facesOfBox[u + 3], K.facesOfBox[v + 3], K.facesOfBox[u]];
+    return pattern([make(a, b), make(-a, b), make(-a, -b), make(a, -b)], "corners", true, { inset }, sides);
+  };
+  const grid = (width, height, options, make, strip) => {
+    const { rows, columns, gap = 0 } = options;
+    countOf(countOf(rows) * countOf(columns));
+    dim(gap, "grid gap", true);
+    const w = dim((width - gap * (columns - 1)) / columns, "cell width");
+    const h = dim((height - gap * (rows - 1)) / rows, "cell height");
+    const x = (i) => (columns - 1 - 2 * i) * (w + gap) / 2, y = (i) => (rows - 1 - 2 * i) * (h + gap) / 2;
+    const lines = Array.from({ length: rows }, (_, j) => Array.from({ length: columns }, (_, i) => make(x(i), y(j), w, h)));
+    const vertical = [], horizontal = [];
+    if (gap > 0) {
+      for (let i = 1; i < columns; i++) vertical.push(strip(x(i - 0.5), 0, gap, height));
+      for (let j = 1; j < rows; j++) for (let i = 0; i < columns; i++) horizontal.push(strip(x(i), y(j - 0.5), w, gap));
+    }
+    const boundary = lines.flatMap((row, i) => row.filter((_, j) => !i || !j || i === rows - 1 || j === columns - 1));
+    return { cells: lines.flat(), rows: lines, columns: lines[0].map((_, i) => lines.map((row) => row[i])), boundary, vertical, horizontal };
+  };
+  K.gridRooms = (r, o) => {
+    const { size, f, meta } = K.regionData(r);
+    const part = (x, y, w, h) => K.room({ ...f, t: Fr.point(f, [x, y, 0]) }, [w, h, size[2]], { ...meta, steps: [...(meta.steps ?? []), { grid: o, x, y }] });
+    return grid(size[0], size[1], o, part, part);
+  };
+  API.gridOn = (face, o) => {
+    const { width, height, make, u, v, f, p, n } = mount(face);
+    const depth = dim(o.depth ?? 0.01, "grid depth");
+    const part = (x, y, w, h) => {
+      const center = V.mul(n, depth / 2), size = V.mul(n.map(Math.abs), depth);
+      center[u] = x; center[v] = y; size[u] = w; size[v] = h;
+      return K.room({ ...f, t: Fr.point(f, center) }, size, { owner: p, refs: [p], axis: n.findIndex(Boolean), steps: [{ grid: o, x, y }] });
+    };
+    const g = grid(width, height, o, part, part);
+    g.anchors = pattern(g.cells.map((r) => {
+      const q = Fr.pointBack(f, r.center);
+      return make(q[u], q[v]);
+    }), "grid", false, o);
+    return g;
+  };
+  K.constructors.push(() => {
+    const old = API.corners, around = API.around;
+    API.corners = (a, ...args) => a instanceof K.Spot ? corners(a, ...args) : old(a, ...args);
+    API.around = (a, ...args) => a instanceof K.Spot ? API.ring(a, args[0]).map(args[1]) : around(a, ...args);
+  });
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, Y, Piece, dim, designRule } = K;
+  const paths = new WeakSet();
+  const find = (x) => K.spot(x, "mid0").find(null).p;
+  const route = (a, b, offset) => {
+    const p = find(a), q = find(b);
+    const span = V.len(V.flat(V.sub(q, p), Y));
+    dim(span, "horizontal span");
+    const at = (t) => {
+      if (!Number.isFinite(t) || t < 0 || t > 1) throw new Error("Path fraction must be between 0 and 1");
+      return V.add(V.mix(p, q, t), [0, offset(t, span), 0]);
+    };
+    const path = Object.freeze({
+      span, at,
+      tangent(t) { return V.norm(V.sub(at(Math.min(1, t + 0.00001)), at(Math.max(0, t - 0.00001)))); },
+      sample({ count = 33 } = {}) {
+        if (K.patternCount(count) < 2) throw new Error("Path sampling needs at least two points");
+        return Array.from({ length: count }, (_, i) => at(i / (count - 1)));
+      },
+    });
+    paths.add(path);
+    return path;
+  };
+  API.parabola = (a, b, o = {}) => {
+    K.options(o, ["sag", "rise"], "parabola");
+    if (o.sag !== undefined && o.rise !== undefined) throw new Error("Choose sag or rise, not both");
+    const h = o.sag === undefined ? dim(o.rise ?? 0, "rise", true) : -dim(o.sag, "sag", true);
+    return route(a, b, (t) => 4 * h * t * (1 - t));
+  };
+  API.arc = (a, b, { rise }) => {
+    const h = dim(rise, "arc rise");
+    if (Math.abs(find(a)[1] - find(b)[1]) > 1e-8) throw new Error("arc requires level ends");
+    const path = route(a, b, (t, s) => {
+      const r = h / 2 + s * s / (8 * h), x = s * (t - 0.5);
+      return h - x * x / (r + Math.sqrt(Math.max(0, r * r - x * x)));
+    });
+    if (h > path.span / 2) throw new Error("arc rise exceeds half the span");
+    return path;
+  };
+  const asPath = (v) => paths.has(v) ? v : Array.isArray(v) && v.length === 2 ? API.parabola(...v) : null;
+  const onRails = (o, fn) => {
+    K.options(o, ["between", "count", "spacing", "ends", "match"], "row");
+    const [a, b] = o.between.map(asPath);
+    if (!a || !b || o.match !== "vertical" || typeof fn !== "function") throw new Error("Use match: vertical with two profile paths or endpoint pairs");
+    const same = (u, v) => V.len(V.flat(V.sub(u, v), Y)) < 1e-7;
+    const reverse = same(a.at(0), b.at(1));
+    if (!same(a.at(0), b.at(+reverse)) || !same(a.at(1), b.at(+!reverse))) throw new Error("Vertical matching requires paths over the same horizontal span");
+    if ((o.count === undefined) === (o.spacing === undefined)) throw new Error("Specify count or spacing");
+    const ends = !!o.ends;
+    const n = K.patternCount(o.count ?? Math.max(1, Math.round(a.span / dim(o.spacing, "spacing"))) + (ends ? 1 : 0));
+    return Array.from({ length: n }, (_, i) => {
+      const t = n === 1 ? 0.5 : ends ? i / (n - 1) : (i + 0.5) / n;
+      const p = fn(a.at(t), i, b.at(reverse ? 1 - t : t));
+      return p instanceof Piece ? designRule(p, "vertical", { index: i, count: n, fraction: t }, [], (part) => {
+        const f = part.local(), d = Fr.dir(f, Y);
+        if (part.path) {
+          const pts = part.path();
+          return V.len(V.flat(Fr.dir(f, V.sub(pts.at(-1), pts[0])), Y));
+        }
+        return V.len(V.flat(d, Y)) * part.height;
+      }) : p;
+    });
+  };
+  API.planks = (path, o) => {
+    if (!paths.has(path)) throw new Error("planks needs an arc or parabola");
+    const { count, width, gap = 0, follow = "tangent", thick = 0.04, name = "plank", ...style } = o;
+    if (!["tangent", "level"].includes(follow)) throw new Error("Expected tangent or level");
+    const pitch = path.span / K.patternCount(count), length = dim(pitch - dim(K.amount(gap, pitch, "planks"), "plank gap", true), "plank length");
+    return Array.from({ length: count }, (_, index) => {
+      const t = (index + 0.5) / count, d = path.tangent(t), z = V.norm(V.cross(d, Y));
+      const up = follow === "level" ? Y : V.norm(V.cross(z, d));
+      const m = Fr.basis(up, z), pos = V.sub(path.at(t), V.mul(up, thick / 2));
+      const size = [length / V.len(V.flat(m[0], Y)), dim(thick, "thick"), dim(width, "width")];
+      const p = API.box(name, { ...style, size }).place((me, rough) => ({ ...rough, m, t: pos }), "place plank");
+      return designRule(p, "planks", { index, count, follow, gap });
+    });
+  };
+  K.constructors.push(() => {
+    const row = API.row;
+    API.row = (o, ...args) => o?.match === "vertical" ? onRails(o, ...args) : row(o, ...args);
+  });
+})();
+
+"use strict";
+(() => {
+  const { designRule } = K;
+  const items = new WeakMap();
+  K.layoutBounds = new WeakMap();
+  const node = (spec) => {
+    const token = Object.freeze({});
+    items.set(token, spec);
+    return token;
+  };
+  for (const [name, along] of Object.entries({ across: "right", down: "down", layers: "front", stack: "up" })) {
+    API[name] = (...children) => {
+      if (!children.length) throw new Error(name + " requires at least one section");
+      return node({ along, children });
+    };
+  }
+  API.space = (name, track = "1fr", content) => node({ name, track, content });
+  API.repeat = (name, o) => {
+    K.options(o, ["along", "count", "between", "content"], "repeat");
+    K.patternCount(o.count);
+    return node({ name, ...o });
+  };
+  API.layout = (name, o, tree) => {
+    const { size, mat, ...opts } = o, parts = [], regions = Object.create(null);
+    const root = API.region("inside", { size });
+    const remember = (s, r) => {
+      if (typeof s !== "string" || !s.trim() || Object.hasOwn(regions, s)) throw new Error("Missing or duplicate space name: " + s);
+      regions[s] = K.regionData(r);
+    };
+    const read = (x) => items.get(x) ?? { board: K.panelSpec(x, "board") };
+    const render = (spec, r, prefix) => {
+      if (spec.board) {
+        const { size, meta } = K.regionData(r);
+        if (meta.axis === undefined) throw new Error("Place a board inside a directional section");
+        parts.push(r.fit(K.makeBoard(spec.board, size, meta.axis)));
+        return;
+      }
+      if (spec.children) {
+        const children = spec.children.map(read), tracks = children.map((item) => item.board?.thick ?? item.track ?? "1fr");
+        const cells = r.split({ along: spec.along, tracks });
+        cells.forEach((cell, i) => render(children[i], cell, prefix));
+        return;
+      }
+      const label = prefix + spec.name;
+      if (spec.count) {
+        const cells = r.split({ along: spec.along, count: spec.count, divider: spec.between });
+        parts.push(...cells.dividers);
+        cells.forEach((cell, i) => render({ name: spec.name + "#" + (i + 1), content: spec.content }, cell, prefix));
+        return;
+      }
+      remember(label, r);
+      if (spec.content) render(read(spec.content), r.named(label), label + ".");
+    };
+    remember("inside", root);
+    render(read(tree), root, "");
+    const host = API.group(name, parts, { ...opts, mat });
+    K.layoutBounds.set(host, { mid: root.center, size: root.size });
+    K.attachRooms(host, () => regions);
+    return designRule(host, "layout", { size, regions: Object.keys(regions) });
+  };
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, Piece, Spot, dim, dims, designRule } = K;
+  const holes = new WeakMap();
+  const border = (pose, size, normal, radius) => {
+    const [u, v] = Fr.ID.m.filter((axis) => !V.dot(axis, normal));
+    const center = V.mul(V.had(normal, size), 0.5);
+    const corner = (x, y) => Fr.point(pose, V.add(center, V.had(size, V.add(V.mul(u, x / 2), V.mul(v, y / 2)))));
+    const points = [corner(1, 1), corner(-1, 1), corner(-1, -1), corner(1, -1)];
+    const outward = Fr.dir(pose, normal);
+    if (V.dot(V.cross(V.sub(points[1], points[0]), V.sub(points[2], points[1])), outward) < 0) points.reverse();
+    const contour = K.contour(points);
+    return radius ? contour.round(radius) : contour;
+  };
+  K.roomBorder = (r) => {
+    const { f, size, meta } = K.regionData(r);
+    return border(f, size, meta.normal ?? Fr.ID.m[meta.axis ?? 2], meta.round);
+  };
+  Object.defineProperty(Spot.prototype, "border", { get() {
+    const { f, size, n, axis, p } = K.faceData(this);
+    if (p.kind !== "box") throw new Error("border requires a rectangular face");
+    size[axis] = 0;
+    return border(f, size, n);
+  } });
+  API.strip = (...args) => {
+    const [name, { section, ...style }] = K.specArgs(args, "strip");
+    const [width, height] = dims(section, 2, "strip section");
+    const profile = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [x * width / 2, y * height / 2]);
+    return { along: (path) => designRule(API.sweep(name, { ...style, path, profile }), "strip", { section }) };
+  };
+  const cut = (spot, name, options, batch) => {
+    K.options(options, ["size", "depth", "round", "at"], "cutout");
+    const { size: span, round = 0, at = [0, 0] } = options;
+    const [w, h] = dims(span, 2, "cutout size");
+    if (!Array.isArray(at) || at.length !== 2 || !at.every(Number.isFinite)) throw new Error("cutout at must be a pair of offsets");
+    const piece = spot.piece;
+    if (spot.constructor !== Spot || !piece || spot.turns.length || spot.end !== undefined || spot.sky || Object.keys(spot.off).length) throw new Error("Use cutout on an original box face");
+    const original = K.core(piece);
+    if (original.kind !== "box") throw new Error("cutout requires a box or a board");
+    const openings = holes.get(piece) ?? new Map();
+    if (!name || openings.has(name)) throw new Error("Each cutout must have a unique name");
+    const f = piece.world(), n = spot.d, axis = n.findIndex(Boolean), [u, v] = axis === 1 ? [0, 2] : axis === 0 ? [2, 1] : [0, 1];
+    if (round > Math.min(w, h) / 2) throw new Error("Cutout round exceeds half its smaller dimension");
+    const full = V.mul(original.extent, f.s), depth = dim(options.depth ?? full[axis], "cutout depth");
+    if (depth > full[axis] + 1e-9 || w + Math.abs(at[0]) * 2 > full[u] + 1e-9 || h + Math.abs(at[1]) * 2 > full[v] + 1e-9) throw new Error("Cutout exceeds face bounds");
+    const size = [0, 0, 0], center = V.mul(n, (full[axis] - depth) / 2);
+    center[u] = at[0]; center[v] = at[1];
+    size[axis] = depth; size[u] = w; size[v] = h;
+    const local = V.mul(center, 1 / f.s), pose = { ...f, t: Fr.point(f, local), s: 1 };
+    const extra = Math.max(0.00001, dim(round, "round", true) * 2), through = depth >= full[axis] - 1e-9;
+    const toolSize = [...size];
+    toolSize[axis] += extra * (through ? 2 : 1);
+    const t = V.add(pose.t, V.mul(Fr.dir(f, n), through ? 0 : extra / 2));
+    const tool = API.box(name, { size: toolSize, round }).place((me) => {
+      const fixed = { ...pose, t };
+      return me.parent ? Fr.then(Fr.inv(me.parent.world()), fixed) : fixed;
+    }, "cut opening");
+    if (batch) batch.push(tool);
+    else piece.subtract(tool);
+    const data = { size, at, name, axis, round, depth };
+    const r = K.room(pose, size, { name, owner: piece, refs: [piece], axis, normal: n, round, steps: [{ cutout: name }] });
+    openings.set(name, r);
+    holes.set(piece, openings);
+    designRule(piece, "cutout", data);
+    return r;
+  };
+  Spot.prototype.cutout = function (name, o) { return cut(this, name, o); };
+  Piece.prototype.opening = function (name) {
+    const r = holes.get(this)?.get(name);
+    if (!r) throw new Error("No opening named " + name);
+    return r;
+  };
+  Spot.prototype.vents = function (o) {
+    const { count, size, gap, name = "vent", ...opts } = o;
+    const step = dims(size, 2, "vent size")[0] + dim(gap, "vent gap");
+    if (count > 2048) throw new Error("At most 2048 vents per row");
+    const tools = [];
+    const rooms = Array.from({ length: K.patternCount(count) }, (_, i) => cut(this, name + (i + 1), { ...opts, size, at: [(i - (count - 1) / 2) * step, 0] }, tools));
+    this.piece.subtract(tools);
+    return rooms;
+  };
+  Spot.prototype.feet = function (o) {
+    const { inset, radius, height, name = "foot", ...style } = o;
+    return API.corners(this, { inset }).map((point) => API.cyl(name, { ...style, radius, height }).under(point));
+  };
+  Spot.prototype.lip = function (o) {
+    const { thick, height, name = "lip", ...style } = o;
+    const { axis, n, f, size, p } = K.faceData(this);
+    if (axis !== 1 || p.kind !== "box") throw new Error("lip requires a top or bottom box face");
+    const rim = API.shell(name, { ...style, size: [size[0], height, size[2]], wall: thick, open: ["top", "bottom"] });
+    const pose = { ...f, t: Fr.point(f, [0, n[1] < 0 ? -height : 0, 0]) };
+    return designRule(rim.place((me, rough) => Fr.then(pose, rough), "place lip"), "lip", { thick, height }, [p]);
+  };
+})();
+
+"use strict";
+(() => {
   const { Piece } = K;
   K.adaptAll();
+  K.constructors.forEach((install) => install());
   const SAME = { sphere: "ball", cylinder: "cyl", extrude: "plate", revolve: "lathe", pipe: "tube", mesh: "solid", text: null };
   for (const [name, own] of Object.entries(SAME)) if (own && API[name] === undefined) {
     const make = API[own];
