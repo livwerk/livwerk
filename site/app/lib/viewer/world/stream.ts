@@ -14,7 +14,7 @@ import { type Made, free, make } from './tile'
 
 export interface Options { budget?: number; error?: number; fade?: number; loads?: number }
 
-interface Held { node: Node; gpu: number; seq: number; stop: AbortController; made?: Made; on: boolean; placed: boolean; mix: number; used: number; asked: number; failed?: number }
+interface Held { node: Node; gpu: number; seq: number; stop: AbortController; made?: Made; on: boolean; placed: boolean; mix: number; used: number; asked: number }
 
 const MB = 1024 * 1024
 
@@ -61,6 +61,12 @@ export class World {
     source.attach?.(index)
     source.renew = keys => keys.forEach(k => void this.renew(k))
     this.off = live.every(dt => this.step(dt), 40)
+  }
+
+  async covered() {
+    const until = performance.now() + 20000
+    while (!this.gone && performance.now() < until && !this.index.roots.every(r => this.held.get(r.key)?.on)) await new Promise(done => setTimeout(done, 30))
+    this.meter.reset()
   }
 
   get budget() { return (this.options.budget ?? 900) * MB }
@@ -149,7 +155,7 @@ export class World {
   }
 
   private place(h: Held) {
-    const made = h.made!, first = this.clock < 3 && !this.covered(h.node)
+    const made = h.made!, first = this.clock < 3 && !this.under(h.node)
     h.placed = true
     h.mix = first ? 1 : 0.02
     this.paint(h)
@@ -157,7 +163,7 @@ export class World {
     void this.live.blocks.add('world/' + h.node.key, made.root, { box: this.boxOf(h.node) })
   }
 
-  private covered(n: Node) {
+  private under(n: Node) {
     for (let p = n.up; p; p = p.up) if (this.held.get(p.key)?.placed) return true
     return false
   }
@@ -243,7 +249,7 @@ export class World {
     const over = this.used > this.budget, base = this.options.error ?? 1.25
     this.library.lean = this.used > this.budget * 0.9
     if (over) this.tau = Math.min(base * 8, this.tau * (1 + dt * 0.4))
-    else if (this.used < this.budget * 0.75) this.tau = Math.max(base, this.tau * (1 - dt * 0.1))
+    else if (this.used < this.budget * 0.75) this.tau = Math.max(base, this.tau * (1 - dt * (this.used < this.budget * 0.5 ? 0.5 : 0.1)))
     if (this.clock - this.swept < 0.5) return
     this.swept = this.clock
     this.copies.tidy()

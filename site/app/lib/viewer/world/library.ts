@@ -3,10 +3,11 @@ import { attribute, screenCoordinate, uniform, fract, dot, vec2, select } from '
 import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import type { WorldIndex } from './format'
 import { type Bytes, type Doc, type MaterialDef, type Primitive, type TextureRef, imageOf, numbers } from './glb'
+import { soil } from './soil'
 import type { Source } from './source'
 
 export interface Piece { geometry: T.BufferGeometry; material: T.MeshStandardNodeMaterial }
-export type Fading = 'tile' | 'copy'
+export type Fading = 'tile' | 'copy' | 'ground'
 
 const noise = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189))
 type Float = T.Node<'float'>
@@ -104,19 +105,20 @@ export class Library {
     const glow = def.emissiveFactor, power = (ext.KHR_materials_emissive_strength?.emissiveStrength as number | undefined) ?? 1
     if (glow) m.emissive.setRGB(glow[0]!, glow[1]!, glow[2]!), m.emissiveIntensity = power
     if (coat && m instanceof T.MeshPhysicalNodeMaterial) Object.assign(m, { clearcoat: coat.clearcoatFactor ?? 0, clearcoatRoughness: coat.clearcoatRoughnessFactor ?? 0 })
-    m.maskNode = shown(fading === 'tile' ? own : attribute<'float'>('fade', 'float'))
+    m.maskNode = shown(fading === 'copy' ? attribute<'float'>('fade', 'float') : own)
     const used: [string, boolean][] = []
     await Promise.all(this.slots(def).map(async ([slot, ref, color]) => {
       if (!ref) return
-      const file = imageOf(doc, ref), small = this.index.files.get(file)?.small, first = small ?? file
+      const file = imageOf(doc, ref), small = this.index.files.get(file)?.small, first = fading === 'copy' && small ? small : file
       used.push([first, color])
       const t = await this.texture(first, color)
       m[slot] = t
       if (slot === 'roughnessMap') m.metalnessMap = t
       if (slot === 'normalMap') m.normalScale.setScalar(ref.scale ?? 1)
-      if (small) (m.userData.sharp ??= []).push({ slot, file, small, color })
+      if (first === small) (m.userData.sharp ??= []).push({ slot, file, small, color })
     }))
     m.userData.files = used
+    if (fading === 'ground') soil(m)
     return m
   }
 

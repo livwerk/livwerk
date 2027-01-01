@@ -50,7 +50,7 @@ export class Meter {
     }
     return {
       tiles: { shown, held: world.tiles.size, loading, levels, hidden: world.relief.culled },
-      copies: { drawn: world.copies.drawn, triangles: world.copies.tris, draws: world.copies.draws },
+      copies: { drawn: world.copies.drawn, triangles: world.copies.tris, draws: world.copies.draws, ...world.copies.status() },
       memory: { usedMB: Math.round(world.used / MB), peakMB: Math.round(this.top / MB), budgetMB: Math.round(world.budget / MB), tilesMB: Math.round(world.gpu / MB) },
       error: +world.error.toFixed(2),
       wait: { middle: at(this.waits, 0.5), worst: at(this.waits, 1) },

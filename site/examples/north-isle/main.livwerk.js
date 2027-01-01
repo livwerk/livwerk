@@ -56,13 +56,14 @@ export const isle = world("north-isle", {
     ],
   },
   kinds: {
-    spruce: spruce(3), tall: spruce(8, 1.25), birch: birch(5), bush, boulder: boulder(4), slab: boulder(9, [3.6, 1.1, 2.6]), stones, fence, barn, boathouse, church, lighthouse,
+    spruce: spruce(3), tall: spruce(8, 1.25), birch: birch(5), bush, boulder: boulder(4), slab: boulder(9, [3.6, 1.1, 2.6]), pebble: boulder(6, [0.5, 0.28, 0.42]), stones, fence, barn, boathouse, church, lighthouse,
     ...Object.fromEntries(tints.map((t) => [t, { make: () => house(t), inside: () => furniture(t) }])),
   },
   cover: {
     slabs: { kinds: ["slab", ["boulder", 2]], gap: [14, 34], scale: [0.5, 2.4], slope: [8, 55], follow: 0.6, sink: 0.25, where: (p) => 0.25 + clamp((p.y - 90) / 120) },
     spruces: { kinds: ["spruce", ["tall", 0.5]], gap: [4.5, 9], scale: [0.65, 1.35], slope: [0, 34], height: [3, 170], clear: 3, avoid: "slabs", lean: 3, sink: 0.1, where: wooded },
     birches: { kinds: "birch", gap: [7, 14], scale: [0.7, 1.2], slope: [0, 30], height: [2, 120], clear: 3, avoid: ["slabs", "spruces"], lean: 5, sink: 0.05, where: (p) => 0.55 * (1 - wooded(p)) * clamp(world.fbm(p.x, p.z, { size: 160, seed: 71 }) * 5) },
+    pebbles: { kinds: "pebble", gap: [2.5, 7], scale: [0.4, 1.8], slope: [0, 50], height: [-1.5, 260], follow: 0.7, sink: 0.05, clear: 0, avoid: "slabs", where: (p) => (p.y < 2.5 ? 0.55 : p.slope > 32 ? 0.3 : 0.06) },
     bushes: { kinds: "bush", gap: [3.5, 9], scale: [0.5, 1.4], slope: [0, 42], height: [1.5, 230], clear: 1.5, avoid: ["slabs", "spruces", "birches"], where: (p) => 0.3 * clamp(0.4 + 4 * world.fbm(p.x, p.z, { size: 60, seed: 73, octaves: 2 })) },
   },
   sites: [

@@ -33,6 +33,7 @@ export class WorldShow {
       live.set(setting)
       const scenery = new Scenery(live, world), pilot = new Pilot(live, world), view = setting.views.start!
       pilot.face(view.eye, view.look)
+      await world.covered()
       const show = new WorldShow(live, world, pilot, scenery)
       Object.assign(live.canvas, { live, world: show })
       return show

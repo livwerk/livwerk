@@ -11,6 +11,7 @@ export class Layer {
   count = 0
   drawn = 0
   asked = false
+  took: Record<string, number> = {}
   box = new T.Box3()
   private meshes: T.InstancedMesh[] = []
   private room = 0
@@ -22,10 +23,17 @@ export class Layer {
     const at = doc.meshes.findIndex(m => m.extras?.livwerk?.file === this.file)
     if (at < 0 || this.state !== 'none') return
     this.state = 'wait'
+    let from = performance.now()
+    const lap = (name: string) => {
+      this.took[name] = Math.round(performance.now() - from)
+      from = performance.now()
+    }
     try {
       const bin = await this.library.bytes(this.file)
+      lap('read')
       const made = await Promise.all(doc.meshes[at]!.primitives.map(async p => [await this.library.geometry(doc, p, () => bin), await this.library.material(doc, p.material, 'copy')] as const))
       this.library.drop(this.file)
+      lap('decode')
       if (!alive() || this.live.disposed) {
         for (const [g, m] of made) g.dispose(), this.library.leave(m)
         this.state = 'none'
@@ -40,6 +48,7 @@ export class Layer {
       })
       this.weigh()
       await this.show(anchor)
+      lap('compile')
       this.state = 'ready'
       this.live.touch()
     } catch (e) {

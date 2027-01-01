@@ -52,7 +52,7 @@ export async function make(node: Node, data: ArrayBuffer, library: Library, crow
       return
     }
     await Promise.all(doc.meshes[n.mesh]!.primitives.map(async p => {
-      const [g, m] = await Promise.all([library.geometry(doc, p, bytes), library.material(doc, p.material, 'tile')])
+      const [g, m] = await Promise.all([library.geometry(doc, p, bytes), library.material(doc, p.material, own?.part === 'ground' ? 'ground' : 'tile')])
       const mesh = new T.Mesh(g, m)
       if (n.translation) mesh.position.fromArray(n.translation)
       if (n.rotation) mesh.quaternion.fromArray(n.rotation)

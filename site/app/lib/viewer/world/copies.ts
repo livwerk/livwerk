@@ -31,6 +31,7 @@ export class Copies {
   private cone = new T.Frustum()
   private seen = new T.Matrix4()
   private reach: { kind: Kind; batch: Batch; at: number }[] = []
+  private closed = false
   drawn = 0
   tris = 0
   draws = 0
@@ -82,7 +83,6 @@ export class Copies {
 
   private release(k: Kind) {
     for (const l of [...k.lods, ...k.moves]) l.free()
-    this.kinds.delete(k.name)
   }
 
   private hide(b: Batch) {
@@ -112,7 +112,7 @@ export class Copies {
   }
 
   private load(k: Kind, l: Layer) {
-    if (k.doc && l.state === 'none') void l.load(k.doc, this.anchor, () => this.kinds.get(k.name) === k)
+    if (k.doc && l.state === 'none') void l.load(k.doc, this.anchor, () => !this.closed && k.batches.size > 0)
   }
 
   private best(k: Kind, want: number, near: boolean) {
@@ -161,6 +161,7 @@ export class Copies {
     this.drawn = this.tris = this.draws = 0
     this.reach = []
     for (const k of this.kinds.values()) {
+      if (!k.batches.size) continue
       for (const l of k.lods) l.begin()
       for (const l of k.moves) l.begin()
       const wide = k.info.wide
@@ -242,11 +243,21 @@ export class Copies {
     return best
   }
 
+  status() {
+    const all = [...this.kinds.values()].flatMap(k => [...k.lods, ...k.moves]), sum = (l: Layer) => Object.values(l.took).reduce((a, b) => a + b, 0)
+    const slow = all.filter(l => l.state === 'ready').sort((a, b) => sum(b) - sum(a)).slice(0, 3).map(l => ({ id: l.id.slice(11), ...l.took }))
+    return { ready: all.filter(l => l.state === 'ready').length, loading: all.filter(l => l.state === 'wait').map(l => l.id.slice(11)), slow }
+  }
+
   tidy() {
-    for (const k of this.kinds.values()) for (const l of [...k.lods.slice(0, -1), ...k.moves]) if (!l.asked && !l.count) l.free()
+    for (const k of this.kinds.values()) {
+      if (!k.batches.size) this.release(k)
+      else for (const l of [...k.lods.slice(0, -1), ...k.moves]) if (!l.asked && !l.count) l.free()
+    }
   }
 
   dispose() {
+    this.closed = true
     for (const k of [...this.kinds.values()]) this.release(k)
   }
 }
