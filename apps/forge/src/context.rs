@@ -1,12 +1,12 @@
 use engine_api::{ApiError, Registry};
 use std::collections::BTreeMap;
 
-pub const TASKS: &[(&str, &[&str])] = &[
-    ("simple object", &["guide", "ball box cyl .on"]),
-    ("furniture with doors", &["guide", "placement", "joints"]),
-    ("remix a package", &["guide", "parts", "packages"]),
-    ("organic figure", &["guide", "booleans", "sculpt"]),
-    ("product for the web", &["guide", "materials", "export", ".state .toggle .onClick"]),
+pub const TASKS: &[(&str, &[&str], u32)] = &[
+    ("simple object", &["guide", "ball box cyl .on"], 1000),
+    ("furniture with doors", &["guide", "placement", "joints hinge"], 1500),
+    ("remix a package", &["guide", "parts", "packages use", "parts derive"], 1600),
+    ("organic figure", &["guide", "booleans blend", "sculpt"], 1600),
+    ("product for the web", &["guide", "materials basic glass", "export files budget", ".state .toggle .onClick"], 1800),
 ];
 const LAST: &str = include_str!("pages/baseline.txt");
 
@@ -16,9 +16,19 @@ pub const fn weight(c: char) -> u32 {
 }
 
 pub const fn tokens(s: &str) -> u32 {
-    let (b, mut i, mut sum) = (s.as_bytes(), 0, 0u32);
+    measure(s).0
+}
+
+pub const fn measure(s: &str) -> (u32, u32) {
+    let (b, mut i, mut sum, mut from, mut most) = (s.as_bytes(), 0, 0u32, 0u32, 0u32);
     while i < b.len() {
         let c = b[i];
+        if c == b'#' && i > 0 && b[i - 1] == b'\n' && i + 2 < b.len() && b[i + 1] == b'#' && b[i + 2] == b' ' {
+            if sum - from > most {
+                most = sum - from;
+            }
+            from = sum;
+        }
         if c < 0x80 {
             sum += weight(c as char);
         } else if c & 0xC0 != 0x80 {
@@ -26,7 +36,10 @@ pub const fn tokens(s: &str) -> u32 {
         }
         i += 1;
     }
-    sum.div_ceil(100)
+    if sum - from > most {
+        most = sum - from;
+    }
+    (sum.div_ceil(100), most.div_ceil(100))
 }
 
 fn before() -> BTreeMap<&'static str, u32> {
@@ -51,17 +64,22 @@ pub fn table(reg: &Registry, plain: bool) -> Result<(String, bool), ApiError> {
     };
     push("help", tokens(&crate::help::help(reg, &[])?), crate::help::TOP);
     for (name, text, cap) in crate::help::PAGES.iter() {
-        push(&format!("help {name}"), tokens(text), *cap);
+        let keys: Vec<&str> = crate::help::pages::parts(text).map(|p| p.key).collect();
+        push(&format!("help {name}"), tokens(&crate::help::help(reg, &[name])?), if keys.is_empty() { *cap } else { crate::help::FRONT });
+        for key in keys {
+            push(&format!("help {name} {key}"), tokens(&crate::help::help(reg, &[name, key])?), crate::help::SECTION);
+        }
     }
     let (most, name) = crate::types::heaviest(reg);
+    push("help topics", tokens(&crate::help::help(reg, &["topics"])?), 0);
     push("longest signature", most, crate::help::API);
-    for (task, asks) in TASKS {
+    for (task, asks, cap) in TASKS {
         let mut sum = 0;
         for a in *asks {
             let topic: Vec<&str> = a.split_whitespace().collect();
             sum += tokens(&crate::help::help(reg, &topic)?);
         }
-        push(&format!("task: {task}"), sum, crate::help::TASK);
+        push(&format!("task: {task}"), sum, *cap);
     }
     out.push_str(&format!("Longest signature: {name}. Total change {:+} tokens\n", all - old));
     Ok(if plain { (list, bad) } else { (out, bad) })

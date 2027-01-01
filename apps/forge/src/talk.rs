@@ -1,18 +1,51 @@
 use crate::env::env;
-use crate::script::{Core, run_src};
+use crate::script::{Core, inline, run_src};
 use engine_api::{ApiError, Value, json};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-pub fn placed(core: &Core, short: bool) {
-    if let Some(t) = crate::unit::summary(core).filter(|_| !short) {
-        crate::voice::err(t);
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum Trace {
+    #[default]
+    Off,
+    Own,
+    All,
+}
+
+impl Core {
+    pub fn traced(&mut self, name: &str, ms: f64, ok: bool, v: &Value) {
+        let all = self.trace == Trace::All;
+        let own = self.trace == Trace::Own && (self.json || self.loud && !self.quiet && !self.terse);
+        if !all && !own && (ok || self.json) {
+            return;
+        }
+        let line = match (self.json, ok) {
+            (true, true) => json!({"command": name, "ms": ms, "ok": v}).to_string(),
+            (true, false) => json!({"command": name, "ms": ms, "err": v}).to_string(),
+            (false, true) => format!("{name} → {}  ({ms:.0} ms)", inline(v, 300)),
+            (false, false) => format!("{name} ✗ {}", inline(v, 2000)),
+        };
+        if all { crate::voice::err(line) } else { self.say(line) }
     }
-    let Some(p) = &core.placed else { return };
-    let words = |k: &str| p[k].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
-    let left = words("left");
-    if !left.is_empty() || !short {
-        crate::voice::err(format!("{} parts in the scene ({}). {}", p["put"], words("names"), if left.is_empty() { "Everything built was added".to_string() } else { format!("Not added: {left}") }));
+
+    pub fn left(&self) -> Vec<&str> {
+        self.placed.as_ref().and_then(|p| p["left"].as_array()).into_iter().flatten().filter_map(Value::as_str).collect()
+    }
+}
+
+pub fn placed(core: &Core) {
+    if core.trace == Trace::All {
+        if let Some(t) = crate::unit::summary(core) {
+            crate::voice::err(t);
+        }
+        if let Some(p) = &core.placed {
+            let names: Vec<&str> = p["names"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            crate::voice::err(format!("{} parts in the scene ({})", p["put"], names.join(", ")));
+        }
+    }
+    let left = core.left();
+    if !left.is_empty() {
+        crate::voice::err(format!("Built but not added to the scene: {}", left.join(", ")));
     }
 }
 

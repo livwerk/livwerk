@@ -1,6 +1,6 @@
-# Film
+# Film: camera moves, animation, fire, smoke
 
-Desktop only; needs ffmpeg. A script with shot writes an mp4 and a storyboard next to the model. Try it with --draft first.
+Needs ffmpeg on the desktop. A script with shot writes an mp4 and a storyboard next to the model. Try --draft first.
 
 ```js
 import { ball, box, film, go, shot } from "livwerk"
@@ -16,12 +16,12 @@ shot(seconds, view): shots follow one another.
   look     piece, list of pieces, spot or point
   from     { left: 30, up: 10 } degrees from the front, or "front", "back", "top"
   frame    "wide" "full" "medium" "close" "detail", or the share of the picture height
-  to       how the view ends; write only what changes; a list passes through several
+  to       how the view ends; only what changes; a list passes through several
   lens f focus   focal length in mm, aperture, what is sharp
   side follow shake roll fade ease   framing and motion
-  sky      { pitch: 11, color: [1, 0.62, 0.32], intensity: 3 }; see help film.sky
-go(piece, { at, for, … }): at and for are seconds; attached pieces follow.
+  sky      { pitch: 11, color: [1, 0.62, 0.32], intensity: 3 }; help film.sky
+go(piece, { at, for, … }): seconds; attached pieces follow.
   to hop spin lean grow pop hide about   what it does
   every: 2    repeats every 2 seconds
-Physics options (help physics) also work, and fire(spot, { size }) and smoke(spot, { size, color }) exist only in film.
-film({ size, fps, sound: "music.mp3", hdr }) is optional.
+Physics options work too (help physics). Film only: fire(spot, { size }), smoke(spot, { size, color }).
+film({ size, fps, sound: "music.mp3", hdr }) is optional. Signatures: help api film shot go.

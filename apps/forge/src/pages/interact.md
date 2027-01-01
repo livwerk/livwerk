@@ -1,6 +1,6 @@
-# States and clicks
+# Interaction: states and clicks in a web viewer
 
-States and click actions are stored in the GLB for the Livwerk viewer. Other viewers show the model without them.
+Stored in the GLB for the Livwerk viewer; other viewers show the model without them.
 
 ```js
 import { box, group } from "livwerk"
@@ -12,5 +12,5 @@ gift.state("open", { Lid: { up: 0.15, spin: 20 } }).state("closed", { Lid: { up:
 gift.onClick(() => gift.toggle("open", "closed"))
 ```
 
-A pose can set left right up down front back, spin, lean, grow, glow and hide. toggle() without names switches glowing materials on and off.
-For doors and drawers that a game engine should move, use hinge and rail: help joints.
+Pose: left right up down front back spin lean grow glow hide. toggle() without names switches glowing materials.
+Doors and drawers a game engine should move: help joints hinge.

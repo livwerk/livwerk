@@ -18,6 +18,7 @@ pub struct Session {
 impl Session {
     pub fn new(core: Rc<RefCell<Core>>) -> Result<Session, String> {
         core.borrow_mut().capture = Some(Vec::new());
+        core.borrow_mut().trace = crate::talk::Trace::Own;
         let mut js = env(core.clone())?;
         crate::talk::module(&mut js, &core, "import * as api from 'livwerk'; Object.assign(globalThis, api); export default '';".into())?;
         Ok(Session { core, js, undo: Vec::new(), marks: BTreeMap::new() })

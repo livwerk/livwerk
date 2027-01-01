@@ -1,28 +1,78 @@
-help 257
-help guide 1137
-help shapes 1110
-help placement 1178
-help repetition 1078
-help materials 986
-help booleans 890
-help surfaces 895
-help joints 1400
-help parts 1028
-help packages 644
-help export 845
-help checking 940
-help trees 534
-help buildings 694
-help physics 449
-help film 437
-help sculpt 445
+help 100
+help guide 677
+help shapes 185
+help shapes outline 265
+help shapes lathe 246
+help shapes path 298
+help shapes text 95
+help shapes edit 95
+help placement 208
+help placement relation 324
+help placement room 438
+help placement measure 170
+help repetition 243
+help repetition circle 212
+help repetition rails 192
+help repetition surface 179
+help repetition crowd 296
+help materials 171
+help materials basic 129
+help materials layers 319
+help materials wood 404
+help materials glass 181
+help booleans 166
+help booleans cut 322
+help booleans hollow 109
+help booleans fillet 60
+help booleans blend 247
+help surfaces 167
+help surfaces loft 238
+help surfaces sweep 153
+help surfaces surface 103
+help surfaces bend 208
+help surfaces free 157
+help joints 127
+help joints hinge 346
+help joints assemble 421
+help joints axes 459
+help joints pose 76
+help parts 177
+help parts parameters 173
+help parts files 503
+help parts derive 114
+help parts slots 139
+help packages 131
+help packages use 273
+help packages make 136
+help packages workspace 81
+help packages zip 59
+help export 139
+help export files 98
+help export budget 184
+help export render 229
+help export print 179
+help checking 140
+help checking issues 340
+help checking inspect 191
+help checking errors 260
+help trees 517
+help buildings 151
+help buildings house 385
+help buildings ground 225
+help physics 443
+help film 447
+help sculpt 447
 help photo 236
-help assets 321
-help interact 237
-help cli 583
-longest signature 403
-task: simple object 1402
-task: furniture with doors 3715
-task: remix a package 2809
-task: organic figure 2472
-task: product for the web 3092
+help assets 301
+help interact 223
+help cli 441
+help cli run 136
+help cli inspect 70
+help cli output 73
+help topics 261
+longest signature 405
+task: simple object 942
+task: furniture with doors 1231
+task: remix a package 1241
+task: organic figure 1371
+task: product for the web 1363

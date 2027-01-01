@@ -1,21 +1,30 @@
-# Parts: files, parameters, variations
+# Parts
 
-## Parameters
+```
+const { width } = params({ width: { value: 0.5, min: 0.3, max: 0.9 } })
+import bracket from "part:shelf-bracket"
+bracket({ reach: 0.16 }).on(board)
+bracket.derive({ reach: 0.3 }).theme({ hardware: "#d3a55b" })
+```
 
-`params({ name: { value, min, max, step, of, unit, note } })` returns the current values. The type follows from `value`: number, boolean, text, `"#rrggbb"` color or look object. `step: 1` with whole numbers makes an integer; `of: ["round", "square"]` a choice. Values outside the range are errors.
+`part:name` is `parts/name.livwerk.js` beside the script. Read a part's options with `livwerk inspect <file> --describe`, not its source.
 
-Expose decisions, not every number, and derive the rest. Then test the extremes:
+## parameters: adjustable values, comparing variants
+
+`params({ name: { value, min, max, step, of, unit, note } })` returns the current values.
+
+- `value` sets the type: number, boolean, text, `"#rrggbb"` color or look object.
+- `step: 1` with whole numbers: integer. `of: ["round", "square"]`: choice. Out of range is an error.
+- Expose decisions, derive the other numbers, then test the extremes:
 
 ```sh
 livwerk run chair.livwerk.js --var width=0.6 --var style=round --out out
-livwerk vary chair.livwerk.js width=0.4,0.5,0.6 --out variants
+livwerk vary chair.livwerk.js width=0.4,0.5,0.6 --out variants   # one picture comparing them
 ```
 
-`vary` writes one picture comparing the values.
+## files: several files, reusable parts
 
-## Several files
-
-Point `livwerk run` at a folder and it starts from `main.livwerk.js`. Component files build one thing around its own origin and return it; only the main file places things.
+`livwerk run <folder>` starts from `main.livwerk.js`. Component files build one thing around its own origin and return it; only the main file places things.
 
 ```js file=main.livwerk.js
 import { box, params } from "livwerk"
@@ -47,14 +56,13 @@ export default ({ reach, metal }) => {
 }
 ```
 
-- The default export is a function of the parameters. The exported `part` card makes it a reusable part with checked options, presets and caching.
-- `part:name` looks in `parts/` beside the script; `./file.livwerk.js` works too.
-- `spots` names places others can use: `.on(piece.spot("seat"))`, `.pin(x, { by: "seat" })`.
-- `livwerk inspect parts/shelf-bracket.livwerk.js --describe` lists parameters, presets and slots without building it. Read that instead of the source.
+- The default export is a function of the parameters. The `part` card adds checked options, presets and caching.
+- `./file.livwerk.js` imports work too.
+- `spots` names places for others: `.on(piece.spot("seat"))`, `.pin(x, { by: "seat" })`.
 
-## Derive a variation
+## derive: variations of an imported part
 
-An imported part is a factory. `derive` changes its defaults and `theme` its colors by `role`. Both return a new factory and leave the original alone, limits included.
+`derive` changes defaults, `theme` changes colors by `role`. Both return a new factory; the original and its limits stay.
 
 ```js file=derived.livwerk.js
 import bracket from "part:shelf-bracket"
@@ -64,14 +72,13 @@ Long()
 Long({ reach: 0.15 }).at([0.1, 0, 0])
 ```
 
-## Slots: let others swap a piece
+## slots: let others swap a piece
 
-Declare `slots: { knob: { type: "lamp.knob", note: "Up to 40 mm across" } }` on the card and take replacements as the second argument, with a default:
+On the card: `slots: { knob: { type: "lamp.knob", note: "Up to 40 mm across" } }`. Replacements arrive as the second argument:
 
 ```js
 export default ({ height }, { knob: Knob = BallKnob }) => { … }
 ```
 
-Use it with `Lamp.derive({ slots: { knob: LeafKnob } })`. The replacement must be a part whose card says `provide: "lamp.knob"`. To adjust a piece already in a slot: `Lamp.derive({ size: 0.02 }, { slot: "knob" })`.
-
-More: packages.
+- Swap: `Lamp.derive({ slots: { knob: LeafKnob } })`. The replacement's card must say `provide: "lamp.knob"`.
+- Adjust the piece in a slot: `Lamp.derive({ size: 0.02 }, { slot: "knob" })`.

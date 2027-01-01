@@ -1,20 +1,25 @@
-# Placement: fit, divide, measure
+# Placement
 
-## Which point moves where
+```
+a.on(b)              bottom touches b.top; on b.front it grows outward
+a.under(b)           top touches b.bottom
+a.hang(b, { gap })   suspended below b
+a.against(b.front)   back flat on an upright face; { u, v }: right, up on that face
+a.beside(b, "left")  next to it, bottoms level
+a.inside(b)          centers coincide; { up: 0.02 } moves it
+a.at([x, y, z])      bottom center
+a.center([x, y, z])  center
+a.pin(spot, { by: "top" })  a point of a onto a point of b
+a.shift({ up: 0.01 })       nudge afterwards
+```
 
-| Call | Result |
-| --- | --- |
-| `a.on(b)` | Rests on top. On a side (`b.front`) it grows outward from there |
-| `a.under(b)` | Top of `a` pressed against the underside |
-| `a.against(b.front)` | Back of `a` flat on an upright face. With `{ u, v }`, `u` runs right and `v` up as you look at that face |
-| `a.beside(b, "left")` | Next to it, bottoms level |
-| `a.inside(b)` | Centers coincide; add `{ up: 0.02 }` to move |
-| `a.pin(spot, { by: "top" })` | One point of `a` onto a point of another |
-| `a.shift({ up: 0.01 })` | Nudge afterwards |
+## relation: spots on round and flat faces, bridges
 
-Curved things sink in slightly so they touch; write `{ sink: 0 }` for an exact meeting. `left` and `right` are the viewer's. For a character's own hands use `ownLeft` and `ownRight`.
-
-Move a spot before using it: `.turn({ left: 22, up: 12 })` in degrees on round things, `.slide({ up: "40%" })` on flat ones. `.tip`, `.root` and `.along()` are exact points that ignore offsets. To bridge two pieces, draw a `tube` with the path `[a.tip, b.tip]` instead of placing a bar on one of them.
+- Curved things sink in slightly so they touch; `{ sink: 0 }` meets exactly.
+- `left`, `right`: the viewer's. A character's own: `ownLeft`, `ownRight`.
+- Move a spot first: `.turn({ left: 22, up: 12 })` in degrees on round things, `.slide({ up: "40%" })` on flat ones.
+- `.tip`, `.root`, `.along(0.5)` are exact points of long pieces and ignore offsets.
+- Bridge two pieces with a `tube` whose path is `[a.tip, b.tip]`.
 
 ```js
 import { ball, both, cone, look } from "livwerk"
@@ -26,9 +31,9 @@ both((side) => ball("ear", { radius: [0.02, 0.045, 0.03], mat: skin }).on(head[s
 cone("nose", { radius: 0.022, height: 0.05, mat: { color: "#e0894f" } }).on(head.front, { sink: 0.005 })
 ```
 
-## Fill the space between two things
+## room: shelves, drawers, cells between two sides
 
-Do not subtract thicknesses by hand. `scene.between(a.right, b.left)` returns the room between two facing sides; split it and build pieces from its size.
+Do not subtract thicknesses by hand: take the room between facing sides, split it, build from its size.
 
 ```js
 import { ball, both, box, look, scene } from "livwerk"
@@ -46,16 +51,29 @@ for (const cell of rows[0].split({ along: "right", count: 2, gap: 0.006 })) {
 }
 ```
 
-`split` takes `count`, or `tracks` of meters, `"30%"` and `"1fr"`. Cells run in the direction of `along`; `.gaps` are the strips between them. `inset` shrinks a room by one number or per side, `face(side, thickness)` keeps one layer, `fit` centers a piece without stretching it. A room has `width`, `height`, `depth`, `size` and `center`.
+```
+split({ along, count | tracks, gap })  tracks: meters, "30%", "1fr". Cells run along; .gaps are the strips between
+inset(0.01 | { left, top, … })         shrink
+face(side, thickness)                  keep one layer
+fit(piece)                             center it, no stretching
+width height depth size center
+```
 
-For a row of ready-made pieces: `distribute([a, b, c], { between: [left.right, right.left] })`.
+Ready-made pieces in a row: `distribute([a, b, c], { between: [left.right, right.left] })`.
 
-## Measure
+## measure: sizes, distances, ray hits
 
-Every piece has `width`, `height`, `depth` and `bounds()` with `{ min, max, size, center }`. Results in world meters come from `distanceTo(other)`, `closestPoint(p)`, `raycast({ origin, direction })`, `surface({ height, azimuth })` and `sampleSurface({ count })`. A hit works wherever a position does; `raycast` and `surface` return `null` on a miss.
+```
+width height depth
+bounds()                          { min, max, size, center }
+distanceTo(other)                 { distance, from, to }
+closestPoint(p)
+raycast({ origin, direction })    null on a miss
+surface({ height, azimuth })      null on a miss
+sampleSurface({ count })
+```
 
-Measuring fixes a piece in place, so finish moving it first.
-
-From the shell: `livwerk ask model.livwerk.js distance cup table`, or `bounds cup`, or `list`. Same names become `leg#1`, `leg#2`; group members are `table.leg#1`.
-
-More: repetition, joints.
+- World meters. A hit works wherever a position does.
+- Measuring locks the piece: finish moving it first.
+- Shell: `livwerk ask model.livwerk.js distance cup table`, or `bounds cup`, or `list`.
+- Same names become `leg#1`, `leg#2`; group members are `table.leg#1`.

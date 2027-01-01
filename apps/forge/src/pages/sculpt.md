@@ -1,6 +1,6 @@
-# Organic forms and sculpting
+# Sculpting: organic forms, strokes, hands, folds, hair
 
-1. Block out the form with union(…, { blend }) from balls and limbs; see help booleans. Keep head, hands and clothes separate.
+1. Block out with union(…, { blend }) from balls and limbs: help booleans blend. Keep head, hands and clothes separate.
 2. Refine with strokes. Coordinates are world meters; with view, points are [x, y] on that side.
 
 ```js
@@ -19,5 +19,5 @@ livwerk.sculpt.stroke({ id: head.build(), sym: "x", view: "front", strokes: [
 
 build() finishes the piece and returns its id for livwerk.* commands. Place and dress it before that.
 
-Brushes: draw inflate clay flatten scrape fill smooth pinch crease grab stamp noise mask. For rows of folds, feathers or scales give many strokes at once with together: true.
-Hands: sculpt.hand. Cloth folds: sculpt.folds. Fur and grass: mesh.hair, with a mat from look({ color, rough: 0.36, strand: true }). Each has its own help entry.
+Brushes: draw inflate clay flatten scrape fill smooth pinch crease grab stamp noise mask. Rows of folds, feathers or scales: many strokes at once with together: true.
+Hands: help sculpt.hand. Cloth folds: help sculpt.folds. Fur and grass: help mesh.hair, with a mat from look({ color, rough: 0.36, strand: true }).

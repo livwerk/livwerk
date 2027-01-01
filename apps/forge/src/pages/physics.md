@@ -1,6 +1,6 @@
-# Physics and cloth
+# Physics: falling, breaking, cloth, soft bodies
 
-Mark what moves with go, then call settle(seconds). The model keeps that final state. Everything without go is a fixed obstacle. The same source always gives the same result.
+Mark what moves with go, then settle(seconds); the model keeps the final state. Pieces without go are fixed obstacles. Same source, same result.
 
 ```js
 import { box, go, rand, settle } from "livwerk"
@@ -27,10 +27,10 @@ Options of go:
   fall: true          falls freely
   cloth: true         drapes; pin: "top" or a spot holds it
   jelly: true         soft
-  break: 30           shatters into about 30 pieces when hit hard; tough, inner
-  push: { left: 4 }   starting velocity in m/s; turn and spin in degrees per second
+  break: 30           about 30 pieces when hit hard; tough, inner
+  push: { left: 4 }   starting velocity, m/s; turn and spin in degrees per second
   bounce grip heavy   bounciness, friction, mass factor
   stiff               cloth and soft bodies, 0 to 1
 wind({ left: 4 }) blows on cloth.
 
-Simulation is slow. Shape the model with settle commented out.
+Slow: shape the model with settle commented out.

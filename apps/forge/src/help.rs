@@ -2,74 +2,32 @@ use engine_api::{ApiError, Command, Param, Registry};
 
 #[path = "help_find.rs"]
 mod find;
+#[path = "help_pages.rs"]
+pub mod pages;
 pub use find::page_for;
+pub use pages::{PAGES, plain};
 
-pub const TOP: u32 = 420;
-pub const GUIDE: u32 = 1500;
-pub const PAGE: u32 = 1900;
+pub const TOP: u32 = 140;
+pub const GUIDE: u32 = 800;
+pub const PAGE: u32 = 1500;
+pub const FRONT: u32 = 450;
+pub const SECTION: u32 = 520;
 pub const API: u32 = 480;
-pub const TASK: u32 = 4200;
-pub const PAGES: &[(&str, &str, u32)] = &[
-    ("guide", include_str!("guide/guide.md"), GUIDE),
-    ("shapes", include_str!("guide/shapes.md"), PAGE),
-    ("placement", include_str!("guide/placement.md"), PAGE),
-    ("repetition", include_str!("guide/repetition.md"), PAGE),
-    ("materials", include_str!("guide/materials.md"), PAGE),
-    ("booleans", include_str!("guide/booleans.md"), PAGE),
-    ("surfaces", include_str!("guide/surfaces.md"), PAGE),
-    ("joints", include_str!("guide/joints.md"), PAGE),
-    ("parts", include_str!("guide/parts.md"), PAGE),
-    ("packages", include_str!("guide/packages.md"), PAGE),
-    ("export", include_str!("guide/export.md"), PAGE),
-    ("checking", include_str!("guide/checking.md"), PAGE),
-    ("trees", include_str!("pages/trees.md"), PAGE),
-    ("buildings", include_str!("pages/buildings.md"), PAGE),
-    ("physics", include_str!("pages/physics.md"), PAGE),
-    ("film", include_str!("pages/film.md"), PAGE),
-    ("sculpt", include_str!("pages/sculpt.md"), PAGE),
-    ("photo", include_str!("pages/photo.md"), PAGE),
-    ("assets", include_str!("pages/assets.md"), PAGE),
-    ("interact", include_str!("pages/interact.md"), PAGE),
-    ("cli", include_str!("pages/cli.md"), PAGE),
-];
-const TOPICS: &str = "Special topics, as livwerk help <topic>:
-  trees      broadleaf, pine and bare trees
-  buildings  windows and doors in openings, roofs, stairs, pipes, rocks, terrain
-  physics    falling, breaking, cloth, soft bodies
-  film       camera moves, animation, fire and smoke
-  sculpt     organic forms, brush strokes, hands, folds, hair
-  photo      fit a model to a photo, match a camera
-  assets     photo textures, environment maps, scanned models
-  interact   states and clicks for a web viewer
-  cli        every command and flag
-Modeling pages: shapes placement repetition materials booleans surfaces joints parts packages export checking
-";
-const ALIAS: &[(&str, &str)] = &[
-    ("start", "guide"), ("livwerk", "guide"), ("kit", "guide"), ("kit all", "guide"), ("api", "guide"),
-    ("kit shapes", "shapes"), ("kit place", "placement"), ("place", "placement"), ("rooms", "placement"), ("spots", "placement"),
-    ("kit repeat", "repetition"), ("repeat", "repetition"), ("kit look", "materials"), ("material", "materials"), ("looks", "materials"), ("kit stock", "materials"), ("stock", "materials"), ("kit ware", "examples"),
-    ("boolean", "booleans"), ("kit curvy", "surfaces"), ("curvy", "surfaces"), ("kit assemble", "joints"), ("game", "joints"), ("joint", "joints"), ("mechanisms", "joints"),
-    ("part", "parts"), ("parameters", "parts"), ("project", "parts"), ("script", "parts"), ("derive", "parts"), ("slots", "parts"), ("package", "packages"), ("npm", "packages"),
-    ("budgets", "export"), ("rendering", "export"), ("printing", "export"), ("inspect", "checking"), ("check", "checking"), ("finish", "checking"), ("errors", "checking"), ("error", "checking"), ("troubleshooting", "checking"),
-    ("tree", "trees"), ("building", "buildings"), ("terrain", "buildings"), ("organic", "sculpt"), ("sculpting", "sculpt"), ("fit", "photo"), ("asset", "assets"), ("state", "interact"), ("import", "cli"), ("commands", "groups"), ("all", "groups"), ("topic", "topics"),
-];
 const EXAMPLES: &str = include_str!("pages/examples.txt");
 const NOTES: &str = include_str!("pages/commands.txt");
 
 const _: () = {
     let mut i = 0;
     while i < PAGES.len() {
-        assert!(crate::context::tokens(PAGES[i].1) <= PAGES[i].2, "A help page is over its token budget. Shorten it or move detail one level down");
+        let (all, most) = crate::context::measure(PAGES[i].1);
+        assert!(all <= PAGES[i].2, "A help page is over its token budget. Shorten it or move detail one level down");
+        assert!(most <= if i == 0 { GUIDE } else { SECTION }, "A help section is over its token budget. Shorten it or split it");
         i += 1;
     }
     assert!(crate::context::tokens(BRIEF) <= TOP, "The help home page is over its token budget");
 };
 
 pub const BRIEF: &str = include_str!("pages/home.txt");
-
-fn page(key: &str) -> Option<&'static str> {
-    PAGES.iter().find(|p| p.0 == key).map(|p| p.1)
-}
 
 fn note(key: &str) -> Option<&'static str> {
     NOTES.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix(' '))
@@ -147,9 +105,13 @@ fn group(reg: &Registry, name: &str) -> Option<String> {
     Some(format!("{out}Parameters: help {}\n", hits[0].name))
 }
 
+fn written(name: &str) -> Option<&'static str> {
+    EXAMPLES.split("## ").find_map(|b| b.strip_prefix(name)?.strip_prefix('\n')).map(str::trim_end)
+}
+
 fn example(name: &str) -> Option<String> {
     let bare = name.trim_start_matches("Piece");
-    let find = |n: &str| EXAMPLES.split("## ").find_map(|b| b.strip_prefix(n)?.strip_prefix('\n')).map(|s| s.trim_end().to_string()).or_else(|| find::block(n));
+    let find = |n: &str| written(n).map(String::from).or_else(|| find::block(n));
     if bare.trim_start_matches('.').is_empty() {
         return None;
     }
@@ -161,9 +123,6 @@ pub fn has_example(name: &str) -> bool {
 }
 
 fn answer(reg: &Registry, t: &str) -> Option<String> {
-    if let Some(p) = page(ALIAS.iter().find(|a| a.0 == t).map_or(t, |a| a.1)) {
-        return Some(p.into());
-    }
     let bare = t.strip_prefix("livwerk.").or_else(|| t.strip_prefix("forge.")).unwrap_or(t);
     if let Some(c) = crate::studio::info(reg, bare) {
         return Some(usage(c, false));
@@ -179,27 +138,39 @@ fn answer(reg: &Registry, t: &str) -> Option<String> {
     group(reg, bare)
 }
 
+fn examples(reg: &Registry, names: &[&str]) -> Result<String, ApiError> {
+    if names.len() > 1 && let Some(s) = pages::sample(names).filter(|_| names.len() == 2 && pages::has(pages::alias(names[0]), names[1])) {
+        return Ok(s);
+    }
+    let mut out: Vec<String> = Vec::new();
+    for n in names {
+        let s = example(n).or_else(|| pages::sample(&[n])).ok_or_else(|| find::missing(reg, n, Some("has no example")))?;
+        if !out.contains(&s) {
+            out.push(s);
+        }
+    }
+    Ok(out.join("\n\n"))
+}
+
 pub fn help(reg: &Registry, topic: &[&str]) -> Result<String, ApiError> {
     let key = topic.join(" ");
-    let key = ALIAS.iter().find(|a| a.0 == key).map_or(key.as_str(), |a| a.1);
+    let key = pages::alias(&key);
     match key {
         "" | "help" | "home" => return Ok(BRIEF.into()),
-        "topics" => return Ok(TOPICS.into()),
+        "topics" => return Ok(pages::topics()),
         "groups" => return Ok(groups(reg)),
         "examples" => return Ok(format!("help <name> example prints a complete small script. Written for: {}. Names used on the modeling pages have one too.\n", EXAMPLES.split("## ").filter_map(|b| b.lines().next()).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" "))),
         _ => {}
     }
-    if let Some(p) = page(key) {
-        return Ok(p.into());
-    }
-    if let [names @ .., "example"] = topic && !names.is_empty() {
-        return names.iter().map(|n| example(n).ok_or_else(|| find::missing(reg, n, Some("has no example")))).collect::<Result<Vec<_>, _>>().map(|l| l.join("\n\n"));
-    }
-    let topic = match topic {
-        ["api" | "kit", rest @ ..] if !rest.is_empty() => rest,
-        _ => topic,
+    let words: Vec<&str> = key.split_whitespace().collect();
+    let (exact, words) = match words.as_slice() {
+        [lead @ ("api" | "kit"), rest @ ..] if !rest.is_empty() => (*lead == "api", rest),
+        all => (false, all),
     };
-    if let [name, rest @ ..] = topic && !rest.is_empty() && let Some(c) = crate::studio::info(reg, name) {
+    if let [names @ .., "example"] = words && !names.is_empty() {
+        return examples(reg, names);
+    }
+    if let [name, rest @ ..] = words && !rest.is_empty() && let Some(c) = crate::studio::info(reg, name) {
         if rest == ["full"] {
             return Ok(usage(c, true));
         }
@@ -207,25 +178,29 @@ pub fn help(reg: &Registry, topic: &[&str]) -> Result<String, ApiError> {
             return Ok(crate::studio::params(c).iter().filter(|p| rest.contains(&p.name)).map(|p| param(c, p, true)).collect());
         }
     }
-    let names: Vec<&str> = topic.iter().copied().filter(|t| answer_is_symbol(reg, t)).collect();
-    if names.len() == topic.len() && names.len() > 1 && let Ok(s) = crate::types::signatures_for(reg, &names) {
-        return Ok(s);
-    }
-    let mut out = Vec::new();
-    let mut lost = Vec::new();
-    for t in topic {
-        match answer(reg, t) {
-            Some(s) => out.push(s.trim_end().to_string()),
-            None => lost.push(find::missing(reg, t, None)),
+    let (mut out, mut names, mut lost) = (Vec::<String>::new(), Vec::new(), Vec::new());
+    let mut rest = words.iter().copied().peekable();
+    while let Some(t) = rest.next() {
+        let mut key = pages::alias(t).split(' ');
+        if !exact && let Some(page) = key.next().filter(|p| pages::text(p).is_some()) {
+            let mut keys: Vec<&str> = key.collect();
+            while let Some(k) = rest.next_if(|k| pages::has(page, k)) {
+                keys.push(k);
+            }
+            out.extend(if keys.is_empty() { pages::front(page) } else { pages::sections(page, &keys) });
+        } else if crate::studio::info(reg, t).is_none() && crate::types::signatures_for(reg, &[t]).is_ok() {
+            names.push(t);
+        } else {
+            match answer(reg, t) {
+                Some(s) => out.push(s),
+                None => lost.push(find::missing(reg, t, None)),
+            }
         }
     }
+    out.extend(if let [one] = names[..] { answer(reg, one) } else { crate::types::signatures_for(reg, &names).ok().filter(|_| !names.is_empty()) });
     if out.is_empty() && let Some(e) = lost.pop() {
         return Err(e);
     }
     out.extend(lost.into_iter().map(|e| format!("{}. {}", e.msg, e.hint)));
-    Ok(out.join("\n\n") + "\n")
-}
-
-fn answer_is_symbol(reg: &Registry, t: &str) -> bool {
-    page(ALIAS.iter().find(|a| a.0 == t).map_or(t, |a| a.1)).is_none() && crate::studio::info(reg, t).is_none() && crate::types::signatures_for(reg, &[t]).is_ok()
+    Ok(out.iter().map(|s| s.trim_end()).collect::<Vec<_>>().join("\n\n") + "\n")
 }

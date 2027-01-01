@@ -2,7 +2,7 @@ use crate::book::CHECKS;
 use crate::digest::{Hash, Pack, Sink};
 use crate::script::Core;
 use crate::stage::Stage;
-use crate::voice::cry;
+use crate::voice::{cry, tell};
 use engine_api::{ApiError, Value, json};
 use engine_core_mesh::v::*;
 use std::path::{Path, absolute};
@@ -56,20 +56,20 @@ fn clipped(s: &str) -> String {
 
 fn page_of(msg: &str) -> String {
     const PAGES: &[(&str, &[&str])] = &[
-        ("budget", &["预算", "budget", "detail"]),
+        ("export budget", &["预算", "budget", "detail"]),
         ("crowd", &["crowd"]),
-        ("params", &["--var", "params", "tune", "零件参数", "part parameter"]),
-        ("kit look", &["look", "材质", "颜色", "on 的第", "tex.pbr", "material", "color", "colour"]),
-        ("part", &["零件文件", "预设", "part:", "没有参数", "part file", "preset", "has no parameter"]),
-        ("asset", &["asset:", "素材", "asset "]),
-        ("kit repeat", &["both", "corners", "around", "row", "scatter", "group", "fuse", "cut "]),
-        ("kit shapes", &["lathe", "plate", "slab", "section", "tube", "ribbon", "limb", "圆角", "没给尺寸", "missing dimensions", "round", "路径", "path point", "radius", "bevel"]),
-        ("render", &["render", "snow", "雪落", "这档"]),
+        ("parts parameters", &["--var", "params", "tune", "零件参数", "part parameter"]),
+        ("materials basic", &["look", "材质", "颜色", "on 的第", "tex.pbr", "material", "color", "colour"]),
+        ("parts files", &["零件文件", "预设", "part:", "没有参数", "part file", "preset", "has no parameter"]),
+        ("assets", &["asset:", "素材", "asset "]),
+        ("repetition", &["both", "corners", "around", "row", "scatter", "group", "fuse", "cut "]),
+        ("shapes", &["lathe", "plate", "slab", "section", "tube", "ribbon", "limb", "圆角", "没给尺寸", "missing dimensions", "round", "路径", "path point", "radius", "bevel"]),
+        ("export render", &["render", "snow", "雪落", "这档"]),
         ("film", &["shot", "镜头", "film", " go ", "camera shot"]),
         ("physics", &["fall", "break", "settle", "物理", "physics"]),
-        ("game", &["hinge", "rail", "collide"]),
+        ("joints hinge", &["hinge", "rail", "collide"]),
         ("scene", &["scene.", "没有叫", "剖面", "机位", "不在场景里", "not in the scene", "no part named", "camera position"]),
-        ("kit place", &["lean", "turn", "slide", "射线", "摆", "靠", "挂点", "anchor", "ray ", "lay(", "left", "right", "偏"]),
+        ("placement relation", &["lean", "turn", "slide", "射线", "摆", "靠", "挂点", "anchor", "ray ", "lay(", "left", "right", "偏"]),
     ];
     let own = msg.strip_prefix("Error: ").unwrap_or("").to_ascii_lowercase();
     PAGES.iter().find(|(_, l)| !own.is_empty() && l.iter().any(|w| own.contains(w))).map_or(String::new(), |(p, _)| format!("See livwerk help {p}"))
@@ -267,10 +267,18 @@ fn write_all(core: &mut Core, dir: &Path, o: &Opts, report: &mut Value) -> Resul
     Ok(())
 }
 
+fn stuck(core: &Core, msg: String) -> i32 {
+    if core.json {
+        tell!("{}", json!({"ok": false, "exit": 1, "error": {"code": "io", "msg": msg}}));
+    } else {
+        cry!("Error: {msg}");
+    }
+    1
+}
+
 pub fn finish(core: &mut Core, res: Result<(), String>, dir: &Path, o: &Opts, t0: Instant, src: &str) -> i32 {
     if let Err(e) = std::fs::create_dir_all(dir) {
-        cry!("Error creating directory {}: {e}", dir.display());
-        return 1;
+        return stuck(core, format!("Cannot create directory {}: {e}", dir.display()));
     }
     let good = res.is_err() && std::fs::read_to_string(dir.join(OWN[2])).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()).is_some_and(|r| r["ok"] == true || r["kept"] == true) && dir.join(OWN[0]).is_file();
     for f in OWN.iter().filter(|_| !good) {
@@ -293,7 +301,7 @@ pub fn finish(core: &mut Core, res: Result<(), String>, dir: &Path, o: &Opts, t0
         (report["ok"], report["error"], code) = (json!(false), json!({"code": e.code, "msg": e.msg, "hint": e.hint}), 1);
     } else if core.failed_checks > 0 {
         (report["ok"], code) = (json!(false), 3);
-        report["error"] = json!({"code": "check_failed", "msg": format!("{} checks failed (see details above)", core.failed_checks), "hint": "Fix the reported issues or disable strict checks in the script"});
+        report["error"] = json!({"code": "check_failed", "msg": format!("{} checks failed", core.failed_checks), "hint": "Fix the reported issues or disable strict checks in the script"});
     }
     if good {
         report["kept"] = json!(true);
@@ -310,6 +318,9 @@ pub fn finish(core: &mut Core, res: Result<(), String>, dir: &Path, o: &Opts, t0
     let own = OWN.map(|f| root.join(f));
     report["files"] = json!(core.files.iter().filter(|f| !own.contains(f)).map(|f| f.display().to_string()).collect::<Vec<_>>());
     report["warnings"] = json!(gather(&core.warnings));
+    if !core.checks.is_empty() {
+        report["checks"] = json!(core.checks);
+    }
     if let Some(l) = report["issues"].as_array().filter(|_| core.film.is_none()) {
         crate::steps::rate(src, l.len());
     }
@@ -358,10 +369,11 @@ pub fn finish(core: &mut Core, res: Result<(), String>, dir: &Path, o: &Opts, t0
     report["ms"] = json!((t0.elapsed().as_secs_f64() * 1000.0).round());
     let text = serde_json::to_string_pretty(&report).unwrap_or_default();
     if let Err(e) = std::fs::write(dir.join(OWN[2]), text) {
-        cry!("Error writing report.json: {e}");
-        return 1;
+        return stuck(core, format!("Cannot write report.json: {e}"));
     }
-    if code == 1 {
+    if core.json {
+        tell!("{}", crate::outro::digest(core, &report, Some(dir), code));
+    } else if code == 1 {
         cry!("Error: {}", report["error"]["msg"].as_str().unwrap_or_default());
         if let Some(h) = report["error"]["hint"].as_str().filter(|h| !h.is_empty()) {
             cry!("Hint: {h}");

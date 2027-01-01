@@ -112,6 +112,8 @@ export async function buildMain() {
   const entry = join(dist, 'graph.ts')
   await writeFile(entry, "export { Graph } from '../../site/app/forge/graph.ts'\nexport { init } from 'es-module-lexer'\n")
   await bundle(dist, entry, 'node')
+  const home = await readFile(join(dir, '../apps/forge/src/pages/home.txt'), 'utf8')
+  await writeFile(join(dist, 'home.js'), 'export const home = ' + JSON.stringify(home) + '\n')
   await rm(entry)
 }
 

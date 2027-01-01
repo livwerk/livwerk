@@ -21,6 +21,7 @@
     "modules.js",
     "dist/graph.js",
     "dist/version.js",
+    "dist/home.js",
     "dist/acorn.LICENSE",
     "dist/es-module-lexer.LICENSE"
   ],

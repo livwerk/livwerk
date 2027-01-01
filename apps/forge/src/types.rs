@@ -347,8 +347,8 @@ pub fn signatures_for(reg: &Registry, names: &[&str]) -> Result<String, engine_a
         out.push(msg);
     }
     let more = explained(&out, &defs, (crate::help::API - 60) * names.len().clamp(1, 3) as u32);
-    let mut pages: Vec<&str> = names.iter().filter_map(|n| crate::help::page_for(n)).collect();
-    pages.dedup();
+    let mut seen = std::collections::BTreeSet::new();
+    let pages: Vec<String> = names.iter().filter_map(|n| crate::help::page_for(n)).filter(|p| seen.insert(p.clone())).collect();
     let shown: Vec<&&str> = names.iter().filter(|n| crate::help::has_example(n)).collect();
     if let [one] = shown[..] {
         out.push(format!("Example: help {one} example"));

@@ -1,14 +1,16 @@
 # Repetition
 
-| Function | Calls you back for |
-| --- | --- |
-| `both((side, s) => …)` | `"left"` with s = 1, then `"right"` with s = -1. Returns `{ left, right }` |
-| `corners("86%", (at, i) => …)` | Four corners |
-| `around({ count, radius, from, span }, (at, i, deg) => …)` | A circle; `at` also turns each piece to face outward |
-| `row({ count, gap, along }, (at, i) => …)` | A centered line; `gap` is center to center |
-| `scatter({ count, seed, radius }, (at, i) => …)` | Random spots that keep apart |
+```
+both((side, s) => …)                    "left", s = 1; "right", s = -1. Returns { left, right }
+corners("86%", (at, i) => …)            four corners
+around({ count, radius, from, span }, (at, i, deg) => …)   circle, each piece turned outward
+row({ count, gap, along }, (at, i) => …)        centered line; gap is center to center
+scatter({ count, seed, radius }, (at, i) => …)  random, kept apart
+```
 
-`at` holds placement options, not coordinates. Pass it to `.on()` or `.under()`, or spread it to add more. `radius` may be meters or a percentage of the target.
+Return the piece. `at` holds placement options, not coordinates: `.on(top, at)` or `{ ...at, sink: 0.002 }`. `radius`: meters or a percentage of the target.
+
+## circle: around and scatter on a surface
 
 ```js
 import { around, ball, box, cyl, rand, scatter } from "livwerk"
@@ -19,9 +21,9 @@ scatter({ count: 20, seed: 5, radius: "60%" }, (at, i) =>
   box("sprinkle", { size: [0.008, 0.002, 0.002], mat: { color: rand(i) < 0.5 ? "#c8553d" : "#2f6690" } }).on(cake, at))
 ```
 
-With no surface to stand on, use the angle: `[r * sind(deg), y, r * cosd(deg)]`.
+No surface to stand on: `[r * sind(deg), y, r * cosd(deg)]`.
 
-## Between two rails
+## rails: spindles between two paths
 
 ```js
 import { box, look, row, tube } from "livwerk"
@@ -35,7 +37,7 @@ row({ count: 11, between: [[sill.top.slide({ right: 0.28 }), sill.top.slide({ le
 
 Each path is `[start, end]` or a long piece. Both must run the same way.
 
-## Along a surface
+## surface: spirals, rings and edges on a piece
 
 ```js
 import { along, ball, lathe } from "livwerk"
@@ -45,11 +47,11 @@ along(tree, { path: "spiral", turns: 5, count: 60, offset: 0.008 }, (at, i) =>
   ball("light", { radius: 0.01, float: true, mat: { color: "#ffd08a", glow: { color: "#ffb347", power: 2 } } }).center(at))
 ```
 
-`path` is `"spiral"`, `"ring"`, `"edge"` or a list of points. Give `count` or `spacing`.
+`path`: `"spiral"`, `"ring"`, `"edge"` or a list of points. Give `count` or `spacing`.
 
-## Many copies
+## crowd: hundreds to thousands of copies
 
-`crowd` stores the geometry once and places instances, so thousands stay cheap. Use it from about a hundred copies.
+Stores the geometry once and places instances. Use it from about a hundred copies.
 
 ```js
 import { ball, cone, crowd, group, rod } from "livwerk"
@@ -63,4 +65,4 @@ const tree = (k) => {
 crowd("forest", tree, { vary: 2, count: 200, on: hill, gap: [0.05, 0.2], scale: [0.6, 1.3], turn: "any", slope: [0, 32], seed: 8 })
 ```
 
-`on` covers a surface, `along` follows a line, `grid` fills a wall; an array of positions places copies exactly. `avoid` keeps clear of pieces or `{ path, width }`. `livwerk help crowd` lists every rule.
+`on` covers a surface, `along` follows a line, `grid` fills a wall, an array of positions places copies exactly. `avoid` keeps clear of pieces or `{ path, width }`. Every rule: `help crowd`.

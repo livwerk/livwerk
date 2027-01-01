@@ -1,6 +1,13 @@
 # Buildings, terrain, rocks
 
-Walls are boxes with openings cut out. Name each cutter, then fit a window or door into the hole it leaves. A maker function receives the size of the opening.
+Walls are boxes with named openings cut out; fit a window or door into each hole. A maker function receives the size of the opening.
+
+fit: [({ width, height }) => piece, wall.hole("opening")]
+roof: wall, shape: "gable" | "hip" | "flat", pitch: degrees
+stair: [lowerFloor, upperFloor.hole("stairwell")]
+route: [tank.hole("outlet"), drain.top], radius
+
+## house: walls, windows, roofs, stairs, pipes
 
 ```js
 import { assemble, box, look } from "livwerk"
@@ -22,11 +29,13 @@ assemble("house", [wall], [
 ```
 
 More rules for assemble:
-- roof: one or more walls. shape "gable", "hip" or "flat"; pitch in degrees; eave overhang; gutter.
-- stair: [lowerFloor, upperFloor.hole("stairwell")]. Turns a corner when a straight flight does not fit. width, side, guard.
-- route: [tank.hole("outlet"), drain.top], radius. A pipe that goes around obstacles. loose: true allows diagonals.
+- roof: one or more walls; also eave overhang, gutter.
+- stair: turns a corner when a straight flight does not fit; width, side, guard.
+- route: a pipe that goes around obstacles; loose: true allows diagonals.
 
-Rocks come from stone.rock. Make two or three seeds and scatter them with crowd:
+## ground: rocks, terrain, wear, planting
+
+Make two or three stone.rock seeds and scatter them with crowd:
 
 ```js
 import { crowd, cyl, livwerk, look, solid } from "livwerk"

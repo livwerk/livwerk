@@ -1,6 +1,16 @@
 # Surfaces
 
-## Loft: connect cross-sections
+```
+loft      cross-sections joined into a skin
+tube      with section: one outline swept along a path
+surface   a function of u and v
+.bend .twist .taper .wrap   deform finished pieces
+sheet     smooth skin over control points
+fill      closes the gap between two to four edges
+panel     panel with a gap and folded rim, cut from a base surface
+```
+
+## loft: connect cross-sections
 
 ```js
 import { cosd, loft, sind } from "livwerk"
@@ -17,9 +27,9 @@ loft("vase", { sections: [
 ], curve: true, up: [0, 0, 1] }).look({ color: "#3f7f8c", rough: 0.25, coat: 0.6 })
 ```
 
-A section is an outline or a radius. Use the same number of points in each. `point: true` ends in a tip. Sections may travel sideways too: `at` can follow any path.
+A section is an outline or a radius, the same number of points in each. `at` may follow any path. `point: true` ends in a tip.
 
-## Sweep: one outline along a path
+## sweep: one outline along a path, frames
 
 ```js
 import { tube } from "livwerk"
@@ -31,9 +41,9 @@ tube("frame", {
 }).look({ color: "#c79a55", metal: 0.8, rough: 0.35 })
 ```
 
-Without `curve: false` the corners become a smooth curve. `scale`, `twist` and `to` change the section along the way.
+`curve: false` keeps corners. `scale`, `twist` and `to` change the section along the way.
 
-## Surface: a function of u and v
+## surface: a function of u and v
 
 ```js
 import { sind, surface } from "livwerk"
@@ -42,9 +52,9 @@ surface("sail", { fn: (u, v) => [u - 0.5, v, 0.15 * sind(180 * u) * sind(180 * v
   .look({ color: "#e8ddc7", rough: 0.8 })
 ```
 
-`u` and `v` run from 0 to 1. Use `closeU: true` for a tube-like surface.
+`u`, `v`: 0 to 1. `closeU: true` for a tube-like surface.
 
-## Bend finished pieces
+## bend: bend, twist, taper, wrap finished pieces
 
 ```js
 import { box, cyl, words } from "livwerk"
@@ -54,13 +64,15 @@ box("label", { size: [0.09, 0.05, 0.001], round: 0, mat: { color: "#f3e6d3", rou
 box("blade", { size: [0.03, 0.3, 0.006], mat: { color: "#9aa4aa", metal: 1, rough: 0.3 } }).twist(60).taper(0.5).beside(jar, "left", { gap: 0.03 })
 ```
 
-`.bend({ front: 35 })`, `.twist(60)` and `.taper(0.5)` are totals over the whole length. `.wrap` lays something flat onto something curved and keeps its size.
+`.bend({ front: 35 })`, `.twist(60)`, `.taper(0.5)` are totals over the whole length. `.wrap` lays a flat piece onto a curved one and keeps its size.
 
-## Free-form
+## free: sheet, fill, panel, contour
 
-- `sheet(name, { lines: rows of points, thick })` is a smooth skin over control points.
-- `fill(name, { edges: [a.edge("front"), b.edge("back")], smooth: 1 })` closes the gap between two to four edges.
-- `panel` cuts a panel with a gap and folded rim out of a base surface, like a car door.
-- `scene.contour(points)` makes a closed outline with `.offset(d)`, `.round(r)` and `row({ along: contour, count }, …)`.
+```
+sheet(name, { lines: rows of points, thick })
+fill(name, { edges: [a.edge("front"), b.edge("back")], smooth: 1 })
+panel(name, { base, inside, gap, hem })    like a car door
+scene.contour(points)    closed outline: .offset(d), .round(r), row({ along: contour, count }, …)
+```
 
-Read `livwerk help sheet panel fill` before using these. To judge smoothness: `livwerk inspect model.livwerk.js --show zebra --out zebra.png`; stripes should cross a seam without a kink.
+First read `livwerk help sheet panel fill`. Judge smoothness with `livwerk inspect model.livwerk.js --show zebra --out zebra.png`: stripes cross a good seam without a kink.

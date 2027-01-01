@@ -1,6 +1,6 @@
 use crate::env::env;
 use crate::script::{Core, run_src};
-use crate::talk::{Sight, noted, placed};
+use crate::talk::{Sight, Trace, noted, placed};
 #[path = "cli_inspect.rs"]
 mod inspection;
 use crate::voice::{cry, tell};
@@ -65,6 +65,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
         Ok(card) => card,
         Err(e) => return fail(&e, as_json),
     };
+    let argv = crate::help::plain(argv);
     if argv.first().is_some_and(|a| a == "version" || a == "--version") {
         tell!("{}", crate::version::line(as_json));
         return 0;
@@ -91,6 +92,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
     let mut core = Core::new(reg, ctx);
     core.json = as_json;
     core.quiet = argv.iter().any(|a| a == "--quiet");
+    if argv.iter().any(|a| a == "--trace") { core.trace = Trace::All; }
     let mut opts = crate::more::tier(&mut core, &extra_flags);
     let single = match inspection::single(&argv) {
         Ok(v) => v,
@@ -105,7 +107,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
     let mut it = argv.into_iter();
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--json" | "--quiet" | "--studio" => {}
+            "--json" | "--quiet" | "--trace" | "--studio" => {}
             "--trust" => core.libs.trust = true,
             "--accept" => core.accept = true,
             "--no-sheet" => opts.sheet = false,
@@ -227,6 +229,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
                 Ok(a) => a,
                 Err(e) => return fail(&e, as_json),
             };
+            core.trace = Trace::Own;
             match core.call(name, &args) {
                 Ok(_) => if core.failed_checks > 0 { 3 } else { 0 },
                 Err(e) => fail(&e, as_json),
@@ -368,27 +371,14 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
             let res = env(core.clone()).and_then(|mut js| run_src(&mut js, &core, &src).map(|_| if look { let _ = js.action("lined", ""); }));
             if let Some(dir) = &out_path {
                 noted(&core.borrow(), &src, res.is_ok());
-                placed(&core.borrow(), false);
+                if !as_json { placed(&core.borrow()); }
                 let code = crate::runout::finish(&mut core.borrow_mut(), res, std::path::Path::new(dir), &opts, t0, &src);
                 if let Some(k) = &core.borrow().keep {
                     crate::book::close(k, &src);
                 }
                 return code;
             }
-            let c = core.borrow();
-            if let Some(k) = &c.keep {
-                k.tidy(c.started);
-            }
-            match res {
-                Ok(()) => {
-                    placed(&c, false);
-                    if !as_json && !c.terse {
-                        tell!("{} objects, {:.1} s{}. Not saved (no --out). Check with livwerk ask {src}", c.ctx.get::<crate::stage::Stage>().objs.len(), t0.elapsed().as_secs_f64(), if c.failed_checks > 0 { format!(", {} failed checks", c.failed_checks) } else { String::new() });
-                    }
-                    if c.failed_checks > 0 { 3 } else { 0 }
-                }
-                Err(e) => fail(&crate::runout::told(&c, &e), as_json),
-            }
+            inspection::unsaved(&core.borrow(), res, t0, &src)
         }
         Some(other) => fail(&ApiError::bad_args(format!("Unknown command: {other}")).hint("Usage: livwerk help"), as_json),
     }

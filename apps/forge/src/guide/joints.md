@@ -1,8 +1,18 @@
-# Joints and assemblies
+# Joints
 
-## A door or drawer
+```
+door.against(body.front).hinge("left", [0, 100])
+drawer.against(body.front).rail("front", [0, 0.25])
+```
 
-For a piece mounted on a front face, one call is enough. `hinge(side, [min, max])` puts the axis on the left, right, top or bottom edge of that piece's front; positive degrees open it toward the front. `rail(direction, [min, max])` slides, in meters.
+Hinge angles in degrees, rail travel in meters. Attached pieces follow. Start open: `{ value: 35 }` as third argument.
+
+## hinge: doors and drawers
+
+```
+.hinge(side, [min, max], { value })   side: left | right | top | bottom edge of the piece's front. Positive opens toward the front
+.rail(direction, [min, max])          meters
+```
 
 ```js
 import { ball, box, look } from "livwerk"
@@ -16,11 +26,13 @@ box("drawer", { size: [0.46, 0.14, 0.018], mat: { color: "#2f5d50", rough: 0.4 }
   .against(body.front, { up: 0.16 }).rail("front", [0, 0.25])
 ```
 
-Pieces placed on the door move with it. To show it open, add a start value, `.hinge("left", [0, 100], { value: 35 })`, and `float: true` in the placement, because an open door barely touches its body. The GLB carries the joints and collision shapes (KHR physics extensions). `.collide(false)` leaves a piece out.
+- Place the knob on the door and it moves with the door.
+- Started open: also `float: true` in the placement, because an open door barely touches its body.
+- The GLB carries joints and collision shapes (KHR physics). `.collide(false)` leaves a piece out.
 
-## Assemble by rules
+## assemble: constraints, lids, gears
 
-`assemble(name, pieces, rules)` keeps the first piece still and solves for the others. Each rule reads `[moving, fixed]`. A lid with its hinge at the back:
+`assemble(name, pieces, rules)` keeps the first piece still and solves the rest. A rule reads `[moving, fixed]`.
 
 ```js
 import { assemble, box, look } from "livwerk"
@@ -34,7 +46,25 @@ assemble("chest", [body, lid], [
 ])
 ```
 
-The sign of an angle depends on the axis. Look at the picture; if the piece turns into the body, negate `range` and `value`. Round axes, with `seat` to fix the position along them:
+```
+mate: [a.bottom, b.top]           faces touch; gap keeps a distance
+coaxial: [bolt, plate.hole("bolt hole#3")]
+align | pin: [a, b]               same plane or line | point on point
+distance | angle: [a, b], value
+hinge | rail: [a, b], name, range, value
+gear: ["big", "small"], ratio: -2.5    links two named joints
+fit: [window, wall.hole("opening")]    or a function ({ width, height, depth }) => piece, built to size
+```
+
+- Axes: `piece.axis` on round pieces, `piece.hole("name")`, `piece.edge("left", "back")`.
+- The sign of an angle depends on the axis. If the piece turns into the body, negate `range` and `value`.
+- Conflicting rules are reported with the distance each misses by.
+
+## axes: masts, booms, round pivots
+
+- `seat` fixes a hinge along its axis; without it the piece can slide.
+- After `.lay("front")` a cylinder's ends are `.tip` and `.root`.
+- Build each moving group around its own origin and do not place it: the rules do.
 
 ```js
 import { assemble, cyl, group, look, params, rod, tube } from "livwerk"
@@ -58,22 +88,10 @@ const crane = assemble("crane", [base, tower, boom], [
 ])
 ```
 
-| Rule | Meaning |
-| --- | --- |
-| `mate: [a.bottom, b.top]` | Faces touch; `gap` keeps a distance |
-| `coaxial: [bolt, plate.hole("bolt hole#3")]` | Same axis |
-| `align`, `pin` | Same plane or line; point on point |
-| `distance`, `angle` | With `value` |
-| `hinge`, `rail` | One free movement, with `name`, `range`, `value` |
-| `gear: ["big", "small"], ratio: -2.5` | Links two named joints |
-| `fit: [window, wall.hole("opening")]` | Fills a cut opening. A function `({ width, height, depth }) => piece` is built to size |
+## pose: movement and collision
 
-- Axes come from `piece.axis` on round pieces, `piece.hole("name")` and `piece.edge("left", "back")`.
-- `seat` fixes a hinge along its axis; without it the piece can still slide.
-- After `.lay("front")`, the ends of a cylinder are `.tip` and `.root`.
-- Build each moving group around its own origin and do not place it: the rules do.
-- Contradicting rules are reported with the distance each one misses by.
-
-## Pose and test
-
-`crane.pose({ swing: 60 })` sets joints, `crane.drag(piece, [x, y, z])` pulls a point to a target and solves the angles. `livwerk ask model.livwerk.js sweep crane` moves every joint through its range and reports the first collision.
+```
+crane.pose({ swing: 60 })           set joints
+crane.drag(piece, [x, y, z])        pull a point to a target, solve the angles
+livwerk ask model.livwerk.js sweep crane   every joint through its range; first collision
+```

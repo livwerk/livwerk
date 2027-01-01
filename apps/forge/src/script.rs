@@ -13,6 +13,8 @@ pub struct Core {
     pub json: bool,
     pub quiet: bool,
     pub loud: bool,
+    pub trace: crate::talk::Trace,
+    pub checks: Vec<Value>,
     pub vars: serde_json::Map<String, Value>,
     pub failed_checks: usize,
     pub count: usize,
@@ -70,12 +72,13 @@ pub fn inline(v: &Value, max: usize) -> String {
 
 impl Core {
     pub fn new(reg: Registry, ctx: Ctx) -> Core {
-        Core { reg, ctx, json: false, quiet: false, loud: true, vars: serde_json::Map::new(), failed_checks: 0, count: 0, capture: None, terse: false, last_err: None, files: BTreeSet::new(), warnings: Vec::new(), keep: None, draft: false, only: None, out: None, film: None, bare: false, libs: Default::default(), inputs: None, tunes: Vec::new(), tuned: Default::default(), units: Default::default(), params: Vec::new(), asked: json!({}), lines: Default::default(), placed: None, manifest: Value::Null, pics: Vec::new(), preview: false, accept: false, project: Value::Null, held: Vec::new(), started: std::time::SystemTime::now() }
+        Core { reg, ctx, json: false, quiet: false, loud: true, trace: Default::default(), checks: Vec::new(), vars: serde_json::Map::new(), failed_checks: 0, count: 0, capture: None, terse: false, last_err: None, files: BTreeSet::new(), warnings: Vec::new(), keep: None, draft: false, only: None, out: None, film: None, bare: false, libs: Default::default(), inputs: None, tunes: Vec::new(), tuned: Default::default(), units: Default::default(), params: Vec::new(), asked: json!({}), lines: Default::default(), placed: None, manifest: Value::Null, pics: Vec::new(), preview: false, accept: false, project: Value::Null, held: Vec::new(), started: std::time::SystemTime::now() }
     }
 
     pub fn say(&mut self, line: String) {
         match &mut self.capture {
             Some(buf) => buf.push(line),
+            None if self.json && self.trace != crate::talk::Trace::Own => crate::voice::err(line),
             None => crate::voice::out(line),
         }
     }
@@ -103,22 +106,15 @@ impl Core {
         crate::voice::slow(name, ms);
         match res {
             Ok(v) => {
-                if self.json {
-                    self.say(json!({"command": name, "ms": ms, "ok": v}).to_string());
-                } else if self.loud && !self.quiet && !self.terse {
-                    self.say(format!("{name} → {}  ({ms:.0} ms)", inline(&v, 300)));
-                }
+                self.traced(name, ms, true, &v);
                 self.note(name, args, &v);
                 Ok(v)
             }
             Err(e) if e.code == "check_failed" => {
                 self.failed_checks += 1;
                 let mut j = e.to_json();
-                if self.json {
-                    self.say(json!({"command": name, "ms": ms, "err": j}).to_string());
-                } else {
-                    self.say(format!("{name} ✗ {}", inline(&j, 2000)));
-                }
+                self.traced(name, ms, false, &j);
+                self.checks.push(json!({"command": name, "code": e.code, "msg": e.msg, "hint": e.hint}));
                 j["failed"] = json!(true);
                 Ok(j)
             }
@@ -134,7 +130,7 @@ impl Core {
 
     fn reach(&mut self, name: &str, args: &Value) -> Result<Value, ApiError> {
         let info = self.reg.command_info(name);
-        let key = self.keep.as_mut().and_then(|k| {
+        let key = self.keep.as_mut().filter(|_| !cfg!(target_arch = "wasm32") || name != "film.shot").and_then(|k| {
             k.feel(info, name, args);
             k.key(info, name, args)
         });
@@ -219,7 +215,7 @@ impl Core {
                 json!(now)
             }
             "ffmpeg" => {
-                if !self.bare {
+                if !self.bare && !cfg!(target_arch = "wasm32") {
                     crate::reel_out::ready()?;
                 }
                 Value::Null

@@ -1,8 +1,23 @@
-# Shapes: outlines, profiles, paths, text
+# Shapes
 
-## Outlines
+```
+plate   [x, y] outline seen from the front, depth along z
+slab    [x, z] outline seen from above, depth along y
+lathe   [radius, height] profile spun around the vertical axis
+tube    flat ends, even radius, or any section
+limb    round ends, radius may vary along the path
+ribbon  flat strip: width, thick
+words   solid letters
+solid   your own triangles
+```
 
-`plate` extrudes an outline drawn as seen from the front: `[x, y]`, where +x is the front's left. `slab` takes one drawn from above: `[x, z]`, +z toward the front. Both stay at the coordinates you drew until you place them, with `depth` centered on the drawing plane.
+All take `mat round segs noise`.
+
+## outline: flat outlines, rounded corners, holes
+
+- `plate`: +x is the front's left. `slab`: +z is toward the front. `depth` is centered on the drawing plane.
+- Coordinates stay as drawn until you place the piece.
+- `{ at: [x, y], round }` rounds a corner. Outlines close themselves and must not cross themselves.
 
 ```js
 import { plate, slab } from "livwerk"
@@ -17,13 +32,12 @@ plate("sign", { outline: [[-0.1, 0], [0.1, 0], [0.1, 0.08], [0, 0.12], [-0.1, 0.
   .on(tray, { back: "60%" })
 ```
 
-Write a corner as `{ at: [x, y], round }` to round it. Outlines close themselves and must not cross themselves.
+## lathe: turned and hollow profiles
 
-## Turned profiles
-
-`lathe` spins `[radius, height]` points around the vertical axis. `curve: true` smooths them; `{ radius, height, round }` rounds one point. Ends that do not reach the axis are capped flat.
-
-For a hollow shape with an open bottom, go up the outside, down the inside, and repeat the first point. For a vessel, start and end on the axis.
+- `curve: true` smooths the profile; `{ radius, height, round }` rounds one point.
+- Vessel: start and end on the axis.
+- Hollow with an open bottom: up the outside, down the inside, repeat the first point.
+- Ends off the axis are capped flat.
 
 ```js
 import { lathe } from "livwerk"
@@ -34,13 +48,15 @@ lathe("shade", { profile: [[0.05, 0.1], [0.09, 0], [0.087, 0], [0.047, 0.1], [0.
   .look({ color: "#2f5d50", rough: 0.6 }).beside(vase, "left", { gap: 0.03 })
 ```
 
-## Paths
+## path: pipes, cables, branches, ribbons
 
-- `tube`: even pipe with flat ends. `sag` lets a two-point path hang; `curve: false` keeps corners; `loop: true` closes a path that has a `section`.
-- `limb`: round ends, and `radius` may be a list from root to tip. Branches, fingers, tails.
-- `ribbon`: flat, with `width` (a list tapers it), `thick`, and `up` or `side` for where its face points.
+```
+tube    sag: hang a two-point path. curve: false keeps corners. loop: true closes a path with a section
+limb    radius: [root, …, tip]. Branches, fingers, tails
+ribbon  width (a list tapers it), thick, up or side: where its face points
+```
 
-Path points can be coordinates, pieces or spots on pieces. Prefer spots: the path follows when the piece moves.
+Path points: coordinates, pieces or spots on pieces. Prefer spots; the path follows when the piece moves.
 
 ```js
 import { limb, rod, tube } from "livwerk"
@@ -52,14 +68,20 @@ tube("cable", { path: [a.along(0.95), b.along(0.95)], radius: 0.003, sag: 0.08, 
 limb("branch", { path: [b.along(0.6), [0.3, 0.34, 0], [0.38, 0.42, 0.03]], radius: [0.01, 0.007, 0.003], mat: wood })
 ```
 
-A `tube` with `section` sweeps an outline: see surfaces.
+Sweep an outline: `help surfaces sweep`.
 
-## Text and raw meshes
+## text: solid letters and raw meshes
 
-`words(name, { text, size, depth })` makes solid letters standing upright, `size` being the letter height. Place them with `.against(wall.front, { u: 0, v: 0.1 })`. `solid(name, { pos: [[x, y, z]…], tris: [[a, b, c]…] })` wraps a mesh you computed; list each triangle counterclockwise as seen from outside.
+- `words(name, { text, size, depth })` stands upright; `size` is the letter height. Place with `.against(wall.front, { u: 0, v: 0.1 })`.
+- `solid(name, { pos: [[x, y, z]…], tris: [[a, b, c]…] })`: triangles counterclockwise seen from outside.
 
-## Changing a piece
+## edit: round, scale, mirror, copy a piece
 
-`.round(0.01, "top")` rounds only some edges (six sides, or `"upright"`). `.grow(1.2)` scales, `.mirror()` flips left and right, `.clone()` copies, `.lay("front")` tips a piece over before you place it. Noise roughens: `{ noise: { amount: 0.01, freq: 6, seed: 2 } }`.
-
-Exact options: `livwerk help tube`. More: surfaces, booleans.
+```
+.round(0.01, "top")   only these edges: six sides or "upright"
+.grow(1.2)            scale
+.mirror()             swap left and right
+.clone()              copy
+.lay("front")         tip over; call before placing
+noise: { amount: 0.01, freq: 6, seed: 2 }   roughen (option)
+```

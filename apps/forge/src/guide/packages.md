@@ -1,17 +1,21 @@
 # Model packages
 
-A model can be an npm package of plain JavaScript source. Others import it by name, derive from it and never edit it.
+A model can be an npm package of plain JavaScript source: import it by name, derive from it, never edit it.
 
-Do not confuse three names: `"livwerk"` is the built-in modeling module and is never installed; `@livwerk/cli` is the npm package with the command; anything else, such as `@ada/ripple-lamp`, is somebody's model.
+```
+"livwerk"           the built-in modeling module, never installed
+@livwerk/cli        the npm package with the command
+@ada/ripple-lamp    somebody's model
+```
 
-## Use one
+## use: install, inspect, derive
 
 ```sh
 npm install --ignore-scripts --save-exact @ada/ripple-lamp@1.0.0
 livwerk inspect node_modules/@ada/ripple-lamp/lamp.livwerk.js --describe
 ```
 
-`--describe` prints its parameters, ranges, presets and slots. Then:
+`--describe` prints parameters, ranges, presets and slots. Then:
 
 ```js
 import { cyl } from "livwerk"
@@ -21,11 +25,11 @@ const stand = cyl("stand", { radius: 0.18, height: 0.04, mat: { color: "#6d4a30"
 RippleLamp.derive({ height: 0.3, lacquer: "#193f46" })().on(stand)
 ```
 
-The first run records version and content hash in `livwerk.lock`; commit it. After a deliberate update, accept the new version with `livwerk lock @ada/ripple-lamp`.
+- The first run records version and content hash in `livwerk.lock`; commit it. After a deliberate update: `livwerk lock @ada/ripple-lamp`.
+- A package is code that runs. In the standalone CLI it reads only inside the project and writes only inside `--out`; this is not a security sandbox.
+- No `--trust` unless the user asks for it. Check the license before redistributing a variation.
 
-A package is code that runs. With the standalone CLI, a run that imports from `node_modules` can read only inside the project and write only inside `--out`; this is not a security sandbox. Do not add `--trust` unless the user asks for it. Check the license before redistributing a variation.
-
-## Make one
+## make: publish your own
 
 ```json
 {
@@ -37,12 +41,12 @@ A package is code that runs. With the standalone CLI, a run that imports from `n
 }
 ```
 
-The entry file exports a `part` card and a default function (see parts). Do not list `livwerk` in `dependencies`. Ask before running `npm publish`.
+The entry file exports a `part` card and a default function: `help parts files`. Do not list `livwerk` in `dependencies`. Ask before running `npm publish`.
 
-## Several packages in one repository
+## workspace: several packages in one repository
 
-A root `package.json` with `"workspaces": ["packages/*"]` lets them import each other by name without installing. `"livwerk": { "entry": "./main.livwerk.js", "out": "./out" }` lets `livwerk run` work with no arguments.
+Root `package.json` with `"workspaces": ["packages/*"]`: they import each other by name without installing. `"livwerk": { "entry": "./main.livwerk.js", "out": "./out" }` lets `livwerk run` work with no arguments.
 
-## Send one file
+## zip: send one file
 
-`livwerk pack main.livwerk.js --out corner.livwerk.zip` bundles the script with everything it imports. `livwerk run corner.livwerk.zip --out out` builds it anywhere.
+`livwerk pack main.livwerk.js --out corner.livwerk.zip` bundles the script with its imports. `livwerk run corner.livwerk.zip --out out` builds it anywhere.

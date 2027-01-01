@@ -1,24 +1,30 @@
 # Materials
 
-Use `.look(skin)`, `mat: skin` in the options, or `const oak = look(skin)` to share one. A group's `mat` reaches every child without its own.
+```
+{ color: "#rrggbb", rough, metal }   rough: 0 mirror, 0.5 satin, 1 chalk. metal: 0 or 1
+mat.brass()  mat.glass()             ready-made
+wood({ … }).cut({ w, h, d })         a block you cut, in meters
+```
 
-| Key | Meaning |
-| --- | --- |
-| `color` | `"#rrggbb"` |
-| `rough` | 0 mirror, 0.5 satin, 1 chalk |
-| `metal` | 0 or 1 |
-| `coat` | 0 to 1 clear lacquer: car paint, glazed ceramic |
-| `clear`, `ior` | Solid transparency: thick glass, water |
-| `alpha` | Opacity; 0.25 suits thin window glass |
-| `sheen` | Soft edge highlight for cloth |
-| `glow` | `"#rrggbb"` or `{ color, power }` |
-| `each` | `{ color: 0.1 }` varies the color from piece to piece |
+Apply with `mat: skin` or `.look(skin)`; share one with `const oak = look(skin)`. A group's `mat` reaches every child without its own.
 
-`mat.brass()`, `mat.steel()`, `mat.glass()`, `mat.ceramic({ color })`, `mat.velvet({ color })` and others are ready-made: `livwerk help mat`.
+## basic: every surface value
 
-## Layers
+```
+color   "#rrggbb"
+rough   0 mirror, 0.5 satin, 1 chalk
+metal   0 or 1
+coat    0 to 1 clear lacquer: car paint, glazed ceramic
+sheen   soft edge highlight for cloth
+glow    "#rrggbb" or { color, power }
+each    { color: 0.1 } varies the color from piece to piece
+```
 
-`on` stacks patterns from the bottom up. Pattern sizes are **millimeters**, unlike everything else.
+Ready-made: `mat.brass()`, `mat.steel()`, `mat.ceramic({ color })`, `mat.velvet({ color })`; all names: `help mat`.
+
+## layers: bricks, dirt, worn edges, patterns
+
+`on` stacks patterns bottom up. Pattern sizes are **millimeters**, unlike everything else.
 
 ```js
 import { box, look } from "livwerk"
@@ -32,11 +38,22 @@ const wall = box("wall", { size: [1.4, 0.8, 0.2], mat: brick })
 box("cap", { size: [1.46, 0.06, 0.26] }).look({ color: "#b9b2a6", rough: 0.9, on: { edge: 8, color: "#d8d2c6", mix: 0.6 } }).on(wall)
 ```
 
-One shape per layer: `noise` clouds (`[4, 40]` stretches them), `grid: [w, h]` tiles, bricks or planks (`gap` joint, `shift` stagger), `drip: [w, length]` runs, `top: 35` faces within 35 degrees of up, `foot: 250` the lowest 250 mm, `hollow` creases, `edge` worn edges. A layer sets `color`, `rough`, `metal` or `bump` (mm). `mix` is its strength, `amount` the share it covers.
+One shape per layer:
 
-## Materials you cut
+```
+noise: 90 or [4, 40]   clouds, stretched clouds
+grid: [w, h]           tiles, bricks, planks; gap: joint, shift: stagger
+drip: [w, length]      runs
+top: 35                faces within 35 degrees of up
+foot: 250              the lowest 250 mm
+hollow, edge           creases, worn edges
+```
 
-Wood, stone and cloth are blocks. Describe the stock in millimeters, cut it to the piece's size in meters, then finish it.
+Each layer sets `color`, `rough`, `metal` or `bump` (mm). `mix`: strength; `amount`: share covered.
+
+## wood: wood, stone, metal and cloth cut from stock
+
+Describe the stock in millimeters, cut it to the piece in meters, then finish it.
 
 ```js
 import { box, cyl, fabric, metal, stone, wood } from "livwerk"
@@ -49,8 +66,26 @@ cyl("weight", { radius: 0.04, height: 0.05 }).look(metal({ color: "#b98a4e" }).c
 box("cloth", { size: [0.12, 0.006, 0.12] }).look(fabric({ color: "#7d3b3b", thread: 1.2, twill: 2 }).cut()).on(base, { right: 0.19 })
 ```
 
-Cut dimensions: `w` and `h` for an upright face, `w` and `d` for a flat one, all three for a solid block. `group(…).material = walnut` dresses a whole assembly from one log.
+- Cut `w h` for an upright face, `w d` for a flat one, all three for a solid block.
+- `group(…).material = walnut` dresses an assembly from one log.
+- Stock: `wood stone porous rock cast plaster bark metal fabric hide rind crumb`.
+- Finishes, 0 to 1: `polish coat fill sheen wear turned brush tarnish rain`.
+- Each new cut computes a texture: shape with a plain color first.
 
-Stock: `wood stone porous rock cast plaster bark metal fabric hide rind crumb`. Finishes, 0 to 1: `polish coat fill sheen wear turned brush tarnish rain`. Each new cut computes a texture, so shape with a plain color first.
+Photo textures: `help assets`.
 
-More: `livwerk help wood`, `livwerk help look`; photo textures: `livwerk help assets`.
+## glass: glass, water, see-through
+
+```
+mat.glass()    ready-made; also frostedGlass
+clear, ior     solid transparency: thick glass, water
+alpha          opacity; 0.25 suits thin window glass
+```
+
+```js
+import { box, cyl, mat } from "livwerk"
+
+const sill = box("sill", { size: [0.4, 0.03, 0.2], mat: { color: "#e9e2d3", rough: 0.6 } })
+cyl("tumbler", { radius: 0.035, height: 0.1, mat: mat.glass() }).on(sill, { left: 0.1 })
+box("pane", { size: [0.15, 0.2, 0.004], mat: { color: "#dfe7e4", rough: 0.05, alpha: 0.25 } }).on(sill, { right: 0.08 })
+```

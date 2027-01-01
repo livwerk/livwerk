@@ -14,11 +14,13 @@ async function launch() {
   const { version } = await import('./dist/version.js')
   const platform = process.platform + '-' + process.arch
   const name = '@livwerk/' + platform
-  if (unavailable.has(args.find(a => !a.startsWith('-')))) {
+  const asking = args.some(a => a === '--help' || a === '-h')
+  if (!asking && unavailable.has(args.find(a => !a.startsWith('-')))) {
     throw Error('This command requires the standalone Livwerk CLI.')
   }
-  if (!args.length || ['--help', '-h'].includes(args[0])) {
-    console.log('Livwerk ' + version + ' · Node-API\nUsage: livwerk run <file-or-project> --out <dir>\n       livwerk run <file-or-project> --live   keep the process warm; livwerk stop ends it\n       livwerk team --help\n       livwerk search | add | update | registry | help [topic] | version | types | inspect | pack | lock\nRun trusted local code only. The JavaScript host is not a sandbox. Review all dependencies before using --trust.')
+  if (args.every(a => ['help', '--help', '-h'].includes(a))) {
+    const { home } = await import('./dist/home.js')
+    console.log(home + '\nlivwerk team --help          shared task board\n\nnpm ' + version + ': run trusted local code only. The JavaScript host is not a sandbox. Review all dependencies before using --trust.')
     return 0
   }
   if (['-v', '-V'].includes(args[0])) args[0] = 'version'
@@ -34,7 +36,7 @@ async function launch() {
   const { init } = await import('./dist/graph.js')
   const { main } = await import('./host.js')
   await init()
-  if (args[0] === 'run' && !args.includes('--out')) args.push('--out', 'out')
+  if (args[0] === 'run' && !asking && !args.includes('--out')) args.push('--out', 'out')
   return main(addon, args, [process.execPath, fileURLToPath(import.meta.url), require.resolve(name)])
 }
 

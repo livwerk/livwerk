@@ -1,19 +1,11 @@
-Livwerk: parametric 3D models written in JavaScript.
+Livwerk · 3D modeling in JavaScript
 
-  livwerk run <file | folder> --out out         build and check; saves model.glb and sheet.png
-  livwerk ask <file>                            list problems as JSON
-  livwerk inspect <file> [piece] --out x.png    look closer
-  livwerk help cli                              all commands and flags
+livwerk help guide            first model
+livwerk help topics           browse tasks
+livwerk help lathe .on        signatures
+livwerk help lathe example    runnable JS
 
-Start with the short guide; it is enough for a first model:
-  livwerk help guide
-
-Then read only what the task needs, as livwerk help <page>:
-  shapes placement repetition materials booleans surfaces joints parts packages export checking
-  livwerk help topics                           trees, buildings, physics, film, sculpting and more
-
-Look up exact names, several at once:
-  livwerk help lathe .on scene.between          signatures
-  livwerk help lathe example                    a complete small script
-  livwerk help commands                         low-level livwerk.* commands by group
-  livwerk help mesh.tree                        one command and its parameters
+livwerk run <file> --out out  build + check
+livwerk ask <file>            issues + fixes (JSON)
+livwerk inspect <file>        closer view
+livwerk help cli              commands and flags

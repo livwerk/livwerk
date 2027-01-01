@@ -1,6 +1,15 @@
-# Booleans and fillets
+# Booleans
 
-`union`, `subtract` and `intersect` are methods, and also functions: `union("name", a, b, options)`. The method changes the piece it is called on. Cutters disappear unless you pass `keep: true`.
+```
+a.union(b, { round })          a changes; b disappears unless keep: true
+a.subtract(cutter, { chamfer })
+a.intersect(b)
+union("name", a, b, options)   as functions too
+```
+
+Options: `round` rounds the new edge (on a union, fills the corner), `chamfer` bevels it, `skin` is the look of cut faces, `blend` (union only) melts shapes together over that many meters.
+
+## cut: holes, bores, bolt circles
 
 ```js
 import { around, cyl, look } from "livwerk"
@@ -15,20 +24,12 @@ flange
     cyl("bolt hole", { radius: 0.008, height: 0.06 }).at([at.left, -0.02, at.front])), { chamfer: 0.0015 })
 ```
 
-| Option | Effect |
-| --- | --- |
-| `round` | Rounds the new edge; on a union, fills the corner |
-| `chamfer` | Bevels the new edge |
-| `skin` | Look of the cut faces |
-| `blend` | Union only: melts the shapes together over this many meters |
+- Let cutters stick out past both surfaces; faces that line up exactly cause trouble.
+- Place a cutter with `.at` or `.center`. `.on()` puts it outside the piece.
+- Cut before grouping and before attaching anything.
+- Cutters keep their names: `flange.hole("bolt hole#3")` has an axis, `radius` and `depth` for joints; `flange.inner("bolt hole#3").set({ radius: 0.01 })` resizes it.
 
-- Let cutters stick out past both surfaces. Faces that line up exactly cause trouble.
-- Place the cutter with `.at` or `.center`. `.on()` would put it outside the piece.
-- Cut before grouping, and before anything is attached to the piece.
-
-Cutters keep their names: `flange.hole("bolt hole#3")` has an axis, `radius` and `depth` for joints, and `flange.inner("bolt hole#3").set({ radius: 0.01 })` resizes it.
-
-## Hollow a box
+## hollow: trays and boxes
 
 ```js
 import { box } from "livwerk"
@@ -38,13 +39,11 @@ const tray = box("tray", { size: [0.3, 0.08, 0.2], round: 0.01, mat: { color: "#
 tray.subtract(box("cavity", { size: [0.3 - 2 * t, 0.2, 0.2 - 2 * t], round: 0.006 }).at([0, t, 0]), { round: 0.002 })
 ```
 
-## Fillet an existing edge
+## fillet: round an existing edge
 
-`body.fillet(0.006, [0.1, 0.2, 0.05])` rounds the edge nearest that point. For a plain box or cylinder use `round` in its options, or `.round(0.006, "top")`.
+`body.fillet(0.006, [0.1, 0.2, 0.05])` rounds the edge nearest that point. Plain box or cylinder: `round` in its options, or `.round(0.006, "top")`.
 
-## Melt shapes together
-
-For creatures, clay, snow and anything without hard joints:
+## blend: melt shapes for creatures, clay, snow
 
 ```js
 import { ball, both, limb, look, union } from "livwerk"
@@ -56,6 +55,6 @@ const arms = both((side, s) => limb("arm", { path: [[s * 0.15, 0.28, 0], [s * 0.
 union("figure", body, head, arms, { blend: 0.035, mat: snow })
 ```
 
-Add eyes, buttons and clothes as separate pieces afterwards. The originals still work as targets, so aim at the round one: `eye.on(head.front.turn({ left: 30, up: 15 }), { sink: 0.004 })`. `cell` sets the grid size; smaller is finer and slower, so leave it out while shaping.
-
-More: joints uses holes as axes; export covers fusing for 3D printing.
+- Add eyes, buttons and clothes afterwards as separate pieces.
+- The originals still work as targets; aim at the round one: `eye.on(head.front.turn({ left: 30, up: 15 }), { sink: 0.004 })`.
+- `cell` sets the grid size: smaller is finer and slower. Leave it out while shaping.

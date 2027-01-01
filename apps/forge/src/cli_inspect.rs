@@ -3,7 +3,7 @@ use crate::env::env;
 use crate::script::{Core, run_src};
 use crate::talk::{Sight, differ, noted, picture, placed, question};
 use crate::voice::tell;
-use engine_api::ApiError;
+use engine_api::{ApiError, json};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -16,7 +16,7 @@ pub(super) fn single(args: &[String]) -> Result<bool, ApiError> {
     while let Some(a) = it.next() {
         if !a.starts_with("--") { continue; }
         match a {
-            "--json" | "--quiet" | "--studio" | "--no-cache" | "--draft" | "--trust" => continue,
+            "--json" | "--quiet" | "--trace" | "--studio" | "--no-cache" | "--draft" | "--trust" => continue,
             "--var" | "--parts" | "--assets" | "--detail" | "--budget" => {}
             "--pick" => {}
             "--preview" | "--views" | "--cell" if seen.insert(a) => {}
@@ -57,6 +57,30 @@ pub(super) fn query(rest: &mut Vec<String>, opts: &crate::runout::Opts) -> Resul
     Ok(made)
 }
 
+pub(super) fn unsaved(core: &Core, res: Result<(), String>, t0: std::time::Instant, src: &str) -> i32 {
+    if let Some(k) = &core.keep {
+        k.tidy(core.started);
+    }
+    let (objects, secs) = (core.ctx.get::<crate::stage::Stage>().objs.len(), t0.elapsed().as_secs_f64());
+    let error = res.err().map(|e| crate::runout::told(core, &e));
+    let code = if error.is_some() { 1 } else if core.failed_checks > 0 { 3 } else { 0 };
+    if core.json {
+        let error = error.map_or(json!(null), |e| json!({"code": e.code, "msg": e.msg, "hint": e.hint}));
+        let report = json!({"ok": code == 0, "error": error, "objects": objects, "ms": (secs * 1000.0).round(), "warnings": core.warnings});
+        tell!("{}", crate::outro::digest(core, &report, None, code));
+        return code;
+    }
+    if let Some(e) = error {
+        return fail(&e, false);
+    }
+    placed(core);
+    if !core.terse {
+        let head = if code == 3 { crate::outro::failed(core.failed_checks) } else { "OK".into() };
+        tell!("{head} · {} · {secs:.1} s · not saved (no --out)\nIssues: livwerk ask {src}", crate::outro::objects(objects));
+    }
+    code
+}
+
 pub(super) fn dispatch(core: Rc<RefCell<Core>>, src: &str, rest: &[String], out_path: Option<String>, sight: &Sight,
     preview: Option<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
     let what = rest[0].as_str();
@@ -85,7 +109,7 @@ pub(super) fn dispatch(core: Rc<RefCell<Core>>, src: &str, rest: &[String], out_
     match got {
         Ok(v) => {
             tell!("{}", v.replacen('{', &format!("{{\"step\":{step},"), if what == "ask" || single { 0 } else { 1 }));
-            placed(&core.borrow(), true);
+            placed(&core.borrow());
             crate::imprint::stamp(&core.borrow(), src, &core.borrow().pics);
             if what == "ask" && v.contains("\"Intersection\"") {
                 crate::voice::err(crate::outro::JOINED);

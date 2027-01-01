@@ -1,6 +1,6 @@
-# Trees
+# Trees: broadleaf, pine, bare
 
-livwerk.mesh.tree grows a tree from its root at the origin. With only a height and a seed you get a broadleaf tree without leaves. stems are the trunk and main limbs as paths; crown lists clouds that the twigs grow into.
+livwerk.mesh.tree grows a tree, root at the origin. Height and seed alone give a broadleaf tree without leaves. stems: trunk and main limbs as paths. crown: clouds the twigs grow into. Colors are linear RGB, 0 to 1.
 
 ```js
 import { livwerk, look } from "livwerk"
@@ -12,7 +12,7 @@ livwerk.mesh.tree({
 })
 ```
 
-Colors here are linear RGB from 0 to 1. A pine has a straight trunk, level limbs and flat clouds:
+Pine: straight trunk, level limbs, flat clouds.
 
 ```js
 import { cosd, livwerk, look, sind } from "livwerk"
@@ -31,5 +31,5 @@ livwerk.mesh.tree({
 })
 ```
 
-Bare winter tree: crown clouds at the limb ends, points: 4000, wander: 0.45 and no leaf. An airy crown: light: {}. Fewer triangles for distant trees: thin: 0.02, twigs: {}.
-For many trees, use instances: help repetition, crowd. Every option: help mesh.tree.
+Bare winter tree: crown clouds at the limb ends, points: 4000, wander: 0.45, no leaf. Airy crown: light: {}. Distant trees: thin: 0.02, twigs: {}.
+Many trees: help repetition crowd. Every option: help mesh.tree.
