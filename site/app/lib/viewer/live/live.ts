@@ -9,6 +9,7 @@ import { type Style, Looks } from './looks'
 import { Post } from './post'
 import type { Setting } from './setting'
 import { merge } from './setting'
+import { Ocean } from './sea'
 import { jig } from './shadow'
 import { Dome } from './sky'
 import { Governor, type Tier, grades } from './tier'
@@ -49,6 +50,7 @@ export class Live {
   focus = 4
   private turf: Turf | null = null
   private grown?: Meadow
+  private sea?: Ocean
   ambient?: Ambient
   disposed = false
   onTier?: (tier: Tier) => void
@@ -113,17 +115,34 @@ export class Live {
     this.camera.far = s.camera.far
     this.dome.set(s.sky, this.grade.sky)
     this.lights.set(s, this.grade.shadow, this.dome)
-    this.enclose()
+    this.rooms()
+    this.sea?.dispose()
+    this.sea = s.sea && this.heaven ? new Ocean(this, s.sea) : undefined
     this.looks.use(this.looks.style)
     this.post.rebuild()
     this.look(this.lens)
     this.onSetting?.()
   }
 
-  private enclose() {
-    const { rooms, sky } = this.setting
-    this.ambient?.dispose()
-    this.ambient = rooms && sky.kind === 'air' && this.grade.ambient ? new Ambient(this, new T.Box3(new T.Vector3(...rooms.low), new T.Vector3(...rooms.high))) : undefined
+  enclose(box: T.Box3 | null) {
+    const can = this.setting.sky.kind === 'air' && this.grade.ambient
+    if (!can) {
+      if (this.ambient) this.post.rebuild()
+      this.ambient?.dispose()
+      this.ambient = undefined
+      return
+    }
+    if (!this.ambient && box) {
+      this.ambient = new Ambient(this)
+      this.post.rebuild()
+    }
+    this.ambient?.enclose(box)
+    this.touch()
+  }
+
+  private rooms() {
+    const { rooms } = this.setting
+    this.enclose(rooms && new T.Box3(new T.Vector3(...rooms.low), new T.Vector3(...rooms.high)))
   }
 
   setQuality(quality: Quality) {
@@ -138,7 +157,7 @@ export class Live {
     this.dome.set(this.setting.sky, this.grade.sky)
     this.lights.set(this.setting, this.grade.shadow, this.dome)
     this.meadow(this.turf)
-    this.enclose()
+    this.rooms()
     this.post.rebuild()
     this.fit()
     this.onTier?.(tier)
@@ -276,6 +295,7 @@ export class Live {
     this.eye.hidden?.dispose()
     this.ambient?.dispose()
     this.grown?.dispose()
+    this.sea?.dispose()
     this.ticks.clear()
     this.looks.dispose()
     this.blocks.clear()

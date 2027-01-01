@@ -6,6 +6,7 @@ import { type Model, boxOf, freeModel, makeLoader, readModel } from '../model'
 import { operable } from '../operate'
 import { Player } from '../player'
 import { reuse } from '../reuse'
+import { type Weather, weatherIn } from './air/read'
 import { lawn } from './lawn'
 import { Live, type Quality } from './live'
 import type { Setting } from './setting'
@@ -29,7 +30,7 @@ export class LiveStage {
   private replan?: ReturnType<typeof setTimeout>
   private epoch = 0
 
-  constructor(host: HTMLElement, device: GPUDevice, private describe: (box?: T.Box3) => Setting, failed: (cause: unknown) => void) {
+  constructor(host: HTMLElement, device: GPUDevice, private describe: (box?: T.Box3, weather?: Weather | null) => Setting, failed: (cause: unknown) => void) {
     this.live = new Live(host, device, describe(), failed)
     Object.assign(this.live.canvas, { live: this.live })
     this.controls = new OrbitControls(this.live.camera, this.live.canvas)
@@ -92,11 +93,12 @@ export class LiveStage {
   }
 
   refresh() {
-    this.live.set(this.describe(this.model?.box))
+    this.live.set(this.describe(this.model?.box, weatherIn(this.model?.root)))
     this.range()
   }
 
   private sow() {
+    for (const o of this.model?.parts.get('sea') ?? []) o.visible = !this.live.setting.sea
     const { turf, floor } = this.live.setting
     this.live.meadow(turf && floor && this.model ? lawn(turf, floor.at[1], this.model.root) : null)
   }
