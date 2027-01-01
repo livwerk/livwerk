@@ -10,6 +10,7 @@ use std::sync::Arc;
 pub const FAR: &str = "world.far";
 pub const LEAF: &str = "world.leaf";
 const PLAIN: usize = 1200;
+const SPOTS: usize = 1500;
 const FLAT: f32 = 0.07;
 const LEAST: [usize; 2] = [40, 10];
 
@@ -186,18 +187,25 @@ fn parts(gear: &Value, ids: &[String]) -> (Vec<Move>, BTreeMap<String, usize>) {
     (moves, rides)
 }
 
-fn off(full: &Mesh, m: &Mesh) -> f32 {
+fn spread(m: &Mesh) -> impl Iterator<Item = V3> + '_ {
+    let mut sum = 0f64;
+    let to: Vec<f64> = (0..m.nt()).map(|t| { sum += len(m.face_normal(t)) as f64 + 1e-12; sum }).collect();
+    (0..SPOTS).map(move |k| {
+        let at = (k as f64 + 0.5) / SPOTS as f64 * sum;
+        let p = m.tri_pos(to.partition_point(|x| *x < at).min(m.nt() - 1));
+        let (u, v) = ((k as f32 * 0.754_877_7).fract(), (k as f32 * 0.569_840_3).fract());
+        let (u, v) = if u + v > 1.0 { (1.0 - u, 1.0 - v) } else { (u, v) };
+        add(p[0], add(mul(sub(p[1], p[0]), u), mul(sub(p[2], p[0]), v)))
+    })
+}
+
+fn off(full: &Mesh, m: &Mesh, share: f32) -> f32 {
     let tris: Vec<[V3; 3]> = (0..m.nt()).map(|t| m.tri_pos(t)).collect();
     let tree = Bvh::build(&tris);
     let (lo, hi) = full.bounds();
     let far = dist(lo, hi).max(1e-3);
-    let step = (full.nt() / 500).max(1);
-    let mut l: Vec<f32> = (0..full.nt()).step_by(step).map(|t| {
-        let p = full.tri_pos(t);
-        let c = mul(add(add(p[0], p[1]), p[2]), 1.0 / 3.0);
-        tree.nearest(c, far).map_or(far, |x| x.2.sqrt())
-    }).collect();
-    let k = (l.len() * 9 / 10).min(l.len() - 1);
+    let mut l: Vec<f32> = spread(full).map(|p| tree.nearest(p, far).map_or(far, |x| x.2.sqrt())).collect();
+    let k = ((l.len() as f32 * share) as usize).min(l.len() - 1);
     *l.select_nth_unstable_by(k, f32::total_cmp).1
 }
 
@@ -255,7 +263,8 @@ impl Kind {
                 continue;
             }
             let worn = if rich { 0.0 } else { FLAT * shown };
-            last = off(&plain, &mesh).max(last * 1.2).max(worn).max(1e-4);
+            let gone = if leafy { off(&plain, &mesh, 0.9) } else { off(&plain, &mesh, 0.985).max(off(&mesh, &plain, 0.985)) };
+            last = gone.max(last * 1.2).max(worn).max(1e-4);
             self.lods.push(Lod { mesh, err: last });
             want /= 4;
         }

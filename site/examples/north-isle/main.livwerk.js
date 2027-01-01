@@ -37,7 +37,7 @@ const color = (p) => {
   return wide > 0.08 ? "#61763a" : patch > 0 ? "#6c7f3f" : "#56703a"
 }
 
-const wooded = (p) => clamp((world.fbm(p.x, p.z, { size: 380, seed: 61, octaves: 3 }) + forest - 0.5) * 6) * clamp((150 - p.y) / 50)
+const wooded = (p) => clamp((world.fbm(p.x, p.z, { size: 380, seed: 61, octaves: 3 }) + forest - 0.5) * 6) * clamp((150 - p.y) / 50) * soft(150, 300, Math.hypot(p.x - village[0], p.z - village[1]))
 const row = (from, step, count, make) => Array.from({ length: count }, (_, i) => make(from[0] + step[0] * i, from[1] + step[1] * i, i))
 const [vx, vz] = village, tints = ["red", "white", "ochre"]
 
@@ -80,8 +80,8 @@ export const isle = world("north-isle", {
 
 const spot = (x, up, z) => [x, isle.height(x, z) + up, z]
 if (view === "stills") {
-  const still = (name, eye, look, lens = 28) => render("architecture", { name, size: [960, 540], spp: 48, fog: 0, lens, eye, look })
-  still("village", spot(vx - 215, 9, vz + 60), spot(vx + 40, 3, vz - 40))
+  const still = (name, eye, look, lens = 28, size = [960, 540]) => render("architecture", { name, size, spp: 48, fog: 0, lens, eye, look })
+  still("village", spot(vx - 250, 30, vz + 40), spot(vx + 30, 0, vz - 110), 30, [960, 720])
   still("shore", spot(vx - 330, 40, vz + 560), spot(vx + 150, 20, vz - 300))
   still("home", spot(vx - 150, 2.6, vz - 70), spot(vx - 150, 1.9, vz - 84), 20)
 }
