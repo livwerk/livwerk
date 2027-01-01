@@ -54,6 +54,7 @@ fn reach(p: &Path) -> Option<(TcpStream, String)> {
 }
 
 fn start(stamp: &str) -> Option<()> {
+    engine_core_lane::detach_streams();
     let mut c = command(&[])?;
     c.args(["--resident", stamp]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     #[cfg(unix)]

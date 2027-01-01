@@ -17,6 +17,7 @@ path = "src/main.rs"
 
 [dependencies]
 engine-core-base = { workspace = true }
+engine-core-lane = { workspace = true }
 engine-core-mesh = { workspace = true }
 engine-api = { workspace = true }
 engine-assets = { workspace = true }

@@ -426,6 +426,7 @@ dependencies = [
  "engine-api",
  "engine-assets",
  "engine-core-base",
+ "engine-core-lane",
  "engine-core-mesh",
  "engine-core-trace",
  "engine-fmesh",

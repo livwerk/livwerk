@@ -38,6 +38,10 @@ pub fn lead() {
     os::set(1, Some(false));
 }
 
+pub fn detach_streams() {
+    os::detach_streams();
+}
+
 pub struct Berth(());
 
 pub fn berth() -> Berth {
@@ -97,9 +101,17 @@ mod os {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn GetCurrentThread() -> isize;
+        fn GetStdHandle(which: u32) -> isize;
+        fn SetHandleInformation(handle: isize, mask: u32, flags: u32) -> i32;
         fn SetThreadPriority(thread: isize, priority: i32) -> i32;
         fn GlobalMemoryStatusEx(info: *mut Memory) -> i32;
         fn SetThreadInformation(thread: isize, class: i32, info: *const Throttle, size: u32) -> i32;
+    }
+
+    pub fn detach_streams() {
+        for which in [-10i32, -11, -12] {
+            unsafe { SetHandleInformation(GetStdHandle(which as u32), 1, 0) };
+        }
     }
 
     pub fn room() -> u64 {
@@ -121,6 +133,8 @@ mod os {
 
 #[cfg(not(windows))]
 mod os {
+    pub fn detach_streams() {}
+
     pub fn room() -> u64 {
         u64::MAX
     }
