@@ -1,3 +1,4 @@
+mod cmd_fur; mod fur; mod fur_cast; mod fur_comb; mod fur_sway; mod reel_coat; mod reel_trail; mod ride;
 mod arap; mod args; mod ask; mod atlas; mod audit; mod audit_view; mod bake; mod bake2; mod bale; mod ballnrm; mod bite; mod blend; mod blend_anim;
 mod blend_assets; mod blend_attr; mod blend_bbone; mod blend_bbskin; mod blend_bones; mod blend_bpt; mod blend_check; mod blend_clips; mod blend_con;
 mod blend_conact; mod blend_concurve; mod blend_coneval; mod blend_contrack; mod blend_curve; mod blend_drv; mod blend_drveval; mod blend_expr;
@@ -24,7 +25,7 @@ mod quad; mod rain; mod ray; mod rays; mod reel; mod reel_calm; mod reel_cast; m
 mod relief; mod remesh; mod retarget; mod retopo; mod rewrite; mod rig; mod rigfit; mod rim; mod rims; mod rise; mod rmesh; mod route; mod route_room; mod rt_clean; mod rt_consist; mod rt_dump;
 mod rt_extract; mod rt_feat; mod rt_field; mod rt_finish; mod rt_graph; mod rt_opt; mod rt_pure; mod rt_smooth; mod rt_sym; mod rt_thin; mod rt_uv;
 mod runout; mod scene; mod script; mod sdf; mod sections; mod seen; mod sel; mod selcolor; mod selfhit; mod serve; mod sew; mod sew_panel;
-mod sew_sim; mod sha256; mod sheet; mod shade_memo; mod shelf; mod shell; mod sight; mod sim; mod sim_cloth; mod sim_keep; mod sim_soft; mod sim_watch; mod simplify; mod simplify_uv;
+mod sew_sim; mod sha256; mod sheet; mod shade_memo; mod shelf; mod shell; mod sight; mod sim; mod sim_hits; mod sim_keep; mod sim_make; mod sim_rope; mod sim_soft; mod sim_step; mod sim_watch; mod simplify; mod simplify_uv;
 mod slice; mod sm; mod smoke; mod solid; mod space; mod splash; mod splat_ply; mod spray; mod stage; mod steps; mod still; mod stock_bake; mod stock_bark; mod stock_bed; mod stock_cast; mod stock_cut; mod stock_metal; mod stock_rock; mod stock_slab; mod stock_stone; mod stock_trowel; mod stock_wood; mod stone; mod stroke; mod studio;
 mod surface; mod suv; mod suv_work; mod swe; mod sweep; mod talk; mod text3d; mod thaw; mod thin; mod thread; mod tnoise; mod toon; mod touch; mod tree; mod tree_light; mod trim; mod tree_mesh;
 mod ttf; mod turned; mod types; mod types_ts; mod unit; mod unwrap; mod usda; mod vary; mod version; mod view; mod visible; mod voice; mod vox; mod warp; mod way; mod wear; mod wear_size; mod weights; mod wtransfer; mod zone;
@@ -79,6 +80,7 @@ impl Plugin for ForgePlugin {
         still::register(reg);
         cmd_curvy::register(reg);
         cmd_sim::register(reg);
+        cmd_fur::register(reg);
         cmd_smoke::register(reg);
         if trial() {
             cmd_water::register(reg);

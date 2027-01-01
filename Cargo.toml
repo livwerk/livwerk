@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["gpu","core/base","core/lane","core/mesh","core/trace","api","jshost","jsabi","jsweb","assets","apps/fmesh","apps/forge","apps/forgenode","apps/forgeweb","tools/crates/uastc"]
+members = ["gpu","core/base","core/lane","core/mesh","core/sim","core/trace","api","jshost","jsabi","jsweb","assets","apps/fmesh","apps/forge","apps/forgenode","apps/forgeweb","tools/crates/uastc"]
 default-members = ["apps/forge"]
 
 [workspace.package]
@@ -13,6 +13,7 @@ license-file = "LICENSE"
 engine-core-base = { path = "core/base" }
 engine-core-lane = { path = "core/lane" }
 engine-core-mesh = { path = "core/mesh" }
+engine-core-sim = { path = "core/sim" }
 engine-core-trace = { path = "core/trace" }
 engine-api = { path = "api" }
 engine-assets = { path = "assets" }
