@@ -49,6 +49,7 @@ export class AirGPU {
   readonly sky: T.Texture
   readonly domes: [T.Texture, T.Texture]
   readonly env: T.Texture
+  readonly noise: T.Texture
   ready = false
 
   constructor(private device: GPUDevice, readonly size: [number, number]) {
@@ -63,6 +64,7 @@ export class AirGPU {
     this.sky = wrap(sky)
     this.domes = [wrap(domes[0]), wrap(domes[1])]
     this.env = wrap(env, T.EquirectangularReflectionMapping)
+    this.noise = Object.assign(wrap(body), { isData3DTexture: true, image: { width: SIDE, height: SIDE, depth: SIDE }, type: T.UnsignedByteType, wrapR: T.RepeatWrapping, wrapT: T.RepeatWrapping })
     const sampler = (edge: GPUAddressMode) => device.createSampler({ addressModeU: edge, addressModeV: edge, addressModeW: edge, magFilter: 'linear', minFilter: 'linear' })
     const hold = sampler('clamp-to-edge'), around = sampler('repeat')
     this.params = device.createBuffer({ size: SLOT * (TURNS + 1), usage: UNIFORM })
@@ -199,7 +201,7 @@ export class AirGPU {
 
   dispose() {
     for (const t of this.made) t.destroy()
-    for (const t of [this.sky, this.env, ...this.domes]) t.dispose()
+    for (const t of [this.sky, this.env, this.noise, ...this.domes]) t.dispose()
     this.params.destroy()
   }
 }

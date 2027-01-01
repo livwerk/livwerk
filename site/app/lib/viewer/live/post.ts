@@ -2,11 +2,12 @@ import * as T from 'three/webgpu'
 import { Fn, context, mrt, normalView, output, pass, positionWorld, roughness, rtt, vec4, velocity } from 'three/tsl'
 import type { Live } from './live'
 import { focus, shutter } from './lens'
+import { meter } from './meter'
 import { mirror } from './mirror'
 import { mist } from './mist'
 import { type Color, type Frame, type Step, basic } from './steps'
 
-export const builtin: Record<string, Step> = { ...basic, mirror, mist, focus, shutter }
+export const builtin: Record<string, Step> = { ...basic, mirror, mist, meter, focus, shutter }
 
 const clearOf = (node: (object: T.Object3D | null) => T.Node) => Fn((builder: T.NodeBuilder) => builder.material?.transparent ? vec4(0) : node(builder.object) as T.Node<'vec4'>)()
 const still = (o: T.Object3D | null) => o instanceof T.InstancedMesh ? !o.userData.moving : !!o?.userData.still
@@ -17,6 +18,7 @@ export class Post {
   private trash: { dispose(): void }[] = []
   private syncs: (() => void)[] = []
   private stale = true
+  private again = false
   readonly off = new Set<string>()
 
   constructor(private live: Live) {
@@ -26,6 +28,15 @@ export class Post {
 
   rebuild() {
     this.stale = true
+  }
+
+  retry() {
+    this.again = true
+  }
+
+  get depth() {
+    const backend = this.live.renderer.backend as unknown as { get(t: unknown): { texture?: GPUTexture } }, d = this.main?.renderTarget.depthTexture
+    return d ? backend.get(d).texture : undefined
   }
 
   steps() {
@@ -52,7 +63,7 @@ export class Post {
     const targets = mrt({ output, normal: clearOf(() => vec4(normalView, roughness)), velocity: clearOf(o => vec4(still(o) ? drift : velocity, 0, 1)) })
     for (const name of ['normal', 'velocity']) targets.setBlendMode(name, new T.BlendMode(T.MaterialBlending))
     main.setMRT(targets)
-    const color = main.getTextureNode(), next: T.Node[] = [], given: object[] = []
+    const color = main.getTextureNode(), next: T.Node[] = [], given: Record<string, T.Node> = {}
     const frame: Frame = {
       live,
       color,
@@ -62,10 +73,16 @@ export class Post {
       keep,
       sync: update => { this.syncs.push(update) },
       texture: input => input as unknown === color ? color : keep(rtt(input, null, null, { resolutionScale: grade.scale }) as unknown as T.TextureNode),
-      later: (node, use) => { next.push(node); given.push(use) },
+      later: (node, use) => {
+        if (node) next.push(node)
+        for (const [key, value] of Object.entries(use)) {
+          const under = given[key] as Color | undefined, over = value as Color
+          given[key] = under && key.startsWith('indirect') ? vec4(over.rgb.add(under.rgb.mul(over.a.oneMinus())), over.a.oneMinus().mul(under.a.oneMinus()).oneMinus()) : value
+        }
+      },
     }
     for (const step of steps) step.gather?.(frame)
-    if (given.length) main.contextNode = context(Object.assign({}, ...given)) as unknown as T.ContextNode<unknown>
+    if (Object.keys(given).length) main.contextNode = context(given) as unknown as T.ContextNode<unknown>
     let out = color as unknown as Color
     for (const step of steps) out = step.make?.(out, frame) ?? out
     for (const node of next) out = out.add((node as Color).r.mul(0)) as Color
@@ -77,6 +94,11 @@ export class Post {
     if (this.stale) this.build()
     for (const s of this.syncs) s()
     this.pipeline.render()
+    if (this.again && this.live.cover?.maps.every(m => m.map)) {
+      this.again = false
+      this.rebuild()
+      this.live.touch()
+    }
   }
 
   async compile(root: T.Object3D) {

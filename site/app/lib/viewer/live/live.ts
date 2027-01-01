@@ -1,5 +1,7 @@
 import * as T from 'three/webgpu'
 import { uniform } from 'three/tsl'
+import { Ambient } from './ambient/ambient'
+import { Hidden } from './batch/hidden'
 import { Blocks } from './blocks'
 import { type Turf, Meadow } from './grass'
 import { Lights } from './lights'
@@ -36,7 +38,10 @@ export class Live {
   private lens: number
   readonly now = uniform(new T.Matrix4())
   readonly before = uniform(new T.Matrix4())
-  readonly eye = { position: new T.Vector3(), scale: 1, limit: 1 }
+  readonly eye = { position: new T.Vector3(), scale: 1, limit: 1, frustum: new T.Frustum(), hidden: undefined as Hidden | undefined }
+  gain = 1
+  private full = 6
+  cut = true
   setting: Setting
   tier: Tier = 'high'
   playing = true
@@ -44,6 +49,7 @@ export class Live {
   focus = 4
   private turf: Turf | null = null
   private grown?: Meadow
+  ambient?: Ambient
   disposed = false
   onTier?: (tier: Tier) => void
 
@@ -78,6 +84,7 @@ export class Live {
   async init() {
     await this.renderer.init()
     if (this.disposed) return
+    this.eye.hidden = new Hidden(this.device)
     this.device.addEventListener('uncapturederror', this.report)
     this.apply()
     this.fit()
@@ -99,16 +106,22 @@ export class Live {
 
   private apply() {
     const s = this.setting = merge(this.base, this.looks.style?.setting)
-    this.renderer.toneMappingExposure = s.exposure
     this.scene.fog = s.haze.density ? new T.FogExp2(s.haze.color, s.haze.density) : null
     this.scene.environmentIntensity = s.environment
     this.camera.near = s.camera.near
     this.camera.far = s.camera.far
     this.dome.set(s.sky, this.grade.sky)
     this.lights.set(s, this.grade.shadow, this.dome)
+    this.enclose()
     this.looks.use(this.looks.style)
     this.post.rebuild()
-    this.look(s.lens)
+    this.look(this.lens)
+  }
+
+  private enclose() {
+    const { rooms, sky } = this.setting
+    this.ambient?.dispose()
+    this.ambient = rooms && sky.kind === 'air' && this.grade.ambient ? new Ambient(this, new T.Box3(new T.Vector3(...rooms.low), new T.Vector3(...rooms.high))) : undefined
   }
 
   setQuality(quality: Quality) {
@@ -123,6 +136,7 @@ export class Live {
     this.dome.set(this.setting.sky, this.grade.sky)
     this.lights.set(this.setting, this.grade.shadow, this.dome)
     this.meadow(this.turf)
+    this.enclose()
     this.post.rebuild()
     this.fit()
     this.onTier?.(tier)
@@ -141,7 +155,13 @@ export class Live {
   }
 
   shade(box?: T.Box3) {
+    this.full = 4
     this.lights.shade(box)
+    if (box && this.ambient?.box.intersectsBox(box)) this.ambient.renew()
+  }
+
+  more() {
+    return import('./more')
   }
 
   compile(root: T.Object3D) {
@@ -188,7 +208,7 @@ export class Live {
         else this.governor.rest()
       } catch (e) { return this.failed(e) }
     }
-    if (this.cover?.busy) this.due = Math.max(this.due, 1)
+    if (this.cover?.busy || this.ambient?.busy) this.due = Math.max(this.due, 1)
     if (this.due || this.flying) this.frame ||= requestAnimationFrame(this.loop)
   }
 
@@ -208,7 +228,15 @@ export class Live {
     this.blocks.group.updateMatrixWorld()
     if (this.blocks.sync()) this.shade()
     this.lights.frame(this.camera)
+    this.eye.frustum.setFromProjectionMatrix(this.now.value, this.camera.coordinateSystem, this.camera.reversedDepth)
+    this.eye.hidden?.aim(this.camera)
+    this.blocks.cull(true)
+    this.ambient?.frame()
+    this.blocks.cull(!!this.cover?.drawing || this.full-- > 0)
+    this.renderer.toneMappingExposure = this.setting.exposure * this.gain
     this.post.render()
+    this.cut = false
+    if (this.eye.hidden) this.eye.hidden.take(this.post.depth, this.now.value, this.camera)
   }
 
   private paint() {
@@ -243,6 +271,8 @@ export class Live {
     cancelAnimationFrame(this.frame)
     this.watcher.disconnect()
     this.device.removeEventListener('uncapturederror', this.report)
+    this.eye.hidden?.dispose()
+    this.ambient?.dispose()
     this.grown?.dispose()
     this.ticks.clear()
     this.looks.dispose()

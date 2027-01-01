@@ -76,7 +76,7 @@ fn air_haze(color: vec4f, p: vec3f, eye: vec3f, clear_tex: texture_2d<f32>, samp
     let far = length(v);
     let d = v / max(far, 1e-4);
     let km = far * 0.001;
-    let thin = exp(-(vec3f(5.802e-3, 13.558e-3, 33.1e-3) + vec3f(4.44e-3 * haze)) * km);
+    let thin = exp(-(vec3f(5.802e-3, 13.558e-3, 33.1e-3) + vec3f(0.02 * haze * exp(-max(min(eye.y, p.y), 0.0) / 1200.0))) * km);
     let low = air_clear(normalize(vec3f(d.x, max(d.y, 0.012), d.z)), clear_tex, samp);
     var c = color.rgb * thin + low * (vec3f(1.0) - thin);
     if (fog.x > 0.0) {

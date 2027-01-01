@@ -132,6 +132,10 @@ export class SunShadow extends T.ShadowBaseNode {
     return this.levels.some(l => l.want)
   }
 
+  get drawing() {
+    return this.levels.some(l => l.caster.shadow.needsUpdate)
+  }
+
   get maps() {
     return this.levels.map(l => ({ map: l.caster.shadow.map?.depthTexture ?? null, at: l.at, reach: l.reach, range: l.range }))
   }

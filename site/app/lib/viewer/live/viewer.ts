@@ -120,6 +120,7 @@ export class LiveStage {
       if (this.model) this.aim(this.model.box, SIDES[name] ?? SIDES.home!, 1.3)
     }
     this.controls.update()
+    this.live.cut = true
     this.live.touch()
   }
 

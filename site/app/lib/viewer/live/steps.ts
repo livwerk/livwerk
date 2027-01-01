@@ -17,7 +17,7 @@ export interface Frame {
   keep<X extends { dispose(): void }>(item: X): X
   sync(update: () => void): void
   texture(input: Color): T.TextureNode
-  later(node: T.Node, use: Record<string, T.Node>): void
+  later(node: T.Node | null, use: Record<string, T.Node>): void
 }
 
 export interface Step {
@@ -79,4 +79,11 @@ const crisp: Step = {
   make: (input, { keep }) => keep(sharpen(input, 0.5)) as unknown as Color,
 }
 
-export const basic: Record<string, Step> = { occlusion, steady, glow, tone, crisp }
+const ambient: Step = {
+  order: AT.light - 10,
+  gather({ live, later }) {
+    if (live.ambient) later(null, live.ambient.nodes())
+  },
+}
+
+export const basic: Record<string, Step> = { ambient, occlusion, steady, glow, tone, crisp }

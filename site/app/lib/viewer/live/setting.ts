@@ -40,6 +40,7 @@ export interface Setting {
   haze: { color: number; density: number }
   floor: { color: number; rough: number; size: number; at: Triple } | null
   turf: { color: number; dry: number; height: number; density: number } | null
+  rooms: { low: Triple; high: Triple } | null
   occlusion: { radius: number; thickness: number; amount: number }
   glow: { power: number; radius: number; from: number }
   mist: { density: number; reach: number; power: number }
@@ -47,6 +48,7 @@ export interface Setting {
   optics: { aperture: number; shutter: number }
   tone: 'filmic' | 'neutral' | 'agx'
   exposure: number
+  adapt: { low: number; high: number; key: number } | null
   surfaces: Record<string, Surface>
   views: Record<string, View>
   lens: number

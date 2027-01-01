@@ -14,6 +14,7 @@ export const mist: Step = {
     const on = !!heaven && !!cover && steps > 0 && (setting.mist.density > 0 || heaven.fog.value.x > 0)
     if (heaven) heaven.fog.value.w = on ? 1 : 0
     if (!on) return null
+    if (cover!.maps.some(m => !m.map)) { live.post.retry(); return null }
     const thin = uniform(new T.Vector4()), world = uniform(new T.Matrix4()), inverse = uniform(new T.Matrix4()), eye = uniform(new T.Vector3())
     sync(() => {
       const { density, reach, power } = live.setting.mist

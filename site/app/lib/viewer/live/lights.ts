@@ -1,10 +1,12 @@
 import * as T from 'three/webgpu'
-import { mix, output, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
+import { mix, mx_noise_float, output, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
 import { sunlight, toward } from './air/air'
 import type { Heaven } from './air/heaven'
 import type { Setting } from './setting'
 import { SunShadow } from './shadow'
 import type { Dome } from './sky'
+
+const tint = (c: number) => uniform(new T.Color(c)) as unknown as T.Node<'vec3'>
 
 export class Lights {
   sun = new T.DirectionalLight()
@@ -98,6 +100,10 @@ export class Lights {
     if (!s.floor) return
     const { color, rough, size, at } = s.floor
     const mat = new T.MeshStandardNodeMaterial({ color, roughness: rough, metalness: 0 })
+    if (s.turf) {
+      const wide = mx_noise_float(positionWorld.xz.mul(0.045)).mul(0.6).add(mx_noise_float(positionWorld.xz.mul(0.31)).mul(0.3)).add(mx_noise_float(positionWorld.xz.mul(0.006)).mul(0.5)).add(0.4)
+      mat.colorNode = mix(tint(s.turf.color).mul(0.42), tint(s.turf.dry).mul(0.5), wide.clamp(0, 1))
+    }
     const mid = uniform(new T.Vector3(...at))
     if (backdrop) mat.outputNode = vec4(mix(backdrop, output.rgb, smoothstep(1, 0.2, positionWorld.sub(mid).mul(vec3(1, 0, 1)).length().div(size))), 1)
     this.floor = new T.Mesh(new T.CircleGeometry(size, 96).rotateX(-Math.PI / 2), mat)

@@ -1,15 +1,16 @@
 import * as T from 'three/webgpu'
 import { type Made, coarse } from './coarse'
+import type { Hidden } from './hidden'
 
 const HELD = 1
 const HEAVY = 700
 
-interface Entry { batch: T.BatchedMesh; id: number; local?: T.Matrix4 }
+interface Entry { batch: T.BatchedMesh; id: number; local?: T.Matrix4; ball: T.Sphere }
 interface Item { node: T.Mesh; entries: Entry[]; seen: boolean; at: T.Matrix4 }
 interface Row { start: number; count: number; z: number; index: number }
 interface Lot { mesh: T.Mesh; flip: boolean }
 
-export interface Eye { position: T.Vector3; scale: number; limit: number }
+export interface Eye { position: T.Vector3; scale: number; limit: number; hidden?: Hidden; frustum: T.Frustum }
 
 const signature = (g: T.BufferGeometry) => Object.entries(g.attributes).map(([k, a]) => k + a.itemSize + a.array.constructor.name + a.normalized).sort().join()
 
@@ -24,6 +25,7 @@ export class Batches {
   readonly group = new T.Group()
   private items: Item[] = []
   private made: T.BatchedMesh[] = []
+  private balls = new Map<T.BatchedMesh, T.Sphere[]>()
 
   private constructor(private root: T.Object3D, private eye: Eye) {
     this.group.name = 'batches'
@@ -78,13 +80,14 @@ export class Batches {
       shapes.set(g, id)
       levels[id] = fine.get(g)?.ranges
     }
-    const owner: number[] = []
+    const owner: number[] = [], balls: T.Sphere[] = []
     for (const { mesh } of lot) {
       const id = shapes.get(mesh.geometry)!, entries: Entry[] = []
       const many = mesh instanceof T.InstancedMesh ? mesh.count : 1
       for (let i = 0; i < many; i++) {
-        const at = batch.addInstance(id), entry: Entry = { batch, id: at }
+        const at = batch.addInstance(id), entry: Entry = { batch, id: at, ball: new T.Sphere() }
         owner[at] = id
+        balls[at] = entry.ball
         if (mesh instanceof T.InstancedMesh) {
           mesh.getMatrixAt(i, entry.local = new T.Matrix4())
           if (mesh.instanceColor) { mesh.getColorAt(i, tint); batch.setColorAt(at, tint) }
@@ -96,24 +99,34 @@ export class Batches {
       this.items.push(item)
       mesh.layers.mask = mesh.layers.mask ? 1 << HELD : 0
     }
-    batch.setCustomSort(this.sort(batch, levels, owner))
+    batch.setCustomSort(this.sort(batch, levels, owner, balls))
     this.made.push(batch)
+    this.balls.set(batch, balls)
     this.group.add(batch)
   }
 
   private place(item: Item) {
     item.at.copy(item.node.matrixWorld)
+    const { geometry } = item.node
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere()
     for (const e of item.entries) {
       matrix.copy(item.at)
       if (e.local) matrix.multiply(e.local)
+      e.ball.copy(geometry.boundingSphere!).applyMatrix4(matrix)
       if (e.batch.scale.x < 0) matrix.premultiply(mirror)
       e.batch.setMatrixAt(e.id, matrix)
     }
   }
 
-  private sort(batch: T.BatchedMesh, levels: (Made['ranges'] | undefined)[], owner: number[]) {
+  private sort(batch: T.BatchedMesh, levels: (Made['ranges'] | undefined)[], owner: number[], balls: T.Sphere[]) {
     return (rows: { start: number; count: number; z: number }[], camera: T.Camera) => {
       const list = rows as Row[], ortho = camera as T.OrthographicCamera, flat = ortho.isOrthographicCamera
+      const { hidden } = this.eye
+      if (hidden && !flat) {
+        let n = 0
+        for (const row of list) if (!hidden.covers(balls[row.index]!.center, balls[row.index]!.radius)) list[n++] = row
+        list.length = n
+      }
       const grain = flat ? (ortho.right - ortho.left) / 2048 * 0.9 : 0
       for (const row of list) {
         const id = owner[row.index]!, ranges = levels[id]
@@ -132,6 +145,11 @@ export class Batches {
       }
       list.sort((a, b) => a.start - b.start || a.z - b.z)
     }
+  }
+
+  cull(all: boolean) {
+    const { frustum, hidden } = this.eye
+    for (const [batch, balls] of this.balls) batch.visible = all || balls.some(b => frustum.intersectsSphere(b) && !hidden?.covers(b.center, b.radius))
   }
 
   sync() {

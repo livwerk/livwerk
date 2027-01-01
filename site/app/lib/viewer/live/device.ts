@@ -11,6 +11,8 @@ export async function connect(heavy: boolean) {
     requiredLimits: {
       maxBufferSize: Math.min(most, size),
       maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, size),
+      maxSampledTexturesPerShaderStage: adapter.limits.maxSampledTexturesPerShaderStage,
+      maxSamplersPerShaderStage: adapter.limits.maxSamplersPerShaderStage,
       maxColorAttachmentBytesPerSample: adapter.limits.maxColorAttachmentBytesPerSample,
     },
   })

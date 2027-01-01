@@ -88,6 +88,10 @@ export class Blocks {
     this.changed()
   }
 
+  cull(all: boolean) {
+    for (const b of this.all.values()) b.batches?.cull(all)
+  }
+
   sync() {
     let changed = false
     for (const b of this.all.values()) changed = !!b.batches?.sync() || changed

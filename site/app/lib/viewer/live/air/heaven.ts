@@ -18,7 +18,7 @@ export class Heaven {
   readonly toward = uniform(new T.Vector3(0, 1, 0))
   readonly beam = uniform(new T.Color())
   private disc = uniform(new T.Color())
-  private ground = uniform(new T.Color())
+  readonly ground = uniform(new T.Color())
   private flow = uniform(new T.Vector3())
   private turn = uniform(new T.Vector4(-1, 1, 0, 0))
   private thick = uniform(1)
