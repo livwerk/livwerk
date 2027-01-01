@@ -218,7 +218,7 @@ pub fn probe(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
 }
 
 pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Value, ApiError> {
-    let t0 = Instant::now();
+    let (t0, was) = (Instant::now(), crate::gpu::spent());
     let path = args::path(a, "path")?;
     let size = args::floats(a, "size");
     let (w, h) = (size.first().map_or(1280, |x| *x as u32).clamp(64, 4096) / 2 * 2, size.get(1).map_or(720, |x| *x as u32).clamp(64, 4096) / 2 * 2);
@@ -287,7 +287,7 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     out.thumbs.iter().take(3).enumerate().for_each(|(i, t)| paste(&mut strip, t, i as u32 * (tw + 4), 0));
     let pic = path.with_extension("png");
     crate::cmd_io::save_png(&pic, &strip)?;
-    let mut v = json!({"path": path.display().to_string(), "passes": [pic.display().to_string()], "device": device, "frames": n, "secs": n as f32 / fps, "spp": spp, "issues": issues, "smart": out.filter.as_ref().is_some_and(|f| f.smart()), "cost": out.cost.iter().chain(&look.took).map(|x| (x * 10.0).round() / 10.0).collect::<Vec<f64>>(), "ms": t0.elapsed().as_millis() as u64});
+    let mut v = json!({"path": path.display().to_string(), "passes": [pic.display().to_string()], "device": device, "compile": crate::gpu::spent() - was, "frames": n, "secs": n as f32 / fps, "spp": spp, "issues": issues, "smart": out.filter.as_ref().is_some_and(|f| f.smart()), "cost": out.cost.iter().chain(&look.took).map(|x| (x * 10.0).round() / 10.0).collect::<Vec<f64>>(), "ms": t0.elapsed().as_millis() as u64});
     if !look.cast.worn.is_empty() {
         v["fur"] = fur;
     }

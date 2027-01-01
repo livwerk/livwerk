@@ -14,15 +14,13 @@ fn owen(x: u32, seed: u32) -> u32 {
     lk(x.reverse_bits(), seed).reverse_bits()
 }
 
-fn sobol1(i: u32) -> u32 {
-    let (mut v, mut y) = (1u32 << 31, 0u32);
-    for b in 0..32 {
-        if (i >> b) & 1 == 1 {
-            y ^= v;
-        }
-        v ^= v >> 1;
-    }
-    y
+fn sobol1(back: u32) -> u32 {
+    let mut x = back;
+    x ^= x << 16;
+    x ^= (x & 0x00ff_00ff) << 8;
+    x ^= (x & 0x0f0f_0f0f) << 4;
+    x ^= (x & 0x3333_3333) << 2;
+    x ^ ((x & 0x5555_5555) << 1)
 }
 
 fn hash2(a: u32, b: u32) -> u32 {
@@ -31,8 +29,8 @@ fn hash2(a: u32, b: u32) -> u32 {
 
 pub fn point(key: u32, index: u32, pair: u32) -> [f32; 2] {
     let seed = hash2(key, pair);
-    let i = owen(index, seed);
-    let (x, y) = (owen(i.reverse_bits(), hash2(seed, 1)), owen(sobol1(i), hash2(seed, 2)));
+    let i = lk(index.reverse_bits(), seed);
+    let (x, y) = (owen(i, hash2(seed, 1)), owen(sobol1(i), hash2(seed, 2)));
     [(x >> 8) as f32 * (1.0 / 16_777_216.0), (y >> 8) as f32 * (1.0 / 16_777_216.0)]
 }
 

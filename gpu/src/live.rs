@@ -1,13 +1,13 @@
 use super::coat::Pelt;
 use super::pack::{self, Packed};
 use super::run::device;
-use super::{Soup, shader_source};
+use super::{Needs, Soup, shader_source};
 use engine_core_mesh::v::*;
 use engine_core_trace::{Coat, Frame, Scene, Shot};
 use std::sync::OnceLock;
 use wgpu::util::DeviceExt;
 
-static PIPES: [OnceLock<wgpu::ComputePipeline>; 2] = [const { OnceLock::new() }; 2];
+static PIPES: [OnceLock<wgpu::ComputePipeline>; 16] = [const { OnceLock::new() }; 16];
 static POSE: OnceLock<wgpu::ComputePipeline> = OnceLock::new();
 const POSE_RUN: u32 = 256 * 60_000;
 const BAND_PX: u32 = 1 << 18;
@@ -43,6 +43,7 @@ pub struct Live {
     done: u32,
     sea: Option<pack::Sea>,
     pelt: Option<Pelt>,
+    kind: usize,
 }
 
 pub fn u32s(v: &[u32]) -> Vec<u8> {
@@ -154,12 +155,10 @@ impl Live {
         if let Some(f) = &pelt {
             f.place(&mut tlas, flat + soup.copies.len());
         }
-        let pipe = PIPES[pelt.is_some() as usize].get_or_init(|| {
-            let module = dev.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("gpu_trace"), source: wgpu::ShaderSource::Wgsl(shader_source(pelt.is_some()).into()) });
-            dev.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: Some("gpu_trace"), layout: None, module: &module, entry_point: Some("main"), compilation_options: Default::default(), cache: crate::pipecache::get() })
-        });
+        let needs = Needs::of(shot, soup, sc);
+        let pipe = PIPES[needs.at()].get_or_init(|| crate::pipecache::kernel(dev, shader_source(needs)));
         let mut entries = vec![wgpu::BindGroupEntry { binding: 0, resource: tlas.as_binding() }];
-        let named = [(1, &params), (2, &pos), (3, &nrm), (12, &lamps)].into_iter().chain(bufs.iter().enumerate().map(|(i, b)| (4 + i as u32, b))).chain(accs.iter().enumerate().map(|(i, b)| (13 + i as u32, b))).chain(envs.iter().enumerate().map(|(i, b)| (18 + i as u32, b))).chain([(22, &insts)]).chain(pelt.iter().flat_map(|f| f.buffers()).enumerate().map(|(i, b)| (23 + i as u32, b)));
+        let named = [(1, &params), (2, &pos), (3, &nrm), (12, &lamps)].into_iter().chain(bufs.iter().enumerate().map(|(i, b)| (4 + i as u32, b))).chain(accs.iter().enumerate().map(|(i, b)| (13 + i as u32, b))).chain(envs.iter().enumerate().map(|(i, b)| (18 + i as u32, b)).filter(|(i, _)| *i != 21 || needs.fog)).chain([(22, &insts)]).chain(pelt.iter().flat_map(|f| f.buffers()).enumerate().map(|(i, b)| (23 + i as u32, b)));
         entries.extend(named.map(|(binding, b)| wgpu::BindGroupEntry { binding, resource: b.as_entire_binding() }));
         let rows = ((BAND_PX / w.max(1)).max(8) / 8 * 8).min(h.div_ceil(8) * 8);
         let bands: Vec<(u32, wgpu::Buffer)> = (0..h.div_ceil(rows))
@@ -188,7 +187,7 @@ impl Live {
             let entries: Vec<wgpu::BindGroupEntry> = l.iter().enumerate().map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect();
             ((verts - still - k * POSE_RUN).min(POSE_RUN).div_ceil(256), dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("gpu_trace.pose"), layout: &mover.get_bind_group_layout(0), entries: &entries }))
         }).collect();
-        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, back: { let mut l = vec![0; p.slot.len()]; p.slot.iter().enumerate().for_each(|(t, s)| l[*s as usize] = t as u32); l }, furry: soup.coats.iter().map(|c| c.obj + 1).collect(), slot: p.slot, params, lamps, mats: bufs[3].clone(), pos, rest, xf, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc), pelt };
+        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, back: { let mut l = vec![0; p.slot.len()]; p.slot.iter().enumerate().for_each(|(t, s)| l[*s as usize] = t as u32); l }, furry: soup.coats.iter().map(|c| c.obj + 1).collect(), slot: p.slot, params, lamps, mats: bufs[3].clone(), pos, rest, xf, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc), pelt, kind: needs.at() };
         live.build(gpu, false);
         crate::pipecache::flush();
         if let Some(e) = pollster::block_on(scope.pop()) {
@@ -273,7 +272,7 @@ impl Live {
     pub fn gather(&mut self, spp: u32) -> Result<(), String> {
         let gpu = device()?;
         let (dev, queue) = (&gpu.device, &gpu.queue);
-        let pipe = PIPES[self.pelt.is_some() as usize].get().ok_or("GPU rendering is not set up")?;
+        let pipe = PIPES[self.kind].get().ok_or("GPU rendering is not set up")?;
         for i in 0..spp {
             let (k, t0) = (self.done, std::time::Instant::now());
             queue.write_buffer(&self.params, (pack::SAMPLE_WORD * 4) as u64, &k.to_le_bytes());

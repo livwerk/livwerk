@@ -162,7 +162,7 @@ fn walk_under(s: Surf, n: vec3f, radius: f32, tint: vec3f) -> Under {
     var p = s.p + n * (-1e-4 * (1.0 + length(s.p)));
     var d = cosine(-n);
     var k = vec3f(1.0);
-    for (var i = 0; i < 24; i++) {
+    for (var i = 0u; i < upto(24u); i++) {
         let step = -log(max(1.0 - rnd(), 1e-6)) * radius;
         let h = closest(p, d, 0.0, step, false);
         if h.found {

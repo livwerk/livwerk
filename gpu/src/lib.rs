@@ -10,6 +10,7 @@ mod run;
 pub use clean::{Filter, Near, SLOTS, Whole};
 pub use coat::bytes as coat_bytes;
 pub use live::Live;
+pub use pipecache::{notify, spent};
 
 use engine_core_mesh::v::*;
 use engine_core_trace::{Coat, Frame, Scene, Shot};
@@ -52,15 +53,46 @@ pub struct Tri {
     pub n: [[f32; 4]; 3],
 }
 
-const SOURCES: [&str; 16] = [include_str!("rng.wgsl"), include_str!("pattern.wgsl"), include_str!("noise.wgsl"), include_str!("surf.wgsl"), include_str!("env.wgsl"), include_str!("trace.wgsl"), include_str!("sheen.wgsl"), include_str!("light.wgsl"), include_str!("seen.wgsl"), "", include_str!("floor.wgsl"), include_str!("fog.wgsl"), include_str!("sea.wgsl"), include_str!("sea_hit.wgsl"), include_str!("path.wgsl"), include_str!("main.wgsl")];
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Needs {
+    pub fur: bool,
+    pub sea: bool,
+    pub fog: bool,
+    pub floor: bool,
+}
 
-pub fn shader_source(fur: bool) -> String {
-    let mut s = String::from("enable wgpu_ray_query;\n");
-    for part in SOURCES {
-        s.push_str(if part.is_empty() { if fur { include_str!("fur.wgsl") } else { include_str!("fur_off.wgsl") } } else { part });
-        s.push('\n');
+impl Needs {
+    pub fn of(shot: &Shot, soup: &Soup, sc: &Scene) -> Needs {
+        Needs { fur: !soup.coats.is_empty(), sea: sc.mats.iter().any(|m| m.pool.is_some()), fog: shot.setup.fog.on(), floor: shot.catcher.is_some() }
     }
-    s
+
+    pub fn at(&self) -> usize {
+        self.fur as usize | (self.sea as usize) << 1 | (self.fog as usize) << 2 | (self.floor as usize) << 3
+    }
+}
+
+pub fn shader_source(n: Needs) -> String {
+    let pick = |on: bool, a: &[&'static str], b: &'static str| if on { a.concat() } else { b.to_string() };
+    [
+        "enable wgpu_ray_query;\n",
+        include_str!("rng.wgsl"),
+        include_str!("pattern.wgsl"),
+        include_str!("noise.wgsl"),
+        include_str!("surf.wgsl"),
+        include_str!("env.wgsl"),
+        include_str!("trace.wgsl"),
+        include_str!("sheen.wgsl"),
+        include_str!("light.wgsl"),
+        include_str!("seen.wgsl"),
+        include_str!("direct.wgsl"),
+        &pick(n.fur, &[include_str!("fur.wgsl")], include_str!("fur_off.wgsl")),
+        &pick(n.floor, &[include_str!("floor.wgsl")], include_str!("floor_off.wgsl")),
+        &pick(n.fog, &[include_str!("fog.wgsl")], include_str!("fog_off.wgsl")),
+        &pick(n.sea, &[include_str!("sea.wgsl"), include_str!("sea_hit.wgsl")], include_str!("sea_off.wgsl")),
+        include_str!("path.wgsl"),
+        include_str!("main.wgsl"),
+    ]
+    .join("\n")
 }
 
 pub fn render(shot: &Shot, soup: &Soup, sc: &Scene, w: u32, h: u32, spp: u32) -> Result<(Frame, u64), String> {
@@ -69,6 +101,18 @@ pub fn render(shot: &Shot, soup: &Soup, sc: &Scene, w: u32, h: u32, spp: u32) ->
 
 pub fn keep(dir: std::path::PathBuf) {
     run::keep(dir);
+}
+
+pub fn bench(src: &str) -> Result<[f64; 2], String> {
+    let dev = &run::device()?.device;
+    let t = std::time::Instant::now();
+    let module = dev.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(src.into()) });
+    let a = t.elapsed().as_secs_f64();
+    let t = std::time::Instant::now();
+    let p = dev.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: None, layout: None, module: &module, entry_point: Some("main"), compilation_options: Default::default(), cache: None });
+    let _ = dev.poll(wgpu::PollType::wait_indefinitely());
+    drop(p);
+    Ok([a, t.elapsed().as_secs_f64()])
 }
 
 pub fn describe() -> Result<String, String> {

@@ -52,6 +52,14 @@ pub fn register(reg: &mut Registry) {
         crate::reel::shoot(st, (*set).clone(), view, a)
     }).open().inner().readonly();
 
+    reg.command("gpu.bench", "临时", |_, a| {
+        let src = std::fs::read_to_string(args::path(a, "path")?).map_err(|e| ApiError::new("file", e.to_string()))?;
+        let cpu = || std::process::Command::new("powershell").args(["-NoProfile", "-Command", &format!("(Get-Process -Id {}).CPU", std::process::id())]).output().ok().and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<f64>().ok()).unwrap_or(0.0);
+        let was = cpu();
+        let secs = crate::gpu::bench(&src).map_err(|e| ApiError::new("gpu", e))?;
+        Ok(json!({"secs": [secs[1], cpu() - was]}))
+    }).open().inner().aside();
+
     reg.command("film.meter", "量一个镜头开头有多亮,几个镜头用同一个曝光基准(shot(…) 用的)", |ctx, a| {
         let st = ctx.get::<Stage>();
         let (set, view) = st.looks.get(args::u(&a["look"], "look", 0) as usize).cloned().ok_or_else(|| ApiError::bad_args("先 film.mark"))?;
