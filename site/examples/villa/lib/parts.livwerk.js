@@ -2,8 +2,8 @@ import { box } from "livwerk"
 import { dice, join, placed, skin, softbox } from "./mesh.livwerk.js"
 
 export const span = (name, a, b, mat, round = 0.002) => {
-  const size = a.map((x, i) => Math.abs(b[i] - x)), thin = Math.min(...size)
-  return box(name, { size: size, round: Math.min(round, thin * 0.3), mat }).center(a.map((x, i) => (x + b[i]) / 2))
+  const thin = Math.min(...a.map((x, i) => Math.abs(b[i] - x)))
+  return box(name, { from: a, to: b, round: Math.min(round, thin * 0.3), mat })
 }
 
 const bar = (a, b, r = 0.0015) => placed(softbox(a.map((x, i) => b[i] - x), { r: Math.min(r, ...a.map((x, i) => (b[i] - x) * 0.3)), seg: 1, cuts: [1, 1, 1] }), { at: a.map((x, i) => (x + b[i]) / 2) })

@@ -1,4 +1,4 @@
-import { around, cosd, cyl, group, params, rod, sind, tube, wood } from "livwerk"
+import { cyl, ground, group, mm, params, ring, rod, tube, wood } from "livwerk"
 
 const { height, seat, count, splay, timber } = params({
   height: { value: 0.46, min: 0.3, max: 0.78, unit: "m", note: "Seat height" },
@@ -8,11 +8,13 @@ const { height, seat, count, splay, timber } = params({
   timber: { value: "#c08a55", note: "Wood color" },
 })
 
-const top = cyl("seat", { radius: seat, height: 0.034, round: 0.012 }).at([0, height - 0.034, 0])
-const legs = around({ count, radius: "66%" }, (at, i, deg) =>
-  rod("leg", { radius: 0.013, top: 0.018, height: (height - 0.03) / cosd(splay) })
-    .under(top, { ...at, spin: 0, lean: { left: -splay * sind(deg), front: -splay * cosd(deg) }, sink: 0.004 }))
-const rungs = legs.map((leg, i) =>
-  tube("rung", { path: [leg.along(0.36), legs[(i + 1) % count].along(0.36)], radius: 0.0085 }))
+const top = cyl("seat", { radius: seat, height: mm(34), round: mm(12) })
+  .pin([0, height, 0], { by: "top" })
 
-group("stool", [top, ...legs, ...rungs]).material = wood({ color: timber })
+const mounts = ring(top.bottom, { count, radius: "66%" })
+const legs = mounts.map(at => rod("leg", { radius: mm(13), top: mm(18) })
+  .support(at, { to: ground, splay, sink: mm(4) }))
+const rungs = legs.loop({ along: 0.36 }, (a, b) =>
+  tube("rung", { path: [a, b], radius: mm(8.5) }))
+
+group("stool", [top, legs, rungs], { mat: wood({ color: timber }) })

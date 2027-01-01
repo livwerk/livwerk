@@ -317,7 +317,11 @@
       }));
     }
     if (factory) return out;
-    if (source) out.source = sourceOf(p);
+    if (source) {
+      out.source = sourceOf(p);
+      const rules = K.explain(p, piecePath);
+      if (rules.length) out.relations = rules;
+    }
     if (joints) Object.assign(out, K.describeJoints(p, piecePath, (q) => data(q, "kids")));
     const info = shape(p) ?? shapes.get(p.seal);
     if (!info) return { ...out, deferred: true };
@@ -339,6 +343,9 @@
   API.scene = Object.freeze({
     edit: K.editScene,
     describe,
+    design: (who) => K.design(who == null ? K.roots() : K.flat(seek(who))),
+    dependents: (who, o) => K.dependents(K.flat(seek(who)), o),
+    checkDesign: (who) => K.checkDesign(who == null ? K.roots() : K.flat(seek(who))),
     manual,
     add,
     get: (name) => pick(name)[0],

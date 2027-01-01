@@ -9,11 +9,17 @@
       return {};
     }
     const info = API.scene.describe(p, { source: true }), out = { site: K.siteOf(p), part: p.unit?.id, tags: p.tagged, key: p.key };
+    if (info.relations) out.relations = info.relations;
+    const reference = (_, x) => {
+      if (x instanceof Piece) return K.label(x) ?? x.name;
+      if (x instanceof K.Spot) return { part: x.piece && (K.label(x.piece) ?? x.piece.name), along: x.end, direction: x.d };
+      return x;
+    };
     if (p.kind !== "group") {
       const s = K.wornBy(p) == null ? null : K.specOf(K.wornBy(p).mat);
       out.mat = s ? s.name ?? s.color ?? "material" : K.matOf(p);
       const b = K.core(p).born;
-      if (b) out.made = JSON.parse(JSON.stringify({ [b.title]: Object.fromEntries(Object.entries({ ...(K.first[b.title] ? { [K.first[b.title]]: b.args[0], ...b.args[1] } : b.args[0]) }).filter(([k, v]) => !["mat", "key", "tags"].includes(k) && typeof v !== "function").map(([k, v]) => [k, Array.isArray(v) && v.length > 6 ? v.length + " points" : v])) }));
+      if (b) out.made = JSON.parse(JSON.stringify({ [b.title]: Object.fromEntries(Object.entries({ ...(K.first[b.title] ? { [K.first[b.title]]: b.args[0], ...b.args[1] } : b.args[0]) }).filter(([k, v]) => !["mat", "key", "tags"].includes(k) && typeof v !== "function").map(([k, v]) => [k, Array.isArray(v) && v.length > 6 ? v.length + " points" : v])) }, reference));
     }
     const owner = info.source?.owner?.path && API.scene.describe(API.scene.get(info.source.owner.path));
     if (owner?.params) out.editable = Object.fromEntries(Object.entries(owner.params).map(([k, { value, min, max }]) => [k, { value, min, max }]));

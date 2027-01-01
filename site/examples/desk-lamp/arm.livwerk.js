@@ -6,4 +6,6 @@ export default (name, long, enamel, brass) => {
   const far = pin("far", long)
   const bar = tube("bar", { path: [near, far], radius: 0.0062, mat: enamel })
   return group(name, [near, far, bar])
+    .port("near", { axis: near.axis, seat: near.root })
+    .port("far", { axis: far.axis, seat: far.tip })
 }

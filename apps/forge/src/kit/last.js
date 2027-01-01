@@ -2,6 +2,7 @@
 (() => {
   const { Piece } = K;
   K.adaptAll();
+  K.constructors.forEach((install) => install());
   const SAME = { sphere: "ball", cylinder: "cyl", extrude: "plate", revolve: "lathe", pipe: "tube", mesh: "solid", text: null };
   for (const [name, own] of Object.entries(SAME)) if (own && API[name] === undefined) {
     const make = API[own];

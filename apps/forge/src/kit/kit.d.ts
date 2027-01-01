@@ -148,10 +148,10 @@ declare function params<T extends Record<string, Param>>(defs: T): { [k in keyof
 declare function tune(name: string, o: { value: number; min: number; max: number; step?: number }): number;
 declare function tune(now?: number): Tuned;
 declare var ball: Shape<{ radius: number | V3 } & Make>;
-declare var box: Shape<{ size: number | V3 } & Make>;
+declare var box: Shape<{ size: number | V3 } & Make> & CornerBox;
 declare var cyl: Shape<{ radius: number; height: number; top?: number } & Make>;
 declare var cone: Shape<{ radius: number; height: number; top?: number } & Make>;
-declare var rod: Shape<{ radius: number; height: number; top?: number } & Make>;
+declare var rod: Shape<{ radius: number; height: number; top?: number } & Make> & RodSpan;
 declare var torus: Shape<{ radius: number; tube: number } & Make>;
 declare var lathe: Shape<{ profile: Rim[]; curve?: boolean; smooth?: boolean; wave?: Wave } & Make>;
 declare var sphere: typeof ball;
@@ -220,12 +220,12 @@ interface Room {
   avoid(o: { along: Side; obstacles: Many<Piece>; gap?: number }): Room[];
   readonly width: number; readonly height: number; readonly depth: number;
   readonly size: V3; readonly center: V3;
-  split(o: { along: Side } & (
+  split(o: { along: Side; names?: readonly string[] } & (
     | { count: number; gap?: number; tracks?: never; item?: never }
     | { tracks: readonly RoomTrack[]; gap?: number; count?: never; item?: never }
     | { item: number; count: "auto"; gap?: number; tracks?: never }
     | { item: number; count: number; gap?: number | "auto"; tracks?: never }
-  )): Room[] & { readonly gaps: Room[] };
+  )): Cells;
   fit<P extends Piece>(target: P | ((size: RoomSize) => P), o?: { gap?: RoomGap }): P;
 }
 type DescribeScalar = string | number | boolean | null;
@@ -276,6 +276,9 @@ declare var mat: { [k in "gold" | "silver" | "brass" | "copper" | "steel" | "chr
 interface MatHow { color?: Hex; finish?: "polished" | "satin" | "brushed" | "aged"; glaze?: number; rough?: number; temperature?: number; power?: number; alpha?: number; weave?: number }
 interface LocalEdit { path: string; kind?: string; part?: string; set?: Record<string, unknown>; color?: Hex; look?: Skin; shift?: Words; spin?: number; scale?: number }
 declare var scene: {
+  design(who?: Who): { parts: DesignPart[] };
+  dependents(who: Who, options?: { deep?: boolean }): string[];
+  checkDesign(who?: Who): { ok: boolean; checked: number; issues: { path: string; kind: string; error: number }[] };
   edit(edits: LocalEdit[]): void;
   select(q: string | Choose): Selection;
   nearest(who: Who | V3, o?: { n?: number; within?: number }): Near[];

@@ -12,4 +12,5 @@ export default (enamel, brass) => {
   ], mat: enamel })
   const bulb = ball("bulb", { radius: 0.024 }).look({ color: "#fff3da", glow: { color: "#ffdf9e", power: 2 } }).under(socket, { sink: 0.004 })
   return group("head", [collar, socket, cone, bulb])
+    .port("collar", { axis: collar.axis, seat: collar.root })
 }

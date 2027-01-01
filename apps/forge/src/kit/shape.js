@@ -170,6 +170,7 @@
   };
 
   K.walk = (piece, t) => {
+    if (K.longBoxes.has(piece)) return { at: [0, (t - 0.5) * piece.extent[1], 0], along: K.Y, r: 0 };
     if (!piece.path && piece.kind !== "cylinder") throw new Error(K.say(piece) + " has no endpoints. tip, root and along require an elongated part such as cyl, limb, tube or rod");
     const p = piece.path ? piece.path().map((q) => V.had(q, piece.stretch)) : [[0, -piece.sup([0, -1, 0]), 0], [0, piece.sup([0, 1, 0]), 0]];
     const cut = p.slice(1).map((q, i) => V.len(V.sub(q, p[i])));
