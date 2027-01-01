@@ -35,7 +35,7 @@ world("isle", {
 
 - ground.height(x, z); color(p) with p.y, p.slope in degrees, p.near("road") meters to the edge; look adds fine texture.
 - ways: type "road" levels the ground, "river" digs a bed and only runs downhill, "line" leaves it. kind + every sets posts or wall pieces along it, side offsets them.
-- kinds: models used many times, each built once. Origin on the ground.
+- kinds: models used many times, each built once. Origin on the ground. { make, inside }: inside is loaded only for a camera near the model. hinge and rail doors can be opened in the web viewer.
 - cover: gap between neighbors, where(p) share 0 to 1, slope, height, clear of ways, avoid earlier covers, scale, lean, sink, follow.
 - sites: kind or make: () => parts, at [x, z]; pad flattens a circle, rim blends it.
 - fill(cell): parts for every cell, around the cell center at height 0; cell.rand(n), cell.height(x, z).
@@ -52,6 +52,8 @@ livwerk world file --out isle
 world.json lists tiles with level, box, error in meters, sizes and the shared files each needs. Tiles are GLB files in t, shared meshes and textures in s; names are content hashes, so unchanged files keep their name. x in world.json is mirrored from the script, as in every GLB.
 
 Level 0 is full detail. Each level above covers four tiles below it; from level 3 objects melt into one mesh. Skirts hide the seams between levels.
+
+In the Playground a script with world() opens in a streaming view: tiles are built around the camera while you fly, F walks, a click opens doors. Exported tiles open the same way at /world?src=<address of world.json>; &budget=600 sets graphics memory in MB. Streaming report shows tiles, memory, waits and slow frames.
 
 ## camera: pictures and films of a world
 
