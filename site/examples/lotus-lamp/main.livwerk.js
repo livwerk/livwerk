@@ -9,7 +9,7 @@ const { open, petals, tone, light } = params({
 })
 const brass = look({ color: "#c99a52", metal: 1, rough: 0.28 })
 const walnut = look({ color: "#5a3a26", rough: 0.42, coat: 0.35, on: { noise: [2, 40], color: "#3c2416", mix: 0.5 } })
-const shell = look({ color: tone, rough: 0.45, soft: 0.55, coat: 0.25 })
+const shell = look({ color: tone, rough: 0.45, soft: 1.7, soft_color: "#ffb08a", coat: 0.2 })
 
 const foot = lathe("foot", { profile: [[0, 0], [0.078, 0], [0.082, 0.004], [0.081, 0.011], [0.066, 0.018], [0.03, 0.022], [0, 0.023]], curve: true, mat: walnut })
 const inlay = torus("inlay", { radius: 0.0655, tube: 0.0011, mat: brass }).center([0, 0.0181, 0], { through: true })
