@@ -2,7 +2,7 @@ import { init } from 'es-module-lexer'
 import { Fault, Graph } from './graph'
 import { Dead, Kernel } from './kernel'
 import type { Ask, Failure, FromWorker, Mood, Outcome, Spot, ToWorker } from './protocol'
-import { type KitFile, Realm, places } from './realm'
+import { type KitFile, Realm } from './realm'
 import { seal } from './seal'
 
 const port = self as unknown as { postMessage: (message: unknown, move?: Transferable[]) => void; addEventListener: (type: 'message', on: (event: MessageEvent<ToWorker>) => void) => void }
@@ -71,11 +71,9 @@ function wake(memory: ArrayBuffer | null, mood: Mood): void {
   const ready = tick()
   if (memory) tell({ type: 'back', memory }, [memory])
   seal(named)
-  realm.install()
   if (mood.off !== null) realm.vars.off = mood.off
   const got = kernel.boot({ entry: `${ROOT}main.livwerk.js`, out: OUT, draft: mood.draft, detail: mood.detail, vars: {} })
   if (got.err !== undefined) throw new Error(got.err)
-  realm.settle()
   tell({ type: 'awake', version: got.ok.version, ms: { hydrate: ready - from, boot: tick() - ready } })
 }
 
@@ -108,14 +106,7 @@ async function script(ask: Ask, lap: (name: string) => void): Promise<void> {
   const root = graph.build(first.ok.key, first.ok.text)
   tell({ type: 'stage', stage: 'script' })
   let begun = false
-  Object.defineProperty(globalThis, '__forge_begin', { value: () => void (begun = true), configurable: true })
-  Object.defineProperty(globalThis, '__forge_meta', {
-    value: (meta: Record<string, unknown>, path: string, main: boolean, own: unknown) => {
-      begun = true
-      Object.assign(meta, { main, path, dir: path.slice(0, path.lastIndexOf('/')) })
-      ;(globalThis as unknown as { __meta: (meta: unknown, own: unknown) => void }).__meta(meta, own)
-    },
-  })
+  await realm.connect(graph.scope, () => { begun = true })
   lap('link')
   await settled(import(/* @vite-ignore */ graph.gate(root)), () => begun)
 }
@@ -162,7 +153,7 @@ async function go(ask: Ask): Promise<void> {
     kernel.finish(bad ? stack : null)
     outcome.report = JSON.parse(decoder.decode(kernel.disk.read(`${OUT}/report.json`) ?? encoder.encode('null'))) as Outcome['report']
     lap('export')
-    outcome.lines = places(where)
+    outcome.lines = realm.places(where)
     const said = outcome.report?.error as { code: string; msg: string; hint: string } | undefined
     if (bad && (bad.key !== 'raw' || !said)) outcome.failure = bad
     else if (said) outcome.failure = { ...(bad ?? failed(null)), key: 'raw', vars: { text: clean(said.msg), code: said.code }, hint: said.hint, at: bad?.at ?? where(stack) }

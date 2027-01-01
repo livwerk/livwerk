@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece } = K;
   const call = (n, a) => API.forge.call(n, Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined)));
   const small = (p) => Math.min(...p.extent);
@@ -98,11 +96,11 @@
   const draped = (p, id, f) => {
     const o = K.layOf(p);
     if (!o) return false;
-    const who = K.say(p) + " 的布", b = p.extent, { to = [0, 1, 2].map((i) => +(b[i] === Math.max(...b))), ...more } = o, d = Array.isArray(to) ? to : K.WORDS[to];
-    if (!d) throw new Error(who + ":cut 的 to 写 \"front\"、\"up\" 这样的方向,或 [x, y, z]");
+    const who = K.say(p) + " fabric", b = p.extent, { to = [0, 1, 2].map((i) => +(b[i] === Math.max(...b))), ...more } = o, d = Array.isArray(to) ? to : K.WORDS[to];
+    if (!d) throw new Error(who + ": cut to must specify a direction like \"front\", \"up\" or [x, y, z]");
     const got = K.tellOff("uv.drape", { id, ...more, to: f ? Fr.dir(f, d) : d });
-    if (got.closed) engine.call("__warn", who + ":这个面自己合拢了,摊不平,织纹会乱;拆成几片,或改用 grain: \"along\"");
-    else if (got.pull > 0.12) engine.call("__warn", who + ":面弯得厉害,有的地方织纹差了 " + Math.round(got.pull * 100) + "%;想匀就拆成几片");
+    if (got.closed) engine.call("__warn", who + ": this surface closes on itself and cannot be flattened without distorting the weave. Split it into panels or use grain: \"along\"");
+    else if (got.pull > 0.12) engine.call("__warn", who + ": strong curvature distorts the weave by up to " + Math.round(got.pull * 100) + "%. Split into panels for a more even weave");
     return true;
   };
   const dotted = (id, mat) => {
@@ -150,7 +148,7 @@
           if (make === "mesh.plane" || single) call("mat.set", { name: mat, two_sided: true });
           if (!bare && K.grained(mat) && !draped(p, id, f) && (args.uv || !dotted(id, mat))) {
             const along = p.opts.grain === "along", path = ["mesh.loft", "mesh.sweep"].includes(make);
-            if (along && !path && !args.uv) throw new Error(K.say(p) + " 不能写 grain: \"along\":loft、带 section 的 tube 能用;自己算的 solid 给 uv(米)就顺着 uv 走");
+            if (along && !path && !args.uv) throw new Error(K.say(p) + " cannot use grain: \"along\". Use loft or tube with section. For a custom solid, supply uv in meters to follow the UV layout");
             if (args.uv || along) call("uv.fit", { id, plain: args.uv ? true : undefined });
             else call("uv.box", { id, into: "uv" });
           }
@@ -180,7 +178,7 @@
       shape(p, id, bare);
     } catch (e) {
       if (!(e.cause instanceof EngineError)) throw e;
-      throw new Error(K.say(p) + " 造不出来:" + e.cause.detail, { cause: e.cause });
+      throw new Error(K.say(p) + " could not be built: " + e.cause.detail, { cause: e.cause });
     }
   };
   K.turnCount = 1;

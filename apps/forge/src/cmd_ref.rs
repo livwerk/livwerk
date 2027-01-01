@@ -55,7 +55,7 @@ fn line(t: &mut Tex, a: [f32; 2], b: [f32; 2], c: [u8; 3], thick: i32) {
 
 fn open(a: &Value) -> Result<Tex, ApiError> {
     let path = args::path(a, "image")?;
-    let bytes = std::fs::read(&path).map_err(|e| io_err("读图", &path, e))?;
+    let bytes = std::fs::read(&path).map_err(|e| io_err("read image", &path, e))?;
     let im = crate::imgfile::decode(&bytes, &path).map_err(|e| ApiError::new("bad_file", e).with("path", path.display().to_string()))?;
     Ok(Tex { w: im.w, h: im.h, px: im.px, srgb: true })
 }

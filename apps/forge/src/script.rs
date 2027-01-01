@@ -65,7 +65,7 @@ fn files_in(v: &Value, l: &mut BTreeSet<PathBuf>) {
 
 pub fn inline(v: &Value, max: usize) -> String {
     let s = v.to_string();
-    if s.chars().count() <= max { s } else { format!("{} …(共 {} 字)", s.chars().take(max).collect::<String>(), s.chars().count()) }
+    if s.chars().count() <= max { s } else { format!("{} …({} characters total)", s.chars().take(max).collect::<String>(), s.chars().count()) }
 }
 
 impl Core {
@@ -276,7 +276,7 @@ impl Core {
                 }
                 Value::Null
             }
-            _ => return Err(ApiError::not_found(format!("脚本环境里没有 __{what}"))),
+            _ => return Err(ApiError::not_found(format!("Script environment lacks __{what}"))),
         })
     }
 }
@@ -288,7 +288,7 @@ impl Bridge for ForgeBridge {
         let mut core = self.0.borrow_mut();
         let args: Value = match serde_json::from_str(if args_json.is_empty() { "null" } else { args_json }) {
             Ok(v) => v,
-            Err(e) => return json!({"err": ApiError::bad_args(format!("参数不是合法 JSON:{e}")).to_json()}).to_string(),
+            Err(e) => return json!({"err": ApiError::bad_args(format!("Invalid JSON argument: {e}")).to_json()}).to_string(),
         };
         let res = match name.strip_prefix("__") {
             Some(what) => {
@@ -316,7 +316,7 @@ impl Bridge for ForgeBridge {
     }
     fn read_file(&mut self, path: &str) -> Result<Vec<u8>, String> {
         crate::fence::read(Path::new(path)).map_err(|e| e.msg)?;
-        std::fs::read(path).map_err(|e| format!("读 {path} 失败:{e}"))
+        std::fs::read(path).map_err(|e| format!("Cannot read {path}: {e}"))
     }
     fn module(&mut self, spec: &str, from: &Path) -> Option<Result<(PathBuf, String), String>> {
         self.0.borrow_mut().libs.module(spec, from)
@@ -347,7 +347,7 @@ impl Bridge for ForgeBridge {
         "forge".into()
     }
     fn log(&mut self, text: &str) {
-        if !text.starts_with("[脚本] 没人接的 Promise 出错") {
+        if !text.starts_with("[script] Unhandled Promise rejection") {
             self.0.borrow_mut().say(text.to_string());
         }
     }
@@ -359,29 +359,31 @@ pub fn run_src(js: &mut Js, core: &Rc<RefCell<Core>>, src: &str) -> Result<(), S
     }
     let solo = core.borrow_mut().libs.solo(src);
     let done = match solo {
-        Some(text) => run_text(js, core, &text),
+        Some(text) => run_text(js, core, &text, true),
         None => run_file(js, core, src),
     };
     let done = done.map_err(|e| explained(js, e));
-    done.map_err(|e| crate::jslib::named(e.replace("Code generation from strings disallowed for this context", "用了外部库的脚本里不能拿字符串现造代码(eval、new Function)").replace("Array buffer allocation failed", "数组要的内存太大了(合起来最多 6 GB)")))
+    done.map_err(|e| crate::jslib::named(e.replace("Code generation from strings disallowed for this context", "Scripts using external libraries cannot generate code from strings (eval, new Function)").replace("Array buffer allocation failed", "Array buffer allocation exceeds memory limit (6 GB total)")))
 }
 
 fn explained(js: &mut Js, e: String) -> String {
     let first = e.lines().next().unwrap_or_default().to_string();
     let told = if first.contains("of null (reading '") {
-        js.eval("String(globalThis.__kit?.missed?.() ?? '')").ok().filter(|s| !s.is_empty() && s != "undefined")
+        js.action("missed", "").ok().filter(|s| !s.is_empty() && s != "undefined")
     } else if let Some(w) = first.strip_suffix(" is not defined").and_then(|x| x.rsplit(' ').next()).or_else(|| first.split_once("Can't find variable: ").map(|(_, n)| n)) {
-        js.eval(&format!("Object.hasOwn(globalThis.__kit.api, {}) ? '1' : ''", json!(w))).ok().filter(|s| s == "1").map(|_| format!("{w} is not defined. Add: import {{ {w} }} from \"livwerk\""))
+        js.action("has", &json!([w]).to_string()).ok().filter(|s| s == "1").map(|_| format!("{w} is not defined. Add: import {{ {w} }} from \"livwerk\""))
     } else { None };
     told.map_or(e.clone(), |t| format!("Error: {t}\n{}", e.lines().skip(1).collect::<Vec<_>>().join("\n")))
 }
 
-fn run_text(js: &mut Js, core: &Rc<RefCell<Core>>, text: &str) -> Result<(), String> {
+fn run_text(js: &mut Js, core: &Rc<RefCell<Core>>, text: &str, generated: bool) -> Result<(), String> {
     let path = crate::temp().join(format!("livwerk-{}.mjs", crate::pid()));
     let tmp = engine_jshost::tidy(&std::path::absolute(path).map_err(|e| e.to_string())?);
+    core.borrow_mut().libs.wrapper = generated.then(|| tmp.clone());
     core.borrow_mut().libs.overlay.insert(tmp.clone(), text.to_string());
-    let res = js.import(&tmp).and_then(|_| js.eval("__kit.end()").map(drop));
+    let res = js.import(&tmp).and_then(|_| js.action("end", "").map(drop));
     let libs = &mut core.borrow_mut().libs;
+    libs.wrapper = None;
     (libs.sources.remove(&tmp), libs.overlay.remove(&tmp));
     res
 }
@@ -389,8 +391,8 @@ fn run_text(js: &mut Js, core: &Rc<RefCell<Core>>, text: &str) -> Result<(), Str
 fn run_file(js: &mut Js, core: &Rc<RefCell<Core>>, src: &str) -> Result<(), String> {
     if src == "-" {
         let mut text = String::new();
-        std::io::Read::read_to_string(&mut std::io::stdin(), &mut text).map_err(|e| format!("读标准输入失败:{e}"))?;
-        return run_text(js, core, &text);
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut text).map_err(|e| format!("Cannot read stdin: {e}"))?;
+        return run_text(js, core, &text, false);
     }
-    js.import(Path::new(src)).and_then(|_| js.eval("__kit.end()").map(drop))
+    js.import(Path::new(src)).and_then(|_| js.action("end", "").map(drop))
 }

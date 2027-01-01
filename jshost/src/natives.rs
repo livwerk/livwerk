@@ -4,7 +4,7 @@ use crate::{Started, bridge, string, systems, throw};
 fn refuse_in_step(scope: &mut v8::PinScope, what: &str) -> bool {
     let inside = systems::in_step(scope);
     if inside {
-        throw(scope, &format!("脚本系统里不能用 {what}(引擎正在这一步中间):用系统函数拿到的 step.call"));
+        throw(scope, &format!("Cannot use {what} inside a script system during an engine step. Use the supplied step.call instead"));
     }
     inside
 }
@@ -45,7 +45,7 @@ fn native_blob_put(scope: &mut v8::PinScope, args: v8::FunctionCallbackArguments
         return;
     }
     let id = args.get(0).to_rust_string_lossy(scope);
-    let Ok(view) = v8::Local::<v8::ArrayBufferView>::try_from(args.get(1)) else { return throw(scope, "putBlob 的第二个参数要是 Uint8Array") };
+    let Ok(view) = v8::Local::<v8::ArrayBufferView>::try_from(args.get(1)) else { return throw(scope, "putBlob requires a Uint8Array as its second argument") };
     let mut bytes = vec![0u8; view.byte_length()];
     view.copy_contents(&mut bytes);
     bridge(scope).borrow_mut().blob_put(&id, bytes);
@@ -160,7 +160,7 @@ fn native_heap(scope: &mut v8::PinScope, _: v8::FunctionCallbackArguments, mut r
 pub(crate) fn install(scope: &mut v8::PinScope, native: v8::Local<v8::Object>) -> Result<(), String> {
     macro_rules! put {
         ($name:literal, $f:path) => {
-            let (key, f) = (string(scope, $name), v8::Function::new(scope, $f).ok_or("建不了宿主函数")?);
+            let (key, f) = (string(scope, $name), v8::Function::new(scope, $f).ok_or("Cannot create host function")?);
             native.set(scope, key.into(), f.into());
         };
     }

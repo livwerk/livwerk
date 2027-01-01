@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece, Spot } = K;
   const poly = (n, r) => Array.from({ length: n }, (_, i) => { const k = r(i); return [k * API.sind(360 * i / n), k * API.cosd(360 * i / n)]; });
   const MOTIF = {
@@ -35,7 +33,7 @@
   const stitched = (piece, side, o, who) => {
     const { size = 0.012, spacing = size * 1.8, margin = size * 0.6, mat: m, name = "Stitch" } = o, step = [].concat(spacing)[0];
     const edge = piece.outline(side).offset(-margin), n = Math.max(3, Math.round(edge.length / step)), pts = edge.sample({ count: n * 2 });
-    if (n > 4000) throw new Error(who + ":一共要 " + n + " 针,spacing 加大");
+    if (n > 4000) throw new Error(who + ": would require " + n + " stitches. Increase spacing");
     return API.group(name, Array.from({ length: n }, (_, i) => {
       const a = pts[i * 2], b = pts[(i * 2 + 1) % pts.length], c = V.mul(V.add(a, b), 0.5), d = V.mul(V.norm(V.sub(b, a)), size / 2), r = size * 0.11, up = V.mul(edge.normal, r * 1.1);
       return API.limb("针脚", [V.sub(c, d), V.add(V.mix(V.sub(c, d), c, 0.35), up), V.add(V.mix(V.add(c, d), c, 0.35), up), V.add(c, d)], { radius: r, mat: m, segs: 8 });
@@ -43,30 +41,30 @@
   };
   API.pattern = (target, o = {}) => {
     const spot = target instanceof Piece ? target.front : target;
-    if (!(spot instanceof Spot) || !(spot.piece instanceof Piece)) throw new Error("pattern 写成 pattern(gift.front, { motif: \"star\", size: 0.05, spacing: 0.15, layout: \"diamond\" })");
+    if (!(spot instanceof Spot) || !(spot.piece instanceof Piece)) throw new Error("Use pattern(gift.front, { motif: \"star\", size: 0.05, spacing: 0.15, layout: \"diamond\" })");
     const p = spot.piece, who = "pattern " + K.say(p), { mode = "emboss", layout = "grid", motif = "dot", seed = 1, turn = 0, margin = 0, area, avoid, name = "Pattern" } = o;
-    if (!MODES.includes(mode)) throw new Error(who + " 的 mode 有 " + MODES.join("、"));
-    if (!LAYOUTS.includes(layout)) throw new Error(who + " 的 layout 有 " + LAYOUTS.join("、"));
+    if (!MODES.includes(mode)) throw new Error(who + " mode must be one of " + MODES.join(", "));
+    if (!LAYOUTS.includes(layout)) throw new Error(who + " layout must be one of " + LAYOUTS.join(", "));
     const side = ["top", "bottom", "left", "right", "front", "back"].find((w) => V.dot(K.WORDS[w], spot.d) > 0.999);
     if (mode === "stitch") {
-      if (!side) throw new Error(who + ":stitch 沿一面的边走,写 pattern(包.front, { mode: \"stitch\" })");
+      if (!side) throw new Error(who + ": stitch follows a face boundary. Use pattern(bag.front, { mode: \"stitch\" })");
       return stitched(p, side, o, who);
     }
     const [U, W] = K.tangent(spot.d), span = (q, l) => K.glance(() => l.map((d) => q.sup(d) + q.sup(V.mul(d, -1)))), wide = span(p, [U, W, spot.d]), made = motif instanceof Piece ? Math.max(...span(motif, [[1, 0, 0], [0, 1, 0]])) : 0, size = o.size ?? (made || Math.min(wide[0], wide[1]) * 0.08);
     const step = o.spacing === undefined ? [size * 2.2, size * 2.2] : Array.isArray(o.spacing) ? o.spacing : [o.spacing, o.spacing];
-    if (!(size > 0) || !step.every((x) => x > 0)) throw new Error(who + " 的 size、spacing 要正数(米)");
+    if (!(size > 0) || !step.every((x) => x > 0)) throw new Error(who + " size and spacing must be positive (meters)");
     const room = (area ?? [wide[0], wide[1]]).map((x) => x - 2 * margin);
     let list = cells(layout, room, step, size / 2, seed);
-    if (list.length > 3000) throw new Error(who + ":一共 " + list.length + " 个,spacing 加大");
+    if (list.length > 3000) throw new Error(who + ": would place " + list.length + " instances. Increase spacing");
     const block = K.flat(avoid);
     if (block.length && list.length) {
       const pts = list.map(([u, v]) => K.glance(() => spot.slide({ u, v }).find(null).p)), near = block.map((b) => b.closestPoint(pts));
       list = list.filter((_, i) => near.every((l) => !l[i] || l[i].distance > size * 0.5));
     }
-    if (!list.length) throw new Error(who + ":一个也排不下,这一面能用 " + room.map((x) => +x.toFixed(3)).join(" × ") + " 米,size 或 margin 改小");
+    if (!list.length) throw new Error(who + ": no instance fits. Available face dimensions: " + room.map((x) => +x.toFixed(3)).join(" × ") + " m. Reduce size or margin");
     if (made) motif.guide();
     const one = made ? () => { const q = motif.clone(); if (Math.abs(size / made - 1) > 1e-6) q.grow(size / made); return o.mat ? q.look(o.mat) : q; } : motif, flat = made && span(motif, [[0, 0, 1]])[0] < made * 0.25, own = typeof one === "function", shape = own ? null : (typeof motif === "string" ? MOTIF[motif]?.() : motif);
-    if (!own && !Array.isArray(shape)) throw new Error(who + " 的 motif 有 " + Object.keys(MOTIF).join("、") + ",或一圈点,或一个零件,或 (i) => 零件");
+    if (!own && !Array.isArray(shape)) throw new Error(who + " motif must be one of " + Object.keys(MOTIF).join(", ") + ", a loop of points, a part or (i) => part");
     const line = shape && (typeof motif === "string" ? shape.map(([x, y]) => [x * size / 2, y * size / 2]) : shape);
     const deep = o.depth ?? { emboss: size * 0.06, decal: 0.0004, print: 0.00015, engrave: size * 0.06, inlay: size * 0.06, cutout: wide[2] * 2 + 0.01 }[mode];
     const put = (thick, sink, mat) => list.map(([u, v, spin], i) => {

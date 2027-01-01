@@ -57,6 +57,6 @@ if (process.argv[2] === 'native' || process.argv[2] === 'cli') {
     name: '@livwerk/wasm', type: 'module', types: entry.types, main: entry.default,
     exports: { '.': entry, './browser': entry, './dist/*': './dist/*' },
     files: ['browser.js', 'shared.js', 'index.d.ts', 'dist/browser-worker.js', 'dist/version.js',
-      'dist/es-module-lexer.LICENSE', 'dist/kit.js', 'dist/model.wasm', ...await notices(folder, 'wasm')],
+      'dist/es-module-lexer.LICENSE', 'dist/acorn.LICENSE', 'dist/kit.js', 'dist/model.wasm', ...await notices(folder, 'wasm')],
   })
 } else throw Error('Expected native, cli or wasm')

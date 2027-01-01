@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { Piece } = K;
   const about = (who) => {
     let p;
@@ -13,9 +11,9 @@
     const info = API.scene.describe(p, { source: true }), out = { site: K.siteOf(p), part: p.unit?.id, tags: p.tagged, key: p.key };
     if (p.kind !== "group") {
       const s = K.wornBy(p) == null ? null : K.specOf(K.wornBy(p).mat);
-      out.mat = s ? s.name ?? s.color ?? "料" : K.matOf(p);
+      out.mat = s ? s.name ?? s.color ?? "material" : K.matOf(p);
       const b = K.core(p).born;
-      if (b) out.made = JSON.parse(JSON.stringify({ [b.title]: Object.fromEntries(Object.entries({ ...(K.first[b.title] ? { [K.first[b.title]]: b.args[0], ...b.args[1] } : b.args[0]) }).filter(([k, v]) => !["mat", "key", "tags"].includes(k) && typeof v !== "function").map(([k, v]) => [k, Array.isArray(v) && v.length > 6 ? v.length + " 个点" : v])) }));
+      if (b) out.made = JSON.parse(JSON.stringify({ [b.title]: Object.fromEntries(Object.entries({ ...(K.first[b.title] ? { [K.first[b.title]]: b.args[0], ...b.args[1] } : b.args[0]) }).filter(([k, v]) => !["mat", "key", "tags"].includes(k) && typeof v !== "function").map(([k, v]) => [k, Array.isArray(v) && v.length > 6 ? v.length + " points" : v])) }));
     }
     const owner = info.source?.owner?.path && API.scene.describe(API.scene.get(info.source.owner.path));
     if (owner?.params) out.editable = Object.fromEntries(Object.entries(owner.params).map(([k, { value, min, max }]) => [k, { value, min, max }]));
@@ -37,7 +35,7 @@
     return out;
   };
   Piece.prototype.frame = function ({ at = [0, 0, 0], up = [0, 1, 0], front = [0, 0, 1] } = {}) {
-    const m = K.Fr.basis(K.vec(up, "frame 的 up"), K.vec(front, "frame 的 front")), t = K.vec(at, "frame 的 at");
-    return this.place((me) => ({ m, t, s: me.size, flip: me.flip }), "摆到别处");
+    const m = K.Fr.basis(K.vec(up, "frame up"), K.vec(front, "frame front")), t = K.vec(at, "frame at");
+    return this.place((me) => ({ m, t, s: me.size, flip: me.flip }), "reposition");
   };
 })();

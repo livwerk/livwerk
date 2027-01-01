@@ -8,16 +8,16 @@
       return r === null ? NaN : r;
     };
   });
-  Object.assign(fm, { sin: __fast.sin, cos: __fast.cos, sqrt: Math.sqrt });
+  Object.assign(fm, { sin: K.fast.sin, cos: K.fast.cos, sqrt: Math.sqrt });
   for (const n of ["sin", "cos", "tan", "asin", "acos", "atan", "exp", "log", "tanh", "cbrt", "atan2", "pow"]) Math[n] = fm[n];
   Math.random = () => {
-    throw new Error("Math.random 每次不一样:用 rand(n)(同一个 n 同一个值)");
+    throw new Error("Math.random is nondeterministic. Use rand(n) for repeatable values");
   };
   const NoDate = function () {
-    throw new Error("脚本里不能读日期时间(同一份脚本要出同一份字节);量用时用 performance.now()");
+    throw new Error("Scripts cannot read the date or time because output must be deterministic. Measure elapsed time with performance.now()");
   };
   NoDate.now = NoDate;
-  globalThis.Date = NoDate;
+  K.Date = NoDate;
 
   const RAD = Math.PI / 180;
   const show = (v) => {
@@ -34,15 +34,14 @@
     return sign + (digits.length > exp + 1 ? digits.slice(0, exp + 1) + "." + digits.slice(exp + 1) : digits.padEnd(exp + 1, "0"));
   };
   const num = (x) => {
-    if (typeof x !== "number" || !Number.isFinite(x)) throw new Error("算出来不是有限的数(除了零?没给的变量?):" + x);
+    if (typeof x !== "number" || !Number.isFinite(x)) throw new Error("Non-finite result (division by zero or missing variable?): " + x);
     return x === 0 ? 0 : x;
   };
   const text = (v) => {
     if (typeof v === "string") return v;
     if (typeof v === "number") return show(v);
-    throw new Error("没有这个变量(命令行 --var 给,或者先 livwerk.def)");
+    throw new Error("Unknown variable. Use --var or call livwerk.def first");
   };
-  const API = Object.create(null);
   Object.assign(API, {
     fm,
     show,
@@ -60,35 +59,34 @@
     round: (x) => Math.floor(x + 0.5),
     clamp: (x, lo, hi) => Math.min(Math.max(x, lo), hi),
     lerp: (a, b, t) => a + (b - a) * t,
-    rand: __fast.rand,
+    rand: K.fast.rand,
   });
-  delete globalThis.__fast;
 
   const cli = host("vars");
   const FIXED = Symbol("fixed");
   const livwerk = {
     call(name, args) {
-      const own = globalThis.__kit?.quiet ? name : "+" + name;
+      const own = K.quiet ? name : "+" + name;
       try {
-        return engine.call(own, globalThis.__kit ? globalThis.__kit.before(name, args) : args);
+        return engine.call(own, K.before ? K.before(name, args) : args);
       } catch (e) {
         if (!(e instanceof EngineError)) throw e;
-        const more = (e.hint ? "\n  改法:" + e.hint : "") + (e.ctx ? "\n  手里的数:" + JSON.stringify(e.ctx) : "");
-        throw new Error(name + " 出错(" + e.code + "):" + e.detail + more, { cause: e });
+        const more = (e.hint ? "\n  Hint: " + e.hint : "") + (e.ctx ? "\n  Context: " + JSON.stringify(e.ctx) : "");
+        throw new Error(name + " failed (" + e.code + "):" + e.detail + more, { cause: e });
       }
     },
     var(name, dflt) {
-      globalThis.__kit.asked.add(name);
+      K.asked.add(name);
       return Object.hasOwn(cli, name) ? cli[name] : dflt;
     },
     echo: (t) => void host("echo", typeof t === "string" ? t : JSON.stringify(t)),
     vars(o, base) {
       const $ = {};
-      globalThis.__kit.allVars = true;
+      K.allVars = true;
       const fixed = new Set();
       for (const [k, v] of Object.entries(o === undefined ? cli : o)) {
         if (typeof v === "number") fixed.add(k);
-        else if (typeof v !== "string") throw new Error("参数 " + k + " 要是数或字");
+        else if (typeof v !== "string") throw new Error("Parameter " + k + " must be a number or string");
       }
       Object.assign($, base ?? {}, o === undefined ? cli : o);
       Object.defineProperty($, FIXED, { value: fixed });
@@ -117,9 +115,8 @@
     at[path[path.length - 1]] = (args) => livwerk.call(name, args);
   }
   API.livwerk = API.forge = livwerk;
-  Object.defineProperty(globalThis, "__kit", { value: { api: API }, configurable: true });
 
-  globalThis.__lend = () => {
+  K.lend = () => {
     const seen = new Set();
     const walk = (o) => {
       if (o === null || typeof o !== "object" && typeof o !== "function" || seen.has(o)) return;
@@ -137,7 +134,7 @@
         const d = Object.getOwnPropertyDescriptor(o, k);
         if (!d?.configurable || !("value" in d)) continue;
         const set = function (v) {
-          if (this === o) throw new TypeError("内置的 " + String(k) + " 不能改");
+          if (this === o) throw new TypeError("Built-in " + String(k) + " cannot be modified");
           Object.defineProperty(this, k, { value: v, writable: true, enumerable: true, configurable: true });
         };
         Object.defineProperty(o, k, { get: () => d.value, set, enumerable: false, configurable: false });

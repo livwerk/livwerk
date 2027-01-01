@@ -12,6 +12,7 @@ pub struct Libs {
     pub missing: BTreeSet<String>,
     pub sources: BTreeMap<PathBuf, u64>,
     pub used: BTreeMap<String, PathBuf>,
+    pub(crate) wrapper: Option<PathBuf>,
     pub overlay: BTreeMap<PathBuf, String>,
     pub taken: crate::jslib::Taken,
     pub trust: bool,
@@ -35,7 +36,7 @@ pub fn part_name(name: &std::ffi::OsStr) -> bool {
 }
 
 pub fn main_of(dir: &Path) -> Result<PathBuf, String> {
-    MAIN.iter().map(|n| dir.join(n)).find(|p| p.is_file()).ok_or_else(|| format!("{} 里没有 main.livwerk.js:项目目录从它跑起,别的文件由它 import", dir.display()))
+    MAIN.iter().map(|n| dir.join(n)).find(|p| p.is_file()).ok_or_else(|| format!("Missing main.livwerk.js in {}. Start the project there and import other files from it.", dir.display()))
 }
 
 pub(crate) fn project(rest: &mut [String], out_path: &mut Option<String>, fit: &mut crate::fit::Opts, libs: &mut Libs) -> Result<(), String> {
@@ -169,9 +170,9 @@ fn plain(path: &Path, code: String) -> Result<String, String> {
         return Ok(s.clone());
     }
     let bun = crate::setting("BUN").unwrap_or_else(|| "bun".into());
-    let o = std::process::Command::new(bun).args(["build", "--no-bundle", "--target=browser"]).arg(path).output().map_err(|e| format!("跑 .ts 要用 bun 去掉类型,没找到 bun:{e}(或者写成 .js)"))?;
+    let o = std::process::Command::new(bun).args(["build", "--no-bundle", "--target=browser"]).arg(path).output().map_err(|e| format!("Bun is required to strip TypeScript types: {e}. Install Bun or use JavaScript."))?;
     if !o.status.success() {
-        return Err(format!("{} 的类型去不掉:{}", path.display(), String::from_utf8_lossy(&o.stderr)));
+        return Err(format!("Cannot strip TypeScript types in {}: {}", path.display(), String::from_utf8_lossy(&o.stderr)));
     }
     let s = String::from_utf8_lossy(&o.stdout).into_owned();
     kept.insert(path.to_path_buf(), (mark, s.clone()));
@@ -234,15 +235,15 @@ impl Libs {
                 let home = p.parent()?;
                 self.parts.insert(0, if part_name(p.file_name()?) { home.parent()? } else { home }.to_path_buf());
             } else if entry.derived {
-                guard = "if (__kit.factoryModel(namespace.default)?.derived) ";
+                guard = "if (runtime.factoryModel(namespace.default)?.derived) ";
             } else if entry.whole {
-                return Some(format!("import * as namespace from {};\n__kit.entry(namespace.default);\n", json!(format!("part-at:{}", tidy(&std::path::absolute(p).ok()?).display()))));
+                return Some(format!("import runtime from 'livwerk:bindings'; import * as namespace from {};\nruntime.entry(namespace.default);\n", json!(format!("part-at:{}", tidy(&std::path::absolute(p).ok()?).display()))));
             } else {
                 return None;
             }
             format!("part-at:{}", tidy(&std::path::absolute(p).ok()?).display())
         };
-        Some(format!("import * as namespace from {};\n{guard}__kit.solo(namespace.default, namespace.part);\n", json!(from)))
+        Some(format!("import runtime from 'livwerk:bindings'; import * as namespace from {};\n{guard}runtime.solo(namespace.default, namespace.part);\n", json!(from)))
     }
 
     fn part(&self, id: &str) -> Option<PathBuf> {
@@ -298,7 +299,7 @@ impl Libs {
         let (id, src) = self.own(&p);
         let origin = json!(part_origin(&p));
         let raw = json!(format!("part-raw:{}", p.display()));
-        Ok((PathBuf::from(format!("part-of:{}", p.display())), format!("import make, {{ part }} from {raw};\nexport * from {raw};\nexport default globalThis.__kit.part({}, part, make, \"{src}\", {origin});\n", json!(id))))
+        Ok((PathBuf::from(format!("part-of:{}", p.display())), format!("import runtime from 'livwerk:bindings'; import make, {{ part }} from {raw};\nexport * from {raw};\nexport default runtime.part({}, part, make, \"{src}\", {origin});\n", json!(id))))
     }
 
     pub fn own(&self, p: &Path) -> (String, String) {
@@ -324,32 +325,35 @@ impl Libs {
         if spec.starts_with('#') || !spec.contains(':') && !matches!(spec, "livwerk" | "forge") {
             return Some(crate::pkgs::resolve(spec, from).and_then(|p| self.file(p)));
         }
+        if spec == "livwerk:bindings" && (self.wrapper.as_deref() == Some(from) || from.to_str().is_some_and(|s| matches!(s, "livwerk" | "forge") || s.starts_with("part-of:") || s.starts_with("asset:") || s.starts_with("part:"))) {
+            return Some(Ok((key(), "export default import.meta.bindings;".into())));
+        }
         if matches!(spec, "livwerk" | "forge") {
-            return Some(Ok((key(), format!("export const {{ {} }} = globalThis.__kit.api;\n", self.names))));
+            return Some(Ok((key(), format!("import runtime from 'livwerk:bindings'; export const {{ {} }} = runtime.api;\n", self.names))));
         }
         let (kind, id) = spec.split_once(':').unwrap_or(("", spec));
         Some(match kind {
-            "part" | "part-file" if !good(id, 41, false) => Err(format!("零件名写错了:{spec}(写成 part:turned-leg 这样)")),
+            "part" | "part-file" if !good(id, 41, false) => Err(format!("Invalid part name {spec}. Example: part:turned-leg.")),
             "part" => match self.part(id) {
                 Some(p) => {
                     let src = self.whole(&p, &mut BTreeSet::new());
                     let origin = json!(part_origin(&p));
                     self.used.insert(spec.to_string(), p);
-                    Ok((key(), format!("import * as namespace from \"part-file:{id}\";\nexport const part = namespace.part;\nexport default globalThis.__kit.part({}, part, namespace.default, \"{src:x}\", {origin});\n", json!(id))))
+                    Ok((key(), format!("import runtime from 'livwerk:bindings'; import * as namespace from \"part-file:{id}\";\nexport const part = namespace.part;\nexport default runtime.part({}, part, namespace.default, \"{src:x}\", {origin});\n", json!(id))))
                 }
                 None => {
                     self.missing.insert(spec.to_string());
                     Ok((key(), "export const part = {}; export default () => {};\n".into()))
                 }
             },
-            "part-file" => self.part(id).ok_or_else(|| format!("没有零件 {id}")).and_then(|p| Ok((p.clone(), self.read(&p)?))),
-            "asset" if !good(id, 81, true) => Err(format!("素材名写错了:{spec}(写成 asset:brown_planks_03 这样)")),
+            "part-file" => self.part(id).ok_or_else(|| format!("Part not found: {id}")).and_then(|p| Ok((p.clone(), self.read(&p)?))),
+            "asset" if !good(id, 81, true) => Err(format!("Invalid asset name {spec}. Example: asset:brown_planks_03.")),
             "asset" => match self.assets.iter().map(|d| d.join(id)).find(|d| d.join("asset.json").is_file()) {
                 Some(d) => {
                     self.used.insert(spec.to_string(), d.clone());
-                    std::fs::read_to_string(d.join("asset.json")).map_err(|e| format!("素材 {id} 读不了:{e}")).and_then(|s| serde_json::from_str::<Value>(&s).map_err(|e| format!("素材 {id} 的 asset.json 坏了:{e}"))).map(|mut v| {
+                    std::fs::read_to_string(d.join("asset.json")).map_err(|e| format!("Cannot read asset {id}: {e}")).and_then(|s| serde_json::from_str::<Value>(&s).map_err(|e| format!("Invalid asset.json for {id}: {e}"))).map(|mut v| {
                     v["dir"] = json!(d.display().to_string().replace('\\', "/"));
-                    (key(), format!("export default globalThis.__kit.asset({v});\n"))
+                    (key(), format!("import runtime from 'livwerk:bindings'; export default runtime.asset({v});\n"))
                 })
                 }
                 None => {
@@ -357,18 +361,22 @@ impl Libs {
                     Ok((key(), "export default () => {};\n".into()))
                 }
             },
-            _ => Err(format!("不能引用 {spec}(在 {}):import 能引 ./ 开头的文件、包名、# 开头的别名、part:名字、asset:名字,和 \"livwerk\"", from.display())),
+            _ => Err(format!("Cannot import {spec} from {}. Use a relative path starting with ./, a package name, a #alias, part:name, asset:name, or the built-in livwerk module.", from.display())),
         })
     }
 
     pub fn read(&mut self, path: &Path) -> Result<String, String> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if !self.trust && !self.foreign && self.over(path).is_none() && crate::pkgs::external_source(path)? {
+            self.foreign = true;
+        }
         let code = match self.over(path) {
             Some(t) => t,
-            None => crate::fence::read(path).map_err(|e| e.msg).and_then(|_| std::fs::read_to_string(path).map_err(|e| format!("读不了模块 {}:{e}", path.display())))?,
+            None => crate::fence::read(path).map_err(|e| e.msg).and_then(|_| std::fs::read_to_string(path).map_err(|e| format!("Cannot read module {}: {e}", path.display())))?,
         };
         self.sources.insert(path.to_path_buf(), crate::fnv(code.as_bytes()));
         match path.extension().and_then(|e| e.to_str()) {
-            Some("ts" | "mts") if crate::fence::on() => Err(format!("别人的 {} 要先编成 .js,或者{}", path.display(), crate::fence::HOW)),
+            Some("ts" | "mts") if crate::fence::on() => Err(format!("Compile third-party module {} to JavaScript first, or {}", path.display(), crate::fence::HOW)),
             Some("ts" | "mts") => plain(path, code),
             Some("json") => Ok(format!("export default {code};\n")),
             _ => Ok(code),
@@ -376,11 +384,11 @@ impl Libs {
     }
 
     pub fn linked(&self) -> Result<(), String> {
-        if self.missing.is_empty() { Ok(()) } else { Err(format!("缺{}", self.lacking())) }
+        if self.missing.is_empty() { Ok(()) } else { Err(format!("Missing: {}", self.lacking())) }
     }
 
     pub fn lacking(&self) -> String {
-        self.missing.iter().map(|m| m.replacen("part:", "零件 ", 1).replacen("asset:", "素材 ", 1)).collect::<Vec<_>>().join("、")
+        self.missing.iter().map(|m| m.replacen("part:", "part ", 1).replacen("asset:", "asset ", 1)).collect::<Vec<_>>().join("、")
     }
 
     pub fn mark(&self) -> u64 {

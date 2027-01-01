@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Y, Piece } = K;
   const size = (l) => Math.max(...l) - Math.min(...l);
   const volume = (pos, tris) => tris.reduce((s, [a, b, c]) => s + V.dot(pos[a], V.cross(pos[b], pos[c])), 0) / 6;
@@ -16,7 +14,7 @@
   };
   const spun = API.lathe;
   const waved = (name, p, w, o) => {
-    if (!(Number.isInteger(w.count) && w.count > 0)) throw new Error("lathe “" + name + "” 的 wave.count 要正整数:绕一圈几个波");
+    if (!(Number.isInteger(w.count) && w.count > 0)) throw new Error("lathe “" + name + "” wave.count must be a positive integer (waves per revolution)");
     const whole = p.spec.profile, profile = K.rings.run(p, whole).map((i) => whole[i]), most = Math.max(...profile.map((q) => q[0])), tall = size(profile.map((q) => q[1])) || 1, low = Math.min(...profile.map((q) => q[1])), step = most / 14;
     const rows = profile.flatMap((q, i) => {
       const n = profile[i + 1];
@@ -48,7 +46,7 @@
   API.lathe = (name, profile, o = {}) => {
     const { wave, smooth, ...rest } = o;
     if (smooth !== undefined) {
-      if (rest.curve !== undefined && rest.curve !== smooth) throw new Error("lathe 的 smooth 和 curve 是同一个选项,只写一个");
+      if (rest.curve !== undefined && rest.curve !== smooth) throw new Error("lathe smooth and curve are aliases. Specify only one");
       rest.curve = smooth;
       o = { ...rest, wave };
     }
@@ -61,18 +59,18 @@
   const DOTS = 5000;
   API.surface = (...args) => {
     const name = typeof args[0] === "string" ? args.shift() : "surface", { fn, u = 48, v = 24, closeU = false, closeV = false, cap = false, thick, ...more } = args[0] ?? {}, who = "surface “" + name + "”";
-    if (typeof fn !== "function") throw new Error(who + " 要 fn: (u, v) => [x, y, z],u、v 都从 0 走到 1");
-    if (![u, v].every((x) => Number.isInteger(x) && x >= 2) || u * v > DOTS * 40) throw new Error(who + " 的 u、v 是分几格,要 2 以上的整数,乘起来不超过 20 万");
+    if (typeof fn !== "function") throw new Error(who + " requires fn: (u, v) => [x, y, z] with u and v from 0 to 1");
+    if (![u, v].every((x) => Number.isInteger(x) && x >= 2) || u * v > DOTS * 40) throw new Error(who + " u and v must be integer grid counts of at least 2, with product at most 200000");
     const cols = closeU ? u : u + 1, rows = closeV ? v : v + 1, pos = [];
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const p = fn(i / u, j / v);
-      if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) throw new Error(who + " 的 fn(" + (i / u).toFixed(3) + ", " + (j / v).toFixed(3) + ") 要交回 [x, y, z],给的是 " + K.lit(p));
+      if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) throw new Error(who + " fn(" + (i / u).toFixed(3) + ", " + (j / v).toFixed(3) + ") must return [x, y, z], got " + K.lit(p));
       pos.push(p);
     }
     const at = (i, j) => (j % rows) * cols + i % cols, tris = [];
     for (let j = 0; j < v; j++) for (let i = 0; i < u; i++) tris.push([at(i, j), at(i + 1, j), at(i, j + 1)], [at(i, j + 1), at(i + 1, j), at(i + 1, j + 1)]);
     if (cap) {
-      if (!closeU) throw new Error(who + " 的 cap 封的是 v 的两头,要先 closeU: true 围成一圈");
+      if (!closeU) throw new Error(who + " cap closes the two v ends. Set closeU: true to form a loop first");
       for (const [j, turn] of [[0, 1], [v, 0]]) {
         const ring = Array.from({ length: u }, (_, i) => at(i, j)), c = V.mul(ring.reduce((s, i) => V.add(s, pos[i]), [0, 0, 0]), 1 / u), k = pos.push(c) - 1;
         ring.forEach((a, i) => { const b = ring[(i + 1) % u]; tris.push(turn ? [k, b, a] : [k, a, b]); });
@@ -88,7 +86,7 @@
     return p;
   };
   const shelled = ({ pos, tris }, thick, who) => {
-    if (!(thick > 0)) throw new Error(who + " 的 thick 要正数(米)");
+    if (!(thick > 0)) throw new Error(who + " thick must be positive (meters)");
     const nrm = pos.map(() => [0, 0, 0]), edges = new Map(), n = pos.length;
     for (const t of tris) {
       const k = V.cross(V.sub(pos[t[1]], pos[t[0]]), V.sub(pos[t[2]], pos[t[0]]));
@@ -113,15 +111,15 @@
   };
   const clean = (l) => l.filter((p, i) => { const q = l[(i + 1) % l.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6; });
   API.profile = (form, s = 1) => {
-    if (!FORMS[form]) throw new Error("profile 没有 " + form + ":有 " + Object.keys(FORMS).join("、"));
+    if (!FORMS[form]) throw new Error("Unknown profile " + form + ". Options: " + Object.keys(FORMS).join(", "));
     const [w, h] = Array.isArray(s) ? s : [s, s];
-    if (!(w > 0 && h > 0)) throw new Error("profile 的尺寸写边长(米),或 [宽, 高]");
+    if (!(w > 0 && h > 0)) throw new Error("profile size must be an edge length in meters or [width, height]");
     return clean(FORMS[form]()).map(([x, y]) => [x * w, y * h]);
   };
   API.sweep = (...args) => {
     const name = typeof args[0] === "string" ? args.shift() : "sweep", o = args.length > 1 ? { path: args[0], ...args[1] } : args[0] ?? {}, { path: way, profile: form = "ogee", size: s, loop, ...more } = o, who = "sweep “" + name + "”", path = typeof way === "function" ? way() : way;
     const ring = K.isContour(path), l = Array.isArray(path) ? path : path?.points;
-    if (!Array.isArray(l) || l.length < 2) throw new Error(who + " 的 path 要一串点、柜门.outline(\"front\") 或 .edge(\"front\")");
+    if (!Array.isArray(l) || l.length < 2) throw new Error(who + " path requires points, door.outline(\"front\") or .edge(\"front\")");
     const pts = l.map((p) => (p instanceof K.Spot || p instanceof K.Point ? K.glance(() => p.find(null).p) : p?.point ?? p)), same = pts.length > 3 && V.len(V.sub(pts[0], pts.at(-1))) < 1e-6;
     let section = typeof form === "string" ? API.profile(form, s ?? 0.02) : form;
     if (typeof form !== "string" && s !== undefined) {
@@ -142,7 +140,7 @@
     return null;
   };
   const rimOf = (p, side = "front") => {
-    if (!K.WORDS[side]) throw new Error(K.say(p) + " 的 outline 写一面:front、back、left、right、top、bottom");
+    if (!K.WORDS[side]) throw new Error(K.say(p) + " outline requires a face: front, back, left, right, top or bottom");
     const l = plainRim(p, side);
     if (!l) return p.edge(side).offset(0);
     const f = K.glance(() => p.world()), pts = l.map((p) => K.Fr.point(f, p)), n = V.norm(K.Fr.dir(f, K.WORDS[side]));
@@ -170,8 +168,8 @@
   };
   API.gem = (...args) => {
     const name = typeof args[0] === "string" ? args.shift() : "gem", { radius, cut = "brilliant", color, ...more } = args[0] ?? {};
-    if (!CUTS[cut]) throw new Error("gem 的 cut 有 " + Object.keys(CUTS).join("、"));
-    if (!(radius > 0)) throw new Error("gem “" + name + "” 缺 radius:腰有多大半径(米)");
+    if (!CUTS[cut]) throw new Error("gem cut must be one of " + Object.keys(CUTS).join(", "));
+    if (!(radius > 0)) throw new Error("gem “" + name + "” requires radius at the girdle (meters)");
     const pos = [], rings = CUTS[cut]().map((l) => l.map((p) => pos.push(V.mul(p, radius)) - 1)), tris = [];
     rings.slice(1).forEach((b, i) => {
       const a = rings[i];

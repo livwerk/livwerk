@@ -24,7 +24,7 @@ fn build(src: &str, libs: &crate::pkg::Libs, tuned: &BTreeMap<String, f64>, like
     let core = Rc::new(RefCell::new(core));
     let mut js = env(core.clone())?;
     run_src(&mut js, &core, src)?;
-    js.eval("__kit.season()")?;
+    js.action("season", "")?;
     let c = core.borrow();
     let st = c.ctx.get::<Stage>();
     Ok((kinds(like).iter().map(|i| grain::made(st, &like[*i])).collect::<Result<_, _>>()?, c.tunes.clone()))

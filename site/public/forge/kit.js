@@ -1,7 +1,6 @@
-export const scripts = [
-[11548, () => {
-globalThis.__scripts = (() => { "use strict";
-
+export const size = 587545;
+export const create = (function() {
+"use strict";
 class EngineError extends Error {
   constructor(code, message, command, err) {
     super(`${command}:${message}`);
@@ -302,156 +301,47 @@ function makeScripts(native) {
   return { step, system, state, command, view, runSystem, runCommand, clear, profile, pickFast, guard };
 }
 
-return { EngineError, toArgs, makeScripts };
-})();
-}],
-[5045, () => {
-"use strict";
-(() => {
-  const native = globalThis.__native;
-  delete globalThis.__native;
-
-  const { EngineError, toArgs, makeScripts } = globalThis.__scripts;
-  delete globalThis.__scripts;
-  const scripts = makeScripts(native);
-  globalThis.__stepProfile = scripts.profile;
-  globalThis.__pickFast = scripts.pickFast;
-
-  const text = (x) => {
-    if (typeof x === "string") return x;
-    if (x instanceof Error) return x.stack || String(x);
-    try {
-      return JSON.stringify(x) ?? String(x);
-    } catch {
-      return String(x);
-    }
-  };
-  const say = (prefix) => (...args) => native.log(prefix + args.map(text).join(" "));
-  globalThis.console = { log: say(""), info: say(""), debug: say(""), warn: say("[警告] "), error: say("[错误] ") };
-  globalThis.performance = { now: () => native.now(), heap: () => JSON.parse(native?.heap?.() ?? "null") };
-  globalThis.queueMicrotask = (fn) => void Promise.resolve().then(fn);
-
-  let generation = 0;
-  let current = null;
-
-  const timers = new Map();
-  let nextTimer = 1;
-  const timer = (every) => (fn, ms = 0, ...args) => {
-    const id = nextTimer++;
-    timers.set(id, { at: native.now() + ms, fn, args, every: every ? Math.max(1, ms) : 0, gen: generation });
-    return id;
-  };
-  globalThis.setTimeout = timer(false);
-  globalThis.setInterval = timer(true);
-  globalThis.clearTimeout = globalThis.clearInterval = (id) => void timers.delete(id);
-
-  const handlers = new Map();
-  const frameFns = new Set();
-  const frame = { dt: 0, frameMs: 0, engineMs: 0 };
-  const safely = (what, fn) => {
-    try {
-      fn();
-    } catch (e) {
-      native.log(`[engine] ${what} 出错:${text(e)}`);
-    }
-  };
-
-  const base = {
-    frame,
-    canvas: undefined,
-    info: () => (scripts.guard("engine.info"), native.info()),
+return (native, standardMath = Math) => {
+  const Math = Object.create(Object.getPrototypeOf(standardMath), Object.getOwnPropertyDescriptors(standardMath));
+  const engine = {
     call(name, args) {
-      scripts.guard("engine.call");
-      const res = JSON.parse(native.call(name, toArgs(args)));
-      if (res.err) throw new EngineError(res.err.code, res.err.msg, name, res.err);
-      return res.ok;
-    },
-    callRaw: (name, argsJson) => (scripts.guard("engine.call"), native.call(name, argsJson)),
-    putBlob: (id, bytes) => (scripts.guard("engine.putBlob"), native.blobPut(id, bytes)),
-    takeBlob: (id) => (scripts.guard("engine.takeBlob"), native.blobTake(id)),
-    async loadBlob(id, url) {
-      scripts.guard("engine.loadBlob");
-      const bytes = native.readFile(String(url));
-      native.blobPut(id, bytes);
-      return bytes.byteLength;
-    },
-    on(type, fn) {
-      if (!handlers.has(type)) handlers.set(type, new Set());
-      handlers.get(type).add(fn);
-      return () => void handlers.get(type)?.delete(fn);
-    },
-    onFrame(fn) {
-      frameFns.add(fn);
-      return () => void frameFns.delete(fn);
+      if (name === "__vars" && native.vars) return native.vars;
+      const reply = JSON.parse(native.call(name, toArgs(args)));
+      if (reply.err) throw new EngineError(reply.err.code, reply.err.msg, name, reply.err);
+      return reply.ok;
     },
   };
-  Object.assign(base, { system: scripts.system, state: scripts.state, command: scripts.command, view: scripts.view, scriptsClear: () => scripts.clear() });
-  globalThis.__system = scripts.runSystem;
-  globalThis.__command = scripts.runCommand;
-
-  const makeScope = () => {
-    const undo = [];
-    return {
-      ...base,
-      scope: makeScope,
-      on: (type, fn) => (undo.push(base.on(type, fn)), undo[undo.length - 1]),
-      onFrame: (fn) => (undo.push(base.onFrame(fn)), undo[undo.length - 1]),
-      listen(target, type, fn, options) {
-        target?.addEventListener?.(type, fn, options);
-        undo.push(() => target?.removeEventListener?.(type, fn, options));
-      },
-      onDispose: (fn) => void undo.push(fn),
-      dispose() {
-        for (const f of undo.splice(0).reverse()) safely("作用域清理", f);
-      },
-    };
-  };
-  globalThis.engine = { ...base, scope: makeScope };
-  globalThis.EngineError = EngineError;
-
-  globalThis.__frame = (dt, frameMs, engineMs) => {
-    frame.dt = dt;
-    frame.frameMs = frameMs;
-    frame.engineMs = engineMs;
-    const now = native.now();
-    for (const [id, t] of [...timers]) {
-      if (t.at > now) continue;
-      if (t.every) t.at = now + t.every;
-      else timers.delete(id);
-      safely("定时器", () => t.fn(...t.args));
+  const show = value => typeof value === "string" ? value : value instanceof Error ? value.stack || String(value) : JSON.stringify(value) ?? String(value);
+  const log = prefix => (...args) => native.log(prefix + args.map(show).join(" "));
+  const console = { log: log(""), info: log(""), debug: log(""), warn: log("[warning] "), error: log("[error] ") };
+  const performance = { now: () => native.now(), heap: () => JSON.parse(native.heap()) };
+  const API = Object.create(null);
+  const K = { api: API };
+  function dispatch(command, data) {
+    const args = data ? JSON.parse(data) : [];
+    switch (command) {
+      case "names": return Object.getOwnPropertyNames(API).join(", ");
+      case "has": return Object.hasOwn(API, args[0]) ? "1" : "";
+      case "missed": return String(K.missed?.() ?? "");
+      case "end": K.end(); break;
+      case "lined": K.lined(); break;
+      case "season": K.season(); break;
+      case "extract": return JSON.stringify(K.extractCode(...args));
+      case "preview": return JSON.stringify(K.preview(...args));
+      case "lookUp": return JSON.stringify(K.lookUp(...args));
+      default: throw new Error("Unknown model operation: " + command);
     }
-    for (const fn of frameFns) safely("帧回调", () => fn(frame));
-  };
-  globalThis.__events = (json) => {
-    for (const e of JSON.parse(json)) {
-      for (const fn of handlers.get(e.type) ?? []) safely(`事件 ${e.type} 的回调`, () => fn(e));
-    }
-  };
-  globalThis.__start = (mod) => {
-    if (typeof mod.init !== "function") throw new Error("入口模块没有导出 init(engine, saved)");
-    generation = 1;
-    current = { mod, scope: makeScope() };
-    return mod.init(current.scope, undefined);
-  };
-  globalThis.__reload = (mod) => {
-    if (typeof mod.init !== "function") throw new Error("新的入口模块没有导出 init(engine, saved),接着用旧的");
-    let saved;
-    if (current) {
-      safely("旧业务层的 dispose", () => void (saved = current.mod.dispose?.()));
-      current.scope.dispose();
-    }
-    for (const [id, t] of [...timers]) if (t.gen <= generation) timers.delete(id);
-    scripts.clear();
-    generation++;
-    current = { mod, scope: makeScope() };
-    native.log(`[热更新] 第 ${generation} 代业务层`);
-    return mod.init(current.scope, saved);
-  };
-})();
-
-}],
-[3437, () => {
-"use strict";
+    return "";
+  }
+  function finish() {
+    const builtins = { Math, Date: K.Date, console, performance, queueMicrotask: fn => void Promise.resolve().then(fn) };
+    const bindings = { api: API, part: K.part, asset: K.asset, factoryModel: K.factoryModel, entry: K.entry, solo: K.solo };
+    return { dispatch, bindings, builtins, meta: K.meta, lend: K.lend, sites: K.sites, all: K.all, sketch: () => { K.shading = false; } };
+  }
+  initialize();
+  return finish();
+  function initialize() {
+    "use strict";
 (() => {
   const host = (name, args) => engine.call("__" + name, args);
   const f = new Float64Array(1), u = new Uint32Array(f.buffer);
@@ -529,11 +419,8 @@ return { EngineError, toArgs, makeScripts };
     h ^= h >>> 16;
     return (h >>> 8) / 16777216;
   };
-  globalThis.__fast = { sin, cos, rand };
+  K.fast = { sin, cos, rand };
 })();
-
-}],
-[6374, () => {
 "use strict";
 (() => {
   const host = (name, args) => engine.call("__" + name, args);
@@ -544,16 +431,16 @@ return { EngineError, toArgs, makeScripts };
       return r === null ? NaN : r;
     };
   });
-  Object.assign(fm, { sin: __fast.sin, cos: __fast.cos, sqrt: Math.sqrt });
+  Object.assign(fm, { sin: K.fast.sin, cos: K.fast.cos, sqrt: Math.sqrt });
   for (const n of ["sin", "cos", "tan", "asin", "acos", "atan", "exp", "log", "tanh", "cbrt", "atan2", "pow"]) Math[n] = fm[n];
   Math.random = () => {
-    throw new Error("Math.random 每次不一样:用 rand(n)(同一个 n 同一个值)");
+    throw new Error("Math.random is nondeterministic. Use rand(n) for repeatable values");
   };
   const NoDate = function () {
-    throw new Error("脚本里不能读日期时间(同一份脚本要出同一份字节);量用时用 performance.now()");
+    throw new Error("Scripts cannot read the date or time because output must be deterministic. Measure elapsed time with performance.now()");
   };
   NoDate.now = NoDate;
-  globalThis.Date = NoDate;
+  K.Date = NoDate;
 
   const RAD = Math.PI / 180;
   const show = (v) => {
@@ -570,15 +457,14 @@ return { EngineError, toArgs, makeScripts };
     return sign + (digits.length > exp + 1 ? digits.slice(0, exp + 1) + "." + digits.slice(exp + 1) : digits.padEnd(exp + 1, "0"));
   };
   const num = (x) => {
-    if (typeof x !== "number" || !Number.isFinite(x)) throw new Error("算出来不是有限的数(除了零?没给的变量?):" + x);
+    if (typeof x !== "number" || !Number.isFinite(x)) throw new Error("Non-finite result (division by zero or missing variable?): " + x);
     return x === 0 ? 0 : x;
   };
   const text = (v) => {
     if (typeof v === "string") return v;
     if (typeof v === "number") return show(v);
-    throw new Error("没有这个变量(命令行 --var 给,或者先 livwerk.def)");
+    throw new Error("Unknown variable. Use --var or call livwerk.def first");
   };
-  const API = Object.create(null);
   Object.assign(API, {
     fm,
     show,
@@ -596,35 +482,34 @@ return { EngineError, toArgs, makeScripts };
     round: (x) => Math.floor(x + 0.5),
     clamp: (x, lo, hi) => Math.min(Math.max(x, lo), hi),
     lerp: (a, b, t) => a + (b - a) * t,
-    rand: __fast.rand,
+    rand: K.fast.rand,
   });
-  delete globalThis.__fast;
 
   const cli = host("vars");
   const FIXED = Symbol("fixed");
   const livwerk = {
     call(name, args) {
-      const own = globalThis.__kit?.quiet ? name : "+" + name;
+      const own = K.quiet ? name : "+" + name;
       try {
-        return engine.call(own, globalThis.__kit ? globalThis.__kit.before(name, args) : args);
+        return engine.call(own, K.before ? K.before(name, args) : args);
       } catch (e) {
         if (!(e instanceof EngineError)) throw e;
-        const more = (e.hint ? "\n  改法:" + e.hint : "") + (e.ctx ? "\n  手里的数:" + JSON.stringify(e.ctx) : "");
-        throw new Error(name + " 出错(" + e.code + "):" + e.detail + more, { cause: e });
+        const more = (e.hint ? "\n  Hint: " + e.hint : "") + (e.ctx ? "\n  Context: " + JSON.stringify(e.ctx) : "");
+        throw new Error(name + " failed (" + e.code + "):" + e.detail + more, { cause: e });
       }
     },
     var(name, dflt) {
-      globalThis.__kit.asked.add(name);
+      K.asked.add(name);
       return Object.hasOwn(cli, name) ? cli[name] : dflt;
     },
     echo: (t) => void host("echo", typeof t === "string" ? t : JSON.stringify(t)),
     vars(o, base) {
       const $ = {};
-      globalThis.__kit.allVars = true;
+      K.allVars = true;
       const fixed = new Set();
       for (const [k, v] of Object.entries(o === undefined ? cli : o)) {
         if (typeof v === "number") fixed.add(k);
-        else if (typeof v !== "string") throw new Error("参数 " + k + " 要是数或字");
+        else if (typeof v !== "string") throw new Error("Parameter " + k + " must be a number or string");
       }
       Object.assign($, base ?? {}, o === undefined ? cli : o);
       Object.defineProperty($, FIXED, { value: fixed });
@@ -653,9 +538,8 @@ return { EngineError, toArgs, makeScripts };
     at[path[path.length - 1]] = (args) => livwerk.call(name, args);
   }
   API.livwerk = API.forge = livwerk;
-  Object.defineProperty(globalThis, "__kit", { value: { api: API }, configurable: true });
 
-  globalThis.__lend = () => {
+  K.lend = () => {
     const seen = new Set();
     const walk = (o) => {
       if (o === null || typeof o !== "object" && typeof o !== "function" || seen.has(o)) return;
@@ -673,7 +557,7 @@ return { EngineError, toArgs, makeScripts };
         const d = Object.getOwnPropertyDescriptor(o, k);
         if (!d?.configurable || !("value" in d)) continue;
         const set = function (v) {
-          if (this === o) throw new TypeError("内置的 " + String(k) + " 不能改");
+          if (this === o) throw new TypeError("Built-in " + String(k) + " cannot be modified");
           Object.defineProperty(this, k, { value: v, writable: true, enumerable: true, configurable: true });
         };
         Object.defineProperty(o, k, { get: () => d.value, set, enumerable: false, configurable: false });
@@ -686,14 +570,9 @@ return { EngineError, toArgs, makeScripts };
     return { ...fm };
   };
 })();
-
-}],
-[38538, () => { return (globalThis.__defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count":[false,"n"],"dense":[false,"n"],"edge":[false,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"from":[false,"n"],"offset":[false,"n"],"path":[false,{"o":[{"l":"spiral"},{"l":"ring"},{"l":"edge"},{"a":{"t":["n","n","n"]}}]}],"spacing":[false,"n"],"start":[false,"n"],"to":[false,"n"],"turns":[false,"n"],"wave":[false,"n"],"waves":[false,"n"]},"own":[]},"around":{"at":0,"keys":{"count":[true,"n"],"from":[false,"n"],"radius":[false,{"o":["n","s"]}],"span":[false,"n"]},"own":["count","from","radius","span"]},"assemble":{"at":3,"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":[]},"ball":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,{"o":["n",{"t":["n","n","n"]}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["radius"],"shape":true},"bark":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flake":[false,"n"],"gap":[false,"n"],"green":[false,"n"],"grey":[false,"n"],"length":[false,"n"],"moss":[false,{"o":["%",{"t":["n","n","n"]}]}],"ridge":[false,"n"],"seed":[false,"n"]},"own":[]},"book":{"keys":{"band":[false,"*"],"bands":[false,"n"],"board":[false,"n"],"cover":[false,"*"],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[false,"n"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"pages":[false,"*"],"paper":[false,"n"],"print":[false,"fn"],"ribbon":[false,"*"],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"sheets":[false,"n"],"square":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"width":[false,"n"]},"own":["width","height","sheets","paper","board","round","square","bands","lift","ribbon","seed","print","cover","pages","band"],"shape":true},"box":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[true,{"o":["n",{"t":["n","n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["size"],"shape":true},"cast":{"at":0,"keys":{"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"cone":[false,"n"],"grit":[false,"n"],"leak":[false,"n"],"pit":[false,"n"],"pits":[false,"n"],"pock":[false,"n"],"seed":[false,"n"]},"own":[]},"cloth":{"keys":{"cell":[false,"n"],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[true,{"o":["n",{"t":["n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["size","cell"],"shape":true},"cone":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"]},"own":["radius","height","top"],"shape":true},"crumb":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"crust":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"fine":[false,"n"],"flour":[false,"n"],"hole":[false,"n"],"holes":[false,"n"],"seed":[false,"n"],"vein":[false,{"o":["%",{"t":["n","n","n"]}]}],"veins":[false,"n"]},"own":[]},"cyl":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"]},"own":["radius","height","top"],"shape":true},"dent":{"keys":{"base":[true,"*"],"both":[false,"b"],"crease":[false,"n"],"depth":[false,{"o":["n",{"a":{"t":["n","n","n"]}}]}],"edges":[true,{"a":{"m":{"join":[false,{"o":[{"l":0.0},{"l":1.0},{"l":2.0},{"l":"open"}]}],"line":[true,{"a":{"t":["n","n"]}}]}}}],"float":[false,"b"],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["base","from","edges","depth","both"],"shape":true},"distribute":{"at":1,"keys":{"between":[true,{"t":["*","*"]}],"margin":[false,"n"],"mode":[false,{"o":[{"l":"equalGap"},{"l":"equalCenter"},{"l":"ends"}]}]},"own":["between","margin","mode"]},"dust":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"slope":[false,"n"]},"own":["amount","color","slope"]},"fabric":{"at":0,"keys":{"bump":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"game":[false,"*"],"gap":[false,"n"],"metal":[false,"n"],"name":[false,"s"],"slub":[false,"n"],"thread":[false,"n"],"twill":[false,"n"],"weft":[false,{"o":["%",{"t":["n","n","n"]}]}]},"own":[]},"faces":{"at":1,"keys":{"mm":[false,"n"],"tiled":[false,"b"],"width":[false,"n"]},"own":["mm","tiled","width"]},"fade":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"direction":[false,{"o":[{"l":"top"},{"l":"bottom"}]}],"reach":[false,"n"]},"own":["amount","color","direction","reach"]},"fill":{"keys":{"crease":[false,"n"],"edges":[true,{"a":"*"}],"face":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]}]}],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"smooth":[false,{"o":[{"l":0.0},{"l":1.0},{"l":2.0}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"]},"own":["edges","smooth","thick","face"],"shape":true},"film":{"at":0,"keys":{"fps":[false,"n"],"hdr":[false,"b"],"shutter":[false,"n"],"size":[false,{"t":["n","n"]}],"sound":[false,{"o":["s",{"m":{"from":[false,"n"],"gain":[false,"n"],"path":[true,"s"]}}]}],"spp":[false,"n"]},"own":["fps","hdr","shutter","size","sound","spp"]},"fire":{"at":1,"keys":{"at":[false,"n"],"color":[false,"s"],"for":[false,"n"],"glow":[false,"n"],"heat":[false,"n"],"seed":[false,"n"],"size":[false,"n"],"smoke":[false,"n"]},"own":["at","color","for","glow","heat","seed","size","smoke"]},"fitInside":{"at":2,"keys":{"align":[false,{"m":{"back":[false,{"o":["n","%"]}],"down":[false,{"o":["n","%"]}],"front":[false,{"o":["n","%"]}],"left":[false,{"o":["n","%"]}],"ownLeft":[false,{"o":["n","%"]}],"ownRight":[false,{"o":["n","%"]}],"right":[false,{"o":["n","%"]}],"up":[false,{"o":["n","%"]}]}}],"padding":[false,"n"],"preserveRatio":[false,"b"]},"own":["align","padding","preserveRatio"]},"fruit":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lobes":[false,"n"],"many":[false,{"a":{"m":{"at":[false,{"t":["n","n","n"]}],"size":[false,"n"],"sun":[false,"n"],"up":[false,{"t":["n","n","n"]}]}}}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outline":[true,{"a":{"t":["n","n"]}}],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"sun":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"uneven":[false,"n"]},"own":["outline","lobes","uneven","segs","seed","sun","crease","many"],"shape":true},"garden":{"at":2,"keys":{"area":[false,{"o":[{"a":{"t":["n","n"]}},{"a":{"a":{"t":["n","n"]}}}]}],"avoid":[false,"*"],"cell":[false,"n"],"clear":[false,"n"],"front":[false,{"o":[{"a":{"t":["n","n"]}},{"a":{"a":{"t":["n","n"]}}}]}],"full":[false,"n"],"lat":[false,"n"],"moist":[false,"n"],"north":[false,{"t":["n","n"]}],"on":[false,"*"],"path":[false,"s"],"sea":[false,"*"],"seed":[false,"n"],"spray":[false,"n"],"water":[false,"*"],"y":[false,"n"]},"own":["area","avoid","cell","clear","front","full","lat","moist","north","on","path","sea","seed","spray","water","y"]},"gem":{"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"crease":[false,"n"],"cut":[false,{"o":[{"l":"brilliant"},{"l":"emerald"},{"l":"princess"},{"l":"rose"}]}],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["radius","cut","color"],"shape":true},"go":{"at":1,"keys":{"*":[false,"*"],"at":[false,"n"],"ease":[false,{"o":[{"l":"linear"},{"l":"in"},{"l":"out"},{"l":"inout"},{"l":"back"},{"l":"step"}]}],"for":[false,"n"]},"own":["at","ease","for"]},"group":{"at":2,"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"slots":[false,"*"],"spots":[false,"*"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["slots","spots"]},"hide":{"at":0,"keys":{"bump":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"game":[false,"*"],"grain":[false,"n"],"name":[false,"s"],"vary":[false,"n"]},"own":[]},"lathe":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"profile":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"height":[true,"n"],"radius":[true,"n"],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"smooth":[false,"b"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wave":[false,{"m":{"count":[true,"n"],"height":[false,"n"],"phase":[false,"n"],"radius":[false,"n"],"twist":[false,"n"]}}]},"own":["profile","curve","smooth","wave"],"shape":true},"limb":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"a":"*"}],"radius":[false,{"o":["n",{"a":"n"}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}]},"own":["path","radius"],"shape":true},"loaf":{"keys":{"crease":[false,"n"],"float":[false,"b"],"foot":[false,"n"],"from":[false,"n"],"full":[false,"n"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[false,"n"],"key":[false,{"o":["s","n"]}],"length":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"slashes":[false,{"a":{"m":{"depth":[false,"n"],"path":[true,{"a":{"t":["n","n"]}}],"width":[false,"n"]}}}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"to":[false,"n"],"uneven":[false,"n"],"width":[false,"n"]},"own":["width","height","length","from","to","slashes","uneven","seed","full","segs","foot"],"shape":true},"loft":{"keys":{"caps":[false,"b"],"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"sections":[true,{"a":{"m":{"at":[true,"*"],"facing":[false,{"t":["n","n","n"]}],"point":[false,"b"],"scale":[false,{"o":["n",{"t":["n","n"]}]}],"section":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["*","*"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"turn":[false,"n"]}}}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}]},"own":["sections","curve","loop","caps","up"],"shape":true},"lowpoly":{"at":1,"keys":{"apart":[false,"*"],"bake":[false,"b"],"eye":[false,{"o":[{"t":["n","n","n"]},{"a":"*"}]}],"far":[false,"n"],"fill":[false,"n"],"format":[false,{"o":[{"l":"fmesh"},{"l":"glb"}]}],"mid":[false,"n"],"name":[false,"s"],"parts":[false,"*"],"size":[false,"n"],"textures":[false,{"o":[{"l":"bc7"},{"l":"ktx2"},{"l":"png"}]}],"tol":[false,"n"],"tris":[false,"n"]},"own":["apart","bake","eye","far","fill","format","mid","name","parts","size","textures","tol","tris"]},"metal":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"feed":[false,"n"],"line":[false,"n"],"patina":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"]},"own":[]},"moss":{"at":1,"keys":{"cover":[false,"n"],"depth":[false,"n"],"mat":[false,"*"],"name":[false,"s"],"patch":[false,"n"],"seed":[false,"n"],"steep":[false,"n"]},"own":["cover","depth","mat","name","patch","seed","steep"]},"panel":{"keys":{"base":[true,"*"],"crease":[false,"n"],"float":[false,"b"],"gap":[false,"n"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"hem":[false,"n"],"inside":[false,{"o":[{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}},{"a":{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}}}]}],"key":[false,{"o":["s","n"]}],"lip":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outside":[false,{"o":[{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}},{"a":{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}}}]}],"rim":[false,{"o":[{"l":true},{"m":{"hem":[false,"n"],"round":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"skin":[false,"*"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"]},"own":["base","inside","outside","gap","hem","round","lip","thick","skin","rim"],"shape":true},"pattern":{"at":1,"keys":{"area":[false,{"t":["n","n"]}],"avoid":[false,"*"],"depth":[false,"n"],"layout":[false,{"o":[{"l":"grid"},{"l":"diamond"},{"l":"brick"},{"l":"row"},{"l":"ring"},{"l":"scatter"}]}],"margin":[false,"n"],"mat":[false,"*"],"mode":[false,{"o":[{"l":"print"},{"l":"emboss"},{"l":"engrave"},{"l":"inlay"},{"l":"cutout"},{"l":"decal"},{"l":"stitch"}]}],"motif":[false,"*"],"name":[false,"s"],"seed":[false,"n"],"size":[false,"n"],"spacing":[false,{"o":["n",{"t":["n","n"]}]}],"turn":[false,"n"]},"own":["area","avoid","depth","layout","margin","mat","mode","motif","name","seed","size","spacing","turn"]},"plaster":{"at":0,"keys":{"arc":[false,"n"],"blade":[false,"n"],"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"drag":[false,"n"],"seed":[false,"n"],"wave":[false,"n"]},"own":[]},"plate":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"holes":[false,{"a":{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}}],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outline":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["outline","depth","holes"],"shape":true},"porous":{"at":0,"keys":{"band":[false,"n"],"block":[false,{"t":["n","n","n"]}],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"flow":[false,"n"],"grit":[false,"n"],"holes":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"pore":[false,"n"],"seed":[false,"n"],"wave":[false,"n"]},"own":[]},"press":{"keys":{"cell":[false,"n"],"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,{"o":["n","fn"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outline":[true,{"a":{"t":["n","n"]}}],"rim":[false,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"step":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,{"o":["n","fn"]}],"through":[false,"b"]},"own":["outline","thick","lift","rim","cell","step","curve"],"shape":true},"proportional":{"at":2,"keys":{"max":[false,"n"],"min":[false,"n"],"step":[false,"n"]},"own":["max","min","step"]},"render":{"at":1,"keys":{"back":[false,{"o":["%",{"t":["n","n","n"]}]}],"exposure":[false,"n"],"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"fog":[false,"n"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"glow":[false,"n"],"key":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"lens":[false,"n"],"light":[false,"n"],"look":[false,"*"],"name":[false,"s"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"size":[false,{"t":["n","n"]}],"sky":[false,"fn"],"snow":[false,"n"],"spp":[false,"n"]},"own":["back","exposure","fog","glow","key","light","name","size","sky","snow","spp"]},"ribbon":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"a":"*"}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"segs":[false,"n"],"side":[false,{"t":["n","n","n"]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"width":[false,{"o":["n",{"a":"n"}]}]},"own":["path","width","thick","side"],"shape":true},"rind":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flesh":[false,{"o":["%",{"t":["n","n","n"]}]}],"green":[false,{"o":["%",{"t":["n","n","n"]}]}],"pit":[false,"n"],"pore":[false,"n"],"pores":[false,"n"],"scar":[false,"n"],"streak":[false,"n"],"tone":[false,"n"]},"own":[]},"rock":{"at":0,"keys":{"band":[false,"n"],"black":[false,"n"],"block":[false,{"t":["n","n","n"]}],"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"flow":[false,"n"],"grain":[false,"n"],"layer":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"rust":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"],"spot":[false,"n"],"spots":[false,"n"],"stain":[false,"n"],"white":[false,"n"]},"own":[]},"rod":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"]},"own":["radius","height","top"],"shape":true},"row":{"at":0,"keys":{"along":[false,"*"],"between":[false,{"t":["*","*"]}],"count":[false,"n"],"ends":[false,"*"],"face":[false,{"o":[{"l":"tangent"},{"l":"out"},{"l":"in"}]}],"gap":[false,"n"],"spacing":[false,"*"],"start":[false,"*"]},"own":["along","face","start","between","count","ends","gap"]},"scatter":{"at":0,"keys":{"apart":[false,"n"],"count":[true,"n"],"radius":[false,{"o":["n","s"]}],"seed":[false,"n"],"square":[false,"b"]},"own":["apart","count","radius","seed","square"]},"sheet":{"keys":{"both":[false,"b"],"crease":[false,"n"],"face":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]}]}],"fit":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"guides":[false,{"a":{"o":[{"a":"*"},{"m":{"fit":[false,"n"],"fold":[false,{"o":[{"l":true},{"m":{"from":[false,"n"],"round":[false,{"o":["n",{"a":"n"}]}],"to":[false,"n"]}}]}],"path":[true,{"a":"*"}]}}]}}],"key":[false,{"o":["s","n"]}],"lines":[true,{"a":{"o":[{"a":"*"},{"m":{"fit":[false,"n"],"fold":[false,{"o":[{"l":true},{"m":{"from":[false,"n"],"round":[false,{"o":["n",{"a":"n"}]}],"to":[false,"n"]}}]}],"path":[true,{"a":"*"}]}}]}}],"loop":[false,{"o":["b",{"t":["b","b"]}]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"weights":[false,{"a":{"a":"n"}}]},"own":["lines","thick","weights","through","loop","fit","guides","both","face"],"shape":true},"shot":{"at":1,"keys":{"ease":[false,{"o":[{"l":"linear"},{"l":"in"},{"l":"out"},{"l":"inout"},{"l":"back"},{"l":"step"}]}],"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"fade":[false,"n"],"focus":[false,"*"],"follow":[false,"b"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"shake":[false,{"o":["b","n"]}],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"sky":[false,"*"],"to":[false,{"o":[{"m":{"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}]}},{"a":{"m":{"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}]}}}]}]},"own":["ease","fade","follow","shake","sky","to"]},"slab":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"holes":[false,{"a":{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}}],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outline":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["outline","depth","holes"],"shape":true},"smoke":{"at":1,"keys":{"at":[false,"n"],"color":[false,"s"],"for":[false,"n"],"seed":[false,"n"],"size":[false,"n"],"thick":[false,"n"]},"own":["at","color","for","seed","size","thick"]},"snow":{"at":1,"keys":{"against":[false,"*"],"bank":[false,"n"],"cell":[false,"n"],"cover":[false,"n"],"depth":[false,"n"],"least":[false,"n"],"lip":[false,"n"],"lumps":[false,"n"],"mat":[false,"*"],"melt":[false,"n"],"name":[false,"s"],"patch":[false,"n"],"press":[false,"*"],"seed":[false,"n"],"steep":[false,"n"]},"own":[]},"solid":{"keys":{"color":[false,{"a":{"o":[{"o":["%",{"t":["n","n","n"]}]},{"t":["n","n","n"]}]}}],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"nrm":[false,{"a":{"t":["n","n","n"]}}],"pos":[true,{"a":{"t":["n","n","n"]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"tris":[true,{"o":[{"a":{"t":["n","n","n"]}},{"a":"n"}]}],"uv":[false,{"a":{"t":["n","n"]}}]},"own":[],"shape":true},"stone":{"at":0,"keys":{"block":[false,{"t":["n","n","n"]}],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"dye":[false,{"o":["%",{"t":["n","n","n"]}]}],"fan":[false,"n"],"fill":[false,"n"],"flow":[false,"n"],"gap":[false,"n"],"grit":[false,"n"],"hairs":[false,"n"],"net":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"rust":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"],"shard":[false,"n"],"strands":[false,"n"],"thread":[false,"n"],"twigs":[false,"n"],"vein":[false,"n"]},"own":[]},"surface":{"keys":{"cap":[false,"b"],"closeU":[false,"b"],"closeV":[false,"b"],"crease":[false,"n"],"float":[false,"b"],"fn":[true,"fn"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"u":[false,"n"],"v":[false,"n"]},"own":["fn","u","v","closeU","closeV","cap","thick"],"shape":true},"sweep":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"path":[true,"*"],"profile":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},{"o":[{"l":"ogee"},{"l":"bead"},{"l":"cove"},{"l":"chamfer"},{"l":"bullnose"},{"l":"ovolo"},{"l":"astragal"},{"l":"step"},{"l":"fillet"},{"l":"scotia"}]}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[false,{"o":["n",{"t":["n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}]},"own":["path","profile","size","loop","up"],"shape":true},"torus":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"tube":[true,"n"]},"own":["radius","tube"],"shape":true},"tube":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"a":"*"}],"radius":[false,{"o":["n",{"a":"n"}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"scale":[false,{"o":["n",{"a":{"o":["n",{"t":["n","n"]}]}}]}],"section":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"to":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"twist":[false,"n"],"up":[false,{"t":["n","n","n"]}]},"own":["path","radius","loop","section","scale","twist","to"],"shape":true},"tune":{"at":1,"keys":{"max":[true,"n"],"min":[true,"n"],"step":[false,"n"],"value":[true,"n"]},"own":["max","min","step","value"]},"variation":{"at":0,"keys":{"color":[false,"n"],"position":[false,"n"],"rotation":[false,"n"],"roughness":[false,"n"],"scale":[false,"n"],"seed":[false,"n"]},"own":["color","position","rotation","roughness","scale","seed"]},"wear":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"width":[false,"n"]},"own":["amount","color","width"]},"wind":{"at":0,"keys":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]},"own":[]},"wood":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"log":[false,"n"],"pore":[false,"n"],"red":[false,"n"],"ring":[false,"n"],"seed":[false,"n"],"streak":[false,"n"],"vary":[false,"n"],"wave":[false,"n"]},"own":[]},"words":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"font":[false,"s"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"text":[true,"s"],"through":[false,"b"]},"own":["text","size","depth","font"],"shape":true}}
-); }],
-[4532, () => {
+K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count":[false,"n"],"dense":[false,"n"],"edge":[false,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"from":[false,"n"],"offset":[false,"n"],"path":[false,{"o":[{"l":"spiral"},{"l":"ring"},{"l":"edge"},{"a":{"t":["n","n","n"]}}]}],"spacing":[false,"n"],"start":[false,"n"],"to":[false,"n"],"turns":[false,"n"],"wave":[false,"n"],"waves":[false,"n"]},"own":[]},"around":{"at":0,"keys":{"count":[true,"n"],"from":[false,"n"],"radius":[false,{"o":["n","s"]}],"span":[false,"n"]},"own":["count","from","radius","span"]},"assemble":{"at":3,"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":[]},"ball":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,{"o":["n",{"t":["n","n","n"]}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["radius"],"shape":true},"bark":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flake":[false,"n"],"gap":[false,"n"],"green":[false,"n"],"grey":[false,"n"],"length":[false,"n"],"moss":[false,{"o":["%",{"t":["n","n","n"]}]}],"ridge":[false,"n"],"seed":[false,"n"]},"own":[]},"book":{"keys":{"band":[false,"*"],"bands":[false,"n"],"board":[false,"n"],"cover":[false,"*"],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[false,"n"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"pages":[false,"*"],"paper":[false,"n"],"print":[false,"fn"],"ribbon":[false,"*"],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"sheets":[false,"n"],"square":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"width":[false,"n"]},"own":["width","height","sheets","paper","board","round","square","bands","lift","ribbon","seed","print","cover","pages","band"],"shape":true},"box":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[true,{"o":["n",{"t":["n","n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["size"],"shape":true},"cast":{"at":0,"keys":{"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"cone":[false,"n"],"grit":[false,"n"],"leak":[false,"n"],"pit":[false,"n"],"pits":[false,"n"],"pock":[false,"n"],"seed":[false,"n"]},"own":[]},"cloth":{"keys":{"cell":[false,"n"],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[true,{"o":["n",{"t":["n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["size","cell"],"shape":true},"cone":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"]},"own":["radius","height","top"],"shape":true},"crumb":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"crust":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"fine":[false,"n"],"flour":[false,"n"],"hole":[false,"n"],"holes":[false,"n"],"seed":[false,"n"],"vein":[false,{"o":["%",{"t":["n","n","n"]}]}],"veins":[false,"n"]},"own":[]},"cyl":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"]},"own":["radius","height","top"],"shape":true},"dent":{"keys":{"base":[true,"*"],"both":[false,"b"],"crease":[false,"n"],"depth":[false,{"o":["n",{"a":{"t":["n","n","n"]}}]}],"edges":[true,{"a":{"m":{"join":[false,{"o":[{"l":0.0},{"l":1.0},{"l":2.0},{"l":"open"}]}],"line":[true,{"a":{"t":["n","n"]}}]}}}],"float":[false,"b"],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["base","from","edges","depth","both"],"shape":true},"distribute":{"at":1,"keys":{"between":[true,{"t":["*","*"]}],"margin":[false,"n"],"mode":[false,{"o":[{"l":"equalGap"},{"l":"equalCenter"},{"l":"ends"}]}]},"own":["between","margin","mode"]},"dust":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"slope":[false,"n"]},"own":["amount","color","slope"]},"fabric":{"at":0,"keys":{"bump":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"game":[false,"*"],"gap":[false,"n"],"metal":[false,"n"],"name":[false,"s"],"slub":[false,"n"],"thread":[false,"n"],"twill":[false,"n"],"weft":[false,{"o":["%",{"t":["n","n","n"]}]}]},"own":[]},"faces":{"at":1,"keys":{"mm":[false,"n"],"tiled":[false,"b"],"width":[false,"n"]},"own":["mm","tiled","width"]},"fade":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"direction":[false,{"o":[{"l":"top"},{"l":"bottom"}]}],"reach":[false,"n"]},"own":["amount","color","direction","reach"]},"fill":{"keys":{"crease":[false,"n"],"edges":[true,{"a":"*"}],"face":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]}]}],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"smooth":[false,{"o":[{"l":0.0},{"l":1.0},{"l":2.0}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"]},"own":["edges","smooth","thick","face"],"shape":true},"film":{"at":0,"keys":{"fps":[false,"n"],"hdr":[false,"b"],"shutter":[false,"n"],"size":[false,{"t":["n","n"]}],"sound":[false,{"o":["s",{"m":{"from":[false,"n"],"gain":[false,"n"],"path":[true,"s"]}}]}],"spp":[false,"n"]},"own":["fps","hdr","shutter","size","sound","spp"]},"fire":{"at":1,"keys":{"at":[false,"n"],"color":[false,"s"],"for":[false,"n"],"glow":[false,"n"],"heat":[false,"n"],"seed":[false,"n"],"size":[false,"n"],"smoke":[false,"n"]},"own":["at","color","for","glow","heat","seed","size","smoke"]},"fitInside":{"at":2,"keys":{"align":[false,{"m":{"back":[false,{"o":["n","%"]}],"down":[false,{"o":["n","%"]}],"front":[false,{"o":["n","%"]}],"left":[false,{"o":["n","%"]}],"ownLeft":[false,{"o":["n","%"]}],"ownRight":[false,{"o":["n","%"]}],"right":[false,{"o":["n","%"]}],"up":[false,{"o":["n","%"]}]}}],"padding":[false,"n"],"preserveRatio":[false,"b"]},"own":["align","padding","preserveRatio"]},"fruit":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lobes":[false,"n"],"many":[false,{"a":{"m":{"at":[false,{"t":["n","n","n"]}],"size":[false,"n"],"sun":[false,"n"],"up":[false,{"t":["n","n","n"]}]}}}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outline":[true,{"a":{"t":["n","n"]}}],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"sun":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"uneven":[false,"n"]},"own":["outline","lobes","uneven","segs","seed","sun","crease","many"],"shape":true},"garden":{"at":2,"keys":{"area":[false,{"o":[{"a":{"t":["n","n"]}},{"a":{"a":{"t":["n","n"]}}}]}],"avoid":[false,"*"],"cell":[false,"n"],"clear":[false,"n"],"front":[false,{"o":[{"a":{"t":["n","n"]}},{"a":{"a":{"t":["n","n"]}}}]}],"full":[false,"n"],"lat":[false,"n"],"moist":[false,"n"],"north":[false,{"t":["n","n"]}],"on":[false,"*"],"path":[false,"s"],"sea":[false,"*"],"seed":[false,"n"],"spray":[false,"n"],"water":[false,"*"],"y":[false,"n"]},"own":["area","avoid","cell","clear","front","full","lat","moist","north","on","path","sea","seed","spray","water","y"]},"gem":{"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"crease":[false,"n"],"cut":[false,{"o":[{"l":"brilliant"},{"l":"emerald"},{"l":"princess"},{"l":"rose"}]}],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["radius","cut","color"],"shape":true},"go":{"at":1,"keys":{"*":[false,"*"],"at":[false,"n"],"ease":[false,{"o":[{"l":"linear"},{"l":"in"},{"l":"out"},{"l":"inout"},{"l":"back"},{"l":"step"}]}],"for":[false,"n"]},"own":["at","ease","for"]},"group":{"at":2,"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"slots":[false,"*"],"spots":[false,"*"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["slots","spots"]},"hide":{"at":0,"keys":{"bump":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"game":[false,"*"],"grain":[false,"n"],"name":[false,"s"],"vary":[false,"n"]},"own":[]},"lathe":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"profile":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"height":[true,"n"],"radius":[true,"n"],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"smooth":[false,"b"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wave":[false,{"m":{"count":[true,"n"],"height":[false,"n"],"phase":[false,"n"],"radius":[false,"n"],"twist":[false,"n"]}}]},"own":["profile","curve","smooth","wave"],"shape":true},"limb":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"a":"*"}],"radius":[false,{"o":["n",{"a":"n"}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}]},"own":["path","radius"],"shape":true},"loaf":{"keys":{"crease":[false,"n"],"float":[false,"b"],"foot":[false,"n"],"from":[false,"n"],"full":[false,"n"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[false,"n"],"key":[false,{"o":["s","n"]}],"length":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"slashes":[false,{"a":{"m":{"depth":[false,"n"],"path":[true,{"a":{"t":["n","n"]}}],"width":[false,"n"]}}}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"to":[false,"n"],"uneven":[false,"n"],"width":[false,"n"]},"own":["width","height","length","from","to","slashes","uneven","seed","full","segs","foot"],"shape":true},"loft":{"keys":{"caps":[false,"b"],"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"sections":[true,{"a":{"m":{"at":[true,"*"],"facing":[false,{"t":["n","n","n"]}],"point":[false,"b"],"scale":[false,{"o":["n",{"t":["n","n"]}]}],"section":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["*","*"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"turn":[false,"n"]}}}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}]},"own":["sections","curve","loop","caps","up"],"shape":true},"lowpoly":{"at":1,"keys":{"apart":[false,"*"],"bake":[false,"b"],"eye":[false,{"o":[{"t":["n","n","n"]},{"a":"*"}]}],"far":[false,"n"],"fill":[false,"n"],"format":[false,{"o":[{"l":"fmesh"},{"l":"glb"}]}],"mid":[false,"n"],"name":[false,"s"],"parts":[false,"*"],"size":[false,"n"],"textures":[false,{"o":[{"l":"bc7"},{"l":"ktx2"},{"l":"png"}]}],"tol":[false,"n"],"tris":[false,"n"]},"own":["apart","bake","eye","far","fill","format","mid","name","parts","size","textures","tol","tris"]},"metal":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"feed":[false,"n"],"line":[false,"n"],"patina":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"]},"own":[]},"moss":{"at":1,"keys":{"cover":[false,"n"],"depth":[false,"n"],"mat":[false,"*"],"name":[false,"s"],"patch":[false,"n"],"seed":[false,"n"],"steep":[false,"n"]},"own":["cover","depth","mat","name","patch","seed","steep"]},"panel":{"keys":{"base":[true,"*"],"crease":[false,"n"],"float":[false,"b"],"gap":[false,"n"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"hem":[false,"n"],"inside":[false,{"o":[{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}},{"a":{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}}}]}],"key":[false,{"o":["s","n"]}],"lip":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outside":[false,{"o":[{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}},{"a":{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}}}]}],"rim":[false,{"o":[{"l":true},{"m":{"hem":[false,"n"],"round":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"skin":[false,"*"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"]},"own":["base","inside","outside","gap","hem","round","lip","thick","skin","rim"],"shape":true},"pattern":{"at":1,"keys":{"area":[false,{"t":["n","n"]}],"avoid":[false,"*"],"depth":[false,"n"],"layout":[false,{"o":[{"l":"grid"},{"l":"diamond"},{"l":"brick"},{"l":"row"},{"l":"ring"},{"l":"scatter"}]}],"margin":[false,"n"],"mat":[false,"*"],"mode":[false,{"o":[{"l":"print"},{"l":"emboss"},{"l":"engrave"},{"l":"inlay"},{"l":"cutout"},{"l":"decal"},{"l":"stitch"}]}],"motif":[false,"*"],"name":[false,"s"],"seed":[false,"n"],"size":[false,"n"],"spacing":[false,{"o":["n",{"t":["n","n"]}]}],"turn":[false,"n"]},"own":["area","avoid","depth","layout","margin","mat","mode","motif","name","seed","size","spacing","turn"]},"plaster":{"at":0,"keys":{"arc":[false,"n"],"blade":[false,"n"],"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"drag":[false,"n"],"seed":[false,"n"],"wave":[false,"n"]},"own":[]},"plate":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"holes":[false,{"a":{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}}],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outline":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["outline","depth","holes"],"shape":true},"porous":{"at":0,"keys":{"band":[false,"n"],"block":[false,{"t":["n","n","n"]}],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"flow":[false,"n"],"grit":[false,"n"],"holes":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"pore":[false,"n"],"seed":[false,"n"],"wave":[false,"n"]},"own":[]},"press":{"keys":{"cell":[false,"n"],"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,{"o":["n","fn"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outline":[true,{"a":{"t":["n","n"]}}],"rim":[false,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"step":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,{"o":["n","fn"]}],"through":[false,"b"]},"own":["outline","thick","lift","rim","cell","step","curve"],"shape":true},"proportional":{"at":2,"keys":{"max":[false,"n"],"min":[false,"n"],"step":[false,"n"]},"own":["max","min","step"]},"render":{"at":1,"keys":{"back":[false,{"o":["%",{"t":["n","n","n"]}]}],"exposure":[false,"n"],"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"fog":[false,"n"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"glow":[false,"n"],"key":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"lens":[false,"n"],"light":[false,"n"],"look":[false,"*"],"name":[false,"s"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"size":[false,{"t":["n","n"]}],"sky":[false,"fn"],"snow":[false,"n"],"spp":[false,"n"]},"own":["back","exposure","fog","glow","key","light","name","size","sky","snow","spp"]},"ribbon":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"a":"*"}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"segs":[false,"n"],"side":[false,{"t":["n","n","n"]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"width":[false,{"o":["n",{"a":"n"}]}]},"own":["path","width","thick","side"],"shape":true},"rind":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flesh":[false,{"o":["%",{"t":["n","n","n"]}]}],"green":[false,{"o":["%",{"t":["n","n","n"]}]}],"pit":[false,"n"],"pore":[false,"n"],"pores":[false,"n"],"scar":[false,"n"],"streak":[false,"n"],"tone":[false,"n"]},"own":[]},"rock":{"at":0,"keys":{"band":[false,"n"],"black":[false,"n"],"block":[false,{"t":["n","n","n"]}],"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"flow":[false,"n"],"grain":[false,"n"],"layer":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"rust":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"],"spot":[false,"n"],"spots":[false,"n"],"stain":[false,"n"],"white":[false,"n"]},"own":[]},"rod":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"]},"own":["radius","height","top"],"shape":true},"row":{"at":0,"keys":{"along":[false,"*"],"between":[false,{"t":["*","*"]}],"count":[false,"n"],"ends":[false,"*"],"face":[false,{"o":[{"l":"tangent"},{"l":"out"},{"l":"in"}]}],"gap":[false,"n"],"spacing":[false,"*"],"start":[false,"*"]},"own":["along","face","start","between","count","ends","gap"]},"scatter":{"at":0,"keys":{"apart":[false,"n"],"count":[true,"n"],"radius":[false,{"o":["n","s"]}],"seed":[false,"n"],"square":[false,"b"]},"own":["apart","count","radius","seed","square"]},"sheet":{"keys":{"both":[false,"b"],"crease":[false,"n"],"face":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]}]}],"fit":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"guides":[false,{"a":{"o":[{"a":"*"},{"m":{"fit":[false,"n"],"fold":[false,{"o":[{"l":true},{"m":{"from":[false,"n"],"round":[false,{"o":["n",{"a":"n"}]}],"to":[false,"n"]}}]}],"path":[true,{"a":"*"}]}}]}}],"key":[false,{"o":["s","n"]}],"lines":[true,{"a":{"o":[{"a":"*"},{"m":{"fit":[false,"n"],"fold":[false,{"o":[{"l":true},{"m":{"from":[false,"n"],"round":[false,{"o":["n",{"a":"n"}]}],"to":[false,"n"]}}]}],"path":[true,{"a":"*"}]}}]}}],"loop":[false,{"o":["b",{"t":["b","b"]}]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"weights":[false,{"a":{"a":"n"}}]},"own":["lines","thick","weights","through","loop","fit","guides","both","face"],"shape":true},"shot":{"at":1,"keys":{"ease":[false,{"o":[{"l":"linear"},{"l":"in"},{"l":"out"},{"l":"inout"},{"l":"back"},{"l":"step"}]}],"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"fade":[false,"n"],"focus":[false,"*"],"follow":[false,"b"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"shake":[false,{"o":["b","n"]}],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"sky":[false,"*"],"to":[false,{"o":[{"m":{"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}]}},{"a":{"m":{"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}]}}}]}]},"own":["ease","fade","follow","shake","sky","to"]},"slab":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"holes":[false,{"a":{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}}],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outline":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["outline","depth","holes"],"shape":true},"smoke":{"at":1,"keys":{"at":[false,"n"],"color":[false,"s"],"for":[false,"n"],"seed":[false,"n"],"size":[false,"n"],"thick":[false,"n"]},"own":["at","color","for","seed","size","thick"]},"snow":{"at":1,"keys":{"against":[false,"*"],"bank":[false,"n"],"cell":[false,"n"],"cover":[false,"n"],"depth":[false,"n"],"least":[false,"n"],"lip":[false,"n"],"lumps":[false,"n"],"mat":[false,"*"],"melt":[false,"n"],"name":[false,"s"],"patch":[false,"n"],"press":[false,"*"],"seed":[false,"n"],"steep":[false,"n"]},"own":[]},"solid":{"keys":{"color":[false,{"a":{"o":[{"o":["%",{"t":["n","n","n"]}]},{"t":["n","n","n"]}]}}],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"nrm":[false,{"a":{"t":["n","n","n"]}}],"pos":[true,{"a":{"t":["n","n","n"]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"tris":[true,{"o":[{"a":{"t":["n","n","n"]}},{"a":"n"}]}],"uv":[false,{"a":{"t":["n","n"]}}]},"own":[],"shape":true},"stone":{"at":0,"keys":{"block":[false,{"t":["n","n","n"]}],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"dye":[false,{"o":["%",{"t":["n","n","n"]}]}],"fan":[false,"n"],"fill":[false,"n"],"flow":[false,"n"],"gap":[false,"n"],"grit":[false,"n"],"hairs":[false,"n"],"net":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"rust":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"],"shard":[false,"n"],"strands":[false,"n"],"thread":[false,"n"],"twigs":[false,"n"],"vein":[false,"n"]},"own":[]},"surface":{"keys":{"cap":[false,"b"],"closeU":[false,"b"],"closeV":[false,"b"],"crease":[false,"n"],"float":[false,"b"],"fn":[true,"fn"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"u":[false,"n"],"v":[false,"n"]},"own":["fn","u","v","closeU","closeV","cap","thick"],"shape":true},"sweep":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"path":[true,"*"],"profile":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},{"o":[{"l":"ogee"},{"l":"bead"},{"l":"cove"},{"l":"chamfer"},{"l":"bullnose"},{"l":"ovolo"},{"l":"astragal"},{"l":"step"},{"l":"fillet"},{"l":"scotia"}]}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[false,{"o":["n",{"t":["n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}]},"own":["path","profile","size","loop","up"],"shape":true},"torus":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"tube":[true,"n"]},"own":["radius","tube"],"shape":true},"tube":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"a":"*"}],"radius":[false,{"o":["n",{"a":"n"}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"scale":[false,{"o":["n",{"a":{"o":["n",{"t":["n","n"]}]}}]}],"section":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"to":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"twist":[false,"n"],"up":[false,{"t":["n","n","n"]}]},"own":["path","radius","loop","section","scale","twist","to"],"shape":true},"tune":{"at":1,"keys":{"max":[true,"n"],"min":[true,"n"],"step":[false,"n"],"value":[true,"n"]},"own":["max","min","step","value"]},"variation":{"at":0,"keys":{"color":[false,"n"],"position":[false,"n"],"rotation":[false,"n"],"roughness":[false,"n"],"scale":[false,"n"],"seed":[false,"n"]},"own":["color","position","rotation","roughness","scale","seed"]},"wear":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"width":[false,"n"]},"own":["amount","color","width"]},"wind":{"at":0,"keys":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]},"own":[]},"wood":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"log":[false,"n"],"pore":[false,"n"],"red":[false,"n"],"ring":[false,"n"],"seed":[false,"n"],"streak":[false,"n"],"vary":[false,"n"],"wave":[false,"n"]},"own":[]},"words":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"font":[false,"s"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"text":[true,"s"],"through":[false,"b"]},"own":["text","size","depth","font"],"shape":true}};
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
   const V = {
     add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
     sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
@@ -755,13 +634,13 @@ return { EngineError, toArgs, makeScripts };
   };
   const WORDS = { left: X, right: [-1, 0, 0], up: Y, top: Y, down: [0, -1, 0], bottom: [0, -1, 0], front: Z, back: [0, 0, -1], ownLeft: [-1, 0, 0], ownRight: X };
   const wordsOf = (o, who, skip = []) => Object.entries(o ?? {}).filter(([k, v]) => v !== undefined && !skip.includes(k)).map(([k, v]) => {
-    if (!WORDS[k]) throw new Error(who + " 不认识 " + k + ":方向只有 left、right、up、down、front、back(都是零件正面朝着你时画面里的左右),人物自己的左右手边写 ownLeft、ownRight");
+    if (!WORDS[k]) throw new Error(who + " does not recognize " + k + ". Directions: left, right, up, down, front, back (as seen facing the part). Use ownLeft and ownRight for the character's left and right");
     return [k, WORDS[k], v];
   });
   const amount = (v, half, who) => {
     if (typeof v === "number" && Number.isFinite(v)) return v;
     if (typeof v === "string" && v.trim().endsWith("%") && Number.isFinite(parseFloat(v))) return parseFloat(v) / 100 * half;
-    throw new Error(who + " 的距离写成数(米)或 \"80%\"(离中心有半边的几成),不是 " + JSON.stringify(v));
+    throw new Error(who + " distance must be in meters or a percentage like \"80%\" (from center to edge), got " + JSON.stringify(v));
   };
   const tangent = (n) => {
     const v = V.norm(Math.abs(n[1]) > 0.999 ? V.flat(n[1] > 0 ? V.mul(Z, -1) : Z, n) : V.flat(Y, n));
@@ -771,27 +650,23 @@ return { EngineError, toArgs, makeScripts };
     const { u, v, ...words } = o ?? {}, half = (d) => (sup(d) + sup(V.mul(d, -1))) / 2;
     const base = wordsOf(words, who).reduce((s, [, d, x]) => V.add(s, V.mul(d, amount(x, half(d), who))), [0, 0, 0]);
     if (u === undefined && v === undefined) return base;
-    if (!n) throw new Error(who + " 这里没有面,不能写 u、v:写 left、up 这些方向");
+    if (!n) throw new Error(who + " has no face here. Replace u and v with directions like left and up");
     return tangent(n).reduce((s, d, i) => ([u, v][i] === undefined ? s : V.add(s, V.mul(d, amount([u, v][i], half(d), who)))), base);
   };
   const record = (x) => {
     const p = Object.getPrototypeOf(x);
     return p !== null && Object.getPrototypeOf(p) === null;
   };
-  Object.assign(globalThis.__kit, { V, Fr, X, Y, Z, WORDS, wordsOf, amount, offset, tangent, record });
+  Object.assign(K, { V, Fr, X, Y, Z, WORDS, wordsOf, amount, offset, tangent, record });
 })();
 
-}],
-[4190, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z } = K;
   const NOW = 2;
   API.kit = (n) => {
-    if (n > NOW) throw new Error("这个文件按第 " + n + " 版写法写的,这份 livwerk 只认第 " + NOW + " 版:先更新 livwerk");
-    if (n !== NOW) throw new Error("kit(" + n + ") 是旧写法,不用了:删掉这一行,材质写成数值(help kit look)");
+    if (n > NOW) throw new Error("This file uses syntax version " + n + " but this Livwerk build supports only version " + NOW + ". Update Livwerk first");
+    if (n !== NOW) throw new Error("kit(" + n + ") is obsolete. Remove this line and use numeric material settings (help kit look)");
   };
 
   const neg = (v) => V.mul(v, -1);
@@ -872,12 +747,8 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[16328, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS } = K;
   const neg = (v) => V.mul(v, -1);
   const initialValue = (p) => p.game?.hinge?.value ?? p.game?.rail?.value;
@@ -908,8 +779,8 @@ return { EngineError, toArgs, makeScripts };
       all.push(this);
     }
     open(what) {
-      if (this.ids) throw new Error(say(this) + " 已经造出来了,不能再" + what + ":把这一步挪到 build() 或出图之前");
-      if (this.fixed) throw new Error(say(this) + " 的位置已经被别的零件用上了,不能再" + what + ":先把它自己摆好,再让别的零件靠着它");
+      if (this.ids) throw new Error(say(this) + " is already built; cannot " + what + ". Move this step before build() or rendering");
+      if (this.fixed) throw new Error(say(this) + " already anchors another part; cannot " + what + ". Position it before attaching other parts");
     }
     meant(o) {
       if (o.float) this.afloat = true;
@@ -917,7 +788,7 @@ return { EngineError, toArgs, makeScripts };
     }
     place(how, what) {
       this.open(what);
-      if (this.held) throw new Error(say(this) + " 已经由 " + say(this.held) + " 的 assemble 摆了,不能再单独摆:改那里的规则,或者 .pose、.drag");
+      if (this.held) throw new Error(say(this) + " was positioned by " + say(this.held) + " via assemble. Change the assembly rules or use .pose or .drag instead of placing it separately");
       K.touch(this.parent);
       this.site = new Error();
       this.how = how;
@@ -925,7 +796,7 @@ return { EngineError, toArgs, makeScripts };
     }
     local() {
       if (this.fixed) return this.fixed;
-      if (this.busy) throw new Error(say(this) + " 的位置绕了一圈又靠到自己身上");
+      if (this.busy) throw new Error(say(this) + " has a circular placement dependency");
       this.busy = true;
       const host = this.guest && this.parent, was = host && host.fixed;
       try {
@@ -991,8 +862,8 @@ return { EngineError, toArgs, makeScripts };
     }
     adopt(list, who) {
       for (const k of K.flat(list)) {
-        if (!(k instanceof Piece)) throw new Error(who + " 里只能放零件");
-        if (k.parent) throw new Error(say(k) + " 已经在 " + say(k.parent) + " 里了,一个零件只能归一处");
+        if (!(k instanceof Piece)) throw new Error(who + " accepts only parts");
+        if (k.parent) throw new Error(say(k) + " already belongs to " + say(k.parent) + ". A part can belong to only one group");
         if (k.fixed && !k.parent) k.fixed = null;
         k.parent = this;
         this.kids.push(k);
@@ -1009,7 +880,7 @@ return { EngineError, toArgs, makeScripts };
       return this;
     }
     look(mat) {
-      if (this.ids) throw new Error(say(this) + " 已经造出来了,材质要在这之前定");
+      if (this.ids) throw new Error(say(this) + " is already built. Set the material before building");
       K.touch(this);
       K.wear(this, mat);
       if (this.shell || this.spec.chain) this.kids[0].look(K.stockOf(mat) ? this.opts.mat : mat);
@@ -1028,23 +899,23 @@ return { EngineError, toArgs, makeScripts };
         return this;
       }
       const core = this.shell ? this.kids[0] : this, back = (d) => (this.shell ? Fr.dirBack(core.local(), d) : d);
-      if (!["box", "extrude", "cylinder"].includes(core.kind)) throw new Error(say(this) + " 不能选棱:round 的第二个参数只有 box、cyl、cone、plate、slab 能用");
+      if (!["box", "extrude", "cylinder"].includes(core.kind)) throw new Error(say(this) + " cannot select edges: only box, cyl, cone, plate and slab accept a second round argument");
       const all = [].concat(where), odd = all.find((w) => w !== "upright" && !WORDS[w]);
-      if (odd) throw new Error(say(this) + " 的 round 不认识 " + odd + ":写 \"top\"、\"bottom\"、\"front\"、\"back\"、\"left\"、\"right\"(这一面四周的棱)或 \"upright\"(竖着的棱),几处就写 [\"top\", \"upright\"]");
+      if (odd) throw new Error(say(this) + " round does not recognize " + odd + ". Use \"top\", \"bottom\", \"front\", \"back\", \"left\" or \"right\" for edges around a face, \"upright\" for vertical edges, or a list like [\"top\", \"upright\"]");
       core.opts.round = r;
       core.opts.edge = { face: all.filter((w) => w !== "upright").map((w) => back(WORDS[w])), along: all.includes("upright") ? [back(Y)] : [] };
       return this;
     }
     swing(what, side, range, sides, how, opts) {
-      if (!sides.includes(side) || !Array.isArray(range) || range.length !== 2 || !range.every(Number.isFinite)) throw new Error(say(this) + " 的 " + what + " 写成 " + how);
+      if (!sides.includes(side) || !Array.isArray(range) || range.length !== 2 || !range.every(Number.isFinite)) throw new Error(say(this) + " " + what + " expects " + how);
       const joint = { side, range };
       if (opts !== undefined || initialValue(this) !== undefined) {
-        this.open("改关节初始位置");
-        if (this.game?.[what === "rail" ? "hinge" : "rail"]) throw new Error(say(this) + " 设置初始位置时不能混用 hinge 和 rail");
+        this.open("change the initial joint position");
+        if (this.game?.[what === "rail" ? "hinge" : "rail"]) throw new Error(say(this) + " cannot combine hinge and rail when setting an initial position");
         if (opts !== undefined) {
-          const value = opts?.value, unit = what === "rail" ? "米" : "度";
-          if (!opts || typeof opts !== "object" || Array.isArray(opts) || !Number.isFinite(value) || !(range[0] <= value && value <= range[1])) throw new Error(say(this) + " 的 " + what + " 第三个参数写 {value: 初始值},只能 " + range.join(" … ") + unit);
-          if (this.seal || K.under(this) || this.held || this.mated || this.guest || this.flip) throw new Error(say(this) + " 的 " + what + " 初始位置只支持未封存、未装配、未镜像的独立零件");
+          const value = opts?.value, unit = what === "rail" ? " m" : " degrees";
+          if (!opts || typeof opts !== "object" || Array.isArray(opts) || !Number.isFinite(value) || !(range[0] <= value && value <= range[1])) throw new Error(say(this) + " " + what + " expects {value: initialValue} as the third argument, in the range " + range.join(" … ") + unit);
+          if (this.seal || K.under(this) || this.held || this.mated || this.guest || this.flip) throw new Error(say(this) + " " + what + ": initial position requires an unsealed, unassembled, unmirrored standalone part");
           joint.value = value;
           joint.range = [range[0], range[1]];
         }
@@ -1054,40 +925,40 @@ return { EngineError, toArgs, makeScripts };
       return this;
     }
     hinge(side, range = [0, 90], opts) {
-      return this.swing("hinge", side, range, ["left", "right", "top", "bottom"], ".hinge(\"left\", [0, 95]):轴在哪一边、能转几度到几度(正数往前开)", opts);
+      return this.swing("hinge", side, range, ["left", "right", "top", "bottom"], ".hinge(\"left\", [0, 95]): axis side and rotation range in degrees (positive opens forward)", opts);
     }
     rail(side, range = [0, 0.3], opts) {
-      return this.swing("rail", side, range, ["left", "right", "up", "down", "front", "back"], ".rail(\"front\", [0, 0.35]):往哪边拉、能走几米到几米", opts);
+      return this.swing("rail", side, range, ["left", "right", "up", "down", "front", "back"], ".rail(\"front\", [0, 0.35]): slide direction and range in meters", opts);
     }
     spot(name) {
       const s = this.spots?.[name];
       if (s) s.tag ??= name;
-      if (!s) throw new Error(say(this) + " 没有叫 " + name + " 的挂点" + (this.spots ? ":有 " + Object.keys(this.spots).join("、") : ":零件里用 group(名字, […], { spots: { " + name + ": hook.bottom } }) 留出来"));
+      if (!s) throw new Error(say(this) + " has no anchor named " + name + (this.spots ? ". Available: " + Object.keys(this.spots).join(", ") : ". Define it with group(name, […], { spots: { " + name + ": hook.bottom } })"));
       return s;
     }
     collide(what = true) {
-      if (![true, false, "box", "sphere", "cylinder", "hull", "mesh"].includes(what)) throw new Error(say(this) + " 的 collide 写 false(不参与碰撞)、true(按它本来的形状)、\"box\"、\"sphere\"、\"cylinder\"、\"hull\"、\"mesh\"");
+      if (![true, false, "box", "sphere", "cylinder", "hull", "mesh"].includes(what)) throw new Error(say(this) + " collide accepts false (disabled), true (original shape), \"box\", \"sphere\", \"cylinder\", \"hull\" or \"mesh\"");
       K.touch(this);
       this.game = { ...this.game, collide: what };
       return this;
     }
     grow(k) {
-      this.open("放大");
+      this.open("scale");
       K.touch(typeof k === "number" ? this.parent : this);
       const v = typeof k === "number" ? [k, k, k] : k;
       if (typeof k === "number") this.size *= k;
-      else if (this.kids.length) throw new Error(say(this) + " 是几个零件拼的,只能整体放大(给一个数)");
+      else if (this.kids.length) throw new Error(say(this) + " is a group. Use one number for uniform scaling");
       else this.stretch = V.had(this.stretch, v);
       return this;
     }
     mirror() {
-      this.open("左右翻转");
+      this.open("mirror left to right");
       K.touch(this.parent);
       this.flip = !this.flip;
       return this;
     }
     copy() {
-      throw new Error("copy 改名了,写 .clone(" + (arguments[0] ? JSON.stringify(arguments[0]) : "") + ")");
+      throw new Error("copy was renamed. Use .clone(" + (arguments[0] ? JSON.stringify(arguments[0]) : "") + ")");
     }
     clone(name, o) {
       if (o) return K.identify(this.clone(name), o, true);
@@ -1128,7 +999,7 @@ return { EngineError, toArgs, makeScripts };
       return new Spot(this.piece, this.d, { ...this, off: { ...this.off, ...o } });
     }
     turn(o) {
-      return new Spot(this.piece, this.d, { ...this, turns: [...this.turns, ...K.wordsOf(o, say(this.piece) + " 的 turn").map(([, d, v]) => [d, Number(v)])] });
+      return new Spot(this.piece, this.d, { ...this, turns: [...this.turns, ...K.wordsOf(o, say(this.piece) + " turn").map(([, d, v]) => [d, Number(v)])] });
     }
     find(space) {
       const p = this.piece;
@@ -1137,7 +1008,7 @@ return { EngineError, toArgs, makeScripts };
       let d = this.sky ? Fr.dirBack(f, Y) : this.d;
       for (const [a, deg] of this.turns) {
         const side = V.flat(a, d);
-        if (V.len(side) < 1e-6) throw new Error(say(p) + " 的 turn:这个方向和射线平行,转不动");
+        if (V.len(side) < 1e-6) throw new Error(say(p) + " cannot turn: direction is parallel to the ray");
         d = V.norm(V.add(V.mul(d, API.cosd(deg)), V.mul(V.norm(side), API.sind(deg))));
       }
       const plain = !Object.keys(this.off).length;
@@ -1149,7 +1020,7 @@ return { EngineError, toArgs, makeScripts };
       let p = this.piece;
       while (p.shell) p = p.kids[0];
       p = K.core(p);
-      if (K.warped(this.piece)) throw new Error(say(this.piece) + " 弯过、贴过以后 tip、root、along 就不准了:改用 surface、closestPoint 查");
+      if (K.warped(this.piece)) throw new Error(say(this.piece) + ": tip, root and along are unreliable after bending or wrapping. Use surface or closestPoint");
       const f = p.seen(space), { at, along, r } = K.walk(p, this.end);
       const dir = V.norm(Fr.dir(f, along));
       return { p: Fr.point(f, at), n: this.end >= 1 ? dir : this.end <= 0 ? neg(dir) : Y, m: [Fr.dir(f, X), Fr.dir(f, Y), Fr.dir(f, Z)], who: p, r: r * f.s, line: true };
@@ -1161,7 +1032,7 @@ return { EngineError, toArgs, makeScripts };
       Object.assign(this, { p, n });
     }
     slide(o) {
-      return new Point(V.add(this.p, K.offset(o, () => 0, "这个点", this.n)), this.n);
+      return new Point(V.add(this.p, K.offset(o, () => 0, "this point", this.n)), this.n);
     }
     find(space) {
       const f = space ? Fr.inv(space.world()) : Fr.ID;
@@ -1171,7 +1042,7 @@ return { EngineError, toArgs, makeScripts };
 
   class Local extends Point {
     slide(o) {
-      return new Local(V.add(this.p, K.offset(o, () => 0, "这个点", this.n)), this.n);
+      return new Local(V.add(this.p, K.offset(o, () => 0, "this point", this.n)), this.n);
     }
     find(space) {
       return space ? { p: this.p, n: this.n, m: [X, Y, Z], who: null } : super.find(space);
@@ -1184,7 +1055,7 @@ return { EngineError, toArgs, makeScripts };
       this.piece = piece;
     }
     slide(o) {
-      return new Stuck(this.piece, V.add(this.p, K.offset(o, () => 0, "这个点", this.n)), this.n);
+      return new Stuck(this.piece, V.add(this.p, K.offset(o, () => 0, "this point", this.n)), this.n);
     }
     find(space) {
       const f = this.piece.seen(space);
@@ -1207,7 +1078,7 @@ return { EngineError, toArgs, makeScripts };
 
   K.flat = (l) => (l?.none ? lost(l.none) : Array.isArray(l) ? l.flatMap(K.flat) : l && l.each && l.left ? [l.left, l.right].flatMap(K.flat) : l ? [l] : []);
   const lost = (who) => {
-    throw new Error(who + " 的函数没有把零件交回来:用了花括号就要写 return,(c) => { …; return leg }");
+    throw new Error(who + " function did not return a part. With braces use an explicit return: (c) => { …; return leg }");
   };
   K.made = (who, l) => {
     const all = Array.isArray(l) ? l : [l.left, l.right];
@@ -1219,10 +1090,10 @@ return { EngineError, toArgs, makeScripts };
     if (x instanceof Piece) return x[dflt];
     if (Array.isArray(x) && x.length === 3 && x.every((v) => typeof v === "number")) return new Local(x);
     if (Array.isArray(x?.point)) return x.of ? new Stuck(x.of.piece, x.of.p, x.of.n) : new Point(x.point, x.normal);
-    if (x === null) throw new Error("这里要一个位置,给的是 null:" + (K.missed?.() ?? "surface、raycast 没查到表面就回 null,先判断再用"));
+    if (x === null) throw new Error("Expected a position, got null: " + (K.missed?.() ?? "surface and raycast return null on a miss. Check before use"));
     if (x === API.ground || x === undefined) return new Point([0, 0, 0]);
-    if (x && x.left instanceof Piece) throw new Error("这是左右一对:要写 .left 或 .right");
-    throw new Error("要靠着一个零件(body)、它的一处(body.top、head.front.turn({left: 20}))或者一个点 [x, y, z],不是 " + String(x));
+    if (x && x.left instanceof Piece) throw new Error("This is a mirrored pair. Specify .left or .right");
+    throw new Error("Expected a part (body), a location (body.top or head.front.turn({left: 20})) or a point [x, y, z], got " + String(x));
   };
   K.unique = (name) => {
     const n = used.get(name) ?? 0;
@@ -1271,12 +1142,8 @@ return { EngineError, toArgs, makeScripts };
   Object.assign(K, { Piece, Spot, Point, all, links, say });
 })();
 
-}],
-[13447, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece, Spot, Point } = K;
   const neg = (v) => V.mul(v, -1);
   const call = (n, a) => engine.call(n, a);
@@ -1289,7 +1156,7 @@ return { EngineError, toArgs, makeScripts };
   };
   const vec = (x, who) => {
     const v = typeof x === "number" ? [x, x, x] : x;
-    if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error(who + " 要写成一个数或 [宽, 高, 深](米)");
+    if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error(who + " expects a number or [width, height, depth] in meters");
     return v;
   };
   const list = (x) => (Array.isArray(x) ? x : [x]);
@@ -1372,7 +1239,7 @@ return { EngineError, toArgs, makeScripts };
   };
   K.reach = (piece, d) => {
     const f = REACH[piece.kind];
-    if (!f) throw new Error("没有这种零件:" + piece.kind);
+    if (!f) throw new Error("Unknown part type: " + piece.kind);
     return f(piece.spec, d, piece);
   };
 
@@ -1432,7 +1299,7 @@ return { EngineError, toArgs, makeScripts };
         if (near) return near;
       }
       const over = V.len(off);
-      throw new Error("射线没碰到 " + K.say(piece) + ":离中心偏了 " + over.toFixed(3) + " 米,已经出了它的边。它从中心往两边最多 " + hu.map((x) => x.toFixed(3)).join(" / ") + "、" + hw.map((x) => x.toFixed(3)).join(" / ") + " 米;改用 \"80%\" 这种写法就不会出界");
+      throw new Error("Ray missed " + K.say(piece) + ": offset from center is " + over.toFixed(3) + " m, beyond the edge. Maximum distance on either side of center: " + hu.map((x) => x.toFixed(3)).join(" / ") + ", " + hw.map((x) => x.toFixed(3)).join(" / ") + " m. Use a percentage like \"80%\" to stay inside");
     }
     const grid = [];
     const n = 8;
@@ -1442,12 +1309,12 @@ return { EngineError, toArgs, makeScripts };
       }
     }
     const far = (h) => V.len(V.flat(V.sub(h.p, mid), d)), best = cast(grid).filter(Boolean).sort((a, b) => Math.round(V.dot(V.sub(b.p, a.p), d) * 1e4) || far(a) - far(b))[0];
-    if (!best) throw new Error("在 " + K.say(piece) + " 上找不到这一面:它太细或者被挖空了");
+    if (!best) throw new Error("Cannot find this face on " + K.say(piece) + ". The part may be too thin or hollowed out");
     return best;
   };
 
   K.walk = (piece, t) => {
-    if (!piece.path && piece.kind !== "cylinder") throw new Error(K.say(piece) + " 没有头和尾:tip、root、along 只有 cyl、limb、tube、rod 这些长条的零件才有");
+    if (!piece.path && piece.kind !== "cylinder") throw new Error(K.say(piece) + " has no endpoints. tip, root and along require an elongated part such as cyl, limb, tube or rod");
     const p = piece.path ? piece.path().map((q) => V.had(q, piece.stretch)) : [[0, -piece.sup([0, -1, 0]), 0], [0, piece.sup([0, 1, 0]), 0]];
     const cut = p.slice(1).map((q, i) => V.len(V.sub(q, p[i])));
     const total = cut.reduce((a, b) => a + b, 0) || 1;
@@ -1466,7 +1333,7 @@ return { EngineError, toArgs, makeScripts };
     piece.path = () => {
       if (done) return done;
       const pts = raw.map((x) => {
-        if (Array.isArray(x)) return vec(x, K.say(piece) + " 的路径");
+        if (Array.isArray(x)) return vec(x, K.say(piece) + " path");
         const a = K.spot(x, "mid0");
         return a.find(piece.parent).p;
       });
@@ -1523,12 +1390,8 @@ return { EngineError, toArgs, makeScripts };
   K.make = (name, kind, spec, opts) => new Piece(name, kind, spec, opts);
 })();
 
-}],
-[15037, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Piece } = K;
   const neg = (v) => V.mul(v, -1);
   const call = (n, a) => engine.call(n, a);
@@ -1540,20 +1403,20 @@ return { EngineError, toArgs, makeScripts };
     return typeof v === "string" ? JSON.stringify(v) : "…";
   };
   const renamed = K.renamed = (title, name, ...args) => {
-    throw new Error(title + " 换成具名的写法了,照抄:" + title + "(" + [...(name ? [JSON.stringify(name)] : []), ...args.map(lit)].join(", ") + ")");
+    throw new Error(title + " now uses named arguments. Use: " + title + "(" + [...(name ? [JSON.stringify(name)] : []), ...args.map(lit)].join(", ") + ")");
   };
   const known = (title, name, o, own) => {
     if (K.defs?.[title]) return;
     const odd = Object.keys(o).find((k) => !COMMON.includes(k) && !own.includes(k));
-    if (odd) throw new Error(title + (name ? " " + name : "") + " 不认识 " + odd + ":有 " + [...own, ...COMMON].join("、"));
+    if (odd) throw new Error(title + (name ? " " + name : "") + " does not recognize " + odd + ". Options: " + [...own, ...COMMON].join(", "));
   };
   const positive = (v, who) => {
     if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;
-    throw new Error(who + " 要一个正数(米),给的是 " + lit(v));
+    throw new Error(who + " requires a positive number in meters, got " + lit(v));
   };
   const list = (title, own, read) => (...args) => {
     const name = typeof args[0] === "string" ? args.shift() : null, [x, o = {}] = args;
-    if (x === undefined) throw new Error(title + " 没给尺寸");
+    if (x === undefined) throw new Error(title + " missing dimensions");
     const who = title + (name ? " " + name : ""), got = read(x, o, who, name);
     known(title, name, o, own);
     const p = new Piece(name ?? title, got.kind, got.spec, got.opts ?? o);
@@ -1567,7 +1430,7 @@ return { EngineError, toArgs, makeScripts };
       const { r, h, ...more } = Array.isArray(x) ? o : x, [a, b] = Array.isArray(x) ? x : [];
       renamed(title, name, own.includes("tube") ? { radius: a ?? r, tube: b, ...more } : { radius: a ?? r, height: b ?? h, ...more });
     }
-    if (!x || typeof x !== "object" || x instanceof Piece) throw new Error(who + " 写成 " + title + "(名字, " + (own.includes("tube") ? "{ radius: 0.5, tube: 0.1 }" : "{ radius: 0.1, height: 0.5 }") + ")");
+    if (!x || typeof x !== "object" || x instanceof Piece) throw new Error(who + " expects " + title + "(name, " + (own.includes("tube") ? "{ radius: 0.5, tube: 0.1 }" : "{ radius: 0.1, height: 0.5 }") + ")");
     known(title, name, x, own);
     const { kind, spec, path, opts } = read(x, who), p = new Piece(name ?? title, kind, spec, { ...x, ...opts });
     if (path) K.pathOf(p, path);
@@ -1577,8 +1440,8 @@ return { EngineError, toArgs, makeScripts };
   Piece.prototype.set = function (o) {
     if (this.spec.chain) return this.kids[0].set(o), this;
     const m = this.born;
-    if (!m) throw new Error(K.say(this) + " 没有能改的尺寸:set 用在 ball、box、cyl、lathe、plate、limb 这些做出来的零件上");
-    this.open("改尺寸");
+    if (!m) throw new Error(K.say(this) + " has no editable dimensions. Use set on ball, box, cyl, lathe, plate or limb parts");
+    this.open("resize");
     const [x, more] = m.args, key = K.first[m.title];
     const { [key]: now, points, ...rest } = o, size = now ?? points, args = key ? [size ?? x, { ...more, ...rest }] : [{ ...x, ...o }];
     const q = API[m.title](this.name, ...args);
@@ -1589,19 +1452,19 @@ return { EngineError, toArgs, makeScripts };
   };
 
   const outline = (pts, who, mend) => {
-    if (!Array.isArray(pts) || pts.length < 2) throw new Error(who + " 要一串点 [[x, y], …]");
+    if (!Array.isArray(pts) || pts.length < 2) throw new Error(who + " expects points [[x, y], …]");
     if (pts.some((p) => Array.isArray(p) && p.length > 2)) mend(pts.map((p) => (Array.isArray(p) && p[2] ? { at: [p[0], p[1]], round: p[2] } : [p[0], p[1]])));
     return pts.map((p) => {
       const at = Array.isArray(p) ? p : p?.at;
-      if (!Array.isArray(at) || at.length !== 2 || !at.every(Number.isFinite)) throw new Error(who + " 的点写 [x, y],要圆角写 { at: [x, y], round: 0.02 },不是 " + lit(p));
+      if (!Array.isArray(at) || at.length !== 2 || !at.every(Number.isFinite)) throw new Error(who + " expects [x, y] or { at: [x, y], round: 0.02 }, got " + lit(p));
       return p.round ? [at[0], at[1], p.round] : [at[0], at[1]];
     });
   };
   const turned = (pts, who) => {
-    if (!Array.isArray(pts) || pts.length < 2) throw new Error(who + " 要一串点 [{ radius: 0, height: 0 }, …]");
+    if (!Array.isArray(pts) || pts.length < 2) throw new Error(who + " expects points [{ radius: 0, height: 0 }, …]");
     return pts.map((x) => {
       const p = Array.isArray(x) && x.length === 2 ? { radius: x[0], height: x[1] } : x;
-      if (!Number.isFinite(p?.radius) || !Number.isFinite(p?.height)) throw new Error(who + " 的点写 [半径, 高],要圆角写 { radius: 0.2, height: 0.5, round: 0.01 },不是 " + lit(p));
+      if (!Number.isFinite(p?.radius) || !Number.isFinite(p?.height)) throw new Error(who + " expects [radius, height] or { radius: 0.2, height: 0.5, round: 0.01 }, got " + lit(p));
       return p.round ? [p.radius, p.height, p.round] : [p.radius, p.height];
     });
   };
@@ -1622,7 +1485,7 @@ return { EngineError, toArgs, makeScripts };
       }
       const share = (q, l) => (q[2] > 0 ? l * r / (r + q[2]) : l);
       const t = r / API.tand(half), room = Math.min(share(pts[(i + n - 1) % n], a.l), share(pts[(i + 1) % n], b.l));
-      if (t > room + 1e-9) throw new Error(who + " 第 " + (i + 1) + " 个点 [" + at.join(", ") + "] 的圆角 " + r + " 太大:两边放不下,最多 " + (room * API.tand(half)).toFixed(4));
+      if (t > room + 1e-9) throw new Error(who + " point " + (i + 1) + " [" + at.join(", ") + "] has rounding radius " + r + " too large for adjacent edges. Maximum: " + (room * API.tand(half)).toFixed(4));
       const h = r / API.sind(half), m = [a.d[0] + b.d[0], a.d[1] + b.d[1]], ml = Math.sqrt(m[0] * m[0] + m[1] * m[1]), c = [at[0] + m[0] / ml * h, at[1] + m[1] / ml * h];
       const from = API.atan2d(at[1] + a.d[1] * t - c[1], at[0] + a.d[0] * t - c[0]);
       let turn = API.atan2d(at[1] + b.d[1] * t - c[1], at[0] + b.d[0] * t - c[0]) - from;
@@ -1638,33 +1501,33 @@ return { EngineError, toArgs, makeScripts };
       const [a, b, c, d] = [l[i], l[(i + 1) % n], l[j], l[(j + 1) % n]];
       if (side(a, b, c) * side(a, b, d) >= 0 || side(c, d, a) * side(c, d, b) >= 0) continue;
       const t = side(c, d, a) / (side(c, d, a) - side(c, d, b)), at = [0, 1].map((k) => +(a[k] + (b[k] - a[k]) * t).toFixed(4));
-      engine.call("__warn", who + " 的外形自己交叉了,在 [" + at.join(", ") + "]:[" + a.map((x) => +x.toFixed(4)).join(", ") + "] 出去的边碰上 [" + c.map((x) => +x.toFixed(4)).join(", ") + "] 出去的边,面会翻、会漏");
+      engine.call("__warn", who + " has a self-intersecting outline at [" + at.join(", ") + "]. The edge from [" + a.map((x) => +x.toFixed(4)).join(", ") + "] crosses the edge from [" + c.map((x) => +x.toFixed(4)).join(", ") + "], causing reversed or missing faces");
       return l;
     }
     return l;
   };
-  const ring = K.ring = (x, who) => (typeof x === "number" || Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === "number") ? x : soften(outline(x, who, () => { throw new Error(who + " 的点写 [x, y]"); }), true, who));
+  const ring = K.ring = (x, who) => (typeof x === "number" || Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === "number") ? x : soften(outline(x, who, () => { throw new Error(who + " expects [x, y] points"); }), true, who));
   K.allowed = known;
   const swept = (name, x, o) => {
     const path = (Array.isArray(x) ? x : []).map((q) => q?.point ?? q).map((q) => (Array.isArray(q) && q.length === 3 && q.every(Number.isFinite) ? q : null));
-    if (path.length < 2 || path.includes(null)) throw new Error("带 section 的 tube,路径要全是 [x, y, z]:截面 [[右, 上], …] 沿着它走,loop: true 首尾相接");
+    if (path.length < 2 || path.includes(null)) throw new Error("A tube with section needs a path of [x, y, z] points. The section [[right, up], …] follows it. Set loop: true to close it");
     known("tube", name, o, ["section", "loop", "up", "radius", "scale", "twist", "to", "curve"]);
     const n = path.reduce((s, p, i) => V.add(s, V.cross(p, path[(i + 1) % path.length])), [0, 0, 0]), d = V.sub(path[1], path[0]);
     const flat = V.norm(n, Math.abs(d[1]) > 0.6 * V.len(d) ? [0, 0, 1] : [0, 1, 0]), k = [1, 2, 0].find((i) => Math.abs(flat[i]) > 0.3) ?? 1;
     const id = K.fresh("_tube"), p = new Piece(name ?? "tube", "mesh", { id }, o), up = o.up ?? (flat[k] < 0 ? neg(flat) : flat);
     if ([o.scale, o.twist, o.to, o.curve].some((x) => x !== undefined && x !== false) || !Array.isArray(Array.isArray(o.section?.[0]) ? o.section[0] : o.section?.[0]?.at)) {
       const soft = o.curve === false || path.length < 3 ? path : K.curve(o.loop ? [...path, path[0]] : path), run = o.loop && o.curve !== false ? soft.slice(0, -1) : soft;
-      return Object.assign(p, { own: true, redo: ["mesh.loft", { path: run, section: ring(o.section, "tube 的 section"), to: o.to === undefined ? undefined : ring(o.to, "tube 的 to"), girth: o.scale, twist: o.twist, loop: o.loop, up, crease: o.crease }], asis: true });
+      return Object.assign(p, { own: true, redo: ["mesh.loft", { path: run, section: ring(o.section, "tube section"), to: o.to === undefined ? undefined : ring(o.to, "tube to"), girth: o.scale, twist: o.twist, loop: o.loop, up, crease: o.crease }], asis: true });
     }
-    const cut = outline(o.section, "tube 的 section", (l) => renamed("tube", name, "路径", { ...o, section: l }));
+    const cut = outline(o.section, "tube section", (l) => renamed("tube", name, "path", { ...o, section: l }));
     const how = { path, section: soften(cut, true, "section"), loop: o.loop, up, miter: true, crease: o.crease ?? 35 };
     return Object.assign(p, { own: true, redo: ["mesh.sweep", how], asis: true });
   };
   const LONG = ["radius", "flat", "up", "curve", "sag", "over", "lift"];
   const long = (title, own, spec) => list(title, own, (x, o, who, name) => {
     const { r, w, t, ...more } = o;
-    if (r !== undefined || w !== undefined || t !== undefined) renamed(title, name, "路径", own.includes("width") ? { width: w, thick: t, ...more } : { radius: r, ...more });
-    if (!Array.isArray(x)) throw new Error(who + " 要一串点 [[x, y, z], …](也能是零件的一处、查到的表面点)");
+    if (r !== undefined || w !== undefined || t !== undefined) renamed(title, name, "path", own.includes("width") ? { width: w, thick: t, ...more } : { radius: r, ...more });
+    if (!Array.isArray(x)) throw new Error(who + " expects [[x, y, z], …] (part locations or surface hits also accepted)");
     const opts = { ...o };
     return { kind: "limb", path: x, opts, spec: spec(o, opts) };
   });
@@ -1672,19 +1535,19 @@ return { EngineError, toArgs, makeScripts };
   const RAW = ["pos", "tris", "uv", "color", "crease", "nrm"];
   const raw = (name, x, o = {}) => {
     const odd = Object.keys(x).find((k) => !RAW.includes(k));
-    if (odd || !x.pos || !x.tris) throw new Error("solid 收物体名,或自己算的网格 { pos: [[x, y, z], …], tris: [0, 1, 2, …], uv, color, crease, nrm }");
+    if (odd || !x.pos || !x.tris) throw new Error("solid expects an object name or a mesh { pos: [[x, y, z], …], tris: [0, 1, 2, …], uv, color, crease, nrm }");
     if (Array.isArray(x.tris[0])) x = { ...x, tris: x.tris.flat() };
     if (x.color?.some((c) => typeof c === "string" || c.length === 3)) {
       const read = (c, i) => {
         const l = typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? [1, 3, 5].map((k) => (parseInt(c.slice(k, k + 2), 16) / 255) ** 2.2) : c;
-        if (!Array.isArray(l) || !l.every((v) => v >= 0 && v <= 1)) throw new Error("solid 的 color 每个顶点写 \"#c9a56a\" 或 [r, g, b](0 … 1),第 " + (i + 1) + " 个是 " + lit(c));
+        if (!Array.isArray(l) || !l.every((v) => v >= 0 && v <= 1)) throw new Error("solid color expects \"#c9a56a\" or [r, g, b] (0 … 1) per vertex. Vertex " + (i + 1) + " has " + lit(c));
         return [...l.map((v) => Math.round(v * 255)), 255];
       };
       x = { ...x, color: x.color.map(read) };
     }
     const id = K.fresh("_raw");
     const box = [Math.min, Math.max].map((f) => [0, 1, 2].map((k) => x.pos.reduce((m, p) => f(m, p[k]), x.pos[0][k])));
-    return Object.assign(new Piece(name ?? "网格", "mesh", { id, box }, o), { own: true, redo: ["mesh.raw", x], asis: true });
+    return Object.assign(new Piece(name ?? "mesh", "mesh", { id, box }, o), { own: true, redo: ["mesh.raw", x], asis: true });
   };
   const whole = (...a) => {
     const p = list("solid", [], (x) => ({ kind: "mesh", spec: { id: String(x) } }))(...a);
@@ -1696,11 +1559,11 @@ return { EngineError, toArgs, makeScripts };
   });
   const flat = (title) => list(title, ["depth", "holes"], (x, o, who, name) => {
     const { holes, ...more } = o, mend = (l) => renamed(title, name, l, { ...more, holes });
-    const cuts = holes?.map((h) => outline(h, who + " 的洞", (l) => renamed(title, name, x, { ...more, holes: holes.map((q) => (q === h ? l : q)) })));
-    return { kind: "extrude", spec: { outline: uncrossed(soften(outline(x, who, mend), true, who), who), depth: o.depth ?? 0.02, holes: cuts?.map((h) => soften(h, true, who + " 的洞")) } };
+    const cuts = holes?.map((h) => outline(h, who + " hole", (l) => renamed(title, name, x, { ...more, holes: holes.map((q) => (q === h ? l : q)) })));
+    return { kind: "extrude", spec: { outline: uncrossed(soften(outline(x, who, mend), true, who), who), depth: o.depth ?? 0.02, holes: cuts?.map((h) => soften(h, true, who + " hole")) } };
   });
   const plate = flat("plate"), slab = flat("slab");
-  const post = (top) => (o, who) => ({ kind: "cylinder", spec: { r: positive(o.radius, who + " 的 radius"), r_top: o.top ?? (top === undefined ? o.radius : top), h: positive(o.height, who + " 的 height") } });
+  const post = (top) => (o, who) => ({ kind: "cylinder", spec: { r: positive(o.radius, who + " radius"), r_top: o.top ?? (top === undefined ? o.radius : top), h: positive(o.height, who + " height") } });
   const POST = ["radius", "height", "top"];
   Object.assign(API, {
     ball: list("ball", [], (x, o, who, name) => {
@@ -1714,10 +1577,10 @@ return { EngineError, toArgs, makeScripts };
     cyl: named("cyl", POST, post()),
     cone: named("cone", POST, post(0)),
     rod: named("rod", POST, (o, who) => {
-      const r = positive(o.radius, who + " 的 radius"), h = positive(o.height, who + " 的 height");
+      const r = positive(o.radius, who + " radius"), h = positive(o.height, who + " height");
       return { kind: "limb", path: [[0, 0, 0], [0, h, 0]], opts: { crisp: true }, spec: { r: o.top !== undefined ? [r, o.top] : r } };
     }),
-    torus: named("torus", ["radius", "tube"], (o, who) => ({ kind: "torus", spec: { r: positive(o.radius, who + " 的 radius"), tube: positive(o.tube, who + " 的 tube") } })),
+    torus: named("torus", ["radius", "tube"], (o, who) => ({ kind: "torus", spec: { r: positive(o.radius, who + " radius"), tube: positive(o.tube, who + " tube") } })),
     lathe: list("lathe", ["curve"], (x, o, who, name) => {
       const raw = turned(x, who);
       const done = o.curve ? K.turned(raw) : soften(raw, false, who);
@@ -1725,7 +1588,7 @@ return { EngineError, toArgs, makeScripts };
       const p = rim.reduce((s, a, i) => s + a[0] * rim[(i + 1) % rim.length][1] - rim[(i + 1) % rim.length][0] * a[1], 0) < 0 ? [...done].reverse() : done;
       if (K.ringed(p)) return { kind: "lathe", spec: { profile: p } };
       const [from, to] = [p[0], p[p.length - 1]], high = Math.max(...p.map((q) => q[1]));
-      if (from[0] > 0 && to[0] > 0 && high - Math.max(from[1], to[1]) > (high - Math.min(...p.map((q) => q[1]))) * 0.05) engine.call("__warn", who + " 的轮廓没有接上,中间按实心封了底:要空心(管、井壁、灯罩),最后再写一遍第一个点");
+      if (from[0] > 0 && to[0] > 0 && high - Math.max(from[1], to[1]) > (high - Math.min(...p.map((q) => q[1]))) * 0.05) engine.call("__warn", who + " has an open profile; the base was filled. Repeat the first point at the end for a hollow shape");
       return { kind: "lathe", spec: { profile: [...(from[0] > 0 ? [[0, from[1]]] : []), ...p, ...(to[0] > 0 ? [[0, to[1]]] : [])] } };
     }),
     plate,
@@ -1749,12 +1612,8 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[18147, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS, Piece, Spot } = K;
   const neg = (v) => V.mul(v, -1);
   const HOW = ["sink", "gap", "lean", "spin", "follow", "float", "through", "by"];
@@ -1772,10 +1631,10 @@ return { EngineError, toArgs, makeScripts };
   const pose = (piece, o, y, z, pivot, p, off, was) => {
     let m = Fr.basis(y, z);
     if (o.spin) m = Fr.basis(m[1], V.turn(m[2], m[1], o.spin));
-    for (const [, d, v] of K.wordsOf(o.lean, K.say(piece) + " 的 lean")) {
+    for (const [, d, v] of K.wordsOf(o.lean, K.say(piece) + " lean")) {
       const to = Fr.app(Fr.basis(y, z), d);
       const k = V.cross(y, to);
-      if (V.len(k) < 1e-6) throw new Error("lean 只能往左、右、前、后歪");
+      if (V.len(k) < 1e-6) throw new Error("lean accepts only left, right, front or back");
       m = m.map((c) => V.turn(c, V.norm(k), Number(v)));
     }
     if (was) m = [0, 1, 2].map((j) => m.reduce((s, c, k) => V.add(s, V.mul(c, was[k][j])), [0, 0, 0]));
@@ -1829,7 +1688,7 @@ return { EngineError, toArgs, makeScripts };
     const was = piece.laid && V.dot(piece.laid[1], y) > 0.9 ? piece.laid : undefined, up = was ? was[1] : Y;
     const pivot = K.grip(piece, o, () => piece.foot(up));
     const f = pose(piece, o, y, z, pivot, a.p, [0, 0, 0], was);
-    const sink = typeof o.sink === "number" ? o.sink : o.sink ? K.amount(o.sink, heightOf(piece, up) * piece.size, K.say(piece) + " 的 sink") : o.gap || typeof o.by === "string" ? 0 : snug(piece, a, f, pivot, up);
+    const sink = typeof o.sink === "number" ? o.sink : o.sink ? K.amount(o.sink, heightOf(piece, up) * piece.size, K.say(piece) + " sink") : o.gap || typeof o.by === "string" ? 0 : snug(piece, a, f, pivot, up);
     return { ...f, t: V.add(f.t, V.mul(n, (o.gap ?? 0) - sink)) };
   };
   const held = (p, w) => {
@@ -1838,15 +1697,15 @@ return { EngineError, toArgs, makeScripts };
     if (w === "bottom" || w === "top") return p.foot(w === "top" ? neg(Y) : Y);
     if (p.spots?.[w]) return p.spot(w).find(p).p;
     if (WORDS[w] || w === "tip" || w === "root") return p[w].find(p).p;
-    throw new Error(K.say(p) + " 的 by 不认识 " + w + ":有 origin(自己的原点)、center、bottom、top、left、right、front、back、tip、root" + (p.spots ? "、" + Object.keys(p.spots).join("、") : ""));
+    throw new Error(K.say(p) + ": unknown by value " + w + ". Options: origin (local origin), center, bottom, top, left, right, front, back, tip, root" + (p.spots ? ", " + Object.keys(p.spots).join(", ") : ""));
   };
   K.grip = (piece, o, dflt) => (o.by === undefined ? dflt() : Array.isArray(o.by) ? o.by : typeof o.by === "string" ? held(piece, o.by) : K.spot(o.by, "mid0").find(piece).p);
-  const sunk = (me, o, d) => (o.sink === undefined || o.sink === false ? 0 : K.amount(o.sink === true ? "6%" : o.sink, heightOf(me, d) * me.size, K.say(me) + " 的 sink"));
+  const sunk = (me, o, d) => (o.sink === undefined || o.sink === false ? 0 : K.amount(o.sink === true ? "6%" : o.sink, heightOf(me, d) * me.size, K.say(me) + " sink"));
   const put = (me, x, o, by) => {
     if (!Array.isArray(x)) return me.pin(x, { by, ...o });
-    const p = K.vec(x, K.say(me) + " 的位置");
+    const p = K.vec(x, K.say(me) + " position");
     me.meant(o);
-    return me.place((q) => pose(q, o, Y, Z, K.grip(q, o, () => (by === "center" ? q.mid : q.foot(Y))), p, [0, 0, 0]), "摆到别处");
+    return me.place((q) => pose(q, o, Y, Z, K.grip(q, o, () => (by === "center" ? q.mid : q.foot(Y))), p, [0, 0, 0]), "reposition");
   };
   const at = (x, dflt, o) => {
     const s = K.spot(x, dflt), more = rest(o);
@@ -1857,7 +1716,7 @@ return { EngineError, toArgs, makeScripts };
     on(x, o = {}) {
       const s = at(x, "above", o);
       link(this, s.piece, o);
-      return this.place(seat(s, o), "摆到别处");
+      return this.place(seat(s, o), "reposition");
     },
     under(x, o = {}) {
       const s = at(x, "bottom", o);
@@ -1865,7 +1724,7 @@ return { EngineError, toArgs, makeScripts };
       return this.place((me) => {
         const a = s.find(me.parent);
         return pose(me, o, Y, a.m[2], me.foot(neg(Y)), a.p, [0, (typeof o.sink === "number" ? o.sink : 0) - (o.gap ?? 0), 0]);
-      }, "摆到别处");
+      }, "reposition");
     },
     hang(x, o = {}) {
       const s = at(x, "bottom", o);
@@ -1877,23 +1736,23 @@ return { EngineError, toArgs, makeScripts };
         const top = K.grip(me, o, () => [mid[0], me.sup(Y), mid[2]]);
         const low = a.line ? a.r ?? 0 : 0;
         return pose(me, o, Y, a.m[2], top, a.p, [0, -(o.gap ?? 0) - low * 0.6 + (typeof o.sink === "number" ? o.sink : 0), 0]);
-      }, "摆到别处");
+      }, "reposition");
     },
     against(x, o = {}) {
       const s = at(x, "front", o), hug = o.follow ?? (o.u !== undefined || o.v !== undefined);
       link(this, s.piece, o);
       return this.place((me) => {
         const a = s.find(me.parent), out = hug ? a.n : V.flat(a.n, Y);
-        if (V.len(out) < 0.2) throw new Error(K.say(me) + " 要靠着的那一面是朝上或朝下的:平放用 on,吊着用 hang 或 under,要背面平贴上去写 follow: true");
+        if (V.len(out) < 0.2) throw new Error(K.say(me) + ": target face points up or down. Use on to rest on it, hang or under to suspend, or follow: true to align the back flush");
         const mid = me.mid, z = V.norm(out), up = hug ? (a.t ?? K.tangent(a.n))[1] : Y;
         const pivot = K.grip(me, o, () => [mid[0], mid[1], -me.sup(neg(Z))]);
         return pose(me, { ...o, spin: undefined }, V.turn(up, z, o.spin ?? 0), z, pivot, a.p, V.mul(z, (o.gap ?? 0) - sunk(me, o, Z)));
-      }, "摆到别处");
+      }, "reposition");
     },
     beside(x, word, o = {}) {
       const d = WORDS[word];
-      if (!(x instanceof Piece)) throw new Error("beside 要靠着一个零件");
-      if (!d || d[1]) throw new Error("beside 的第二个参数是 left、right、front 或 back");
+      if (!(x instanceof Piece)) throw new Error("beside requires a target part");
+      if (!d || d[1]) throw new Error("beside expects left, right, front or back as its second argument");
       if (!o.gap) link(this, x, o);
       this.base = undefined;
       return this.place((me) => {
@@ -1906,16 +1765,16 @@ return { EngineError, toArgs, makeScripts };
         let t = V.add(V.flat(V.sub(c, foot), Y), V.mul(Y, low - foot[1]));
         t = V.add(V.flat(t, w), V.mul(w, edge + own + (o.gap ?? 0)));
         return { ...mine, t: V.add(t, V.mul(Fr.dir(f, more), f.s)) };
-      }, "摆到别处");
+      }, "reposition");
     },
     inside(x, o = {}) {
-      if (!(x instanceof Piece)) throw new Error("inside 要放进一个零件里");
+      if (!(x instanceof Piece)) throw new Error("inside requires a container part");
       link(this, x, o);
       return this.place((me) => {
         const f = x.seen(me.parent);
         const p = Fr.point(f, V.add(x.mid, K.offset(rest(o), (a) => x.sup(a), K.say(me))));
         return pose(me, o, Y, f.m[2], me.mid, p, [0, 0, 0]);
-      }, "摆到别处");
+      }, "reposition");
     },
     at(p, o = {}) {
       return put(this, p, o, "bottom");
@@ -1924,16 +1783,16 @@ return { EngineError, toArgs, makeScripts };
       return put(this, p, o, "center");
     },
     shift(o) {
-      this.open("挪");
-      const v = K.offset(o, () => 0, K.say(this) + " 的 shift");
+      this.open("move");
+      const v = K.offset(o, () => 0, K.say(this) + " shift");
       K.touch(this.parent);
       this.nudges.push((f) => ({ ...f, t: V.add(f.t, v) }));
       return this;
     },
     lay(to, spin = 0) {
       const d = Array.isArray(to) ? V.norm(to) : WORDS[to];
-      if (!d) throw new Error("lay 要一个方向:零件的上端倒向 left、right、front、back、down,或者 [x, y, z]");
-      if (this.how || this.parent) throw new Error(K.say(this) + " 已经摆好了:lay 要写在 on、hang 这些前面");
+      if (!d) throw new Error("lay needs a direction for the top end: left, right, front, back, down or [x, y, z]");
+      if (this.how || this.parent) throw new Error(K.say(this) + " is already placed. Call lay before on, hang or other placement operations");
       const m = Fr.basis(d, Math.abs(d[1]) > 0.9 ? Z : [0, -1, 0]);
       this.how = (_, f) => ({ ...f, m: spin ? Fr.basis(d, V.turn(m[2], d, spin)) : m });
       const g = K.make(this.name, "group", { blend: 0 }, {}).adopt([this], "lay");
@@ -1948,7 +1807,7 @@ return { EngineError, toArgs, makeScripts };
         const a = s.find(me.parent);
         const own = K.grip(me, o, () => me.mid);
         return pose(me, o, Y, a.m[2], own, a.p, V.mul(a.n, (o.gap ?? 0) - sunk(me, o, Y)));
-      }, "摆到别处");
+      }, "reposition");
     },
     melt(blend) {
       K.touch(this);
@@ -1967,7 +1826,7 @@ return { EngineError, toArgs, makeScripts };
       super(piece, Y, { at });
     }
     slide(o) {
-      return new Inner(this.piece, V.add(this.at, K.offset(o, () => 0, "这个挂点", Y)));
+      return new Inner(this.piece, V.add(this.at, K.offset(o, () => 0, "this anchor", Y)));
     }
     find(space) {
       const f = this.piece.seen(space);
@@ -1978,18 +1837,18 @@ return { EngineError, toArgs, makeScripts };
   const groupSlots = new WeakMap();
   K.groupSlot = (child) => groupSlots.get(child);
   API.group = (name, list, o = {}) => {
-    if (typeof name !== "string") throw new Error("group 的第一个参数是名字:group(\"hat\", [brim, crown])");
+    if (typeof name !== "string") throw new Error("group expects a name first: group(\"hat\", [brim, crown])");
     const { spots, slots, ...opts } = o, p = K.make(name, "group", {}, opts).adopt(list, "group");
-    if (!p.kids.length) throw new Error("group(\"" + name + "\") 里一个零件也没有");
+    if (!p.kids.length) throw new Error("group(\"" + name + "\") contains no parts");
     if (slots !== undefined) {
       if (!slots || typeof slots !== "object" || !(K.record(slots) || Object.getPrototypeOf(slots) === null))
-        throw new Error("group 的 slots 要写成 { handle: pull }");
+        throw new Error("Use group slots like { handle: pull }");
       const names = new Map();
       for (const [key, child] of Object.entries(slots)) {
-        if (!key.trim()) throw new Error("group 的槽位名不能为空");
+        if (!key.trim()) throw new Error("Group slot names cannot be empty");
         if (!(child instanceof Piece) || child.parent !== p || !p.kids.includes(child))
-          throw new Error("group 的 slots." + key + " 要用本组的直属零件");
-        if (names.has(child)) throw new Error("group 的同一零件不能同时标注 " + names.get(child) + " 和 " + key);
+          throw new Error("group slots." + key + " requires a direct child of this group");
+        if (names.has(child)) throw new Error("A group part cannot have both slots " + names.get(child) + " and " + key);
         names.set(child, key);
       }
       for (const [child, key] of names) groupSlots.set(child, { name: key, kids: p.kids });
@@ -2008,10 +1867,10 @@ return { EngineError, toArgs, makeScripts };
   API.corners = (inset, fn) => K.made("corners", [["left", "front"], ["right", "front"], ["right", "back"], ["left", "back"]].map(([a, b], i) => fn(Array.isArray(inset) ? { [a]: inset[0], [b]: inset[1] } : { [a]: inset, [b]: inset }, i, a, b)));
   const spread = (title, own, o, fn, old) => {
     if (typeof o === "number") K.renamed(title, null, old, "(at, i) => …");
-    if (typeof fn !== "function" || !o || typeof o !== "object") throw new Error(title + " 写成 " + title + "(" + K.lit(old) + ", (at, i) => 零件)");
+    if (typeof fn !== "function" || !o || typeof o !== "object") throw new Error(title + " expects " + title + "(" + K.lit(old) + ", (at, i) => part)");
     const odd = Object.keys(o).find((k) => !own.includes(k));
-    if (odd) throw new Error(title + " 不认识 " + odd + ":有 " + own.join("、"));
-    if (!(Number.isInteger(o.count) && o.count >= 0)) throw new Error(title + " 的 count 要一个整数(放几个)");
+    if (odd) throw new Error(title + " does not recognize " + odd + ". Options: " + own.join(", "));
+    if (!(Number.isInteger(o.count) && o.count >= 0)) throw new Error(title + " count must be an integer (number of instances)");
     return o;
   };
   API.around = (o, fn, f3, o4) => {
@@ -2031,11 +1890,11 @@ return { EngineError, toArgs, makeScripts };
       return { p: this.p, n: this.m[1], m: this.m, who: null };
     }
     slide(o) {
-      const off = K.offset(o, () => 0, "轮廓排布点");
+      const off = K.offset(o, () => 0, "contour placement point");
       return new ContourPoint(V.add(this.p, Fr.app(this.m, off)), this.m[1], this.m[2]);
     }
     turn() {
-      throw new Error("轮廓排布点没有表面,请用 on 的 spin 调整朝向");
+      throw new Error("Contour placement points have no surface. Use spin in on to adjust orientation");
     }
   }
   class RowPoint extends Spot {
@@ -2048,58 +1907,58 @@ return { EngineError, toArgs, makeScripts };
       return { p: V.mix(a.p, b.p, this.t), n: Y, m: Fr.ID.m, who: null };
     }
     slide() {
-      throw new Error("row 的线段内点只用于定位:请先移动两端挂点");
+      throw new Error("Interior row points are for positioning only. Move the endpoint anchors first");
     }
     turn() {
-      throw new Error("row 的线段内点没有表面,不能 turn");
+      throw new Error("Interior row points have no surface and cannot use turn");
     }
   }
   const rowPath = (x, label) => {
-    const who = "row 的 between " + label;
+    const who = "row between " + label;
     if (x instanceof Piece) {
       let p = x;
       while (p.shell) p = p.kids[0];
       p = K.core(p);
-      if (K.warped(x) || (!p.path && p.kind !== "cylinder")) throw new Error(who + " 要能用 along 的长条零件");
+      if (K.warped(x) || (!p.path && p.kind !== "cylinder")) throw new Error(who + " must be an elongated part supporting along");
       return (t) => x.along(t);
     }
-    if (!Array.isArray(x) || x.length !== 2 || x[0] === undefined || x[1] === undefined) throw new Error(who + " 要 [起点, 终点] 或能用 along 的长条零件");
+    if (!Array.isArray(x) || x.length !== 2 || x[0] === undefined || x[1] === undefined) throw new Error(who + " must be [start, end] or an elongated part supporting along");
     const [a, b] = x.map((q) => K.spot(Array.isArray(q) ? K.vec(q, who) : q, "mid0"));
     return (t) => t === 0 ? a : t === 1 ? b : new RowPoint(a, b, t);
   };
   API.row = (o, fn, f3, o4) => {
     if (o && typeof o === "object" && "between" in o) {
-      if (typeof fn !== "function") throw new Error("row 的 between 要配 (from, i, to) => 零件");
+      if (typeof fn !== "function") throw new Error("row between requires (from, i, to) => part");
       const { count: n, between, ends = false } = spread("row", ["count", "between", "ends", "start"], o, fn);
-      if (!Array.isArray(between) || between.length !== 2) throw new Error("row 的 between 要 [起点路径, 终点路径]");
-      if (typeof ends !== "boolean") throw new Error("row 的 ends 要 true 或 false");
+      if (!Array.isArray(between) || between.length !== 2) throw new Error("row between expects [startPath, endPath]");
+      if (typeof ends !== "boolean") throw new Error("row ends must be true or false");
       const a = K.isContour(between[0]), b = K.isContour(between[1]);
-      if (a !== b) throw new Error("row 的 between 不能混用闭合轮廓和开放路径:请传两个 Contour 或两条开放路径");
+      if (a !== b) throw new Error("row between cannot mix closed contours and open paths. Supply two Contours or two open paths");
       if (a) {
-        if (ends) throw new Error("row 的闭合轮廓没有端点,不能用 ends: true");
+        if (ends) throw new Error("Closed contours have no endpoints; row cannot use ends: true");
         const { start = 0 } = o;
-        if (!Number.isFinite(start) || start < 0 || start > 1) throw new Error("row 的 start 要在 0 到 1 之间");
+        if (!Number.isFinite(start) || start < 0 || start > 1) throw new Error("row start must be between 0 and 1");
         if (!n) return K.made("row", []);
         const from = between[0].sample({ count: n, start }), to = between[1].sample({ count: n, start });
         return K.made("row", from.map((point, i) => fn(point, i, to[i])));
       }
-      if ("start" in o) throw new Error("row 的 start 只用于两个闭合轮廓之间的采样");
-      const start = rowPath(between[0], "起点路径"), end = rowPath(between[1], "终点路径");
+      if ("start" in o) throw new Error("row start is only for sampling between two closed contours");
+      const start = rowPath(between[0], "start path"), end = rowPath(between[1], "end path");
       return K.made("row", Array.from({ length: n }, (_, i) => {
         const t = n === 1 ? 0.5 : ends ? i / (n - 1) : (i + 1) / (n + 1);
         return fn(start(t), i, end(t));
       }));
     }
     if (K.isContour(o?.along)) {
-      if (typeof fn !== "function") throw new Error("row 的轮廓排布要配 (at, i) => 零件");
+      if (typeof fn !== "function") throw new Error("Contour placement with row requires (at, i) => part");
       const { along, face = "tangent", ...sampling } = o;
-      if (!["tangent", "out", "in"].includes(face)) throw new Error("row 的 face 要 tangent、out 或 in");
+      if (!["tangent", "out", "in"].includes(face)) throw new Error("row face must be tangent, out or in");
       const points = K.sampleContour(along, sampling, (p, n, t) =>
         new ContourPoint(p, n, face === "tangent" ? t : face === "out" ? V.cross(t, n) : V.cross(n, t)));
       return K.made("row", points.map((point, i) => fn(point, i)));
     }
     const { count: n, gap, along = "left" } = spread("row", ["count", "gap", "along"], o, fn, { count: typeof o === "number" ? o : 4, gap: typeof o === "number" ? fn : 0.5, ...o4 });
-    if (!Number.isFinite(gap)) throw new Error("row 的 gap 是相邻两个的中心距(米)");
+    if (!Number.isFinite(gap)) throw new Error("row gap is the center-to-center distance in meters");
     return K.made("row", Array.from({ length: n }, (_, i) => fn({ [along]: (i - (n - 1) / 2) * gap }, i)));
   };
   API.scatter = (o, fn, o3) => {
@@ -2114,17 +1973,13 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[18821, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
-  const INNER = { weave: "布写成料:零件.material = fabric({ thread: 1.6 }).cut()", fiber: "木头写 wood({ … }).cut(),树皮写 bark({ … }).cut(),拉丝金属写 metal({ … }).cut().brush();别的长条用 noise: [宽, 长]", grain: "皮写成料 hide({ grain: 1.4 }).cut(),石头写 rock({ grain: 2 }).cut();别的斑点用 noise", crack: "树皮写成料 bark({ … }).cut(),石头写 rock({ … }).cut()" }, OPEN = ["noise", "grid"], TILE = [...OPEN, ...Object.keys(INNER)], SHAPES = [...OPEN, "drip"], PLACE = ["top", "foot", "hollow", "edge"];
+  const INNER = { weave: "For fabric use part.material = fabric({ thread: 1.6 }).cut()", fiber: "Use wood({ … }).cut(), bark({ … }).cut() or metal({ … }).cut().brush() for brushed metal. For other streaks use noise: [width, length]", grain: "Use hide({ grain: 1.4 }).cut() for leather or rock({ grain: 2 }).cut() for stone. For other spots use noise", crack: "Use bark({ … }).cut() for bark or rock({ … }).cut() for stone" }, OPEN = ["noise", "grid"], TILE = [...OPEN, ...Object.keys(INNER)], SHAPES = [...OPEN, "drip"], PLACE = ["top", "foot", "hollow", "edge"];
   const WHOLE = { metal: "surf.metal", rough: "surf.rough", coat: "surf.coat", coat_rough: "surf.coat_rough", clear: "surf.transmit", ior: "surf.ior", soft: "surf.trans", aniso: "surf.aniso", coat_even: "surf.coat_even" }, TINT = { sheen: "surf.sheen", soft_color: "surf.trans_color" };
-  const SPEC = ["name", "color", ...Object.keys(WHOLE), ...Object.keys(TINT), "alpha", "glow", "strand", "two_sided", "image", "on", "tile", "seed", "size", "each", "one", "game", "kind"], ONLY = { aniso: "高光拉长是料的事:metal({ … }).cut().brush()、fabric({ … }).cut().polish(0.9)", coat_even: "平的清漆是 fabric({ … }).cut().coat()", twill: "斜纹写 fabric({ twill: 2 })" }, LAYER = ["color", "mix", "bump", "rough", "metal", "amount", "gap", "shift", "twill", "vary", "turn", "seed"];
+  const SPEC = ["name", "color", ...Object.keys(WHOLE), ...Object.keys(TINT), "alpha", "glow", "strand", "two_sided", "image", "on", "tile", "seed", "size", "each", "one", "game", "kind"], ONLY = { aniso: "For elongated highlights use metal({ … }).cut().brush() or fabric({ … }).cut().polish(0.9)", coat_even: "For an even clear coat use fabric({ … }).cut().coat()", twill: "Use fabric({ twill: 2 }) for twill" }, LAYER = ["color", "mix", "bump", "rough", "metal", "amount", "gap", "shift", "twill", "vary", "turn", "seed"];
   const PLAIN = { name: "默认", color: "#b9bab6", rough: 0.55 };
-  const HOW = "look({ color: \"#c9a56a\", rough: 0.6 });要纹理加 on: [{ noise: 40, color: \"#8a6a3c\", mix: 0.5 }](毫米),木、石、布、皮、金属写成料(help kit stock);要逼真先 import m from \"asset:名字\",再 .look(m)";
+  const HOW = "look({ color: \"#c9a56a\", rough: 0.6 }); add on: [{ noise: 40, color: \"#8a6a3c\", mix: 0.5 }] for texture (mm). Use stock for wood, stone, fabric, leather or metal (help kit stock). For realism, import m from \"asset:name\" then use .look(m)";
   const plain = (x) => x && K.record(x);
   const made = new Map(), known = new Map();
   K.worn = new Map();
@@ -2132,23 +1987,23 @@ return { EngineError, toArgs, makeScripts };
   const color = (c, who) => {
     if (typeof c === "string" && /^#[0-9a-f]{3}$/i.test(c)) return "#" + [...c.slice(1)].map((x) => x + x).join("");
     if (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) || Array.isArray(c) && c.length === 3 && c.every(Number.isFinite)) return c;
-    throw new Error(who + " 的颜色写 \"#c9a56a\" 或 [r, g, b](0 … 1),不是 " + JSON.stringify(c));
+    throw new Error(who + " color must be \"#c9a56a\" or [r, g, b] (0 … 1), got " + JSON.stringify(c));
   };
   const open = (l, i) => {
     const was = plain(l) && Object.keys(INNER).find((k) => l[k] !== undefined);
-    if (was) throw new Error("on 的第 " + (i + 1) + " 层没有 " + was + ":" + INNER[was]);
-    if (l?.twill !== undefined) throw new Error("on 的第 " + (i + 1) + " 层没有 twill:" + ONLY.twill);
+    if (was) throw new Error("on layer " + (i + 1) + " does not support " + was + ": " + INNER[was]);
+    if (l?.twill !== undefined) throw new Error("on layer " + (i + 1) + " does not support twill: " + ONLY.twill);
   };
   const layer = (l, i) => {
-    const who = "on 的第 " + (i + 1) + " 层";
-    if (!plain(l)) throw new Error(who + " 写成 { 形状: 毫米, color, mix, bump, … },形状有 " + SHAPES.join("、"));
+    const who = "on layer " + (i + 1);
+    if (!plain(l)) throw new Error(who + " expects { shape: millimeters, color, mix, bump, … }. Shapes: " + SHAPES.join(", "));
     const shape = [...SHAPES, ...Object.keys(INNER)].filter((s) => l[s] !== undefined), spots = PLACE.filter((s) => l[s] !== undefined), odd = Object.keys(l).find((k) => ![...SHAPES, ...Object.keys(INNER), ...PLACE, ...LAYER, "from", "off"].includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":形状有 " + SHAPES.join("、") + ";盖在哪有 " + PLACE.join("、") + ";别的有 " + LAYER.join("、") + "、from、off");
-    if (shape.length > 1 || !shape.length && !spots.length) throw new Error(who + " 要写一个形状(" + SHAPES.join("、") + "),或者写盖在哪:top 朝上多少度以内、foot 从脚底往上多少毫米、hollow 凹处多宽、edge 棱上多宽");
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Shapes: " + SHAPES.join(", ") + "; placement: " + PLACE.join(", ") + "; other options: " + LAYER.join(", ") + ", from, off");
+    if (shape.length > 1 || !shape.length && !spots.length) throw new Error(who + " requires one shape (" + SHAPES.join(", ") + ") or a placement: top (angle from up in degrees), foot (mm from base), hollow (recess width) or edge (edge width)");
     const size = shape.length ? l[shape[0]] : undefined, nums = [].concat(size ?? 1);
-    if (nums.length > 2 || !nums.every((x) => x > 0)) throw new Error(who + " 的 " + shape[0] + " 写毫米数,或 [宽, 长]");
-    for (const k of spots) if (!(Number.isFinite(l[k]) && l[k] > 0)) throw new Error(who + " 的 " + k + " 要一个正数(" + (k === "top" ? "度" : "毫米") + ")");
-    if (l.from !== undefined && shape[0] !== "drip") throw new Error(who + ":from 是 drip 用的,写水从哪几件的边上淌下来");
+    if (nums.length > 2 || !nums.every((x) => x > 0)) throw new Error(who + " " + shape[0] + " expects millimeters or [width, length]");
+    for (const k of spots) if (!(Number.isFinite(l[k]) && l[k] > 0)) throw new Error(who + " " + k + " requires a positive number (" + (k === "top" ? "degrees" : "mm") + ")");
+    if (l.from !== undefined && shape[0] !== "drip") throw new Error(who + ": from is for drip. Specify the parts whose edges the water drips from");
     const out = { shape: shape[0], size: nums };
     for (const k of [...PLACE, ...LAYER]) if (l[k] !== undefined) out[k] = l[k];
     if (l.color !== undefined) out.color = Array.isArray(l.color) && !l.color.every(Number.isFinite) ? l.color.map((c) => color(c, who)) : color(l.color, who);
@@ -2186,7 +2041,7 @@ return { EngineError, toArgs, makeScripts };
     for (const [k, to] of Object.entries(TINT)) if (spec[k] !== undefined) set[to] = k === "sheen" && typeof spec[k] === "number" ? [spec[k], spec[k], spec[k]] : lin(color(spec[k], k));
     if (spec.aniso && flat.some((l) => ["weave", "fiber"].includes(l.shape))) set["surf.aniso_map"] = 1;
     if (spec.glow !== undefined) {
-      if (Array.isArray(spec.glow) && spec.glow.length === 2) throw new Error("glow 换成具名的写法了,照抄:glow: " + K.lit({ color: spec.glow[0], power: spec.glow[1] }));
+      if (Array.isArray(spec.glow) && spec.glow.length === 2) throw new Error("glow now takes named arguments. Use glow: " + K.lit({ color: spec.glow[0], power: spec.glow[1] }));
       const { temperature, color: c = temperature && K.kelvin(temperature), power = 3 } = plain(spec.glow) ? spec.glow : { color: spec.glow };
       set["surf.emit_rgb"] = lin(color(c, "glow")).map((x) => x * power);
     }
@@ -2194,7 +2049,7 @@ return { EngineError, toArgs, makeScripts };
     const px = spec.size ?? (K.near ? Math.min(2048, K.side ?? 2048) : undefined);
     const build = (name, layers, plain) => {
       const r = call("tex.surface", { id: name, over, bricks: extra.some((l) => l.edge !== undefined) || undefined, color: plain ? undefined : spec.color, plain, rough: spec.rough ?? (over ? undefined : PLAIN.rough), metal: spec.metal, tile: spec.tile, reach, seed: plain ? spec.seed ?? 1 : seed, near: K.near, size: draft ? 512 : px, layers: layers.map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => !PLACE.includes(k)))) });
-      for (const f of draft ? [] : r?.faint ?? []) engine.call("__warn", "“" + id + "”里的 " + f.shape + " 会淡掉:一张图铺 " + r.tile.map((x) => +x.toFixed(3)).join(" × ") + " 米,小于 " + +f.finest_mm.toFixed(2) + " 毫米的看不清。要保住它就写 tile: " + +f.tile_m.toFixed(3) + (f.because === f.layer ? "" : ",或者把 " + f.because_shape + " 那层调小"));
+      for (const f of draft ? [] : r?.faint ?? []) engine.call("__warn", "“" + id + "” layer " + f.shape + " will fade. Each tile spans " + r.tile.map((x) => +x.toFixed(3)).join(" × ") + " m; features below " + +f.finest_mm.toFixed(2) + " mm are not visible. Use tile: " + +f.tile_m.toFixed(3) + (f.because === f.layer ? "" : " or reduce the " + f.because_shape + " layer"));
       return r;
     };
     const { "surf.rough": rough, "surf.metal": metal, ...rest } = set, both = { kind: spec.strand ? "hair" : undefined, two_sided: spec.two_sided ?? (spec.strand || undefined), game: spec.game };
@@ -2269,17 +2124,17 @@ return { EngineError, toArgs, makeScripts };
   const nameOf = (spec, over) => spec.name ?? [over, spec.kind, spec.image, typeof spec.color === "string" ? spec.color : "", ...(spec.kind ? [] : [].concat(spec.on ?? [])).map((l) => SHAPES.find((s) => l?.[s] !== undefined) ?? "")].filter(Boolean).join(" ");
   K.surface = (spec, over) => {
     const odd = Object.keys(spec).find((k) => !SPEC.includes(k) && !k.includes("."));
-    if (odd) throw new Error("look 不认识 " + odd + ":有 " + SPEC.filter((k) => !["one", "kind", ...Object.keys(ONLY)].includes(k)).join("、"));
+    if (odd) throw new Error("Unknown look option " + odd + ". Options: " + SPEC.filter((k) => !["one", "kind", ...Object.keys(ONLY)].includes(k)).join(", "));
     if (spec.kind === undefined) {
       const no = Object.keys(ONLY).find((k) => spec[k] !== undefined);
-      if (no) throw new Error("look 没有 " + no + ":" + ONLY[no]);
+      if (no) throw new Error("look does not support " + no + ":" + ONLY[no]);
       [].concat(spec.on ?? []).forEach(open);
     }
     if (spec.color !== undefined && color(spec.color, "look") !== spec.color) spec = { ...spec, color: color(spec.color, "look") };
-    if (spec.each !== undefined && !(plain(spec.each) && Object.entries(spec.each).every(([k, v]) => ["color", "rough"].includes(k) && v >= 0 && v < 1))) throw new Error("look 的 each 写成 { color: 0.1, rough: 0.1 }:一件一件之间深浅、粗糙差多少");
+    if (spec.each !== undefined && !(plain(spec.each) && Object.entries(spec.each).every(([k, v]) => ["color", "rough"].includes(k) && v >= 0 && v < 1))) throw new Error("Use look each: { color: 0.1, rough: 0.1 } for per-part shade and roughness variation");
     const all = [].concat(spec.on ?? []);
-    if (spec.game !== undefined && !(plain(spec.game) && Object.values(spec.game).every((v) => [v].flat().every(Number.isFinite)))) throw new Error("look 的 game 写成 { \"weave.size\": 0.0012 }:游戏自己着色器的参数名,值是数或一列数");
-    if (spec.image !== undefined && (typeof spec.image !== "string" || textured(spec, over))) throw new Error("look 的 image 写图片路径:look({ image: \"画.png\", rough: 0.6 }),一张图铺满正面;不能再叠 " + OPEN.join("、"));
+    if (spec.game !== undefined && !(plain(spec.game) && Object.values(spec.game).every((v) => [v].flat().every(Number.isFinite)))) throw new Error("Use look game: { \"weave.size\": 0.0012 } with game shader parameter names and numeric values or arrays");
+    if (spec.image !== undefined && (typeof spec.image !== "string" || textured(spec, over))) throw new Error("look image expects a path: look({ image: \"image.png\", rough: 0.6 }). One image covers the front face; cannot combine with " + OPEN.join(", "));
     const key = JSON.stringify([spec, over]);
     if (!made.has(key) && spec.one !== undefined) {
       const { one, ...base } = spec, from = K.surface(base, over).mat, id = K.unique(from + "~" + one);
@@ -2317,7 +2172,7 @@ return { EngineError, toArgs, makeScripts };
     return known.has(m);
   };
   const words = (m) => {
-    throw new Error("材质不能写成一句话(“" + m + "”),写成数值:" + HOW.replace("#c9a56a", /#[0-9a-f]{6}/i.exec(m)?.[0] ?? "#c9a56a"));
+    throw new Error("Material cannot be a string (“" + m + "”). Use numeric settings: " + HOW.replace("#c9a56a", /#[0-9a-f]{6}/i.exec(m)?.[0] ?? "#c9a56a"));
   };
   K.paint = (m) => {
     if (m === undefined || m === null) return K.surface(PLAIN).mat;
@@ -2325,7 +2180,7 @@ return { EngineError, toArgs, makeScripts };
     if (typeof m === "function" && m.asMat) return m.asMat().mat;
     if (typeof m?.mat === "string") return m.mat;
     if (plain(m)) return K.surface(m).mat;
-    if (typeof m !== "string") throw new Error("材质写成对象:" + HOW);
+    if (typeof m !== "string") throw new Error("Specify material as an object: " + HOW);
     if (!named(m)) words(m);
     return m;
   };
@@ -2375,18 +2230,14 @@ return { EngineError, toArgs, makeScripts };
   API.look = (m) => {
     if (typeof m === "string") words(m);
     if (typeof m === "function" && m.asMat) return m();
-    if (K.stockOf(m)) throw new Error("料不用包 look:零件.look(" + (m.stock ?? m).kind + "({ … }).cut()),或写进 mat");
+    if (K.stockOf(m)) throw new Error("Do not wrap stock in look. Use part.look(" + (m.stock ?? m).kind + "({ … }).cut()) or specify it in mat");
     if (typeof m?.mat === "string") return m;
     return K.surface({ ...m });
   };
 })();
 
-}],
-[2766, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const done = new Set();
   K.loaded = new Map();
   K.assets = new Map();
@@ -2446,12 +2297,8 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[6563, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, Piece, Spot, Point } = K;
   const ONE = Object.freeze({ m: [X, Y, Z], t: [0, 0, 0] });
   const point = (a, p) => V.add(a.t, Fr.app(a.m, p));
@@ -2466,7 +2313,7 @@ return { EngineError, toArgs, makeScripts };
   };
   K.ease = (name, who) => {
     if (name === undefined) return EASE.inout;
-    if (!EASE[name]) throw new Error(who + " 的 ease 是 " + Object.keys(EASE).join("、") + ",不是 " + name);
+    if (!EASE[name]) throw new Error(who + " ease must be " + Object.keys(EASE).join(", ") + ", got " + name);
     return EASE[name];
   };
   const KEYS = ["at", "for", "to", "hop", "hops", "spin", "lean", "grow", "roll", "pop", "hide", "every", "about", "ease"];
@@ -2475,7 +2322,7 @@ return { EngineError, toArgs, makeScripts };
 
   API.go = (who, o = {}) => {
     const list = K.flat(typeof who === "string" ? API.solid(who) : who);
-    if (!list.length || list.some((p) => !(p instanceof Piece))) throw new Error("go 的第一个参数是零件(或几个零件、\"物体名\"):go(hat, { at: 1, for: 0.5, to: { up: 0.3 } })");
+    if (!list.length || list.some((p) => !(p instanceof Piece))) throw new Error("go expects a part, parts or object name first: go(hat, { at: 1, for: 0.5, to: { up: 0.3 } })");
     list.forEach((p) => K.touch(p.parent));
     if (K.swims(o)) {
       K.launch(list, o);
@@ -2486,11 +2333,11 @@ return { EngineError, toArgs, makeScripts };
       return who;
     }
     const odd = Object.keys(o).find((k) => !KEYS.includes(k));
-    if (odd) throw new Error("go 不认识 " + odd + ":有 " + KEYS.join("、"));
+    if (odd) throw new Error("Unknown go option " + odd + ". Options: " + KEYS.join(", "));
     for (const p of list) {
-      for (let q = p.parent; q; q = q.parent) if (q.kind === "csg") throw new Error(K.say(p) + " 已经并进、挖进 " + K.say(q) + " 了,不能单独动:让 " + K.say(q) + " 动");
+      for (let q = p.parent; q; q = q.parent) if (q.kind === "csg") throw new Error(K.say(p) + " is already merged into or subtracted from " + K.say(q) + " and cannot move separately. Move " + K.say(q) + " instead");
       const at = o.at ?? 0, len = o.for ?? (o.pop || o.hide ? 0.45 : o.every ? Infinity : 1);
-      if (!Number.isFinite(at) || !(len > 0)) throw new Error("go 的 at、for 是秒数(for 要大于 0)");
+      if (!Number.isFinite(at) || !(len > 0)) throw new Error("go at and for must be seconds (for must be positive)");
       if (o.to || o.pop) p.afloat = true;
       const l = acts.get(p) ?? [];
       l.push({ ...o, at, len, ease: K.ease(o.ease ?? (o.pop ? "back" : undefined), "go") });
@@ -2520,7 +2367,7 @@ return { EngineError, toArgs, makeScripts };
   };
   const offsetOf = (p, a) => {
     if (a.to === undefined) return [0, 0, 0];
-    if (plain(a.to)) return K.offset(a.to, () => 0, K.say(p) + " 的 to");
+    if (plain(a.to)) return K.offset(a.to, () => 0, K.say(p) + " to");
     return V.sub(K.spot(a.to, "above").find(null).p, rest(p).foot);
   };
 
@@ -2540,7 +2387,7 @@ return { EngineError, toArgs, makeScripts };
       let m = [X, Y, Z], off = V.mul(a.off ??= offsetOf(p, a), k);
       const rot = (axis, deg) => { m = m.map((v) => V.turn(v, axis, deg)); };
       if (a.spin) rot(Y, a.spin * turn);
-      if (a.lean) for (const [, d, v] of K.wordsOf(a.lean, K.say(p) + " 的 lean")) rot(V.norm(V.cross(Y, d)), Number(v) * k);
+      if (a.lean) for (const [, d, v] of K.wordsOf(a.lean, K.say(p) + " lean")) rot(V.norm(V.cross(Y, d)), Number(v) * k);
       if (a.roll) {
         const flat = [off[0], 0, off[2]], l = V.len(flat);
         if (l > 1e-9) rot(V.cross(Y, V.norm(flat)), l / Math.max(1e-6, rest(p).r) * 180 / Math.PI);
@@ -2586,7 +2433,7 @@ return { EngineError, toArgs, makeScripts };
       const keys = Array.from({ length: n + 1 }, (_, i) => { const d = K.delta(p, from + i / fps); return [...d.m[0], ...d.m[1], ...d.m[2], ...d.t].map((x) => Math.round(x * 1e6) / 1e6); });
       const same = keys.every((k) => k.every((x, i) => x === keys[0][i]));
       if (same && keys[0].every((x, i) => x === [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0][i])) continue;
-      if (p.shared) throw new Error(K.say(p) + " 已经和别的一样的零件合成了一批,不能单独动:go 要写在出图之前");
+      if (p.shared) throw new Error(K.say(p) + " has been batched with identical parts and cannot move separately. Use go before rendering");
       out.push({ ids: p.ids, from, fps, m: same ? [keys[0]] : keys });
     }
     return out;
@@ -2595,12 +2442,8 @@ return { EngineError, toArgs, makeScripts };
   K.isPlain = plain;
 })();
 
-}],
-[4973, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, X, Y, Z, Piece } = K;
   const list = [];
   const KEYS = ["at", "fall", "break", "cloth", "jelly", "push", "turn", "spin", "bounce", "heavy", "grip", "tough", "pin", "stiff", "inner", "seed"];
@@ -2608,7 +2451,7 @@ return { EngineError, toArgs, makeScripts };
   K.physical = (o) => o.fall || o.break || o.cloth || o.jelly;
   K.drop = (l, o) => {
     const odd = Object.keys(o).find((k) => !KEYS.includes(k));
-    if (odd) throw new Error("go 里 fall、break、cloth、jelly 这几样物理不认识 " + odd + ":有 " + KEYS.join("、"));
+    if (odd) throw new Error("Unknown go physics option for fall, break, cloth or jelly: " + odd + ". Options: " + KEYS.join(", "));
     for (const p of l) {
       p.sim = true;
       p.afloat = true;
@@ -2618,7 +2461,7 @@ return { EngineError, toArgs, makeScripts };
   const speed = (o, who) => (o === undefined ? undefined : round(K.offset(o, () => 0, who)));
   const whirl = (o, who) => {
     let v = o.spin ? [0, o.spin, 0] : [0, 0, 0];
-    for (const [, d, x] of K.wordsOf(o.turn, who + " 的 turn")) v = V.add(v, V.mul(V.norm(V.cross(Y, d)), Number(x)));
+    for (const [, d, x] of K.wordsOf(o.turn, who + " turn")) v = V.add(v, V.mul(V.norm(V.cross(Y, d)), Number(x)));
     return round(V.mul(v, Math.PI / 180));
   };
   const under = (p) => K.all.filter((q) => {
@@ -2633,7 +2476,7 @@ return { EngineError, toArgs, makeScripts };
   const holds = (pin, p) => (pin === undefined ? [] : [].concat(pin).map((x) => {
     if (x === "corners") return { corners: true };
     if (typeof x === "string") {
-      if (!HOLD[x]) throw new Error(K.say(p) + " 的 pin 写 " + Object.keys(HOLD).join("、") + "、corners,或者零件的一处");
+      if (!HOLD[x]) throw new Error(K.say(p) + " pin must be " + Object.keys(HOLD).join(", ") + ", corners or a part location");
       return { dir: HOLD[x] };
     }
     return { at: round(K.spot(x, "mid0").find(null).p) };
@@ -2642,15 +2485,15 @@ return { EngineError, toArgs, makeScripts };
     const bodies = [], cloths = [];
     for (const { p, o } of list) {
       const ids = [...new Set(under(p))], who = K.say(p);
-      if (!ids.length) throw new Error(who + " 没有造出来,掉不了");
+      if (!ids.length) throw new Error(who + " was not built and cannot fall");
       if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip });
-      else bodies.push({ ids, at: bake ? 0 : o.at, push: speed(o.push, who + " 的 push"), turn: whirl(o, who), bounce: o.bounce, heavy: o.heavy, grip: o.grip, pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
+      else bodies.push({ ids, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), bounce: o.bounce, heavy: o.heavy, grip: o.grip, pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
     }
     const clean = (x) => JSON.parse(JSON.stringify(x));
     const r = API.forge.call("sim.run", clean({ secs, bake, bodies, cloths, tracks: K.tracks(0, secs, 30), wind: K.air?.wind, gust: K.air?.gust }));
     list.splice(0);
     K.wantsBreak = bodies.some((b) => b.pieces);
-    if (r.lost.length) throw new Error("物理算飞了:" + r.lost.slice(0, 5).join("、") + " 掉到了很远的地方。看看它一开始是不是和别的东西插在一起,或者底下没有东西接着");
+    if (r.lost.length) throw new Error("Physics simulation diverged: " + r.lost.slice(0, 5).join(", ") + " fell far away. Check for initial intersections or missing support below");
     return r;
   };
   K.waiting = () => list.length > 0;
@@ -2660,7 +2503,7 @@ return { EngineError, toArgs, makeScripts };
   const FIRE = ["size", "at", "for", "smoke", "heat", "glow", "color", "seed", "k"], SMOKE = ["size", "at", "for", "thick", "color", "seed", "k"];
   const blaze = (fire) => (where, o = {}) => {
     const l = fire ? FIRE : SMOKE, who = fire ? "fire" : "smoke", odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + l.join("、"));
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
     airs.push({ fire, where: K.spot(where, "above"), o });
   };
   API.fire = blaze(true);
@@ -2673,12 +2516,12 @@ return { EngineError, toArgs, makeScripts };
     return r.hash;
   }).join("");
   API.settle = (secs = 4) => {
-    if (!list.length) throw new Error("settle 是让 go(零件, { fall: true }) 过的东西落稳:先写 go");
+    if (!list.length) throw new Error("settle requires a prior go(part, { fall: true }) to let falling parts come to rest");
     K.quiet = true;
     K.flush();
     const r = run(secs, true);
     K.quiet = false;
-    if (!r.calm) API.forge.echo("settle:到 " + secs + " 秒还有东西在动,多给几秒");
+    if (!r.calm) API.forge.echo("settle: after " + secs + " seconds some objects are still moving. Allow more time");
     return r;
   };
   API.cloth = (name, size, o = {}) => {
@@ -2690,25 +2533,21 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[8653, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, X, Y, Z, Piece } = K;
   const waters = [], swims = new Map();
   const FPS = 60, G = 9.81;
   const round = (v) => v.map((x) => Math.round(x * 1e5) / 1e5);
   const known = (o, l, who) => {
     const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + l.join("、"));
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
   };
 
   const WET = ["depth", "flow", "rough", "foam", "spray", "color", "clear", "chop", "ripple", "cell", "seed", "warm", "port", "mat", "white", "strand", "thread", "veil", "crumb", "gloom", "wake", "brim", "edge", "lift", "skip", "absorb", "scatter", "swell", "rim"];
   const open = () => engine.call("__trial", null);
   API.water = (name, size, o = {}) => {
-    if (!open()) throw new Error("water(流动的水)还没开放:静的水面用 slab(…).look({ color: \"#ffffff\", rough: 0.03, clear: 1, ior: 1.33 })");
+    if (!open()) throw new Error("Flowing water is not available yet. For still water use slab(…).look({ color: \"#ffffff\", rough: 0.03, clear: 1, ior: 1.33 })");
     if (typeof name !== "string") return API.water("water", name, size);
     known(o, WET, "water");
     const [w, d] = Array.isArray(size) ? size : [size, size], id = K.fresh("_" + name);
@@ -2729,8 +2568,8 @@ return { EngineError, toArgs, makeScripts };
   const LEAP = ["at", "up", "far", "spin", "deep", "air", "stiff", "stand"];
   K.swims = (o) => o.swim !== undefined && open();
   K.launch = (list, o) => {
-    known(o, SWIM, "go 的 swim");
-    for (const l of [].concat(o.leap ?? [])) known(l, LEAP, "swim 的 leap");
+    known(o, SWIM, "go swim");
+    for (const l of [].concat(o.leap ?? [])) known(l, LEAP, "swim leap");
     for (const p of list) {
       p.afloat = true;
       swims.set(p, { o, track: null });
@@ -2767,7 +2606,7 @@ return { EngineError, toArgs, makeScripts };
     if (s.track && s.track.total >= total) return s.track;
     const { o } = s, who = K.say(p), { lo, hi } = K.box(p), mid = V.mul(V.add(lo, hi), 0.5), size = V.sub(hi, lo);
     const spots = Array.isArray(o.swim) ? o.swim.map((x) => K.spot(x, "mid0").find(null).p) : null;
-    const way = spots ? null : typeof o.swim === "object" ? K.offset(o.swim, () => 0, who + " 的 swim") : null;
+    const way = spots ? null : typeof o.swim === "object" ? K.offset(o.swim, () => 0, who + " swim") : null;
     const line = spots ? K.curve([mid, ...spots]) : null;
     const cut = line ? line.slice(1).map((q, i) => V.len(V.sub(q, line[i]))) : null, all = cut?.reduce((a, b) => a + b, 0);
     const long = size.indexOf(Math.max(...size)), axis = [X, Y, Z][long];
@@ -2818,7 +2657,7 @@ return { EngineError, toArgs, makeScripts };
     }
     const drop = [];
     for (const p of waters.splice(0)) {
-      const { size, flow, mat, skip = [], ...rest } = p.pool, f = p.world(), run = flow === undefined ? [0, 0, 0] : K.offset(flow, () => 0, K.say(p) + " 的 flow");
+      const { size, flow, mat, skip = [], ...rest } = p.pool, f = p.world(), run = flow === undefined ? [0, 0, 0] : K.offset(flow, () => 0, K.say(p) + " flow");
       const tracks = K.tracks(0, total, 30), moving = tracks.flatMap((x) => x.ids).filter((id) => !skip.includes(id));
       const r = API.forge.call("sim.water", { id: p.ids[0], at: f.t, size, flow: [run[0], run[2]], mat, secs: total, bodies: [...bodies, ...moving], tracks, fine: !draft, ...rest });
       marks += r.hash;
@@ -2836,12 +2675,8 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[11979, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, Piece, Spot, Point } = K;
   const neg = (v) => V.mul(v, -1);
   const shots = [], cfg = {};
@@ -2850,25 +2685,25 @@ return { EngineError, toArgs, makeScripts };
   const KEYS = [...VIEW, "to", "follow", "ease", "shake", "fade", "sky"];
   const known = (o, l, who) => {
     const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + l.join("、"));
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
   };
   API.film = (o) => {
     known(o, ["size", "fps", "spp", "sound", "hdr", "shutter"], "film");
     Object.assign(cfg, o);
   };
   API.shot = (secs, o = {}) => {
-    if (!(secs > 0)) throw new Error("shot 的第一个参数是秒数:shot(4, { look: tree, from: { left: 30, up: 10 }, frame: \"full\" })");
+    if (!(secs > 0)) throw new Error("shot expects a duration in seconds first: shot(4, { look: tree, from: { left: 30, up: 10 }, frame: \"full\" })");
     known(o, KEYS, "shot");
     if (!shots.length) engine.call("__ffmpeg", null);
     const to = [].concat(o.to ?? []);
-    to.forEach((x) => known(x, VIEW, "shot 的 to"));
+    to.forEach((x) => known(x, VIEW, "shot to"));
     if (typeof o.sky === "function") o.sky();
     else if (o.sky) {
-      if (typeof o.sky !== "object") throw new Error("shot 的 sky 写数值 { pitch: 11, color: [1, 0.62, 0.32], intensity: 3 }(见 help film.sky),或一张环境图:import dusk from \"asset:名字\"");
+      if (typeof o.sky !== "object") throw new Error("shot sky expects numeric settings { pitch: 11, color: [1, 0.62, 0.32], intensity: 3 } (see help film.sky) or an environment map: import dusk from \"asset:name\"");
       API.forge.call("film.sky", o.sky);
     } else if (!K.lit) API.forge.call("film.sky", {});
     const look = engine.call("film.mark", K.photo?.show ? { photo: K.photo } : {}), last = shots.at(-1), fade = shots.length ? o.fade ?? 0 : 0;
-    if (fade && !(fade > 0 && fade < Math.min(secs, last.secs))) throw new Error("fade 是和上一个镜头叠化几秒,要比两个镜头都短");
+    if (fade && !(fade > 0 && fade < Math.min(secs, last.secs))) throw new Error("fade is the crossfade duration in seconds and must be shorter than both shots");
     const start = last ? last.end - fade : 0;
     const s = { secs, start, end: start + secs, fade, o, to, light: look, at: (k) => start + secs * k };
     shots.push(s);
@@ -2881,7 +2716,7 @@ return { EngineError, toArgs, makeScripts };
     if (x instanceof Spot) return { all: [x.piece], spot: x };
     if (x instanceof Point || Array.isArray(x) && x.every((v) => typeof v === "number")) return { all: [], spot: K.spot(x) };
     const all = K.flat((Array.isArray(x) ? x : [x]).map((p) => (typeof p === "string" ? API.solid(p) : p)));
-    if (!all.length || all.some((p) => !(p instanceof Piece))) throw new Error("look 写零件、几个零件、零件的一处(head.front)或一个点 [x, y, z]");
+    if (!all.length || all.some((p) => !(p instanceof Piece))) throw new Error("look expects a part, several parts, a part location (head.front) or a point [x, y, z]");
     return { all, spot: null };
   };
   const reach = (all, d) => all.reduce((m, p) => { const f = p.world(); return Math.max(m, V.dot(f.t, d) + f.s * p.sup(Fr.dirBack(f, d))); }, -Infinity);
@@ -2890,16 +2725,16 @@ return { EngineError, toArgs, makeScripts };
     const NAMED = { front: [0, 0], left: [90, 0], right: [-90, 0], back: [180, 0], top: [0, 89] };
     if (from === undefined) return [25, 12];
     if (typeof from === "string") {
-      if (!NAMED[from]) throw new Error(who + " 的 from 写 front、left、right、back、top,或 { left: 30, up: 10 } 这样的度数");
+      if (!NAMED[from]) throw new Error(who + " from must be front, left, right, back, top or angles in degrees like { left: 30, up: 10 }");
       return NAMED[from];
     }
     let [az, el] = [0, 0];
-    for (const [k, , v] of K.wordsOf(from, who + " 的 from")) {
+    for (const [k, , v] of K.wordsOf(from, who + " from")) {
       if (k === "left" || k === "ownRight") az += v;
       else if (k === "right" || k === "ownLeft") az -= v;
       else if (k === "up" || k === "top") el += v;
       else if (k === "down" || k === "bottom") el -= v;
-      else throw new Error(who + " 的 from 从正面算起:{ left: 30, up: 10 };绕到背面写 { left: 160 }");
+      else throw new Error(who + " from is relative to the front: { left: 30, up: 10 }. For a rear view use { left: 160 }");
     }
     return [az, API.clamp(el, -89, 89)];
   };
@@ -2926,16 +2761,16 @@ return { EngineError, toArgs, makeScripts };
     }
     if (v.eye) {
       const to = V.sub(v.eye, mid), far = V.len(to), flat = Math.hypot(to[0], to[2]);
-      if (far < 1e-4) throw new Error(who + " 的 eye(机位)和要看的地方重在一起了");
+      if (far < 1e-4) throw new Error(who + " eye coincides with the look target");
       const hole = v.f ? lens / 1000 / (2 * v.f) : Math.min(lens / 16000, far * 0.003);
       return { sub, sharp: null, who: lead, v: [...mid, flat > 1e-6 ? API.atan2d(to[0], to[2]) : a, API.atan2d(to[1], flat), Math.log(far), Math.log(tan), 0, 0, v.roll ?? 0, Math.log(hole)], deep };
     }
     const fr = v.frame ?? "full";
     const fill = typeof fr === "number" ? fr : FILL[fr];
-    if (!(fill > 0)) throw new Error(who + " 的 frame 写 " + ["wide", "full", "medium", "close", "detail"].join("、") + ",或主体占画面高的几倍(0.5 = 半屏)");
+    if (!(fill > 0)) throw new Error(who + " frame must be " + ["wide", "full", "medium", "close", "detail"].join(", ") + " or the fraction of frame height occupied by the subject (0.5 = half)");
     const span = Math.max(half[1], half[0] / aspect) / fill, dist = deep + span / tan;
     const side = v.side === undefined ? [0, 0] : typeof v.side === "string" ? { left: [-0.33, 0], right: [0.33, 0], up: [0, 0.3], down: [0, -0.3] }[v.side] : [(v.side.right ?? 0) - (v.side.left ?? 0), (v.side.up ?? 0) - (v.side.down ?? 0)];
-    if (!side) throw new Error(who + " 的 side 写 left、right、up、down:主体放在画面的哪一边");
+    if (!side) throw new Error(who + " side must specify the subject position: left, right, up or down");
     const fo = v.focus === undefined ? null : subject(v.focus);
     const sharp = fo ? (fo.spot ? fo.spot.find(null).p : V.mul([X, Y, Z].map((q, i) => V.mul(q, reach(fo.all, q) - reach(fo.all, neg(q)))).reduce(V.add), 0.5)) : null;
     const hole = v.f ? lens / 1000 / (2 * v.f) : Math.min(lens / 16000, dist * 0.003);
@@ -2953,7 +2788,7 @@ return { EngineError, toArgs, makeScripts };
   };
 
   const eyesOf = (s, no, n, fps, aspect) => {
-    const who = "第 " + no + " 个镜头", first = Object.fromEntries(VIEW.filter((k) => s.o[k] !== undefined).map((k) => [k, s.o[k]]));
+    const who = "Shot " + no + " (camera)", first = Object.fromEntries(VIEW.filter((k) => s.o[k] !== undefined).map((k) => [k, s.o[k]]));
     const l = [stateOf(first, s, aspect, who)];
     let keep = first;
     for (const x of s.to) l.push(stateOf(keep = { ...keep, ...x }, s, aspect, who));
@@ -2992,7 +2827,7 @@ return { EngineError, toArgs, makeScripts };
     });
   };
   K.lens = (v, aspect) => {
-    known(v, VIEW, "机位");
+    known(v, VIEW, "camera");
     return eyesOf({ o: v, to: [], start: 0 }, 1, 0, 24, aspect).cam[0];
   };
   K.eye = (v, aspect) => K.lens(v, aspect).slice(0, 10);
@@ -3006,7 +2841,7 @@ return { EngineError, toArgs, makeScripts };
     const even = (x) => Math.max(64, Math.round(x * k / 2) * 2), fps = draft ? Math.min(12, cfg.fps ?? 24) : cfg.fps ?? 24;
     const size = [even(w), even(h)], quality = draft ? { spp: 8, denoise: 1, steps: 1, ai: false } : { spp: cfg.spp ?? 16, denoise: 0.7, steps: 4 };
     const total = shots.at(-1).end, issues = [], done = [], sim = K.simulate(total), air = K.burn(total), wet = K.flow(total, draft), only = engine.call("__only", null);
-    if (sim && !draft && !sim.breaks.length && K.wantsBreak) issues.push("要碎的东西一直没碎:撞得不够狠,tough 调小");
+    if (sim && !draft && !sim.breaks.length && K.wantsBreak) issues.push("No fracture occurred. Impact was too weak; decrease tough");
     if (K.acting()) {
       const loose = new Set(K.all.filter((p) => p.through).flatMap((p) => p.ids ?? [])), tracks = K.tracks(0, total, 8).filter((x) => !x.ids.every((id) => loose.has(id))), many = Math.min(24, Math.ceil(total * 2));
       if (tracks.length) issues.push(...API.forge.call("film.clash", { tracks, times: Array.from({ length: many + 1 }, (_, i) => total * i / many) }).issues);
@@ -3017,7 +2852,7 @@ return { EngineError, toArgs, makeScripts };
       const n = Math.max(1, Math.round(s.secs * fps)), { cam, sub } = eyesOf(s, i + 1, n, fps, size[0] / size[1]);
       const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, tracks: K.tracks(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: 3 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
       device = r.device;
-      issues.push(...r.issues.map((x) => "镜头 " + (i + 1) + ":" + x));
+      issues.push(...r.issues.map((x) => "Shot " + (i + 1) + ": " + x));
       done.push({ path: r.path, secs: r.secs, fade: only ? 0 : s.fade });
     });
     if (!done.length) {
@@ -3029,11 +2864,8 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[8239, () => {
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { V } = K;
   const rgb = (c, k = 1) => (typeof c === "string" ? [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2) : c).map((x) => x * k);
 
@@ -3155,25 +2987,21 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[4420, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V } = K;
   const OWN = ["name", "size", "spp", "key", "light", "glow", "fog", "snow", "back", "exposure", "sky"];
 
   const { LOOKS } = K;
   const list = [];
   API.render = (look, o = {}) => {
-    if (!LOOKS[look]) throw new Error("没有 " + look + " 这档,有 " + Object.keys(LOOKS).join("、"));
+    if (!LOOKS[look]) throw new Error("Unknown preset " + look + ". Available: " + Object.keys(LOOKS).join(", "));
     K.known(o, [...K.VIEW, ...OWN], "render");
     list.push({ look, o });
   };
   const amount = (o, k) => {
     const v = o[k] ?? 1;
-    if (!(v >= 0)) throw new Error("render 的 " + k + " 写倍数:1 是原样,0 是关掉");
+    if (!(v >= 0)) throw new Error("render " + k + " expects a multiplier: 1 leaves it unchanged, 0 disables it");
     return v;
   };
   const framed = ({ look, o }) => {
@@ -3188,8 +3016,8 @@ return { EngineError, toArgs, makeScripts };
     [K.photo, K.quiet] = [null, true];
     try {
       if (typeof o.sky === "function") o.sky();
-      if (!K.photo) throw new Error("render 的 sky 写一张环境图:import dusk from \"asset:名字\",sky: dusk 或 sky: () => dusk({ turn: 90 })");
-      if (o.key) throw new Error("render 用了 sky 就不写 key:光从图里来,转 turn 换方向");
+      if (!K.photo) throw new Error("render sky expects an environment map: import dusk from \"asset:name\", then sky: dusk or sky: () => dusk({ turn: 90 })");
+      if (o.key) throw new Error("Do not combine render sky with key. The map provides lighting; use turn to rotate it");
       return K.photo;
     } finally {
       [K.photo, K.quiet] = was;
@@ -3223,7 +3051,7 @@ return { EngineError, toArgs, makeScripts };
     const base = typeof usual === "string" ? { look: usual, o: {} } : usual ? { look: usual.look, o: Object.fromEntries(Object.entries(usual).filter(([k]) => k !== "look")) } : null;
     if (want === false || engine.call("__bare", null)) return [];
     const all = list.length ? list.map((x) => ({ look: want ?? x.look, o: { ...base?.o, ...x.o } })) : want ? [{ look: want, o: base?.o ?? {} }] : [];
-    for (const x of all) if (!LOOKS[x.look]) throw new Error("没有 " + x.look + " 这档,有 " + Object.keys(LOOKS).join("、"));
+    for (const x of all) if (!LOOKS[x.look]) throw new Error("Unknown preset " + x.look + ". Available: " + Object.keys(LOOKS).join(", "));
     return all;
   };
   K.develop = () => {
@@ -3233,12 +3061,8 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[16926, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece } = K;
   const call = (n, a) => API.forge.call(n, Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined)));
   const small = (p) => Math.min(...p.extent);
@@ -3335,11 +3159,11 @@ return { EngineError, toArgs, makeScripts };
   const draped = (p, id, f) => {
     const o = K.layOf(p);
     if (!o) return false;
-    const who = K.say(p) + " 的布", b = p.extent, { to = [0, 1, 2].map((i) => +(b[i] === Math.max(...b))), ...more } = o, d = Array.isArray(to) ? to : K.WORDS[to];
-    if (!d) throw new Error(who + ":cut 的 to 写 \"front\"、\"up\" 这样的方向,或 [x, y, z]");
+    const who = K.say(p) + " fabric", b = p.extent, { to = [0, 1, 2].map((i) => +(b[i] === Math.max(...b))), ...more } = o, d = Array.isArray(to) ? to : K.WORDS[to];
+    if (!d) throw new Error(who + ": cut to must specify a direction like \"front\", \"up\" or [x, y, z]");
     const got = K.tellOff("uv.drape", { id, ...more, to: f ? Fr.dir(f, d) : d });
-    if (got.closed) engine.call("__warn", who + ":这个面自己合拢了,摊不平,织纹会乱;拆成几片,或改用 grain: \"along\"");
-    else if (got.pull > 0.12) engine.call("__warn", who + ":面弯得厉害,有的地方织纹差了 " + Math.round(got.pull * 100) + "%;想匀就拆成几片");
+    if (got.closed) engine.call("__warn", who + ": this surface closes on itself and cannot be flattened without distorting the weave. Split it into panels or use grain: \"along\"");
+    else if (got.pull > 0.12) engine.call("__warn", who + ": strong curvature distorts the weave by up to " + Math.round(got.pull * 100) + "%. Split into panels for a more even weave");
     return true;
   };
   const dotted = (id, mat) => {
@@ -3387,7 +3211,7 @@ return { EngineError, toArgs, makeScripts };
           if (make === "mesh.plane" || single) call("mat.set", { name: mat, two_sided: true });
           if (!bare && K.grained(mat) && !draped(p, id, f) && (args.uv || !dotted(id, mat))) {
             const along = p.opts.grain === "along", path = ["mesh.loft", "mesh.sweep"].includes(make);
-            if (along && !path && !args.uv) throw new Error(K.say(p) + " 不能写 grain: \"along\":loft、带 section 的 tube 能用;自己算的 solid 给 uv(米)就顺着 uv 走");
+            if (along && !path && !args.uv) throw new Error(K.say(p) + " cannot use grain: \"along\". Use loft or tube with section. For a custom solid, supply uv in meters to follow the UV layout");
             if (args.uv || along) call("uv.fit", { id, plain: args.uv ? true : undefined });
             else call("uv.box", { id, into: "uv" });
           }
@@ -3417,7 +3241,7 @@ return { EngineError, toArgs, makeScripts };
       shape(p, id, bare);
     } catch (e) {
       if (!(e.cause instanceof EngineError)) throw e;
-      throw new Error(K.say(p) + " 造不出来:" + e.cause.detail, { cause: e.cause });
+      throw new Error(K.say(p) + " could not be built: " + e.cause.detail, { cause: e.cause });
     }
   };
   K.turnCount = 1;
@@ -3537,11 +3361,8 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[9481, () => {
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { Fr } = K;
   if (engine.call("__asked", null).plain) K.shading = false;
   const down = (p) => (p.whole ? [p] : p.kids.length && p.kind === "group" ? p.kids.flatMap(down) : [p]);
@@ -3722,11 +3543,8 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[7853, () => {
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z } = K;
   const neg = (v) => V.mul(v, -1);
   const SHAPE = { ball: "sphere", box: "box", cylinder: "cylinder", csg: "mesh" };
@@ -3752,7 +3570,7 @@ return { EngineError, toArgs, makeScripts };
   };
   K.jointFrame = (p, f, value) => {
     for (let q = p; q; q = q.parent) {
-      if (q.flip || q.held || q.guest || q.mated) throw new Error(K.say(p) + " 的关节初始位置不能用于镜像、装配或借位零件");
+      if (q.flip || q.held || q.guest || q.mated) throw new Error(K.say(p) + ": initial joint positions cannot be set on mirrored, assembled or borrowed parts");
     }
     if (!value) return f;
     if (p.game.rail) return Fr.then(f, { ...Fr.ID, t: V.mul(K.WORDS[p.game.rail.side], value) });
@@ -3862,11 +3680,8 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[8289, () => {
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { V, Fr, Piece } = K;
   const HELD = ["kids", "stood", "spec", "opts", "spots", "path", "soft", "mated"];
   const kept = new Map(), fresh = new Set();
@@ -3894,7 +3709,7 @@ return { EngineError, toArgs, makeScripts };
     const flat = kids.flatMap(inner).filter((p) => !p.hidden), many = new Map(), at = new Map(), fixed = new Set(), clean = (p) => p.name.replace(/[.#|]/g, "_");
     for (const p of flat) {
       if (p.key === undefined) many.set(clean(p), (many.get(clean(p)) ?? 0) + 1);
-      else if (fixed.has(clean(p) + "#" + p.key)) throw new Error(K.say(p) + " 的 key “" + p.key + "” 在同一组里用了两次:key 是稳定身份,同组同名的要各不相同");
+      else if (fixed.has(clean(p) + "#" + p.key)) throw new Error(K.say(p) + " key “" + p.key + "” is used twice in the same group. Keys are stable identifiers and must differ for same-named siblings");
       else fixed.add(clean(p) + "#" + p.key);
     }
     return flat.map((p) => {
@@ -4064,14 +3879,10 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[20839, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece } = K;
-  const SAY = { union: "并", subtract: "差", intersect: "交" }, OWN = ["round", "chamfer", "skin", "keep", "spots"], MELT = ["blend", "cell", "relax", "crease"], MAKE = ["mat", "float", "through", "noise", "grain"];
+  const SAY = { union: "union", subtract: "subtraction", intersect: "intersection" }, OWN = ["round", "chamfer", "skin", "keep", "spots"], MELT = ["blend", "cell", "relax", "crease"], MAKE = ["mat", "float", "through", "noise", "grain"];
   const BODY = ["kind", "spec", "opts", "stretch", "kids", "path", "raw", "pinned", "born", "redo", "own", "scan", "taken", "soft", "drawn", "shell"];
   const plain = (x) => !!x && K.record(x) && !x.each;
   const costs = new WeakMap(), temps = K.temps = [], WORK = K.work = {}, called = (op) => SAY[op] ?? WORK[op].say;
@@ -4159,7 +3970,7 @@ return { EngineError, toArgs, makeScripts };
   };
 
   const put = (key, id, f) => engine.call("__unit", { op: "put", key, names: [id], list: [Fr.placed(f)] });
-  const many = (l) => [...l.reduce((m, k) => m.set(k.name, (m.get(k.name) ?? 0) + 1), new Map())].map(([n, c]) => n + (c > 1 ? "×" + c : "")).join("、");
+  const many = (l) => [...l.reduce((m, k) => m.set(k.name, (m.get(k.name) ?? 0) + 1), new Map())].map(([n, c]) => n + (c > 1 ? "×" + c : "")).join(", ");
   const lay = (k, host, step, bare, whose) => {
     if (k.kind === "group") return k.kids.filter((q) => !q.hidden).flatMap((q) => lay(q, host, step, bare, whose));
     const id = "_csg" + ++count;
@@ -4187,18 +3998,18 @@ return { EngineError, toArgs, makeScripts };
   };
   const cut = (p, whose, id, rest, more) => {
     if (!rest.length) return checked(id);
-    const where = (v) => "[" + ((p.real ?? p).busy ? v : K.glance(() => Fr.point((p.real ?? p).world(), v))).map((x) => +x.toFixed(4)).join(", ") + "]", fail = (t) => { throw new Error(K.say(p) + " 的" + SAY[more.op] + "没做成:" + t); };
+    const where = (v) => "[" + ((p.real ?? p).busy ? v : K.glance(() => Fr.point((p.real ?? p).world(), v))).map((x) => +x.toFixed(4)).join(", ") + "]", fail = (t) => { throw new Error(K.say(p) + " " + SAY[more.op] + " failed: " + t); };
     let r;
     try {
       r = engine.call("mesh.boolean", JSON.parse(JSON.stringify({ id, with: rest, ...more })));
     } catch (e) {
       if (!(e instanceof EngineError)) throw e;
       const at = /\[[-\d., ]+\]/, said = [...whose].reverse().reduce((s, [n, k]) => s.replace(new RegExp(n + "(?!\\d)", "g"), K.say(k)), e.detail);
-      fail(said.replace(at, (m) => where(JSON.parse(m))) + (more.round || more.chamfer ? "(刀是 " + many(rest.map((x) => whose.get(x))) + ")" : "") + (e.hint ? "。" + e.hint : ""));
+      fail(said.replace(at, (m) => where(JSON.parse(m))) + (more.round || more.chamfer ? " (cutter: " + many(rest.map((x) => whose.get(x))) + ")" : "") + (e.hint ? ". " + e.hint : ""));
     }
-    if (r.open) fail(K.say(whose.get(id)) + " 是没封口的一张片," + where(r.open.at) + " 附近有开口的边。先做成有厚度的");
-    if (!r.tris) throw new Error(K.say(p) + " 做完" + SAY[more.op] + "什么也没剩下:看看 " + many(rest.map((x) => whose.get(x))) + " 摆的地方");
-    if (r.missed && !K.baring) engine.call("__warn", K.say(p) + " 的" + SAY[more.op] + ":" + many(r.missed.map((x) => whose.get(x))) + " 没碰到它," + (more.op === "union" ? "并完还是分开的几块" : "什么也没挖掉"));
+    if (r.open) fail(K.say(whose.get(id)) + " is an open sheet with a boundary near " + where(r.open.at) + ". Give it thickness first");
+    if (!r.tris) throw new Error(K.say(p) + " after " + SAY[more.op] + " has nothing left. Check the placement of " + many(rest.map((x) => whose.get(x))) + " in the scene");
+    if (r.missed && !K.baring) engine.call("__warn", K.say(p) + " " + SAY[more.op] + ":" + many(r.missed.map((x) => whose.get(x))) + " did not intersect it; " + (more.op === "union" ? "the union still has separate pieces" : "nothing was removed"));
     call("mesh.delete", { ids: rest });
     return r;
   };
@@ -4269,12 +4080,12 @@ return { EngineError, toArgs, makeScripts };
   const read = (title, args, made) => {
     const l = [...args], o = plain(l.at(-1)) ? l.pop() : {}, own = [...OWN, ...(title === "union" ? MELT : []), ...(made ? MAKE : [])];
     const odd = Object.keys(o).find((k) => !own.includes(k));
-    if (odd) throw new Error(title + " 不认识 " + odd + ":有 " + own.join("、"));
-    for (const k of ["round", "chamfer", "blend", "cell"]) if (o[k] !== undefined && !(Number.isFinite(o[k]) && o[k] > 0)) throw new Error(title + " 的 " + k + " 要一个正数(米)");
-    if ([o.round, o.chamfer, o.blend].filter(Boolean).length > 1) throw new Error(title + " 的 round(倒圆)、chamfer(斜角)" + (title === "union" ? "、blend(揉到一起)" : "") + " 只能给一样");
-    if (!o.blend && MELT.some((k) => o[k] !== undefined)) throw new Error("cell、relax、crease 是揉到一起才用的,要和 blend 一起写");
+    if (odd) throw new Error(title + " does not recognize " + odd + ". Options: " + own.join(", "));
+    for (const k of ["round", "chamfer", "blend", "cell"]) if (o[k] !== undefined && !(Number.isFinite(o[k]) && o[k] > 0)) throw new Error(title + " " + k + " requires a positive number (meters)");
+    if ([o.round, o.chamfer, o.blend].filter(Boolean).length > 1) throw new Error(title + ": round (fillet), chamfer (bevel)" + (title === "union" ? " and blend (smooth union)" : "") + " are mutually exclusive");
+    if (!o.blend && MELT.some((k) => o[k] !== undefined)) throw new Error("cell, relax and crease apply only to blend. Specify blend too");
     const parts = K.flat(l), bad = parts.find((p) => !(p instanceof Piece));
-    if (bad !== undefined) throw new Error(title + " 里只能放零件,不是 " + String(bad));
+    if (bad !== undefined) throw new Error(title + " accepts parts only, got " + String(bad));
     return [parts, o];
   };
   const seize = (p, spare) => {
@@ -4288,7 +4099,7 @@ return { EngineError, toArgs, makeScripts };
   K.seize = seize;
   const take = (n, list, title, keep, guest) => {
     for (const t of list) {
-      if (t === n) throw new Error(K.say(t) + " 不能和自己做" + SAY[title]);
+      if (t === n) throw new Error(K.say(t) + " cannot be combined with itself using " + SAY[title]);
       const copy = t.parent || t.ids || keep, q = copy ? t.clone() : t;
       if (copy) Object.assign(q, { how: guest ? (me) => t.seen(me.parent) : () => t.seen(null), nudges: [] });
       seize(q, copy);
@@ -4328,8 +4139,8 @@ return { EngineError, toArgs, makeScripts };
   };
   const chain = (op) => function (...args) {
     const [parts, o] = read(op, args);
-    if (this.ids) throw new Error(K.say(this) + " 已经造出来了:" + op + " 要写在出图、build() 之前");
-    if (!parts.length) throw new Error(K.say(this) + "." + op + " 里要给零件");
+    if (this.ids) throw new Error(K.say(this) + " is already built. Call " + op + " before rendering or build()");
+    if (!parts.length) throw new Error(K.say(this) + "." + op + " requires parts");
     const g = hold(this), n = this.kids.length;
     take(this, parts, op, o.keep, g);
     this.spec = { ...this.spec, steps: [...this.spec.steps, step(op, this.kids.length - n, o)] };
@@ -4338,7 +4149,7 @@ return { EngineError, toArgs, makeScripts };
   };
   const whole = (op) => (...args) => {
     const name = typeof args[0] === "string" ? args.shift() : null, [parts, o] = read(op, args, true);
-    if (parts.length < (op === "union" ? 1 : 2)) throw new Error(op + " 要给零件:" + op + "(\"名字\", a, b)");
+    if (parts.length < (op === "union" ? 1 : 2)) throw new Error(op + " requires parts: " + op + "(\"name\", a, b)");
     const p = K.make(name ?? parts[0].name, "csg", { steps: [step(op, parts.length - 1, o)] }, Object.fromEntries(MAKE.filter((k) => o[k] !== undefined).map((k) => [k, o[k]])));
     if (typeof o.noise === "number") p.opts.noise = { amount: o.noise };
     take(p, parts, op, o.keep);
@@ -4349,20 +4160,20 @@ return { EngineError, toArgs, makeScripts };
     API[op] = whole(op);
   }
   K.rimmed = (p, r, where) => {
-    if (where !== undefined) throw new Error(K.say(p) + " 做过布尔:round(米) 倒的是最后那次的切口,选不了哪几面;要倒原来的棱,写在 " + p.spec.steps[0].op + " 前面");
+    if (where !== undefined) throw new Error(K.say(p) + " has a Boolean operation. round(meters) rounds the last cut without face selection. To round original edges, call it before " + p.spec.steps[0].op + " instead");
     const steps = [...p.spec.steps], { chamfer, ...s } = steps.pop();
-    if (WORK[s.op]) throw new Error(K.say(p) + " 已经" + called(s.op) + "过了:round 写在它前面");
+    if (WORK[s.op]) throw new Error(K.say(p) + " has already undergone " + called(s.op) + ". Call round first");
     p.spec = { ...p.spec, steps: [...steps, { ...s, round: r || undefined }] };
     return p;
   };
 
-  WORK.fillet = { say: "倒圆角", run: (id, s) => { const { solid, ...r } = engine.call("mesh.fillet", { id, ...s.how }); return r; } };
+  WORK.fillet = { say: "round edges", run: (id, s) => { const { solid, ...r } = engine.call("mesh.fillet", { id, ...s.how }); return r; } };
   Piece.prototype.fillet = function (r, at, o = {}) {
-    const who = K.say(this) + " 的 fillet";
-    if (this.ids) throw new Error(K.say(this) + " 已经造出来了:fillet 要写在出图、build() 之前");
-    if (![].concat(r).length || [].concat(r).some((x) => !(Number.isFinite(x) && x > 0))) throw new Error(who + " 写成 fillet(0.006, [x, y, z]):半径几米(一串 = 沿着棱变),后面是棱边上的一点,或几个点");
+    const who = K.say(this) + " fillet";
+    if (this.ids) throw new Error(K.say(this) + " is already built. Call fillet before rendering or build()");
+    if (![].concat(r).length || [].concat(r).some((x) => !(Number.isFinite(x) && x > 0))) throw new Error(who + " expects fillet(0.006, [x, y, z]): radius in meters (or a list for variable radius), then one or more points near the edge");
     const l = at === undefined ? undefined : Array.isArray(at) && typeof at[0] === "number" ? [at] : [].concat(at), f = this.world();
-    const pts = l?.map((p) => { const v = p?.point ?? p; if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error(who + " 的棱写它旁边的一点 [x, y, z],不是 " + K.lit(p)); return Fr.point(Fr.inv(f), v); });
+    const pts = l?.map((p) => { const v = p?.point ?? p; if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error(who + " needs a point [x, y, z] near the edge, got " + K.lit(p)); return Fr.point(Fr.inv(f), v); });
     K.hold(this);
     this.spec = { ...this.spec, steps: [...this.spec.steps, { op: "fillet", n: 0, how: { r: [].concat(r).map((x) => x / f.s), at: pts, crease: o.crease, skin: o.skin === undefined ? undefined : K.paint(o.skin) } }] };
     K.touch(this);
@@ -4380,7 +4191,7 @@ return { EngineError, toArgs, makeScripts };
   Piece.prototype.inner = function (name) {
     const l = inside(this), got = l.filter(([, n]) => n === name);
     if (got.length === 1) return got[0][0];
-    throw new Error(K.say(this) + " 里" + (l.some(([k]) => k.name === name) ? "叫 " + name + " 的不止一个,写清哪一个:" : "没有 " + name + ",有 ") + l.map(([, n]) => n).filter((n) => got.length || !l.some(([k]) => k.name === name) || n.startsWith(name + "#")).join("、"));
+    throw new Error(K.say(this) + ": " + (l.some(([k]) => k.name === name) ? "multiple matches for " + name + ". Specify one of: " : "no match for " + name + ". Available: ") + l.map(([, n]) => n).filter((n) => got.length || !l.some(([k]) => k.name === name) || n.startsWith(name + "#")).join(", "));
   };
   const sized = (p) => {
     const q = K.core(p);
@@ -4389,7 +4200,7 @@ return { EngineError, toArgs, makeScripts };
   };
   const how = (s) => {
     const c = costs.get(s);
-    return called(s.op) + ["round", "chamfer", "blend"].filter((k) => s[k]).map((k) => " " + k + " " + s[k]).join("") + (s.skin ? " skin" : "") + (c && !c.kept ? "  重算 " + c.ms.toFixed(0) + " 毫秒" : "  留用");
+    return called(s.op) + ["round", "chamfer", "blend"].filter((k) => s[k]).map((k) => " " + k + " " + s[k]).join("") + (s.skin ? " skin" : "") + (c && !c.kept ? "  recomputed in " + c.ms.toFixed(0) + " ms" : "  reused");
   };
   Piece.prototype.tree = function () {
     if (this.mated) return K.mateTree(this);
@@ -4411,17 +4222,13 @@ return { EngineError, toArgs, makeScripts };
       r.kids.forEach((k, i) => { const end = i === r.kids.length - 1; print(k, tail + (end ? "└ " : "├ "), tail + (end ? "  " : "│ ")); });
     };
     print(row(this), "", "");
-    if (told) out[0] += "  体积 " + told.volume.toPrecision(5) + " 立方米," + told.tris + " 面," + (told.closed ? "封闭" : "没封闭");
+    if (told) out[0] += "  volume " + told.volume.toPrecision(5) + " m³, " + told.tris + " triangles, " + (told.closed ? "closed" : "open");
     return out.join("\n");
   };
 })();
 
-}],
-[8872, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS, Piece, Spot } = K;
   const neg = (v) => V.mul(v, -1), AXES = [Z, Y, X];
   const lift = (f, l) => ({ ...l, p: Fr.point(f, l.p), d: V.norm(Fr.dir(f, l.d)), r: (l.r ?? 0) * f.s });
@@ -4435,7 +4242,7 @@ return { EngineError, toArgs, makeScripts };
     if (p.spec.chain || p.shell) return lift(p.kids[0].local(), axisOf(p.kids[0]));
     if (p.kids.length) {
       const [a, ...l] = K.grown(p).map((k) => lift(k.local(), axisOf(k)));
-      if (l.some((b) => V.len(V.cross(a.d, b.d)) > 1e-4 || V.len(V.cross(V.sub(a.p, b.p), a.d)) > 1e-5)) throw new Error(K.say(p) + " 是几件拼的,轴不止一条:写清用里面哪一件的(" + p.name + ".inner(\"" + K.grown(p)[0].name + "\").axis),或者拼的时候留一条 { spots: { axis: 那一件.axis } }");
+      if (l.some((b) => V.len(V.cross(a.d, b.d)) > 1e-4 || V.len(V.cross(V.sub(a.p, b.p), a.d)) > 1e-5)) throw new Error(K.say(p) + " has multiple part axes. Specify the child part (" + p.name + ".inner(\"" + K.grown(p)[0].name + "\").axis) or define { spots: { axis: child.axis } } when grouping");
       return a;
     }
     if (p.kind === "cylinder") return { p: [0, 0, 0], d: Y, r: Math.max(s.r, s.r_top) };
@@ -4468,10 +4275,10 @@ return { EngineError, toArgs, makeScripts };
       return Object.assign(new Line(this.piece, this.label, this.read, V.add(this.off, K.offset(o, (a) => this.piece.sup(a), K.say(this.piece)))), { sides: this.sides });
     }
     turn() {
-      throw new Error(K.say(this.piece) + " 的 " + this.label + " 是一条轴或一条棱,没有 turn");
+      throw new Error(K.say(this.piece) + " " + this.label + " is an axis or edge and does not support turn");
     }
     get far() {
-      if (!this.line().mouth) throw new Error(K.say(this.piece) + " 的 " + this.label + " 不是孔,没有 far(孔的另一头)");
+      if (!this.line().mouth) throw new Error(K.say(this.piece) + " " + this.label + " is not a hole and has no far end");
       return Object.assign(new Line(this.piece, this.label, this.read, this.off), { back: !this.back });
     }
     get radius() {
@@ -4501,7 +4308,7 @@ return { EngineError, toArgs, makeScripts };
   const meet = (p, dirs) => dirs.reduce((q, d) => V.add(q, V.mul(d, p.sup(d) - V.dot(q, d))), p.mid);
   const sides = (p, l, n, what) => {
     const dirs = l.map((w) => WORDS[w]);
-    if (l.length !== n || dirs.some((d) => !d) || dirs.some((d, i) => dirs.some((e, k) => k > i && V.dot(d, e)))) throw new Error(K.say(p) + " 的 " + what);
+    if (l.length !== n || dirs.some((d) => !d) || dirs.some((d, i) => dirs.some((e, k) => k > i && V.dot(d, e)))) throw new Error(K.say(p) + " " + what);
     return dirs;
   };
 
@@ -4555,65 +4362,61 @@ return { EngineError, toArgs, makeScripts };
       const l = this.holes(name);
       if (l.length === 1) return l[0];
       const all = cutsOf(this).map((c) => c.name);
-      throw new Error(K.say(this) + (l.length ? " 里" + (name === undefined ? "不止一个孔,写清哪一个:" : "叫 " + name + " 的孔不止一个,写清哪一个:") + l.map((x) => x.label).join("、") : all.length ? " 上没有叫 " + name + " 的孔,有 " + all.join("、") : " 上没有孔:孔是 subtract 挖出来的"));
+      throw new Error(K.say(this) + (l.length ? ": " + (name === undefined ? "multiple holes. Specify one: " : "multiple holes named " + name + ". Specify one: ") + l.map((x) => x.label).join(", ") : all.length ? " has no hole named " + name + ". Available: " + all.join(", ") : " has no holes. Create holes with subtract"));
     },
     edge(...l) {
       if (l.length < 2) return K.rim(this, l[0]);
-      const dirs = sides(this, l, 2, "edge 写两面相交的那条棱 .edge(\"front\", \"left\")、一面 .edge(\"front\"),或离边最近的一个点 .edge([x, y, z])"), c = V.cross(...dirs), d = V.dot(c, [1, 1, 1]) < 0 ? neg(c) : c;
+      const dirs = sides(this, l, 2, "Select an intersection with .edge(\"front\", \"left\"), a face with .edge(\"front\") or the nearest edge with .edge([x, y, z])"), c = V.cross(...dirs), d = V.dot(c, [1, 1, 1]) < 0 ? neg(c) : c;
       return Object.defineProperty(Object.assign(new Line(this, "edge(" + l.join(", ") + ")", () => ({ p: meet(this, dirs), d, r: 0 })), { sides: dirs }), "rim", { get: () => K.rim(this, l) });
     },
     corner(...l) {
-      return new Corner(this, "corner(" + l.join(", ") + ")", sides(this, l, 3, "corner 写三面相交的那个角:.corner(\"front\", \"left\", \"top\")"));
+      return new Corner(this, "corner(" + l.join(", ") + ")", sides(this, l, 3, "corner requires three intersecting faces: .corner(\"front\", \"left\", \"top\")"));
     },
   });
   Object.assign(K, { Line, Corner, axisOf });
   K.square = (a, b) => AXES.find((x) => [a, b].every((d) => V.len(V.flat(x, d)) > 0.5)) ?? null;
 })();
 
-}],
-[24202, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS, Piece, Spot, Point, Line, Corner } = K;
-  const SAY = { mate: "贴合", align: "对齐", coaxial: "同轴", distance: "相距", angle: "夹角", tangent: "相切", on: "落在", pin: "钉在", hinge: "绕轴转", rail: "沿轨走", even: "等距", gear: "联动", fix: "固定", fit: "塞进", stair: "楼梯接", roof: "盖住", route: "走管" };
+  const SAY = { mate: "mate", align: "align", coaxial: "coaxial", distance: "distance", angle: "angle", tangent: "tangent", on: "on", pin: "pin", hinge: "hinge", rail: "rail", even: "even spacing", gear: "gear", fix: "fix", fit: "fit", stair: "stairs", roof: "roof", route: "route" };
   const MORE = { mate: ["gap"], align: ["gap"], coaxial: ["spin"], distance: ["value"], angle: ["value"], tangent: ["gap", "inside"], on: ["gap"], pin: [], hinge: ["range", "value", "gap", "seat"], rail: ["range", "value"], even: ["between"], gear: ["ratio", "base"], fix: [], fit: ["gap", "range", "value"], stair: ["width", "run", "steps", "side", "turn", "guard", "mat", "make"], roof: ["pitch", "eave", "verge", "thick", "shape", "along", "wall", "gutter", "gable", "mat", "make"], route: ["radius", "bend", "clear", "avoid", "loose", "mat", "make"] };
   const MANY = ["even", "fix", "roof"], slid = (r) => r.kind === "rail" || r.kind === "fit";
-  const HOW = "{ mate: [垫片.bottom, 法兰.top] }";
+  const HOW = "{ mate: [washer.bottom, flange.top] }";
   const plain = (x) => !!x && K.record(x);
-  const mm = (v) => +(Math.abs(v) * 1000).toPrecision(3) + " 毫米", deg = (v) => +Math.abs(v).toPrecision(3) + " 度";
-  const worded = (d) => Object.entries({ 上下: Y, 左右: X, 前后: Z }).find(([, a]) => Math.abs(V.dot(a, d)) > 0.9999)?.[0] ?? "[" + d.map((x) => +x.toFixed(2)).join(", ") + "]";
+  const mm = (v) => +(Math.abs(v) * 1000).toPrecision(3) + " mm", deg = (v) => +Math.abs(v).toPrecision(3) + " degrees";
+  const worded = (d) => Object.entries({ "up-down": Y, "left-right": X, "front-back": Z }).find(([, a]) => Math.abs(V.dot(a, d)) > 0.9999)?.[0] ?? "[" + d.map((x) => +x.toFixed(2)).join(", ") + "]";
 
   const label = K.labelOf = (x) => {
     if (x instanceof Piece) return x.name;
-    if (typeof x === "function") return "做出来的件";
+    if (typeof x === "function") return "generated part";
     if (x?.tag) return x.piece.name + "." + x.tag;
     if (x instanceof Line || x instanceof Corner) return x.piece.name + "." + x.label + (x.back ? ".far" : "");
-    if (x instanceof Spot) return x.piece.name + "." + (x.end !== undefined ? (x.end === 1 ? "tip" : x.end === 0 ? "root" : "along(" + x.end + ")") : x.sky ? "above" : ["top", "bottom", "left", "right", "front", "back"].find((w) => WORDS[w].every((v, i) => v === x.d[i])) ?? "一处") + (x.turns?.length ? ".turn" : "") + (Object.keys(x.off ?? {}).length ? ".slide" : "");
+    if (x instanceof Spot) return x.piece.name + "." + (x.end !== undefined ? (x.end === 1 ? "tip" : x.end === 0 ? "root" : "along(" + x.end + ")") : x.sky ? "above" : ["top", "bottom", "left", "right", "front", "back"].find((w) => WORDS[w].every((v, i) => v === x.d[i])) ?? "point") + (x.turns?.length ? ".turn" : "") + (Object.keys(x.off ?? {}).length ? ".slide" : "");
     return Array.isArray(x) ? "[" + x.join(", ") + "]" : Array.isArray(x?.point) ? "[" + x.point.map((v) => +v.toFixed(3)).join(", ") + "]" : String(x);
   };
-  const told = K.toldRule = (r) => SAY[r.say ?? r.kind] + " " + (r.kind === "gear" ? r.ends.join(" → ") : r.ends.map(label).join(r.kind === "roof" ? "、" : " ↔ ")) + (r.value !== undefined ? " " + r.value + (r.kind === "distance" || slid(r) ? " 米" : " 度") : "") + (r.gap > 0 || r.gap < 0 ? " 隔 " + r.gap + " 米" : "");
+  const told = K.toldRule = (r) => SAY[r.say ?? r.kind] + " " + (r.kind === "gear" ? r.ends.join(" → ") : r.ends.map(label).join(r.kind === "roof" ? ", " : " ↔ ")) + (r.value !== undefined ? " " + r.value + (r.kind === "distance" || slid(r) ? " m" : " degrees") : "") + (r.gap > 0 || r.gap < 0 ? " gap " + r.gap + " m" : "");
 
   const read = (raw, i, who) => {
-    if (!plain(raw)) throw new Error(who + " 的第 " + (i + 1) + " 条规则写成 " + HOW);
+    if (!plain(raw)) throw new Error(who + " rule " + (i + 1) + " should look like " + HOW);
     const kinds = Object.keys(raw).filter((k) => SAY[k]);
-    if (kinds.length !== 1) throw new Error(who + " 的第 " + (i + 1) + " 条规则要正好写一种关系(" + Object.keys(SAY).join("、") + "),写成 " + HOW);
+    if (kinds.length !== 1) throw new Error(who + " rule " + (i + 1) + " requires exactly one relation (" + Object.keys(SAY).join(", ") + "). Example: " + HOW);
     const kind = kinds[0], { [kind]: ends, name, ...more } = raw, odd = Object.keys(more).find((k) => !MORE[kind].includes(k));
-    if (odd) throw new Error(who + " 的 " + kind + " 不认识 " + odd + (MORE[kind].length ? ":有 name、" + MORE[kind].join("、") : ""));
+    if (odd) throw new Error(who + " " + kind + " does not recognize " + odd + (MORE[kind].length ? ". Options: name, " + MORE[kind].join(", ") : ""));
     const list = MANY.includes(kind) ? K.flat(ends) : ends;
-    if (MANY.includes(kind) && (!list.length || list.some((p) => !(p instanceof Piece)))) throw new Error(who + " 的 " + kind + " 里要写零件:{ " + kind + ": [" + (kind === "roof" ? "墙体" : "零件, …") + "] }");
-    if (!Array.isArray(list) || !MANY.includes(kind) && list.length !== 2) throw new Error(who + " 的 " + kind + " 要写两头:{ " + kind + ": [一头, 另一头] }");
-    if (["distance", "angle"].includes(kind) && !Number.isFinite(more.value)) throw new Error(who + " 的 " + kind + " 要写 value(" + (kind === "angle" ? "度" : "米") + ")");
-    if (more.range && !(Array.isArray(more.range) && more.range.length === 2 && more.range[0] <= more.range[1])) throw new Error(who + " 的 " + kind + " 的 range 写 [最小, 最大]");
-    if (kind === "gear" && !Number.isFinite(more.ratio)) throw new Error(who + " 的 gear 写成 { gear: [\"大轮\", \"小轮\"], ratio: -2.5 }:前一个动 1,后一个动 -2.5");
+    if (MANY.includes(kind) && (!list.length || list.some((p) => !(p instanceof Piece)))) throw new Error(who + " " + kind + " requires parts: { " + kind + ": [" + (kind === "roof" ? "walls" : "part, …") + "] }");
+    if (!Array.isArray(list) || !MANY.includes(kind) && list.length !== 2) throw new Error(who + " " + kind + " needs two ends: { " + kind + ": [first, second] }");
+    if (["distance", "angle"].includes(kind) && !Number.isFinite(more.value)) throw new Error(who + " " + kind + " requires value (" + (kind === "angle" ? "degrees" : "meters") + ")");
+    if (more.range && !(Array.isArray(more.range) && more.range.length === 2 && more.range[0] <= more.range[1])) throw new Error(who + " " + kind + " range must be [min, max]");
+    if (kind === "gear" && !Number.isFinite(more.ratio)) throw new Error(who + " gear should look like { gear: [\"large\", \"small\"], ratio: -2.5 }: one unit of motion on the first moves the second by -2.5");
     return { kind, ends: list, name, ...more };
   };
 
   const bodyOf = (asm, p) => {
     let q = p;
     while (q && q.parent !== asm) q = q.parent;
-    if (!q) throw new Error(K.say(p) + " 不在 " + K.say(asm) + " 里:assemble 的第二个参数要把用到的零件都列上");
+    if (!q) throw new Error(K.say(p) + " is not in " + K.say(asm) + ". List all parts in the second argument to assemble");
     return q;
   };
   const rough = (k) => ({ ...Fr.ID, s: k.size, flip: k.flip });
@@ -4629,7 +4432,7 @@ return { EngineError, toArgs, makeScripts };
     if (x instanceof Piece) {
       if (need === "line" || need === "round" || r.kind === "align") return line(x.axis, need === "round");
       if (r.kind === "on" || r.kind === "distance" && K.axisOf(x).r) return line(x.axis, r.kind === "on");
-      throw new Error(K.say(asm) + " 的 " + told(r) + ":要写哪一面、哪条轴,不能只写 " + x.name + "(" + x.name + ".top、.axis、.hole(\"孔#1\")、.edge、.corner)");
+      throw new Error(K.say(asm) + " " + told(r) + ": specify a face or axis, not just " + x.name + "(" + x.name + ".top, .axis, .hole(\"hole#1\"), .edge, .corner)");
     }
     if (x instanceof Line && (need === "face" || need === "way" || r.kind === "align" && r.ends.some((e) => e !== x && !(e instanceof Line))) && x.line().mouth) { const a = x.find(body); return put("face", a.p, a.n); }
     if (x instanceof Line && r.kind === "pin") { const a = x.find(body); return put("point", a.p, a.n); }
@@ -4647,13 +4450,13 @@ return { EngineError, toArgs, makeScripts };
     return put(Array.isArray(x) ? "point" : "face", a.p, a.n);
   };
   const fits = (asm, r, a, b) => {
-    const bad = (t) => { throw new Error(K.say(asm) + " 的 " + told(r) + ":" + t); };
-    if (a.body === b.body) bad("两头在同一件上");
-    if (r.kind === "mate" && (a.kind !== "face" || b.kind !== "face")) bad("mate 是面贴面,写 .top .bottom .left .right .front .back");
-    if (["coaxial", "hinge"].includes(r.kind) && (a.kind !== "line" || b.kind !== "line")) bad(r.kind + " 要两条轴:零件(用它自己的轴)、.axis、.hole(名)、.edge(两面)");
-    if (r.kind === "align" && a.kind !== b.kind) bad("align 要同一类:面对面、轴对轴、角对角");
-    if (r.kind === "tangent" && a.kind !== "face" && !a.r || r.kind === "tangent" && b.kind !== "face" && !b.r) bad("tangent 要圆的(cyl、ball、rod、孔)碰一个面或另一个圆的");
-    if (r.kind === "rail" && (a.kind === "point" || b.kind === "point")) bad("rail 要两个面或两条轴,沿第二个的方向走");
+    const bad = (t) => { throw new Error(K.say(asm) + " " + told(r) + ": " + t); };
+    if (a.body === b.body) bad("Both ends belong to the same part");
+    if (r.kind === "mate" && (a.kind !== "face" || b.kind !== "face")) bad("mate joins faces. Use .top, .bottom, .left, .right, .front or .back");
+    if (["coaxial", "hinge"].includes(r.kind) && (a.kind !== "line" || b.kind !== "line")) bad(r.kind + " needs two axes: a part (its own axis), .axis, .hole(name) or .edge(face1, face2)");
+    if (r.kind === "align" && a.kind !== b.kind) bad("align requires matching features: two faces, two axes or two corners");
+    if (r.kind === "tangent" && a.kind !== "face" && !a.r || r.kind === "tangent" && b.kind !== "face" && !b.r) bad("tangent requires a round feature (cyl, ball, rod or hole) against a face or another round feature");
+    if (r.kind === "rail" && (a.kind === "point" || b.kind === "point")) bad("rail requires two faces or two axes and slides along the second");
   };
 
   const checkPins = (asm, pins, rules, from) => {
@@ -4667,7 +4470,7 @@ return { EngineError, toArgs, makeScripts };
     });
     const valid = (e) => e.kind === "point" && Number.isInteger(e.body) && !moving.has(e.body) && e.p.every(Number.isFinite);
     const near = 2e-6, limit = Math.SQRT2 * near;
-    const pitch = (d) => +((d * 1000).toPrecision(9)) + " 毫米";
+    const pitch = (d) => +((d * 1000).toPrecision(9)) + " mm";
     for (const [one, two] of pins) {
       if (!valid(one) || !valid(two)) continue;
       const [a, b] = one.body < two.body ? [one, two] : [two, one];
@@ -4676,7 +4479,7 @@ return { EngineError, toArgs, makeScripts };
         const left = V.len(V.sub(a.p, p)), right = V.len(V.sub(b.p, q)), delta = Math.abs(left - right);
         const scale = Math.max(1, V.len(a.p), V.len(b.p), V.len(p), V.len(q));
         if (delta > limit + 32 * Number.EPSILON * scale) {
-          throw new Error(K.say(asm) + " 装不上:双点安装孔距不符," + K.say(asm.kids[a.body]) + " 孔距 " + pitch(left) + "," + K.say(asm.kids[b.body]) + " 孔距 " + pitch(right) + ",相差 " + pitch(delta));
+          throw new Error(K.say(asm) + " cannot be assembled: mounting hole spacing differs. " + K.say(asm.kids[a.body]) + " spacing " + pitch(left) + ", " + K.say(asm.kids[b.body]) + " spacing " + pitch(right) + ", difference " + pitch(delta));
         }
       }
       prior.push([a.p, b.p]);
@@ -4702,16 +4505,16 @@ return { EngineError, toArgs, makeScripts };
         continue;
       }
       if (r.kind === "gear") {
-        const [a, b] = r.ends.map((n) => { const i = from.findIndex((q) => q.name === n && q.joint); if (i < 0) throw new Error(K.say(asm) + " 的 gear 里没有叫 " + n + " 的关节:有 " + from.filter((q) => q.joint).map((q) => q.name).join("、")); return i; });
+        const [a, b] = r.ends.map((n) => { const i = from.findIndex((q) => q.name === n && q.joint); if (i < 0) throw new Error(K.say(asm) + " gear references unknown joint " + n + ". Available joints: " + from.filter((q) => q.joint).map((q) => q.name).join(", ")); return i; });
         gears.push({ a, b, ratio: r.ratio, base: r.base ?? 0 });
         continue;
       }
       if (r.kind === "even") {
-        if (!Array.isArray(r.between) || r.between.length !== 2) throw new Error(K.say(asm) + " 的 even 要写 between: [这头的面, 那头的面]");
+        if (!Array.isArray(r.between) || r.between.length !== 2) throw new Error(K.say(asm) + " even requires between: [firstFace, lastFace]");
         const [a, b] = r.between.map((x) => port(asm, { ...r, kind: "mate" }, x));
-        if (a.body !== b.body) throw new Error(K.say(asm) + " 的 even:between 的两面要在同一件上");
+        if (a.body !== b.body) throw new Error(K.say(asm) + " even: both faces in between must belong to the same part");
         const d = V.dot(V.sub(b.p, a.p), a.d) < 0 ? V.mul(a.d, -1) : a.d, room = V.dot(V.sub(b.p, a.p), d), thick = r.ends.map((p) => { const q = rough(bodyOf(asm, p)); return (p.sup(Fr.dirBack(q, d)) + p.sup(Fr.dirBack(q, V.mul(d, -1)))) * q.s; }), gap = (room - thick.reduce((s, x) => s + x, 0)) / (r.ends.length + 1);
-        if (gap < 0) throw new Error(K.say(asm) + " 的 even:放不下,一共要 " + mm(thick.reduce((s, x) => s + x, 0)) + ",只有 " + mm(room));
+        if (gap < 0) throw new Error(K.say(asm) + " even: insufficient space. Required: " + mm(thick.reduce((s, x) => s + x, 0)) + ", available: " + mm(room));
         let at = 0;
         r.ends.forEach((p, i) => {
           const q = rough(p), n = V.mul(d, -1), side = Fr.dirBack(q, n);
@@ -4724,11 +4527,11 @@ return { EngineError, toArgs, makeScripts };
       const [a, b] = r.ends.map((x) => port(asm, r, x));
       if (r.kind === "pin" && !r.gap && !r.joint) pins.push([a, b]);
       const kind = r.kind === "align" && a.kind === "point" ? "pin" : r.kind;
-      if (r.seat && !(Array.isArray(r.seat) && r.seat.length === 2)) throw new Error(K.say(asm) + " 的 hinge 的 seat 写成 [转的那件的端面, 它坐着的面]");
+      if (r.seat && !(Array.isArray(r.seat) && r.seat.length === 2)) throw new Error(K.say(asm) + " hinge seat must be [rotatingEndFace, supportingFace]");
       add({ ...r, kind }, a, b, { value: r.joint ? w.values[r.name] ?? undefined : r.value, ...(r.seat && { inside: true }) });
       if (r.seat) {
         const l = r.seat.map((x) => port(asm, { ...r, kind: "mate" }, x));
-        l.forEach((e, i) => { if (Math.abs(V.dot(e.d, [a, b][i].d)) < 0.98) throw new Error(K.say(asm) + " 的 hinge 的 seat 第 " + (i + 1) + " 面不和轴垂直:斜着的轴,.top 是朝天的那面,端面写 .tip(上端)、.root(下端)"); });
+        l.forEach((e, i) => { if (Math.abs(V.dot(e.d, [a, b][i].d)) < 0.98) throw new Error(K.say(asm) + " hinge seat face " + (i + 1) + " is not perpendicular to the axis. On a tilted axis .top faces up; use .tip (upper end) or .root (lower end)"); });
         add({ ...r, kind: "on", joint: false, name: undefined, range: undefined, ends: r.seat }, { ...l[0], kind: "point" }, l[1]);
       }
     }
@@ -4758,9 +4561,9 @@ return { EngineError, toArgs, makeScripts };
     const out = engine.call("__mate", { bodies: w.from.map((f, i) => ({ m: f.m, t: f.t, still: i === 0 || m.fixed.has(asm.kids[i]) })), rules, gears, size, ...more });
     if (out.clash) {
       if (w.soft) return null;
-      const off = (g, r) => (g.turn !== undefined ? "差 " + deg(g.turn) : g.far !== undefined ? (["coaxial", "hinge"].includes(r.kind) ? "两轴差 " : "差 ") + mm(g.far) : "") + (g.is !== undefined && g.is !== null && r.value !== undefined ? "(实际 " + +g.is.toFixed(4) + ",要 " + r.value + ")" : "");
-      const l = out.clash.map(({ rule, off: g }) => "  " + told(from[rule]) + (g ? ":别的都照办,它" + off(g, from[rule]) : ""));
-      throw new Error(K.say(asm) + " 装不上," + (l.length === 1 ? "这一条做不到" : "这 " + l.length + " 条打架,去掉或改掉其中一条就行") + ":\n" + l.join("\n"));
+      const off = (g, r) => (g.turn !== undefined ? "off by " + deg(g.turn) : g.far !== undefined ? (["coaxial", "hinge"].includes(r.kind) ? "axes differ by " : "off by ") + mm(g.far) : "") + (g.is !== undefined && g.is !== null && r.value !== undefined ? " (actual " + +g.is.toFixed(4) + ", expected " + r.value + ")" : "");
+      const l = out.clash.map(({ rule, off: g }) => "  " + told(from[rule]) + (g ? ": with all other constraints satisfied, this one is " + off(g, from[rule]) : ""));
+      throw new Error(K.say(asm) + " cannot be assembled: " + (l.length === 1 ? "this constraint cannot be satisfied" : "these " + l.length + " constraints conflict. Remove or change one of them") + ":\n" + l.join("\n"));
     }
     return { ...out, from };
   };
@@ -4783,13 +4586,13 @@ return { EngineError, toArgs, makeScripts };
   };
 
   const need = (p, what) => {
-    if (!p.mated) throw new Error(K.say(p) + " 不是 assemble 装出来的,没有 " + what);
+    if (!p.mated) throw new Error(K.say(p) + " was not built with assemble and has no " + what);
     return p.mated;
   };
   const jointsOf = (m) => m.rules.filter((r) => r.joint);
   const calm = (fn) => K.glance(fn);
   API.assemble = (name, parts, rules, o = {}) => {
-    if (typeof name !== "string" || !Array.isArray(rules)) throw new Error("assemble 写成 assemble(名, [零件, …], [规则, …]):第一件不动,别的照规则装上去;规则像 " + HOW);
+    if (typeof name !== "string" || !Array.isArray(rules)) throw new Error("Use assemble(name, [part, …], [rule, …]). The first part stays fixed; rules place the others. Example: " + HOW);
     const list = K.flat(parts), asm = K.make(name, "group", {}, o), l = K.flat(rules).map((r, i) => read(r, i, K.say(asm)));
     for (const r of l) if (r.kind === "fit" && typeof r.ends[0] === "function") list.push(r.ends[0] = K.fitMade(asm, r));
     asm.adopt(list, "assemble");
@@ -4828,7 +4631,7 @@ return { EngineError, toArgs, makeScripts };
     return asm;
   };
   const move = (asm, fn) => {
-    if (asm.ids) throw new Error(K.say(asm) + " 已经造出来了:pose、drag 要写在出图、build() 之前");
+    if (asm.ids) throw new Error(K.say(asm) + " is already built. Use pose or drag before rendering or build()");
     fn(asm.mated);
     K.touch(asm);
     asm.kids.forEach((k) => { k.fixed = null; });
@@ -4839,15 +4642,15 @@ return { EngineError, toArgs, makeScripts };
       const m = need(this, "pose"), l = jointsOf(m);
       for (const [n, v] of Object.entries(o)) {
         const r = l.find((x) => x.name === n);
-        if (!r) throw new Error(K.say(this) + " 没有叫 " + n + " 的关节:有 " + l.map((x) => x.name).join("、"));
-        if (!Number.isFinite(v) || r.range && (v < r.range[0] - 1e-9 || v > r.range[1] + 1e-9)) throw new Error(K.say(this) + " 的 " + n + " 只能 " + (r.range ?? ["任意"]).join(" … ") + (slid(r) ? " 米" : " 度") + ",给的是 " + v);
+        if (!r) throw new Error(K.say(this) + " has no joint named " + n + ". Available joints: " + l.map((x) => x.name).join(", "));
+        if (!Number.isFinite(v) || r.range && (v < r.range[0] - 1e-9 || v > r.range[1] + 1e-9)) throw new Error(K.say(this) + " " + n + " requires " + (r.range ?? ["any finite value in"]).join(" … ") + (slid(r) ? " m" : " degrees") + ", got " + v);
       }
       move(this, () => { Object.assign(m.values, o); m.goal = null; });
       return this;
     },
     drag(spot, to, { hold = [] } = {}) {
       const m = need(this, "drag"), p = K.glance(() => Fr.pointBack(this.world(), K.spot(to, "mid0").find(null).p));
-      if (!(spot instanceof Spot || spot instanceof Piece)) throw new Error(K.say(this) + " 的 drag 写成 .drag(灯头.front, [x, y, z]):拖零件的哪一处,拖到哪");
+      if (!(spot instanceof Spot || spot instanceof Piece)) throw new Error(K.say(this) + ": use .drag(lamp.front, [x, y, z]) to specify the point to drag and its destination");
       move(this, () => { m.goal = { spot, to: p, hold: [].concat(hold) }; });
       const now = calm(() => solve(this));
       return { reached: now.miss < 1e-4, miss: now.miss, joints: this.joints() };
@@ -4858,7 +4661,7 @@ return { EngineError, toArgs, makeScripts };
     },
     free() {
       const m = need(this, "free"), now = calm(() => solve(this)), out = calm(() => run(this, now.start, { free: true })).free;
-      const say = (e) => (!e ? null : e.turn ? "绕" + worded(e.turn) + "的轴转" : e.slide ? "沿" + worded(e.slide) + "走" : [e.turns && (e.axis ? "绕" + worded(e.axis) + "的轴转" : "转 " + e.turns + " 个方向"), e.slides && "走 " + e.slides + " 个方向"].filter(Boolean).join("、"));
+      const say = (e) => (!e ? null : e.turn ? "rotate around the " + worded(e.turn) + " axis" : e.slide ? "slide along the " + worded(e.slide) + " axis" : [e.turns && (e.axis ? "rotate around the " + worded(e.axis) + " axis" : "rotate in " + e.turns + " directions"), e.slides && "slide in " + e.slides + " directions"].filter(Boolean).join(", "));
       const by = new Map();
       this.kids.forEach((k, i) => { const s = say(out.each[i]); if (s) by.set(s + "|" + k.name, [...(by.get(s + "|" + k.name) ?? []), k]); });
       return { count: out.count, loose: out.loose, parts: [...by].map(([s, l]) => ({ part: l[0].name + (l.length > 1 ? "×" + l.length : ""), can: s.split("|")[0] })) };
@@ -4866,10 +4669,10 @@ return { EngineError, toArgs, makeScripts };
   });
 
   K.mateTree = (asm) => {
-    const m = asm.mated, now = calm(() => solve(asm)), f = asm.free(), out = [asm.name + "  " + asm.kids.length + " 件," + m.rules.length + " 条规则,剩 " + f.count + " 个自由度" + (f.count > f.loose ? "(关节 " + (f.count - f.loose) + " 个" + (f.loose ? ",没管住的 " + f.loose + " 个)" : ")") : "") + (m.goal && now.miss >= 1e-4 ? ",还差 " + mm(now.miss) + "够不着" : "")];
+    const m = asm.mated, now = calm(() => solve(asm)), f = asm.free(), out = [asm.name + "  " + asm.kids.length + " parts, " + m.rules.length + " constraints, " + f.count + " remaining degrees of freedom" + (f.count > f.loose ? " (joints: " + (f.count - f.loose) + " total" + (f.loose ? ", unconstrained: " + f.loose + " free)" : ")") : "") + (m.goal && now.miss >= 1e-4 ? ", target is " + mm(now.miss) + " out of reach" : "")];
     const pack2 = (l) => [...l.reduce((s, t) => s.set(t, (s.get(t) ?? 0) + 1), new Map())].map(([t, n]) => t + (n > 1 ? "  ×" + n : ""));
     const bare = (t) => t.replace(/#[^.\s]+/g, "");
-    const rows = [...jointsOf(m).map((r) => told({ ...r, value: undefined }) + "  " + r.name + " = " + (+now.at.get(r.name).toFixed(slid(r) ? 4 : 2) || 0) + (slid(r) ? " 米" : " 度") + (r.range ? "(" + r.range.join(" … ") + ")" : "")), ...pack2(m.rules.filter((r) => !r.joint).map((r) => bare(told(r)) + (r.note ? "  " + m.made.get(r).name + ":" + r.note : ""))), ...f.parts.map((p) => "还能动 " + p.part + ":" + p.can)];
+    const rows = [...jointsOf(m).map((r) => told({ ...r, value: undefined }) + "  " + r.name + " = " + (+now.at.get(r.name).toFixed(slid(r) ? 4 : 2) || 0) + (slid(r) ? " m" : " degrees") + (r.range ? "(" + r.range.join(" … ") + ")" : "")), ...pack2(m.rules.filter((r) => !r.joint).map((r) => bare(told(r)) + (r.note ? "  " + m.made.get(r).name + ":" + r.note : ""))), ...f.parts.map((p) => "Still free: " + p.part + ":" + p.can)];
     rows.forEach((t, i) => out.push((i === rows.length - 1 ? "└ " : "├ ") + t));
     return out.join("\n");
   };
@@ -4899,14 +4702,10 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[11931, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, WORDS, Piece, Spot, Line } = K;
-  const neg = (v) => V.mul(v, -1), cm = (v) => +(v * 100).toFixed(1) + " 厘米", m2 = (v) => +v.toFixed(2) + " 米";
+  const neg = (v) => V.mul(v, -1), cm = (v) => +(v * 100).toFixed(1) + " cm", m2 = (v) => +v.toFixed(2) + " m";
   const WOOD = { color: "#a67c4f", rough: 0.55 }, WALL = { color: "#e6dfd2", rough: 0.85 }, IRON = { color: "#8f979c", metal: 0.9, rough: 0.4 };
   const lie = (p, at = [0, 0, 0], m) => Object.assign(p, { how: (_, f) => ({ ...f, t: at, ...(m && { m }) }) });
   const CLEAR = 0.9, TALL = 2, GAP = 0.06;
@@ -4944,11 +4743,11 @@ return { EngineError, toArgs, makeScripts };
     const out = [];
     let k = n;
     for (const f of p.flights) {
-      for (let i = 0; i < f.n - 1; i++) out.push({ what: "第 " + (k - 1 - i) + " 步", up: true, at: [f.at[0] + f.dir[0] * (i + 0.5) * g, f.at[1] + f.dir[1] * (i + 0.5) * g], y: f.top - (i + 1) * h, size: [w, TALL, g], mid: true, dir: f.dir });
+      for (let i = 0; i < f.n - 1; i++) out.push({ what: "Step " + (k - 1 - i), up: true, at: [f.at[0] + f.dir[0] * (i + 0.5) * g, f.at[1] + f.dir[1] * (i + 0.5) * g], y: f.top - (i + 1) * h, size: [w, TALL, g], mid: true, dir: f.dir });
       k -= f.n;
     }
-    if (p.landing) out.push({ what: "平台", up: true, at: p.landing.at, y: p.landing.y, size: [p.landing.size[1], TALL, p.landing.size[0]], mid: true, dir: [1, 0] });
-    out.push({ what: "起步前", at: p.foot.at, y: 0, size: [w, TALL, CLEAR], dir: p.foot.dir }, { what: "到顶后", at: [0, z], y: n * h, size: [w, TALL, CLEAR], dir: [-1, 0] });
+    if (p.landing) out.push({ what: "landing", up: true, at: p.landing.at, y: p.landing.y, size: [p.landing.size[1], TALL, p.landing.size[0]], mid: true, dir: [1, 0] });
+    out.push({ what: "before first step", at: p.foot.at, y: 0, size: [w, TALL, CLEAR], dir: p.foot.dir }, { what: "after last step", at: [0, z], y: n * h, size: [w, TALL, CLEAR], dir: [-1, 0] });
     return out.map(({ mid, dir, at, y, ...o }) => ({ ...o, m: [[dir[1], 0, -dir[0]], Y, [dir[0], 0, dir[1]]], t: mid ? [at[0] - dir[0] * o.size[2] / 2, y, at[1] - dir[1] * o.size[2] / 2] : [at[0], y, at[1]] }));
   };
 
@@ -4958,7 +4757,7 @@ return { EngineError, toArgs, makeScripts };
     const p = x instanceof Piece ? x : x instanceof Spot && x.d === WORDS.top && !x.turns.length ? x.piece : null;
     if (p) { const f = p.seen(asm); return f.t[1] + f.s * p.sup(Fr.dirBack(f, Y)); }
     if (x instanceof Spot) return x.find(asm).p[1];
-    K.badRule(asm, r, "第一头写下面那层楼板(或它的 .top、ground)");
+    K.badRule(asm, r, "First endpoint must be the lower floor, its .top or ground");
   };
   const spread = (asm, x) => {
     const p = x instanceof Piece ? x : x instanceof Spot ? x.piece : null, f = p?.seen(asm);
@@ -4967,27 +4766,27 @@ return { EngineError, toArgs, makeScripts };
 
   const ends = (asm, r) => {
     const [, b] = r.ends, bad = (t) => K.badRule(asm, r, t);
-    if (!(b instanceof Line)) bad("第二头写上面那层的梯井 二楼.hole(\"梯井\"),或它的一条边 二楼.edge(\"top\", \"front\")");
+    if (!(b instanceof Line)) bad("Second endpoint must be an upper floor stairwell like upper.hole(\"stairwell\") or an edge like upper.edge(\"top\", \"front\")");
     const g = b.piece.seen(asm), l = b.line();
     if (!l.mouth) {
       const d = (b.sides ?? []).map((s) => V.norm(Fr.dir(g, s))), out = d.find((s) => Math.abs(s[1]) < 0.01);
-      if (!out || !d.some((s) => s[1] > 0.99)) bad("边要写上沿的那条:.edge(\"top\", \"front\")");
+      if (!out || !d.some((s) => s[1] > 0.99)) bad("Use the upper edge: .edge(\"top\", \"front\")");
       return [{ at: Fr.point(g, l.p), u: out }];
     }
-    if (Math.abs(Fr.dir(g, l.out)[1]) < 0.99) bad("梯井要竖着挖穿楼板");
+    if (Math.abs(Fr.dir(g, l.out)[1]) < 0.99) bad("The stairwell must cut vertically through the floor");
     const ways = l.ways.map((w) => V.norm(Fr.dir(g, w))), size = l.size.map((v) => v * g.s), side = r.side === undefined ? null : WORDS[r.side], top = [l.mouth, l.other].map((p) => Fr.point(g, p)).sort((p, q) => q[1] - p[1])[0];
-    if (r.side !== undefined && (!side || side[1])) bad("side 写楼梯上到哪一边:left、right、front、back");
-    if (side && !ways.some((w) => Math.abs(V.dot(w, side)) > 0.99)) bad("side 要和梯井的边平行");
+    if (r.side !== undefined && (!side || side[1])) bad("side specifies the arrival side: left, right, front or back");
+    if (side && !ways.some((w) => Math.abs(V.dot(w, side)) > 0.99)) bad("side must be parallel to a stairwell edge");
     const long = size[0] >= size[1] ? 0 : 1;
     return (side ? [side] : [ways[long], neg(ways[long]), ways[1 - long], neg(ways[1 - long])]).map((s) => { const i = ways.findIndex((w) => Math.abs(V.dot(w, s)) > 0.99); return { at: V.add(top, V.mul(s, size[i] / 2)), u: neg(s), across: size[1 - i], long: size[i] }; });
   };
 
   K.stair = (asm, r) => {
     const bad = (t) => K.badRule(asm, r, t), num = (k, dflt, least) => K.numOf(asm, r, k, dflt, least), low = highOf(asm, r, r.ends[0]), name = r.name ?? "楼梯", rims = ends(asm, r), rise = rims[0].at[1] - low, floor = spread(asm, r.ends[0]);
-    if (rise < 0.25) bad("上下只差 " + cm(rise) + ",用不着楼梯:第一头写下面那层,第二头写上面那层");
-    if (r.turn !== undefined && !["none", "L", "U"].includes(r.turn)) bad("turn 写 \"L\"(拐一个弯)、\"U\"(折返)或 \"none\"(只要直跑);不写就自己挑");
+    if (rise < 0.25) bad("Rise is only " + cm(rise) + ". No stairs needed. Specify the lower floor first and upper floor second");
+    if (r.turn !== undefined && !["none", "L", "U"].includes(r.turn)) bad("turn must be \"L\" (one turn), \"U\" (switchback) or \"none\" (straight). Omit for automatic selection");
     const cross = Math.min(...rims.map((x) => x.across ?? Infinity)), width = num("width", cross === Infinity || cross >= 1.86 ? 0.9 : Math.min(cross - 0.04, 1.2), 0.2);
-    if (rims.every((x) => width > (x.across ?? Infinity) + 1e-6)) bad("楼梯宽 " + cm(width) + ",梯井只有 " + cm(Math.max(...rims.map((x) => x.across))));
+    if (rims.every((x) => width > (x.across ?? Infinity) + 1e-6)) bad("Stair width " + cm(width) + " exceeds stairwell width " + cm(Math.max(...rims.map((x) => x.across))));
     const best = Math.max(2, Math.round(rise / 0.17)), counts = r.steps ? [r.steps] : [best, best - 1, best - 2].filter((n) => n > 1 && rise / n <= 0.19 + 1e-6 || n === best), kinds = r.turn === "none" ? ["直"] : r.turn ? [r.turn] : ["直", "L", "U"];
     const kids = asm.kids.filter((k) => !k.hidden), on = kids.map((k) => { const f = k.seen(asm); return { key: K.bodyOf(k).key, frame: { m: f.m, t: f.t, s: f.s, flip: f.flip } }; });
     const tries = [];
@@ -5008,7 +4807,7 @@ return { EngineError, toArgs, makeScripts };
         const f = frame(t);
         t.plan = draw(t);
         t.zones = zonesOf(t.plan, t).map((z) => K.zoned(f, z, ""));
-        t.out = floor ? Math.max(0, Math.max(0, ...t.zones.filter((z) => z.what !== "到顶后").flatMap((z) => [-1, 1].flatMap((s) => [0.02, z.size[2] - 0.02].map((d) => { const p = V.add(V.add(z.t, V.mul(z.m[0], s * (z.size[0] / 2 - 0.02))), V.mul(z.m[2], z.what === "起步前" ? Math.min(d, 0.3) : d)); return Math.max(...[X, [0, 0, 1], neg(X), [0, 0, -1]].map((q) => V.dot(p, q) - floor(q))); })))) - 0.02) : 0;
+        t.out = floor ? Math.max(0, Math.max(0, ...t.zones.filter((z) => z.what !== "after last step").flatMap((z) => [-1, 1].flatMap((s) => [0.02, z.size[2] - 0.02].map((d) => { const p = V.add(V.add(z.t, V.mul(z.m[0], s * (z.size[0] / 2 - 0.02))), V.mul(z.m[2], z.what === "before first step" ? Math.min(d, 0.3) : d)); return Math.max(...[X, [0, 0, 1], neg(X), [0, 0, -1]].map((q) => V.dot(p, q) - floor(q))); })))) - 0.02) : 0;
       }
       if (l.some((t) => !t.out)) l = l.filter((t) => !t.out);
       const sets = l.map((t) => t.zones), got = K.tellOff("__feel", { op: "room", on, zones: sets.flat() });
@@ -5022,26 +4821,22 @@ return { EngineError, toArgs, makeScripts };
     const first = tries.filter((t) => t.kind === kinds[0]), clean = (l) => l.filter((t) => t.score < 1).sort((a, b) => a.score - b.score)[0], all = weigh(first);
     const pick = clean(all) ?? (kinds.length > 1 ? clean(weigh(tries.filter((t) => t.kind !== kinds[0]))) : null) ?? tries.filter((t) => t.score !== undefined).sort((a, b) => a.score - b.score || a.cost - b.cost)[0];
     const { n: steps, h: riser, g: tread, kind, plan, up } = pick, run = plan.flights.reduce((s, f) => s + (f.n - 1) * tread, 0), told = [], straight = all[0], block = (t) => t.stops.find(([, g]) => g);
-    if (kind !== "直" && !r.turn) { const [z, g] = block(straight) ?? []; told.push("直跑要水平 " + m2((straight.n - 1) * straight.g) + "," + (z ? z.what + "被 " + kids[g[1]].name + " 挡着" : "伸出了 " + K.labelOf(r.ends[0])) + ",改成 " + kind + " 形:上段 " + (up - 1) + " 步、平台、下段 " + (steps - up - 1) + " 步"); }
-    if (pick.out > 0) told.push("楼梯脚伸出 " + K.labelOf(r.ends[0]) + " " + m2(pick.out + 0.02) + ":给 run,把 side 换到另一头,或让 turn 自己挑");
-    if (riser > 0.2) told.push("踏步高 " + cm(riser) + " 太陡,人能走的到 20 厘米,至少 " + Math.ceil(rise / 0.2) + " 步");
-    if (riser < 0.12) told.push("踏步高只有 " + cm(riser) + ",会绊脚,最多 " + Math.floor(rise / 0.12) + " 步");
-    if (tread < 0.22) told.push("踏步深 " + cm(tread) + " 站不下脚,水平至少要 " + m2(0.22 * (steps - 1)));
-    if (tread > 0.36) told.push("踏步深 " + cm(tread) + ",一步跨不过去,水平最多 " + m2(0.36 * (steps - 1)));
+    if (kind !== "直" && !r.turn) { const [z, g] = block(straight) ?? []; told.push("A straight flight requires a horizontal run of " + m2((straight.n - 1) * straight.g) + "; " + (z ? z.what + " is blocked by " + kids[g[1]].name : "it extends beyond " + K.labelOf(r.ends[0])) + ". Switched to " + kind + " shape: upper flight " + (up - 1) + " steps, landing, lower flight " + (steps - up - 1) + " steps"); }
+    if (pick.out > 0) told.push("Stair foot extends beyond " + K.labelOf(r.ends[0]) + " " + m2(pick.out + 0.02) + ". Set run, change side to the opposite end or let turn be selected automatically");
+    if (riser > 0.2) told.push("Riser height " + cm(riser) + " exceeds the 20 cm step limit. Use at least " + Math.ceil(rise / 0.2) + " steps");
+    if (riser < 0.12) told.push("Riser height is only " + cm(riser) + ", a trip hazard. Use at most " + Math.floor(rise / 0.12) + " steps");
+    if (tread < 0.22) told.push("Tread depth " + cm(tread) + " leaves too little footing. Minimum horizontal run: " + m2(0.22 * (steps - 1)));
+    if (tread > 0.36) told.push("Tread depth " + cm(tread) + " is too long for one step. Maximum horizontal run: " + m2(0.36 * (steps - 1)));
     const s = { name, plan, rise, run, width, steps, riser, tread, turn: kind === "直" ? "none" : kind, guard: r.guard, ...(r.mat && { mat: r.mat }) }, piece = r.make ? r.make(s) : K.stairs(s);
     if (piece instanceof Piece) piece.zones = zonesOf(plan, pick);
-    return { piece, frame: frame(pick), told, note: (kind === "直" ? "" : kind + " 形,") + steps + " 步,踏步高 " + cm(riser) + " 深 " + cm(tread) + ",水平 " + m2(run) };
+    return { piece, frame: frame(pick), told, note: (kind === "直" ? "" : kind + " shape, ") + steps + " steps, rise " + cm(riser) + ", tread depth " + cm(tread) + ", horizontal run " + m2(run) };
   };
 })();
 
-}],
-[13643, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z } = K;
-  const neg = (v) => V.mul(v, -1), m2 = (v) => +v.toFixed(2) + " 米";
+  const neg = (v) => V.mul(v, -1), m2 = (v) => +v.toFixed(2) + " m";
   const lie = (p, at = [0, 0, 0], m) => Object.assign(p, { how: (_, f) => ({ ...f, t: at, ...(m && { m }) }) });
   const WALL = { color: "#e6dfd2", rough: 0.85 }, TILE = { color: "#8c4634", rough: 0.8 }, ZINC = { color: "#8f979c", metal: 0.9, rough: 0.4 };
   const near = (a, b) => Math.abs(a - b) < 2e-3;
@@ -5152,30 +4947,26 @@ return { EngineError, toArgs, makeScripts };
   K.roof = (asm, r) => {
     const bad = (t) => K.badRule(asm, r, t), num = (k, dflt, least) => K.numOf(asm, r, k, dflt, least), told = [];
     const size = [X, Y, Z].map((d) => [neg(d), d].map((e) => Math.max(...r.ends.map((p) => { const f = p.seen(asm); return V.dot(f.t, e) + f.s * p.sup(Fr.dirBack(f, e)); })))), box = [-size[0][0], size[0][1], -size[2][0], size[2][1]], top = size[1][1];
-    if (r.along !== undefined && !["left", "right", "front", "back"].includes(r.along)) bad("along 写屋脊朝哪边:left 或 front");
+    if (r.along !== undefined && !["left", "right", "front", "back"].includes(r.along)) bad("along specifies the ridge direction: left, right, front or back");
     const shape = r.shape ?? "gable", pitch = shape === "flat" ? 0 : num("pitch", 32, 1), eave = num("eave", 0.4), thick = num("thick", 0.14, 0.001);
-    if (!["gable", "hip", "flat"].includes(shape)) bad("shape 有 gable(人字)、hip(四坡)、flat(平)");
-    if (pitch > 75) bad("pitch 最多 75 度");
+    if (!["gable", "hip", "flat"].includes(shape)) bad("shape must be gable, hip or flat");
+    if (pitch > 75) bad("pitch cannot exceed 75 degrees");
     const { rects, odd } = outline(asm, r, box);
-    if (odd) told.push("只认横平竖直的平面,这个按外框盖成一整块");
+    if (odd) told.push("Only axis-aligned plans are supported. Using a single roof over the bounding rectangle");
     const s = { name: r.name ?? "屋顶", rects, along: r.along, pitch, eave, verge: num("verge", shape === "gable" ? 0.25 : eave), thick, shape, wall: num("wall", 0.2, 0.01), gutter: r.gutter, ...(r.mat && { mat: r.mat }), ...(r.gable && { gable: r.gable }) };
     const got = r.make ? { piece: r.make({ ...s, span: Math.min(box[1] - box[0], box[3] - box[2]), long: Math.max(box[1] - box[0], box[3] - box[2]) }) } : K.roofs(s), k = API.tand(pitch);
-    return { piece: got.piece, frame: { ...Fr.ID, t: [0, top, 0] }, told, note: (rects.length > 1 ? rects.length + " 条脊、" + (got.valleys ?? 0) + " 道斜沟," : "") + "檐口高 " + m2(top - (shape === "gable" ? eave * k : 0)) + (pitch && got.peak ? ",脊高 " + m2(top + got.peak) + ",坡 " + pitch + " 度" : "") };
+    return { piece: got.piece, frame: { ...Fr.ID, t: [0, top, 0] }, told, note: (rects.length > 1 ? rects.length + " ridges, " + (got.valleys ?? 0) + " valleys, " : "") + "eave height " + m2(top - (shape === "gable" ? eave * k : 0)) + (pitch && got.peak ? ", ridge height " + m2(top + got.peak) + ", pitch " + pitch + " degrees" : "") };
   };
 })();
 
-}],
-[9169, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS, Piece, Spot, Line } = K;
-  const neg = (v) => V.mul(v, -1), cm = (v) => +(v * 100).toFixed(1) + " 厘米", m2 = (v) => +v.toFixed(2) + " 米", spot = (p) => "[" + p.map((x) => +x.toFixed(3)).join(", ") + "]";
-  const bad = (asm, r, t) => { throw new Error(K.say(asm) + " 的 " + K.toldRule(r) + ":" + t); };
+  const neg = (v) => V.mul(v, -1), cm = (v) => +(v * 100).toFixed(1) + " cm", m2 = (v) => +v.toFixed(2) + " m", spot = (p) => "[" + p.map((x) => +x.toFixed(3)).join(", ") + "]";
+  const bad = (asm, r, t) => { throw new Error(K.say(asm) + " " + K.toldRule(r) + ":" + t); };
   const num = (asm, r, k, dflt, least = 0) => {
     const v = r[k] ?? dflt;
-    if (!Number.isFinite(v) || v < least) bad(asm, r, k + " 要一个" + (least > 0 ? "正" : "") + "数,给的是 " + r[k]);
+    if (!Number.isFinite(v) || v < least) bad(asm, r, k + " requires a " + (least > 0 ? "positive " : "") + "number, got " + r[k]);
     return v;
   };
 
@@ -5183,32 +4974,32 @@ return { EngineError, toArgs, makeScripts };
 
   const slot = (asm, r) => {
     const x = r.ends[1], q = x instanceof Line ? x.line() : null;
-    if (!q?.mouth) bad(asm, r, "第二个要写洞:墙.hole(\"窗洞\")(subtract 挖出来的)");
+    if (!q?.mouth) bad(asm, r, "Second endpoint must be a hole made by subtract, e.g. wall.hole(\"window\")");
     const up = Math.abs(q.out[1]) > 0.9, ax = up ? [X, Z] : [V.norm(V.cross(Y, q.out)), Y], round = q.size[0] === q.size[1] && q.r > 0;
-    const size = ax.map((a) => { const i = q.ways.findIndex((w) => Math.abs(V.dot(w, a)) > 0.999); return round ? q.size[0] : i < 0 ? bad(asm, r, "这个洞是斜着挖的,fit 要横平竖直的洞") : q.size[i]; });
+    const size = ax.map((a) => { const i = q.ways.findIndex((w) => Math.abs(V.dot(w, a)) > 0.999); return round ? q.size[0] : i < 0 ? bad(asm, r, "fit requires an axis-aligned hole, not a slanted cut") : q.size[i]; });
     const out = up ? (q.out[1] > 0 ? "top" : "bottom") : "front", pairs = up ? [["left", "right"], ["front", "back"]] : [["left", "right"], ["top", "bottom"]], deep = up ? (q.out[1] > 0 ? ["top", "bottom"] : ["bottom", "top"]) : ["front", "back"];
     const g = r.gap ?? 0, some = typeof g === "object", words = [...pairs.flat(), ...deep], odd = some && Object.keys(g).find((k) => !words.includes(k));
-    if (odd) bad(asm, r, "gap 不认识 " + odd + ":这个洞写 " + words.join("、") + "(按塞进去那件自己的方向)");
+    if (odd) bad(asm, r, "Unknown gap key " + odd + ". For this hole use " + words.join(", ") + " (relative to the inserted part)");
     return { q, up, ax, size, out, pairs, deep, some, g, of: (w) => (some ? g[w] : pairs.flat().includes(w) ? g : undefined) };
   };
   K.fitMade = (asm, r) => {
     const s = slot(asm, r), k = r.ends[1].piece.size, room = s.size.map((v, i) => (v - s.pairs[i].reduce((t, w) => t + (s.of(w) ?? 0), 0)) * k), deep = (s.q.depth - s.deep.reduce((t, w) => t + (s.of(w) ?? 0), 0)) * k;
-    if (Math.min(...room, deep) <= 0) bad(asm, r, "缝留得比洞还大");
+    if (Math.min(...room, deep) <= 0) bad(asm, r, "Gaps exceed the hole size");
     const p = r.ends[0](s.up ? { width: room[0], depth: room[1], height: deep } : { width: room[0], height: room[1], depth: deep });
-    if (!(p instanceof Piece)) bad(asm, r, "第一个写成函数时要交回一个零件:({ width, height, depth }) => …");
+    if (!(p instanceof Piece)) bad(asm, r, "A function as the first argument must return a part: ({ width, height, depth }) => …");
     return p;
   };
   K.fitSeat = (asm, r, body, rough) => {
     const s = slot(asm, r), p = r.ends[0], host = body(asm, r.ends[1].piece), me = body(asm, p), g = p.seen(me), f = r.ends[1].piece.seen(host), k = p.size * (me === p ? 1 : me.size), big = me === p ? me.size : me.size * g.s, unit = f.s * host.size;
     const wide = (d) => (p.sup(d) + p.sup(neg(d))) * big, near = 5e-4;
     const off = s.size.map((z, i) => {
-      const [a, b] = s.pairs[i], e = wide(WORDS[a]), all = z * unit, [ga, gb] = [s.of(a), s.of(b)], what = i ? (s.up ? "深" : "高") : "宽", free = all - e - (ga ?? 0) - (gb ?? 0);
-      if (free < -near) bad(asm, r, "放不下:" + p.name + " " + what + " " + cm(e) + ",洞 " + cm(all) + (ga || gb ? ",去掉两边的缝剩 " + cm(all - (ga ?? 0) - (gb ?? 0)) : "") + ",大了 " + cm(-free));
-      if (s.some && ga !== undefined && gb !== undefined && free > near) bad(asm, r, "缝对不上:" + a + " 留 " + cm(ga) + "、" + b + " 留 " + cm(gb) + " 时还空 " + cm(free) + "。把它做" + what + " " + cm(e + free) + ",或者只写一边");
+      const [a, b] = s.pairs[i], e = wide(WORDS[a]), all = z * unit, [ga, gb] = [s.of(a), s.of(b)], what = i ? (s.up ? "depth" : "height") : "width", free = all - e - (ga ?? 0) - (gb ?? 0);
+      if (free < -near) bad(asm, r, "Part does not fit: " + p.name + " " + what + " " + cm(e) + ", opening " + cm(all) + (ga || gb ? ", available after both gaps " + cm(all - (ga ?? 0) - (gb ?? 0)) : "") + ", excess " + cm(-free));
+      if (s.some && ga !== undefined && gb !== undefined && free > near) bad(asm, r, "Inconsistent gaps: " + a + " gap " + cm(ga) + ", " + b + " gap " + cm(gb) + " leaves " + cm(free) + " unused. Set the " + what + " to " + cm(e + free) + " or specify only one side");
       return !s.some || ga === undefined && gb === undefined ? 0 : ga !== undefined ? all / 2 - ga - e / 2 : gb + e / 2 - all / 2;
     });
     const thick = wide(WORDS[s.out]), hole = s.q.depth * unit, [fa, fb] = s.deep.map((w) => (s.some ? s.g[w] : undefined)), set = fa !== undefined ? fa : fb !== undefined ? hole - fb - thick : s.q.through ? (hole - thick) / 2 : 0;
-    if (!s.q.through && set + thick > hole + near) bad(asm, r, "太深:" + p.name + " 深 " + cm(thick) + (set ? ",缩进 " + cm(set) : "") + ",洞只有 " + cm(hole));
+    if (!s.q.through && set + thick > hole + near) bad(asm, r, "Too deep: " + p.name + " depth " + cm(thick) + (set ? ", inset " + cm(set) : "") + ", hole depth only " + cm(hole));
     const d = WORDS[s.out], face = V.add(p.mid, V.mul(d, p.sup(d) - V.dot(p.mid, d))), at = s.ax.reduce((t, a, i) => V.add(t, V.mul(a, off[i] / unit)), V.add(s.q.mouth, V.mul(s.q.out, -set / unit)));
     const put = (b, h, pt, dir) => { const w = rough(b), l = Fr.point(h, pt); return { body: asm.kids.indexOf(b), kind: "face", p: Fr.point(w, l), d: V.norm(Fr.dir(w, Fr.dir(h, dir))), r: 0 }; };
     return [put(me, g, face, d), put(host, f, at, s.q.out)];
@@ -5217,14 +5008,14 @@ return { EngineError, toArgs, makeScripts };
   const ending = (asm, r, x, other) => {
     if (typeof x === "string") {
       const l = [...K.named(asm.kids)], [head, kid] = l.map(([p, n]) => [n, p]).filter(([n]) => x.startsWith(n + ".")).sort((a, b) => b[0].length - a[0].length)[0] ?? [];
-      if (!kid) bad(asm, r, "没有 " + x + ":写成 \"屋顶.落水口\"(件的名字加接口的名字),件有 " + l.map(([, n]) => n).join("、"));
+      if (!kid) bad(asm, r, "No such endpoint: " + x + ". Use \"roof.drain\" (part name and port name). Parts: " + l.map(([, n]) => n).join(", "));
       const tail = x.slice(head.length + 1), have = Object.keys(kid.spots ?? {}).filter((n) => n === tail || n.replace(/#.*$/, "") === tail), got = have.length ? have.map((n) => kid.spot(n)) : WORDS[tail] ? [kid[tail]] : [];
-      if (!got.length) bad(asm, r, head + " 没有 " + tail + " 这个接口" + (kid.spots ? ":有 " + Object.keys(kid.spots).join("、") : ""));
+      if (!got.length) bad(asm, r, head + " has no port named " + tail + (kid.spots ? ". Available: " + Object.keys(kid.spots).join(", ") : ""));
       const ends = got.map((s) => ending(asm, r, s)), to = typeof other === "string" ? null : ending(asm, r, other).p;
       return to ? ends.sort((a, b) => V.len(V.sub(a.p, to)) - V.len(V.sub(b.p, to)))[0] : ends[0];
     }
     if (Array.isArray(x)) return { p: x, name: spot(x) };
-    if (x instanceof Piece || !(x instanceof Spot || x?.find)) bad(asm, r, "要写清从哪一处接:水箱.hole(\"出水\")、水箱.top、.spot(名),或一个点 [x, y, z]");
+    if (x instanceof Piece || !(x instanceof Spot || x?.find)) bad(asm, r, "Specify a connection point: tank.hole(\"outlet\"), tank.top, .spot(name) or [x, y, z]");
     const a = x.find(asm);
     let q = x.piece;
     while (q && q.parent !== asm) q = q.parent;
@@ -5232,7 +5023,7 @@ return { EngineError, toArgs, makeScripts };
   };
   const route = (asm, r) => {
     const [a, b] = [ending(asm, r, r.ends[0], r.ends[1]), ending(asm, r, r.ends[1], r.ends[0])], radius = num(asm, r, "radius", 0.01, 1e-4), bend = num(asm, r, "bend", radius * 3), clear = num(asm, r, "clear", 0.01), name = r.name ?? "管";
-    if (bend < radius) bad(asm, r, "bend(弯的半径)不能比 radius 还小");
+    if (bend < radius) bad(asm, r, "bend (bend radius) cannot be smaller than radius");
     r.tied = [a.own, b.own].filter(Boolean);
     const list = [...asm.kids.filter((k) => !k.hidden), ...K.flat(r.avoid)], lines = [[], [], []];
     const on = list.map((k) => { const f = k.seen(asm); return { key: K.bodyOf(k).key, frame: { m: f.m, t: f.t, s: f.s, flip: f.flip } }; });
@@ -5240,14 +5031,14 @@ return { EngineError, toArgs, makeScripts };
       const f = k.seen(asm), l = h.line(), at = Fr.point(f, l.p), d = Fr.dir(f, l.out), i = d.findIndex((v) => Math.abs(v) > 0.999);
       if (i >= 0) at.forEach((v, j) => { if (j !== i) lines[j].push(v); });
     }
-    const out = K.tellOff("__feel", { op: "route", on, r: radius, bend, clear, loose: r.loose === true, lines, ends: [a, b].map(({ p, d, own }) => ({ p, d, own: own ? list.indexOf(own) : undefined })) }), who = (i) => list[i]?.name ?? "旁边的东西", both = radius * 2 + clear * 2;
-    if (out.why === "buried") bad(asm, r, [a, b][out.end].name + " 这一头埋在 " + who(out.who) + " 里");
-    if (out.why === "mouth") bad(asm, r, "出口太近:从接口出来 " + cm(out.have) + " 就顶到 " + who(out.who) + "(" + spot(out.at) + "),直着出来要 " + cm(out.want) + " 才转得了弯");
-    if (out.why === "bend") bad(asm, r, "弯不过来:" + spot(out.at) + " 那里最多弯半径 " + cm(out.have) + ",要 " + cm(out.want) + ",还差 " + cm(out.want - out.have));
-    if (out.why === "narrow") bad(asm, r, "过不去:最窄处在 " + spot(out.at) + "," + (out.with === null || out.with === undefined || out.with === out.who ? who(out.who) + " 那里" : who(out.who) + " 和 " + who(out.with) + " 之间") + "净宽 " + cm(out.have) + ",要 " + cm(both) + "(管粗 " + cm(radius * 2) + ",两边各离 " + cm(clear) + "),还差 " + cm(both - out.have));
-    if (out.why) bad(asm, r, "被封住了:从 " + a.name + " 出来最近只能走到 " + spot(out.at) + ",离 " + b.name + " 还有 " + m2(out.have) + ",挡着的是 " + who(out.who));
+    const out = K.tellOff("__feel", { op: "route", on, r: radius, bend, clear, loose: r.loose === true, lines, ends: [a, b].map(({ p, d, own }) => ({ p, d, own: own ? list.indexOf(own) : undefined })) }), who = (i) => list[i]?.name ?? "nearby object", both = radius * 2 + clear * 2;
+    if (out.why === "buried") bad(asm, r, [a, b][out.end].name + " endpoint is buried in " + who(out.who));
+    if (out.why === "mouth") bad(asm, r, "Outlet too close: after " + cm(out.have) + " the pipe hits " + who(out.who) + "(" + spot(out.at) + "). Straight run required: " + cm(out.want) + " before turning");
+    if (out.why === "bend") bad(asm, r, "Cannot bend at " + spot(out.at) + ". Maximum radius " + cm(out.have) + ", required " + cm(out.want) + ", short by " + cm(out.want - out.have));
+    if (out.why === "narrow") bad(asm, r, "Cannot pass: narrowest point at " + spot(out.at) + ", " + (out.with === null || out.with === undefined || out.with === out.who ? who(out.who) + ": " : who(out.who) + " and " + who(out.with) + ": ") + "clear width " + cm(out.have) + ", required " + cm(both) + " (pipe diameter " + cm(radius * 2) + ", clearance per side " + cm(clear) + "), short by " + cm(both - out.have));
+    if (out.why) bad(asm, r, "Route blocked: from " + a.name + " the closest reachable point is " + spot(out.at) + ", distance to " + b.name + " is " + m2(out.have) + ", blocked by " + who(out.who));
     const s = { name, points: out.path, radius, mat: r.mat ?? { color: "#b9c0c4", metal: 0.9, rough: 0.35 } };
-    return { piece: r.make ? r.make(s) : API.tube(name, out.path, { radius, curve: false, mat: s.mat }), frame: Fr.ID, told: [], note: "长 " + m2(out.long) + "," + out.bends + " 个弯" + (out.least === null || out.least === undefined ? "" : ",离别的最近 " + cm(out.least) + "(" + who(out.who) + ")") };
+    return { piece: r.make ? r.make(s) : API.tube(name, out.path, { radius, curve: false, mat: s.mat }), frame: Fr.ID, told: [], note: "length " + m2(out.long) + "," + out.bends + " bends" + (out.least === null || out.least === undefined ? "" : ", minimum clearance " + cm(out.least) + "(" + who(out.who) + ")") };
   };
 
   const MAKE = { stair: K.stair, roof: K.roof, route };
@@ -5263,7 +5054,7 @@ return { EngineError, toArgs, makeScripts };
     m.made.clear();
     for (const r of [...l.filter((r) => r.kind !== "route"), ...l.filter((r) => r.kind === "route")]) {
       const { piece, frame, told, note } = K.glance(() => MAKE[r.kind](asm, r));
-      if (!(piece instanceof Piece)) bad(asm, r, "make 要交回一个零件");
+      if (!(piece instanceof Piece)) bad(asm, r, "make must return a part");
       asm.adopt([piece], "assemble");
       if (r.kind === "route") piece.afloat = true;
       Object.assign(piece, { held: asm, first: { how: () => frame, nudges: [] }, nudges: [] });
@@ -5271,24 +5062,20 @@ return { EngineError, toArgs, makeScripts };
       m.fixed.add(piece);
       m.made.set(r, piece);
       r.note = note;
-      if (!quiet) for (const t of told) engine.call("__warn", K.say(asm) + " 的 " + K.toldRule(r) + ":" + t);
+      if (!quiet) for (const t of told) engine.call("__warn", K.say(asm) + " " + K.toldRule(r) + ":" + t);
       K.touch(asm);
     }
   };
 })();
 
-}],
-[22190, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const cli = engine.call("__vars", null) ?? {};
   const asked = new Set(), known = new Set();
   const UNIT = /[((]\s*(米|m|厘米|cm|毫米|mm|度|°|秒|s|%|成|倍|个|根|层|块|条|片|圈|颗|只|级|帧)\s*[))]\s*$/;
   const OWN = Symbol("tune");
   const num = (v) => typeof v === "number" && Number.isFinite(v);
-  const text = (v) => (typeof v === "function" ? "一个函数" : JSON.stringify(v) ?? String(v));
+  const text = (v) => (typeof v === "function" ? "a function" : JSON.stringify(v) ?? String(v));
   const plain = (v) => v && typeof v === "object" && K.record(v);
   const FIELDS = ["value", "min", "max", "step", "unit", "of", "note", "role"];
 
@@ -5297,31 +5084,31 @@ return { EngineError, toArgs, makeScripts };
     if (plain(raw) && "value" in raw) Object.assign(d, raw);
     else if (Array.isArray(raw)) {
       const nums = raw.slice(1).filter(num), o = { value: raw[0], min: nums[0], max: nums[1], step: nums[2], of: raw.slice(1).find(Array.isArray), note: raw.slice(1).find((x) => typeof x === "string"), ...raw.slice(1).find(plain) };
-      throw new Error(who + " 换成具名的写法了,照抄:" + who.split(" ").pop() + ": " + K.lit(o));
+      throw new Error(who + " now uses named arguments. Use: " + who.split(" ").pop() + ": " + K.lit(o));
     } else d.value = raw;
     const odd = Object.keys(d).find((k) => !FIELDS.includes(k));
-    if (odd) throw new Error(who + " 的定义里不认识 " + odd + ":有 " + FIELDS.join("、"));
+    if (odd) throw new Error(who + " definition has unknown key " + odd + ". Options: " + FIELDS.join(", "));
     d.unit ??= UNIT.exec(d.note ?? "")?.[1];
     if (d.unit) d.note = (d.note ?? "").replace(UNIT, "").trim();
     const v = d.value;
     d.type = d.of ? "enum" : typeof v === "number" ? (d.step >= 1 && [v, d.min ?? 0, d.max ?? 0, d.step].every(Number.isInteger) ? "int" : "number") : typeof v === "boolean" ? "bool" : typeof v === "string" ? (/^#[0-9a-f]{6}$/i.test(v) ? "color" : "text") : K.skin(v) ? "look" : "any";
     if (Object.hasOwn(d, "role")) {
-      if (typeof d.role !== "string" || !d.role || d.role.trim() !== d.role || d.role.length > 64) throw new Error(who + ".role 要非空短字符串,首尾不能有空白,最多 64 字符");
-      if (d.type !== "look" && d.type !== "color") throw new Error(who + ".role 只能用于 look 或 color 参数");
+      if (typeof d.role !== "string" || !d.role || d.role.trim() !== d.role || d.role.length > 64) throw new Error(who + ".role must be a nonempty string of at most 64 characters with no leading or trailing whitespace");
+      if (d.type !== "look" && d.type !== "color") throw new Error(who + ".role is only valid for look or color parameters");
     }
-    if (d.min !== undefined && d.max !== undefined && !(d.min < d.max)) throw new Error(who + " 的最小 " + d.min + " 要小于最大 " + d.max);
-    if (d.of !== undefined || d.min !== undefined || d.max !== undefined) check(d, v, who + " 的默认值");
+    if (d.min !== undefined && d.max !== undefined && !(d.min < d.max)) throw new Error(who + " minimum " + d.min + " must be below maximum " + d.max);
+    if (d.of !== undefined || d.min !== undefined || d.max !== undefined) check(d, v, who + " default value");
     return d;
   };
-  const span = (d) => (d.min === undefined ? (d.max === undefined ? "" : "最多 " + d.max) : d.max === undefined ? "至少 " + d.min : d.min + " … " + d.max);
+  const span = (d) => (d.min === undefined ? (d.max === undefined ? "" : "at most " + d.max) : d.max === undefined ? "at least " + d.min : d.min + " … " + d.max);
   const wants = (d) => ({
-    enum: () => "只能是 " + d.of.map(text).join("、"),
-    int: () => "要整数" + (span(d) ? " " + span(d) : "") + (d.step > 1 ? ",隔 " + d.step + " 一档" : ""),
-    number: () => "要" + (span(d) ? " " + span(d) + (d.unit ? " " + d.unit : "") : "一个数" + (d.unit ? "(" + d.unit + ")" : "")),
-    bool: () => "要 true 或 false",
-    color: () => "要 \"#rrggbb\" 这样的颜色",
-    text: () => "要一句话",
-    look: () => "要 look 的写法 { color: \"#8a5a30\", rough: 0.6 },或只给颜色 \"#8a5a30\"",
+    enum: () => "expects one of " + d.of.map(text).join(", "),
+    int: () => "expects an integer" + (span(d) ? " " + span(d) : "") + (d.step > 1 ? ", step " + d.step : ""),
+    number: () => "expects" + (span(d) ? " " + span(d) + (d.unit ? " " + d.unit : "") : " a number" + (d.unit ? "(" + d.unit + ")" : "")),
+    bool: () => "expects true or false",
+    color: () => "expects a color like \"#rrggbb\"",
+    text: () => "expects a string",
+    look: () => "expects a look { color: \"#8a5a30\", rough: 0.6 } or color \"#8a5a30\"",
   })[d.type]();
   const fits = (d, v) => {
     if (d.type === "enum") return d.of.includes(v);
@@ -5334,7 +5121,7 @@ return { EngineError, toArgs, makeScripts };
   };
   function check(d, v, who) {
     if (fits(d, v)) return v;
-    throw new Error(who + (d.note ? "(" + d.note + ")" : "") + " " + wants(d) + ",给的是 " + text(v));
+    throw new Error(who + (d.note ? "(" + d.note + ")" : "") + " " + wants(d) + ", got " + text(v));
   }
   const tint = (d, v) => (d.type === "look" && typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? { ...d.value, color: v, ...(d.value.name ? { name: undefined } : {}) } : v);
   const parse = (d, v) => {
@@ -5357,18 +5144,18 @@ return { EngineError, toArgs, makeScripts };
   };
 
   K.asked = asked;
-  K.schema = (defs, who) => Object.fromEntries(Object.entries(defs ?? {}).map(([k, v]) => [k, read(v, who + " 的 " + k)]));
+  K.schema = (defs, who) => Object.fromEntries(Object.entries(defs ?? {}).map(([k, v]) => [k, read(v, who + ": " + k)]));
   API.params = (defs) => {
-    if (!plain(defs)) throw new Error("params 写成 params({ h: { value: 0.7, min: 0.4, max: 1.2, note: \"高(米)\" }, style: { value: \"圆\", of: [\"圆\", \"方\"] } }),交回 { h, style }");
+    if (!plain(defs)) throw new Error("Use params({ h: { value: 0.7, min: 0.4, max: 1.2, note: \"height (m)\" }, style: { value: \"round\", of: [\"round\", \"square\"] } }) to return { h, style }");
     return Object.fromEntries(Object.entries(K.schema(defs, "params")).map(([k, d]) => [k, given(k, d)]));
   };
   API.tune = (name, o, lo, hi, step) => {
     if (typeof name !== "string") {
-      if (name !== undefined && !num(name)) throw new Error("零件参数写 h: tune 或 h: tune(0.7);单独用写 tune(\"名字\", { value: 0.7, min: 0.4, max: 1.2 })");
+      if (name !== undefined && !num(name)) throw new Error("For part parameters use h: tune or h: tune(0.7); otherwise use tune(\"name\", { value: 0.7, min: 0.4, max: 1.2 })");
       return { [OWN]: true, value: name };
     }
     if (num(o)) K.renamed("tune", name, { value: o, min: lo, max: hi, step });
-    if (!plain(o) || ![o.value, o.min, o.max].every(num) || o.min >= o.max) throw new Error("tune(\"" + name + "\", { value, min, max }):三个数,min 要小于 max");
+    if (!plain(o) || ![o.value, o.min, o.max].every(num) || o.min >= o.max) throw new Error("tune(\"" + name + "\", { value, min, max }): supply three numbers with min below max");
     return given(name, { type: "number", value: o.value, min: o.min, max: o.max, step: o.step });
   };
   API.forge.tune = API.tune;
@@ -5441,28 +5228,28 @@ return { EngineError, toArgs, makeScripts };
     }
   };
   const contract = (type, who) => {
-    if (typeof type !== "string" || !type.trim() || type.trim() !== type) throw new Error(who + ' 要一个接口名字符串,如 "furniture.handle"');
+    if (typeof type !== "string" || !type.trim() || type.trim() !== type) throw new Error(who + ' requires an interface name string, e.g. "furniture.handle"');
     return type;
   };
   const showMatch = (v) => v !== null && ["object", "function"].includes(typeof v) ? "[" + typeof v + "]" : typeof v === "string" ? text(v) : String(v);
   const declarations = (defs = {}, who) => {
-    if (!plain(defs)) throw new Error(who + ' 写成 slots: { handle: { type: "furniture.handle" } }');
+    if (!plain(defs)) throw new Error(who + ' expects slots: { handle: { type: "furniture.handle" } }');
     const slots = new Map(Object.entries(defs).map(([name, d]) => {
-      const at = who + " 的 slots." + name;
-      if (!name.trim() || !plain(d)) throw new Error(at + ' 写成 handle: { type: "furniture.handle", note: "拉手" }');
-      if (d.note !== undefined && typeof d.note !== "string") throw new Error(at + ".note 要一句话");
+      const at = who + " slots." + name;
+      if (!name.trim() || !plain(d)) throw new Error(at + ' expects handle: { type: "furniture.handle", note: "handle" }');
+      if (d.note !== undefined && typeof d.note !== "string") throw new Error(at + ".note must be a string");
       const slot = { type: contract(d.type, at + ".type"), note: d.note };
       const fallback = d.fallback;
       if (fallback !== undefined) {
-        if (typeof fallback !== "string" || !fallback.trim()) throw new Error(at + ".fallback 要槽位名");
+        if (typeof fallback !== "string" || !fallback.trim()) throw new Error(at + ".fallback must name a slot");
         slot.fallback = fallback;
       }
       const required = d.match;
       if (required !== undefined) {
-        if (!plain(required)) throw new Error(at + ".match 要尺寸表,如 { span: 0.128 }");
+        if (!plain(required)) throw new Error(at + ".match requires dimensions, e.g. { span: 0.128 }");
         const entries = Object.keys(required).map((key) => [key, Object.getOwnPropertyDescriptor(required, key)?.value]);
         for (const [key, v] of entries) {
-          if (!key.trim() || key === "preset" || !num(v)) throw new Error(at + ".match." + key + " 要公开参数名和有限数值,给的是 " + showMatch(v));
+          if (!key.trim() || key === "preset" || !num(v)) throw new Error(at + ".match." + key + " requires a public parameter name and a finite number, got " + showMatch(v));
         }
         if (entries.length) slot.match = Object.freeze(Object.fromEntries(entries));
       }
@@ -5471,15 +5258,15 @@ return { EngineError, toArgs, makeScripts };
     const checked = new Set();
     for (const [name, d] of slots) {
       if (!d.fallback) continue;
-      const at = who + " 的 slots." + name + ".fallback", target = slots.get(d.fallback);
-      if (!target) throw new Error(at + " 指向未声明槽位 " + d.fallback);
-      if (target.type !== d.type) throw new Error(at + " 与 " + d.fallback + " 的 type 不一致");
+      const at = who + " slots." + name + ".fallback", target = slots.get(d.fallback);
+      if (!target) throw new Error(at + " references undeclared slot " + d.fallback);
+      if (target.type !== d.type) throw new Error(at + " and " + d.fallback + " have different types");
       const keys = Object.keys(d.match ?? {});
       if (keys.length !== Object.keys(target.match ?? {}).length || keys.some(k => !Object.hasOwn(target.match, k) || target.match[k] !== d.match[k]))
-        throw new Error(at + " 与 " + d.fallback + " 的 match 不一致");
+        throw new Error(at + " and " + d.fallback + " have different match constraints");
       const path = new Set();
       for (let key = name; key !== undefined && !checked.has(key); key = slots.get(key)?.fallback) {
-        if (path.has(key)) throw new Error(at + " 循环引用:" + [...path, key].join(" → "));
+        if (path.has(key)) throw new Error(at + " circular reference: " + [...path, key].join(" → "));
         path.add(key);
       }
       for (const key of path) checked.add(key);
@@ -5490,17 +5277,17 @@ return { EngineError, toArgs, makeScripts };
   K.modelOf = (unit) => models.get(unit);
   K.part = (id, part, make, src, origin = null) => {
     if (factories.has(make)) return make;
-    if (!part || typeof part !== "object") throw new Error("零件 " + id + " 要导出 export const part = {...}");
-    const who = "零件 " + id, s = K.schema(part.params, who), own = Object.fromEntries(Object.entries(s).map(([k, d]) => [k, d.value]));
+    if (!part || typeof part !== "object") throw new Error("Part " + id + " must export const part = {...}");
+    const who = "Part " + id, s = K.schema(part.params, who), own = Object.fromEntries(Object.entries(s).map(([k, d]) => [k, d.value]));
     const { presets = {}, provide, provides } = part;
-    if (provide !== undefined && provides !== undefined && provide !== provides) throw new Error(who + " 只提供一个接口,请只写 provide");
+    if (provide !== undefined && provides !== undefined && provide !== provides) throw new Error(who + " can provide only one interface. Use provide alone");
     const type = provide === undefined ? provides : provide;
-    if (type !== undefined) contract(type, who + " 的 provide");
+    if (type !== undefined) contract(type, who + " provide");
     const slots = declarations(part.slots, who), legacy = Object.hasOwn(s, "slots");
-    if (legacy && slots.size) throw new Error(who + " 的 params.slots 与公开槽位重名,请先给旧参数改名");
+    if (legacy && slots.size) throw new Error(who + " params.slots conflicts with public slots. Rename the existing parameter first");
     for (const [n, set] of Object.entries(presets)) for (const [k, v] of Object.entries(set)) {
-      if (!s[k]) throw new Error(who + " 的预设“" + n + "”里没有参数 " + k + ":有 " + Object.keys(s).join("、"));
-      check(s[k], v, who + " 的预设“" + n + "”的 " + k);
+      if (!s[k]) throw new Error(who + " preset “" + n + "” has no parameter " + k + ". Options: " + Object.keys(s).join(", "));
+      check(s[k], v, who + " preset “" + n + "” parameter " + k);
     }
     const resolve = (bound, name) => {
       while (name !== undefined && !bound?.[name]) name = slots.get(name).fallback;
@@ -5515,15 +5302,15 @@ return { EngineError, toArgs, makeScripts };
       return [name, { ...d, ...(replacement && { replacement: replacement.id, derived: replacement.derived }) }];
     });
     const build = ({ preset, ...o }, replacements, derived) => {
-      if (preset !== undefined && !presets[preset]) throw new Error(who + " 没有预设“" + preset + "”:" + (Object.keys(presets).length ? "有 " + Object.keys(presets).join("、") : "它没写 presets"));
+      if (preset !== undefined && !presets[preset]) throw new Error(who + " has no preset “" + preset + "”. " + (Object.keys(presets).length ? "Available: " + Object.keys(presets).join(", ") : "No presets declared"));
       const mine = { ...own, ...presets[preset] };
       for (const [k, v] of Object.entries(o)) {
         const d = s[k];
-        if (!d) throw new Error(who + " 没有参数 " + k + ":有 " + Object.keys(s).join("、"));
+        if (!d) throw new Error(who + " has no parameter " + k + ". Options: " + Object.keys(s).join(", "));
         if (v === API.tune || v?.[OWN]) {
-          if (d.min === undefined || d.max === undefined) throw new Error(who + " 的 " + k + " 没有写范围,调不了:写 " + k + ": { value, min, max }");
-          mine[k] = given(id + "." + k, { ...d, value: check(d, v.value ?? d.value, who + " 的 " + k) });
-        } else mine[k] = v === undefined ? v : check(d, tint(d, v), who + " 的 " + k);
+          if (d.min === undefined || d.max === undefined) throw new Error(who + ": " + k + " has no tuning range. Use " + k + ": { value, min, max }");
+          mine[k] = given(id + "." + k, { ...d, value: check(d, v.value ?? d.value, who + ": " + k) });
+        } else mine[k] = v === undefined ? v : check(d, tint(d, v), who + ": " + k);
       }
       const unit = { id, params: mine, game: part.game, error: part.error, src };
       if (Object.keys(replacements).length) fingerprint(unit, replacements);
@@ -5552,33 +5339,33 @@ return { EngineError, toArgs, makeScripts };
         const next = new Map(locks);
         for (const [key, v] of Object.entries(required)) {
           const label = at + ".match." + key, target = label + " = " + v + "," + who;
-          if (!Object.hasOwn(s, key)) throw new Error(target + " 没有公开参数 " + key + ":有 " + Object.keys(s).join("、"));
+          if (!Object.hasOwn(s, key)) throw new Error(target + " has no public parameter " + key + ". Options: " + Object.keys(s).join(", "));
           const d = s[key], prior = next.get(key);
-          if (prior && prior.value !== v) throw new Error(target + " 已被 " + prior.label + " 限定为 " + prior.value);
-          if (!["number", "int", "enum"].includes(d.type)) throw new Error(target + " 的 " + key + " 是 " + d.type + ",需要数值参数或数值枚举");
-          if (d.type === "enum" && !fits(d, v)) throw new Error(target + " 只能是 " + d.of.map(showMatch).join("、"));
+          if (prior && prior.value !== v) throw new Error(target + " is constrained by " + prior.label + " to " + prior.value);
+          if (!["number", "int", "enum"].includes(d.type)) throw new Error(target + ": " + key + " is " + d.type + "; a numeric parameter or numeric enum is required");
+          if (d.type === "enum" && !fits(d, v)) throw new Error(target + " must be " + d.of.map(showMatch).join(", "));
           if (v < d.min || v > d.max || (d.type === "int" && (!Number.isInteger(v) || (v - (d.min ?? 0)) % d.step !== 0)))
-            throw new Error(target + " 的 " + key + (d.type === "enum" ? " 要 " + span(d) : wants(d)));
+            throw new Error(target + ": " + key + (d.type === "enum" ? " requires " + span(d) : " " + wants(d)));
           next.set(key, { label, value: v });
         }
         return factory({ ...defaults, ...required }, bound, true, next);
       };
       const merge = (options, derive) => {
-        if (derive && !plain(options)) throw new Error(who + ".derive 要默认参数对象,如 .derive({ width: 1 })");
+        if (derive && !plain(options)) throw new Error(who + ".derive expects default parameters, e.g. .derive({ width: 1 })");
         const o = { ...defaults, ...options }, replacements = Object.assign(Object.create(null), bound);
         if (locks) for (const [key, lock] of locks) {
-          if (o[key] !== lock.value) throw new Error(lock.label + " 限定 " + who + " 的 " + key + " 只能是 " + lock.value + ",给的是 " + showMatch(o[key]));
+          if (o[key] !== lock.value) throw new Error(lock.label + " constrains " + who + ": " + key + " must be " + lock.value + ", got " + showMatch(o[key]));
         }
         if (!legacy && Object.hasOwn(o, "slots")) {
           const given = o.slots;
           delete o.slots;
-          if (!plain(given)) throw new Error(who + " 的 slots 要工厂表,如 slots: { handle: brass }");
+          if (!plain(given)) throw new Error(who + " slots must map names to factories, e.g. slots: { handle: brass }");
           for (const [name, fn] of Object.entries(given)) {
-            const d = slots.get(name), at = who + " 的 slots." + name;
-            if (!d) throw new Error(at + " 未声明:" + (slots.size ? "可替换 " + [...slots.keys()].join("、") : "请先在 part.slots 声明槽位"));
+            const d = slots.get(name), at = who + " slots." + name;
+            if (!d) throw new Error(at + " is undeclared: " + (slots.size ? "replaceable slots: " + [...slots.keys()].join(", ") : "declare the slot in part.slots first"));
             const info = factories.get(fn);
-            if (!info) throw new Error(at + " 要导入的 " + d.type + " 工厂,传 brass 或 brass.derive({...}),不要传 brass()、字符串或普通函数");
-            if (info.type !== d.type) throw new Error(at + " 要 " + d.type + "," + info.id + (info.type ? " 提供的是 " + info.type : " 未声明接口") + ",请用声明 part.provide: " + text(d.type) + " 的工厂");
+            if (!info) throw new Error(at + " requires an imported " + d.type + " factory. Pass brass or brass.derive({...}), not brass(), a string or an ordinary function");
+            if (info.type !== d.type) throw new Error(at + " requires " + d.type + ", " + info.id + (info.type ? " provides " + info.type : " does not declare an interface") + "; use a factory declaring part.provide: " + text(d.type) + " instead");
             replacements[name] = d.match ? info.match(d.match, at) : fn;
           }
         }
@@ -5588,7 +5375,7 @@ return { EngineError, toArgs, makeScripts };
       const describe = () => {
         const { preset, ...overrides } = defaults;
         const set = typeof preset === "string" ? Object.getOwnPropertyDescriptor(presets, preset)?.value : undefined;
-        if (preset !== undefined && !set) throw new Error(who + " 的 preset 要已声明的预设名");
+        if (preset !== undefined && !set) throw new Error(who + " preset must name a declared preset");
         const current = (k, selected = set) => {
           if (!Object.hasOwn(overrides, k)) return selected && Object.hasOwn(selected, k) ? Object.getOwnPropertyDescriptor(selected, k).value : own[k];
           const v = overrides[k];
@@ -5605,23 +5392,23 @@ return { EngineError, toArgs, makeScripts };
       factories.set(fn, { id, type, derived, describe, match, src, defaults, bound, own, presets, schema: s });
       const inSlot = (method, target, apply) => {
         const name = plain(target) && Object.hasOwn(target, "slot") && target.slot;
-        if (typeof name !== "string" || !name.trim()) throw new Error(who + method + ' 第二个参数写成 { slot: "handle" }');
-        const at = who + method + " 的 slots." + name;
-        if (!slots.has(name)) throw new Error(at + " 未声明:" + (slots.size ? "请选 " + [...slots.keys()].join("、") : "请先在 part.slots 声明槽位"));
+        if (typeof name !== "string" || !name.trim()) throw new Error(who + method + ' expects a second argument like { slot: "handle" }');
+        const at = who + method + " slots." + name;
+        if (!slots.has(name)) throw new Error(at + " is undeclared: " + (slots.size ? "Choose " + [...slots.keys()].join(", ") : "declare the slot in part.slots first"));
         const source = resolve(bound, name), child = source === undefined ? undefined : bound[source];
-        if (!child) throw new Error(at + " 未显式绑定工厂,无法读取函数体中的默认工厂,请先 .derive({ slots: { " + text(name) + ": Brass } })");
+        if (!child) throw new Error(at + " has no explicit factory binding. Cannot read defaults inside a function body. First use .derive({ slots: { " + text(name) + ": Brass } })");
         return merge({ slots: { [name]: apply(child) } }, true);
       };
       const derive = (options, target = undefined) => target === undefined
         ? merge(options, true)
         : inSlot(".derive", target, child => child.derive(options));
       const theme = (roles, target = undefined) => {
-        if (!plain(roles)) throw new Error(who + '.theme 要材质角色表,如 .theme({ accent: "#884422" })');
+        if (!plain(roles)) throw new Error(who + '.theme expects a material role map, e.g. .theme({ accent: "#884422" })');
         if (target !== undefined) return inSlot(".theme", target, child => child.theme(roles));
         const options = Object.create(null);
         for (const [k, d] of Object.entries(s)) {
           if (Object.hasOwn(d, "role") && Object.hasOwn(roles, d.role))
-            options[k] = check(d, tint(d, roles[d.role]), who + ".theme 的 " + d.role + " 对应参数 " + k);
+            options[k] = check(d, tint(d, roles[d.role]), who + ".theme key " + d.role + " maps to parameter " + k);
         }
         return merge({ ...options }, true);
       };
@@ -5629,18 +5416,18 @@ return { EngineError, toArgs, makeScripts };
     };
     return factory({}, null, false);
   };
-  Object.defineProperty(globalThis, "__meta", { value: (meta, own) => {
+  K.meta = (meta, own) => {
     Object.defineProperty(meta, "make", { get: () => {
       if (!own.part) return own.default;
       const { id, src } = engine.call("__own", meta.path);
       return K.part(id, own.part, own.default, src);
     } });
-  }, enumerable: false });
+  };
   K.solo = (make, part = {}) => {
     const model = K.factoryModel(make), o = {};
-    const schema = model?.schema ?? K.schema(part.params, "零件"), presets = model?.presets ?? part.presets ?? {};
+    const schema = model?.schema ?? K.schema(part.params, "part"), presets = model?.presets ?? part.presets ?? {};
     const names = Object.keys(presets);
-    const preset = names.length ? given("preset", { type: "enum", value: model?.preset ?? "", of: ["", ...names], note: "预设" }) : "";
+    const preset = names.length ? given("preset", { type: "enum", value: model?.preset ?? "", of: ["", ...names], note: "Preset" }) : "";
     if (preset || model?.preset) o.preset = preset || undefined;
     const set = preset ? presets[preset] : null;
     for (const [k, d] of Object.entries(schema)) {
@@ -5654,16 +5441,12 @@ return { EngineError, toArgs, makeScripts };
   K.leftover = () => {
     if (K.allVars) return;
     const odd = Object.keys(cli).filter((k) => !asked.has(k) && !(k === "off" && K.offs.size));
-    if (odd.length) engine.call("__warn", "--var " + odd.join("、") + " 没有用上:" + (known.size ? "这个脚本的参数有 " + [...known].join("、") : "脚本里没有 params(…)、tune(…) 或 livwerk.var(…) 取它"));
+    if (odd.length) engine.call("__warn", "--var " + odd.join(", ") + " unused: " + (known.size ? "available script parameters: " + [...known].join(", ") : "no params(…), tune(…) or livwerk.var(…) declaration in the script"));
   };
 })();
 
-}],
-[11361, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece, Spot, Point } = K;
   const SAVED = ["ids", "gone", "whole", "shared", "refs", "tags", "gear"];
   const deep = (p) => (K.sealed(p) ? [p] : [p, ...p.kids.flatMap(deep)]);
@@ -5672,7 +5455,7 @@ return { EngineError, toArgs, makeScripts };
       return engine.call(name, a);
     } catch (e) {
       if (!(e instanceof EngineError)) throw e;
-      throw new Error((who ? who + ":" : "") + e.detail + (e.hint ? "。" + e.hint : ""));
+      throw new Error((who ? who + ":" : "") + e.detail + (e.hint ? ". " + e.hint : ""));
     }
   };
   K.glance = (fn) => {
@@ -5726,7 +5509,7 @@ return { EngineError, toArgs, makeScripts };
     if (Array.isArray(x?.point)) return x.point;
     if (x instanceof Spot || x instanceof Point) return K.glance(() => x.find(null).p);
     if (x instanceof Piece) return K.glance(() => x.mid0.find(null).p);
-    throw new Error(who + " 要一个点 [x, y, z](或零件的一处、上一次查到的结果),不是 " + JSON.stringify(x));
+    throw new Error(who + " expects [x, y, z], a part location or a previous query result, got " + JSON.stringify(x));
   };
   const hit = (who, r, names, more) => {
     const f = who === whole ? null : who.body.frame, h = { point: r.slice(0, 3), normal: r.slice(3, 6), ...more, piece: [who.name, names[r[7]]].filter(Boolean).join(".") };
@@ -5745,11 +5528,11 @@ return { EngineError, toArgs, makeScripts };
   };
   const lost = (p, given, { height, azimuth = 0 }, { size, world, local }) => {
     const m = (x) => +x.toFixed(3), inside = height >= 0 && height <= size, may = given.space !== "world" && typeof given.height === "number" && given.height >= Math.min(...world) && given.height <= Math.max(...world) ? local(given.height) : null;
-    return "表面查询没碰到 " + K.say(p) + ":高度 " + m(height) + ",它只有 0 … " + m(size) + " 米(从自己最低处量),在场景里是 " + world.map(m).join(" … ") + " 米。" +
-      (may !== null && !inside ? "给的像是场景高度,改成 surface({ height: " + m(may) + ", azimuth: " + m(azimuth) + " }),或加 space: \"world\"" : inside ? "高度在范围里,是这个方向上有洞或缝:加 reach: " + m(size * 0.05) + ",或换 azimuth" : "height 改到范围里,或写 \"50%\"");
+    return "Surface query missed " + K.say(p) + ": height " + m(height) + ", local range 0 … " + m(size) + " m from the lowest point; world range " + world.map(m).join(" … ") + " m. " +
+      (may !== null && !inside ? "This looks like a world height. Use surface({ height: " + m(may) + ", azimuth: " + m(azimuth) + " }) or add space: \"world\"" : inside ? "Height is in range but this direction crosses a gap. Add reach: " + m(size * 0.05) + " or change azimuth" : "Use a height in range or \"50%\"");
   };
   const other = (x, who) => {
-    if (!(x instanceof Piece)) throw new Error(who + " 要一个零件");
+    if (!(x instanceof Piece)) throw new Error(who + " expects a part");
     const { key, frame } = bodyOf(x);
     return { key, frame };
   };
@@ -5760,7 +5543,7 @@ return { EngineError, toArgs, makeScripts };
   const known = (o, l, who) => {
     if (!o || Array.isArray(o) || typeof o !== "object") throw new Error(who);
     const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + ";不认识 " + odd);
+    if (odd) throw new Error(who + "; unknown " + odd);
     return o;
   };
   const ways = (me) => ({
@@ -5770,8 +5553,8 @@ return { EngineError, toArgs, makeScripts };
     },
     raycast(ray) {
       return ask(me(this), "ray", ray, (r) => {
-        known(r, ["origin", "direction", "far"], "raycast 写成 { origin: [x, y, z], direction: [x, y, z] }");
-        return { origin: point(r.origin, "raycast 的 origin"), direction: r.direction, far: r.far };
+        known(r, ["origin", "direction", "far"], "Use raycast with { origin: [x, y, z], direction: [x, y, z] }");
+        return { origin: point(r.origin, "raycast origin"), direction: r.direction, far: r.far };
       });
     },
     closestPoint(p) {
@@ -5786,10 +5569,10 @@ return { EngineError, toArgs, makeScripts };
     surface(o) {
       const who = me(this), many = several(o), list = many ? o : [o], tall = low(who);
       const asked = list.map((x) => {
-        const { space, miss, height, ...more } = known(x, ["height", "azimuth", "offset", "reach", "axis", "space", "hit", "miss"], "surface 写成 { height: 1.2, azimuth: 45 }:height 从它最低处往上量(米),或 \"50%\";azimuth 0 是它的正面,正数转向画面左边(度)");
-        if (space !== undefined && space !== "local" && space !== "world") throw new Error("surface 的 space 写 \"local\"(从它最低处量,缺省)或 \"world\"(场景里的高度)");
-        if (![undefined, "outermost", "innermost", "all"].includes(more.hit)) throw new Error("surface 的 hit 写 \"outermost\"(缺省)、\"innermost\" 或 \"all\"");
-        const h = typeof height === "string" ? K.amount(height, tall.size, "surface 的 height") : space === "world" ? tall.local(height) : height;
+        const { space, miss, height, ...more } = known(x, ["height", "azimuth", "offset", "reach", "axis", "space", "hit", "miss"], "Use surface with { height: 1.2, azimuth: 45 }. Height is meters above the lowest point or \"50%\". Azimuth starts at the front and increases to screen left in degrees");
+        if (space !== undefined && space !== "local" && space !== "world") throw new Error("surface space must be \"local\" (default, from lowest point) or \"world\" (scene height)");
+        if (![undefined, "outermost", "innermost", "all"].includes(more.hit)) throw new Error("surface hit must be \"outermost\" (default), \"innermost\" or \"all\"");
+        const h = typeof height === "string" ? K.amount(height, tall.size, "surface height") : space === "world" ? tall.local(height) : height;
         return { ...more, height: h };
       });
       const { key, frame } = bodyOf(who), got = K.tellOff("__feel", { op: "surface", key, frame, list: asked });
@@ -5805,7 +5588,7 @@ return { EngineError, toArgs, makeScripts };
     },
     sampleSurface(o) {
       const who = me(this);
-      known(o, ["count", "spacing", "seed"], "sampleSurface 写成 { count: 200, seed: 1 } 或 { spacing: 0.05 }");
+      known(o, ["count", "spacing", "seed"], "Use sampleSurface with { count: 200, seed: 1 } or { spacing: 0.05 }");
       const { list, names } = plain(who, "sample", o);
       return list.map((r) => hit(who, r, names));
     },
@@ -5813,7 +5596,7 @@ return { EngineError, toArgs, makeScripts };
       return plain(me(this), "volume");
     },
     section(o) {
-      return plain(me(this), "section", known(o, ["axis", "at"], "section 写成 { axis: \"y\", at: 1.2 }(at 是米,或 \"50%\")"));
+      return plain(me(this), "section", known(o, ["axis", "at"], "Use section with { axis: \"y\", at: 1.2 } (meters or \"50%\")"));
     },
   });
   Object.assign(Piece.prototype, ways((p) => p), {
@@ -5837,7 +5620,7 @@ return { EngineError, toArgs, makeScripts };
     try {
       p = API.scene.get(path);
     } catch (e) {
-      if (e.message === "没有叫 " + path + " 的零件") return;
+      if (e.message === "No part named " + path + " in the scene") return;
       throw e;
     }
     const info = API.scene.describe(p, joints ? { source: true, joints: true } : { source: true });
@@ -5852,7 +5635,7 @@ return { EngineError, toArgs, makeScripts };
     if (!pixels.length) return out;
     const at = pixels.map((pixel) => pixel.map((n) => (n + 0.5) / cell));
     const { hits } = API.forge.view.pick({ view, at });
-    if (hits.length !== pixels.length) throw new Error("view.pick 返回数量与像素数不符");
+    if (hits.length !== pixels.length) throw new Error("view.pick result count does not match pixel count");
     const pieces = new Set(hits.map((h) => h?.piece)), cache = new Map();
     const describe = (name) => {
       if (!cache.has(name)) cache.set(name, describePath(name, pieces.has(name)));
@@ -5891,29 +5674,25 @@ return { EngineError, toArgs, makeScripts };
   K.ways = ways(() => whole);
 })();
 
-}],
-[2345, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { Piece } = K;
   const OWN = ["depth", "cover", "patch", "melt", "press", "against", "bank", "lip", "lumps", "steep", "least", "cell", "seed", "mat", "name"];
   const WHITE = { name: "雪", color: "#eef4fb", rough: 0.8, sheen: 0.2, on: [{ noise: 46, bump: 2.2, mix: 0 }, { noise: 9, bump: 0.7, mix: 0 }] };
   const each = (x) => [].concat(x).flatMap((q) => (q && !(q instanceof Piece) && Array.isArray(q.ids) ? K.landed(q).map((id) => Object.assign(K.make(id, "mesh", { id }, {}), { hidden: true })) : K.flat(q)));
   const lot = (x, who) => each(x).map((p) => {
-    if (!(p instanceof Piece)) throw new Error(who + " 写零件、几个零件或一群 crowd");
+    if (!(p instanceof Piece)) throw new Error(who + " expects a part, multiple parts or a crowd");
     const { key, frame } = K.bodyOf(p);
     return { key, frame };
   });
   const GREEN = { name: "苔", color: "#4a5722", rough: 0.97, sheen: 0.12, on: [{ noise: 45, color: "#66602a", mix: 0.55 }, { noise: 5, bump: 2.6, mix: 0.45, color: "#262d10" }, { noise: 1.4, bump: 0.5, mix: 0 }] };
   const lay = (title, called, look, base, OWN) => (on, o = {}) => {
     const l = each(on), odd = Object.keys(o).find((k) => !OWN.includes(k));
-    if (!l.length || l.some((p) => !(p instanceof Piece))) throw new Error(title + " 写成 " + title + "(零件, { depth: " + (typeof base === "function" ? 0.01 : base) + " }):落在它朝上露着的面上");
-    if (odd) throw new Error(title + " 不认识 " + odd + ":有 " + OWN.join("、"));
+    if (!l.length || l.some((p) => !(p instanceof Piece))) throw new Error(title + " expects " + title + "(part, { depth: " + (typeof base === "function" ? 0.01 : base) + " }) to cover exposed upward-facing surfaces");
+    if (odd) throw new Error(title + " does not recognize " + odd + ". Options: " + OWN.join(", "));
     const { mat, name = called, press = [], against = [], ...want } = { depth: typeof base === "function" ? base(l) : base, ...o };
-    const got = K.tellOff("__feel", { op: title, on: lot(l, title), press: lot(press, title + " 的 press"), against: lot(against, title + " 的 against"), ...want });
-    if (!got) throw new Error(called + "挂不住:" + l.map((p) => K.say(p)).join("、") + " 没有朝上、够宽的面");
+    const got = K.tellOff("__feel", { op: title, on: lot(l, title), press: lot(press, title + " press"), against: lot(against, title + " against"), ...want });
+    if (!got) throw new Error(title + " cannot settle on " + l.map((p) => K.say(p)).join(", ") + ": no upward-facing surface is wide enough");
     const id = K.fresh("_snow"), how = { key: got.key };
     return Object.assign(new Piece(name, "mesh", { id, box: got.box }, { mat: mat ?? look, float: true, through: true }), { own: true, redo: ["mesh.kept", how], asis: true });
   };
@@ -5921,12 +5700,8 @@ return { EngineError, toArgs, makeScripts };
   API.moss = lay("moss", "苔", GREEN, (l) => API.clamp(Math.max(...l.flatMap((p) => K.guessed(() => p.extent).map((x) => x * p.world().s))) * 0.06, 0.0015, 0.015), ["depth", "cover", "patch", "steep", "cell", "seed", "mat", "name"]);
 })();
 
-}],
-[19126, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS, Piece, Spot } = K;
   const plain = (x) => !!x && K.record(x);
   const args = (l, dflt) => (typeof l[0] === "string" ? l : [dflt, ...l]);
@@ -5934,26 +5709,26 @@ return { EngineError, toArgs, makeScripts };
   const point = (p, who) => {
     const v = p?.point ?? p;
     if (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) return v;
-    throw new Error(who + " 要一个点 [x, y, z],不是 " + K.lit(p));
+    throw new Error(who + " expects a point [x, y, z], got " + K.lit(p));
   };
 
   const CUT = ["at", "section", "turn", "scale", "facing", "point"];
   API.loft = (...l) => {
     const [name, cuts, o = {}] = args(l, "loft");
     K.allowed("loft", name, o, ["curve", "loop", "caps", "up"]);
-    if (!Array.isArray(cuts) || cuts.length < 2 || !cuts.every(plain)) throw new Error("loft 写成 loft(\"名\", [{ at: [x, y, z], section: 一圈点 | 半径 }, …]),至少两个截面");
+    if (!Array.isArray(cuts) || cuts.length < 2 || !cuts.every(plain)) throw new Error("Use loft(\"name\", [{ at: [x, y, z], section: ringOrRadius }, …]) with at least two sections");
     const sections = cuts.map((c, i) => {
-      const who = "loft “" + name + "” 第 " + (i + 1) + " 个截面", odd = Object.keys(c).find((k) => !CUT.includes(k));
-      if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + CUT.join("、"));
-      if (c.point && i > 0 && i < cuts.length - 1) throw new Error(who + ":point(收成一点)只能在头尾");
-      return { ...c, at: point(c.at, who + " 的 at"), section: c.point ? undefined : K.ring(c.section, who) };
+      const who = "loft “" + name + "” section " + (i + 1), odd = Object.keys(c).find((k) => !CUT.includes(k));
+      if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + CUT.join(", "));
+      if (c.point && i > 0 && i < cuts.length - 1) throw new Error(who + ": point can collapse only the first or last section");
+      return { ...c, at: point(c.at, who + " at"), section: c.point ? undefined : K.ring(c.section, who) };
     });
     return own(name, o, "mesh.loft", { sections, curve: o.curve, loop: o.loop, caps: o.caps, up: o.up, crease: o.crease });
   };
 
   const facing = (o, who) => {
     const f = o.face === undefined ? undefined : WORDS[o.face] ?? o.face;
-    if (f !== undefined && !(Array.isArray(f) && f.length === 3 && f.every(Number.isFinite))) throw new Error(who + " 的 face 写正面朝哪:\"left\"、\"top\" 或 [x, y, z]");
+    if (f !== undefined && !(Array.isArray(f) && f.length === 3 && f.every(Number.isFinite))) throw new Error(who + " face must specify the front direction: \"left\", \"top\" or [x, y, z]");
     return f;
   };
   const laid = (name, o, sheet, thick) => {
@@ -5964,26 +5739,26 @@ return { EngineError, toArgs, makeScripts };
   };
   const strand = (l, who, fit) => {
     const path = Array.isArray(l) ? l : l?.path, f = Array.isArray(l) ? undefined : l?.fold === true ? {} : l?.fold || undefined, odd = Array.isArray(l) || !l ? undefined : Object.keys(l).find((k) => !["path", "fold", "fit"].includes(k)) ?? Object.keys(f ?? {}).find((k) => !["from", "to", "round"].includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":写 { path: [点, …], fit: 米, fold: { from: 0.1, to: 0.7, round: 0.006 } }");
-    if (!Array.isArray(path) || path.length < 4) throw new Error(who + " 要一串至少 4 个点");
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Use { path: [point, …], fit: meters, fold: { from: 0.1, to: 0.7, round: 0.006 } }");
+    if (!Array.isArray(path) || path.length < 4) throw new Error(who + " requires at least 4 points");
     return { p: path.map((p) => point(p, who)), fit: l.fit ?? fit, fold: f && { from: f.from ?? 0, to: f.to ?? 1, round: f.round ?? 0.003 } };
   };
   const faired = (name, lines, o, who) => {
-    if (o.through || o.weights || o.loop) throw new Error(who + ":fit 不能和 through、weights、loop 一起写");
-    const fit = o.fit ?? 0.002, p = laid(name, o, { lines: lines.map((l, i) => strand(l, who + " 第 " + (i + 1) + " 条线", fit)), guides: (o.guides ?? []).map((l, i) => strand(l, who + " 第 " + (i + 1) + " 条引导线", fit)), both: !!o.both }, o.thick);
-    if (p.off.over > 1.001) engine.call("__warn", K.say(p) + " 顺不到要的误差以内,最远差 " + (p.off.most * 1000).toFixed(1) + " 毫米,在 [" + p.off.at.map((x) => x.toFixed(3)).join(", ") + "]:那一带的点抖得厉害,或者该有一条 fold");
+    if (o.through || o.weights || o.loop) throw new Error(who + ": fit cannot be combined with through, weights or loop");
+    const fit = o.fit ?? 0.002, p = laid(name, o, { lines: lines.map((l, i) => strand(l, who + " #" + (i + 1) + " curve", fit)), guides: (o.guides ?? []).map((l, i) => strand(l, who + " #" + (i + 1) + " guide curve", fit)), both: !!o.both }, o.thick);
+    if (p.off.over > 1.001) engine.call("__warn", K.say(p) + " exceeds the fit tolerance. Maximum deviation: " + (p.off.most * 1000).toFixed(1) + " mm at [" + p.off.at.map((x) => x.toFixed(3)).join(", ") + "]. Check for noisy points or add a fold there");
     return p;
   };
   API.sheet = (...l) => {
     const [name, net, o = {}] = args(l, "sheet"), who = "sheet “" + name + "”", loop = [].concat(o.loop ?? false), rows = Array.isArray(net) ? net.length : 0;
     K.allowed("sheet", name, o, ["thick", "weights", "through", "loop", "fit", "guides", "both", "face"]);
     if (o.fit !== undefined || rows > 1 && net.some((r) => r?.path)) {
-      if (rows < (o.both ? 2 : 3)) throw new Error(who + " 要至少三条线,从一边排到另一边");
+      if (rows < (o.both ? 2 : 3)) throw new Error(who + " requires at least " + (o.both ? 2 : 3) + " curves in order from one side to the other");
       return faired(name, net, o, who);
     }
-    if (o.guides || o.both) throw new Error(who + ":guides、both 要和 fit 一起写");
-    if (rows < 2 || !net.every((r) => Array.isArray(r) && r.length === net[0].length && r.length > 1)) throw new Error(who + " 要一张点的网:几行、每行一样多的 [x, y, z],至少 2 × 2");
-    if (o.weights && (o.weights.length !== rows || o.weights.some((r) => r.length !== net[0].length))) throw new Error(who + " 的 weights 要和点的网一样大:" + rows + " 行,每行 " + net[0].length + " 个数");
+    if (o.guides || o.both) throw new Error(who + ": guides and both require fit");
+    if (rows < 2 || !net.every((r) => Array.isArray(r) && r.length === net[0].length && r.length > 1)) throw new Error(who + " needs a rectangular grid of [x, y, z] points, at least 2 × 2");
+    if (o.weights && (o.weights.length !== rows || o.weights.some((r) => r.length !== net[0].length))) throw new Error(who + " weights must match the point grid: " + rows + " rows of " + net[0].length + " numbers");
     return laid(name, o, { net: net.map((r) => r.map((p) => point(p, who))), weights: o.weights, through: o.through, loop: [!!loop[0], !!loop[1]] }, o.thick);
   };
 
@@ -5998,24 +5773,24 @@ return { EngineError, toArgs, makeScripts };
       }
       if (ends) ends.push(sum);
     }
-    if (!Number.isFinite(sum) || sum <= 0) throw new Error("轮廓周长要是有限正数");
+    if (!Number.isFinite(sum) || sum <= 0) throw new Error("Contour perimeter must be finite and positive");
     return sum;
   };
   const sampleContour = (contour, o, target) => {
     if (!plain(o) || Object.keys(o).some((k) => !["count", "spacing", "start"].includes(k)) || ("count" in o) === ("spacing" in o))
-      throw new Error("轮廓采样写 sample({ count: 12 }) 或 sample({ spacing: 0.08 }),可加 start");
+      throw new Error("Use sample({ count: 12 }) or sample({ spacing: 0.08 }), optionally with start");
     const { count, spacing, start = 0 } = o;
-    if (!Number.isFinite(start) || start < 0 || start > 1) throw new Error("sample 的 start 要在 0 到 1 之间");
+    if (!Number.isFinite(start) || start < 0 || start > 1) throw new Error("sample start must be between 0 and 1");
     const byCount = "count" in o;
     if (byCount ? !Number.isSafeInteger(count) || count < 1 : !Number.isFinite(spacing) || spacing <= 0)
-      throw new Error("sample 的 count 要正整数,spacing 要有限正数(米)");
+      throw new Error("sample count must be a positive integer; spacing must be finite and positive (meters)");
     const points = contour.points, ends = [], length = perimeter(points, ends);
     let n = count;
     if (!byCount) {
       const ratio = length / spacing;
       n = Math.max(1, Math.ceil(ratio - 8 * Number.EPSILON * ratio));
     }
-    if (!Number.isSafeInteger(n) || n > 100000) throw new Error("sample 一次最多采 100000 个点,请减小 count 或增大 spacing");
+    if (!Number.isSafeInteger(n) || n > 100000) throw new Error("sample supports at most 100000 points. Reduce count or increase spacing");
     const samples = [], phase = start === 1 ? 0 : start;
     let edge = 0;
     for (let i = 0; i < n; i++) {
@@ -6042,20 +5817,20 @@ return { EngineError, toArgs, makeScripts };
       return sampleContour(this, o);
     }
     round(radius, o = {}) {
-      if (!Number.isFinite(radius) || radius <= 0) throw new Error("round 的半径要有限正数(米)");
-      if (!plain(o) || Object.keys(o).some((k) => k !== "segs")) throw new Error("圆角写 round(半径, { segs: 12 })");
+      if (!Number.isFinite(radius) || radius <= 0) throw new Error("round radius must be finite and positive (meters)");
+      if (!plain(o) || Object.keys(o).some((k) => k !== "segs")) throw new Error("Use round(radius, { segs: 12 })");
       const { segs = 12 } = o;
-      if (!Number.isInteger(segs) || segs < 2 || segs > 64) throw new Error("round 的 segs 要 2 到 64 的整数");
-      if (this.points.length * (segs + 1) > 1024) throw new Error("round 结果最多 1024 个点,请减少顶点或 segs");
+      if (!Number.isInteger(segs) || segs < 2 || segs > 64) throw new Error("round segs must be an integer from 2 to 64");
+      if (this.points.length * (segs + 1) > 1024) throw new Error("round output is limited to 1024 points. Reduce vertices or segs");
       return offset(this.rim, 0, 0, false, { radius, segs });
     }
     segment(from, to) {
       if (![from, to].every((s) => Number.isFinite(s) && s >= 0 && s <= 1))
-        throw new Error("segment(from, to) 的起终点要是 0 到 1 之间的有限数");
+        throw new Error("segment(from, to) requires finite endpoints between 0 and 1");
       if (from === 1) from = 0;
       if (to === 0) to = 1;
       if (from === to || (from === 0 && to === 1))
-        throw new Error("segment 起终点重合(0 和 1 是同一点),不能取空段或整圈,整圈请用 rim");
+        throw new Error("segment endpoints coincide (0 and 1 are the same point). Empty segments and full loops are invalid; use rim for the full loop");
       const points = this.points, ends = [], length = perimeter(points, ends), out = [];
       const push = (p) => {
         const last = out[out.length - 1];
@@ -6076,7 +5851,7 @@ return { EngineError, toArgs, makeScripts };
         take(from, 1);
         take(0, to);
       }
-      if (out.length < 2) throw new Error("segment 区段过短,无法得到两个不同的点");
+      if (out.length < 2) throw new Error("segment is too short for two distinct points");
       return out;
     }
     get rim() {
@@ -6088,11 +5863,11 @@ return { EngineError, toArgs, makeScripts };
   }
   K.isContour = (x) => x instanceof Contour;
   K.contour = (points) => {
-    if (!Array.isArray(points) || points.length < 3) throw new Error("scene.contour 要至少三个点: [[x, y, z], …]");
+    if (!Array.isArray(points) || points.length < 3) throw new Error("scene.contour requires at least three points: [[x, y, z], …]");
     const ring = Array.from(points, (p, i) => {
-      if (!Array.isArray(p) || p.length !== 3) throw new Error("scene.contour 第 " + (i + 1) + " 个点要写 [x, y, z]");
+      if (!Array.isArray(p) || p.length !== 3) throw new Error("scene.contour point " + (i + 1) + " must be [x, y, z]");
       const v = [p[0], p[1], p[2]];
-      if (!v.every(Number.isFinite)) throw new Error("scene.contour 第 " + (i + 1) + " 个点要三个有限数");
+      if (!v.every(Number.isFinite)) throw new Error("scene.contour point " + (i + 1) + " must contain three finite numbers");
       return v;
     });
     return offset(ring, 0, 0, true);
@@ -6100,25 +5875,25 @@ return { EngineError, toArgs, makeScripts };
   const offset = (points, distance, lift, design = false, rounding) => {
     const who = rounding ? "round" : design ? "scene.contour" : "edge.offset";
     const fail = (why) => { throw new Error(who + ": " + why); };
-    if (![distance, lift].every(Number.isFinite)) fail("写 offset(外扩米数, 沿法线移动米数),内缩用负数");
+    if (![distance, lift].every(Number.isFinite)) fail("Use offset(outwardMeters, normalMeters); use a negative distance for inset");
     const origin = points[0];
     const local = points.map((p) => V.sub(point(p, who), origin));
     const span = local.reduce((s, p) => Math.max(s, V.len(p)), 0), eps = Math.max(1e-8, span * 1e-6);
-    if (!Number.isFinite(span)) fail("坐标范围过大");
+    if (!Number.isFinite(span)) fail("Coordinate range too large");
     const closed = local.length > 0 && V.len(local[local.length - 1]) <= eps;
     if (closed) local.pop();
     const n = local.length;
-    if (n < 3 || (!design && !closed)) fail("要一条首尾重合的闭合边,至少三个不同的点");
+    if (n < 3 || (!design && !closed)) fail("Expected a closed edge with matching endpoints and at least three distinct points");
     const next = (i) => (i + 1) % n;
     const area = local.reduce((s, p, i) => V.add(s, V.cross(p, local[next(i)])), [0, 0, 0]);
     const size = V.len(area);
-    if (!Number.isFinite(size) || !(size > span * eps)) fail("轮廓退化或自交,没有稳定法线");
+    if (!Number.isFinite(size) || !(size > span * eps)) fail("Degenerate or self-intersecting contour has no stable normal");
     const normal = V.mul(area, 1 / size);
-    if (local.some((p) => Math.abs(V.dot(p, normal)) > eps)) fail("轮廓不在同一平面上");
+    if (local.some((p) => Math.abs(V.dot(p, normal)) > eps)) fail("Contour points are not coplanar");
     const flat = local.map((p) => V.flat(p, normal));
     const dirs = flat.map((p, i) => {
       const d = V.sub(flat[next(i)], p), length = V.len(d);
-      if (!(length > eps)) fail("有重复点或过短的边");
+      if (!(length > eps)) fail("Duplicate points or edges too short");
       return V.mul(d, 1 / length);
     });
     const out = dirs.map((d) => V.cross(d, normal));
@@ -6136,19 +5911,19 @@ return { EngineError, toArgs, makeScripts };
         }
       }
     };
-    simple(flat, "轮廓自交或自触");
+    simple(flat, "Contour crosses or touches itself");
     if (rounding) {
       const { radius, segs } = rounding;
       const corners = dirs.map((b, i) => {
         const a = dirs[(i + n - 1) % n], sin = V.dot(V.cross(a, b), normal);
-        if (!(sin > 1e-8)) fail("只支持严格凸多边形,不能有凹角、共线或退化转角");
+        if (!(sin > 1e-8)) fail("Only strictly convex polygons are supported; no concave, collinear or degenerate corners");
         const half = Math.atan2(sin, V.dot(a, b)) / 2;
         return { a, b, cut: radius * Math.tan(half), w: Math.cos(half) };
       });
       const ring = flat.flatMap((p, i) => {
         const { a, b, cut, w } = corners[i], j = next(i);
         if (!(V.len(V.sub(flat[j], p)) - cut - corners[j].cut > eps))
-          fail("第 " + (i + 1) + " 条边放不下相邻圆角,切点不能重合或交叠");
+          fail("Edge " + (i + 1) + " cannot fit adjacent fillets. Tangency points must not coincide or overlap");
         return Array.from({ length: segs + 1 }, (_, k) => {
           const t = k / segs, s = 1 - t, den = s * s + 2 * s * t * w + t * t;
           const delta = V.mul(V.sub(V.mul(b, t * t), V.mul(a, s * s)), cut / den);
@@ -6156,17 +5931,17 @@ return { EngineError, toArgs, makeScripts };
         });
       });
       const result = K.contour(ring);
-      if (result.points.length !== ring.length) fail("圆角接缝过短");
+      if (result.points.length !== ring.length) fail("Fillet seam too short");
       return result;
     }
     if (design) return new Contour(points.slice(0, n), normal);
     const moved = !distance ? flat : flat.map((p, i) => {
       const a = out[(i + n - 1) % n], b = out[i], k = 1 + V.dot(a, b);
-      if (k < 1 / 8) fail("转角过尖,斜接长度超过偏移量的 4 倍");
+      if (k < 1 / 8) fail("Corner too sharp: miter length exceeds four times the offset");
       return V.add(p, V.mul(V.add(a, b), distance / k));
     });
-    if (moved.some((p, i) => !(V.dot(V.sub(moved[next(i)], p), dirs[i]) > eps))) fail("偏移后有边消失或翻转,请减小距离");
-    if (distance) simple(moved, "偏移后轮廓自交或自触,请减小距离");
+    if (moved.some((p, i) => !(V.dot(V.sub(moved[next(i)], p), dirs[i]) > eps))) fail("Offset removes or reverses an edge. Reduce the distance");
+    if (distance) simple(moved, "Offset contour crosses or touches itself. Reduce the distance");
     const base = V.add(origin, V.mul(normal, lift));
     return new Contour(moved.map((p) => point(V.add(base, p), "edge.offset")), normal);
   };
@@ -6174,9 +5949,9 @@ return { EngineError, toArgs, makeScripts };
   class Edge {
     constructor(piece, x) {
       const words = [].concat(x ?? []).every((w) => typeof w === "string") ? [].concat(x ?? []) : null;
-      if (words && (!words.length || words.some((w) => !WORDS[w]))) throw new Error(K.say(piece) + " 的 edge 写一面 .edge(\"front\")、两面相交的 .edge(\"front\", \"top\"),或离边最近的一个点 .edge([x, y, z])");
+      if (words && (!words.length || words.some((w) => !WORDS[w]))) throw new Error(K.say(piece) + ": select one face with .edge(\"front\"), two intersecting faces with .edge(\"front\", \"top\") or the nearest edge with .edge([x, y, z])");
       const { key, frame } = K.bodyOf(piece), how = piece.redo?.[1];
-      this.told = { key, frame, who: piece.name, word: words?.join("\", \""), dir: words && Fr.dir(frame, V.norm(words.map((w) => WORDS[w]).reduce(V.add))), at: words ? undefined : point(x, K.say(piece) + " 的 edge"), sheet: how?.sheet && piece.stretch.every((k) => k === 1) ? how.sheet : undefined };
+      this.told = { key, frame, who: piece.name, word: words?.join("\", \""), dir: words && Fr.dir(frame, V.norm(words.map((w) => WORDS[w]).reduce(V.add))), at: words ? undefined : point(x, K.say(piece) + " edge"), sheet: how?.sheet && piece.stretch.every((k) => k === 1) ? how.sheet : undefined };
     }
     get points() {
       return K.tellOff("__feel", { op: "edge", ...this.told }).points;
@@ -6191,21 +5966,21 @@ return { EngineError, toArgs, makeScripts };
   K.rim = (piece, x) => new Edge(piece, x);
   K.seam = (a, b) => {
     const l = [a, b].map((e) => e?.rim ?? e);
-    if (!l.every((e) => e instanceof Edge)) throw new Error("scene.seam 写两条边:scene.seam(盖.edge(\"front\"), 翼子板.edge([x, y, z])),交回 gap 差几毫米、turn 折几度、bend 弯曲差百分之几");
+    if (!l.every((e) => e instanceof Edge)) throw new Error("scene.seam expects two edges: scene.seam(hood.edge(\"front\"), fender.edge([x, y, z])). Returns gap in mm, turn in degrees and bend as a percentage difference in curvature");
     return K.tellOff("__feel", { op: "seam", a: l[0].told, b: l[1].told });
   };
   API.fill = (...l) => {
     const [name, edges, o = {}] = args(l, "fill"), who = "fill “" + name + "”";
     K.allowed("fill", name, o, ["smooth", "thick", "face"]);
-    if (!Array.isArray(edges) || edges.length < 2 || edges.length > 4) throw new Error(who + " 要 2 到 4 条边:[盖.edge(\"front\"), 翼子板.edge([x, y, z]), 一串点, …]");
-    if (![undefined, 0, 1, 2].includes(o.smooth)) throw new Error(who + " 的 smooth 写 0(接上)、1(不折)、2(曲率也连)");
-    const list = edges.map((e) => e?.rim ?? e).map((e, i) => (e instanceof Edge ? e.told : { who: "点", points: [].concat(e).map((p) => point(p, who + " 第 " + (i + 1) + " 条边")) }));
+    if (!Array.isArray(edges) || edges.length < 2 || edges.length > 4) throw new Error(who + " expects 2 to 4 edges: [hood.edge(\"front\"), fender.edge([x, y, z]), points, …]");
+    if (![undefined, 0, 1, 2].includes(o.smooth)) throw new Error(who + " smooth must be 0 (position), 1 (tangent) or 2 (curvature continuity)");
+    const list = edges.map((e) => e?.rim ?? e).map((e, i) => (e instanceof Edge ? e.told : { who: "points", points: [].concat(e).map((p) => point(p, who + " #" + (i + 1) + " edge")) }));
     const sheet = { edges: list, smooth: o.smooth, face: facing(o, who) }, got = K.tellOff("__feel", { op: "fill", sheet, thick: o.thick }, who);
     return Object.assign(own(name, o, "mesh.kept", { key: got.key, sheet }, !o.thick), { spec: { id: K.fresh("_fill"), box: got.box } });
   };
 
   const work = (p, op, how) => {
-    if (p.ids) throw new Error(K.say(p) + " 已经造出来了:" + op + " 要写在出图、build() 之前");
+    if (p.ids) throw new Error(K.say(p) + " is already built. Call " + op + " before rendering or build()");
     const g = K.hold(p);
     p.spec = { ...p.spec, steps: [...p.spec.steps, { op, n: 0, how }] };
     K.touch(p);
@@ -6213,48 +5988,48 @@ return { EngineError, toArgs, makeScripts };
   };
   const root = (p, o, what, side) => {
     if (o.from !== undefined) {
-      if (!WORDS[o.from]) throw new Error(K.say(p) + " 的 " + what + ":from 写不动的那一头,left、right、top、bottom、front、back");
+      if (!WORDS[o.from]) throw new Error(K.say(p) + " " + what + ": from specifies the fixed end: left, right, top, bottom, front or back");
       return { axis: V.mul(WORDS[o.from], -1), still: 0 };
     }
     const e = K.glance(() => p.extent), k = [1, 0, 2].filter((i) => !side || Math.abs(side[i]) < 0.7).reduce((a, b) => (e[b] > e[a] * 1.001 ? b : a));
-    if (k !== 1 && what === "taper") throw new Error(K.say(p) + " 是横着的,taper 要写从哪头开始收:taper(0.4, { from: \"left\" })");
+    if (k !== 1 && what === "taper") throw new Error(K.say(p) + " is horizontal. Specify the starting end: taper(0.4, { from: \"left\" })");
     return { axis: [X, Y, Z][k], still: k === 1 ? 0 : 0.5 };
   };
   const mine = (id, s) => engine.call("mesh.warp", { id, ...s.how });
   Object.assign(K.work, {
-    bend: { say: "弯", run: mine },
-    twist: { say: "拧", run: mine },
-    taper: { say: "收", run: mine },
-    wrap: { say: "贴", run: (id, s) => engine.call("mesh.cling", { id, ...s.how }) },
-    quads: { say: "布线", run: (id, s, bare) => bare > 1 || engine.call("mesh.retopo", { id, ...s.how }) },
+    bend: { say: "bend", run: mine },
+    twist: { say: "twist", run: mine },
+    taper: { say: "taper", run: mine },
+    wrap: { say: "wrap", run: (id, s) => engine.call("mesh.cling", { id, ...s.how }) },
+    quads: { say: "retopology", run: (id, s, bare) => bare > 1 || engine.call("mesh.retopo", { id, ...s.how }) },
   });
   Object.assign(Piece.prototype, {
     bend(x, o = {}) {
-      const way = typeof x === "number" ? { front: x } : x, to = K.wordsOf(way, K.say(this) + " 的 bend").reduce((s, [, d, v]) => V.add(s, V.mul(d, Number(v))), [0, 0, 0]), deg = V.len(to);
-      if (!(deg > 0)) throw new Error(K.say(this) + " 的 bend 写成 bend({ front: 35 }):往哪边弯、从头到尾一共弯多少度");
+      const way = typeof x === "number" ? { front: x } : x, to = K.wordsOf(way, K.say(this) + " bend").reduce((s, [, d, v]) => V.add(s, V.mul(d, Number(v))), [0, 0, 0]), deg = V.len(to);
+      if (!(deg > 0)) throw new Error(K.say(this) + ": use bend({ front: 35 }) to specify direction and total bend in degrees");
       const dir = V.norm(to), at = root(this, o, "bend", dir);
-      if (Math.abs(V.dot(at.axis, dir)) > 0.01) throw new Error(K.say(this) + " 的 bend:弯的方向不能和 from 是同一根轴");
+      if (Math.abs(V.dot(at.axis, dir)) > 0.01) throw new Error(K.say(this) + ": bend direction cannot share the from axis");
       work(this, "bend", { how: "bend", to: dir, deg, ...at });
       return this;
     },
     twist(deg, o = {}) {
-      if (!Number.isFinite(deg)) throw new Error(K.say(this) + " 的 twist 要一个度数:从头到尾一共拧多少");
+      if (!Number.isFinite(deg)) throw new Error(K.say(this) + ": twist requires the total rotation in degrees");
       work(this, "twist", { how: "twist", deg, ...root(this, o, "twist") });
       return this;
     },
     taper(k, o = {}) {
       const l = Array.isArray(k) ? k : [1, k];
-      if (!l.every((x) => Number.isFinite(x) && x >= 0)) throw new Error(K.say(this) + " 的 taper 写另一头收到几倍(0.4),或从头到尾的一串倍数([1, 1.2, 0.3])");
+      if (!l.every((x) => Number.isFinite(x) && x >= 0)) throw new Error(K.say(this) + ": taper expects an end scale (0.4) or a sequence of scales ([1, 1.2, 0.3])");
       work(this, "taper", { how: "taper", scales: l, ...root(this, o, "taper") });
       return this;
     },
     quads(edge) {
-      if (!(edge > 0)) throw new Error(K.say(this) + " 的 quads 要格子边长(米):quads(0.02)");
+      if (!(edge > 0)) throw new Error(K.say(this) + ": quads needs a cell edge length in meters: quads(0.02)");
       work(this, "quads", { edge });
       return this;
     },
     wrap(x, o = {}) {
-      if (!(x instanceof Piece)) throw new Error(K.say(this) + " 的 wrap 要贴到一个零件上:wrap(瓶子, { at: 瓶子.front })");
+      if (!(x instanceof Piece)) throw new Error(K.say(this) + ": wrap requires a target part: wrap(bottle, { at: bottle.front })");
       K.allowed("wrap", this.name, o, ["at", "gap", "spin"]);
       const { key, frame } = K.bodyOf(x), s = K.spot(o.at ?? x.front, "front"), found = K.glance(() => s.find(null)), h = s instanceof Spot ? found : x.closestPoint(found.p);
       const n = h.normal ?? h.n, side = (d) => Fr.dir(frame, d), up = Math.abs(V.dot(n, side(Y))) > 0.9 ? side([0, 0, -1]) : side(Y);
@@ -6263,17 +6038,13 @@ return { EngineError, toArgs, makeScripts };
       work(this, "wrap", { key, frame: rel, pivot, gap: (o.gap ?? 0.0003) / size });
       K.links.push([this, x]);
       this.base = x;
-      return this.place((me) => { const g = Fr.then(x.seen(me.parent), rel); return { ...g, s: g.s * me.size / size }; }, "贴到别处");
+      return this.place((me) => { const g = Fr.then(x.seen(me.parent), rel); return { ...g, s: g.s * me.size / size }; }, "wrap onto another part");
     },
   });
 })();
 
-}],
-[10359, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS, Piece } = K;
   const plain = (x) => !!x && K.record(x) && !(x instanceof Piece);
   const VIEW = { top: [Z, X, Y], bottom: [X, Z, V.mul(Y, -1)], front: [X, Y, Z], back: [Y, X, V.mul(Z, -1)], left: [Y, Z, X], right: [Z, Y, V.mul(X, -1)] };
@@ -6305,7 +6076,7 @@ return { EngineError, toArgs, makeScripts };
     return shut ? out : [...out, q[m - 1]];
   };
   const curved = (line, who) => {
-    if (!Array.isArray(line) || line.length < 3) throw new Error(who + ":curve 要一圈至少 3 个点");
+    if (!Array.isArray(line) || line.length < 3) throw new Error(who + ": curve requires a loop of at least three points");
     const at = (p) => (Array.isArray(p) ? p : p.at), stops = line.map((p, i) => (Array.isArray(p) ? -1 : i)).filter((i) => i >= 0);
     if (!stops.length) return spline(line.map(at), true);
     const run = stops.map((s, k) => { const e = stops[(k + 1) % stops.length], n = (e - s + line.length - 1) % line.length + 1; return spline(Array.from({ length: n + 1 }, (_, i) => at(line[(s + i) % line.length])), false); });
@@ -6322,7 +6093,7 @@ return { EngineError, toArgs, makeScripts };
     });
     return run.flatMap((r, k) => {
       const end = turn[(k + 1) % run.length].cut, whole = r.reduce((s, p, i) => (i ? s + far(p, r[i - 1]) : 0), 0);
-      if (turn[k].cut + end > whole) throw new Error(who + ":圆角太大,两个拐角之间放不下");
+      if (turn[k].cut + end > whole) throw new Error(who + ": rounding radius too large for the distance between corners");
       const body = clip(clip(r, turn[k].cut).reverse(), end).reverse(), last = run[(k + run.length - 1) % run.length], from = clip([...last].reverse(), turn[k].cut)[0], w = Math.sin(turn[k].half);
       const arc = turn[k].cut > 0 ? Array.from({ length: 11 }, (_, i) => { const t = (i + 1) / 12, a = (1 - t) ** 2, b = 2 * t * (1 - t) * w, d = t * t; return [0, 1].map((q) => (a * from[q] + b * turn[k].c[q] + d * body[0][q]) / (a + b + d)); }) : [];
       return [...arc, ...body.slice(0, turn[(k + 1) % run.length].cut > 0 ? undefined : -1)];
@@ -6331,17 +6102,17 @@ return { EngineError, toArgs, makeScripts };
   const ring = (l, who) => {
     const got = l.curve ? curved(l.line, who) : K.ring(l.line, who);
     if (Array.isArray(got) && Array.isArray(got[0])) return got.map((p) => [p[0] + (l.at?.[0] ?? 0), p[1] + (l.at?.[1] ?? 0)]);
-    if (!Array.isArray(l.at) || l.at.length !== 2) throw new Error(who + " 的 line 写半径时要给圆心 at: " + WRITE[l.from]);
+    if (!Array.isArray(l.at) || l.at.length !== 2) throw new Error(who + " line requires a center at when specifying a radius: " + WRITE[l.from]);
     const [a, b] = [].concat(got), n = 180;
     return Array.from({ length: n }, (_, i) => [l.at[0] + a * Math.cos(2 * Math.PI * i / n), l.at[1] + (b ?? a) * Math.sin(2 * Math.PI * i / n)]);
   };
   const cuts = (l, o, inside, who) => [].concat(l ?? []).flatMap((c, i) => {
-    const name = who + " 的 " + (inside ? "inside" : "outside") + " 第 " + (i + 1) + " 条线", odd = plain(c) ? Object.keys(c).find((k) => !LINE.includes(k)) : "";
-    if (odd !== undefined) throw new Error(name + (odd ? " 不认识 " + odd + ":有 " + LINE.join("、") : ":写成 { from: \"top\", line: [[x, z], …] }"));
-    if (!VIEW[c.from]) throw new Error(name + " 的 from 写从哪边看:" + Object.keys(VIEW).join("、"));
+    const name = who + " " + (inside ? "inside" : "outside") + " #" + (i + 1) + " line", odd = plain(c) ? Object.keys(c).find((k) => !LINE.includes(k)) : "";
+    if (odd !== undefined) throw new Error(name + (odd ? " does not recognize " + odd + ". Options: " + LINE.join(", ") : ". Use { from: \"top\", line: [[x, z], …] }"));
+    if (!VIEW[c.from]) throw new Error(name + " from must specify a viewing side: " + Object.keys(VIEW).join(", "));
     const own = ring(c, name), side = c.from === "left" || c.from === "right", flat = (r) => (TURNED.includes(c.from) ? r.map(([a, b]) => [b, a]) : r), d = c.duct;
-    if (inside && c.both && side) throw new Error(name + ":侧面的 inside 不能 both,切好一边再 .clone(\"右\").mirror()");
-    if (d && (!plain(d) || !Array.isArray(d.to))) throw new Error(name + " 的 duct 写成 { to: [x, y, z] 或 [点, …], scale: 0.8 }");
+    if (inside && c.both && side) throw new Error(name + ": side views do not support inside: both. Cut one side then use .clone(\"right\").mirror()");
+    if (d && (!plain(d) || !Array.isArray(d.to))) throw new Error(name + " duct expects { to: [x, y, z], scale: 0.8 } or a list of points for to");
     const over = (r) => r.map(([a, b]) => [-a, b]), turn = (d, k) => d && { to: (Array.isArray(d.to[0]) ? d.to : [d.to]).map((p) => [p[0] * k, p[1], p[2]]), scale: d.scale };
     const one = (from, rings, k) => ({ axes: VIEW[from], rings: rings.map(flat), inside, gap: c.gap ?? o.gap, hem: c.hem ?? o.hem, lip: c.lip ?? o.lip, round: c.round ?? o.round, through: c.through, duct: turn(d, k) });
     if (!c.both) return [one(c.from, [own], 1)];
@@ -6362,16 +6133,16 @@ return { EngineError, toArgs, makeScripts };
   };
   API.dent = (...l) => {
     const [name, base, o = {}] = typeof l[0] === "string" ? l : ["dent", ...l], who = "dent “" + name + "”";
-    if (!(base instanceof Piece) || !VIEW[o.from] || !Array.isArray(o.edges) || o.edges.length < 2) throw new Error(who + " 写成 dent(\"凹面\", 底面, { from: \"left\", edges: [{ line: [[z, y], …], join: 2 }, …], depth: 0.06 }):几条边首尾相连围成一圈,join 2、1 光顺接上,0 折一道棱,\"open\" 断开");
+    if (!(base instanceof Piece) || !VIEW[o.from] || !Array.isArray(o.edges) || o.edges.length < 2) throw new Error(who + " expects dent(\"recess\", base, { from: \"left\", edges: [{ line: [[z, y], …], join: 2 }, …], depth: 0.06 }). Connect edges end to end in a loop. Use join 2 or 1 for smooth joins, 0 for a crease or \"open\" for a break");
     K.allowed("dent", name, o, ["from", "edges", "depth", "both"]);
     const sides = o.edges.map((e, i) => {
-      const own = who + " 第 " + (i + 1) + " 条边";
-      if (!plain(e) || !(String(e.join ?? 2) in JOIN) || !Array.isArray(e.line) || e.line.length < 2 || !e.line.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) throw new Error(own + " 写成 { line: [" + WRITE[o.from] + ", …], join: 2 | 1 | 0 | \"open\" }");
+      const own = who + " #" + (i + 1) + " edge";
+      if (!plain(e) || !(String(e.join ?? 2) in JOIN) || !Array.isArray(e.line) || e.line.length < 2 || !e.line.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) throw new Error(own + " expects { line: [" + WRITE[o.from] + ", …], join: 2 | 1 | 0 | \"open\" }");
       return { line: e.line.length > 2 ? spline(e.line, false) : e.line, join: JOIN[e.join ?? 2] };
     });
     sides.forEach((s, i) => {
       const n = sides[(i + 1) % sides.length], a = s.line.at(-1), b = n.line[0], gap = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (gap > 0.002) throw new Error(who + " 第 " + (i + 1) + " 条边的尾和下一条的头差 " + (gap * 1000).toFixed(1) + " 毫米:按顺序首尾相连围一圈");
+      if (gap > 0.002) throw new Error(who + " #" + (i + 1) + " edge endpoint differs from the start of the next edge by " + (gap * 1000).toFixed(1) + " mm. Connect edges end to end in order to close the loop");
       n.line[0] = a;
     });
     const all = sides.flatMap((s) => s.line), open = sides.find((s) => s.join < 0), depth = Array.isArray(o.depth) ? o.depth : [[...(open ? middle(open.line) : [0, 1].map((k) => all.reduce((s, p) => s + p[k], 0) / all.length)), o.depth ?? 0.03]];
@@ -6383,24 +6154,20 @@ return { EngineError, toArgs, makeScripts };
   };
   API.panel = (...l) => {
     const [name, base, o = {}] = typeof l[0] === "string" ? l : ["panel", ...l], who = "panel “" + name + "”";
-    if (!(base instanceof Piece)) throw new Error(who + " 写成 panel(\"引擎盖\", 底面, { inside: { from: \"top\", line: [[x, z], …] }, gap: 0.004, hem: 0.015, round: 0.0015 }):底面是 sheet、fill 或别的零件");
+    if (!(base instanceof Piece)) throw new Error(who + " expects panel(\"hood\", base, { inside: { from: \"top\", line: [[x, z], …] }, gap: 0.004, hem: 0.015, round: 0.0015 }). The base may be a sheet, fill or another part");
     K.allowed("panel", name, o, OWN);
     const list = [...cuts(o.inside, o, true, who), ...cuts(o.outside, o, false, who)], rim = o.rim === true ? { hem: o.hem, round: o.round, lip: o.lip } : o.rim;
-    if (!list.length && !rim) throw new Error(who + " 要给 inside(留线里面)或 outside(挖掉线里面)");
+    if (!list.length && !rim) throw new Error(who + " requires inside (keep interior) or outside (remove interior)");
     const got = K.tellOff("__feel", { op: "panel", of: under(base), cuts: list, rim, thick: o.thick }, who);
-    if (!got) throw new Error(who + " 切完什么也不剩");
-    got.missed.forEach((k) => engine.call("__warn", who + " 的第 " + (k + 1) + " 刀没碰到面:看看 from 和线的位置"));
+    if (!got) throw new Error(who + " has nothing left after cutting");
+    got.missed.forEach((k) => engine.call("__warn", who + " cut " + (k + 1) + " missed the surface. Check from and line placement"));
     const { inside, outside, gap, hem, round, lip, thick, skin, rim: _, ...more } = o;
     return Object.assign(new Piece(name, "mesh", { id: K.fresh("_panel"), box: got.box }, more), { own: true, redo: ["mesh.kept", { key: got.key, cut: thick ? (skin ? { mat: K.paint(skin) } : null) : undefined }, !thick], asis: true });
   };
 })();
 
-}],
-[6753, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr } = K;
   const six = (v) => +v.toFixed(5);
   const spin = ({ at, axis, slide }, v) => {
@@ -6480,52 +6247,49 @@ return { EngineError, toArgs, makeScripts };
         return { who: j.who, range: [Math.min(...ends), Math.max(...ends)].map(six), ...told({ hit: hit?.hit, most: Math.max(0, ...runs.map((x) => x.most)), steps: runs.reduce((s, x) => s + x.steps, 0), rough: runs.some((x) => x.rough) }, r), ...(hit && { stops: six(t(hit, hit.hit.u)) }) };
       });
     }
-    const names = [...new Set(all.map((j) => j.of))], HOW = "{ 门轴: [0, 90], 抽屉: [0, 0.4, 0.5, 1] }:从几到几,后两个是时间线上的起止(0 到 1,不写就是全程)";
-    if (!plan || typeof plan !== "object" || Array.isArray(plan) || !Object.keys(plan).length) throw new Error("sweep 的第二个写 " + HOW);
+    const names = [...new Set(all.map((j) => j.of))], HOW = "{ hinge: [0, 90], drawer: [0, 0.4, 0.5, 1] }: start and end values, then optional timeline start and end (0 to 1, default: entire timeline)";
+    if (!plan || typeof plan !== "object" || Array.isArray(plan) || !Object.keys(plan).length) throw new Error("sweep expects a second argument like " + HOW);
     const moves = Object.entries(plan).map(([n, x]) => {
       const l = all.filter((j) => j.of === n || j.who === n);
-      if (l.length !== 1) throw new Error("sweep " + (l.length ? "叫 " + n + " 的关节不止一个,写全:" + l.map((j) => j.who).join("、") : "没有叫 " + n + " 的关节:有 " + names.join("、")));
-      if (!Array.isArray(x) || ![2, 4].includes(x.length) || !x.every(Number.isFinite) || x.length === 4 && !(x[2] >= 0 && x[3] <= 1 && x[2] < x[3])) throw new Error("sweep 的 " + n + " 写成 " + HOW);
+      if (l.length !== 1) throw new Error("sweep " + (l.length ? "Multiple joints named " + n + ". Specify the full name: " + l.map((j) => j.who).join(", ") : "No joint named " + n + ". Available: " + names.join(", ")));
+      if (!Array.isArray(x) || ![2, 4].includes(x.length) || !x.every(Number.isFinite) || x.length === 4 && !(x[2] >= 0 && x[3] <= 1 && x[2] < x[3])) throw new Error("sweep " + n + " expects " + HOW);
       return { j: l[0], n, from: x[0], to: x[1], a: x[2] ?? 0, b: x[3] ?? 1 };
     });
     const r = rig(moves.map((m) => m.j), ways), at = (m, u) => API.lerp(m.from, m.to, API.clamp((u - m.a) / (m.b - m.a), 0, 1));
     for (const m of moves) {
       const l = r.range(m.j);
-      for (const v of [m.from, m.to]) if (l && (v < l[0] - 1e-9 || v > l[1] + 1e-9)) throw new Error("sweep 的 " + m.n + " 只能 " + l.map(six).join(" … ") + ",给的是 " + v);
+      for (const v of [m.from, m.to]) if (l && (v < l[0] - 1e-9 || v > l[1] + 1e-9)) throw new Error("sweep " + m.n + " must be " + l.map(six).join(" … ") + ", got " + v);
     }
     const out = chase(r, (u) => new Map(moves.map((m) => [m.j, at(m, u)]))), stop = out.hit?.u ?? (out.stuck ? out.end : null);
-    return { ...told(out, r), ...(stop !== null && { ok: false, stops: six(stop), joints: Object.fromEntries(moves.map((m) => [m.n, six(at(m, stop))])) }), ...(out.stuck && !out.hit && { stuck: "这几个关节的值凑不到一起" }) };
+    return { ...told(out, r), ...(stop !== null && { ok: false, stops: six(stop), joints: Object.fromEntries(moves.map((m) => [m.n, six(at(m, stop))])) }), ...(out.stuck && !out.hit && { stuck: "These joint values cannot be satisfied simultaneously" }) };
   };
 })();
 
-}],
-[10225, () => {
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { V, Fr, WORDS, Piece, Spot } = K;
   const faces = ["right", "bottom", "back", "left", "top", "front"];
   const sides = ["left", "right", "up", "down", "front", "back", "ownLeft", "ownRight"];
-  const names = ["宽", "高", "深"];
+  const names = ["width", "height", "depth"];
   const positive = (x) => Number.isFinite(x) && x > 0;
   const axis = (d) => d.findIndex(Boolean);
   const check = (o, keys, who) => {
-    if (!o || !K.record(o) || Object.keys(o).some((k) => !keys.includes(k))) throw new Error(who + " 要对象,只接受 " + keys.join("、"));
+    if (!o || !K.record(o) || Object.keys(o).some((k) => !keys.includes(k))) throw new Error(who + " requires an object with only the following keys: " + keys.join(", "));
   };
   const meters = (x = 0) => {
-    if (!Number.isFinite(x) || x < 0) throw new Error("gap 要非负数(米)");
+    if (!Number.isFinite(x) || x < 0) throw new Error("gap must be nonnegative (meters)");
     return x;
   };
   const margins = (o, who) => {
     check(o, ["gap"], who);
     const { gap = 0 } = o;
-    if (typeof gap !== "number") check(gap, faces, who + " 的 gap");
+    if (typeof gap !== "number") check(gap, faces, who + " gap");
     return faces.map((k) => meters(typeof gap === "number" ? gap : gap[k]));
   };
   const inset = (size, g, who) => {
     const inner = size.map((x, i) => x - (g[i] + g[i + 3]));
     const i = inner.findIndex((x) => !positive(x));
-    if (i >= 0) throw new Error(who + " 留缝后没有净" + names[i] + ",请减小 gap");
+    if (i >= 0) throw new Error(who + " leaves no usable " + names[i] + ". Reduce gap");
     return [inner, size.map((_, i) => (g[i] - g[i + 3]) / 2)];
   };
   const trackSizes = (tracks, available) => {
@@ -6534,7 +6298,7 @@ return { EngineError, toArgs, makeScripts };
       if (track === "auto") track = "1fr";
       const match = typeof track === "string" && /^(\d*\.?\d+)(fr|%)$/.exec(track);
       const value = match ? Number(match[1]) : track;
-      if (!positive(value)) throw new Error("split 的 tracks[" + j + "] 要正数(米)、正数fr、正百分比或 auto");
+      if (!positive(value)) throw new Error("split tracks[" + j + "] must be positive meters, a positive fr value, a positive percentage or auto");
       if (match && match[2] === "fr") {
         weight += value;
         return -value;
@@ -6544,20 +6308,20 @@ return { EngineError, toArgs, makeScripts };
       return length;
     });
     const rest = available - used, tolerance = available * 1e-12;
-    if (rest < -tolerance) throw new Error("split 的 tracks 超过留缝后的可用空间");
-    if (!weight && rest > tolerance) throw new Error("split 的 tracks 未填满可用空间,请补足尺寸或加入 fr");
-    if (weight && rest <= tolerance) throw new Error("split 的 tracks 没有为 fr 留出空间");
+    if (rest < -tolerance) throw new Error("split tracks exceed available space after gaps");
+    if (!weight && rest > tolerance) throw new Error("split tracks do not fill the available space. Increase sizes or add fr units");
+    if (weight && rest <= tolerance) throw new Error("split tracks leave no room for fr units");
     return sizes.map((x) => {
       const length = x < 0 ? rest * (-x / weight) : x;
-      if (!positive(length)) throw new Error("split 的 tracks 尺寸超出有效范围");
+      if (!positive(length)) throw new Error("split track sizes are out of range");
       return length;
     });
   };
   const itemLimit = 100000;
   const fixedRow = (span, item, count, spacing) => {
-    if (!positive(item)) throw new Error("split 的 item 要正数(米)");
+    if (!positive(item)) throw new Error("split item must be positive (meters)");
     const autoGap = spacing === "auto";
-    if (autoGap && count === "auto") throw new Error("split 的 count 和 gap 不能同时为 auto");
+    if (autoGap && count === "auto") throw new Error("split count and gap cannot both be auto");
     let gap = autoGap ? 0 : meters(spacing);
     const tolerance = span * 1e-12;
     const rest = (n) => span - (n * item + (n - 1) * gap);
@@ -6570,12 +6334,12 @@ return { EngineError, toArgs, makeScripts };
       }
       count = lo;
     } else if (!Number.isSafeInteger(count) || count < 1) {
-      throw new Error("split 定宽时 count 要正整数或 auto");
+      throw new Error("Fixed-width split count must be a positive integer or auto");
     }
-    if (count > itemLimit) throw new Error("split 定宽一次最多 " + itemLimit + " 件");
+    if (count > itemLimit) throw new Error("Fixed-width split supports at most " + itemLimit + " items");
     if (count < 2) gap = 0;
     const free = rest(count);
-    if (free < -tolerance) throw new Error("split 放不下指定的 item、count 和 gap");
+    if (free < -tolerance) throw new Error("Specified item, count and gap do not fit");
     if (autoGap && count > 1 && free > tolerance) gap = free / (count - 1);
     return { count, gap };
   };
@@ -6587,9 +6351,9 @@ return { EngineError, toArgs, makeScripts };
       return room({ ...f, t: Fr.point(f, offset) }, inner);
     },
     face(side, thickness) {
-      if (!faces.includes(side)) throw new Error("face 的 side 要面:" + faces.join("、"));
+      if (!faces.includes(side)) throw new Error("face side must name a face: " + faces.join(", "));
       const d = WORDS[side], i = axis(d);
-      if (!positive(thickness) || thickness > size[i]) throw new Error("face 的 thickness 要正数(米),不能超过空间的" + names[i]);
+      if (!positive(thickness) || thickness > size[i]) throw new Error("face thickness must be positive (meters) and cannot exceed the available " + names[i]);
       const span = [...size];
       span[i] = thickness;
       const offset = V.mul(d, (size[i] - thickness) / 2);
@@ -6598,9 +6362,9 @@ return { EngineError, toArgs, makeScripts };
     avoid(o) {
       check(o, ["along", "obstacles", "gap"], "avoid");
       const { along, obstacles } = o, gap = meters(o.gap);
-      if (!sides.includes(along)) throw new Error("avoid 的 along 要方向:" + sides.join("、"));
+      if (!sides.includes(along)) throw new Error("avoid along must name a direction: " + sides.join(", "));
       const pieces = new Set(Array.isArray(obstacles) ? obstacles : [obstacles]);
-      for (const p of pieces) if (!(p instanceof Piece)) throw new Error("avoid 的 obstacles 要零件或零件数组");
+      for (const p of pieces) if (!(p instanceof Piece)) throw new Error("avoid obstacles must be a part or an array of parts");
       const d = WORDS[along], i = axis(d), half = size.map((x) => x / 2);
       const eps = size.map((x) => Math.max(1e-8, x * 5e-7));
       const cuts = [];
@@ -6631,21 +6395,21 @@ return { EngineError, toArgs, makeScripts };
     split(o) {
       check(o, ["along", "count", "tracks", "gap", "item"], "split");
       const { along, tracks, item } = o, fixed = "item" in o;
-      if (!sides.includes(along)) throw new Error("split 的 along 要方向:" + sides.join("、"));
-      if (("count" in o) === ("tracks" in o)) throw new Error("split 的 count 和 tracks 必须二选一");
-      if ("tracks" in o && (!Array.isArray(tracks) || !tracks.length)) throw new Error("split 的 tracks 要非空数组");
+      if (!sides.includes(along)) throw new Error("split along must name a direction: " + sides.join(", "));
+      if (("count" in o) === ("tracks" in o)) throw new Error("split requires exactly one of count and tracks");
+      if ("tracks" in o && (!Array.isArray(tracks) || !tracks.length)) throw new Error("split tracks must be a nonempty array");
       const d = WORDS[along], i = axis(d);
       let count = tracks ? tracks.length : o.count, gap;
       if (fixed) {
-        if (tracks) throw new Error("split 的 item 和 tracks 不能同时使用");
+        if (tracks) throw new Error("split cannot combine item and tracks");
         ({ count, gap } = fixedRow(size[i], item, count, o.gap));
       } else {
         gap = meters(o.gap);
-        if (!Number.isSafeInteger(count) || count < 1) throw new Error("split 的 count 要正整数");
+        if (!Number.isSafeInteger(count) || count < 1) throw new Error("split count must be a positive integer");
       }
       const available = size[i] - gap * (count - 1);
       const equal = fixed ? item : available / count;
-      if (!positive(equal)) throw new Error("split 留缝后没有净" + names[i] + ",请减小 gap 或格数");
+      if (!positive(equal)) throw new Error("split leaves no usable " + names[i] + " after gaps. Reduce gap or cell count");
       const lengths = tracks && trackSizes(tracks, available), gaps = [];
       const at = (step, length) => {
         const span = [...size];
@@ -6666,51 +6430,51 @@ return { EngineError, toArgs, makeScripts };
     fit(target, o = {}) {
       const [inner, offset] = inset(size, margins(o, "fit"), "fit");
       const p = typeof target === "function" ? target(dims(inner)) : target;
-      if (!(p instanceof Piece)) throw new Error("fit 要一个零件,用函数时记得 return 零件");
+      if (!(p instanceof Piece)) throw new Error("fit expects a part. If using a function, return the part");
       const place = (me, rough) => {
-        if (me.nudges.length || me.guest) throw new Error(K.say(me) + " 不能带偏移或附着关系 fit,请用独立零件");
+        if (me.nudges.length || me.guest) throw new Error(K.say(me) + " cannot be fitted with offsets or attachments. Use a standalone part");
         const extent = V.mul(me.extent, rough.s);
         extent.forEach((x, i) => {
-          if (!Number.isFinite(x) || x < 0 || x > inner[i] + 1e-9) throw new Error(K.say(me) + " 放不进格子:" + names[i] + " " + x + " 米,净" + names[i] + "只有 " + inner[i] + " 米");
+          if (!Number.isFinite(x) || x < 0 || x > inner[i] + 1e-9) throw new Error(K.say(me) + " does not fit in the cell: " + names[i] + " " + x + " m, available " + names[i] + " is only " + inner[i] + " m");
         });
         return Fr.then(f, { ...rough, t: V.sub(offset, Fr.point(rough, me.mid)) });
       };
-      if (p.parent) throw new Error(K.say(p) + " 已在组里,请 fit 整组或先 fit 再分组");
-      p.open("放进格子");
+      if (p.parent) throw new Error(K.say(p) + " already belongs to a group. Fit the group or fit before grouping");
+      p.open("fit into cell");
       place(p, { ...Fr.ID, s: p.size, flip: p.flip });
-      return p.place(place, "放进格子");
+      return p.place(place, "fit into cell");
     },
   });
 
   const face = (s) => {
-    if (!(s instanceof Spot) || s.constructor !== Spot || s.piece?.kind !== "box" || s.sky || s.end !== undefined || s.turns.length || Object.keys(s.off).length) throw new Error("scene.between 要两块 box 的原始面,如 left.right、right.left");
+    if (!(s instanceof Spot) || s.constructor !== Spot || s.piece?.kind !== "box" || s.sky || s.end !== undefined || s.turns.length || Object.keys(s.off).length) throw new Error("scene.between requires original faces of two boxes, e.g. left.right and right.left");
     return s.piece;
   };
   const board = (p) => {
     const f = p.world(), size = V.mul(p.extent, f.s);
-    if (!positive(f.s) || !size.every(positive)) throw new Error(K.say(p) + " 的板尺寸和缩放要为正");
+    if (!positive(f.s) || !size.every(positive)) throw new Error(K.say(p) + " board dimensions and scale must be positive");
     return { f, size };
   };
   K.between = (a, b, o = {}) => {
     const first = face(a), second = face(b), g = margins(o, "scene.between");
     const A = board(first), B = board(second), f = { ...A.f, s: 1 };
     const normal = Fr.dirBack(f, Fr.dir(B.f, b.d));
-    if (V.len(V.add(a.d, normal)) > 1e-7) throw new Error("scene.between 要两个平行、朝向相反的面");
+    if (V.len(V.add(a.d, normal)) > 1e-7) throw new Error("scene.between requires parallel faces pointing in opposite directions");
     const delta = Fr.pointBack(f, B.f.t), i = axis(a.d);
     const center = [0, 0, 0];
     const span = A.size.map((x, j) => {
       const d = Fr.dirBack(B.f, Fr.dir(f, Fr.ID.m[j]));
       const k = d.findIndex((v) => Math.abs(v) > 0.5);
-      if (k < 0 || d.some((v, h) => h !== k && Math.abs(v) > 1e-7)) throw new Error("scene.between 不支持板边斜交,请对齐两板的局部轴");
+      if (k < 0 || d.some((v, h) => h !== k && Math.abs(v) > 1e-7)) throw new Error("scene.between does not support skewed edges. Align the local axes of the boards");
       const y = B.size[k], c = delta[j];
       if (j === i) {
         const gap = c * a.d[i] - (x + y) / 2;
-        if (!(gap > 1e-9)) throw new Error("scene.between 两面背向、相贴或穿插,没有正净距");
+        if (!(gap > 1e-9)) throw new Error("scene.between has no positive clearance: faces point away, touch or intersect");
         center[j] = a.d[i] * (x + gap) / 2;
         return gap;
       }
       const lo = Math.max(-x / 2, c - y / 2), hi = Math.min(x / 2, c + y / 2);
-      if (!(hi - lo > 1e-9)) throw new Error("scene.between 两板在" + names[j] + "度方向没有重叠");
+      if (!(hi - lo > 1e-9)) throw new Error("scene.between: boards do not overlap along the " + names[j] + " axis");
       center[j] = (lo + hi) / 2;
       return hi - lo;
     });
@@ -6719,12 +6483,8 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[19622, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece, Spot } = K;
   const labels = K.labels = new Map(), below = new Map();
   K.names = () => {
@@ -6784,11 +6544,11 @@ return { EngineError, toArgs, makeScripts };
     if (x instanceof Spot) return named(x.piece);
     if (x instanceof Piece) {
       const l = K.sealed(x) ? [K.label(x)].filter(Boolean) : K.inner(x).map(K.label).filter(Boolean);
-      if (!l.length) throw new Error(K.say(x) + " 不在场景里:它是挖洞用的、藏起来的,或者还没放进去");
+      if (!l.length) throw new Error(K.say(x) + " is not in the scene: used as a cutter, hidden or not added yet");
       return l;
     }
     if (typeof x === "string") return x;
-    throw new Error("要写零件或名字,不是 " + String(x));
+    throw new Error("Expected a part or name, got " + String(x));
   };
   const where = (e) => {
     for (const l of String(e?.stack ?? "").split("\n")) {
@@ -6836,14 +6596,14 @@ return { EngineError, toArgs, makeScripts };
       if (p) return [p];
     }
     for (const [p, l] of labels) if (K.sealed(p)) for (const [x, rel] of K.rels(p)) if (rel && fits(l + "." + rel, q)) return [x];
-    if (!engine.call("stage.list", {}).objects.some((o) => o.id === q)) throw new Error("没有叫 " + q + " 的零件");
+    if (!engine.call("stage.list", {}).objects.some((o) => o.id === q)) throw new Error("No part named " + q + " in the scene");
     const p = API.solid(q);
     p.hidden = true;
     return [p];
   };
   const joints = (who) => {
     const want = who === undefined ? null : [].concat(named(who)), got = (K.joints ?? []).filter((j) => !want || want.some((x) => j.who.startsWith(x + ".") || fits(j.who, x))).map(({ names, ...j }) => ({ ...j, ids: names }));
-    if (!got.length) throw new Error((want ? want.join("、") + " 里" : "场景里") + "没有写 hinge(门轴)或 rail(滑轨)的零件");
+    if (!got.length) throw new Error((want ? want.join(", ") + ": " : "Scene: ") + "no parts with hinge or rail");
     return got;
   };
   const host = (path) => {
@@ -6864,15 +6624,15 @@ return { EngineError, toArgs, makeScripts };
     engine.call("__placed", { put: K.roots().length + kept.size, names: many([...[...kept].map((n) => [n]), ...K.roots().map((p) => [p.name])]).slice(0, 8), left: many(left) });
   };
   const manual = () => {
-    if (K.all.length || K.sites.size) throw new Error("scene.manual() 要写在建任何东西之前(import 下面第一行):它管的是整个脚本");
+    if (K.all.length || K.sites.size) throw new Error("scene.manual() affects the whole script. Call it immediately after imports before building anything");
     K.manual = true;
   };
   const add = (...l) => {
     const all = l.flatMap(function flat(x) { return x?.each ? [x.left, x.right].flatMap(flat) : Array.isArray(x) ? x.flatMap(flat) : [x]; });
-    if (!K.manual) throw new Error("这个脚本建出来就自动进场景,不用 add;想自己决定哪些进场景,在第一行写 scene.manual()");
+    if (!K.manual) throw new Error("Parts are added automatically. To use add explicitly, start with scene.manual()");
     for (const p of all) {
       if (typeof p === "string") {
-        if (!engine.call("stage.list", {}).objects.some((o) => o.id === p)) throw new Error("工作台上没有叫 " + p + " 的物体");
+        if (!engine.call("stage.list", {}).objects.some((o) => o.id === p)) throw new Error("No object named " + p + " on the workbench");
         kept.add(p);
         continue;
       }
@@ -6880,8 +6640,8 @@ return { EngineError, toArgs, makeScripts };
         p.added = true;
         continue;
       }
-      if (!(p instanceof Piece)) throw new Error("scene.add 要零件(或物体名),不是 " + String(p));
-      if (p.parent) throw new Error(K.say(p) + " 已经在 " + K.say(p.parent) + " 里了:add 那个组就行;还想单独放一份写 .clone()");
+      if (!(p instanceof Piece)) throw new Error("scene.add expects a part or object name, got " + String(p));
+      if (p.parent) throw new Error(K.say(p) + " already belongs to " + K.say(p.parent) + ". Add that group or use .clone() for a separate copy");
       p.added = true;
     }
     K.epoch++;
@@ -6998,24 +6758,24 @@ return { EngineError, toArgs, makeScripts };
   };
   const describe = (p, filter = {}) => {
     const factory = K.factoryModel(p);
-    if (!factory && !(p instanceof Piece)) throw new Error("scene.describe 要零件、导入工厂或 .derive 返回的工厂");
+    if (!factory && !(p instanceof Piece)) throw new Error("scene.describe expects a part, imported factory or .derive factory");
     if (!filter || !K.record(filter) || Object.keys(filter).some((k) => k !== "param" && k !== "slot" && (factory || (k !== "source" && k !== "joints"))))
-      throw new Error('scene.describe 可选 param、slot,零件还可写 source: true、joints: true');
+      throw new Error('scene.describe accepts param and slot; parts also accept source: true and joints: true');
     const source = data(filter, "source");
-    if (source !== undefined && typeof source !== "boolean") throw new Error("scene.describe 的 source 要布尔值");
+    if (source !== undefined && typeof source !== "boolean") throw new Error("scene.describe source must be boolean");
     const joints = !factory && data(filter, "joints");
-    if (joints !== undefined && typeof joints !== "boolean") throw new Error("scene.describe 的 joints 要布尔值");
+    if (joints !== undefined && typeof joints !== "boolean") throw new Error("scene.describe joints must be boolean");
     const model = factory ?? K.modelOf(p.unit);
     const out = factory ? { name: short(factory.id), kind: "factory", derived: factory.derived } : { name: short(p.name), kind: p.kind };
     const keys = Object.keys(model?.schema ?? {}), slots = new Map(model?.bindings);
     const select = (list, key, label, limit) => {
       const name = data(filter, key);
       if (name === undefined) return list.slice(0, limit);
-      if (typeof name !== "string") throw new Error("scene.describe 的 " + key + " 要名字字符串");
-      if (!list.includes(name)) throw new Error("没有" + label + "“" + short(name) + "”" + (list.length ? ",例如 " + list.slice(0, 6).map(short).join("、") : ""));
+      if (typeof name !== "string") throw new Error("scene.describe " + key + " requires a name string");
+      if (!list.includes(name)) throw new Error("Unknown " + label + "“" + short(name) + "”" + (list.length ? ", e.g. " + list.slice(0, 6).map(short).join(", ") : ""));
       return [name];
     };
-    const params = select(keys, "param", "参数", 48), selected = select([...slots.keys()], "slot", "槽位", 32);
+    const params = select(keys, "param", "parameter ", 48), selected = select([...slots.keys()], "slot", "slot ", 32);
     if (model) {
       const { schema, part, presets, preset } = model, names = Object.keys(presets);
       const current = factory ? factory.current : (k) => data(p.unit.params, k);
@@ -7052,7 +6812,7 @@ return { EngineError, toArgs, makeScripts };
     return view(to, {}).slice(0, 3);
   };
   const free = (on, { size = [0.1, 0.1, 0.1], gap = 0, count = 4, on: top } = {}) => {
-    if (!Array.isArray(size) || size.length !== 3 || !size.every((x) => x > 0)) throw new Error("freeSpace 的 size 写要放的东西多大:[宽, 高, 深](米)");
+    if (!Array.isArray(size) || size.length !== 3 || !size.every((x) => x > 0)) throw new Error("freeSpace size must specify [width, height, depth] in meters");
     return ask("free", on, () => ({ size, gap, n: count, top: named(top) }));
   };
   Piece.prototype.freeSpace = function (o) {
@@ -7102,12 +6862,8 @@ return { EngineError, toArgs, makeScripts };
   });
 })();
 
-}],
-[11832, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, Piece, Spot } = K;
   const neg = (v) => V.mul(v, -1);
   const waiting = [], molds = new Set();
@@ -7116,7 +6872,7 @@ return { EngineError, toArgs, makeScripts };
   const GRID = ["on", "cols", "rows", "stagger", "margin", "size"];
   const known = (o, l, who) => {
     const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + l.join("、"));
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
   };
   class Crowd {
     constructor(name) {
@@ -7130,12 +6886,12 @@ return { EngineError, toArgs, makeScripts };
   const every = (p) => (K.sealed(p) ? [p] : [p, ...p.kids.flatMap(every)]);
   const spot = (q, who) => {
     if (Array.isArray(q) && q.length === 3 && q.every(Number.isFinite)) return { at: q };
-    if (!q || typeof q !== "object" || q instanceof Piece) throw new Error(who + " 的位置清单里每一项写 [x, y, z]、{ at, spin, scale, lean } 或 { point, normal }");
+    if (!q || typeof q !== "object" || q instanceof Piece) throw new Error(who + " positions must be [x, y, z], { at, spin, scale, lean } or { point, normal }");
     const at = q.at ?? q.point, up = V.norm(q.normal ?? Y), odd = Object.keys(q).find((k) => !["at", "point", "normal", "spin", "scale", "lean", "kind", "who", "distance"].includes(k));
-    if (!at || odd) throw new Error(who + " 的位置清单" + (odd ? "不认识 " + odd : "里有一项没写 at") + ":每一项写 [x, y, z]、{ at, spin, scale, lean } 或 { point, normal }");
+    if (!at || odd) throw new Error(who + " position list: " + (odd ? "unknown key " + odd : "an entry is missing at") + ". Use [x, y, z], { at, spin, scale, lean } or { point, normal } for each entry");
     let m = Fr.basis(up, Z);
     if (q.spin) m = Fr.basis(up, V.turn(m[2], up, q.spin));
-    for (const [, d, deg] of K.wordsOf(q.lean, who + " 的 lean")) {
+    for (const [, d, deg] of K.wordsOf(q.lean, who + " lean")) {
       const k = V.norm(V.cross(up, Fr.app(m, d)));
       m = m.map((c) => V.turn(c, k, deg));
     }
@@ -7144,14 +6900,14 @@ return { EngineError, toArgs, makeScripts };
 
   const sorts = (who, kinds, o) => {
     const l = typeof kinds === "function" ? Array.from({ length: o.vary ?? 4 }, (_, k) => kinds(k)) : [].concat(kinds instanceof Piece || typeof kinds === "string" ? [kinds] : kinds);
-    if (!l.length) throw new Error(who + " 要给至少一种东西:crowd(\"林子\", [松, 桦], { … })");
+    if (!l.length) throw new Error(who + " requires at least one variant: crowd(\"forest\", [pine, birch], { … })");
     const names = new Map();
     return l.map((x) => {
       const [one, part] = Array.isArray(x) && x.length === 2 && typeof x[1] === "number" ? x : [x, 1];
-      if (!(one instanceof Piece) && typeof one !== "string") throw new Error(who + " 的每一种写零件、物体名,或 [零件, 占几份]" + (one === undefined ? ":函数没有把零件交回来,花括号里要写 return" : ""));
+      if (!(one instanceof Piece) && typeof one !== "string") throw new Error(who + " variants must be parts, object names or [part, weight]" + (one === undefined ? ": function did not return a part. Use return inside braces" : ""));
       if (one instanceof Piece) {
-        if (one.parent) throw new Error(who + ":" + K.say(one) + " 已经在 " + K.say(one.parent) + " 里了");
-        if (one.how && !one.shell) throw new Error(who + ":" + K.say(one) + " 是样板,不要自己摆位置;原点贴地、正面朝前造好就行");
+        if (one.parent) throw new Error(who + ":" + K.say(one) + " already belongs to " + K.say(one.parent) + " (group)");
+        if (one.how && !one.shell) throw new Error(who + ":" + K.say(one) + " is a template. Do not place it separately. Build it facing forward with the origin at ground level");
         one.hidden = true;
       }
       const name = String(one), n = (names.get(name) ?? 0) + 1;
@@ -7190,7 +6946,7 @@ return { EngineError, toArgs, makeScripts };
   const line = (x, who) => {
     if (x instanceof Piece) {
       const l = x.path?.() ?? x.redo?.[1].path, f = x.world();
-      if (!l) throw new Error(who + " 的 along 要一根有走向的零件(tube、limb、ribbon)或一串点");
+      if (!l) throw new Error(who + " along requires a directional part (tube, limb, ribbon) or a list of points");
       return l.map((q) => Fr.point(f, q));
     }
     const pts = x.map((q) => (Array.isArray(q) ? (q.length === 2 ? [q[0], 0, q[1]] : q) : K.spot(q, "mid0").find(null).p));
@@ -7208,7 +6964,7 @@ return { EngineError, toArgs, makeScripts };
   const face = (x, g, who) => {
     const b = x instanceof Piece ? x.extent : null, s = K.spot(x, b && b[1] < Math.min(b[0], b[2]) ? "top" : "front"), a = s.find(null), p = s.piece, n = a.n, flat = n[1] > 0.7;
     if (!p) {
-      if (!g.size) throw new Error(who + " 的 grid 没有靠着零件时要写 size: [宽, 高]");
+      if (!g.size) throw new Error(who + " grid requires size: [width, height] when not attached to a part");
       return { at: a.p, right: X, up: Z.map((v) => -v), normal: Y, size: g.size };
     }
     const f = p.world(), up = V.norm(V.flat(flat ? neg(a.m[2]) : Y, n)), right = V.norm(V.cross(up, n));
@@ -7216,7 +6972,7 @@ return { EngineError, toArgs, makeScripts };
     const [r0, r1] = wide(right), [u0, u1] = wide(up), [m0, m1] = [].concat(g.margin ?? 0, g.margin ?? 0).slice(0, 2);
     const at = V.add(V.add(f.t, V.mul(right, (r0 - r1) / 2)), V.add(V.mul(up, (u0 - u1) / 2), V.mul(n, wide(n)[0])));
     const size = g.size ?? [r0 + r1 - 2 * m0, u0 + u1 - 2 * m1];
-    if (Math.min(...size) <= 0) throw new Error(who + " 的 grid:" + K.say(p) + " 这一面只有 " + (r0 + r1).toFixed(2) + " × " + (u0 + u1).toFixed(2) + " 米,扣掉 margin 就没地方了");
+    if (Math.min(...size) <= 0) throw new Error(who + " grid: " + K.say(p) + " face spans only " + (r0 + r1).toFixed(2) + " × " + (u0 + u1).toFixed(2) + " m. No space remains after margin");
     return { at, right, up, normal: n, size };
   };
   const shade = (fn, box) => {
@@ -7234,7 +6990,7 @@ return { EngineError, toArgs, makeScripts };
     if (o.list) jobs.push({ ...a, list: o.list.map((q) => spot(q, who)) });
     else if (o.grid) {
       const g = o.grid;
-      known(g, GRID, who + " 的 grid");
+      known(g, GRID, who + " grid");
       for (const [i, x] of [].concat(g.on ?? [[0, 0, 0]]).entries()) jobs.push({ ...a, seed: (a.seed ?? 1) + i * 101, grid: { ...face(Array.isArray(x) || x instanceof Piece || x instanceof Spot ? x : g.on, g, who), cols: g.cols, rows: g.rows, stagger: g.stagger } });
     } else if (o.along) {
       const many = Array.isArray(o.along) && Array.isArray(o.along[0]) && Array.isArray(o.along[0][0]);
@@ -7257,7 +7013,7 @@ return { EngineError, toArgs, makeScripts };
     }
     const n = Object.values(sum).reduce((x, y) => x + y, 0);
     c.crowd.count = n;
-    engine.call("__echo", name + ":" + n + " 件" + (Object.keys(sum).length > 1 ? "(" + Object.entries(sum).map(([k, v]) => k + " " + v).join("、") + ")" : ""));
+    engine.call("__echo", name + ":" + n + " instances" + (Object.keys(sum).length > 1 ? "(" + Object.entries(sum).map(([k, v]) => k + " " + v).join(", ") + ")" : ""));
   };
 
   API.crowd = (name, kinds, o = {}) => {
@@ -7265,7 +7021,7 @@ return { EngineError, toArgs, makeScripts };
     const who = "crowd “" + name + "”";
     if (Array.isArray(o)) o = { list: o };
     else known(o, KEYS, who);
-    if ([o.list, o.grid, o.along, o.on ?? o.area].filter((x) => x !== undefined).length === 0) throw new Error(who + " 要写摆在哪:一串位置 [[x, y, z], …],或 on: 地面(铺满一片)、area: [宽, 深]、along: 路(沿一条线)或 grid: { on: 墙.front }(排格子)");
+    if ([o.list, o.grid, o.along, o.on ?? o.area].filter((x) => x !== undefined).length === 0) throw new Error(who + " requires positions [[x, y, z], …], on: ground (surface), area: [width, depth], along: path or grid: { on: wall.front }");
     const c = { name: K.unique(name), who, o, list: sorts(who, kinds, o), crowd: new Crowd(name), site: new Error() };
     waiting.push(c);
     K.crowds.add(c.crowd);
@@ -7313,7 +7069,7 @@ return { EngineError, toArgs, makeScripts };
   API.garden = (name, plants, o = {}) => {
     const who = "garden “" + name + "”", rings = (x) => (x === undefined ? [] : typeof x[0][0] === "number" ? [x] : x), grown = Object.entries(plants).filter(([, p]) => p.plant), quiet = K.quiet;
     known(o, BED, who);
-    for (const [k, p] of Object.entries(plants)) known(p, LIKES, who + " 的 " + k);
+    for (const [k, p] of Object.entries(plants)) known(p, LIKES, who + " " + k);
     for (const [, p] of grown) if (p.plant instanceof Piece) p.plant.hidden = true;
     let r;
     K.quiet = true;
@@ -7326,22 +7082,18 @@ return { EngineError, toArgs, makeScripts };
     }
     const at = new Map(grown.map(([k], i) => [k, i]));
     if (grown.length) API.crowd(name, grown.map(([, p]) => p.plant), r.list.filter((q) => at.has(q.kind)).map((q) => ({ ...q, kind: at.get(q.kind) })));
-    engine.call("__echo", name + ":" + Object.entries(r.kinds).map(([k, n]) => k + " " + n).join("、") + ",地 " + r.area + " 平方米,日照 " + r.sun + ",湿 " + r.wet + ",盐 " + r.salt);
+    engine.call("__echo", name + ":" + Object.entries(r.kinds).map(([k, n]) => k + " " + n).join(", ") + ", area " + r.area + " m², sunlight " + r.sun + ", moisture " + r.wet + ", salinity " + r.salt);
     return r.list;
   };
 })();
 
-}],
-[1262, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const asked = engine.call("__asked", 0);
   const LEVELS = { fine: 0.5, normal: 1, low: 6, poly: 40 };
   const rough = (x) => {
     const n = typeof x === "number" ? x : LEVELS[x];
-    if (!(n > 0)) throw new Error("detail 要是 " + Object.keys(LEVELS).join("、") + " 或一个正数(1 = 平常,越大越粗):" + x);
+    if (!(n > 0)) throw new Error("detail must be " + Object.keys(LEVELS).join(", ") + " or a positive number (1 = normal, larger = coarser): " + x);
     [K.detail, K.facets] = [n, x === "poly"];
   };
   let own = false;
@@ -7367,18 +7119,14 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[21590, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece } = K;
   const lin = (c) => (typeof c === "string" ? [1, 3, 5].map((i) => { const x = parseInt(c.slice(i, i + 2), 16) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }) : c);
   const pick = (who, o, own) => {
-    if (!K.record(o)) throw new Error(who + " 的参数写成 { … }:有 " + own.join("、"));
+    if (!K.record(o)) throw new Error(who + " expects options { … }. Available: " + own.join(", "));
     const odd = Object.keys(o).find((k) => !own.includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + own.join("、"));
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + own.join(", "));
     return o;
   };
   const ACROSS = 0.4096, LOGS = 8;
@@ -7455,13 +7203,13 @@ return { EngineError, toArgs, makeScripts };
       Object.assign(this, { kind, spec, used: 0, key: K.short(JSON.stringify([kind, spec])) });
     }
     with(o) {
-      return new Stock(this.kind, { ...this.spec, ...pick(this.kind + " 的 with", o, KINDS[this.kind].own) });
+      return new Stock(this.kind, { ...this.spec, ...pick(this.kind + " with", o, KINDS[this.kind].own) });
     }
     body() {
       return KINDS[this.kind].body?.(this.spec);
     }
     cut(o = {}) {
-      return new Cut(this, pick(this.kind + " 的 cut", o, KINDS[this.kind].cut ?? CUT), {});
+      return new Cut(this, pick(this.kind + " cut", o, KINDS[this.kind].cut ?? CUT), {});
     }
   }
   const CUT = ["w", "h", "d", "turn", "leaf", "match", "from", "off", "grain", "log", "depth", "fold", "mm", "tile", "tie", "many", "wrap"];
@@ -7488,9 +7236,9 @@ return { EngineError, toArgs, makeScripts };
 
   const WORK = { polish: [0.6], coat: [1, "wood stone porous rock cast plaster metal fabric hide"], fill: [1, "wood porous"], split: [8, "rock", 500], wear: [0.5, "rock"], rain: [1, "cast", 100], turned: [0.5, "metal"], brush: [0.5, "metal"], tarnish: [0.4, "metal"], sheen: [0.3, "fabric"], ripe: [0.8, "rind"], bloom: [0.5, "rind"], bake: [0.6, "crumb"] };
   for (const [name, [usual, kinds, top = 1]] of Object.entries(WORK)) Cut.prototype[name] = function (k = usual) {
-    const { kind } = this.stock, can = () => Object.entries(WORK).filter(([, w]) => !w[1] || w[1].split(" ").includes(kind)).map(([n]) => n).join("、");
-    if (kinds && !kinds.split(" ").includes(kind)) throw new Error(kind + " 没有 " + name + " 这道做工,能写 " + can());
-    if (!(typeof k === "number" && k >= 0 && k <= top)) throw new Error(name + " 写 0 到 " + top + " 的数");
+    const { kind } = this.stock, can = () => Object.entries(WORK).filter(([, w]) => !w[1] || w[1].split(" ").includes(kind)).map(([n]) => n).join(", ");
+    if (kinds && !kinds.split(" ").includes(kind)) throw new Error(kind + " does not support the " + name + " finish. Available: " + can());
+    if (!(typeof k === "number" && k >= 0 && k <= top)) throw new Error(name + " expects a number from 0 to " + top + " inclusive");
     return this.done({ [name]: k });
   };
 
@@ -7500,13 +7248,13 @@ return { EngineError, toArgs, makeScripts };
     API.forge.call("mat.set", { name: id, color: "#ffffff", set: { "surf.rough": this.gloss, "surf.metal": 0, "surf.cavity": 0.001, "spec.strength": +(0.6 + 0.6 * k).toFixed(3), ...(coat ? { "surf.coat": coat, "surf.coat_rough": 0.08 } : {}) } });
     return id;
   };
-  const fits = (who, size, want) => size.forEach((x, i) => { if (x > want[i] + 0.0005) throw new Error(who + "不够大:要 " + size.map((q) => q.toFixed(3)).join(" × ") + " 米,切下来的只有 " + want.map((q) => q.toFixed(3)).join(" × ")); });
+  const fits = (who, size, want) => size.forEach((x, i) => { if (x > want[i] + 0.0005) throw new Error(who + " is too small. Required: " + size.map((q) => q.toFixed(3)).join(" × ") + " m, cut size: " + want.map((q) => q.toFixed(3)).join(" × ")); });
   const CORE = 0.045, BARK = 0.025;
   const leaves = (c, wide, long, who) => {
     const { turn = 0, leaf = 0.2, match = "mix", off = [0, 0], log, depth } = c.how, R = c.stock.spec.log / 1000, flat = turn > 45, mix = match === "mix", out = [];
     const n = parseInt(c.stock.key.slice(0, 5), 36) % 9973 + c.nth * 17.3, dice = (i, k) => API.rand(n + i * k), far = (i) => (depth !== undefined ? depth : CORE + 0.35 * R * (mix ? dice(i, 2.3) : dice(1, 2.3)));
     const room = flat ? 2 * Math.sqrt(Math.max(0, R * R - far(0) ** 2)) : R - CORE;
-    if (leaf > room + 1e-6) throw new Error(who + ":一张木皮 " + leaf + " 米宽,这根料(半径 " + R + " 米)这么切最宽 " + room.toFixed(3) + " 米;leaf 改小,或者料的 log(半径,毫米)改大,现在是 " + c.stock.spec.log);
+    if (leaf > room + 1e-6) throw new Error(who + ": veneer width " + leaf + " m exceeds the limit for this log (radius " + R + " m). Maximum cut width: " + room.toFixed(3) + " m. Reduce leaf or increase log (radius in mm), currently " + c.stock.spec.log);
     for (let i = 0, at = 0; at < wide - 1e-6; i++) {
       const k = mix ? leaf * (0.72 + 0.56 * dice(i, 13.7)) : leaf, w = wide - at < k + leaf * 0.2 ? wide - at : k, tip = dice(i, 6.1) - 0.5, steep = mix && !flat && dice(i, 8.7) < 0.16;
       const tilt = (flat ? turn - 90 : turn) + (mix ? 14 * (dice(i, 3.3) - 0.5) + (steep ? 45 : 0) : 0), u = [API.cosd(tilt), API.sind(tilt), 0], m = [-API.sind(tilt), API.cosd(tilt), 0], flip = match === "book" && i % 2 ? -1 : 1;
@@ -7525,7 +7273,7 @@ return { EngineError, toArgs, makeScripts };
     const c = m instanceof Stock ? m.cut() : m, { stock: { kind } } = c, own = KINDS[kind], lay = own.lay?.(c.how);
     if (p) p.stock = c;
     if (p && (own.saw || !own.mat)) sheets.set(p, c);
-    if (!p && !own.mat) throw new Error(kind + " 要切到零件上,这里只能写 look 的数值,或 fabric、hide、metal");
+    if (!p && !own.mat) throw new Error(kind + " must be cut onto a part. Only numeric look settings, fabric, hide or metal are allowed here");
     return { mat: c.mat, ...(lay ? { lay } : {}) };
   };
   K.stockOf = (m) => (m instanceof Stock || m instanceof Cut ? m : null);
@@ -7537,10 +7285,10 @@ return { EngineError, toArgs, makeScripts };
   });
   K.hewn = (p) => { for (let q = p; q; q = q.parent) if (q.stock) return true; return false; };
   const lay = (p, c) => {
-    const f = p.world(), who = K.say(p) + " 的料", [w, h, d] = p.extent, mid = p.mid, free = loose(c), whole = free && [w, h, d].sort((a, b) => a - b)[1] < c.stock.spec.log / 1000 - CORE - BARK;
+    const f = p.world(), who = K.say(p) + " stock", [w, h, d] = p.extent, mid = p.mid, free = loose(c), whole = free && [w, h, d].sort((a, b) => a - b)[1] < c.stock.spec.log / 1000 - CORE - BARK;
     if (c.how.wrap) {
       const { w: a, h: b, grain } = c.how;
-      if (!(a > 0 && b > 0)) throw new Error(who + ":wrap 顺着零件自己的 UV(米)铺木皮,cut 里写 w(横着纹)和 h(顺着纹)");
+      if (!(a > 0 && b > 0)) throw new Error(who + ": wrap follows the part UVs in meters. Specify w (across grain) and h (along grain) in cut");
       return { wrap: true, turn: grain === "w", face: {}, leaves: leaves(c, a, b, who) };
     }
     const how = whole ? { ...c.how, w, h, d } : c.how;
@@ -7560,10 +7308,10 @@ return { EngineError, toArgs, makeScripts };
     return { face: { from: Fr.point(f, front), u: Fr.dir(f, u), v: Fr.dir(f, v) }, leaves: list, edge: { at: [0.12, 0.004, 0], row: list[0].row } };
   };
   const slab = (top, c) => {
-    const f = top.world(), who = K.say(top) + " 的料", s = KINDS[c.stock.kind].data(c.stock.spec, c.finish), { how } = c, [w, h, d] = top.extent, mid = top.mid, level = how.d !== undefined && how.h === undefined, off = [...(how.off ?? [0, 0]), 0.034 * c.nth];
+    const f = top.world(), who = K.say(top) + " stock", s = KINDS[c.stock.kind].data(c.stock.spec, c.finish), { how } = c, [w, h, d] = top.extent, mid = top.mid, level = how.d !== undefined && how.h === undefined, off = [...(how.off ?? [0, 0]), 0.034 * c.nth];
     const tall = how.fold && level ? h : 0, side = !level && w < d, size = level ? [w + 2 * tall, d] : [side ? d : w, h], want = [(how.w ?? size[0] - 2 * tall) + 2 * tall, (level ? how.d : how.h) ?? size[1]];
     fits(who, size, want);
-    if (!how.tile && (want[0] > s.size[0] || want[1] > s.size[1])) throw new Error(who + ":要 " + want.map((q) => q.toFixed(2)).join(" × ") + " 米的板,这块石头只有 " + s.size.slice(0, 2).join(" × ") + " 米;拆成几刀,或者把料的 block 写大");
+    if (!how.tile && (want[0] > s.size[0] || want[1] > s.size[1])) throw new Error(who + ": requires a slab of " + want.map((q) => q.toFixed(2)).join(" × ") + " m, but this stone is only " + s.size.slice(0, 2).join(" × ") + " m. Split into multiple cuts or increase block");
     const E = [1, 0, 0], N = [0, 1, 0], Q = [0, 0, -1], all = (p) => (p.kids.length && p.kind === "group" ? p.kids.flatMap(all) : [p]);
     const AXES = { T: [E, Q, N], R: [[0, -1, 0], Q, E], L: [N, Q, [-1, 0, 0]], F: [E, N, [0, 0, 1]], S: [Q, N, E] }, FROM = { T: [0, h / 2, 0], R: [w / 2, h / 2, 0], L: [-w / 2, h / 2, 0], F: [0, 0, d / 2], S: [w / 2, 0, 0] };
     const piece = (p) => {
@@ -7573,7 +7321,7 @@ return { EngineError, toArgs, makeScripts };
       return { ...base, at: [off[0] - size[0] / 2 + leaf + (i * leaf - size[0] / 2), off[1], off[2] + i * 0.034], to: [[-1, 0, 0], [0, 1, 0], [0, 0, -1]] };
     };
     const got = API.forge.call("stock.slab", { id: c.mat, stock: s, ...(how.fullBack === true && { fullBack: true }), mm: dot ?? (how.mm ?? 1) * rough, rough: c.gloss, pieces: all(top).map(piece).filter((x) => x.ids.length) });
-    if (got.mm > got.asked * 1.01) engine.call("__warn", who + ":一张图放不下,从每点 " + got.asked + " 毫米放粗到 " + got.mm.toFixed(2) + " 毫米;拆成几刀就能更细");
+    if (got.mm > got.asked * 1.01) engine.call("__warn", who + ": texture exceeds one image. Increased pixel size from " + got.asked + " mm to " + got.mm.toFixed(2) + " mm. Use multiple cuts for finer detail");
   };
   KINDS.bark.mat = (c) => {
     const { tile = [1.1, 1.1], mm = 1.1 } = c.how, id = c.shine("皮_" + K.short(JSON.stringify([c.stock.key, c.how, c.finish])));
@@ -7637,7 +7385,7 @@ return { EngineError, toArgs, makeScripts };
     const rocks = new Map(), cells = [], at = [];
     let x = 0, y = 0, tall = 0;
     list.forEach((c, i) => {
-      if (!(c instanceof Cut) || !["rock", "stone", "porous"].includes(c.stock.kind)) throw new Error("faces 第 " + (i + 1) + " 块要写成 rock({…}).cut({ w, h }),stone、porous 也行");
+      if (!(c instanceof Cut) || !["rock", "stone", "porous"].includes(c.stock.kind)) throw new Error("faces entry " + (i + 1) + " must use rock({…}).cut({ w, h }); stone and porous are also supported");
       const { w = 0.3, h = w, turn = 0 } = c.how, own = KINDS[c.stock.kind].data(c.stock.spec, c.finish), key = JSON.stringify(own), far = (k) => 9 * API.rand(i * 7.7 + k);
       if (x + w > wide + 1e-6) [x, y, tall] = [0, y + tall, 0];
       if (!rocks.has(key)) rocks.set(key, [rocks.size, own]);
@@ -7651,18 +7399,14 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[20238, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece } = K, { define, lin } = K.stocks;
   const core = (p) => (p.kind === "csg" && p.kids.length ? core(p.kids[0]) : p), whole = (p) => (p.kind === "group" ? p.kids.flatMap(whole) : [p]);
   const SPUN = ["lathe", "cylinder", "torus", "ball"], SIDE = { w: 0, h: 1, d: 2 };
   const course = (p, grain) => {
     const q = core(p), f = q.world(), run = q.redo?.[1].path ?? (q.path && !q.pinned ? q.path() : null), size = q.extent;
-    if (grain !== undefined && grain !== "around" && !(grain in SIDE)) throw new Error(K.say(p) + " 的 grain 写 \"around\"(绕着自己的竖轴)或 \"w\"、\"h\"、\"d\"(顺着宽、高、深)");
+    if (grain !== undefined && grain !== "around" && !(grain in SIDE)) throw new Error(K.say(p) + " grain must be \"around\" (local vertical axis) or \"w\", \"h\", \"d\" (width, height, depth)");
     if (grain === "around" || grain === undefined && SPUN.includes(q.kind)) return { way: "around", at: Fr.point(f, [0, 0, 0]), axis: Fr.dir(f, [0, 1, 0]) };
     if (grain === undefined && run) return { way: "path", path: run.map((x) => Fr.point(f, x)), loop: !!q.redo?.[1].loop };
     const k = grain === undefined ? size.indexOf(Math.max(...size)) : SIDE[grain];
@@ -7689,7 +7433,7 @@ return { EngineError, toArgs, makeScripts };
   const at = (f, usual) => (typeof f === "function" ? f : () => f ?? usual);
   API.press = (...args) => {
     const name = typeof args[0] === "string" ? args.shift() : "press", [line, o = {}] = args, who = "press " + name;
-    if (!Array.isArray(line) || line.length < 3) throw new Error(who + " 要平面轮廓 [[右, 前], …](米),厚薄和高低写 thick、lift:一个数,或 (x, z, 离边多远) => 米");
+    if (!Array.isArray(line) || line.length < 3) throw new Error(who + " needs a planar outline [[right, front], …] in meters. Set thick and lift to numbers or (x, z, distanceFromEdge) => meters");
     K.allowed("press", name, o, OWN);
     const { thick, lift, rim, cell, step, curve, ...more } = o, T = at(thick, 0.002), L = at(lift, 0);
     const l = curve ? K.curve([...line, line[0]].map(([x, z]) => [x, 0, z])).slice(0, -1).map(([x, , z]) => [x, z]) : K.ring(line, who);
@@ -7699,7 +7443,7 @@ return { EngineError, toArgs, makeScripts };
     const steep = (F, x, z, d, gx, gz) => [(F(x + H, z, d + H * gx) - F(x - H, z, d - H * gx)) / (2 * H), (F(x, z + H, d + H * gz) - F(x, z - H, d - H * gz)) / (2 * H)];
     const half = pts.map(([x, z, d]) => {
       const t = T(x, z, d), y = L(x, z, d);
-      if (!(t > 0) || !Number.isFinite(y)) throw new Error(who + " 在 [" + x.toFixed(4) + ", " + z.toFixed(4) + "] 的厚度是 " + t + "、高低是 " + y + ":厚度要大于 0");
+      if (!(t > 0) || !Number.isFinite(y)) throw new Error(who + " at [" + x.toFixed(4) + ", " + z.toFixed(4) + "] has thickness " + t + " and lift " + y + ". Thickness must be positive");
       return [y, swell(x, z, d)];
     });
     for (const [i, [x, z]] of pts.entries()) pos.push([x, half[i][0] + half[i][1], z]);
@@ -7730,7 +7474,7 @@ return { EngineError, toArgs, makeScripts };
   const FRUIT = ["lobes", "uneven", "segs", "seed", "sun", "many", "crease"];
   API.fruit = (...args) => {
     const name = typeof args[0] === "string" ? args.shift() : "fruit", [line, o = {}] = args, who = "fruit " + name;
-    if (!Array.isArray(line) || line.length < 3 || line.some((p) => !(p.length === 2 && p[0] >= 0))) throw new Error(who + " 要从脐到蒂的半径曲线 [[半径, 高], …](米)");
+    if (!Array.isArray(line) || line.length < 3 || line.some((p) => !(p.length === 2 && p[0] >= 0))) throw new Error(who + " needs a radius profile from blossom end to stem [[radius, height], …] in meters");
     K.allowed("fruit", name, o, FRUIT);
     const { lobes = 0, uneven = 0.02, segs = 40, seed = 1, sun = 0, many, crease = 80, ...more } = o, n = line.length, far = [0];
     for (let i = 1; i < n; i++) far.push(far[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
@@ -7764,7 +7508,7 @@ return { EngineError, toArgs, makeScripts };
     K.allowed("book", name, o, TOME);
     const { width = 0.15, height = 0.22, sheets = 160, paper = 0.11, board = 2.4, round = 0.5, square = 3, bands = 0, lift = 0.4, ribbon, seed = 1, print = (u, v) => [u, v], cover, pages, band, ...more } = o;
     const mm = 0.001, b = board * mm, t = sheets * paper * mm, T = t + 2 * b, D = width, H = height, hard = board > 1, sq = hard ? square * mm : 0, dice = (k) => API.rand(seed * 7.13 + k * 3.7);
-    if (!(t > 0.001) || T > D) throw new Error(who + " 的 sheets 张 × paper 毫米 = " + (t * 1000).toFixed(1) + " 毫米厚,不像一本书");
+    if (!(t > 0.001) || T > D) throw new Error(who + " sheets × paper (mm) gives a thickness of " + (t * 1000).toFixed(1) + " mm, unrealistic for a book");
     const back = D / 2 - round * 0.24 * T, sag = D / 2 - back, path = [], n = 10;
     const side = (s) => { const l = [[s * T / 2, -D / 2, 0], [s * T / 2, -D / 4, 0], [s * T / 2, back - 0.012, 0]]; if (hard) l.push([s * T / 2, back - 0.0095, 0.15], [s * (T / 2 - 0.0009), back - 0.0072, 0.6], [s * (T / 2 - 0.0013), back - 0.0055, 1], [s * (T / 2 - 0.0009), back - 0.0036, 0.6], [s * T / 2, back - 0.0014, 0.15]); return l; };
     path.push(...side(1));
@@ -7853,11 +7597,8 @@ return { EngineError, toArgs, makeScripts };
     return API.solid(name, { pos, uv, tris, crease: 62 }, more);
   };
 })();
-}],
-[1878, () => {
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { define } = K.stocks;
   const hex = (c, k) => "#" + [1, 3, 5].map((i) => Math.round(Math.min(255, parseInt(c.slice(i, i + 2), 16) * k)).toString(16).padStart(2, "0")).join(""), dyed = (c, k) => (typeof c === "string" ? hex(c, k) : c.map((x) => Math.min(1, x * k * k)));
   const LAY = ["to", "turn", "flip", "vee"];
@@ -7869,7 +7610,7 @@ return { EngineError, toArgs, makeScripts };
     data: (s) => s,
     lay: (how) => (Object.keys(how).length ? how : undefined),
     mat({ stock: { spec: s }, finish: { polish = 1 / 3, sheen, coat } }) {
-      if (s.twill !== undefined && !(Number.isInteger(s.twill) && s.twill !== 0 && Math.abs(s.twill) <= 8)) throw new Error("fabric 的 twill 写整数:2 是 2×2 斜纹,1 平纹,负数斜向另一边");
+      if (s.twill !== undefined && !(Number.isInteger(s.twill) && s.twill !== 0 && Math.abs(s.twill) <= 8)) throw new Error("fabric twill must be an integer: 2 for 2×2 twill, 1 for plain weave, negative for the opposite diagonal");
       return K.surface({ kind: "fabric", name: s.name, color: s.color, metal: s.metal, rough: +(0.95 - 0.6 * polish).toFixed(3), sheen, ...(polish > 0.6 ? { aniso: +Math.min(1, polish).toFixed(3) } : {}), ...(coat ? { coat, coat_even: 1 } : {}), game: s.game, on: [{ weave: s.thread, twill: s.twill, gap: s.gap, vary: s.slub, color: s.weft, bump: s.bump }] }).mat;
     },
     saw: () => {},
@@ -7886,12 +7627,8 @@ return { EngineError, toArgs, makeScripts };
   });
 })();
 
-}],
-[3577, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { Piece } = K;
   const asked = [], KEYS = ["name", "tris", "size", "bake", "tol", "fill", "parts", "apart", "eye", "mid", "far", "textures", "format"];
   const made = (p) => (p.kind === "group" ? p.kids.flatMap(made) : [p]);
@@ -7903,13 +7640,13 @@ return { EngineError, toArgs, makeScripts };
     for (; q && !q.ids; q = q.parent) chain.unshift(q.name);
     const all = q ? made(q) : [], mine = new Set(made(p)), path = "." + chain.join(".") + ".";
     const l = all.length === q?.ids.length ? q.ids.filter((_, i) => mine.has(all[i])) : (q?.ids ?? []).filter((id) => ("." + id + ".").includes(path));
-    if (!l.length) throw new Error("lowpoly 的 apart 里," + K.say(p) + " 不在要做低模的零件里:先写进第一个参数");
+    if (!l.length) throw new Error("lowpoly apart: " + K.say(p) + " is not in the low-poly selection. Add it to the first argument");
     return l;
   }))];
   API.lowpoly = (what, o = {}) => {
     const list = K.flat(typeof what === "string" ? API.solid(what) : what), odd = Object.keys(o).find((k) => !KEYS.includes(k));
-    if (odd) throw new Error("lowpoly 不认识 " + odd + ":有 " + KEYS.join("、"));
-    if (!list.length) throw new Error("lowpoly 的第一个写零件,或零件的名字");
+    if (odd) throw new Error("Unknown lowpoly option " + odd + ". Options: " + KEYS.join(", "));
+    if (!list.length) throw new Error("lowpoly expects a part or part name first");
     if (o.bake === false) K.live = true;
     else K.fine = 0.0005;
     asked.push([list, o]);
@@ -7928,10 +7665,10 @@ return { EngineError, toArgs, makeScripts };
       const parts = o.parts && Object.fromEntries(Object.entries(o.parts));
       const dir = (engine.call("__out", null) ?? ".").replace(/\\/g, "/") + "/low";
       const r = engine.call("clean.low", JSON.parse(JSON.stringify({ ids, name, tris: o.tris, size: o.bake === false ? 0 : o.size, tol: mm(o.tol), fill: mm(o.fill), parts, apart, eye, mid: o.mid, far: o.far, textures: o.textures, format: o.format, dir: engine.call("__draft", null) ? undefined : dir })));
-      const wan = (n) => (n >= 1e4 ? +(n / 1e4).toFixed(1) + " 万" : String(n)), l = r.levels;
-      const say = [name + " 低模:" + wan(r.was) + " → " + l.map((x) => ({ near: "近 ", mid: "中 ", far: "远 " })[x.level] + wan(x.tris) + "(外轮廓差 " + +x.outline_mm[1].toFixed(1) + " 毫米)").join("、")];
-      for (const p of r.parts) say.push("  " + p.name.split(".").pop() + ":" + p.how + "," + wan(p.was) + " → " + wan(p.tris) + (p.note ? "(" + p.note + ")" : ""));
-      if (r.gone.length) say.push("  从外面看不见、去掉的:" + r.gone.join("、"));
+      const countText = (n) => (n >= 1e4 ? +(n / 1e3).toFixed(1) + "K" : String(n)), l = r.levels;
+      const say = [name + " low-poly: " + countText(r.was) + " → " + l.map((x) => ({ near: "near ", mid: "medium ", far: "far " })[x.level] + countText(x.tris) + " (silhouette deviation " + +x.outline_mm[1].toFixed(1) + " mm)").join(", ")];
+      for (const p of r.parts) say.push("  " + p.name.split(".").pop() + ":" + p.how + "," + countText(p.was) + " → " + countText(p.tris) + (p.note ? "(" + p.note + ")" : ""));
+      if (r.gone.length) say.push("  removed (hidden from outside): " + r.gone.join(", "));
       engine.call("__echo", say.join("\n"));
       for (const id of [...r.mid, ...r.far]) engine.call("mesh.delete", { ids: id });
       (K.lows ??= []).push(r);
@@ -7941,14 +7678,9 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[5916, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
-  const { Piece } = K, defs = K.defs = globalThis.__defs ?? {};
-  delete globalThis.__defs;
+  const { Piece } = K, defs = K.defs;
   const plain = (x) => x !== null && typeof x === "object" && !Array.isArray(x) && !(x instanceof Piece) && K.record(x);
   const FIRST = { ball: "radius", box: "size", lathe: "profile", plate: "outline", slab: "outline", limb: "path", tube: "path", ribbon: "path", loft: "sections", sheet: "lines", fill: "edges", words: "text", cloth: "size", panel: "base", dent: "base", press: "outline", fruit: "outline" };
   K.first = FIRST;
@@ -7967,7 +7699,7 @@ return { EngineError, toArgs, makeScripts };
     return true;
   };
   const told = (t, deep = 0) => {
-    if (typeof t === "string") return { n: "数", s: "文字", b: "true / false", fn: "函数", "%": "\"80%\"" }[t] ?? "…";
+    if (typeof t === "string") return { n: "a number", s: "a string", b: "true / false", fn: "a function", "%": "\"80%\"" }[t] ?? "…";
     if ("l" in t) return JSON.stringify(t.l);
     if (t.o) return [...new Set(t.o.map((x) => told(x, deep)))].slice(0, 8).join(" | ");
     if (t.a) return "[" + told(t.a, deep + 1) + ", …]";
@@ -7975,7 +7707,7 @@ return { EngineError, toArgs, makeScripts };
     return deep > 1 ? "{…}" : "{ " + Object.entries(t.m).slice(0, 6).map(([k, [must, x]]) => k + (must ? ": " : "?: ") + told(x, deep + 1)).join(", ") + " }";
   };
   const shown = (v) => {
-    const s = typeof v === "function" ? "一个函数" : v instanceof Piece ? K.say(v) : JSON.stringify(v) ?? String(v);
+    const s = typeof v === "function" ? "a function" : v instanceof Piece ? K.say(v) : JSON.stringify(v) ?? String(v);
     return s.length > 48 ? s.slice(0, 47) + "…" : s;
   };
   const apart = (a, b) => {
@@ -7987,17 +7719,17 @@ return { EngineError, toArgs, makeScripts };
     const [best] = list.map((x) => [apart(w.toLowerCase(), x.toLowerCase()), x]).sort((a, b) => a[0] - b[0]);
     return best && best[0] <= Math.max(1, Math.floor(w.length / 3)) ? best[1] : list.find((x) => x.length > 2 && (w.startsWith(x) || x.startsWith(w)));
   };
-  const NOTE = { r: "radius", h: "height", w: "width", t: "thick", color: "mat: { color }", rough: "mat: { rough }", metal: "mat: { metal }", material: "mat", position: "摆放写 .at([x, y, z])", at: "摆放写 .at([x, y, z])", rotation: "摆放时写 spin、lean", segments: "segs", bevel: "round", points: "path 或 outline", thickness: "thick 或 depth", closed: "loop", smooth: "curve: true" };
+  const NOTE = { r: "radius", h: "height", w: "width", t: "thick", color: "mat: { color }", rough: "mat: { rough }", metal: "mat: { metal }", material: "mat", position: "use .at([x, y, z]) for placement", at: "use .at([x, y, z]) for placement", rotation: "use spin or lean when placing", segments: "segs", bevel: "round", points: "path or outline", thickness: "thick or depth", closed: "loop", smooth: "curve: true" };
   K.vet = (title, name, o, skip = []) => {
     const def = defs[title];
     if (!def) return;
     const who = title + (name ? " “" + name + "”" : ""), all = Object.keys(def.keys);
     for (const k of def.keys["*"] ? [] : Object.keys(o)) if (!def.keys[k] && !skip.includes(k)) {
-      const like = NOTE[k] ?? (typeof Piece.prototype[k] === "function" ? "方法,接在后面写 ." + k + "(…)" : near(k, all));
-      throw new Error(who + " 没有 " + k + (like ? ",是不是 " + like : "") + "。它的:" + def.own.join("、") + (def.keys.mat && all.length > def.own.length ? ";通用的 mat round segs key tags float" : "") + "。看 help " + title);
+      const like = NOTE[k] ?? (typeof Piece.prototype[k] === "function" ? "a method, chain it as ." + k + "(…)" : near(k, all));
+      throw new Error(who + " has no option " + k + (like ? ". Did you mean " + like + "?" : ".") + " Options: " + def.own.join(", ") + (def.keys.mat && all.length > def.own.length ? "; common options: mat round segs key tags float" : "") + ". See help " + title);
     }
-    for (const k of def.own) if (def.keys[k][0] && o[k] === undefined) throw new Error(who + " 缺 " + k + ",要" + told(def.keys[k][1]));
-    for (const [k, v] of Object.entries(o)) if (def.keys[k] && !fits(def.keys[k][1], v)) throw new Error(who + " 的 " + k + " 要" + told(def.keys[k][1]) + ",给的是 " + shown(v));
+    for (const k of def.own) if (def.keys[k][0] && o[k] === undefined) throw new Error(who + " is missing " + k + "; expected " + told(def.keys[k][1]));
+    for (const [k, v] of Object.entries(o)) if (def.keys[k] && !fits(def.keys[k][1], v)) throw new Error(who + " " + k + " requires " + told(def.keys[k][1]) + ", got " + shown(v));
   };
   const RAW = ["pos", "tris", "uv", "color", "nrm"];
   const known = (title, name, p, args) => {
@@ -8039,19 +7771,16 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[6447, () => {
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { V, Piece } = K;
   const word = (x, who) => {
-    if (typeof x !== "string" && typeof x !== "number" || !String(x).trim()) throw new Error(who + " 要一个短词,给的是 " + JSON.stringify(x));
+    if (typeof x !== "string" && typeof x !== "number" || !String(x).trim()) throw new Error(who + " requires a short word, got " + JSON.stringify(x));
     return String(x).trim().replace(/[.#|\s]+/g, "-");
   };
   K.identify = (p, { key, tags, ...rest }, back) => {
-    if (key !== undefined) p.key = word(key, K.say(p) + " 的 key");
-    if (tags !== undefined) p.tagged = [...new Set([].concat(tags).map((t) => word(t, K.say(p) + " 的 tags")))];
+    if (key !== undefined) p.key = word(key, K.say(p) + " key");
+    if (tags !== undefined) p.tagged = [...new Set([].concat(tags).map((t) => word(t, K.say(p) + " tags")))];
     return back ? p : rest;
   };
   const sizes = (i) => ({ configurable: true, get() { return K.glance(() => this.extent[i]) * this.size; } });
@@ -8059,7 +7788,7 @@ return { EngineError, toArgs, makeScripts };
   Object.assign(Piece.prototype, {
     tag(...l) {
       K.touch(this.parent);
-      this.tagged = [...new Set([...(this.tagged ?? []), ...l.flat().map((t) => word(t, K.say(this) + " 的 tag"))])];
+      this.tagged = [...new Set([...(this.tagged ?? []), ...l.flat().map((t) => word(t, K.say(this) + " tag"))])];
       return this;
     },
     instance(name, o) {
@@ -8067,11 +7796,11 @@ return { EngineError, toArgs, makeScripts };
       return Object.assign(this.clone(name, o), { twin: this.twin });
     },
     adjust(patch) {
-      if (!K.isPlain(patch)) throw new Error(K.say(this) + " 的 adjust 写只改哪几项:.adjust({ rough: 0.6 }),换整种材质用 .look");
+      if (!K.isPlain(patch)) throw new Error(K.say(this) + " adjust expects only the fields to change: .adjust({ rough: 0.6 }). Use .look for full replacement");
       const leaves = this.kind === "group" ? K.leavesOf(this).filter((p) => !p.hidden) : [this];
       for (const p of leaves) {
         const worn = K.wornBy(p), spec = worn == null ? {} : K.specOf(worn.mat);
-        if (!spec) throw new Error(K.say(p) + " 用的是料或实拍材质,不能只改几项:用 .material = 料.with({ … }).cut(),或 .look 换掉");
+        if (!spec) throw new Error(K.say(p) + " uses stock or photographic material. Instead of partial edits use .material = stock.with({ … }).cut() or replace it with .look");
         const { name, ...rest } = spec;
         p.look({ ...rest, ...patch });
       }
@@ -8094,7 +7823,7 @@ return { EngineError, toArgs, makeScripts };
   };
   const byPath = (text) => {
     const l = text.split(",").map((t) => t.trim()).filter(Boolean);
-    if (!l.length) throw new Error("select 要写名字:select(\"Tree.Bauble\")、select(\"Gift.*\")、select({ tag: \"light\" })");
+    if (!l.length) throw new Error("Specify a name: select(\"Tree.Bauble\"), select(\"Gift.*\") or select({ tag: \"light\" })");
     const rules = l.map((t) => t.split(".").map((w) => (w === "**" ? null : seg(w))));
     const fits = (rule, path) => {
       if (!rule.length) return !path.length;
@@ -8116,9 +7845,9 @@ return { EngineError, toArgs, makeScripts };
   };
   const byField = (q) => {
     const odd = Object.keys(q).find((k) => !FIELDS.includes(k));
-    if (odd) throw new Error("select 不认识 " + odd + ":有 " + FIELDS.join("、"));
-    if (q.deep !== undefined && typeof q.deep !== "boolean") throw new Error("select 的 deep 要 true 或 false");
-    for (const k of ["name", "kind", "part", "provide", "tag", "key"]) if (q[k] !== undefined && typeof q[k] !== "string") throw new Error("select 的 " + k + " 要一个词");
+    if (odd) throw new Error("Unknown select option " + odd + ". Options: " + FIELDS.join(", "));
+    if (q.deep !== undefined && typeof q.deep !== "boolean") throw new Error("select deep must be true or false");
+    for (const k of ["name", "kind", "part", "provide", "tag", "key"]) if (q[k] !== undefined && typeof q[k] !== "string") throw new Error("select " + k + " requires a word");
     const name = q.name === undefined ? null : glob(q.name), key = q.key === undefined ? null : glob(q.key);
     return (p) => (!name || name.test(p.name)) && (q.kind === undefined || p.kind === q.kind) && (q.part === undefined || p.unit?.id === q.part) && (q.provide === undefined || K.modelOf(p.unit)?.provide === q.provide) &&
       (q.tag === undefined || !!p.tagged?.includes(q.tag)) && (!key || p.key !== undefined && key.test(p.key)) && (q.material === undefined || worn(p, q.material));
@@ -8152,7 +7881,7 @@ return { EngineError, toArgs, makeScripts };
   };
   for (const k of ["look", "adjust", "grow", "shift", "noise", "round", "set", "guide", "tag", "bend", "twist", "taper", "collide", "lock", "wear", "dust", "fade"]) {
     Selection.prototype[k] = function (...a) {
-      if (!this.length) throw new Error("这一次 select 一件也没选中,." + k + " 没有东西可改:select 只看得到写在它前面、已经建出来的零件");
+      if (!this.length) throw new Error("No matches for select. ." + k + " has nothing to modify: select sees only parts already created before it");
       this.forEach((p) => p[k](...a));
       return this;
     };
@@ -8162,7 +7891,7 @@ return { EngineError, toArgs, makeScripts };
       const test = byPath(q);
       return pack(every(list, [], []).filter(([p, at]) => test(p, at)).map(([p]) => p));
     }
-    if (!K.isPlain(q)) throw new Error("select 写 \"Tree.Bauble\" 或 { tag: \"light\" }");
+    if (!K.isPlain(q)) throw new Error("Use select with \"Tree.Bauble\" or { tag: \"light\" }");
     const test = byField(q), all = q.deep ?? (deep || ["tag", "key", "material"].some((k) => q[k] !== undefined));
     return pack(every(list, [], [], all).filter(([p]) => test(p)).map(([p]) => p));
   };
@@ -8173,23 +7902,20 @@ return { EngineError, toArgs, makeScripts };
   K.everyPiece = (list) => every(list, [], []);
 })();
 
-}],
-[5667, () => {
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS, Piece, Spot } = K;
   const neg = (v) => V.mul(v, -1), num = (x) => typeof x === "number" && Number.isFinite(x);
   const OWN = ["at", "facing", "size", "depth", "turn", "gap", "by", "note"];
   const span = (x, who, what) => {
     if (x === undefined) return undefined;
     const l = num(x) ? [x, x] : x;
-    if (!Array.isArray(l) || l.length !== 2 || !l.every(num) || l[0] > l[1]) throw new Error(who + " 的 " + what + " 写成 [最小, 最大],或一个数");
+    if (!Array.isArray(l) || l.length !== 2 || !l.every(num) || l[0] > l[1]) throw new Error(who + " " + what + " expects [min, max] or a number");
     return l;
   };
   const facing = (w, who) => {
     const d = Array.isArray(w) ? w : WORDS[w];
-    if (!d || d.length !== 3 || !d.every(num) || V.len(d) < 1e-6) throw new Error(who + " 的 facing 写朝哪边插出来:left、right、up、down、front、back 或 [x, y, z]");
+    if (!d || d.length !== 3 || !d.every(num) || V.len(d) < 1e-6) throw new Error(who + " facing must be left, right, up, down, front, back or [x, y, z]");
     return V.norm(d);
   };
 
@@ -8203,15 +7929,15 @@ return { EngineError, toArgs, makeScripts };
       return { p: Fr.point(f, a.p), n: V.norm(Fr.dir(f, n)), m: [X, Y, Z].map((d) => Fr.dir(f, d)), t: K.tangent(n).map((d) => V.norm(Fr.dir(f, d))), who: null };
     }
     slide() {
-      throw new Error(K.say(this.piece) + " 的接口 " + this.name + " 是定死的:要挪就改 socket 里的 at");
+      throw new Error(K.say(this.piece) + " socket " + this.name + " is fixed. Change at in socket to move it");
     }
     turn() {
-      throw new Error(K.say(this.piece) + " 的接口 " + this.name + " 不能 turn:装的时候写 .connect(接口, { spin: 30 })");
+      throw new Error(K.say(this.piece) + " socket " + this.name + " cannot use turn. Use .connect(socket, { spin: 30 }) when attaching");
     }
   }
 
   const named = (p, name, what) => {
-    if (typeof name !== "string" || !name.trim()) throw new Error(K.say(p) + " 的 " + what + " 第一个参数是名字");
+    if (typeof name !== "string" || !name.trim()) throw new Error(K.say(p) + " " + what + " expects a name first");
     return name.trim();
   };
   Object.assign(Piece.prototype, {
@@ -8223,40 +7949,40 @@ return { EngineError, toArgs, makeScripts };
     },
     socket(name, o) {
       named(this, name, "socket");
-      const who = K.say(this) + " 的接口 " + name;
+      const who = K.say(this) + " socket " + name;
       if (o === undefined) {
         const s = this.spot(name);
         return s instanceof Socket ? s : new Socket(this, name, { at: s });
       }
-      const odd = !K.record(o) ? "这种写法" : Object.keys(o).find((k) => !OWN.includes(k));
-      if (odd) throw new Error(who + " 不认识 " + odd + ":写 { at: 位置, facing: \"left\", size: [最小, 最大], depth: 插多深, turn: [最小, 最大] }");
-      if (o.at === undefined) throw new Error(who + " 要写 at:接在哪一处([x, y, z] 或 body.left 这样的一处)");
+      const odd = !K.record(o) ? "this argument format" : Object.keys(o).find((k) => !OWN.includes(k));
+      if (odd) throw new Error(who + " does not recognize " + odd + ". Use { at: position, facing: \"left\", size: [min, max], depth: insertionDepth, turn: [min, max] }");
+      if (o.at === undefined) throw new Error(who + " requires at: a point [x, y, z] or a location like body.left");
       const at = K.spot(o.at, "above"), way = o.facing === undefined ? Array.isArray(o.at) ? Y : undefined : facing(o.facing, who);
       K.touch(this);
       this.spots = { ...this.spots, [name]: new Socket(this, name, { at, way, size: span(o.size, who, "size"), turn: span(o.turn, who, "turn"), depth: o.depth ?? 0, gap: o.gap ?? 0, by: o.by, note: o.note }) };
       return this;
     },
     connect(to, o = {}) {
-      const s = to instanceof Socket ? to : to instanceof Spot ? new Socket(to.piece, "这一处", { at: to }) : null;
-      if (!s) throw new Error(K.say(this) + " 的 connect 要一个接口:wheel.connect(car.socket(\"frontLeft\"))");
+      const s = to instanceof Socket ? to : to instanceof Spot ? new Socket(to.piece, "this location", { at: to }) : null;
+      if (!s) throw new Error(K.say(this) + " connect requires a socket: wheel.connect(car.socket(\"frontLeft\"))");
       const odd = Object.keys(o).find((k) => !["by", "spin", "depth", "gap", "float", "through"].includes(k));
-      if (odd) throw new Error(K.say(this) + " 的 connect 不认识 " + odd + ":有 by(自己哪一处插进去)、spin(绕接口转几度)、depth、gap");
-      const { size, turn, depth, gap, by } = s.how, spin = o.spin ?? 0, where = K.say(s.piece) + " 的接口 " + s.name;
-      if (turn && !(spin >= turn[0] && spin <= turn[1])) throw new Error(where + " 只能转 " + turn.join(" … ") + " 度,给的是 " + spin);
-      if (o.depth !== undefined && !(o.depth >= 0 && (!depth || o.depth <= depth))) throw new Error(where + " 最多插进 " + depth + " 米,给的是 " + o.depth);
+      if (odd) throw new Error(K.say(this) + " connect does not recognize " + odd + ". Options: by (insertion point on this part), spin (degrees around socket), depth, gap");
+      const { size, turn, depth, gap, by } = s.how, spin = o.spin ?? 0, where = K.say(s.piece) + " socket " + s.name;
+      if (turn && !(spin >= turn[0] && spin <= turn[1])) throw new Error(where + " allows rotation of " + turn.join(" … ") + " degrees, got " + spin);
+      if (o.depth !== undefined && !(o.depth >= 0 && (!depth || o.depth <= depth))) throw new Error(where + " allows insertion up to " + depth + " m, got " + o.depth);
       K.tie(this, s.piece, { float: o.float, through: o.through, gap: 0 });
-      this.wiring = { part: s.piece, name: s.name };
+      this.wiring = { part: s.piece, name: to instanceof Socket ? s.name : "这一处" };
       return this.place((me) => {
         const plug = plugOf(me, o.by ?? by), out = s.find(me.parent), wide = V.mul(me.extent, me.size);
         if (size) {
           const across = Math.max(...[X, Y, Z].map((d, i) => (Math.abs(V.dot(d, plug.n)) > 0.7 ? 0 : wide[i])));
-          if (across < size[0] - 1e-6 || across > size[1] + 1e-6) throw new Error(where + " 要 " + size.map((x) => +x.toFixed(4)).join(" … ") + " 米的件," + K.say(me) + " 是 " + across.toFixed(4) + " 米:改零件的尺寸,接口不会替你缩放");
+          if (across < size[0] - 1e-6 || across > size[1] + 1e-6) throw new Error(where + " requires a part measuring " + size.map((x) => +x.toFixed(4)).join(" … ") + " m, but " + K.say(me) + " measures " + across.toFixed(4) + " m. Resize the part; sockets do not scale it automatically");
         }
         const from = Fr.basis(plug.v, plug.n), onto = Fr.basis(V.turn(out.t[1], out.n, spin), neg(out.n));
         const m = [0, 1, 2].map((j) => onto.reduce((v, c, k) => V.add(v, V.mul(c, from[k][j])), [0, 0, 0]));
         const f = { m, t: [0, 0, 0], s: me.size, flip: me.flip };
         return { ...f, t: V.sub(V.add(out.p, V.mul(out.n, (o.gap ?? gap) - (o.depth ?? depth))), Fr.point(f, plug.p)) };
-      }, "摆到别处");
+      }, "reposition");
     },
   });
   const plugOf = (me, by) => {
@@ -8270,24 +7996,21 @@ return { EngineError, toArgs, makeScripts };
       return { p: a.p, n: V.norm(a.n), v: K.tangent(V.norm(a.n))[1] };
     }
     const w = by ?? "bottom", d = WORDS[w];
-    if (!d) throw new Error(K.say(me) + " 没有叫 " + w + " 的接头:写 bottom、back 这些面,或先 .socket(\"" + w + "\", { at, facing })");
+    if (!d) throw new Error(K.say(me) + " has no connector named " + w + ". Use a face like bottom or back, or first define .socket(\"" + w + "\", { at, facing })");
     return { p: V.add(me.mid, V.mul(d, me.sup(d) - V.dot(me.mid, d))), n: d, v: K.tangent(d)[1] };
   };
   K.Socket = Socket;
   K.socketsOf = (p) => Object.entries(p.spots ?? {}).filter(([, s]) => s instanceof Socket).map(([name, { how }]) => ({ name, size: how.size, turn: how.turn, depth: how.depth || undefined, note: how.note }));
 })();
 
-}],
-[5301, () => {
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { Piece } = K, P = Piece.prototype;
   const OPS = ["bend", "twist", "taper", "quads", "wrap", "fillet", "subdivide"], OPT = { bevel: "round", noise: "noise" };
-  K.work.subdivide = { say: "细分", run: (id, s) => engine.call("mesh.subdivide", { id, ...s.how }) };
+  K.work.subdivide = { say: "subdivide", run: (id, s) => engine.call("mesh.subdivide", { id, ...s.how }) };
   P.subdivide = function (levels = 1, o = {}) {
-    if (!Number.isInteger(levels) || levels < 1 || levels > 4) throw new Error(K.say(this) + " 的 subdivide 写 1 到 4 遍,每遍面数乘 4");
-    if (this.ids) throw new Error(K.say(this) + " 已经造出来了:subdivide 要写在出图、build() 之前");
+    if (!Number.isInteger(levels) || levels < 1 || levels > 4) throw new Error(K.say(this) + " subdivide expects 1 to 4 passes. Each pass quadruples the face count");
+    if (this.ids) throw new Error(K.say(this) + " is already built. Call subdivide before rendering or build()");
     K.hold(this);
     this.spec = { ...this.spec, steps: [...this.spec.steps, { op: "subdivide", n: 0, how: { levels, smooth: o.smooth ?? true } }] };
     K.touch(this);
@@ -8323,7 +8046,7 @@ return { EngineError, toArgs, makeScripts };
     p.kids.push(...kids);
   };
   const ready = (p) => {
-    p.open("改修改器");
+    p.open("edit modifiers");
     K.touch(p);
   };
   const option = (p, name) => {
@@ -8341,7 +8064,7 @@ return { EngineError, toArgs, makeScripts };
     if (OPT[which]) return option(p, which);
     const find = () => {
       const l = held(p), got = typeof which === "number" ? l.filter((x) => x.at === which) : l.filter((x) => x.name === which);
-      if (!got.length) throw new Error(K.say(p) + " 没有叫 " + which + " 的修改器:" + (all.length ? "有 " + all.map((x) => x.name).join("、") : "它还没做过 bevel、bend、twist、taper、noise、subdivide、union、subtract 这些"));
+      if (!got.length) throw new Error(K.say(p) + " has no modifier named " + which + ". " + (all.length ? "Available: " + all.map((x) => x.name).join(", ") : "No bevel, bend, twist, taper, noise, subdivide, union or subtract applied yet"));
       return got.at(-1);
     };
     find();
@@ -8349,7 +8072,7 @@ return { EngineError, toArgs, makeScripts };
       get on() { return find().on; },
       set(...args) {
         const x = find();
-        if (!OPS.includes(x.name)) throw new Error(K.say(p) + " 的 " + x.name + " 是布尔:改刀的尺寸用 .inner(名).set({ … })");
+        if (!OPS.includes(x.name)) throw new Error(K.say(p) + " " + x.name + " is a Boolean operation. Resize the cutter with .inner(name).set({ … })");
         ready(p);
         if (!x.on) this.enable();
         const was = find().value ?? [], { rest } = cut(p, find().at), [a, ...more] = args, old = was[0];
@@ -8389,33 +8112,29 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[3666, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, Piece } = K;
-  const neg = (v) => V.mul(v, -1), num = (x) => typeof x === "number" && Number.isFinite(x), cm = (x) => +(x * 100).toFixed(2) + " 厘米";
+  const neg = (v) => V.mul(v, -1), num = (x) => typeof x === "number" && Number.isFinite(x), cm = (x) => +(x * 100).toFixed(2) + " cm";
   API.proportional = (base, ratio, { min = -Infinity, max = Infinity, step } = {}) => {
-    if (!num(base) || !num(ratio)) throw new Error("proportional 写成 proportional(gift.width, 0.16, { min: 0.02 }):按别的尺寸算出一个尺寸");
-    if (min > max) throw new Error("proportional 的 min 比 max 还大");
+    if (!num(base) || !num(ratio)) throw new Error("Use proportional(gift.width, 0.16, { min: 0.02 }) to derive a dimension from another");
+    if (min > max) throw new Error("proportional min exceeds max");
     const v = API.clamp(base * ratio, min, max);
     return step > 0 ? Math.round(v / step) * step : v;
   };
   const free = (p, who) => {
-    if (!(p instanceof Piece)) throw new Error(who + " 要零件");
-    p.open("改大小");
+    if (!(p instanceof Piece)) throw new Error(who + " requires a part");
+    p.open("resize");
     return p;
   };
   API.fitInside = (p, box, { padding = 0, preserveRatio = true, align } = {}) => {
-    free(p, "fitInside 的第一个参数");
+    free(p, "First argument to fitInside");
     const room = !(box instanceof Piece) && Array.isArray(box?.size) && typeof box.fit === "function";
-    if (!room && !(box instanceof Piece)) throw new Error("fitInside 的第二个参数要一个零件,或 scene.between 交回的空间");
-    if (!(padding >= 0)) throw new Error("fitInside 的 padding 要非负数(米)");
+    if (!room && !(box instanceof Piece)) throw new Error("fitInside expects a part or a space returned by scene.between as its second argument");
+    if (!(padding >= 0)) throw new Error("fitInside padding must be nonnegative (meters)");
     const inner = (room ? box.size : [box.width, box.height, box.depth]).map((x) => x - 2 * padding), own = [p.width, p.height, p.depth];
     const short = inner.findIndex((x) => !(x > 0));
-    if (short >= 0) throw new Error("fitInside:留边以后" + "宽高深"[short] + "没有空间了,padding 改小");
+    if (short >= 0) throw new Error("fitInside: no remaining " + ["width", "height", "depth"][short] + " after padding. Reduce padding");
     const k = own.map((x, i) => (x > 1e-9 ? inner[i] / x : 1));
     if (preserveRatio) p.grow(Math.min(...k));
     else p.grow(k);
@@ -8424,16 +8143,16 @@ return { EngineError, toArgs, makeScripts };
   const MODES = ["equalGap", "equalCenter", "ends"];
   API.distribute = (list, { between, mode = "equalGap", margin = 0 } = {}) => {
     const l = K.flat(list);
-    if (!l.length || l.some((p) => !(p instanceof Piece))) throw new Error("distribute 的第一个参数是一串零件");
-    if (!Array.isArray(between) || between.length !== 2) throw new Error("distribute 写成 distribute([a, b, c], { between: [左墙.right, 右墙.left] })");
-    if (!MODES.includes(mode)) throw new Error("distribute 的 mode 有 " + MODES.join("、"));
+    if (!l.length || l.some((p) => !(p instanceof Piece))) throw new Error("distribute expects a list of parts first");
+    if (!Array.isArray(between) || between.length !== 2) throw new Error("Use distribute([a, b, c], { between: [leftWall.right, rightWall.left] })");
+    if (!MODES.includes(mode)) throw new Error("distribute mode must be one of " + MODES.join(", "));
     const [a, b] = between.map((x) => K.spot(x, "mid0"));
     const plan = (space) => {
       const p = a.find(space).p, q = b.find(space).p, d = V.sub(q, p), long = V.len(d);
-      if (!(long > 1e-6)) throw new Error("distribute 的两头重合了");
+      if (!(long > 1e-6)) throw new Error("distribute endpoints coincide");
       const way = V.mul(d, 1 / long), wide = l.map((x) => { const e = Fr.dirBack({ ...Fr.ID, flip: x.flip }, way); return (x.sup(e) + x.sup(neg(e))) * x.size; });
       const sum = wide.reduce((s, x) => s + x, 0), left = long - sum - 2 * margin, n = l.length;
-      if (left < -1e-6) throw new Error("distribute 放不下:一共宽 " + cm(sum) + (margin ? ",两头各留 " + cm(margin) : "") + ",两头之间只有 " + cm(long));
+      if (left < -1e-6) throw new Error("distribute cannot fit total width " + cm(sum) + (margin ? " with end margins of " + cm(margin) : "") + " each into a span of " + cm(long));
       const gap = mode === "ends" ? (n > 1 ? left / (n - 1) : 0) : left / (n + 1);
       let at = margin + (mode === "ends" ? (n > 1 ? 0 : left / 2) : gap);
       return { p, way, spots: wide.map((w, i) => {
@@ -8444,7 +8163,7 @@ return { EngineError, toArgs, makeScripts };
       }) };
     };
     l.forEach((p, i) => {
-      p.open("排开");
+      p.open("distribute");
       const loose = !p.how;
       K.touch(p.parent);
       p.nudges.push((f) => {
@@ -8457,12 +8176,8 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[12800, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Y, Piece } = K;
   const size = (l) => Math.max(...l) - Math.min(...l);
   const volume = (pos, tris) => tris.reduce((s, [a, b, c]) => s + V.dot(pos[a], V.cross(pos[b], pos[c])), 0) / 6;
@@ -8477,7 +8192,7 @@ return { EngineError, toArgs, makeScripts };
   };
   const spun = API.lathe;
   const waved = (name, p, w, o) => {
-    if (!(Number.isInteger(w.count) && w.count > 0)) throw new Error("lathe “" + name + "” 的 wave.count 要正整数:绕一圈几个波");
+    if (!(Number.isInteger(w.count) && w.count > 0)) throw new Error("lathe “" + name + "” wave.count must be a positive integer (waves per revolution)");
     const whole = p.spec.profile, profile = K.rings.run(p, whole).map((i) => whole[i]), most = Math.max(...profile.map((q) => q[0])), tall = size(profile.map((q) => q[1])) || 1, low = Math.min(...profile.map((q) => q[1])), step = most / 14;
     const rows = profile.flatMap((q, i) => {
       const n = profile[i + 1];
@@ -8509,7 +8224,7 @@ return { EngineError, toArgs, makeScripts };
   API.lathe = (name, profile, o = {}) => {
     const { wave, smooth, ...rest } = o;
     if (smooth !== undefined) {
-      if (rest.curve !== undefined && rest.curve !== smooth) throw new Error("lathe 的 smooth 和 curve 是同一个选项,只写一个");
+      if (rest.curve !== undefined && rest.curve !== smooth) throw new Error("lathe smooth and curve are aliases. Specify only one");
       rest.curve = smooth;
       o = { ...rest, wave };
     }
@@ -8522,18 +8237,18 @@ return { EngineError, toArgs, makeScripts };
   const DOTS = 5000;
   API.surface = (...args) => {
     const name = typeof args[0] === "string" ? args.shift() : "surface", { fn, u = 48, v = 24, closeU = false, closeV = false, cap = false, thick, ...more } = args[0] ?? {}, who = "surface “" + name + "”";
-    if (typeof fn !== "function") throw new Error(who + " 要 fn: (u, v) => [x, y, z],u、v 都从 0 走到 1");
-    if (![u, v].every((x) => Number.isInteger(x) && x >= 2) || u * v > DOTS * 40) throw new Error(who + " 的 u、v 是分几格,要 2 以上的整数,乘起来不超过 20 万");
+    if (typeof fn !== "function") throw new Error(who + " requires fn: (u, v) => [x, y, z] with u and v from 0 to 1");
+    if (![u, v].every((x) => Number.isInteger(x) && x >= 2) || u * v > DOTS * 40) throw new Error(who + " u and v must be integer grid counts of at least 2, with product at most 200000");
     const cols = closeU ? u : u + 1, rows = closeV ? v : v + 1, pos = [];
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const p = fn(i / u, j / v);
-      if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) throw new Error(who + " 的 fn(" + (i / u).toFixed(3) + ", " + (j / v).toFixed(3) + ") 要交回 [x, y, z],给的是 " + K.lit(p));
+      if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) throw new Error(who + " fn(" + (i / u).toFixed(3) + ", " + (j / v).toFixed(3) + ") must return [x, y, z], got " + K.lit(p));
       pos.push(p);
     }
     const at = (i, j) => (j % rows) * cols + i % cols, tris = [];
     for (let j = 0; j < v; j++) for (let i = 0; i < u; i++) tris.push([at(i, j), at(i + 1, j), at(i, j + 1)], [at(i, j + 1), at(i + 1, j), at(i + 1, j + 1)]);
     if (cap) {
-      if (!closeU) throw new Error(who + " 的 cap 封的是 v 的两头,要先 closeU: true 围成一圈");
+      if (!closeU) throw new Error(who + " cap closes the two v ends. Set closeU: true to form a loop first");
       for (const [j, turn] of [[0, 1], [v, 0]]) {
         const ring = Array.from({ length: u }, (_, i) => at(i, j)), c = V.mul(ring.reduce((s, i) => V.add(s, pos[i]), [0, 0, 0]), 1 / u), k = pos.push(c) - 1;
         ring.forEach((a, i) => { const b = ring[(i + 1) % u]; tris.push(turn ? [k, b, a] : [k, a, b]); });
@@ -8549,7 +8264,7 @@ return { EngineError, toArgs, makeScripts };
     return p;
   };
   const shelled = ({ pos, tris }, thick, who) => {
-    if (!(thick > 0)) throw new Error(who + " 的 thick 要正数(米)");
+    if (!(thick > 0)) throw new Error(who + " thick must be positive (meters)");
     const nrm = pos.map(() => [0, 0, 0]), edges = new Map(), n = pos.length;
     for (const t of tris) {
       const k = V.cross(V.sub(pos[t[1]], pos[t[0]]), V.sub(pos[t[2]], pos[t[0]]));
@@ -8574,15 +8289,15 @@ return { EngineError, toArgs, makeScripts };
   };
   const clean = (l) => l.filter((p, i) => { const q = l[(i + 1) % l.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6; });
   API.profile = (form, s = 1) => {
-    if (!FORMS[form]) throw new Error("profile 没有 " + form + ":有 " + Object.keys(FORMS).join("、"));
+    if (!FORMS[form]) throw new Error("Unknown profile " + form + ". Options: " + Object.keys(FORMS).join(", "));
     const [w, h] = Array.isArray(s) ? s : [s, s];
-    if (!(w > 0 && h > 0)) throw new Error("profile 的尺寸写边长(米),或 [宽, 高]");
+    if (!(w > 0 && h > 0)) throw new Error("profile size must be an edge length in meters or [width, height]");
     return clean(FORMS[form]()).map(([x, y]) => [x * w, y * h]);
   };
   API.sweep = (...args) => {
     const name = typeof args[0] === "string" ? args.shift() : "sweep", o = args.length > 1 ? { path: args[0], ...args[1] } : args[0] ?? {}, { path: way, profile: form = "ogee", size: s, loop, ...more } = o, who = "sweep “" + name + "”", path = typeof way === "function" ? way() : way;
     const ring = K.isContour(path), l = Array.isArray(path) ? path : path?.points;
-    if (!Array.isArray(l) || l.length < 2) throw new Error(who + " 的 path 要一串点、柜门.outline(\"front\") 或 .edge(\"front\")");
+    if (!Array.isArray(l) || l.length < 2) throw new Error(who + " path requires points, door.outline(\"front\") or .edge(\"front\")");
     const pts = l.map((p) => (p instanceof K.Spot || p instanceof K.Point ? K.glance(() => p.find(null).p) : p?.point ?? p)), same = pts.length > 3 && V.len(V.sub(pts[0], pts.at(-1))) < 1e-6;
     let section = typeof form === "string" ? API.profile(form, s ?? 0.02) : form;
     if (typeof form !== "string" && s !== undefined) {
@@ -8603,7 +8318,7 @@ return { EngineError, toArgs, makeScripts };
     return null;
   };
   const rimOf = (p, side = "front") => {
-    if (!K.WORDS[side]) throw new Error(K.say(p) + " 的 outline 写一面:front、back、left、right、top、bottom");
+    if (!K.WORDS[side]) throw new Error(K.say(p) + " outline requires a face: front, back, left, right, top or bottom");
     const l = plainRim(p, side);
     if (!l) return p.edge(side).offset(0);
     const f = K.glance(() => p.world()), pts = l.map((p) => K.Fr.point(f, p)), n = V.norm(K.Fr.dir(f, K.WORDS[side]));
@@ -8631,8 +8346,8 @@ return { EngineError, toArgs, makeScripts };
   };
   API.gem = (...args) => {
     const name = typeof args[0] === "string" ? args.shift() : "gem", { radius, cut = "brilliant", color, ...more } = args[0] ?? {};
-    if (!CUTS[cut]) throw new Error("gem 的 cut 有 " + Object.keys(CUTS).join("、"));
-    if (!(radius > 0)) throw new Error("gem “" + name + "” 缺 radius:腰有多大半径(米)");
+    if (!CUTS[cut]) throw new Error("gem cut must be one of " + Object.keys(CUTS).join(", "));
+    if (!(radius > 0)) throw new Error("gem “" + name + "” requires radius at the girdle (meters)");
     const pos = [], rings = CUTS[cut]().map((l) => l.map((p) => pos.push(V.mul(p, radius)) - 1)), tris = [];
     rings.slice(1).forEach((b, i) => {
       const a = rings[i];
@@ -8648,12 +8363,8 @@ return { EngineError, toArgs, makeScripts };
   K.upright = Y;
 })();
 
-}],
-[5826, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Piece } = K;
   const OWN = ["path", "turns", "from", "to", "start", "wave", "waves", "count", "spacing", "offset", "avoid", "clear", "dense", "edge"];
   const turned = (a) => ((a % 360) + 360) % 360;
@@ -8661,7 +8372,7 @@ return { EngineError, toArgs, makeScripts };
     const { path = "spiral", turns = 3, from = path === "ring" ? 0.5 : 0.12, to = 0.92, start = 0, wave = 0, waves = 0 } = o;
     if (Array.isArray(path) || path === "edge") {
       const l = path === "edge" ? p.outline(o.edge ?? "top").rim : path.map((q) => (q instanceof K.Spot || q instanceof K.Point ? K.glance(() => q.find(null).p) : q?.point ?? q));
-      if (l.length < 2) throw new Error(who + " 的 path 至少两个点");
+      if (l.length < 2) throw new Error(who + " path requires at least two points");
       const closed = V.len(V.sub(l[0], l.at(-1))) < 1e-6, cut = [0];
       for (let i = 1; i < l.length; i++) cut.push(cut[i - 1] + V.len(V.sub(l[i], l[i - 1])));
       const at = (t) => {
@@ -8672,10 +8383,10 @@ return { EngineError, toArgs, makeScripts };
       };
       return { closed, n: API.clamp(l.length * 4, 64, 1200), find: (ts) => p.closestPoint(ts.map(at)) };
     }
-    if (path !== "spiral" && path !== "ring") throw new Error(who + " 的 path 有 spiral(盘上去)、ring(绕一圈)、edge(沿边)或一串点");
-    for (const [k, v] of [["from", from], ["to", to]]) if (!(v >= 0 && v <= 1)) throw new Error(who + " 的 " + k + " 写 0 到 1:从底到顶的几成高");
+    if (path !== "spiral" && path !== "ring") throw new Error(who + " path must be spiral, ring, edge or a list of points");
+    for (const [k, v] of [["from", from], ["to", to]]) if (!(v >= 0 && v <= 1)) throw new Error(who + " " + k + " must be a fraction of the height from bottom to top (0 to 1)");
     const tall = K.glance(() => p.extent[1] * p.world().s), ring = path === "ring", all = ring ? 1 : turns;
-    if (!(all > 0 && all <= 400)) throw new Error(who + " 的 turns 要正数:一共绕几圈");
+    if (!(all > 0 && all <= 400)) throw new Error(who + " turns must be positive (total revolutions)");
     const spot = (t) => ({ height: tall * API.clamp((ring ? from : API.lerp(from, to, t)) + wave * API.cosd(360 * waves * (ring ? t : t * turns)), 0.002, 0.998), azimuth: start + 360 * all * t });
     return { closed: ring, n: API.clamp(Math.round(all * (waves ? Math.max(72, waves * 14) : 72)), 72, 2400), find: (ts) => p.surface(ts.map(spot)), azimuth: (t) => turned(start + 360 * all * t) };
   };
@@ -8686,12 +8397,12 @@ return { EngineError, toArgs, makeScripts };
   };
   K.alongPath = (p, o, who) => {
     const { count, spacing, offset = 0, dense = 0, clear = 0.02 } = o, way = track(p, o, who), n = way.n;
-    if ((count === undefined) === (spacing === undefined)) throw new Error(who + " 要写 count(放几个)或 spacing(隔几米),二选一");
-    if (count !== undefined && !(Number.isInteger(count) && count >= 0)) throw new Error(who + " 的 count 要整数");
-    if (spacing !== undefined && !(spacing > 0)) throw new Error(who + " 的 spacing 要正数(米)");
+    if ((count === undefined) === (spacing === undefined)) throw new Error(who + " requires either count (instances) or spacing (meters), not both");
+    if (count !== undefined && !(Number.isInteger(count) && count >= 0)) throw new Error(who + " count must be an integer");
+    if (spacing !== undefined && !(spacing > 0)) throw new Error(who + " spacing must be positive (meters)");
     const avoid = K.flat(o.avoid).map((x) => (typeof x === "string" ? API.scene.get(x) : x));
     const ts = Array.from({ length: n + 1 }, (_, i) => i / n), hits = way.find(ts), have = hits.filter(Boolean).length;
-    if (have < hits.length * 0.6) throw new Error(who + ":这条路有 " + Math.round((1 - have / hits.length) * 100) + "% 没落在 " + K.say(p) + " 的表面上。" + (K.missed?.() ?? "换 from、to 或 path"));
+    if (have < hits.length * 0.6) throw new Error(who + ": " + Math.round((1 - have / hits.length) * 100) + "% of the path misses the surface of " + K.say(p) + ". " + (K.missed?.() ?? "Change from, to or path"));
     const shut = away(avoid, hits.map((h) => h?.point ?? [1e9, 0, 0]), clear), sum = [0], bend = [];
     let long = 0;
     for (let i = 1; i <= n; i++) {
@@ -8700,7 +8411,7 @@ return { EngineError, toArgs, makeScripts };
       long += d;
       sum.push(d);
     }
-    if (!(long > 0)) throw new Error(who + ":整条路都被 avoid 挡住了,clear 改小或换一条路");
+    if (!(long > 0)) throw new Error(who + ": avoid blocks the entire path. Reduce clear or change the path");
     const mean = bend.reduce((s, x) => s + x, 0) / Math.max(1, bend.filter((x) => x > 0).length) || 1;
     for (let i = 1; i <= n; i++) sum[i] = sum[i - 1] + sum[i] * (1 + Math.max(0, dense) * Math.min(4, bend[i - 1] / mean));
     const total = sum[n], many = count ?? Math.max(1, Math.round(long / spacing) + (way.closed ? 0 : 1));
@@ -8720,27 +8431,23 @@ return { EngineError, toArgs, makeScripts };
     }).filter(Boolean);
   };
   API.along = (p, o, fn) => {
-    if (!(p instanceof Piece)) throw new Error("along 写成 along(tree, { path: \"spiral\", turns: 4, count: 80, offset: 0.02 }, (at, i) => ball({ radius: 0.02 }).center(at))");
+    if (!(p instanceof Piece)) throw new Error("Use along(tree, { path: \"spiral\", turns: 4, count: 80, offset: 0.02 }, (at, i) => ball({ radius: 0.02 }).center(at))");
     const who = "along " + K.say(p);
-    if (typeof fn !== "function") throw new Error(who + " 的第三个参数是函数:(at, i) => 零件,at 里有 point、normal、tangent、azimuth");
+    if (typeof fn !== "function") throw new Error(who + " expects a function as its third argument: (at, i) => part. at contains point, normal, tangent and azimuth");
     const odd = Object.keys(o ?? {}).find((k) => !OWN.includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + OWN.join("、"));
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + OWN.join(", "));
     return K.made("along", K.alongPath(p, o ?? {}, who).map((at, i) => fn(at, i)));
   };
 })();
 
-}],
-[7348, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { Piece } = K;
   const hex = (l) => "#" + l.map((x) => API.clamp(Math.round(x), 0, 255).toString(16).padStart(2, "0")).join("");
   const read = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
   const blend = (a, b, k) => hex(read(a).map((x, i) => API.lerp(x, read(b)[i], k)));
   K.kelvin = (t) => {
-    if (!(t >= 1000 && t <= 20000)) throw new Error("色温写 1000 到 20000 的数:烛光 1900、暖灯 2700、日光 5500、阴天 7500");
+    if (!(t >= 1000 && t <= 20000)) throw new Error("Color temperature must be 1000 to 20000 K: candlelight 1900, warm lamp 2700, daylight 5500, overcast 7500");
     const k = t / 100, r = k <= 66 ? 255 : 329.7 * (k - 60) ** -0.1332, g = k <= 66 ? 99.47 * Math.log(k) - 161.12 : 288.12 * (k - 60) ** -0.0755, b = k >= 66 ? 255 : k <= 19 ? 0 : 138.52 * Math.log(k - 10) - 305.04;
     return hex([r, g, b]);
   };
@@ -8748,7 +8455,7 @@ return { EngineError, toArgs, makeScripts };
   const metallic = (name) => ({ color = METALS[name], finish = name === "steel" ? "satin" : "polished", rough } = {}) => {
     if (finish === "brushed") return API.metal({ color }).cut().polish(0.55).brush(0.75);
     if (finish === "aged") return API.metal({ color }).cut().polish(0.35).tarnish(0.55);
-    if (finish !== "polished" && finish !== "satin") throw new Error("mat." + name + " 的 finish 有 polished、satin、brushed、aged");
+    if (finish !== "polished" && finish !== "satin") throw new Error("mat." + name + " finish must be polished, satin, brushed or aged");
     return { name, color, metal: 1, rough: rough ?? (finish === "satin" ? 0.36 : name === "chrome" ? 0.05 : 0.16), coat: finish === "satin" ? 0 : 0.15 };
   };
   const cloth = (kind, rough, metal, usual) => ({ color = usual } = {}) => ({ kind, name: kind + " " + color, color, metal, rough, aniso: 0.9, sheen: 0.04 });
@@ -8768,22 +8475,22 @@ return { EngineError, toArgs, makeScripts };
   };
   const HOW = ["color", "finish", "glaze", "rough", "temperature", "power", "weave", "alpha"];
   API.mat = Object.freeze(Object.fromEntries(Object.entries(KINDS).map(([k, make]) => [k, (o = {}) => {
-    const odd = !K.isPlain(o) ? "这种写法" : Object.keys(o).find((x) => !HOW.includes(x));
-    if (odd) throw new Error("mat." + k + " 不认识 " + odd + ":写 mat." + k + "({ color: \"#c9a56a\" }),另有 " + HOW.slice(1).join("、"));
+    const odd = !K.isPlain(o) ? "this argument format" : Object.keys(o).find((x) => !HOW.includes(x));
+    if (odd) throw new Error("mat." + k + " does not recognize " + odd + ". Use mat." + k + "({ color: \"#c9a56a\" }). Other options: " + HOW.slice(1).join(", "));
     const made = make(o);
     return o.alpha === undefined || K.stockOf(made) ? made : { ...made, alpha: o.alpha };
   }])));
 
   const sway = (seed, id, k) => API.rand(seed * 7919 + (typeof id === "number" ? id : parseInt(K.short(id).slice(0, 5), 36) % 99991) * 31.7 + k * 911) * 2 - 1;
   API.variation = ({ seed = 1, scale = 0, rotation = 0, position = 0, color = 0, roughness = 0 } = {}) => {
-    if (![scale, rotation, position, color, roughness].every((x) => Number.isFinite(x) && x >= 0) || color >= 1 || roughness >= 1 || scale >= 1) throw new Error("variation 的 scale、color、roughness 写 0 到 1 的比例,rotation 度,position 米");
+    if (![scale, rotation, position, color, roughness].every((x) => Number.isFinite(x) && x >= 0) || color >= 1 || roughness >= 1 || scale >= 1) throw new Error("variation scale, color and roughness must be between 0 and 1; rotation is in degrees and position in meters");
     return (list) => {
       K.flat(list).forEach((p, i) => {
-        if (!(p instanceof Piece)) throw new Error("variation({ … }) 后面接一串零件:variation({ scale: 0.04 })(balls)");
+        if (!(p instanceof Piece)) throw new Error("Pass a list of parts after variation({ … }): variation({ scale: 0.04 })(balls)");
         const id = p.key ?? i, r = (k) => sway(seed, id, k);
         if (scale) p.grow(1 + scale * r(1));
         if (rotation || position) {
-          p.open("加变化");
+          p.open("apply variation");
           K.touch(p.parent);
           p.nudges.push((f) => {
             const c = K.Fr.point(f, p.mid), turned = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].reduce((m, a, j) => m.map((v) => K.V.turn(v, a, rotation * r(2 + j) * (j === 1 ? 1 : 0.5))), f.m), g = { ...f, m: turned };
@@ -8799,12 +8506,12 @@ return { EngineError, toArgs, makeScripts };
     const leaves = p.kind === "group" ? K.leavesOf(p).filter((q) => !q.hidden) : [p];
     for (const q of leaves) {
       const spec = K.wornBy(q) == null ? {} : K.specOf(K.wornBy(q).mat);
-      if (!spec) throw new Error(K.say(q) + " 用的是料,旧化写在料的做工里:.cut().wear()、.tarnish()、.rain()(help kit stock)");
+      if (!spec) throw new Error(K.say(q) + " uses stock. Apply weathering as a finish: .cut().wear(), .tarnish() or .rain() (help kit stock)");
       q.adjust({ on: [...[].concat(spec.on ?? []), layer] });
     }
     return p;
   };
-  const part = (v, who) => { if (!(v >= 0 && v <= 1)) throw new Error(who + " 的 amount 写 0 到 1"); return v; };
+  const part = (v, who) => { if (!(v >= 0 && v <= 1)) throw new Error(who + " amount must be between 0 and 1"); return v; };
   const AGE = {
     wear({ amount = 0.3, color = "#d9d2c4", width = 4 } = {}) { return { edge: width, amount: part(amount, "wear"), color, mix: 0.75, rough: 0.55 }; },
     dust({ amount = 0.35, color = "#b8ae9c", slope = 42 } = {}) { return { top: slope, noise: 60, color, mix: part(amount, "dust"), rough: 0.96 }; },
@@ -8816,22 +8523,18 @@ return { EngineError, toArgs, makeScripts };
   }
 
   API.theme = (themes, pick) => {
-    if (!K.isPlain(themes) || !Object.keys(themes).length) throw new Error("theme 写成 theme({ classic: { primary: \"#086755\", accent: \"#ffc468\" }, nordic: { … } }),交回选中的那套;比几套:livwerk vary <脚本> theme=classic,nordic");
+    if (!K.isPlain(themes) || !Object.keys(themes).length) throw new Error("Use theme({ classic: { primary: \"#086755\", accent: \"#ffc468\" }, nordic: { … } }) to return the selected theme. Compare with livwerk vary <script> theme=classic,nordic");
     const sets = Object.values(themes).every(K.isPlain) && !Object.values(themes).some((v) => K.skin(v)), names = Object.keys(themes);
     if (!sets) return { name: "theme", ...API.params(Object.fromEntries(Object.entries(themes).map(([k, value]) => [k, { value }]))) };
     const all = new Set(names.flatMap((n) => Object.keys(themes[n])));
-    for (const n of names) for (const k of all) if (themes[n][k] === undefined) throw new Error("theme 的 " + n + " 少了 " + k + ":几套要写一样的项");
+    for (const n of names) for (const k of all) if (themes[n][k] === undefined) throw new Error("theme " + n + " is missing " + k + ". All themes need the same keys");
     const { theme: name } = API.params({ theme: { value: pick ?? names[0], of: names, note: "配色方案" } });
     return { name, ...themes[name] };
   };
 })();
 
-}],
-[7060, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece, Spot } = K;
   const poly = (n, r) => Array.from({ length: n }, (_, i) => { const k = r(i); return [k * API.sind(360 * i / n), k * API.cosd(360 * i / n)]; });
   const MOTIF = {
@@ -8865,7 +8568,7 @@ return { EngineError, toArgs, makeScripts };
   const stitched = (piece, side, o, who) => {
     const { size = 0.012, spacing = size * 1.8, margin = size * 0.6, mat: m, name = "Stitch" } = o, step = [].concat(spacing)[0];
     const edge = piece.outline(side).offset(-margin), n = Math.max(3, Math.round(edge.length / step)), pts = edge.sample({ count: n * 2 });
-    if (n > 4000) throw new Error(who + ":一共要 " + n + " 针,spacing 加大");
+    if (n > 4000) throw new Error(who + ": would require " + n + " stitches. Increase spacing");
     return API.group(name, Array.from({ length: n }, (_, i) => {
       const a = pts[i * 2], b = pts[(i * 2 + 1) % pts.length], c = V.mul(V.add(a, b), 0.5), d = V.mul(V.norm(V.sub(b, a)), size / 2), r = size * 0.11, up = V.mul(edge.normal, r * 1.1);
       return API.limb("针脚", [V.sub(c, d), V.add(V.mix(V.sub(c, d), c, 0.35), up), V.add(V.mix(V.add(c, d), c, 0.35), up), V.add(c, d)], { radius: r, mat: m, segs: 8 });
@@ -8873,30 +8576,30 @@ return { EngineError, toArgs, makeScripts };
   };
   API.pattern = (target, o = {}) => {
     const spot = target instanceof Piece ? target.front : target;
-    if (!(spot instanceof Spot) || !(spot.piece instanceof Piece)) throw new Error("pattern 写成 pattern(gift.front, { motif: \"star\", size: 0.05, spacing: 0.15, layout: \"diamond\" })");
+    if (!(spot instanceof Spot) || !(spot.piece instanceof Piece)) throw new Error("Use pattern(gift.front, { motif: \"star\", size: 0.05, spacing: 0.15, layout: \"diamond\" })");
     const p = spot.piece, who = "pattern " + K.say(p), { mode = "emboss", layout = "grid", motif = "dot", seed = 1, turn = 0, margin = 0, area, avoid, name = "Pattern" } = o;
-    if (!MODES.includes(mode)) throw new Error(who + " 的 mode 有 " + MODES.join("、"));
-    if (!LAYOUTS.includes(layout)) throw new Error(who + " 的 layout 有 " + LAYOUTS.join("、"));
+    if (!MODES.includes(mode)) throw new Error(who + " mode must be one of " + MODES.join(", "));
+    if (!LAYOUTS.includes(layout)) throw new Error(who + " layout must be one of " + LAYOUTS.join(", "));
     const side = ["top", "bottom", "left", "right", "front", "back"].find((w) => V.dot(K.WORDS[w], spot.d) > 0.999);
     if (mode === "stitch") {
-      if (!side) throw new Error(who + ":stitch 沿一面的边走,写 pattern(包.front, { mode: \"stitch\" })");
+      if (!side) throw new Error(who + ": stitch follows a face boundary. Use pattern(bag.front, { mode: \"stitch\" })");
       return stitched(p, side, o, who);
     }
     const [U, W] = K.tangent(spot.d), span = (q, l) => K.glance(() => l.map((d) => q.sup(d) + q.sup(V.mul(d, -1)))), wide = span(p, [U, W, spot.d]), made = motif instanceof Piece ? Math.max(...span(motif, [[1, 0, 0], [0, 1, 0]])) : 0, size = o.size ?? (made || Math.min(wide[0], wide[1]) * 0.08);
     const step = o.spacing === undefined ? [size * 2.2, size * 2.2] : Array.isArray(o.spacing) ? o.spacing : [o.spacing, o.spacing];
-    if (!(size > 0) || !step.every((x) => x > 0)) throw new Error(who + " 的 size、spacing 要正数(米)");
+    if (!(size > 0) || !step.every((x) => x > 0)) throw new Error(who + " size and spacing must be positive (meters)");
     const room = (area ?? [wide[0], wide[1]]).map((x) => x - 2 * margin);
     let list = cells(layout, room, step, size / 2, seed);
-    if (list.length > 3000) throw new Error(who + ":一共 " + list.length + " 个,spacing 加大");
+    if (list.length > 3000) throw new Error(who + ": would place " + list.length + " instances. Increase spacing");
     const block = K.flat(avoid);
     if (block.length && list.length) {
       const pts = list.map(([u, v]) => K.glance(() => spot.slide({ u, v }).find(null).p)), near = block.map((b) => b.closestPoint(pts));
       list = list.filter((_, i) => near.every((l) => !l[i] || l[i].distance > size * 0.5));
     }
-    if (!list.length) throw new Error(who + ":一个也排不下,这一面能用 " + room.map((x) => +x.toFixed(3)).join(" × ") + " 米,size 或 margin 改小");
+    if (!list.length) throw new Error(who + ": no instance fits. Available face dimensions: " + room.map((x) => +x.toFixed(3)).join(" × ") + " m. Reduce size or margin");
     if (made) motif.guide();
     const one = made ? () => { const q = motif.clone(); if (Math.abs(size / made - 1) > 1e-6) q.grow(size / made); return o.mat ? q.look(o.mat) : q; } : motif, flat = made && span(motif, [[0, 0, 1]])[0] < made * 0.25, own = typeof one === "function", shape = own ? null : (typeof motif === "string" ? MOTIF[motif]?.() : motif);
-    if (!own && !Array.isArray(shape)) throw new Error(who + " 的 motif 有 " + Object.keys(MOTIF).join("、") + ",或一圈点,或一个零件,或 (i) => 零件");
+    if (!own && !Array.isArray(shape)) throw new Error(who + " motif must be one of " + Object.keys(MOTIF).join(", ") + ", a loop of points, a part or (i) => part");
     const line = shape && (typeof motif === "string" ? shape.map(([x, y]) => [x * size / 2, y * size / 2]) : shape);
     const deep = o.depth ?? { emboss: size * 0.06, decal: 0.0004, print: 0.00015, engrave: size * 0.06, inlay: size * 0.06, cutout: wide[2] * 2 + 0.01 }[mode];
     const put = (thick, sink, mat) => list.map(([u, v, spin], i) => {
@@ -8915,11 +8618,8 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[4608, () => {
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { Piece, Selection } = K;
   const FIELDS = ["left", "right", "up", "down", "front", "back", "spin", "lean", "grow", "glow", "hide"], usual = 0.6;
   let tape = null;
@@ -8931,19 +8631,19 @@ return { EngineError, toArgs, makeScripts };
     return p;
   };
   const posed = (p, how, who) => {
-    if (!K.isPlain(how)) throw new Error(who + " 写成 { up: 0.8, spin: 20 }");
+    if (!K.isPlain(how)) throw new Error(who + " expects { up: 0.8, spin: 20 }");
     const odd = Object.keys(how).find((k) => !FIELDS.includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + FIELDS.join("、"));
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + FIELDS.join(", "));
     const { spin = 0, lean, grow = 1, glow, hide, ...move } = how;
-    return { move: K.offset(move, () => 0, who), spin, lean: K.wordsOf(lean, who + " 的 lean").map(([, d, v]) => [d, Number(v)]), grow, glow, hide: !!hide };
+    return { move: K.offset(move, () => 0, who), spin, lean: K.wordsOf(lean, who + " lean").map(([, d, v]) => [d, Number(v)]), grow, glow, hide: !!hide };
   };
   Piece.prototype.state = function (name, how) {
-    const who = K.say(this) + " 的 state “" + name + "”";
-    if (typeof name !== "string" || !name) throw new Error(K.say(this) + " 的 state 写成 .state(\"open\", { Lid: { up: 0.4, spin: 20 } })");
+    const who = K.say(this) + " state “" + name + "”";
+    if (typeof name !== "string" || !name) throw new Error(K.say(this) + " expects .state(\"open\", { Lid: { up: 0.4, spin: 20 } })");
     const own = K.isPlain(how) && Object.keys(how).every((k) => FIELDS.includes(k));
     const list = own ? [[this, how]] : Object.entries(how ?? {}).flatMap(([k, v]) => {
       const l = this.select(k);
-      if (!l.length) throw new Error(who + " 里没有叫 " + k + " 的零件:有 " + [...new Set(K.everyPiece(this.kids).map(([, at]) => at.at(-1).split("#")[0]))].slice(0, 12).join("、"));
+      if (!l.length) throw new Error(who + " has no part named " + k + ". Available: " + [...new Set(K.everyPiece(this.kids).map(([, at]) => at.at(-1).split("#")[0]))].slice(0, 12).join(", "));
       return l.map((p) => [p, v]);
     });
     this.states = { ...this.states, [name]: list.map(([p, v]) => [free(p), posed(p, v, who)]) };
@@ -8953,12 +8653,12 @@ return { EngineError, toArgs, makeScripts };
   const acts = (p, names) => {
     if (!names.length) return p.states ? { who: p, toggle: Object.keys(p.states) } : { who: p, glow: true };
     const odd = names.find((n) => !p.states?.[n]);
-    if (odd) throw new Error(K.say(p) + " 没有状态 " + odd + (p.states ? ":有 " + Object.keys(p.states).join("、") : ",先写 .state(\"" + odd + "\", { … })"));
+    if (odd) throw new Error(K.say(p) + " has no state " + odd + (p.states ? ". Options: " + Object.keys(p.states).join(", ") : ". First define .state(\"" + odd + "\", { … })"));
     return { who: p, toggle: names };
   };
   Piece.prototype.toggle = function (...names) {
     const a = acts(this, names);
-    if (!tape) throw new Error(K.say(this) + " 的 toggle 是点击时才做的事,写在 .onClick(() => …) 里");
+    if (!tape) throw new Error(K.say(this) + " toggle must run on click. Use .onClick(() => …)");
     tape.push(a);
     return this;
   };
@@ -8967,8 +8667,8 @@ return { EngineError, toArgs, makeScripts };
     return this;
   };
   Piece.prototype.onClick = function (fn) {
-    if (typeof fn !== "function") throw new Error(K.say(this) + " 的 onClick 写成 .onClick(() => this.toggle(\"open\", \"closed\"))");
-    if (tape) throw new Error("onClick 里不能再写 onClick");
+    if (typeof fn !== "function") throw new Error(K.say(this) + " expects .onClick(() => this.toggle(\"open\", \"closed\"))");
+    if (tape) throw new Error("Cannot nest onClick handlers");
     tape = [];
     try {
       fn();
@@ -8976,7 +8676,7 @@ return { EngineError, toArgs, makeScripts };
       this.clicks = [...(this.clicks ?? []), ...tape];
       tape = null;
     }
-    if (!this.clicks.length) throw new Error(K.say(this) + " 的 onClick 里没有做事:写 gift.toggle(\"open\", \"closed\") 或 lights.toggle()");
+    if (!this.clicks.length) throw new Error(K.say(this) + " onClick did nothing. Use gift.toggle(\"open\", \"closed\") or lights.toggle()");
     wired.add(this);
     return this;
   };
@@ -8984,7 +8684,7 @@ return { EngineError, toArgs, makeScripts };
   const idsOf = (p) => [...new Set(p.ids ?? p.kids.flatMap(idsOf))];
   const merged = (l) => {
     const glow = [...new Set(l.filter((a) => a.glow).flatMap((a) => matsOf(a.who)))], moves = l.filter((a) => !a.glow).map((a) => ({ state: K.label(a.who), toggle: a.toggle }));
-    if (l.some((a) => a.glow) && !glow.length) throw new Error(K.say(l.find((a) => a.glow).who) + " 没有发光的材质,toggle 开关不了:给它 mat.emissive({ … }) 或 look 的 glow");
+    if (l.some((a) => a.glow) && !glow.length) throw new Error(K.say(l.find((a) => a.glow).who) + " has no emissive material to toggle. Use mat.emissive({ … }) or look glow");
     return [...moves, ...(glow.length ? [{ glow }] : [])];
   };
   const round = (l) => l.map((x) => +x.toFixed(6));
@@ -9003,16 +8703,13 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[2842, () => {
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { Piece } = K;
   const WHAT = ["transform", "geometry", "material"], MOST = 4000;
   Piece.prototype.lock = function (...what) {
     const l = what.flat(), odd = l.find((w) => !WHAT.includes(w));
-    if (odd) throw new Error(K.say(this) + " 的 lock 不认识 " + odd + ":有 " + WHAT.join("、") + ",不写就是全锁");
+    if (odd) throw new Error(K.say(this) + " lock does not recognize " + odd + ". Options: " + WHAT.join(", ") + ". Omit to lock all");
     this.locked = l.length ? l : WHAT;
     return this;
   };
@@ -9057,12 +8754,8 @@ return { EngineError, toArgs, makeScripts };
   K.record0 = () => engine.call("__manifest", { parts: K.manifest(), interact: K.interact(), frames: engine.call("__asked", null).apart ? K.framesOf() : undefined });
 })();
 
-}],
-[2180, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { Piece } = K;
   const about = (who) => {
     let p;
@@ -9074,9 +8767,9 @@ return { EngineError, toArgs, makeScripts };
     const info = API.scene.describe(p, { source: true }), out = { site: K.siteOf(p), part: p.unit?.id, tags: p.tagged, key: p.key };
     if (p.kind !== "group") {
       const s = K.wornBy(p) == null ? null : K.specOf(K.wornBy(p).mat);
-      out.mat = s ? s.name ?? s.color ?? "料" : K.matOf(p);
+      out.mat = s ? s.name ?? s.color ?? "material" : K.matOf(p);
       const b = K.core(p).born;
-      if (b) out.made = JSON.parse(JSON.stringify({ [b.title]: Object.fromEntries(Object.entries({ ...(K.first[b.title] ? { [K.first[b.title]]: b.args[0], ...b.args[1] } : b.args[0]) }).filter(([k, v]) => !["mat", "key", "tags"].includes(k) && typeof v !== "function").map(([k, v]) => [k, Array.isArray(v) && v.length > 6 ? v.length + " 个点" : v])) }));
+      if (b) out.made = JSON.parse(JSON.stringify({ [b.title]: Object.fromEntries(Object.entries({ ...(K.first[b.title] ? { [K.first[b.title]]: b.args[0], ...b.args[1] } : b.args[0]) }).filter(([k, v]) => !["mat", "key", "tags"].includes(k) && typeof v !== "function").map(([k, v]) => [k, Array.isArray(v) && v.length > 6 ? v.length + " points" : v])) }));
     }
     const owner = info.source?.owner?.path && API.scene.describe(API.scene.get(info.source.owner.path));
     if (owner?.params) out.editable = Object.fromEntries(Object.entries(owner.params).map(([k, { value, min, max }]) => [k, { value, min, max }]));
@@ -9098,17 +8791,13 @@ return { EngineError, toArgs, makeScripts };
     return out;
   };
   Piece.prototype.frame = function ({ at = [0, 0, 0], up = [0, 1, 0], front = [0, 0, 1] } = {}) {
-    const m = K.Fr.basis(K.vec(up, "frame 的 up"), K.vec(front, "frame 的 front")), t = K.vec(at, "frame 的 at");
-    return this.place((me) => ({ m, t, s: me.size, flip: me.flip }), "摆到别处");
+    const m = K.Fr.basis(K.vec(up, "frame up"), K.vec(front, "frame front")), t = K.vec(at, "frame at");
+    return this.place((me) => ({ m, t, s: me.size, flip: me.flip }), "reposition");
   };
 })();
 
-}],
-[7619, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece } = K;
   const EPS = 1e-7;
   const same = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < EPS);
@@ -9124,7 +8813,7 @@ return { EngineError, toArgs, makeScripts };
         v.forEach((x, i) => { if (i) say(", "); val(x); });
         return say("]");
       }
-      if (typeof v === "function" || v instanceof Piece) throw new Error("取不出来:里面用了" + (typeof v === "function" ? "自己写的函数" : "别的零件 " + v.name));
+      if (typeof v === "function" || v instanceof Piece) throw new Error("Cannot extract: depends on " + (typeof v === "function" ? "a custom function" : "another part: " + v.name));
       say("{ ");
       Object.entries(v).filter(([, x]) => x !== undefined).forEach(([k, x], i) => { if (i) say(", "); say((/^[a-z_$][\w$]*$/i.test(k) ? k : JSON.stringify(k)) + ": "); val(x); });
       say(" }");
@@ -9145,7 +8834,7 @@ return { EngineError, toArgs, makeScripts };
       if (m == null) return false;
       const id = K.paint(m), spec = K.specOf(id);
       if (!spec) {
-        warn.push(p.name + " 用的是实拍素材,材质没带上");
+        warn.push(p.name + " uses a photographic asset; material omitted");
         return false;
       }
       if (!mats.has(id)) {
@@ -9191,7 +8880,7 @@ return { EngineError, toArgs, makeScripts };
     };
     const shape = (p) => {
       const b = p.born;
-      if (!b) throw new Error("取不出来:" + K.say(p) + " 不是用形状函数造的(扫描模型、livwerk.* 直接做的网格)");
+      if (!b) throw new Error("Cannot extract: " + K.say(p) + " was not made by a shape function (scan or mesh built directly with livwerk.*)");
       const main = K.first[b.title], o = { ...(main ? { [main]: b.args[0], ...b.args[1] } : b.args[0]) };
       for (const k of ["mat", "key", "tags", "float", "through"]) delete o[k];
       if (main === "path" && p.path) {
@@ -9218,7 +8907,7 @@ return { EngineError, toArgs, makeScripts };
         if (Object.keys(o).length) { say(", "); val(o); }
         return say(")");
       }
-      if (s.op === "wrap") return warn.push(K.say(p) + " 贴在别的零件上的那一步没带上");
+      if (s.op === "wrap") return warn.push(K.say(p) + ": attachment to another part omitted");
       say("." + s.op + "(");
       const l = s.op === "fillet" ? [s.how.r, s.how.at] : s.args ?? [];
       l.filter((x) => x !== undefined).forEach((x, i) => { if (i) say(", "); val(x); });
@@ -9270,12 +8959,8 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[1584, () => {
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { Piece } = K;
   K.adaptAll();
   const SAME = { sphere: "ball", cylinder: "cyl", extrude: "plate", revolve: "lathe", pipe: "tube", mesh: "solid", text: null };
@@ -9303,7 +8988,7 @@ return { EngineError, toArgs, makeScripts };
     }
     if (x === undefined || x === null) return;
     const list = flat(x);
-    if (!list?.length) throw new Error("export default 要交出场景:一个零件、一串零件或 group(…),给的是 " + (typeof x === "object" ? "别的对象" : typeof x));
+    if (!list?.length) throw new Error("export default must return a scene: a part, an array of parts or group(…). Got " + (typeof x === "object" ? "another object" : typeof x));
     if (K.manual) return;
     K.manual = true;
     for (let p of list) {
@@ -9315,9 +9000,7 @@ return { EngineError, toArgs, makeScripts };
   };
 })();
 
-}],
-[59, () => { return (Object.getOwnPropertyNames(globalThis.__kit.api).join(', ')
-); }]
-];
-export const extra = { "__kit.end()": () => __kit.end(), "__kit.lined()": () => __kit.lined() };
-//# sourceURL=engine:kit.js
+
+  }
+}
+;})();

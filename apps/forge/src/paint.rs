@@ -45,7 +45,7 @@ impl Plane {
 
 fn load(a: &Value, key: &str, wide: usize) -> Result<Plane, ApiError> {
     let path = args::path(a, key)?;
-    let bytes = std::fs::read(&path).map_err(|e| io_err("读图", &path, e))?;
+    let bytes = std::fs::read(&path).map_err(|e| io_err("read image", &path, e))?;
     let im = engine_assets::img::decode(&bytes).map_err(|e| ApiError::new("bad_file", format!("{}:{e}", path.display())))?;
     let (w, h) = (im.width as usize, im.height as usize);
     let (nw, nh) = (wide, (wide * h).div_ceil(w));

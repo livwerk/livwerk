@@ -1,6 +1,5 @@
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { V, Fr, Piece } = K;
   const HELD = ["kids", "stood", "spec", "opts", "spots", "path", "soft", "mated"];
   const kept = new Map(), fresh = new Set();
@@ -28,7 +27,7 @@
     const flat = kids.flatMap(inner).filter((p) => !p.hidden), many = new Map(), at = new Map(), fixed = new Set(), clean = (p) => p.name.replace(/[.#|]/g, "_");
     for (const p of flat) {
       if (p.key === undefined) many.set(clean(p), (many.get(clean(p)) ?? 0) + 1);
-      else if (fixed.has(clean(p) + "#" + p.key)) throw new Error(K.say(p) + " 的 key “" + p.key + "” 在同一组里用了两次:key 是稳定身份,同组同名的要各不相同");
+      else if (fixed.has(clean(p) + "#" + p.key)) throw new Error(K.say(p) + " key “" + p.key + "” is used twice in the same group. Keys are stable identifiers and must differ for same-named siblings");
       else fixed.add(clean(p) + "#" + p.key);
     }
     return flat.map((p) => {

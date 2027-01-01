@@ -23,12 +23,12 @@ pub fn find(w: &World, v: &Value) -> Result<Vec<u32>, ApiError> {
         v => v.as_str().into_iter().collect(),
     };
     if l.is_empty() {
-        return Err(ApiError::bad_args("要写零件或名字:scene.inspect(\"门\")、scene.distance(\"椅#2\", \"桌\")"));
+        return Err(ApiError::bad_args("Specify a part or name: scene.inspect(\"door\"), scene.distance(\"chair#2\", \"table\")"));
     }
     for q in l {
         let got = w.find(q);
         if got.is_empty() {
-            return Err(ApiError::not_found(format!("没有叫 {q} 的:有 {}", w.like(q).join("、"))));
+            return Err(ApiError::not_found(format!("No object named {q}. Available: {}", w.like(q).join("、"))));
         }
         out.extend(got);
     }
@@ -78,7 +78,7 @@ fn kids(w: &World, l: &[u32]) -> Value {
     let many = l.len();
     let mut out: Vec<String> = l.into_iter().take(16).map(|(n, k)| if n > 1 { format!("{k}×{n}") } else { k }).collect();
     if many > 16 {
-        out.push(format!("等 {many} 种"));
+        out.push(format!("{many} types in total"));
     }
     json!(out)
 }
@@ -92,7 +92,7 @@ fn inspect(w: &World, rule: &Rule, st: &Stage, l: &[u32]) -> Value {
         let (o, side) = match (own.contains(a), own.contains(b)) { (true, false) => (*b, m.side), (false, true) => (*a, -m.side), _ => continue };
         let mut n = [0.0; 3];
         n[(m.axis as usize).min(2)] = -side;
-        let word = match rule.kind(*a, *b, m) { Kind::Clash => "穿模", Kind::Hidden => "埋住", _ => way(n) };
+        let word = match rule.kind(*a, *b, m) { Kind::Clash => "Intersection", Kind::Hidden => "Buried", _ => way(n) };
         let deep = m.deep;
         hold.entry(w.name(o as usize)).and_modify(|x| if deep > x.0 { *x = (deep, word) }).or_insert((deep, word));
     }
@@ -159,19 +159,19 @@ pub fn tell(l: &[(Issue, usize)], most: usize, lines: &BTreeMap<String, String>)
         if let Some(b) = &i.by {
             j["with"] = json!(b);
         }
-        if i.deep > 0.0 && !["没落稳", "挡路"].contains(&i.kind) {
-            j[if i.kind == "穿模" { "deep" } else { "gap" }] = json!(r(i.deep));
+        if i.deep > 0.0 && !["Unstable", "Blocked"].contains(&i.kind) {
+            j[if i.kind == "Intersection" { "deep" } else { "gap" }] = json!(r(i.deep));
         }
         if let Some(f) = i.fix {
             j["fix"] = json!(shift(f));
         }
-        if ["重面", "没落稳", "里外翻", "贴图拉伸", "面太粗", "比例怪", "挡路"].contains(&i.kind) || i.deep <= 0.0 {
+        if ["Overlapping faces", "Unstable", "Inverted faces", "Texture distortion", "Coarse mesh", "Unexpected scale", "Blocked"].contains(&i.kind) || i.deep <= 0.0 {
             j["text"] = json!(i.text);
         }
         j
     }).collect();
     if many > most {
-        out.push(json!(format!("还有 {} 处", many - most)));
+        out.push(json!(format!("{} more issues", many - most)));
     }
     json!(out)
 }
@@ -201,20 +201,20 @@ fn show(core: &Core, st: &Stage, w: &World, a: &Value) -> Result<Value, ApiError
     let words = crate::args::strs(a, "show");
     let from = a["from"].as_array().and_then(|l| Some((l.first()?.as_f64()? as f32, l.get(1)?.as_f64()? as f32)));
     let ask = crate::inspect::Ask { own, show: if words.is_empty() { crate::inspect::SHOW.map(String::from).to_vec() } else { words }, from, cut: json!({"axis": a["axis"], "at": a["at"]}), lines: &core.lines, most: a["n"].as_u64().unwrap_or(8) as usize };
-    crate::voice::lap("图:场景");
+    crate::voice::lap("image: scene");
     let (pic, cells) = if a["shots"].is_object() { crate::closeup::shots(core, w, &sc, &a["shots"], ask.own.as_deref())? } else { crate::inspect::picture(st, w, &sc, &found, &ask)? };
     let path = crate::args::path(a, "path")?;
     crate::cmd_io::save_png(&path, &pic)?;
-    crate::voice::lap("图:存盘");
+    crate::voice::lap("image: save");
     let issues = tell(&found, 20, &core.lines);
     Ok(json!({"picture": path.display().to_string(), "cells": cells, "issues": issues}))
 }
 
 pub fn ask(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
-    crate::voice::lap("脚本");
+    crate::voice::lap("script");
     let st = core.ctx.get::<Stage>();
     let w = World::of(st);
-    crate::voice::lap("space 建好");
+    crate::voice::lap("space ready");
     if a["op"] == "names" {
         let l = list(st, core.draft, &None);
         return Ok(json!(l.iter().take(40).filter_map(|i| i.0.who.first()).collect::<Vec<_>>()));
@@ -240,7 +240,7 @@ pub fn ask(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
             if l.len() > most {
                 let more = l.len() - most;
                 l.truncate(most);
-                l.push(json!(format!("还有 {more} 处")));
+                l.push(json!(format!("{more} more issues")));
             }
         }
         Ok(j)
@@ -257,17 +257,17 @@ pub fn ask(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
         "relate" => crate::relate::relate(core, &w, a)?,
         "free" => crate::room_free::free(core, &w, &find(&w, &a["a"])?, a)?,
         "intersections" => {
-            let mut j = json!({"bad": all(&["穿模", "看不见", "重面"])?});
+            let mut j = json!({"bad": all(&["Intersection", "Hidden", "Overlapping faces"])?});
             let l: Vec<_> = w.meets().iter().filter(|(x, y, m)| rule.kind(*x, *y, m) == Kind::Seat).collect();
             j["seated"] = if a["all"] == true { json!(l.iter().take(200).map(|(x, y, m)| json!([w.name(*x as usize), w.name(*y as usize), r(m.deep)])).collect::<Vec<_>>()) } else { json!(l.len()) };
             j
         }
-        "floating" => all(&["悬空", "没落稳", "碎片"])?,
+        "floating" => all(&["Floating", "Unstable", "Detached fragment"])?,
         "issues" => {
             let l = rule.joints();
             if !l.is_empty() {
-                let few: Vec<String> = l.iter().take(4).map(|(a, b, d)| format!("{a} 和 {b} {}", crate::audit::cm(*d))).collect();
-                crate::voice::err(format!("同一组里直接插在一起的 {} 处,没算毛病(有意的不用管):{}{}", l.len(), few.join("、"), if l.len() > few.len() { " …" } else { "" }));
+                let few: Vec<String> = l.iter().take(4).map(|(a, b, d)| format!("{a} and {b}: {}", crate::audit::cm(*d))).collect();
+                crate::voice::err(format!("Ignored {} intersections within groups (no action needed if intentional): {}{}", l.len(), few.join("、"), if l.len() > few.len() { " …" } else { "" }));
             }
             all(&[])?
         }
@@ -275,6 +275,6 @@ pub fn ask(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
         "visible" => crate::sight::visible(&w, a)?,
         "sweep" => crate::sweep::sweep(&w, a)?,
         "report" => crate::quality::report(core, &w)?,
-        x => return Err(ApiError::not_found(format!("scene 没有 {x}"))),
+        x => return Err(ApiError::not_found(format!("Unknown scene query: {x}"))),
     })
 }

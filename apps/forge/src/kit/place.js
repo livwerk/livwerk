@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS, Piece, Spot } = K;
   const neg = (v) => V.mul(v, -1);
   const HOW = ["sink", "gap", "lean", "spin", "follow", "float", "through", "by"];
@@ -19,10 +17,10 @@
   const pose = (piece, o, y, z, pivot, p, off, was) => {
     let m = Fr.basis(y, z);
     if (o.spin) m = Fr.basis(m[1], V.turn(m[2], m[1], o.spin));
-    for (const [, d, v] of K.wordsOf(o.lean, K.say(piece) + " 的 lean")) {
+    for (const [, d, v] of K.wordsOf(o.lean, K.say(piece) + " lean")) {
       const to = Fr.app(Fr.basis(y, z), d);
       const k = V.cross(y, to);
-      if (V.len(k) < 1e-6) throw new Error("lean 只能往左、右、前、后歪");
+      if (V.len(k) < 1e-6) throw new Error("lean accepts only left, right, front or back");
       m = m.map((c) => V.turn(c, V.norm(k), Number(v)));
     }
     if (was) m = [0, 1, 2].map((j) => m.reduce((s, c, k) => V.add(s, V.mul(c, was[k][j])), [0, 0, 0]));
@@ -76,7 +74,7 @@
     const was = piece.laid && V.dot(piece.laid[1], y) > 0.9 ? piece.laid : undefined, up = was ? was[1] : Y;
     const pivot = K.grip(piece, o, () => piece.foot(up));
     const f = pose(piece, o, y, z, pivot, a.p, [0, 0, 0], was);
-    const sink = typeof o.sink === "number" ? o.sink : o.sink ? K.amount(o.sink, heightOf(piece, up) * piece.size, K.say(piece) + " 的 sink") : o.gap || typeof o.by === "string" ? 0 : snug(piece, a, f, pivot, up);
+    const sink = typeof o.sink === "number" ? o.sink : o.sink ? K.amount(o.sink, heightOf(piece, up) * piece.size, K.say(piece) + " sink") : o.gap || typeof o.by === "string" ? 0 : snug(piece, a, f, pivot, up);
     return { ...f, t: V.add(f.t, V.mul(n, (o.gap ?? 0) - sink)) };
   };
   const held = (p, w) => {
@@ -85,15 +83,15 @@
     if (w === "bottom" || w === "top") return p.foot(w === "top" ? neg(Y) : Y);
     if (p.spots?.[w]) return p.spot(w).find(p).p;
     if (WORDS[w] || w === "tip" || w === "root") return p[w].find(p).p;
-    throw new Error(K.say(p) + " 的 by 不认识 " + w + ":有 origin(自己的原点)、center、bottom、top、left、right、front、back、tip、root" + (p.spots ? "、" + Object.keys(p.spots).join("、") : ""));
+    throw new Error(K.say(p) + ": unknown by value " + w + ". Options: origin (local origin), center, bottom, top, left, right, front, back, tip, root" + (p.spots ? ", " + Object.keys(p.spots).join(", ") : ""));
   };
   K.grip = (piece, o, dflt) => (o.by === undefined ? dflt() : Array.isArray(o.by) ? o.by : typeof o.by === "string" ? held(piece, o.by) : K.spot(o.by, "mid0").find(piece).p);
-  const sunk = (me, o, d) => (o.sink === undefined || o.sink === false ? 0 : K.amount(o.sink === true ? "6%" : o.sink, heightOf(me, d) * me.size, K.say(me) + " 的 sink"));
+  const sunk = (me, o, d) => (o.sink === undefined || o.sink === false ? 0 : K.amount(o.sink === true ? "6%" : o.sink, heightOf(me, d) * me.size, K.say(me) + " sink"));
   const put = (me, x, o, by) => {
     if (!Array.isArray(x)) return me.pin(x, { by, ...o });
-    const p = K.vec(x, K.say(me) + " 的位置");
+    const p = K.vec(x, K.say(me) + " position");
     me.meant(o);
-    return me.place((q) => pose(q, o, Y, Z, K.grip(q, o, () => (by === "center" ? q.mid : q.foot(Y))), p, [0, 0, 0]), "摆到别处");
+    return me.place((q) => pose(q, o, Y, Z, K.grip(q, o, () => (by === "center" ? q.mid : q.foot(Y))), p, [0, 0, 0]), "reposition");
   };
   const at = (x, dflt, o) => {
     const s = K.spot(x, dflt), more = rest(o);
@@ -104,7 +102,7 @@
     on(x, o = {}) {
       const s = at(x, "above", o);
       link(this, s.piece, o);
-      return this.place(seat(s, o), "摆到别处");
+      return this.place(seat(s, o), "reposition");
     },
     under(x, o = {}) {
       const s = at(x, "bottom", o);
@@ -112,7 +110,7 @@
       return this.place((me) => {
         const a = s.find(me.parent);
         return pose(me, o, Y, a.m[2], me.foot(neg(Y)), a.p, [0, (typeof o.sink === "number" ? o.sink : 0) - (o.gap ?? 0), 0]);
-      }, "摆到别处");
+      }, "reposition");
     },
     hang(x, o = {}) {
       const s = at(x, "bottom", o);
@@ -124,23 +122,23 @@
         const top = K.grip(me, o, () => [mid[0], me.sup(Y), mid[2]]);
         const low = a.line ? a.r ?? 0 : 0;
         return pose(me, o, Y, a.m[2], top, a.p, [0, -(o.gap ?? 0) - low * 0.6 + (typeof o.sink === "number" ? o.sink : 0), 0]);
-      }, "摆到别处");
+      }, "reposition");
     },
     against(x, o = {}) {
       const s = at(x, "front", o), hug = o.follow ?? (o.u !== undefined || o.v !== undefined);
       link(this, s.piece, o);
       return this.place((me) => {
         const a = s.find(me.parent), out = hug ? a.n : V.flat(a.n, Y);
-        if (V.len(out) < 0.2) throw new Error(K.say(me) + " 要靠着的那一面是朝上或朝下的:平放用 on,吊着用 hang 或 under,要背面平贴上去写 follow: true");
+        if (V.len(out) < 0.2) throw new Error(K.say(me) + ": target face points up or down. Use on to rest on it, hang or under to suspend, or follow: true to align the back flush");
         const mid = me.mid, z = V.norm(out), up = hug ? (a.t ?? K.tangent(a.n))[1] : Y;
         const pivot = K.grip(me, o, () => [mid[0], mid[1], -me.sup(neg(Z))]);
         return pose(me, { ...o, spin: undefined }, V.turn(up, z, o.spin ?? 0), z, pivot, a.p, V.mul(z, (o.gap ?? 0) - sunk(me, o, Z)));
-      }, "摆到别处");
+      }, "reposition");
     },
     beside(x, word, o = {}) {
       const d = WORDS[word];
-      if (!(x instanceof Piece)) throw new Error("beside 要靠着一个零件");
-      if (!d || d[1]) throw new Error("beside 的第二个参数是 left、right、front 或 back");
+      if (!(x instanceof Piece)) throw new Error("beside requires a target part");
+      if (!d || d[1]) throw new Error("beside expects left, right, front or back as its second argument");
       if (!o.gap) link(this, x, o);
       this.base = undefined;
       return this.place((me) => {
@@ -153,16 +151,16 @@
         let t = V.add(V.flat(V.sub(c, foot), Y), V.mul(Y, low - foot[1]));
         t = V.add(V.flat(t, w), V.mul(w, edge + own + (o.gap ?? 0)));
         return { ...mine, t: V.add(t, V.mul(Fr.dir(f, more), f.s)) };
-      }, "摆到别处");
+      }, "reposition");
     },
     inside(x, o = {}) {
-      if (!(x instanceof Piece)) throw new Error("inside 要放进一个零件里");
+      if (!(x instanceof Piece)) throw new Error("inside requires a container part");
       link(this, x, o);
       return this.place((me) => {
         const f = x.seen(me.parent);
         const p = Fr.point(f, V.add(x.mid, K.offset(rest(o), (a) => x.sup(a), K.say(me))));
         return pose(me, o, Y, f.m[2], me.mid, p, [0, 0, 0]);
-      }, "摆到别处");
+      }, "reposition");
     },
     at(p, o = {}) {
       return put(this, p, o, "bottom");
@@ -171,16 +169,16 @@
       return put(this, p, o, "center");
     },
     shift(o) {
-      this.open("挪");
-      const v = K.offset(o, () => 0, K.say(this) + " 的 shift");
+      this.open("move");
+      const v = K.offset(o, () => 0, K.say(this) + " shift");
       K.touch(this.parent);
       this.nudges.push((f) => ({ ...f, t: V.add(f.t, v) }));
       return this;
     },
     lay(to, spin = 0) {
       const d = Array.isArray(to) ? V.norm(to) : WORDS[to];
-      if (!d) throw new Error("lay 要一个方向:零件的上端倒向 left、right、front、back、down,或者 [x, y, z]");
-      if (this.how || this.parent) throw new Error(K.say(this) + " 已经摆好了:lay 要写在 on、hang 这些前面");
+      if (!d) throw new Error("lay needs a direction for the top end: left, right, front, back, down or [x, y, z]");
+      if (this.how || this.parent) throw new Error(K.say(this) + " is already placed. Call lay before on, hang or other placement operations");
       const m = Fr.basis(d, Math.abs(d[1]) > 0.9 ? Z : [0, -1, 0]);
       this.how = (_, f) => ({ ...f, m: spin ? Fr.basis(d, V.turn(m[2], d, spin)) : m });
       const g = K.make(this.name, "group", { blend: 0 }, {}).adopt([this], "lay");
@@ -195,7 +193,7 @@
         const a = s.find(me.parent);
         const own = K.grip(me, o, () => me.mid);
         return pose(me, o, Y, a.m[2], own, a.p, V.mul(a.n, (o.gap ?? 0) - sunk(me, o, Y)));
-      }, "摆到别处");
+      }, "reposition");
     },
     melt(blend) {
       K.touch(this);
@@ -214,7 +212,7 @@
       super(piece, Y, { at });
     }
     slide(o) {
-      return new Inner(this.piece, V.add(this.at, K.offset(o, () => 0, "这个挂点", Y)));
+      return new Inner(this.piece, V.add(this.at, K.offset(o, () => 0, "this anchor", Y)));
     }
     find(space) {
       const f = this.piece.seen(space);
@@ -225,18 +223,18 @@
   const groupSlots = new WeakMap();
   K.groupSlot = (child) => groupSlots.get(child);
   API.group = (name, list, o = {}) => {
-    if (typeof name !== "string") throw new Error("group 的第一个参数是名字:group(\"hat\", [brim, crown])");
+    if (typeof name !== "string") throw new Error("group expects a name first: group(\"hat\", [brim, crown])");
     const { spots, slots, ...opts } = o, p = K.make(name, "group", {}, opts).adopt(list, "group");
-    if (!p.kids.length) throw new Error("group(\"" + name + "\") 里一个零件也没有");
+    if (!p.kids.length) throw new Error("group(\"" + name + "\") contains no parts");
     if (slots !== undefined) {
       if (!slots || typeof slots !== "object" || !(K.record(slots) || Object.getPrototypeOf(slots) === null))
-        throw new Error("group 的 slots 要写成 { handle: pull }");
+        throw new Error("Use group slots like { handle: pull }");
       const names = new Map();
       for (const [key, child] of Object.entries(slots)) {
-        if (!key.trim()) throw new Error("group 的槽位名不能为空");
+        if (!key.trim()) throw new Error("Group slot names cannot be empty");
         if (!(child instanceof Piece) || child.parent !== p || !p.kids.includes(child))
-          throw new Error("group 的 slots." + key + " 要用本组的直属零件");
-        if (names.has(child)) throw new Error("group 的同一零件不能同时标注 " + names.get(child) + " 和 " + key);
+          throw new Error("group slots." + key + " requires a direct child of this group");
+        if (names.has(child)) throw new Error("A group part cannot have both slots " + names.get(child) + " and " + key);
         names.set(child, key);
       }
       for (const [child, key] of names) groupSlots.set(child, { name: key, kids: p.kids });
@@ -255,10 +253,10 @@
   API.corners = (inset, fn) => K.made("corners", [["left", "front"], ["right", "front"], ["right", "back"], ["left", "back"]].map(([a, b], i) => fn(Array.isArray(inset) ? { [a]: inset[0], [b]: inset[1] } : { [a]: inset, [b]: inset }, i, a, b)));
   const spread = (title, own, o, fn, old) => {
     if (typeof o === "number") K.renamed(title, null, old, "(at, i) => …");
-    if (typeof fn !== "function" || !o || typeof o !== "object") throw new Error(title + " 写成 " + title + "(" + K.lit(old) + ", (at, i) => 零件)");
+    if (typeof fn !== "function" || !o || typeof o !== "object") throw new Error(title + " expects " + title + "(" + K.lit(old) + ", (at, i) => part)");
     const odd = Object.keys(o).find((k) => !own.includes(k));
-    if (odd) throw new Error(title + " 不认识 " + odd + ":有 " + own.join("、"));
-    if (!(Number.isInteger(o.count) && o.count >= 0)) throw new Error(title + " 的 count 要一个整数(放几个)");
+    if (odd) throw new Error(title + " does not recognize " + odd + ". Options: " + own.join(", "));
+    if (!(Number.isInteger(o.count) && o.count >= 0)) throw new Error(title + " count must be an integer (number of instances)");
     return o;
   };
   API.around = (o, fn, f3, o4) => {
@@ -278,11 +276,11 @@
       return { p: this.p, n: this.m[1], m: this.m, who: null };
     }
     slide(o) {
-      const off = K.offset(o, () => 0, "轮廓排布点");
+      const off = K.offset(o, () => 0, "contour placement point");
       return new ContourPoint(V.add(this.p, Fr.app(this.m, off)), this.m[1], this.m[2]);
     }
     turn() {
-      throw new Error("轮廓排布点没有表面,请用 on 的 spin 调整朝向");
+      throw new Error("Contour placement points have no surface. Use spin in on to adjust orientation");
     }
   }
   class RowPoint extends Spot {
@@ -295,58 +293,58 @@
       return { p: V.mix(a.p, b.p, this.t), n: Y, m: Fr.ID.m, who: null };
     }
     slide() {
-      throw new Error("row 的线段内点只用于定位:请先移动两端挂点");
+      throw new Error("Interior row points are for positioning only. Move the endpoint anchors first");
     }
     turn() {
-      throw new Error("row 的线段内点没有表面,不能 turn");
+      throw new Error("Interior row points have no surface and cannot use turn");
     }
   }
   const rowPath = (x, label) => {
-    const who = "row 的 between " + label;
+    const who = "row between " + label;
     if (x instanceof Piece) {
       let p = x;
       while (p.shell) p = p.kids[0];
       p = K.core(p);
-      if (K.warped(x) || (!p.path && p.kind !== "cylinder")) throw new Error(who + " 要能用 along 的长条零件");
+      if (K.warped(x) || (!p.path && p.kind !== "cylinder")) throw new Error(who + " must be an elongated part supporting along");
       return (t) => x.along(t);
     }
-    if (!Array.isArray(x) || x.length !== 2 || x[0] === undefined || x[1] === undefined) throw new Error(who + " 要 [起点, 终点] 或能用 along 的长条零件");
+    if (!Array.isArray(x) || x.length !== 2 || x[0] === undefined || x[1] === undefined) throw new Error(who + " must be [start, end] or an elongated part supporting along");
     const [a, b] = x.map((q) => K.spot(Array.isArray(q) ? K.vec(q, who) : q, "mid0"));
     return (t) => t === 0 ? a : t === 1 ? b : new RowPoint(a, b, t);
   };
   API.row = (o, fn, f3, o4) => {
     if (o && typeof o === "object" && "between" in o) {
-      if (typeof fn !== "function") throw new Error("row 的 between 要配 (from, i, to) => 零件");
+      if (typeof fn !== "function") throw new Error("row between requires (from, i, to) => part");
       const { count: n, between, ends = false } = spread("row", ["count", "between", "ends", "start"], o, fn);
-      if (!Array.isArray(between) || between.length !== 2) throw new Error("row 的 between 要 [起点路径, 终点路径]");
-      if (typeof ends !== "boolean") throw new Error("row 的 ends 要 true 或 false");
+      if (!Array.isArray(between) || between.length !== 2) throw new Error("row between expects [startPath, endPath]");
+      if (typeof ends !== "boolean") throw new Error("row ends must be true or false");
       const a = K.isContour(between[0]), b = K.isContour(between[1]);
-      if (a !== b) throw new Error("row 的 between 不能混用闭合轮廓和开放路径:请传两个 Contour 或两条开放路径");
+      if (a !== b) throw new Error("row between cannot mix closed contours and open paths. Supply two Contours or two open paths");
       if (a) {
-        if (ends) throw new Error("row 的闭合轮廓没有端点,不能用 ends: true");
+        if (ends) throw new Error("Closed contours have no endpoints; row cannot use ends: true");
         const { start = 0 } = o;
-        if (!Number.isFinite(start) || start < 0 || start > 1) throw new Error("row 的 start 要在 0 到 1 之间");
+        if (!Number.isFinite(start) || start < 0 || start > 1) throw new Error("row start must be between 0 and 1");
         if (!n) return K.made("row", []);
         const from = between[0].sample({ count: n, start }), to = between[1].sample({ count: n, start });
         return K.made("row", from.map((point, i) => fn(point, i, to[i])));
       }
-      if ("start" in o) throw new Error("row 的 start 只用于两个闭合轮廓之间的采样");
-      const start = rowPath(between[0], "起点路径"), end = rowPath(between[1], "终点路径");
+      if ("start" in o) throw new Error("row start is only for sampling between two closed contours");
+      const start = rowPath(between[0], "start path"), end = rowPath(between[1], "end path");
       return K.made("row", Array.from({ length: n }, (_, i) => {
         const t = n === 1 ? 0.5 : ends ? i / (n - 1) : (i + 1) / (n + 1);
         return fn(start(t), i, end(t));
       }));
     }
     if (K.isContour(o?.along)) {
-      if (typeof fn !== "function") throw new Error("row 的轮廓排布要配 (at, i) => 零件");
+      if (typeof fn !== "function") throw new Error("Contour placement with row requires (at, i) => part");
       const { along, face = "tangent", ...sampling } = o;
-      if (!["tangent", "out", "in"].includes(face)) throw new Error("row 的 face 要 tangent、out 或 in");
+      if (!["tangent", "out", "in"].includes(face)) throw new Error("row face must be tangent, out or in");
       const points = K.sampleContour(along, sampling, (p, n, t) =>
         new ContourPoint(p, n, face === "tangent" ? t : face === "out" ? V.cross(t, n) : V.cross(n, t)));
       return K.made("row", points.map((point, i) => fn(point, i)));
     }
     const { count: n, gap, along = "left" } = spread("row", ["count", "gap", "along"], o, fn, { count: typeof o === "number" ? o : 4, gap: typeof o === "number" ? fn : 0.5, ...o4 });
-    if (!Number.isFinite(gap)) throw new Error("row 的 gap 是相邻两个的中心距(米)");
+    if (!Number.isFinite(gap)) throw new Error("row gap is the center-to-center distance in meters");
     return K.made("row", Array.from({ length: n }, (_, i) => fn({ [along]: (i - (n - 1) / 2) * gap }, i)));
   };
   API.scatter = (o, fn, o3) => {

@@ -4,7 +4,7 @@ members = ["gpu","core/base","core/lane","core/mesh","core/trace","api","jshost"
 default-members = ["apps/forge"]
 
 [workspace.package]
-version = "0.10.0"
+version = "0.10.1"
 edition = "2024"
 publish = false
 license-file = "LICENSE"

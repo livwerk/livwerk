@@ -63,19 +63,24 @@ const KIT: &[(&str, &str)] = &[
 ];
 
 pub fn env(core: Rc<RefCell<Core>>) -> Result<Js, String> {
-    let mut js = Js::new(Box::new(ForgeBridge(core.clone())))?;
-    js.guard(Duration::from_secs(crate::jslib::seconds()), ROOM, crate::jslib::stuck);
-    js.eval(include_str!("kit/fast.js"))?;
-    js.eval(include_str!("script.js")).map_err(|e| format!("脚本环境(script.js)起不来:{e}"))?;
-    js.eval(&format!("globalThis.__defs = {}", crate::defs::text()))?;
+    let shared = include_str!("../../../ts/engine/step.js").replace("export ", "");
+    let mut source = format!("(function() {{\n\"use strict\";\n{shared}\nreturn ");
+    let (start, end) = include_str!("runtime.js").split_once("LIVWERK_KIT();").unwrap();
+    source.push_str(start);
+    source.push_str(include_str!("kit/fast.js"));
+    source.push_str(include_str!("script.js"));
+    source.push_str(&format!("K.defs = {};\n", crate::defs::text()));
     let dev = crate::setting("KIT").and_then(|v| v.into_string().ok());
     for (name, src) in KIT {
         let own = dev.as_ref().and_then(|d| std::fs::read_to_string(Path::new(d).join(name)).ok());
-        if let (Some(t), Some(k)) = (&own, &mut core.borrow_mut().keep) {
-            k.also(t);
-        }
-        js.eval(own.as_deref().unwrap_or(src)).map_err(|e| format!("关系摆放({name})起不来:{e}"))?;
+        if let (Some(t), Some(k)) = (&own, &mut core.borrow_mut().keep) { k.also(t); }
+        source.push_str(own.as_deref().unwrap_or(src));
+        source.push('\n');
     }
-    core.borrow_mut().libs.names = js.eval("Object.getOwnPropertyNames(globalThis.__kit.api).join(', ')")?;
+    source.push_str(end);
+    source.push_str(";})()");
+    let mut js = Js::model(Box::new(ForgeBridge(core.clone())), &source)?;
+    js.guard(Duration::from_secs(crate::jslib::seconds()), ROOM, crate::jslib::stuck);
+    core.borrow_mut().libs.names = js.action("names", "")?;
     Ok(js)
 }

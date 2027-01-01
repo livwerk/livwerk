@@ -64,7 +64,7 @@ pub fn solve(b: &Blend, a: &Value) -> Result<Value, ApiError> {
     let tframes = if a["truth_frames"].is_null() { frames.clone() } else { crate::args::floats(a, "truth_frames") };
     if !tp.is_empty() {
         let path = crate::args::path(a, "truth")?;
-        let bytes = std::fs::read(&path).map_err(|e| crate::cmd_io::io_err("读文件", &path, e))?;
+        let bytes = std::fs::read(&path).map_err(|e| crate::cmd_io::io_err("read file", &path, e))?;
         let z = crate::npz::read(&bytes).map_err(|e| ApiError::new("bad_file", e))?;
         for (j, x) in arms.iter().enumerate() {
             truth[j] = truth_of(&z, x);

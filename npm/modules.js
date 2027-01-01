@@ -8,12 +8,11 @@ import { Graph } from './dist/graph.js'
 const requireModule = createRequire(import.meta.url)
 const urlOf = path => pathToFileURL(path).href.replaceAll("'", '%27')
 
-function meta(target, path, main, own) {
+function meta(target, path, main) {
   const dir = dirname(path)
   for (const [key, value] of Object.entries({ path, dir, main, url: urlOf(path), filename: path, dirname: dir })) {
     Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true })
   }
-  globalThis.__meta?.(target, own)
 }
 
 function failure(error, graph) {
@@ -22,23 +21,23 @@ function failure(error, graph) {
     const where = at ? [at.file, at.line, at.column].filter(v => v != null).join(':') + ': ' : ''
     const message = {
       raw: vars.text,
-      syntax: vars.text || '模块语法错误',
-      dynamicImport: '同步宿主不支持动态 import()',
-      remoteImport: '不支持远程模块: ' + vars.spec,
-      circularImport: '不支持循环导入: ' + (vars.chain || at?.file),
+      syntax: vars.text || 'Module syntax error',
+      dynamicImport: 'Dynamic import() is unsupported by the synchronous host',
+      remoteImport: 'Unsupported remote module: ' + vars.spec,
+      circularImport: 'Circular import not supported: ' + (vars.chain || at?.file),
     }[key]
     return new Error(where + (message || key), { cause: error })
   }
   let text = graph.named(String(error?.stack || error))
   for (const [key, url] of graph.urls) text = text.replaceAll(fileURLToPath(url), () => key)
   if (error?.code === 'ERR_REQUIRE_ASYNC_MODULE' || /top.level await/i.test(text)) {
-    text = '同步宿主不支持顶层 await: ' + text
+    text = 'Top-level await is unsupported by the synchronous host: ' + text
   }
   return new Error(text, { cause: error })
 }
 
-export function load(bridge, entry) {
-  if (!isAbsolute(entry)) throw new Error('入口需要绝对路径: ' + entry)
+export function load(bridge, entry, runtime, readResult) {
+  if (!isAbsolute(entry)) throw new Error('Entry requires an absolute path: ' + entry)
   const kernel = {
     link(spec, from) {
       try {
@@ -63,9 +62,13 @@ export function load(bridge, entry) {
   const graph = new Graph(kernel, entry, {}, emit)
   try {
     const root = graph.build(entry, source)
-    Object.defineProperty(globalThis, '__forge_meta', { value: meta, configurable: true })
-    requireModule(fileURLToPath(root))
-    return ''
+    const scope = requireModule(fileURLToPath(graph.scope))
+    scope.connect(runtime.bindings, runtime.builtins, (target, path, main, own) => {
+      meta(target, path, main)
+      runtime.meta(target, own)
+    })
+    const namespace = requireModule(fileURLToPath(root))
+    return readResult ? String(namespace.default) : ''
   } catch (error) {
     throw failure(error, graph)
   } finally {

@@ -61,7 +61,7 @@ pub fn register(reg: &mut Registry) {
         }
         let out = json!({"id": id, "ok": bad == 0, "bad": bad, "morphs": rows});
         if args::b(a, "strict", false) && bad > 0 {
-            return Err(ApiError::new("check_failed", format!("{id} 有 {bad} 个形态键满权重时翻面或带坏数")).with("report", out));
+            return Err(ApiError::new("check_failed", format!("{id}: {bad} morph targets have inverted faces or non-finite values at full weight")).with("report", out));
         }
         Ok(out)
     })

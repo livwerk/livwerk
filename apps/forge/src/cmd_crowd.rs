@@ -128,7 +128,7 @@ fn map_of(a: &Value, lo: V2, hi: V2) -> Result<Option<Map>, ApiError> {
     }
     if let Some(p) = v.as_str() {
         let path = std::path::Path::new(p);
-        let bytes = std::fs::read(path).map_err(|e| crate::cmd_io::io_err("读密度图", path, e))?;
+        let bytes = std::fs::read(path).map_err(|e| crate::cmd_io::io_err("read density map", path, e))?;
         let im = crate::imgfile::decode(&bytes, path).map_err(|e| ApiError::new("bad_file", e).with("path", p))?;
         let v = im.px.chunks_exact(4).map(|c| (c[0] as f32 + c[1] as f32 + c[2] as f32) / 765.0 * c[3] as f32 / 255.0).collect();
         return Ok(Some(Map { w: im.w as usize, h: im.h as usize, v, lo, hi }));

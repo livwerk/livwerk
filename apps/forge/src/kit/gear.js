@@ -1,6 +1,5 @@
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z } = K;
   const neg = (v) => V.mul(v, -1);
   const SHAPE = { ball: "sphere", box: "box", cylinder: "cylinder", csg: "mesh" };
@@ -26,7 +25,7 @@
   };
   K.jointFrame = (p, f, value) => {
     for (let q = p; q; q = q.parent) {
-      if (q.flip || q.held || q.guest || q.mated) throw new Error(K.say(p) + " 的关节初始位置不能用于镜像、装配或借位零件");
+      if (q.flip || q.held || q.guest || q.mated) throw new Error(K.say(p) + ": initial joint positions cannot be set on mirrored, assembled or borrowed parts");
     }
     if (!value) return f;
     if (p.game.rail) return Fr.then(f, { ...Fr.ID, t: V.mul(K.WORDS[p.game.rail.side], value) });

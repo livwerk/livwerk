@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, Piece, Spot, Point } = K;
   const neg = (v) => V.mul(v, -1);
   const call = (n, a) => engine.call(n, a);
@@ -14,7 +12,7 @@
   };
   const vec = (x, who) => {
     const v = typeof x === "number" ? [x, x, x] : x;
-    if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error(who + " 要写成一个数或 [宽, 高, 深](米)");
+    if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error(who + " expects a number or [width, height, depth] in meters");
     return v;
   };
   const list = (x) => (Array.isArray(x) ? x : [x]);
@@ -97,7 +95,7 @@
   };
   K.reach = (piece, d) => {
     const f = REACH[piece.kind];
-    if (!f) throw new Error("没有这种零件:" + piece.kind);
+    if (!f) throw new Error("Unknown part type: " + piece.kind);
     return f(piece.spec, d, piece);
   };
 
@@ -157,7 +155,7 @@
         if (near) return near;
       }
       const over = V.len(off);
-      throw new Error("射线没碰到 " + K.say(piece) + ":离中心偏了 " + over.toFixed(3) + " 米,已经出了它的边。它从中心往两边最多 " + hu.map((x) => x.toFixed(3)).join(" / ") + "、" + hw.map((x) => x.toFixed(3)).join(" / ") + " 米;改用 \"80%\" 这种写法就不会出界");
+      throw new Error("Ray missed " + K.say(piece) + ": offset from center is " + over.toFixed(3) + " m, beyond the edge. Maximum distance on either side of center: " + hu.map((x) => x.toFixed(3)).join(" / ") + ", " + hw.map((x) => x.toFixed(3)).join(" / ") + " m. Use a percentage like \"80%\" to stay inside");
     }
     const grid = [];
     const n = 8;
@@ -167,12 +165,12 @@
       }
     }
     const far = (h) => V.len(V.flat(V.sub(h.p, mid), d)), best = cast(grid).filter(Boolean).sort((a, b) => Math.round(V.dot(V.sub(b.p, a.p), d) * 1e4) || far(a) - far(b))[0];
-    if (!best) throw new Error("在 " + K.say(piece) + " 上找不到这一面:它太细或者被挖空了");
+    if (!best) throw new Error("Cannot find this face on " + K.say(piece) + ". The part may be too thin or hollowed out");
     return best;
   };
 
   K.walk = (piece, t) => {
-    if (!piece.path && piece.kind !== "cylinder") throw new Error(K.say(piece) + " 没有头和尾:tip、root、along 只有 cyl、limb、tube、rod 这些长条的零件才有");
+    if (!piece.path && piece.kind !== "cylinder") throw new Error(K.say(piece) + " has no endpoints. tip, root and along require an elongated part such as cyl, limb, tube or rod");
     const p = piece.path ? piece.path().map((q) => V.had(q, piece.stretch)) : [[0, -piece.sup([0, -1, 0]), 0], [0, piece.sup([0, 1, 0]), 0]];
     const cut = p.slice(1).map((q, i) => V.len(V.sub(q, p[i])));
     const total = cut.reduce((a, b) => a + b, 0) || 1;
@@ -191,7 +189,7 @@
     piece.path = () => {
       if (done) return done;
       const pts = raw.map((x) => {
-        if (Array.isArray(x)) return vec(x, K.say(piece) + " 的路径");
+        if (Array.isArray(x)) return vec(x, K.say(piece) + " path");
         const a = K.spot(x, "mid0");
         return a.find(piece.parent).p;
       });

@@ -1,12 +1,11 @@
 "use strict";
 (() => {
-  const K = globalThis.__kit;
   const { Piece } = K, P = Piece.prototype;
   const OPS = ["bend", "twist", "taper", "quads", "wrap", "fillet", "subdivide"], OPT = { bevel: "round", noise: "noise" };
-  K.work.subdivide = { say: "细分", run: (id, s) => engine.call("mesh.subdivide", { id, ...s.how }) };
+  K.work.subdivide = { say: "subdivide", run: (id, s) => engine.call("mesh.subdivide", { id, ...s.how }) };
   P.subdivide = function (levels = 1, o = {}) {
-    if (!Number.isInteger(levels) || levels < 1 || levels > 4) throw new Error(K.say(this) + " 的 subdivide 写 1 到 4 遍,每遍面数乘 4");
-    if (this.ids) throw new Error(K.say(this) + " 已经造出来了:subdivide 要写在出图、build() 之前");
+    if (!Number.isInteger(levels) || levels < 1 || levels > 4) throw new Error(K.say(this) + " subdivide expects 1 to 4 passes. Each pass quadruples the face count");
+    if (this.ids) throw new Error(K.say(this) + " is already built. Call subdivide before rendering or build()");
     K.hold(this);
     this.spec = { ...this.spec, steps: [...this.spec.steps, { op: "subdivide", n: 0, how: { levels, smooth: o.smooth ?? true } }] };
     K.touch(this);
@@ -42,7 +41,7 @@
     p.kids.push(...kids);
   };
   const ready = (p) => {
-    p.open("改修改器");
+    p.open("edit modifiers");
     K.touch(p);
   };
   const option = (p, name) => {
@@ -60,7 +59,7 @@
     if (OPT[which]) return option(p, which);
     const find = () => {
       const l = held(p), got = typeof which === "number" ? l.filter((x) => x.at === which) : l.filter((x) => x.name === which);
-      if (!got.length) throw new Error(K.say(p) + " 没有叫 " + which + " 的修改器:" + (all.length ? "有 " + all.map((x) => x.name).join("、") : "它还没做过 bevel、bend、twist、taper、noise、subdivide、union、subtract 这些"));
+      if (!got.length) throw new Error(K.say(p) + " has no modifier named " + which + ". " + (all.length ? "Available: " + all.map((x) => x.name).join(", ") : "No bevel, bend, twist, taper, noise, subdivide, union or subtract applied yet"));
       return got.at(-1);
     };
     find();
@@ -68,7 +67,7 @@
       get on() { return find().on; },
       set(...args) {
         const x = find();
-        if (!OPS.includes(x.name)) throw new Error(K.say(p) + " 的 " + x.name + " 是布尔:改刀的尺寸用 .inner(名).set({ … })");
+        if (!OPS.includes(x.name)) throw new Error(K.say(p) + " " + x.name + " is a Boolean operation. Resize the cutter with .inner(name).set({ … })");
         ready(p);
         if (!x.on) this.enable();
         const was = find().value ?? [], { rest } = cut(p, find().at), [a, ...more] = args, old = was[0];

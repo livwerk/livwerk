@@ -151,7 +151,7 @@ fn shoot(ctx: &engine_api::Ctx, st: &Stage, a: &Value, time: Option<f32>) -> Res
     let (transparent, plate) = (args::b(a, "transparent", false), a["plate"].as_str());
     let back: Option<Tex> = match plate {
         Some(p) => {
-            let bytes = std::fs::read(p).map_err(|e| crate::cmd_io::io_err("读背景板", std::path::Path::new(p), e))?;
+            let bytes = std::fs::read(p).map_err(|e| crate::cmd_io::io_err("read background", std::path::Path::new(p), e))?;
             let im = engine_assets::img::decode(&bytes).map_err(|e| ApiError::new("bad_file", e))?;
             if (im.width, im.height) != (w, h) {
                 return Err(ApiError::bad_args(format!("背景板是 {} × {},出图是 {w} × {h}:两边要一样大", im.width, im.height)).hint("size 改成背景板的大小"));

@@ -21,7 +21,7 @@ pub struct Issue {
 }
 
 pub fn cm(x: f32) -> String {
-    if x >= 1.0 { format!("{x:.2} 米") } else if x >= 0.01 { format!("{:.1} 厘米", x * 100.0) } else { format!("{:.1} 毫米", x * 1000.0) }
+    if x >= 1.0 { format!("{x:.2} m") } else if x >= 0.01 { format!("{:.1} cm", x * 100.0) } else { format!("{:.1} mm", x * 1000.0) }
 }
 
 pub fn shift(v: V3) -> String {
@@ -178,16 +178,16 @@ impl<'a> Rule<'a> {
             }
         }
         by.into_values().map(|l| {
-            let (a, b, m, k) = l.iter().max_by(|x, y| (x.2.deep.min(0.3) + x.3).total_cmp(&(y.2.deep.min(0.3) + y.3))).copied().expect("有一处");
+            let (a, b, m, k) = l.iter().max_by(|x, y| (x.2.deep.min(0.3) + x.3).total_cmp(&(y.2.deep.min(0.3) + y.3))).copied().expect("at least one match");
             let (x, y) = (&self.w.nodes[a as usize].put, &self.w.nodes[b as usize].put);
             let whole = |r: u32| self.w.nodes.iter().filter(|n| n.root == r).fold(0f32, |s, n| s.max(n.put.size()));
             let first = whole(self.w.nodes[a as usize].root) <= whole(self.w.nodes[b as usize].root);
             let (p, q) = if first { (a, b) } else { (b, a) };
             let mut fix = [0.0; 3];
             fix[m.axis as usize] = m.side * if first { 1.0 } else { -1.0 } * m.deep * 1.02;
-            let more = if l.len() > 1 { format!(",一共 {} 处", l.len()) } else { String::new() };
-            let (text, fix) = if m.through { (format!("{} 从 {} 里穿过去{more}", self.w.name(p as usize), self.w.name(q as usize)), None) } else { (format!("{} 插进 {} {}{more}", self.w.name(p as usize), self.w.name(q as usize), cm(m.deep)), Some(fix)) };
-            Issue { kind: "穿模", who: vec![self.w.name(p as usize).into()], by: Some(self.w.name(q as usize).into()), text, at: m.at, reach: (x.size().min(y.size()) * 0.55).max(m.deep), weight: 60.0 + (k * 20.0).min(20.0), deep: m.deep, fix, hot: [vec![p], vec![q]] }
+            let more = if l.len() > 1 { format!(" ({} total)", l.len()) } else { String::new() };
+            let (text, fix) = if m.through { (format!("{} passes through {}{more}", self.w.name(p as usize), self.w.name(q as usize)), None) } else { (format!("{} penetrates {} by {}{more}", self.w.name(p as usize), self.w.name(q as usize), cm(m.deep)), Some(fix)) };
+            Issue { kind: "Intersection", who: vec![self.w.name(p as usize).into()], by: Some(self.w.name(q as usize).into()), text, at: m.at, reach: (x.size().min(y.size()) * 0.55).max(m.deep), weight: 60.0 + (k * 20.0).min(20.0), deep: m.deep, fix, hot: [vec![p], vec![q]] }
         }).collect()
     }
 
@@ -244,16 +244,16 @@ impl<'a> Rule<'a> {
             let scrap = mine.iter().all(|k| { let n = &w.nodes[*k as usize]; whole.contains(&(n.id, n.nth, n.span)) });
             let name = self.sum(mine);
             let size = dist(lo, hi);
-            let mut is = Issue { kind: if scrap { "碎片" } else { "悬空" }, who: vec![name.clone()], at: mul(add(lo, hi), 0.5), reach: size * 0.7, weight: if scrap { 30.0 } else { 100.0 }, hot: [mine.clone(), Vec::new()], ..Default::default() };
+            let mut is = Issue { kind: if scrap { "Detached fragment" } else { "Floating" }, who: vec![name.clone()], at: mul(add(lo, hi), 0.5), reach: size * 0.7, weight: if scrap { 30.0 } else { 100.0 }, hot: [mine.clone(), Vec::new()], ..Default::default() };
             match best.1 {
                 Some((_, j, a, b)) => {
                     let to = w.name(j as usize).to_string();
                     is.fix = Some(sub(b, a));
-                    is.text = if scrap { format!("{name} 有一小块和本体断开了,离 {to} {}", cm(best.0)) } else { format!("{name} 悬空,离 {to} {}", cm(best.0)) };
+                    is.text = if scrap { format!("{name} has a detached fragment; distance to {to}: {}", cm(best.0)) } else { format!("{name} is floating; distance to {to}: {}", cm(best.0)) };
                     (is.by, is.at, is.deep, is.reach) = (Some(to), mul(add(a, b), 0.5), best.0, (size * 0.6).max(best.0 * 1.5));
                     is.hot[1].push(j);
                 }
-                None => is.text = format!("{name} 什么都没挨着"),
+                None => is.text = format!("{name} does not touch anything"),
             }
             (!snug).then_some(is)
         }).into_iter().flatten().collect()
@@ -283,7 +283,7 @@ impl<'a> Rule<'a> {
             }
             let (p, q) = (w.name(x as usize).to_string(), w.name(y as usize).to_string());
             let twin = dist(a.put.lo, b.put.lo) + dist(a.put.hi, b.put.hi) < 1e-3;
-            Some(Issue { kind: "看不见", who: vec![p.clone()], text: if twin { format!("{p} 和 {q} 完全重在一起:多半是忘了摆开或者忘了放进 group") } else { format!("{p} 整个埋在 {q} 里面") }, by: Some(q), at: a.put.mid(), reach: b.put.size() * 0.5, weight: 40.0, hot: [l, vec![y]], ..Default::default() })
+            Some(Issue { kind: "Hidden", who: vec![p.clone()], text: if twin { format!("{p} and {q} coincide. Move them apart or put them in a group") } else { format!("{p} is entirely inside {q}") }, by: Some(q), at: a.put.mid(), reach: b.put.size() * 0.5, weight: 40.0, hot: [l, vec![y]], ..Default::default() })
         }).collect()
     }
 
@@ -314,7 +314,7 @@ impl<'a> Rule<'a> {
                 return None;
             }
             let (x, y) = (w.name(*a as usize).to_string(), w.name(*b as usize).to_string());
-            Some(Issue { kind: "重面", who: vec![x.clone()], text: format!("{x} 和 {y} 有 {:.0} 平方厘米的面重在一起,会闪:错开 {} 以上", m.flush * 1e4, cm(w.flush * 2.0)), by: Some(y), at, reach: (r * 1.2).max(0.02), weight: 35.0 + r.min(4.0), fix: None, deep: 0.0, hot: [vec![*a], vec![*b]] })
+            Some(Issue { kind: "Overlapping faces", who: vec![x.clone()], text: format!("{x} and {y} overlap by {:.0} cm² and may flicker. Separate them by at least {}", m.flush * 1e4, cm(w.flush * 2.0)), by: Some(y), at, reach: (r * 1.2).max(0.02), weight: 35.0 + r.min(4.0), fix: None, deep: 0.0, hot: [vec![*a], vec![*b]] })
         }).collect()
     }
 
@@ -358,7 +358,7 @@ impl<'a> Rule<'a> {
                 return None;
             }
             let (p, q) = (self.sum(l), w.name(*low as usize).to_string());
-            Some(Issue { kind: "没落稳", who: vec![p.clone()], text: format!("{p} 重心在支点外面 {},会倒", cm(out)), by: Some(q), at: [c[0], lo[1], c[2]], reach: dist(lo, hi) * 0.7, weight: 45.0, deep: out, fix: None, hot: [l.clone(), vec![*low]] })
+            Some(Issue { kind: "Unstable", who: vec![p.clone()], text: format!("The center of mass of {p} is {} outside its support. It will tip over", cm(out)), by: Some(q), at: [c[0], lo[1], c[2]], reach: dist(lo, hi) * 0.7, weight: 45.0, deep: out, fix: None, hot: [l.clone(), vec![*low]] })
         }).collect()
     }
 }
@@ -369,25 +369,25 @@ pub fn audit(st: &Stage, rough: bool) -> Vec<Issue> {
         return Vec::new();
     }
     let r = Rule::new(&w, st);
-    crate::voice::lap("audit 准备");
+    crate::voice::lap("audit setup");
     let mut out = r.floats();
-    crate::voice::lap("audit 悬空");
+    crate::voice::lap("audit floating");
     if rough {
-        out.retain(|i| i.kind != "碎片");
+        out.retain(|i| i.kind != "Detached fragment");
     }
     out.extend(r.clashes());
-    crate::voice::lap("audit 穿模");
+    crate::voice::lap("audit intersections");
     out.extend(crate::zone::issues(&w, &st.zones));
     out.extend(r.hidden());
-    crate::voice::lap("audit 埋住");
+    crate::voice::lap("audit hidden");
     out.extend(r.wobbly());
     out.extend(r.flush());
-    crate::voice::lap("audit 重面");
+    crate::voice::lap("audit overlaps");
     out.extend(crate::flaw::flaws(&w, st));
-    crate::voice::lap("audit 网格");
+    crate::voice::lap("audit mesh");
     let bare: Vec<String> = st.objs.iter().filter(|(_, o)| o.mesh.mats.iter().any(|m| m == "default" || st.mats.peek(m).is_none())).map(|x| x.0.clone()).collect();
     if !bare.is_empty() {
-        out.push(Issue { kind: "没材质", text: format!("{} 没给材质", bare.iter().take(8).cloned().collect::<Vec<_>>().join("、")), who: bare, weight: 10.0, ..Default::default() });
+        out.push(Issue { kind: "Missing material", text: format!("No material assigned to {}", bare.iter().take(8).cloned().collect::<Vec<_>>().join("、")), who: bare, weight: 10.0, ..Default::default() });
     }
     out.sort_by(|a, b| b.weight.total_cmp(&a.weight).then(b.deep.total_cmp(&a.deep)));
     out

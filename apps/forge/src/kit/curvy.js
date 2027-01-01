@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS, Piece, Spot } = K;
   const plain = (x) => !!x && K.record(x);
   const args = (l, dflt) => (typeof l[0] === "string" ? l : [dflt, ...l]);
@@ -9,26 +7,26 @@
   const point = (p, who) => {
     const v = p?.point ?? p;
     if (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) return v;
-    throw new Error(who + " 要一个点 [x, y, z],不是 " + K.lit(p));
+    throw new Error(who + " expects a point [x, y, z], got " + K.lit(p));
   };
 
   const CUT = ["at", "section", "turn", "scale", "facing", "point"];
   API.loft = (...l) => {
     const [name, cuts, o = {}] = args(l, "loft");
     K.allowed("loft", name, o, ["curve", "loop", "caps", "up"]);
-    if (!Array.isArray(cuts) || cuts.length < 2 || !cuts.every(plain)) throw new Error("loft 写成 loft(\"名\", [{ at: [x, y, z], section: 一圈点 | 半径 }, …]),至少两个截面");
+    if (!Array.isArray(cuts) || cuts.length < 2 || !cuts.every(plain)) throw new Error("Use loft(\"name\", [{ at: [x, y, z], section: ringOrRadius }, …]) with at least two sections");
     const sections = cuts.map((c, i) => {
-      const who = "loft “" + name + "” 第 " + (i + 1) + " 个截面", odd = Object.keys(c).find((k) => !CUT.includes(k));
-      if (odd) throw new Error(who + " 不认识 " + odd + ":有 " + CUT.join("、"));
-      if (c.point && i > 0 && i < cuts.length - 1) throw new Error(who + ":point(收成一点)只能在头尾");
-      return { ...c, at: point(c.at, who + " 的 at"), section: c.point ? undefined : K.ring(c.section, who) };
+      const who = "loft “" + name + "” section " + (i + 1), odd = Object.keys(c).find((k) => !CUT.includes(k));
+      if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + CUT.join(", "));
+      if (c.point && i > 0 && i < cuts.length - 1) throw new Error(who + ": point can collapse only the first or last section");
+      return { ...c, at: point(c.at, who + " at"), section: c.point ? undefined : K.ring(c.section, who) };
     });
     return own(name, o, "mesh.loft", { sections, curve: o.curve, loop: o.loop, caps: o.caps, up: o.up, crease: o.crease });
   };
 
   const facing = (o, who) => {
     const f = o.face === undefined ? undefined : WORDS[o.face] ?? o.face;
-    if (f !== undefined && !(Array.isArray(f) && f.length === 3 && f.every(Number.isFinite))) throw new Error(who + " 的 face 写正面朝哪:\"left\"、\"top\" 或 [x, y, z]");
+    if (f !== undefined && !(Array.isArray(f) && f.length === 3 && f.every(Number.isFinite))) throw new Error(who + " face must specify the front direction: \"left\", \"top\" or [x, y, z]");
     return f;
   };
   const laid = (name, o, sheet, thick) => {
@@ -39,26 +37,26 @@
   };
   const strand = (l, who, fit) => {
     const path = Array.isArray(l) ? l : l?.path, f = Array.isArray(l) ? undefined : l?.fold === true ? {} : l?.fold || undefined, odd = Array.isArray(l) || !l ? undefined : Object.keys(l).find((k) => !["path", "fold", "fit"].includes(k)) ?? Object.keys(f ?? {}).find((k) => !["from", "to", "round"].includes(k));
-    if (odd) throw new Error(who + " 不认识 " + odd + ":写 { path: [点, …], fit: 米, fold: { from: 0.1, to: 0.7, round: 0.006 } }");
-    if (!Array.isArray(path) || path.length < 4) throw new Error(who + " 要一串至少 4 个点");
+    if (odd) throw new Error(who + " does not recognize " + odd + ". Use { path: [point, …], fit: meters, fold: { from: 0.1, to: 0.7, round: 0.006 } }");
+    if (!Array.isArray(path) || path.length < 4) throw new Error(who + " requires at least 4 points");
     return { p: path.map((p) => point(p, who)), fit: l.fit ?? fit, fold: f && { from: f.from ?? 0, to: f.to ?? 1, round: f.round ?? 0.003 } };
   };
   const faired = (name, lines, o, who) => {
-    if (o.through || o.weights || o.loop) throw new Error(who + ":fit 不能和 through、weights、loop 一起写");
-    const fit = o.fit ?? 0.002, p = laid(name, o, { lines: lines.map((l, i) => strand(l, who + " 第 " + (i + 1) + " 条线", fit)), guides: (o.guides ?? []).map((l, i) => strand(l, who + " 第 " + (i + 1) + " 条引导线", fit)), both: !!o.both }, o.thick);
-    if (p.off.over > 1.001) engine.call("__warn", K.say(p) + " 顺不到要的误差以内,最远差 " + (p.off.most * 1000).toFixed(1) + " 毫米,在 [" + p.off.at.map((x) => x.toFixed(3)).join(", ") + "]:那一带的点抖得厉害,或者该有一条 fold");
+    if (o.through || o.weights || o.loop) throw new Error(who + ": fit cannot be combined with through, weights or loop");
+    const fit = o.fit ?? 0.002, p = laid(name, o, { lines: lines.map((l, i) => strand(l, who + " #" + (i + 1) + " curve", fit)), guides: (o.guides ?? []).map((l, i) => strand(l, who + " #" + (i + 1) + " guide curve", fit)), both: !!o.both }, o.thick);
+    if (p.off.over > 1.001) engine.call("__warn", K.say(p) + " exceeds the fit tolerance. Maximum deviation: " + (p.off.most * 1000).toFixed(1) + " mm at [" + p.off.at.map((x) => x.toFixed(3)).join(", ") + "]. Check for noisy points or add a fold there");
     return p;
   };
   API.sheet = (...l) => {
     const [name, net, o = {}] = args(l, "sheet"), who = "sheet “" + name + "”", loop = [].concat(o.loop ?? false), rows = Array.isArray(net) ? net.length : 0;
     K.allowed("sheet", name, o, ["thick", "weights", "through", "loop", "fit", "guides", "both", "face"]);
     if (o.fit !== undefined || rows > 1 && net.some((r) => r?.path)) {
-      if (rows < (o.both ? 2 : 3)) throw new Error(who + " 要至少三条线,从一边排到另一边");
+      if (rows < (o.both ? 2 : 3)) throw new Error(who + " requires at least " + (o.both ? 2 : 3) + " curves in order from one side to the other");
       return faired(name, net, o, who);
     }
-    if (o.guides || o.both) throw new Error(who + ":guides、both 要和 fit 一起写");
-    if (rows < 2 || !net.every((r) => Array.isArray(r) && r.length === net[0].length && r.length > 1)) throw new Error(who + " 要一张点的网:几行、每行一样多的 [x, y, z],至少 2 × 2");
-    if (o.weights && (o.weights.length !== rows || o.weights.some((r) => r.length !== net[0].length))) throw new Error(who + " 的 weights 要和点的网一样大:" + rows + " 行,每行 " + net[0].length + " 个数");
+    if (o.guides || o.both) throw new Error(who + ": guides and both require fit");
+    if (rows < 2 || !net.every((r) => Array.isArray(r) && r.length === net[0].length && r.length > 1)) throw new Error(who + " needs a rectangular grid of [x, y, z] points, at least 2 × 2");
+    if (o.weights && (o.weights.length !== rows || o.weights.some((r) => r.length !== net[0].length))) throw new Error(who + " weights must match the point grid: " + rows + " rows of " + net[0].length + " numbers");
     return laid(name, o, { net: net.map((r) => r.map((p) => point(p, who))), weights: o.weights, through: o.through, loop: [!!loop[0], !!loop[1]] }, o.thick);
   };
 
@@ -73,24 +71,24 @@
       }
       if (ends) ends.push(sum);
     }
-    if (!Number.isFinite(sum) || sum <= 0) throw new Error("轮廓周长要是有限正数");
+    if (!Number.isFinite(sum) || sum <= 0) throw new Error("Contour perimeter must be finite and positive");
     return sum;
   };
   const sampleContour = (contour, o, target) => {
     if (!plain(o) || Object.keys(o).some((k) => !["count", "spacing", "start"].includes(k)) || ("count" in o) === ("spacing" in o))
-      throw new Error("轮廓采样写 sample({ count: 12 }) 或 sample({ spacing: 0.08 }),可加 start");
+      throw new Error("Use sample({ count: 12 }) or sample({ spacing: 0.08 }), optionally with start");
     const { count, spacing, start = 0 } = o;
-    if (!Number.isFinite(start) || start < 0 || start > 1) throw new Error("sample 的 start 要在 0 到 1 之间");
+    if (!Number.isFinite(start) || start < 0 || start > 1) throw new Error("sample start must be between 0 and 1");
     const byCount = "count" in o;
     if (byCount ? !Number.isSafeInteger(count) || count < 1 : !Number.isFinite(spacing) || spacing <= 0)
-      throw new Error("sample 的 count 要正整数,spacing 要有限正数(米)");
+      throw new Error("sample count must be a positive integer; spacing must be finite and positive (meters)");
     const points = contour.points, ends = [], length = perimeter(points, ends);
     let n = count;
     if (!byCount) {
       const ratio = length / spacing;
       n = Math.max(1, Math.ceil(ratio - 8 * Number.EPSILON * ratio));
     }
-    if (!Number.isSafeInteger(n) || n > 100000) throw new Error("sample 一次最多采 100000 个点,请减小 count 或增大 spacing");
+    if (!Number.isSafeInteger(n) || n > 100000) throw new Error("sample supports at most 100000 points. Reduce count or increase spacing");
     const samples = [], phase = start === 1 ? 0 : start;
     let edge = 0;
     for (let i = 0; i < n; i++) {
@@ -117,20 +115,20 @@
       return sampleContour(this, o);
     }
     round(radius, o = {}) {
-      if (!Number.isFinite(radius) || radius <= 0) throw new Error("round 的半径要有限正数(米)");
-      if (!plain(o) || Object.keys(o).some((k) => k !== "segs")) throw new Error("圆角写 round(半径, { segs: 12 })");
+      if (!Number.isFinite(radius) || radius <= 0) throw new Error("round radius must be finite and positive (meters)");
+      if (!plain(o) || Object.keys(o).some((k) => k !== "segs")) throw new Error("Use round(radius, { segs: 12 })");
       const { segs = 12 } = o;
-      if (!Number.isInteger(segs) || segs < 2 || segs > 64) throw new Error("round 的 segs 要 2 到 64 的整数");
-      if (this.points.length * (segs + 1) > 1024) throw new Error("round 结果最多 1024 个点,请减少顶点或 segs");
+      if (!Number.isInteger(segs) || segs < 2 || segs > 64) throw new Error("round segs must be an integer from 2 to 64");
+      if (this.points.length * (segs + 1) > 1024) throw new Error("round output is limited to 1024 points. Reduce vertices or segs");
       return offset(this.rim, 0, 0, false, { radius, segs });
     }
     segment(from, to) {
       if (![from, to].every((s) => Number.isFinite(s) && s >= 0 && s <= 1))
-        throw new Error("segment(from, to) 的起终点要是 0 到 1 之间的有限数");
+        throw new Error("segment(from, to) requires finite endpoints between 0 and 1");
       if (from === 1) from = 0;
       if (to === 0) to = 1;
       if (from === to || (from === 0 && to === 1))
-        throw new Error("segment 起终点重合(0 和 1 是同一点),不能取空段或整圈,整圈请用 rim");
+        throw new Error("segment endpoints coincide (0 and 1 are the same point). Empty segments and full loops are invalid; use rim for the full loop");
       const points = this.points, ends = [], length = perimeter(points, ends), out = [];
       const push = (p) => {
         const last = out[out.length - 1];
@@ -151,7 +149,7 @@
         take(from, 1);
         take(0, to);
       }
-      if (out.length < 2) throw new Error("segment 区段过短,无法得到两个不同的点");
+      if (out.length < 2) throw new Error("segment is too short for two distinct points");
       return out;
     }
     get rim() {
@@ -163,11 +161,11 @@
   }
   K.isContour = (x) => x instanceof Contour;
   K.contour = (points) => {
-    if (!Array.isArray(points) || points.length < 3) throw new Error("scene.contour 要至少三个点: [[x, y, z], …]");
+    if (!Array.isArray(points) || points.length < 3) throw new Error("scene.contour requires at least three points: [[x, y, z], …]");
     const ring = Array.from(points, (p, i) => {
-      if (!Array.isArray(p) || p.length !== 3) throw new Error("scene.contour 第 " + (i + 1) + " 个点要写 [x, y, z]");
+      if (!Array.isArray(p) || p.length !== 3) throw new Error("scene.contour point " + (i + 1) + " must be [x, y, z]");
       const v = [p[0], p[1], p[2]];
-      if (!v.every(Number.isFinite)) throw new Error("scene.contour 第 " + (i + 1) + " 个点要三个有限数");
+      if (!v.every(Number.isFinite)) throw new Error("scene.contour point " + (i + 1) + " must contain three finite numbers");
       return v;
     });
     return offset(ring, 0, 0, true);
@@ -175,25 +173,25 @@
   const offset = (points, distance, lift, design = false, rounding) => {
     const who = rounding ? "round" : design ? "scene.contour" : "edge.offset";
     const fail = (why) => { throw new Error(who + ": " + why); };
-    if (![distance, lift].every(Number.isFinite)) fail("写 offset(外扩米数, 沿法线移动米数),内缩用负数");
+    if (![distance, lift].every(Number.isFinite)) fail("Use offset(outwardMeters, normalMeters); use a negative distance for inset");
     const origin = points[0];
     const local = points.map((p) => V.sub(point(p, who), origin));
     const span = local.reduce((s, p) => Math.max(s, V.len(p)), 0), eps = Math.max(1e-8, span * 1e-6);
-    if (!Number.isFinite(span)) fail("坐标范围过大");
+    if (!Number.isFinite(span)) fail("Coordinate range too large");
     const closed = local.length > 0 && V.len(local[local.length - 1]) <= eps;
     if (closed) local.pop();
     const n = local.length;
-    if (n < 3 || (!design && !closed)) fail("要一条首尾重合的闭合边,至少三个不同的点");
+    if (n < 3 || (!design && !closed)) fail("Expected a closed edge with matching endpoints and at least three distinct points");
     const next = (i) => (i + 1) % n;
     const area = local.reduce((s, p, i) => V.add(s, V.cross(p, local[next(i)])), [0, 0, 0]);
     const size = V.len(area);
-    if (!Number.isFinite(size) || !(size > span * eps)) fail("轮廓退化或自交,没有稳定法线");
+    if (!Number.isFinite(size) || !(size > span * eps)) fail("Degenerate or self-intersecting contour has no stable normal");
     const normal = V.mul(area, 1 / size);
-    if (local.some((p) => Math.abs(V.dot(p, normal)) > eps)) fail("轮廓不在同一平面上");
+    if (local.some((p) => Math.abs(V.dot(p, normal)) > eps)) fail("Contour points are not coplanar");
     const flat = local.map((p) => V.flat(p, normal));
     const dirs = flat.map((p, i) => {
       const d = V.sub(flat[next(i)], p), length = V.len(d);
-      if (!(length > eps)) fail("有重复点或过短的边");
+      if (!(length > eps)) fail("Duplicate points or edges too short");
       return V.mul(d, 1 / length);
     });
     const out = dirs.map((d) => V.cross(d, normal));
@@ -211,19 +209,19 @@
         }
       }
     };
-    simple(flat, "轮廓自交或自触");
+    simple(flat, "Contour crosses or touches itself");
     if (rounding) {
       const { radius, segs } = rounding;
       const corners = dirs.map((b, i) => {
         const a = dirs[(i + n - 1) % n], sin = V.dot(V.cross(a, b), normal);
-        if (!(sin > 1e-8)) fail("只支持严格凸多边形,不能有凹角、共线或退化转角");
+        if (!(sin > 1e-8)) fail("Only strictly convex polygons are supported; no concave, collinear or degenerate corners");
         const half = Math.atan2(sin, V.dot(a, b)) / 2;
         return { a, b, cut: radius * Math.tan(half), w: Math.cos(half) };
       });
       const ring = flat.flatMap((p, i) => {
         const { a, b, cut, w } = corners[i], j = next(i);
         if (!(V.len(V.sub(flat[j], p)) - cut - corners[j].cut > eps))
-          fail("第 " + (i + 1) + " 条边放不下相邻圆角,切点不能重合或交叠");
+          fail("Edge " + (i + 1) + " cannot fit adjacent fillets. Tangency points must not coincide or overlap");
         return Array.from({ length: segs + 1 }, (_, k) => {
           const t = k / segs, s = 1 - t, den = s * s + 2 * s * t * w + t * t;
           const delta = V.mul(V.sub(V.mul(b, t * t), V.mul(a, s * s)), cut / den);
@@ -231,17 +229,17 @@
         });
       });
       const result = K.contour(ring);
-      if (result.points.length !== ring.length) fail("圆角接缝过短");
+      if (result.points.length !== ring.length) fail("Fillet seam too short");
       return result;
     }
     if (design) return new Contour(points.slice(0, n), normal);
     const moved = !distance ? flat : flat.map((p, i) => {
       const a = out[(i + n - 1) % n], b = out[i], k = 1 + V.dot(a, b);
-      if (k < 1 / 8) fail("转角过尖,斜接长度超过偏移量的 4 倍");
+      if (k < 1 / 8) fail("Corner too sharp: miter length exceeds four times the offset");
       return V.add(p, V.mul(V.add(a, b), distance / k));
     });
-    if (moved.some((p, i) => !(V.dot(V.sub(moved[next(i)], p), dirs[i]) > eps))) fail("偏移后有边消失或翻转,请减小距离");
-    if (distance) simple(moved, "偏移后轮廓自交或自触,请减小距离");
+    if (moved.some((p, i) => !(V.dot(V.sub(moved[next(i)], p), dirs[i]) > eps))) fail("Offset removes or reverses an edge. Reduce the distance");
+    if (distance) simple(moved, "Offset contour crosses or touches itself. Reduce the distance");
     const base = V.add(origin, V.mul(normal, lift));
     return new Contour(moved.map((p) => point(V.add(base, p), "edge.offset")), normal);
   };
@@ -249,9 +247,9 @@
   class Edge {
     constructor(piece, x) {
       const words = [].concat(x ?? []).every((w) => typeof w === "string") ? [].concat(x ?? []) : null;
-      if (words && (!words.length || words.some((w) => !WORDS[w]))) throw new Error(K.say(piece) + " 的 edge 写一面 .edge(\"front\")、两面相交的 .edge(\"front\", \"top\"),或离边最近的一个点 .edge([x, y, z])");
+      if (words && (!words.length || words.some((w) => !WORDS[w]))) throw new Error(K.say(piece) + ": select one face with .edge(\"front\"), two intersecting faces with .edge(\"front\", \"top\") or the nearest edge with .edge([x, y, z])");
       const { key, frame } = K.bodyOf(piece), how = piece.redo?.[1];
-      this.told = { key, frame, who: piece.name, word: words?.join("\", \""), dir: words && Fr.dir(frame, V.norm(words.map((w) => WORDS[w]).reduce(V.add))), at: words ? undefined : point(x, K.say(piece) + " 的 edge"), sheet: how?.sheet && piece.stretch.every((k) => k === 1) ? how.sheet : undefined };
+      this.told = { key, frame, who: piece.name, word: words?.join("\", \""), dir: words && Fr.dir(frame, V.norm(words.map((w) => WORDS[w]).reduce(V.add))), at: words ? undefined : point(x, K.say(piece) + " edge"), sheet: how?.sheet && piece.stretch.every((k) => k === 1) ? how.sheet : undefined };
     }
     get points() {
       return K.tellOff("__feel", { op: "edge", ...this.told }).points;
@@ -266,21 +264,21 @@
   K.rim = (piece, x) => new Edge(piece, x);
   K.seam = (a, b) => {
     const l = [a, b].map((e) => e?.rim ?? e);
-    if (!l.every((e) => e instanceof Edge)) throw new Error("scene.seam 写两条边:scene.seam(盖.edge(\"front\"), 翼子板.edge([x, y, z])),交回 gap 差几毫米、turn 折几度、bend 弯曲差百分之几");
+    if (!l.every((e) => e instanceof Edge)) throw new Error("scene.seam expects two edges: scene.seam(hood.edge(\"front\"), fender.edge([x, y, z])). Returns gap in mm, turn in degrees and bend as a percentage difference in curvature");
     return K.tellOff("__feel", { op: "seam", a: l[0].told, b: l[1].told });
   };
   API.fill = (...l) => {
     const [name, edges, o = {}] = args(l, "fill"), who = "fill “" + name + "”";
     K.allowed("fill", name, o, ["smooth", "thick", "face"]);
-    if (!Array.isArray(edges) || edges.length < 2 || edges.length > 4) throw new Error(who + " 要 2 到 4 条边:[盖.edge(\"front\"), 翼子板.edge([x, y, z]), 一串点, …]");
-    if (![undefined, 0, 1, 2].includes(o.smooth)) throw new Error(who + " 的 smooth 写 0(接上)、1(不折)、2(曲率也连)");
-    const list = edges.map((e) => e?.rim ?? e).map((e, i) => (e instanceof Edge ? e.told : { who: "点", points: [].concat(e).map((p) => point(p, who + " 第 " + (i + 1) + " 条边")) }));
+    if (!Array.isArray(edges) || edges.length < 2 || edges.length > 4) throw new Error(who + " expects 2 to 4 edges: [hood.edge(\"front\"), fender.edge([x, y, z]), points, …]");
+    if (![undefined, 0, 1, 2].includes(o.smooth)) throw new Error(who + " smooth must be 0 (position), 1 (tangent) or 2 (curvature continuity)");
+    const list = edges.map((e) => e?.rim ?? e).map((e, i) => (e instanceof Edge ? e.told : { who: "points", points: [].concat(e).map((p) => point(p, who + " #" + (i + 1) + " edge")) }));
     const sheet = { edges: list, smooth: o.smooth, face: facing(o, who) }, got = K.tellOff("__feel", { op: "fill", sheet, thick: o.thick }, who);
     return Object.assign(own(name, o, "mesh.kept", { key: got.key, sheet }, !o.thick), { spec: { id: K.fresh("_fill"), box: got.box } });
   };
 
   const work = (p, op, how) => {
-    if (p.ids) throw new Error(K.say(p) + " 已经造出来了:" + op + " 要写在出图、build() 之前");
+    if (p.ids) throw new Error(K.say(p) + " is already built. Call " + op + " before rendering or build()");
     const g = K.hold(p);
     p.spec = { ...p.spec, steps: [...p.spec.steps, { op, n: 0, how }] };
     K.touch(p);
@@ -288,48 +286,48 @@
   };
   const root = (p, o, what, side) => {
     if (o.from !== undefined) {
-      if (!WORDS[o.from]) throw new Error(K.say(p) + " 的 " + what + ":from 写不动的那一头,left、right、top、bottom、front、back");
+      if (!WORDS[o.from]) throw new Error(K.say(p) + " " + what + ": from specifies the fixed end: left, right, top, bottom, front or back");
       return { axis: V.mul(WORDS[o.from], -1), still: 0 };
     }
     const e = K.glance(() => p.extent), k = [1, 0, 2].filter((i) => !side || Math.abs(side[i]) < 0.7).reduce((a, b) => (e[b] > e[a] * 1.001 ? b : a));
-    if (k !== 1 && what === "taper") throw new Error(K.say(p) + " 是横着的,taper 要写从哪头开始收:taper(0.4, { from: \"left\" })");
+    if (k !== 1 && what === "taper") throw new Error(K.say(p) + " is horizontal. Specify the starting end: taper(0.4, { from: \"left\" })");
     return { axis: [X, Y, Z][k], still: k === 1 ? 0 : 0.5 };
   };
   const mine = (id, s) => engine.call("mesh.warp", { id, ...s.how });
   Object.assign(K.work, {
-    bend: { say: "弯", run: mine },
-    twist: { say: "拧", run: mine },
-    taper: { say: "收", run: mine },
-    wrap: { say: "贴", run: (id, s) => engine.call("mesh.cling", { id, ...s.how }) },
-    quads: { say: "布线", run: (id, s, bare) => bare > 1 || engine.call("mesh.retopo", { id, ...s.how }) },
+    bend: { say: "bend", run: mine },
+    twist: { say: "twist", run: mine },
+    taper: { say: "taper", run: mine },
+    wrap: { say: "wrap", run: (id, s) => engine.call("mesh.cling", { id, ...s.how }) },
+    quads: { say: "retopology", run: (id, s, bare) => bare > 1 || engine.call("mesh.retopo", { id, ...s.how }) },
   });
   Object.assign(Piece.prototype, {
     bend(x, o = {}) {
-      const way = typeof x === "number" ? { front: x } : x, to = K.wordsOf(way, K.say(this) + " 的 bend").reduce((s, [, d, v]) => V.add(s, V.mul(d, Number(v))), [0, 0, 0]), deg = V.len(to);
-      if (!(deg > 0)) throw new Error(K.say(this) + " 的 bend 写成 bend({ front: 35 }):往哪边弯、从头到尾一共弯多少度");
+      const way = typeof x === "number" ? { front: x } : x, to = K.wordsOf(way, K.say(this) + " bend").reduce((s, [, d, v]) => V.add(s, V.mul(d, Number(v))), [0, 0, 0]), deg = V.len(to);
+      if (!(deg > 0)) throw new Error(K.say(this) + ": use bend({ front: 35 }) to specify direction and total bend in degrees");
       const dir = V.norm(to), at = root(this, o, "bend", dir);
-      if (Math.abs(V.dot(at.axis, dir)) > 0.01) throw new Error(K.say(this) + " 的 bend:弯的方向不能和 from 是同一根轴");
+      if (Math.abs(V.dot(at.axis, dir)) > 0.01) throw new Error(K.say(this) + ": bend direction cannot share the from axis");
       work(this, "bend", { how: "bend", to: dir, deg, ...at });
       return this;
     },
     twist(deg, o = {}) {
-      if (!Number.isFinite(deg)) throw new Error(K.say(this) + " 的 twist 要一个度数:从头到尾一共拧多少");
+      if (!Number.isFinite(deg)) throw new Error(K.say(this) + ": twist requires the total rotation in degrees");
       work(this, "twist", { how: "twist", deg, ...root(this, o, "twist") });
       return this;
     },
     taper(k, o = {}) {
       const l = Array.isArray(k) ? k : [1, k];
-      if (!l.every((x) => Number.isFinite(x) && x >= 0)) throw new Error(K.say(this) + " 的 taper 写另一头收到几倍(0.4),或从头到尾的一串倍数([1, 1.2, 0.3])");
+      if (!l.every((x) => Number.isFinite(x) && x >= 0)) throw new Error(K.say(this) + ": taper expects an end scale (0.4) or a sequence of scales ([1, 1.2, 0.3])");
       work(this, "taper", { how: "taper", scales: l, ...root(this, o, "taper") });
       return this;
     },
     quads(edge) {
-      if (!(edge > 0)) throw new Error(K.say(this) + " 的 quads 要格子边长(米):quads(0.02)");
+      if (!(edge > 0)) throw new Error(K.say(this) + ": quads needs a cell edge length in meters: quads(0.02)");
       work(this, "quads", { edge });
       return this;
     },
     wrap(x, o = {}) {
-      if (!(x instanceof Piece)) throw new Error(K.say(this) + " 的 wrap 要贴到一个零件上:wrap(瓶子, { at: 瓶子.front })");
+      if (!(x instanceof Piece)) throw new Error(K.say(this) + ": wrap requires a target part: wrap(bottle, { at: bottle.front })");
       K.allowed("wrap", this.name, o, ["at", "gap", "spin"]);
       const { key, frame } = K.bodyOf(x), s = K.spot(o.at ?? x.front, "front"), found = K.glance(() => s.find(null)), h = s instanceof Spot ? found : x.closestPoint(found.p);
       const n = h.normal ?? h.n, side = (d) => Fr.dir(frame, d), up = Math.abs(V.dot(n, side(Y))) > 0.9 ? side([0, 0, -1]) : side(Y);
@@ -338,7 +336,7 @@
       work(this, "wrap", { key, frame: rel, pivot, gap: (o.gap ?? 0.0003) / size });
       K.links.push([this, x]);
       this.base = x;
-      return this.place((me) => { const g = Fr.then(x.seen(me.parent), rel); return { ...g, s: g.s * me.size / size }; }, "贴到别处");
+      return this.place((me) => { const g = Fr.then(x.seen(me.parent), rel); return { ...g, s: g.s * me.size / size }; }, "wrap onto another part");
     },
   });
 })();

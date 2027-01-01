@@ -1,7 +1,5 @@
 "use strict";
 (() => {
-  const API = globalThis.__kit.api;
-  const K = globalThis.__kit;
   const { V, Fr, X, Y, Z, WORDS, Piece } = K;
   const plain = (x) => !!x && K.record(x) && !(x instanceof Piece);
   const VIEW = { top: [Z, X, Y], bottom: [X, Z, V.mul(Y, -1)], front: [X, Y, Z], back: [Y, X, V.mul(Z, -1)], left: [Y, Z, X], right: [Z, Y, V.mul(X, -1)] };
@@ -33,7 +31,7 @@
     return shut ? out : [...out, q[m - 1]];
   };
   const curved = (line, who) => {
-    if (!Array.isArray(line) || line.length < 3) throw new Error(who + ":curve 要一圈至少 3 个点");
+    if (!Array.isArray(line) || line.length < 3) throw new Error(who + ": curve requires a loop of at least three points");
     const at = (p) => (Array.isArray(p) ? p : p.at), stops = line.map((p, i) => (Array.isArray(p) ? -1 : i)).filter((i) => i >= 0);
     if (!stops.length) return spline(line.map(at), true);
     const run = stops.map((s, k) => { const e = stops[(k + 1) % stops.length], n = (e - s + line.length - 1) % line.length + 1; return spline(Array.from({ length: n + 1 }, (_, i) => at(line[(s + i) % line.length])), false); });
@@ -50,7 +48,7 @@
     });
     return run.flatMap((r, k) => {
       const end = turn[(k + 1) % run.length].cut, whole = r.reduce((s, p, i) => (i ? s + far(p, r[i - 1]) : 0), 0);
-      if (turn[k].cut + end > whole) throw new Error(who + ":圆角太大,两个拐角之间放不下");
+      if (turn[k].cut + end > whole) throw new Error(who + ": rounding radius too large for the distance between corners");
       const body = clip(clip(r, turn[k].cut).reverse(), end).reverse(), last = run[(k + run.length - 1) % run.length], from = clip([...last].reverse(), turn[k].cut)[0], w = Math.sin(turn[k].half);
       const arc = turn[k].cut > 0 ? Array.from({ length: 11 }, (_, i) => { const t = (i + 1) / 12, a = (1 - t) ** 2, b = 2 * t * (1 - t) * w, d = t * t; return [0, 1].map((q) => (a * from[q] + b * turn[k].c[q] + d * body[0][q]) / (a + b + d)); }) : [];
       return [...arc, ...body.slice(0, turn[(k + 1) % run.length].cut > 0 ? undefined : -1)];
@@ -59,17 +57,17 @@
   const ring = (l, who) => {
     const got = l.curve ? curved(l.line, who) : K.ring(l.line, who);
     if (Array.isArray(got) && Array.isArray(got[0])) return got.map((p) => [p[0] + (l.at?.[0] ?? 0), p[1] + (l.at?.[1] ?? 0)]);
-    if (!Array.isArray(l.at) || l.at.length !== 2) throw new Error(who + " 的 line 写半径时要给圆心 at: " + WRITE[l.from]);
+    if (!Array.isArray(l.at) || l.at.length !== 2) throw new Error(who + " line requires a center at when specifying a radius: " + WRITE[l.from]);
     const [a, b] = [].concat(got), n = 180;
     return Array.from({ length: n }, (_, i) => [l.at[0] + a * Math.cos(2 * Math.PI * i / n), l.at[1] + (b ?? a) * Math.sin(2 * Math.PI * i / n)]);
   };
   const cuts = (l, o, inside, who) => [].concat(l ?? []).flatMap((c, i) => {
-    const name = who + " 的 " + (inside ? "inside" : "outside") + " 第 " + (i + 1) + " 条线", odd = plain(c) ? Object.keys(c).find((k) => !LINE.includes(k)) : "";
-    if (odd !== undefined) throw new Error(name + (odd ? " 不认识 " + odd + ":有 " + LINE.join("、") : ":写成 { from: \"top\", line: [[x, z], …] }"));
-    if (!VIEW[c.from]) throw new Error(name + " 的 from 写从哪边看:" + Object.keys(VIEW).join("、"));
+    const name = who + " " + (inside ? "inside" : "outside") + " #" + (i + 1) + " line", odd = plain(c) ? Object.keys(c).find((k) => !LINE.includes(k)) : "";
+    if (odd !== undefined) throw new Error(name + (odd ? " does not recognize " + odd + ". Options: " + LINE.join(", ") : ". Use { from: \"top\", line: [[x, z], …] }"));
+    if (!VIEW[c.from]) throw new Error(name + " from must specify a viewing side: " + Object.keys(VIEW).join(", "));
     const own = ring(c, name), side = c.from === "left" || c.from === "right", flat = (r) => (TURNED.includes(c.from) ? r.map(([a, b]) => [b, a]) : r), d = c.duct;
-    if (inside && c.both && side) throw new Error(name + ":侧面的 inside 不能 both,切好一边再 .clone(\"右\").mirror()");
-    if (d && (!plain(d) || !Array.isArray(d.to))) throw new Error(name + " 的 duct 写成 { to: [x, y, z] 或 [点, …], scale: 0.8 }");
+    if (inside && c.both && side) throw new Error(name + ": side views do not support inside: both. Cut one side then use .clone(\"right\").mirror()");
+    if (d && (!plain(d) || !Array.isArray(d.to))) throw new Error(name + " duct expects { to: [x, y, z], scale: 0.8 } or a list of points for to");
     const over = (r) => r.map(([a, b]) => [-a, b]), turn = (d, k) => d && { to: (Array.isArray(d.to[0]) ? d.to : [d.to]).map((p) => [p[0] * k, p[1], p[2]]), scale: d.scale };
     const one = (from, rings, k) => ({ axes: VIEW[from], rings: rings.map(flat), inside, gap: c.gap ?? o.gap, hem: c.hem ?? o.hem, lip: c.lip ?? o.lip, round: c.round ?? o.round, through: c.through, duct: turn(d, k) });
     if (!c.both) return [one(c.from, [own], 1)];
@@ -90,16 +88,16 @@
   };
   API.dent = (...l) => {
     const [name, base, o = {}] = typeof l[0] === "string" ? l : ["dent", ...l], who = "dent “" + name + "”";
-    if (!(base instanceof Piece) || !VIEW[o.from] || !Array.isArray(o.edges) || o.edges.length < 2) throw new Error(who + " 写成 dent(\"凹面\", 底面, { from: \"left\", edges: [{ line: [[z, y], …], join: 2 }, …], depth: 0.06 }):几条边首尾相连围成一圈,join 2、1 光顺接上,0 折一道棱,\"open\" 断开");
+    if (!(base instanceof Piece) || !VIEW[o.from] || !Array.isArray(o.edges) || o.edges.length < 2) throw new Error(who + " expects dent(\"recess\", base, { from: \"left\", edges: [{ line: [[z, y], …], join: 2 }, …], depth: 0.06 }). Connect edges end to end in a loop. Use join 2 or 1 for smooth joins, 0 for a crease or \"open\" for a break");
     K.allowed("dent", name, o, ["from", "edges", "depth", "both"]);
     const sides = o.edges.map((e, i) => {
-      const own = who + " 第 " + (i + 1) + " 条边";
-      if (!plain(e) || !(String(e.join ?? 2) in JOIN) || !Array.isArray(e.line) || e.line.length < 2 || !e.line.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) throw new Error(own + " 写成 { line: [" + WRITE[o.from] + ", …], join: 2 | 1 | 0 | \"open\" }");
+      const own = who + " #" + (i + 1) + " edge";
+      if (!plain(e) || !(String(e.join ?? 2) in JOIN) || !Array.isArray(e.line) || e.line.length < 2 || !e.line.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) throw new Error(own + " expects { line: [" + WRITE[o.from] + ", …], join: 2 | 1 | 0 | \"open\" }");
       return { line: e.line.length > 2 ? spline(e.line, false) : e.line, join: JOIN[e.join ?? 2] };
     });
     sides.forEach((s, i) => {
       const n = sides[(i + 1) % sides.length], a = s.line.at(-1), b = n.line[0], gap = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (gap > 0.002) throw new Error(who + " 第 " + (i + 1) + " 条边的尾和下一条的头差 " + (gap * 1000).toFixed(1) + " 毫米:按顺序首尾相连围一圈");
+      if (gap > 0.002) throw new Error(who + " #" + (i + 1) + " edge endpoint differs from the start of the next edge by " + (gap * 1000).toFixed(1) + " mm. Connect edges end to end in order to close the loop");
       n.line[0] = a;
     });
     const all = sides.flatMap((s) => s.line), open = sides.find((s) => s.join < 0), depth = Array.isArray(o.depth) ? o.depth : [[...(open ? middle(open.line) : [0, 1].map((k) => all.reduce((s, p) => s + p[k], 0) / all.length)), o.depth ?? 0.03]];
@@ -111,13 +109,13 @@
   };
   API.panel = (...l) => {
     const [name, base, o = {}] = typeof l[0] === "string" ? l : ["panel", ...l], who = "panel “" + name + "”";
-    if (!(base instanceof Piece)) throw new Error(who + " 写成 panel(\"引擎盖\", 底面, { inside: { from: \"top\", line: [[x, z], …] }, gap: 0.004, hem: 0.015, round: 0.0015 }):底面是 sheet、fill 或别的零件");
+    if (!(base instanceof Piece)) throw new Error(who + " expects panel(\"hood\", base, { inside: { from: \"top\", line: [[x, z], …] }, gap: 0.004, hem: 0.015, round: 0.0015 }). The base may be a sheet, fill or another part");
     K.allowed("panel", name, o, OWN);
     const list = [...cuts(o.inside, o, true, who), ...cuts(o.outside, o, false, who)], rim = o.rim === true ? { hem: o.hem, round: o.round, lip: o.lip } : o.rim;
-    if (!list.length && !rim) throw new Error(who + " 要给 inside(留线里面)或 outside(挖掉线里面)");
+    if (!list.length && !rim) throw new Error(who + " requires inside (keep interior) or outside (remove interior)");
     const got = K.tellOff("__feel", { op: "panel", of: under(base), cuts: list, rim, thick: o.thick }, who);
-    if (!got) throw new Error(who + " 切完什么也不剩");
-    got.missed.forEach((k) => engine.call("__warn", who + " 的第 " + (k + 1) + " 刀没碰到面:看看 from 和线的位置"));
+    if (!got) throw new Error(who + " has nothing left after cutting");
+    got.missed.forEach((k) => engine.call("__warn", who + " cut " + (k + 1) + " missed the surface. Check from and line placement"));
     const { inside, outside, gap, hem, round, lip, thick, skin, rim: _, ...more } = o;
     return Object.assign(new Piece(name, "mesh", { id: K.fresh("_panel"), box: got.box }, more), { own: true, redo: ["mesh.kept", { key: got.key, cut: thick ? (skin ? { mat: K.paint(skin) } : null) : undefined }, !thick], asis: true });
   };

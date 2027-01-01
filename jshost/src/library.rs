@@ -37,12 +37,7 @@ fn shelf<'a>(scope: &'a mut v8::PinScope) -> &'a mut Shelf {
     if scope.get_slot::<Shelf>().is_none() {
         scope.set_slot(Shelf::default());
     }
-    scope.get_slot_mut::<Shelf>().expect("刚放进去")
-}
-
-fn global_of<'s>(scope: &mut v8::PinScope<'s, '_>, name: &str) -> Option<v8::Local<'s, v8::Value>> {
-    let key = string(scope, name);
-    scope.get_current_context().global(scope).get(scope, key.into()).filter(|v| !v.is_undefined())
+    scope.get_slot_mut::<Shelf>().expect("just inserted")
 }
 
 fn realm(scope: &mut v8::PinScope) -> Result<v8::Global<v8::Context>, String> {
@@ -50,10 +45,11 @@ fn realm(scope: &mut v8::PinScope) -> Result<v8::Global<v8::Context>, String> {
         return Ok(r.context.clone());
     }
     let main = scope.get_current_context();
-    let lent = match global_of(scope, "__lend").and_then(|f| v8::Local::<v8::Function>::try_from(f).ok()) {
+    let lent = match scope.get_slot::<crate::model::Runtime>().map(|r| r.lend.clone()) {
         Some(f) => {
+            let f = v8::Local::new(scope, f);
             let this = v8::undefined(scope).into();
-            f.call(scope, this, &[]).ok_or("主脚本这头没备好")?
+            f.call(scope, this, &[]).ok_or("Main script not ready")?
         }
         None => v8::undefined(scope).into(),
     };
@@ -91,7 +87,7 @@ fn busy(scope: &mut v8::PinScope, on: bool) {
 
 fn fetch(scope: &mut v8::PinScope, spec: &str, from: &Path, common: bool) -> Result<Book, String> {
     let got = bridge(scope).borrow_mut().library(spec, from, common);
-    got.unwrap_or_else(|| Err(format!("库里引用了 {spec}(在 {}):找不到", from.display())))
+    got.unwrap_or_else(|| Err(format!("Cannot resolve library import {spec} in {}", from.display())))
 }
 
 fn compile<'s>(scope: &mut v8::PinScope<'s, '_>, book: &Book) -> Option<v8::Local<'s, v8::Module>> {
@@ -252,7 +248,7 @@ fn evaluate<'s>(scope: &mut v8::PinScope<'s, '_>, m: v8::Local<'s, v8::Module>) 
                     return None;
                 }
                 v8::PromiseState::Pending => {
-                    throw(scope, "这个库载入时在等一件外面的事(顶层 await),这里等不来");
+                    throw(scope, "Library initialization requires asynchronous completion (top-level await), which is unsupported");
                     return None;
                 }
                 v8::PromiseState::Fulfilled => {}
@@ -304,7 +300,7 @@ pub(crate) fn lend<'s>(scope: &mut v8::PinScope<'s, '_>, book: Book) -> Option<v
     let context = match realm(scope) {
         Ok(c) => c,
         Err(e) => {
-            throw(scope, &format!("库的运行环境起不来:{e}"));
+            throw(scope, &format!("Cannot initialize library environment: {e}"));
             return None;
         }
     };
@@ -337,7 +333,7 @@ pub(crate) fn lend<'s>(scope: &mut v8::PinScope<'s, '_>, book: Book) -> Option<v
         }
         Err(Some(e)) => {
             let e = e.strip_prefix("Error: ").unwrap_or(&e).to_string();
-            throw(scope, &if e.starts_with("库 ") { e } else { format!("库 {name} 载入出错:{e}") });
+            throw(scope, &if e.starts_with("Library ") { e } else { format!("Library {name} failed to load: {e}") });
             None
         }
         Err(None) => None,
