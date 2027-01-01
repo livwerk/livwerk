@@ -85,6 +85,16 @@ export class Disk {
     return leaf && !isFolder(leaf) ? leaf.data.subarray(0, leaf.size) : undefined
   }
 
+  names(path: string): string[] {
+    const folder = this.find(path)
+    return isFolder(folder) ? [...folder.kids.keys()] : []
+  }
+
+  remove(path: string): void {
+    const spot = this.home(path)
+    spot?.folder.kids.delete(spot.name)
+  }
+
   put(leaf: Leaf, at: number, bytes: Uint8Array): void {
     this.size(leaf, Math.max(leaf.size, at + bytes.length))
     leaf.data.set(bytes, at)

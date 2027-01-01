@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 5,
+  "tags": [
+    "building",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "North isle",
+      "blurb": "An island four kilometers across, built tile by tile while you fly. Land in the village, open a door and walk in."
+    }
+  }
+}
