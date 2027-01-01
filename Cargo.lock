@@ -400,6 +400,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "engine-core-sim"
+version = "0.12.0"
+dependencies = [
+ "engine-core-base",
+ "engine-core-mesh",
+ "engine-core-trace",
+]
+
+[[package]]
 name = "engine-core-trace"
 version = "0.12.0"
 dependencies = [
@@ -428,6 +437,7 @@ dependencies = [
  "engine-core-base",
  "engine-core-lane",
  "engine-core-mesh",
+ "engine-core-sim",
  "engine-core-trace",
  "engine-fmesh",
  "engine-jshost",
