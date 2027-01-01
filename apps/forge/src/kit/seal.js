@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const { V, Fr, Piece } = K;
-  const HELD = ["kids", "stood", "spec", "opts", "spots", "path", "soft", "mated", "born", "redo", "raw", "pinned", "zones"];
+  const HELD = ["kids", "stood", "spec", "opts", "spots", "path", "soft", "mated", "born", "redo", "raw", "pinned", "zones", "gauges"];
   const kept = new Map(), fresh = new Set();
   K.watching = [];
   K.epoch = 0;
