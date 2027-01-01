@@ -2,6 +2,7 @@
 (() => {
   const { V, Fr, Piece, Spot, Point } = K;
   const crew = new Map(), list = [], BONE = ["at", "on", "to", "hold"];
+  const holds = new Map();
   let turn = 0, baked = null, poses = new Map(), wanted = new Map();
   const call = (n, a) => K.tellOff(n, JSON.parse(JSON.stringify(a)));
   const where = (x) => K.glance(() => K.spot(x, "mid0").find(null).p);
@@ -12,7 +13,9 @@
   API.rig = (who, bones, o = {}) => {
     const USE = "rig expects a part and its bones, parents first: rig(body, { hips: [0, 0.5, 0], head: { on: \"hips\", at: [0, 0.9, 0] } })";
     if (!(who instanceof Piece) || !K.isPlain(bones) || !Object.keys(bones).length) throw new Error(USE);
-    K.known(o, ["soft"], "rig");
+    K.known(o, ["soft", "wear"], "rig");
+    const wear = K.flat(o.wear).flatMap(K.leavesOf);
+    for (const q of wear) if (!K.within(q, who)) throw new Error("rig wear expects parts inside " + K.say(who) + ", such as a shirt over the body, got " + K.say(q));
     if (crew.has(who)) throw new Error(K.say(who) + " already has bones");
     K.touch(who);
     const id = K.unique("rig." + who.name), names = Object.keys(bones), hold = [], rows = names.map((name, i) => {
@@ -28,7 +31,8 @@
       return { name, parent: b.on, head: where(b.at), ...(b.to !== undefined && { tail: where(b.to) }) };
     });
     call("rig.make", { id, bones: rows });
-    crew.set(who, { id, hold, soft: API.clamp(o.soft ?? 0.5, 0, 1), info: call("clip.find", { ids: [], rig: id }) });
+    for (const [q, bone] of hold) holds.set(q, new K.Bone(who, bone, [0, 0, 0]));
+    crew.set(who, { id, hold, wear, soft: API.clamp(o.soft ?? 0.5, 0, 1), info: call("clip.find", { ids: [], rig: id }) });
     fresh();
     return who;
   };
@@ -123,14 +127,19 @@
   const bind = (p, c) => {
     if (c.ready) return;
     c.ready = true;
-    const held = new Map(c.hold.flatMap(([q, b]) => K.leavesOf(q).flatMap((x) => x.ids ?? []).map((id) => [id, b])));
-    for (const q of K.leavesOf(p)) for (const id of q.ids ?? []) {
+    const held = new Set(c.hold.flatMap(([q]) => K.leavesOf(q).flatMap((x) => x.ids ?? []))), rides = (q) => { for (let x = q; x && x !== p; x = x.parent) if (K.rideOf(x)) return true; return false; }, later = new Set(c.wear), skin = [];
+    for (const q of K.leavesOf(p)) if (!later.has(q) && !rides(q)) for (const id of q.ids ?? []) {
       if (c.from) {
         c.id ??= K.unique("rig." + p.name);
         c.place = Fr.placed(q.world(), q.stretch);
         call("clip.wear", { id, rig: c.from, into: c.id, ...c.place });
-      } else if (held.has(id)) call("rig.attach", { id, rig: c.id, bone: held.get(id) });
-      else call("rig.skin", { id, rig: c.id, thick: true, falloff: API.lerp(10, 2, c.soft), diffuse: Math.round(API.lerp(0, 6, c.soft)), smooth: Math.round(API.lerp(2, 18, c.soft)) });
+      } else if (!held.has(id) && skin.push([q, id])) call("rig.skin", { id, rig: c.id, thick: true, falloff: API.lerp(10, 2, c.soft), diffuse: Math.round(API.lerp(0, 6, c.soft)), smooth: Math.round(API.lerp(2, 18, c.soft)) });
+    }
+    for (const q of later) for (const id of q.ids ?? []) {
+      const mid = K.box(q), far = ([x]) => { const b = K.box(x); return [0, 1, 2].reduce((s, k) => s + Math.abs(b.lo[k] + b.hi[k] - mid.lo[k] - mid.hi[k]) - (b.hi[k] - b.lo[k]), 0); }, from = skin.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
+      if (!from) throw new Error("rig wear needs a body under " + K.say(q) + " to copy its bending from. Leave at least one part out of wear and hold");
+      const r = call("rig.copy", { from: from[1], id });
+      if (r.farthest_mm > 60) engine.call("__warn", K.say(q) + " is up to " + (r.farthest_mm / 10).toFixed(1) + " cm away from " + K.say(from[0]) + ", which it bends with. Fit it closer, or rig wear may pull it oddly");
     }
   };
   const fitted = new Map();
@@ -156,7 +165,11 @@
     for (const x of list) if (x.kind === "play" && x.o.layer !== undefined && !layers.has(x.o.layer)) layers.set(x.o.layer, layers.size + 10);
     [...list].sort((a, b) => a.at - b.at).forEach((x, i) => {
       const { p, o, at } = x, c = crew.get(p), ids = K.leavesOf(p).flatMap((q) => q.ids ?? []), row = { ids, rig: c?.id, at, ease: o.ease === "spline" ? undefined : o.ease, weight: o.weight === undefined || typeof o.weight === "number" ? o.weight : K.dense(K.ramp(o.weight, "weight", "spline", Number)) };
-      if (x.kind === "play") {
+      if (x.kind === "raw") {
+        const { at: _, ...more } = x.row(c);
+        Object.assign(row, { layer: 1500, add: true, own: true }, more);
+        x.end = row.end;
+      } else if (x.kind === "play") {
         const low = o.layer === undefined, slot = p.name + "|" + (o.layer ?? "") + K.all.indexOf(p), lead = low && !first.has(slot) && !o.add, { secs } = x.clips[0][2], once = (secs - (o.from ?? 0)) / Math.abs(o.speed ?? 1), fade = o.fade ?? 0.25;
         first.add(slot);
         const end = o.for !== undefined ? at + o.for : o.loop === true || x.tree ? undefined : at + once * (typeof o.loop === "number" ? o.loop : 1);
@@ -193,11 +206,11 @@
     for (const b of l) if (on.has(b.in)) on.add(b.name);
     return [...on];
   };
-  K.plays = () => baked ??= bake();
   K.playing = () => list.length > 0;
-  K.playList = () => K.plays() && list.map((x) => ({ who: x.p, what: x.kind, at: x.at, ...(Number.isFinite(x.end) && { to: x.end }), ...(x.clips && { clip: x.clips.map((c) => c[1]).join(", ") }), ...(x.set && { bones: Object.keys(x.set) }), ...(x.keys && { shapes: Object.keys(x.keys) }), ...(x.o.layer && { layer: x.o.layer }), ...(x.o.loop && { loop: x.o.loop }) }));
-  K.posed = (q) => { for (let p = q; p && crew.size + list.length; p = p.parent) if (crew.has(p) || list.some((x) => x.p === p)) return true; return false; };
+  K.playList = () => K.baseRows() && list.filter((x) => x.kind !== "raw").map((x) => ({ who: x.p, what: x.kind, at: x.at, ...(Number.isFinite(x.end) && x.o.loop !== true && { to: x.end }), ...(x.clips && { clip: x.clips.map((c) => c[1]).join(", ") }), ...(x.set && { bones: Object.keys(x.set) }), ...(x.keys && { shapes: Object.keys(x.keys) }), ...(x.o.layer && { layer: x.o.layer }), ...(x.o.loop && { loop: x.o.loop }) }));
+  K.rigged = (q) => { for (let p = q; p && crew.size + list.length; p = p.parent) if (crew.has(p) || list.some((x) => x.p === p)) return true; return false; };
   K.playEnd = () => list.reduce((m, x) => Math.max(m, x.end ?? x.at + (x.o.for ?? 1)), 0);
+  K.walking = (p, a, b) => list.some((x) => x.kind === "play" && x.p === p && x.o.layer === undefined && x.at < b && (x.o.for === undefined || x.at + x.o.for > a));
   K.castOf = (p) => { const q = owner(p), c = crew.get(q); return c && { who: q, ...c }; };
   const stamp = (t) => t.toFixed(5), thrown = new Map();
   K.simAt = (p, t) => {
@@ -207,21 +220,32 @@
     return own.get(stamp(t));
   };
   const drift = (times, p, id, own) => engine.call("clip.motion", { ids: [id], times })[0]?.forEach((m, i) => own.set(stamp(times[i]), { m: [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)], t: m.slice(9) }));
+  const seat = (key) => poses.get(key) ?? poses.set(key, new Map()).get(key);
+  const look = (key, rows, rig, times) => {
+    const names = [...(wanted.get(rig) ?? [])], own = seat(key), need = names.length ? times.filter((t) => !own.has(stamp(t))) : [];
+    if (need.length) call("clip.bones", { plays: rows, rig, bones: names, times: need }).at.forEach((row, i) => own.set(stamp(need[i]), new Map(row.map((m, j) => [names[j], { m: [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)], t: m.slice(9) }]))));
+    return own;
+  };
   K.warm = (times) => {
     for (const [p, own] of thrown) { const need = times.filter((t) => !own.has(stamp(t))); if (need.length && K.simmed.has(p)) drift(need, p, K.simmed.get(p), own); }
-    for (const [rig, bones] of wanted) {
-      const need = times.filter((t) => !poses.has(rig + stamp(t)));
-      if (!need.length) continue;
-      const names = [...bones];
-      call("clip.bones", { plays: K.plays(), rig, bones: names, times: need }).at.forEach((row, i) => poses.set(rig + stamp(need[i]), new Map(row.map((m, j) => [names[j], { m: [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)], t: m.slice(9) }]))));
-    }
+    for (const [p, c] of crew) if (c.id && wanted.has(c.id)) { const { level, rows } = K.rowsFor(p); look(c.id + level, rows, c.id, times); }
   };
   K.boneAt = (p, bone, t) => {
     if (poses.turn !== turn) { poses = new Map(); poses.turn = turn; }
-    K.plays();
+    K.baseRows();
     const rig = crew.get(p).id;
     if (!wanted.get(rig)?.has(bone)) { wanted.set(rig, new Set([...(wanted.get(rig) ?? []), bone])); poses = new Map(); poses.turn = turn; }
-    K.warm([t]);
-    return poses.get(rig + stamp(t)).get(bone);
+    const { level, rows } = K.rowsFor(p);
+    return look(rig + level, rows, rig, [t]).get(stamp(t)).get(bone);
   };
+  K.baseRows = () => {
+    if (baked) return baked;
+    K.rowing = true;
+    try { baked = bake(); } finally { K.rowing = false; }
+    for (const c of crew.values()) if (c.id) wanted.set(c.id, new Set([...(wanted.get(c.id) ?? []), ...c.hold.map(([, b]) => b)]));
+    return baked;
+  };
+  K.heldBy = (q) => holds.get(q);
+  K.heldIds = () => [...crew.values()].flatMap((c) => c.hold.flatMap(([q, bone]) => K.leavesOf(q).filter((x) => { for (let y = x; y && y !== q.parent; y = y.parent) if (K.busy(y)) return false; return K.carrier(x) === x.parent || K.within(x, q); }).flatMap((x) => (x.ids ?? []).map((id) => [id, c.id, bone]))));
+  Object.assign(K, { crew, ownerOf: owner, bonesOf: (p, who) => boned(p, who).bones, facesOf: (p) => call("clip.find", { ids: sources(p) }).faces, actsOn: (x) => { list.push(x); fresh(); }, renew: fresh, turnOf: () => turn, poseClip: (rig, bones) => { const id = K.unique("~pose"); call("clip.hold", { id, rig, bones }); return id; } });
 })();

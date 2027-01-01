@@ -1,4 +1,4 @@
-import { assemble, ball, cyl, go, group, keys, lathe, look, params, rod, torus, tube } from "livwerk"
+import { assemble, ball, cyl, go, group, keys, lathe, livwerk, look, params, rod, torus, tube } from "livwerk"
 import petal from "./petal.livwerk.js"
 
 const { open, petals, tone, light } = params({
@@ -44,3 +44,5 @@ for (const { name, many, far, late } of rings) for (let i = 0; i < many; i++) {
 }
 for (const at of [bloom.press, bloom.close - 0.35]) keys(button, { to: [[at, { down: 0 }], [at + 0.1, { down: 0.0028 }], [at + 0.3, { down: 0 }]] })
 keys(globe, { glow: [[0, { color: light, power: 0.25 }], [bloom.open, { color: light, power: 0.25 }], [bloom.opened - 0.4, { color: light, power: 7 }], [bloom.close + 0.3, { color: light, power: 7 }], [bloom.closed - 0.3, { color: light, power: 0.25 }]] })
+livwerk.light.set({ name: "bulb", position: [0, hub + 0.033, 0], radius: 0.0125, range: 1, color: [1, 0.6, 0.34], intensity: 0.008 })
+keys("bulb", { power: [[0, 0.04], [bloom.open, 0.04], [bloom.opened - 0.4, 1], [bloom.close + 0.3, 1], [bloom.closed - 0.3, 0.04]] })

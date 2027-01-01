@@ -22,15 +22,16 @@ function rig(spec: StyleSpec, live: Live): Patch<Setting> {
     const back = light?.back ?? {}, show = light?.display ?? {}, sky = light?.sky ?? {}
     return {
       sky: { kind: 'gradient', low: hex(back.horizon ?? sky.horizon, '#575049'), high: hex(back.top ?? sky.top, '#26262a'), ground: hex(light?.floor?.color, '#5d564f') },
-      environment: 1.1 * num(sky.strength, 0.6) + 0.35, sun: { at, color: hex(lamps[0]?.color, '#ffffff'), power: 1.5 * num((lamps[0] as Record<string, unknown>)?.power, 2), soft: 6 },
+      environment: 1.1 * num(sky.strength, 0.6) + 0.35, sun: { at, color: hex(lamps[0]?.color, '#ffffff'), power: 1.5 * num((lamps[0] as Record<string, unknown>)?.power, 2) },
       fill: { sky: hex(lamps[1]?.color, '#a9c4f0'), power: 0.5 }, floor: { color: hex(light?.floor?.color, '#5d564f'), rough: num(light?.floor?.rough, 0.5) },
+      turf: null, rooms: null, adapt: null,
       glow: { power: 0.3 + 3 * num(show.bloom, 0), radius: 0.5, from: 1 }, tone: 'agx', exposure: 1.1 * num(show.exposure, 1),
     }
   }
   const back = spec.back ?? {}, bloom = spec.post?.find(p => p.pass === 'bloom')
   return {
     sky: { kind: 'gradient', low: hex(back.horizon ?? back.paper, '#cfeefa'), high: hex(back.top ?? back.paper, '#3f8fe0'), ground: hex(back.floor ?? back.horizon ?? back.paper, '#f6efe2') },
-    environment: 0, sun: { at, color: 0xffffff, power: 1, soft: spec.shade?.model === 'paint' ? 6 : 1 }, fill: { power: 0 }, bounce: { power: 0 }, lamps: [], haze: { density: 0 }, floor: null,
+    environment: 0, sun: { at, color: 0xffffff, power: 1 }, fill: { power: 0 }, bounce: { power: 0 }, lamps: [], haze: { density: 0 }, floor: null, turf: null, rooms: null, adapt: null,
     occlusion: { amount: 0 }, glow: { power: bloom ? num(bloom.amount, 0.2) * 0.25 : 0, radius: 0.35, from: 0.5 + num(bloom?.at, 0.75) / 2 }, exposure: 1,
   }
 }
@@ -53,6 +54,7 @@ export async function makeStyle(spec: StyleSpec, live: Live): Promise<{ style: S
   const ready = await prepare(spec), notes: string[] = [], steps: Record<string, Step | null> = {}
   for (const [name, why] of ready.failed) notes.push(`${name}: ${why}`)
   if (flat) {
+    for (const name of ['steady', 'crisp', 'ambient', 'mirror', 'mist', 'meter', 'focus', 'shutter', 'occlusion']) steps[name] = null
     steps.tone = plain
     steps.ink = model === 'paint' ? paintStep(spec, () => live.blocks.bounds()) : inkStep(spec)
   }
@@ -64,7 +66,7 @@ export async function makeStyle(spec: StyleSpec, live: Live): Promise<{ style: S
     if (own && own.stage === 'surface' && !flat) notes.push(`${name}: surface shaders need the cel or paint model in the realtime view`)
     if (made) steps['style ' + i] = made
   })
-  const style: Style = { name: spec.name, setting: rig(spec, live), steps, dispose: ready.dispose }
+  const style: Style = { name: spec.name, batch: !flat, setting: rig(spec, live), steps, dispose: ready.dispose }
   if (!flat) return { style, notes }
   style.material = source => flatMaterial(spec, source, ready.surface)
   let floor: T.Mesh | null = null

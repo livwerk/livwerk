@@ -8,7 +8,7 @@ mod blend_out; mod blend_pose; mod blend_rig; mod blend_rigrep; mod blend_rot; m
 mod blend_solve; mod blend_space; mod blend_splineik; mod blend_tree; mod blend_unz; mod blend_view; mod blend_vis; mod book; mod budget; mod budget_draw; mod budget_join; mod budget_level; mod budget_say; mod budget_tex; mod budget_tris;
 
 mod bool_class; mod bool_ears;
-mod bool_isect; mod bool_kernel; mod bool_net; mod bool_solid; mod bool_split; mod bool_sure; mod bool_tri; mod bool_trim; mod bool_weave; mod bool_zone; mod boolean; mod cam; mod carry; mod charts; mod cli; mod cling; mod clip; mod cloth; mod cloth_line; mod cloth_make; mod cloth_net; mod cloth_patch; mod cloth_shirr; mod cloth_touch; mod cma; mod cmd_act; mod cmd_anim; mod cmd_anim2;
+mod bool_isect; mod bool_kernel; mod bool_net; mod bool_solid; mod bool_split; mod bool_sure; mod bool_tri; mod bool_trim; mod bool_weave; mod bool_zone; mod boolean; mod cam; mod carry; mod charts; mod clay; mod cli; mod cling; mod clip; mod cloth; mod cloth_line; mod cloth_make; mod cloth_net; mod cloth_patch; mod cloth_shirr; mod cloth_touch; mod cma; mod cmd_act; mod cmd_anim; mod cmd_anim2;
 mod cmd_bake; mod cmd_blend; mod cmd_card; mod cmd_char; mod cmd_clean; mod cmd_clip; mod cmd_cloth; mod cmd_crowd; mod cmd_curvy; mod cmd_csg; mod cmd_edit; mod cmd_extra;
 mod cmd_film; mod cmd_film_pass; mod cmd_folds; mod cmd_form; mod cmd_fuse; mod cmd_geo; mod cmd_geo2; mod cmd_grime; mod cmd_hand; mod cmd_garden;
 mod cmd_heightfield; mod cmd_img; mod cmd_inst; mod cmd_io; mod cmd_layers; mod cmd_mesh; mod cmd_morph;
@@ -17,7 +17,7 @@ mod cmd_sculpt; mod cmd_sel; mod cmd_sew; mod cmd_shade; mod cmd_shape; mod cmd_
 mod cmd_tree; mod cmd_uv; mod cmd_water; mod color; mod compare; mod course; mod crew; mod crowd; mod crowd_ban; mod crowd_land; mod csg; mod csg_rim; mod curvy; mod datatex; mod context; mod imprint; mod closeup; mod changes; mod locks; mod more; mod hand_off; mod extract; mod defs; mod relate; mod room_free; mod quality; mod glb_same; mod decim; mod decim_wide; mod dent; mod describe; mod digest; mod dim; mod draft; mod drape; mod drawing; mod drift; mod drift_form; mod drip; mod env; mod exr; mod facet_uv; mod fastuv;
 mod fair; mod fbx; mod fbx_mesh; mod fbx_node; mod fbx_tex; mod feel; mod fence; mod file_out; mod fill; mod fillet; mod fit; mod fit_grain; mod fit_img; mod fit_tex; mod flaw; mod flakes; mod flat; mod flex; mod flip; mod fmesh_out; mod folds; mod frac; mod fuse; mod garden; mod gap;
 mod glb_act; mod glb_bake; mod glb_chan; mod glb_gear; mod glb_in; mod glb_inst; mod glb_mat_ext; mod glb_out; mod glb_pack; mod glb_pic; mod glb_rig;
-mod glb_scene; mod glb_uv; mod gltf_in; mod grid; mod grow; 
+mod glb_scene; mod glb_uv; mod gltf_in; mod goals; mod grid; mod grow; 
 mod hand; mod heaven; mod hem; mod help; mod ik; mod imgfile;
 mod import; mod ink; mod inspect; mod kd; mod jslib; mod keep; mod kin; mod ktx; mod laid; mod lantern; mod layer_mask; mod lit; mod live; mod lock; mod lodgen; mod loft; mod low; mod lscm; mod manifold; mod mass; mod mate; mod mate_solve; mod mate_tell; mod mathop; mod measure; mod mip; mod mixer; mod model_in; mod morph; mod moss; mod motion; mod npz; mod obj; mod outro;
 mod pack; mod paint; mod patch; mod panel; mod par; mod photo; mod pkg; mod pkgs; mod plume; mod pool; mod pose; mod pour; mod press; mod print; mod project; mod project_fill; mod q; mod qstats;
@@ -76,6 +76,7 @@ impl Plugin for ForgePlugin {
         cmd_anim::register(reg);
         cmd_act::register(reg);
         cmd_time::register(reg);
+        clay::register(reg);
         cmd_film::register(reg);
         cmd_reel::register(reg);
         still::register(reg);

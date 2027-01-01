@@ -8,6 +8,8 @@ use engine_core_mesh::v::*;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+const NUDGE: f32 = 0.003;
+
 type Shapes = BTreeMap<String, (Vec<V3>, Vec<V3>)>;
 
 pub struct Scan<'a> {
@@ -149,7 +151,16 @@ pub fn clashes(st: &Stage, c: &Cast, from: f32, to: f32, fps: f32, skip: &[Strin
         let (small, base) = (span(&ra).min(span(&rb)), deep(&ra, &rb).0);
         let (k, more) = if ties.objs(&c.ids[i], &c.ids[j]) { (2.0, 0.12) } else { (1.4, 0.02) };
         let limit = (small * 0.04 + 0.001).max(base * k + small * more);
-        let look = |f: usize| -> Result<(f32, V3), ApiError> { Ok(scan.meets(&[i], &[j], &scan.now(time(f))?)) };
+        let look = |f: usize| -> Result<(f32, V3), ApiError> {
+            let mut out = scan.meets(&[i], &[j], &scan.now(time(f))?);
+            for side in [-NUDGE, NUDGE] {
+                if out.0 > limit {
+                    let d = scan.meets(&[i], &[j], &scan.now((time(f) + side).max(0.0))?).0;
+                    if d < out.0 * 0.5 { out.0 = d }
+                }
+            }
+            Ok(out)
+        };
         let step = (frames.len() / 24).max(1);
         let picks: Vec<usize> = frames.iter().copied().step_by(step).chain(frames.last().copied()).collect();
         let mut top = (0.0, 0, [0.0; 3]);

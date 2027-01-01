@@ -27,4 +27,21 @@ face(hero, { smile: 1 }, { at, for })                  shapes from livwerk.shape
 
 - hold: how long the end stays, true or seconds. Bones in hold: ride without bending.
 - Clips: livwerk.clip.gait (walk), clip.wave, clip.make, or those of an imported model. A clip made for another skeleton is refitted by bone names.
+- Clothes: rig(hero, bones, { wear: [shirt] }) makes them bend exactly like the body below. Buttons, badges and flowers: attach(badge, body) keeps them on the moving skin.
 - Walking in place: move the piece with go at the speed clip.gait returns.
+
+## act: look, reach, grab, wave, blink, jump, sway
+
+```
+hero.lookAt(cup, { at: 0.5, hold: 2 })         head and neck turn, bones called eye… first; most: 70 degrees
+hero.reach(cup, { at, for, hand: "L", hold })  hand finds the target even when both move; pull: 1 leans the body in
+hero.reach("here", { hand: ["footL", "footR"] })   feet stay put while the body moves
+hero.grab(cup, { at: 1 })  hero.release(cup, { at: 3 })   held before the chest (carry: false leaves the arm free), then falls
+hero.wave({ at, hand: "L", times: 3 })   hero.smile({ at })   hero.blink({ at, every: 3 })
+hero.jump({ at, height: 0.3, to: { front: 0.4 } })   crouches first, squashes on landing; squash: 0 to 0.4
+hero.sway(["earL", "tail1"], { beat: 2.8, damp: 0.35 })   those bones trail behind every movement and swing back
+```
+
+- Bones are found by name: hips, chest, neck, head, upperArmL, handL, footL, eyeL; L and R are the character's own sides when placed that way.
+- keys(hero, { stretch: [[0, 1], [0.2, 0.8]] }) squashes without losing volume.
+- Out of reach: the film's issues say by how much and when.
