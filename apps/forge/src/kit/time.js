@@ -58,7 +58,7 @@
     return { columns: ["time", ...live], rows: pick.map((i) => [ms(all[i]), ...live.map((n) => six(got[i][n]))]), stats: told };
   };
   K.meet = (a, b, t) => {
-    const [[gap, deep]] = K.tellOff("clip.meet", { a: ids(a), b: ids(b), times: [t], ...K.staged(t, t + 1 / 60, 60) });
+    const [[gap, deep]] = K.tellOff("clip.meet", { a: ids(a), b: ids(b), times: [t], ...K.sampled(t, t + 1 / 60, 60) });
     return { gap: deep > 0 ? -deep : gap, deep };
   };
   const now = (t) => ({
@@ -84,7 +84,7 @@
   };
   K.clashes = (total, o = {}) => {
     const loose = K.all.filter((p) => p.through).flatMap((p) => p.ids ?? []), fps = Math.min(60, K.pace ?? 24), from = o.from ?? 0, to = o.to ?? total;
-    const r = K.tellOff("clip.clash", { from, to, fps, skip: [...new Set(loose)], ...K.staged(from, to, fps) });
+    const r = K.tellOff("clip.clash", { from, to, fps, skip: [...new Set(loose)], ...K.sampled(from, to, fps) });
     return r;
   };
   const clashes = (o = {}) => { K.known(o, ["from", "to"], "clashes"); const [from, to] = range(o), r = K.clashes(to, { from, to }); return r.rows.map((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === "number" && k !== "deep" ? ms(v) : six(v)]))); };
@@ -93,7 +93,7 @@
     if (typeof path !== "string" || !/\.png$/i.test(path)) throw new Error("strip expects a .png path: scene.strip(\"strip.png\", { from: 1, to: 2, n: 8 })");
     const [from, to] = range(o), at = o.times ?? times(from, to, API.clamp(o.n ?? 8, 2, 48)), cell = Array.isArray(o.cell) ? o.cell : [o.cell ?? 320, Math.round((o.cell ?? 320) * 9 / 16)];
     const own = o.of === undefined ? undefined : [].concat(o.of).map(find).flatMap(ids), cams = o.view || own ? [] : at.map((t) => K.eyeAt(t, cell[0] / cell[1])).filter(Boolean), lo = Math.min(...at), hi = Math.max(...at);
-    return K.tellOff("clip.strip", { path, times: at, ids: own, cell, cols: o.cols, view: typeof o.view === "string" ? o.view : undefined, ...(cams.length && { cams }), ...K.staged(lo, hi + 1 / 60, 60) });
+    return K.tellOff("clip.strip", { path, times: at, ids: own, cell, cols: o.cols, view: typeof o.view === "string" ? o.view : undefined, ...(cams.length && { cams }), ...K.sampled(lo, hi + 1 / 60, 60) });
   };
   const faults = () => (K.simmed ? engine.call("clip.faults", {}) : []);
   API.scene = Object.freeze({ ...API.scene, timeline, strip, when, clashes, faults });

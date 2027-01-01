@@ -166,7 +166,7 @@
 
   K.film = () => {
     shoot();
-    if (K.span > 0 && (K.acting() || K.simmed?.size) && !engine.call("__bare", null)) engine.call("clip.act", { secs: K.span, fps: 30, ...K.staged(0, K.span, 30) });
+    if (K.span > 0 && (K.acting() || K.simmed?.size) && !engine.call("__bare", null)) engine.call("clip.act", { secs: K.span, fps: 30, ...K.sampled(0, K.span, 30) });
   };
   const shoot = () => {
     const asked = engine.call("__asked", null), web = asked.web;
@@ -194,7 +194,8 @@
     shots.forEach((s, i) => {
       if (only && !only.includes(i + 1)) return;
       const n = Math.max(1, Math.round(s.secs * fps)), { cam, sub } = eyesOf(s, i + 1, n, fps, size[0] / size[1]);
-      const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, ...K.staged(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: 3 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
+      K.staged?.(cam, size);
+      const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, ...K.sampled(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: 3 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
       device = r.device;
       issues.push(...r.issues.map((x) => "Shot " + (i + 1) + ": " + x));
       done.push({ path: r.path, secs: r.secs, fade: only ? 0 : s.fade });

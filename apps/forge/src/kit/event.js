@@ -45,7 +45,7 @@
     const again = () => { if (mark !== K.mark()) { sim = K.simulate(total, true) ?? sim; mark = K.mark(); } };
     runHits(({ two: [a, b], from, nth }) => {
       again();
-      return from >= total ? null : engine.call("clip.hit", { a: idsOf(a), b: idsOf(b), start: from, to: total, nth, ...K.staged(0, total, 60) });
+      return from >= total ? null : engine.call("clip.hit", { a: idsOf(a), b: idsOf(b), start: from, to: total, nth, ...K.sampled(0, total, 60) });
     });
     again();
     K.forget();

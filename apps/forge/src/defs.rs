@@ -5,6 +5,7 @@ use std::sync::OnceLock;
 pub const KIT: &str = concat!(
     include_str!("kit/kit.d.ts"),
     include_str!("kit/construction.d.ts"),
+    include_str!("kit/world.d.ts"),
     include_str!("kit/sim.d.ts"),
     include_str!("kit/contract.d.ts"),
     include_str!("kit/motion.d.ts"),

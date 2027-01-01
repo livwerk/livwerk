@@ -87,6 +87,10 @@ fn kept(j: &Job, pic: Pic, store: Option<&crate::keep::Keep>) -> Result<Made, Ap
     Ok(x)
 }
 
+pub fn one(st: &Stage, name: &str, save: &Save) -> Result<(Arc<Vec<u8>>, &'static str, Option<&'static str>), ApiError> {
+    kept(&job(st, name, save)?, save.pic, crate::keep::shared().as_ref())
+}
+
 fn made(j: &Job, pic: Pic) -> Result<Made, ApiError> {
     let other;
     let t = match j.as_ {
