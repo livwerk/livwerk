@@ -43,11 +43,15 @@ fn turned(v: &Value) -> V3 {
     [a[0], -a[1], -a[2]]
 }
 
-fn nodes(d: &Doc, v: &Value) -> Value {
-    json!(v.as_array().into_iter().flatten().filter_map(|x| d.of.get(x.as_str()?)).collect::<Vec<_>>())
+type Places = std::collections::BTreeMap<String, usize>;
+
+fn nodes(of: &Places, v: &Value) -> Value {
+    let mut out: Vec<usize> = Vec::new();
+    v.as_array().into_iter().flatten().filter_map(|x| of.get(x.as_str()?)).for_each(|i| if !out.contains(i) { out.push(*i) });
+    json!(out)
 }
 
-fn pose(d: &Doc, p: &Value) -> Value {
+fn pose(d: &Places, p: &Value) -> Value {
     let mut out = p.clone();
     out["nodes"] = nodes(d, &p["ids"]);
     for k in ["move", "pivot"] {
@@ -61,7 +65,7 @@ fn pose(d: &Doc, p: &Value) -> Value {
     out
 }
 
-fn interact(d: &Doc, gear: &Value) -> Value {
+pub fn interact(d: &Places, gear: &Value) -> Value {
     let all = &gear["interact"];
     let wanted = all["joints"].as_array();
     let joints: Vec<Value> = gear["joints"].as_array().into_iter().flatten().filter(|j| wanted.is_some_and(|l| l.contains(&j["name"]))).map(|j| {
@@ -88,7 +92,7 @@ pub fn gears(d: &mut Doc, o: &mut Out, st: &Stage, warn: &mut Vec<String>) {
         return;
     }
     if !st.gear["interact"].is_null() {
-        d.top["interact"] = interact(d, &st.gear);
+        d.top["interact"] = interact(d.of, &st.gear);
     }
     if ["solids", "joints"].iter().all(|k| st.gear[*k].as_array().is_none_or(Vec::is_empty)) {
         return;

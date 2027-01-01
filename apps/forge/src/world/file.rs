@@ -78,6 +78,29 @@ fn finish(doc: Value, bin: &[u8]) -> Vec<u8> {
     out
 }
 
+fn merge(all: &mut Value, own: &Value, kind: &str, first: usize) {
+    fn walk(v: &mut Value, key: &str, kind: &str, first: usize) {
+        match v {
+            Value::Object(m) => m.iter_mut().for_each(|(k, x)| walk(x, k, kind, first)),
+            Value::Array(l) if key == "nodes" => l.iter_mut().for_each(|x| *x = json!(x.as_u64().unwrap_or(0) as usize + first)),
+            Value::Array(l) => l.iter_mut().for_each(|x| walk(x, if key == "open" { "joint" } else { "" }, kind, first)),
+            Value::String(s) if ["name", "joint", "state"].contains(&key) => *s = format!("{kind}/{s}"),
+            _ => {}
+        }
+    }
+    let mut own = own.clone();
+    walk(&mut own, "", kind, first);
+    if all.is_null() {
+        *all = own;
+        return;
+    }
+    for k in ["joints", "controls", "states"] {
+        if let (Some(a), Some(b)) = (all[k].as_array_mut(), own[k].as_array_mut()) {
+            a.append(b);
+        }
+    }
+}
+
 pub struct Made {
     pub file: String,
     pub bytes: usize,
@@ -195,6 +218,7 @@ impl Store {
         }
         let mut spare = crate::glb_pack::pack(&mut o.views, &o.accs, &mut o.bin).unwrap_or(0);
         let gpu = spare.max(o.bin.len());
+        let mut all = Value::Null;
         let (mut outer, mut at): (Vec<String>, BTreeMap<(String, usize), usize>) = Default::default();
         for (i, g) in b.groups.iter().enumerate() {
             let k = &kinds[&g.kind];
@@ -230,23 +254,21 @@ impl Store {
                 };
                 lods.push(json!({"mesh": mesh, "err": k.lods.get(*l).map_or(0.0, |l| l.err)}));
             }
-            let moves: Vec<Value> = lods.split_off(many).into_iter().zip(&k.moves).map(|(mut j, m)| {
-                j.as_object_mut().map(|o| o.remove("err"));
-                let turn = if m.slide { 1.0 } else { -1.0 };
-                (j["of"], j["at"], j["axis"], j["range"], j["slide"]) = (json!(m.name), json!(fx(m.at)), json!(mul(fx(m.axis), turn)), json!(m.range), json!(m.slide));
-                j
-            }).collect();
+            let moves: Vec<Value> = lods.split_off(many).into_iter().map(|j| j["mesh"].clone()).collect();
             let c = self.chunk(k, g.lods[0])?;
             (tris, draws) = (tris + c.tris * g.at.len(), draws + c.ps.len());
             nodes[i + b.meshes.len()]["mesh"] = lods[0]["mesh"].clone();
             nodes[i + b.meshes.len()]["extras"] = json!({"livwerk": {"part": "kind", "kind": g.kind, "count": g.at.len(), "unit": quant(k).s, "mid": fx(quant(k).c), "lods": lods}});
-            for m in &moves {
-                let mut node = nodes[i + b.meshes.len()].clone();
-                (node["name"], node["mesh"], node["extras"]) = (json!(format!("{} {}", g.kind, m["of"].as_str().unwrap_or(""))), m["mesh"].clone(), json!({"livwerk": {"part": "move"}}));
-                nodes.push(node);
-            }
             if !moves.is_empty() {
-                nodes[i + b.meshes.len()]["extras"]["livwerk"]["moves"] = json!(moves);
+                let (body, first) = (i + b.meshes.len(), nodes.len());
+                for (m, mesh) in k.moves.iter().zip(&moves) {
+                    let mut node = nodes[body].clone();
+                    (node["name"], node["mesh"], node["extras"]) = (json!(format!("{} {}", g.kind, m.name)), mesh.clone(), json!({"livwerk": {"part": "move"}}));
+                    nodes.push(node);
+                }
+                let own = &mut nodes[body]["extras"]["livwerk"];
+                (own["moves"], own["interact"]) = (json!(moves), k.interact.clone());
+                merge(&mut all, &k.interact, &g.kind, first);
             }
         }
         let mut uses: BTreeSet<String> = BTreeSet::new();
@@ -271,6 +293,9 @@ impl Store {
         if !images.is_empty() {
             (doc["images"], doc["textures"]) = (json!(images), json!(textures));
             doc["samplers"] = json!([{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]);
+        }
+        if !all.is_null() {
+            doc["scenes"][0]["extras"]["livwerk"]["interact"] = all;
         }
         let bytes = finish(doc, &o.bin);
         Ok(Made { file: self.put("t", "glb", &bytes, gpu)?, bytes: bytes.len(), gpu, tris, draws, uses })
