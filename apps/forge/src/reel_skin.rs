@@ -19,7 +19,7 @@ impl Rows {
         Rows { from: args::f(x, "from", 0.0), fps: args::f(x, "fps", 24.0).max(1.0), set: x["set"].as_object().into_iter().flatten().map(|(k, l)| (k.clone(), l.as_array().into_iter().flatten().map(row).collect())).collect() }
     }
 
-    fn at(&self, k: &str, t: f32) -> Option<Vec<f32>> {
+    pub fn at(&self, k: &str, t: f32) -> Option<Vec<f32>> {
         let l = self.set.get(k).filter(|l| !l.is_empty())?;
         let q = ((t - self.from) * self.fps).clamp(0.0, (l.len() - 1) as f32);
         let i = q as usize;
@@ -31,7 +31,7 @@ impl Rows {
         self.at(k, t)?.first().copied()
     }
 
-    fn rgb(&self, k: &str, t: f32) -> Option<V3> {
+    pub fn rgb(&self, k: &str, t: f32) -> Option<V3> {
         self.at(k, t).filter(|v| v.len() == 3).map(|v| [v[0], v[1], v[2]])
     }
 }

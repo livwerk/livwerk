@@ -133,11 +133,22 @@ pub fn register(reg: &mut Registry) {
 
     reg.command("clip.faults", "First moment each simulated object went wrong", |ctx, _| {
         let st = ctx.get::<Stage>();
-        Ok(json!(crate::sim_watch::review(st.motions.iter().map(|(k, m)| (k, m.as_ref()))).iter().take(8).map(|f| json!({"time": f.at, "who": f.who, "text": f.say()})).collect::<Vec<_>>()))
+        Ok(json!(crate::sim_watch::review(st.motions.iter().map(|(k, m)| (k, m.as_ref(), st.objs.get(k).map_or([0.0; 3], |o| { let (lo, hi) = o.bounds(); mul(add(lo, hi), 0.5) })))).iter().take(8).map(|f| json!({"time": f.at, "who": f.who, "text": f.say()})).collect::<Vec<_>>()))
     }).open().inner().readonly();
 
     reg.command("clip.act", "The animation to store in the GLB", |ctx, a| {
-        crate::stage::stage(ctx).act = a.clone();
+        let set = crate::runtime::setup(ctx);
+        let mut act = a.clone();
+        let mut lamps = Vec::new();
+        for x in act["lights"].as_array_mut().into_iter().flatten() {
+            if let Some(engine_core_trace::Lamp::Local { pos, rgb, range, radius, cone, axis, .. }) = x["who"].as_u64().and_then(|k| set.lamps.get(k as usize)) {
+                let top = rgb[0].max(rgb[1]).max(rgb[2]).max(1e-9);
+                x["slot"] = json!(lamps.len());
+                lamps.push(json!([pos[0], pos[1], pos[2], rgb[0] / top, rgb[1] / top, rgb[2] / top, top, range, radius, cone.to_degrees(), axis[0], axis[1], axis[2]]));
+            }
+        }
+        act["lamps"] = json!(lamps);
+        crate::stage::stage(ctx).act = act;
         Ok(Value::Null)
     }).open().inner();
 

@@ -1,11 +1,12 @@
 "use strict";
 (() => {
   const { V, Fr, X, Y, Z, Piece, Spot, Point, ONE, acts } = K, { point, then, undo } = K.affine;
-  const MOVE = ["to", "spin", "lean", "grow", "hide", "about"], SKIN = K.SKIN = ["color", "rough", "metal", "glow"];
+  const MOVE = ["to", "spin", "lean", "grow", "stretch", "hide", "about"], SKIN = K.SKIN = ["color", "rough", "metal", "glow"];
   const keyed = new Map(), lives = new Map(), rides = new Map();
   let turn = 0, memo = new Map();
   K.turnover = () => { turn++; memo = new Map(); };
   K.mark = () => turn;
+  K.settleRides = () => { turn++; memo = new Map(); };
   const push = (m, p, x) => { m.set(p, [...(m.get(p) ?? []), x]); K.turnover(); };
 
   class Bone extends Point {
@@ -18,7 +19,8 @@
     }
   }
   K.Bone = Bone;
-  const refAt = (x, t) => (x instanceof Bone ? then(K.delta(x.piece, t), K.boneAt(x.piece, x.bone, t)) : x instanceof Piece ? K.delta(x, t) : x?.piece instanceof Piece ? K.delta(x.piece, t) : ONE);
+  const refAt = (x, t) => { const seat = K.seatOf(x); return seat ? K.seatAt(seat, t) : stiffAt(x, t); };
+  const stiffAt = (x, t) => (x instanceof Bone ? then(K.delta(x.piece, t), K.boneAt(x.piece, x.bone, t)) : x instanceof Piece ? K.delta(x, t) : x?.piece instanceof Piece ? K.delta(x.piece, t) : ONE);
   const home = (x) => (x instanceof Point ? x.find(null).p : x instanceof Piece ? K.restOf(x).center : K.spot(x, "mid0").find(null).p);
   K.nowAt = (x, t) => point(refAt(x, t), home(x));
 
@@ -28,6 +30,7 @@
     spin: (p, v) => Number(v),
     lean: (p, v) => K.wordsOf(v, K.say(p) + " keys lean").reduce((s, [, d, x]) => V.add(s, V.mul(d, Number(x))), [0, 0, 0]),
     grow: (p, v) => K.sized(v, K.say(p) + " keys"),
+    stretch: (p, v) => { if (!(v > 0)) throw new Error(K.say(p) + " stretch expects a factor: 1.2 is taller and thinner, 0.8 flatter and wider, got " + JSON.stringify(v)); return Number(v); },
     hide: (p, v) => Number(flag(v)),
   };
   const tint = (c, who) => K.linear(c, who);
@@ -38,6 +41,7 @@
     glow: (p, v) => (v === 0 || v === false ? [0, 0, 0] : V.mul(tint(v.color ?? (v.temperature ? K.kelvin(v.temperature) : v), K.say(p) + " keys glow"), v.power ?? 3)),
   };
   K.shapedBy = (p, r, now) => {
+    if (r.stretch !== undefined) { const w = 1 / Math.sqrt(r.stretch), g = r.grow ?? [1, 1, 1]; r = { ...r, grow: [g[0] * w, g[1] * r.stretch, g[2] * w] }; }
     const size = r.hide ? (r.grow ?? [1, 1, 1]).map((g) => g * Math.max(0.0005, 1 - r.hide)) : r.grow, tip = r.lean && V.len(r.lean);
     return K.shaped(now, r.pivot, { off: r.to, spin: r.spin, turns: tip ? [[V.norm(V.cross(Y, V.norm(r.lean)), X), tip]] : [], size });
   };
@@ -149,6 +153,8 @@
   };
   K.late = late;
   const carried = (p, t) => {
+    const bone = K.heldBy(p);
+    if (bone) return refAt(bone, t);
     const up = carrier(p);
     return up && K.moves(up) ? K.delta(up, t) : ONE;
   };
@@ -161,12 +167,14 @@
   const leg = (p, l, i, t) => {
     if (i < 0) return carried(p, t);
     const r = l[i];
+    if (r.turn !== turn && r.ref instanceof Piece) r.on = K.onSkin(r.ref, K.restOf(p).center);
+    const ref = r.on ?? r.ref;
     if (r.turn !== turn) Object.assign(r, { turn, was: leg(p, l, i - 1, r.at), mine: null });
     if (r.kind === "attach") {
-      const back = r.back = r.mine ? r.back : undo(refAt(r.ref, r.at));
+      const back = r.back = r.mine ? r.back : undo(refAt(ref, r.at));
       r.mine ??= { d: r.snap > 0 || r.grip ? V.sub(home(r.ref), point(back, point(then(r.was, own(p, r.at)), r.grip ? home(r.grip) : hold(p, r.ref)))) : null };
       const held = then(back, r.was), d = (r.snap > 0 || r.grip) && r.mine.d;
-      return then(refAt(r.ref, t), d ? then({ m: [X, Y, Z], t: V.mul(d, r.snap > 0 ? r.ease(Math.min(1, (t - r.at) / r.snap)) : 1) }, held) : held);
+      return then(refAt(ref, t), d ? then({ m: [X, Y, Z], t: V.mul(d, r.snap > 0 ? r.ease(Math.min(1, (t - r.at) / r.snap)) : 1) }, held) : held);
     }
     const c = K.restOf(p).center, spot = (q, j) => point(then(leg(p, l, j, q), own(p, q)), c);
     if (r.kind === "release") {
@@ -174,7 +182,7 @@
       r.mine ??= V.mul(V.sub(spot(r.at, i - 1), spot(Math.max(0, r.at - 1 / 60), i - 1)), 60);
       return then({ m: [X, Y, Z], t: V.mul(r.mine, r.coast * (1 - Math.exp(-(t - r.at) / r.coast))) }, r.was);
     }
-    const f = (q) => K.nowAt(r.ref, q), d = V.sub(late(f, t, r.at, r.lag), f(r.at));
+    const f = (q) => K.nowAt(ref, q), d = V.sub(late(f, t, r.at, r.lag), f(r.at));
     let out = then({ m: [X, Y, Z], t: d }, r.was);
     if (r.face) {
       const here = point(then(out, own(p, t)), c), look = V.sub(f(t), here), front = Fr.app(then(r.was, own(p, t)).m, K.restOf(p).front), part = Math.min(1, (t - r.at) / 0.4);
@@ -185,6 +193,7 @@
     }
     return out;
   };
+  K.rideOf = (p) => rides.has(p);
   const based = (p, t) => {
     const l = rides.get(p);
     if (!l) return carried(p, t);
@@ -194,7 +203,8 @@
   };
 
   const carrier = K.carrier = (p) => (p.base && p.base.parent === p.parent ? p.base : p.parent ?? p.base);
-  const walks = K.walks = (q) => acts.has(q) || q.sim || rides.has(q) || K.swimming(q) || lives.has(q) || keyed.has(q) || K.swings(q) || K.posed(q) || K.drawn(q);
+  const busy = K.busy = (q) => acts.has(q) || q.sim || rides.has(q) || K.swimming(q) || lives.has(q) || keyed.has(q) || K.swings(q) || K.drawn(q) || K.melts(q);
+  const walks = K.walks = (q) => busy(q) || K.rigged(q);
   const alone = (q) => q.freed || walks(q);
   const up = function* (p, top) { for (let q = p, i = 0; q && q !== top && i < 64; q = carrier(q), i++) yield q; };
   K.moves = (p) => { for (const q of up(p)) if (alone(q)) return true; return false; };
@@ -205,10 +215,10 @@
   };
   K.painted = (p) => keyed.get(p)?.some((k) => SKIN.some((s) => k.made[s])) || lives.get(p)?.some((a) => a.skin.length) || false;
   K.delta = (p, t) => {
-    const had = memo.get(p);
+    const had = !K.baking && memo.get(p);
     if (had && had.t === t) return had.d;
-    const sim = p.sim && K.simmed?.has(p) && K.simAt(p, t), d = sim || then(based(p, t), K.swimming(p) ? K.swimAt(p, t) : own(p, t));
-    memo.set(p, { t, d });
+    const sim = p.sim && K.simmed?.has(p) && t >= K.simStart.get(p) && K.simAt(p, t), d = sim || then(based(p, t), K.swimming(p) ? K.swimAt(p, t) : own(p, t));
+    if (!K.baking) memo.set(p, { t, d });
     return d;
   };
   K.moved = (p, t, q) => point(K.delta(p, t), q);
@@ -220,8 +230,8 @@
     }
     return out;
   };
-  K.acting = () => acts.size > 0 || keyed.size > 0 || lives.size > 0 || rides.size > 0 || K.jointEnd() > 0 || K.drawEnd() > 0 || K.playing();
-  K.lasts = () => Math.max(K.actEnd(), K.playEnd(), K.jointEnd(), K.lampEnd(), K.drawEnd(), ...[...keyed.values()].flat().map((k) => k.to), ...[...rides.values()].flat().map((r) => r.at), lives.size ? 4 : 0);
+  K.acting = () => acts.size > 0 || keyed.size > 0 || lives.size > 0 || rides.size > 0 || K.jointEnd() > 0 || K.drawEnd() > 0 || K.meltEnd() > 0 || K.playing();
+  K.lasts = () => Math.max(K.actEnd(), K.playEnd(), K.jointEnd(), K.lampEnd(), K.drawEnd(), K.meltEnd(), ...[...keyed.values()].flat().map((k) => k.to), ...[...rides.values()].flat().map((r) => r.at), lives.size ? 4 : 0);
 
   const told = (o, skip = ["at", "for", "len", "ease", "off", "way", "hub", "goal", "pivot", "turn"]) => JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && !skip.includes(k))), (k, v) => (v instanceof Piece ? v.name : v instanceof Spot ? K.labelOf(v) : typeof v === "function" ? undefined : v)));
   K.diary = () => [
@@ -229,7 +239,7 @@
     ...[...keyed].flatMap(([who, l]) => l.map((k) => ({ who, what: "keys", at: Math.min(...Object.values(k.made).map((f) => f.from)), to: k.to, keys: Object.keys(k.made) }))),
     ...[...lives].flatMap(([who, l]) => l.map((a) => ({ who, what: "animate", at: a.at }))),
     ...[...rides].flatMap(([who, l]) => l.map((r, i) => ({ who, what: r.kind, at: r.at, ...(l[i + 1] && { to: l[i + 1].at }), ...(r.ref && { on: r.ref.bone ?? (r.ref.piece ?? r.ref).name }) }))),
-    ...K.playList(), ...K.drawList(),
+    ...K.playList(), ...K.drawList(), ...K.meltList(),
   ];
   const swum = (p) => {
     for (let q = p; q; q = q.parent) if (K.swimming(q)) return true;

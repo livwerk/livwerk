@@ -29,6 +29,11 @@ pub fn canon(name: &str) -> String {
             s = r.to_string();
         }
     }
+    let camel = name.trim_end_matches(|c: char| c.is_ascii_digit()).strip_suffix(['L', 'R']).is_some_and(|h| h.ends_with(|c: char| c.is_ascii_lowercase()));
+    if camel && !s.contains("left") && !s.contains("right") {
+        let cut = s.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+        s.insert(cut - 1, '_');
+    }
     let side = if s.contains("left") || s.starts_with("l_") || s.ends_with("_l") || s.ends_with(".l") || s.starts_with("l.") || s.contains('左') || name.starts_with("J_Bip_L_") {
         "l"
     } else if s.contains("right") || s.starts_with("r_") || s.ends_with("_r") || s.ends_with(".r") || s.starts_with("r.") || s.contains('右') || name.starts_with("J_Bip_R_") {

@@ -355,10 +355,10 @@ pub fn write_opts(st: &Stage, ids: &[String], save: &Save, warn: &mut Vec<String
     if !save.still {
         more.bodies(st, warn);
         crate::glb_gear::gears(&mut more, &mut o, st, warn);
-        anims.splice(0..0, crate::glb_act::write(st, &mut more, &mut o, &mut crate::glb_act::Rigged { base: &rig_base, mats: &mat_ids, materials: &mut materials }, ids)?);
     }
     more.clouds(&mut o, st.clouds.iter(), save.pack);
-    more.lamps(&save.lamps, save.sun);
+    more.lamps(&[save.lamps.as_slice(), &crate::glb_act::lamps(st)].concat(), save.sun);
+    anims.splice(0..0, if save.still { None } else { crate::glb_act::write(st, &mut more, &mut o, &mut crate::glb_act::Rigged { base: &rig_base, mats: &mat_ids, materials: &mut materials, first: save.lamps.len() + save.sun.is_some() as usize }, ids)? });
     let mut top = more.top;
     let interact = top.as_object_mut().and_then(|t| t.remove("interact"));
     let spare = if save.pack { crate::glb_pack::pack(&mut o.views, &o.accs, &mut o.bin) } else { None };

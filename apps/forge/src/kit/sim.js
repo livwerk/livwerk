@@ -58,7 +58,7 @@
     }
     const clean = (x) => JSON.parse(JSON.stringify(x)), ropes = K.lines(), soft = cloths.filter((c) => c.jelly);
     for (const c of soft) API.forge.call("sim.dice", clean({ ids: [c.id], cells: c.cells }));
-    const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, ...K.sampled(0, secs, 30, true), wind: K.air?.wind, gust: K.air?.gust }));
+    const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, ...K.sampled(0, secs, 60, true), wind: K.air?.wind, gust: K.air?.gust }));
     if (!probe) list.splice(0);
     API.forge.echo(r.cached ? "Physics: reused the saved " + secs.toFixed(1) + " s simulation" : "Physics: simulated " + secs.toFixed(1) + " s in " + (r.ms / 1000).toFixed(1) + " s");
     if (r.told.fault) engine.call("__warn", "Physics stopped early. " + r.told.fault);
@@ -71,7 +71,11 @@
   K.simulate = (secs, keep) => {
     if (!list.length && !K.lines().length) return null;
     const all = [...list], r = run(secs, false);
-    K.simmed = new Map(all.filter(({ o }) => !o.cloth && !o.jelly).map(({ p }) => [p, under(p)[0]]));
+    const solid = all.filter(({ o }) => !o.cloth && !o.jelly);
+    K.simmed = new Map(solid.map(({ p }) => [p, under(p)[0]]));
+    K.simStart = new Map(solid.map(({ p, o }) => [p, o.at ?? 0]));
+    K.simFree = solid.filter(({ o }) => o.at > 0).map(({ p, o }) => ({ ids: under(p), at: o.at }));
+    K.simSoft = new Set(all.filter((x) => !solid.includes(x)).flatMap(({ p }) => K.leavesOf(p)));
     K.turnover();
     if (keep) list.push(...all);
     return r;

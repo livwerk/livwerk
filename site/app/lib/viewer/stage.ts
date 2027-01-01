@@ -214,7 +214,9 @@ export class Stage {
   }
 
   operate(id: string) {
-    operable(this.model, id)?.press()
+    const handle = operable(this.model, id)
+    if (handle) this.playing = false
+    handle?.press()
     this.touch()
   }
 
