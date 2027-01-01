@@ -3,7 +3,7 @@ interface Piece {
   bone(name: string, along?: number): Bone;
   lookAt(to: Where | string, how?: When & Kept & { most?: number }): this;
   reach(to: Where | "here", how?: When & Kept & { hand?: Many<string>; pull?: number; pole?: Words }): this;
-  grab(what: Piece | Spot, how?: { at?: number; for?: number; hand?: string; back?: number; pull?: number }): this;
+  grab(what: Piece | Spot, how?: { at?: number; for?: number; hand?: string; back?: number; pull?: number; carry?: boolean }): this;
   release(what: Piece, how?: { at?: number; fall?: boolean; coast?: number; bounce?: number; grip?: number; heavy?: number }): this;
   wave(how?: { at?: number; for?: number; hand?: string; times?: number; wide?: number }): this;
   blink(how?: { at?: number; times?: number; every?: number; until?: number }): this;

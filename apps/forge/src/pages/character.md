@@ -36,9 +36,9 @@ face(hero, { smile: 1 }, { at, for })                  shapes from livwerk.shape
 hero.lookAt(cup, { at: 0.5, hold: 2 })         head and neck turn, bones called eye… first; most: 70 degrees
 hero.reach(cup, { at, for, hand: "L", hold })  hand finds the target even when both move; pull: 1 leans the body in
 hero.reach("here", { hand: ["footL", "footR"] })   feet stay put while the body moves
-hero.grab(cup, { at: 1 })  hero.release(cup, { at: 3 })   it rides in the hand, then falls
+hero.grab(cup, { at: 1 })  hero.release(cup, { at: 3 })   held before the chest (carry: false leaves the arm free), then falls
 hero.wave({ at, hand: "L", times: 3 })   hero.smile({ at })   hero.blink({ at, every: 3 })
-hero.jump({ at, height: 0.3, to: { front: 0.4 } })   crouch, stretch, squash on landing
+hero.jump({ at, height: 0.3, to: { front: 0.4 } })   crouches first, squashes on landing; squash: 0 to 0.4
 hero.sway(["earL", "tail1"], { beat: 2.8, damp: 0.35 })   those bones trail behind every movement and swing back
 ```
 

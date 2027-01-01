@@ -226,6 +226,17 @@ impl<'a> Cast<'a> {
                 }
             }
         }
+        if !self.bent.is_empty() && let (Ok(x), Ok(y)) = (self.shapes(t0), self.shapes(t1)) {
+            for (i, id) in self.ids.iter().enumerate().filter(|(i, _)| a[*i].det().abs() > 1e-6 && b[*i].det().abs() > 1e-6) {
+                let (Some((p, _)), Some((q, _))) = (x.get(id), y.get(id)) else { continue };
+                for (p, q) in p.iter().zip(q).step_by((p.len() / 300).max(1)) {
+                    if let (Some(x), Some(y)) = (c0.project(a[i].point(*p), aspect), c1.project(b[i].point(*q), aspect)) && x.0.abs() < 1.3 && x.1.abs() < 1.3 {
+                        let d = ((x.0 - y.0) * w as f32, (x.1 - y.1) * h as f32);
+                        most = most.max((d.0 * d.0 + d.1 * d.1).sqrt() * 0.5);
+                    }
+                }
+            }
+        }
         most.min(400.0) as u32
     }
 

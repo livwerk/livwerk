@@ -7,6 +7,26 @@
   const parts = (p) => K.crew.get(p)?.hold.flatMap(([q]) => (q.kind === "group" ? [q, ...q.kids] : [q])) ?? [];
   const held = (v, d) => (v === undefined ? d : v === false ? 0 : v);
 
+  const upperOf = (p, b, hand) => K.limbOf(b, hand).root;
+  const arms = (p, b) => ["R", "L"].map((s) => { try { return K.handOf(p, s, "jump"); } catch { return null; } }).filter((h) => h && !["hips", "chest"].includes(h)).map((h) => upperOf(p, b, h));
+  const swing = (p, at, to, turns, weight) => {
+    let made;
+    K.actsOn({ kind: "raw", p, at, o: {}, row: (c) => ({ clip: made ??= K.poseClip(c.id, turns), end: to, hold: 0, weight }) });
+  };
+  const limber = (p, { at, up, down, k, ready }) => {
+    const b = K.bodyBones(p, "jump"), hips = b.role("hips"), feet = b.l.filter((q) => /^foot/.test(q.role)).map((q) => q.name), end = down + 0.5;
+    if (hips && feet.length) {
+      const deep = k * 0.8 * (hips.head[1] - Math.min(...feet.map((n) => b.by.get(n).head[1]))), low = (d) => [0, 1, 2].map((i) => (i === 1 ? -d : 0));
+      for (const [from, foot, most, gone] of [[at, at + ready * 0.72, 1, up + 0.03], [down - 0.02, down + 0.1, 1.15, down + 0.42]]) {
+        K.actsOn({ kind: "pose", p, at: from, o: { for: foot - from, hold: 0.02, fade: gone - foot - 0.02 }, set: { [hips.name]: { shift: low(deep * most) } } });
+        p.reach("here", { at: Math.max(from, from === at ? at : down), hand: feet, for: 0.02, hold: (from === at ? up - 0.03 : gone) - from - 0.02, back: 0.06 });
+      }
+    }
+    const turns = Object.fromEntries(arms(p, b).map((n) => [n, { about: Z, deg: 42 * sideOf(b, n) }]));
+    if (Object.keys(turns).length) swing(p, at, end, turns, K.dense(K.ramp([[at, 0], [at + ready * 0.75, -0.45], [up + 0.1, 0.9], [(up + down) / 2 + 0.05, 1], [down + 0.1, -0.35], [down + 0.3, 0.12], [end, 0]], "jump", "spline", Number)));
+  };
+  const carried = new Map();
+
   Object.assign(Piece.prototype, {
     wave(o = {}) {
       K.known(o, ["at", "for", "hand", "times", "wide"], "wave");
@@ -24,10 +44,11 @@
       } finally {
         K.since = was;
       }
-      const clip = (c) => K.poseClip(c.id, { [fore === upper ? upper : fore]: { about: Z, deg: o.wide ?? 26 } });
-      const n = Math.ceil((long + rise) * 30), swing = Array.from({ length: n + 1 }, (_, i) => { const t = i / 30, k = Math.min(1, t / 0.2) * API.clamp((long + rise - t) / 0.25, 0, 1); return [at + rise * 0.6 + t, k * API.sind(360 * t / beat)]; });
-      let made;
-      K.actsOn({ kind: "raw", p, at: at + rise * 0.6, o: {}, row: (c) => ({ clip: made ??= clip(c), end: at + rise * 0.6 + long + rise, hold: 0, weight: swing }) });
+      const end = at + rise * 1.6 + long, n = Math.ceil((long + rise) * 30), beats = (lag) => Array.from({ length: n + 1 }, (_, i) => { const t = i / 30, k = Math.min(1, t / 0.2) * API.clamp((long + rise - t) / 0.25, 0, 1); return [at + rise * 0.6 + t, k * API.sind(360 * t / beat - lag)]; });
+      swing(p, at + rise * 0.6, end, { [fore === upper ? upper : fore]: { about: Z, deg: o.wide ?? 26 } }, beats(0));
+      const chest = b.role("chest") ?? b.role("spine"), rest = arms(p, b).filter((n) => n !== upper);
+      const sway = { ...(chest && chest.name !== upper && { [chest.name]: { about: Z, deg: 2.5 } }), ...Object.fromEntries(rest.map((n) => [n, { about: Z, deg: 6 }])) };
+      if (Object.keys(sway).length) swing(p, at + rise * 0.6, end, sway, beats(50));
       return this;
     },
     blink(o = {}) {
@@ -57,12 +78,13 @@
     },
     jump(o = {}) {
       K.known(o, ["at", "height", "to", "spin", "squash"], "jump");
-      const p = K.crew.size ? K.ownerOf(this) : this, { at } = K.whenOf(o, "jump", 1), { lo, hi } = K.box(p), tall = hi[1] - lo[1], h = o.height ?? tall * 0.5, k = o.squash ?? 0.18, ready = 0.28, air = API.clamp(2 * Math.sqrt(2 * h / 9.81) * Math.max(1, Math.sqrt(0.5 / tall)), 0.28, 1.2), up = at + ready, down = up + air;
+      const p = K.crew.size ? K.ownerOf(this) : this, { at } = K.whenOf(o, "jump", 1), { lo, hi } = K.box(p), tall = hi[1] - lo[1], h = o.height ?? tall * 0.5, k = o.squash ?? 0.2, ready = 0.36, air = API.clamp(2 * Math.sqrt(2 * h / 9.81) * Math.max(1, Math.sqrt(0.5 / tall)), 0.28, 1.2), up = at + ready, down = up + air;
       if (!(h > 0)) throw new Error(say(p, "jump") + " height must be meters above zero, got " + JSON.stringify(o.height));
       const was = K.since;
       K.since = 0;
       try {
-        API.keys(p, { stretch: [[at, 1], [at + ready * 0.7, 1 - k], [up + 0.04, 1 + k * 0.9], [up + air * 0.5, 1], [down - 0.03, 1 + k * 0.6], [down + 0.08, 1 - k * 1.15], [down + 0.24, 1 + k * 0.25], [down + 0.4, 1]] });
+        API.keys(p, { stretch: [[at, 1], [at + ready * 0.72, 1 - k * 0.7], [up + 0.04, 1 + k * 0.9], [up + air * 0.5, 1], [down - 0.03, 1 + k * 0.6], [down + 0.09, 1 - k * 0.9], [down + 0.28, 1 + k * 0.2], [down + 0.46, 1]] });
+        if (K.crew.has(p) && k > 0) limber(p, { at, up, down, k, ready });
         API.go(p, { at: up, for: air, hop: h, ease: "linear", ...(o.to !== undefined && { to: o.to }), ...(o.spin !== undefined && { spin: o.spin }) });
       } finally {
         K.since = was;
@@ -70,7 +92,7 @@
       return this;
     },
     grab(what, o = {}) {
-      K.known(o, ["at", "for", "hand", "back", "pull", "by"], "grab");
+      K.known(o, ["at", "for", "hand", "back", "pull", "carry"], "grab");
       const p = K.ownerOf(this), x = typeof what === "string" ? API.scene.get(what) : what, q = x instanceof Piece ? x : x?.piece;
       if (!(q instanceof Piece)) throw new Error(say(p, "grab") + " expects a part or a location on it: hero.grab(cup, { at: 1 })");
       const { at, len } = K.whenOf(o, "grab", 0.5), hand = K.handOf(p, o.hand, "grab"), was = K.since;
@@ -81,6 +103,12 @@
         p.reach(x, { at, for: len, hand, hold: 0.08, back: o.back ?? 0.5, pull });
         K.freezeLast(at + len - 1e-4, q);
         API.attach(q, p.bone(hand), { at: at + len });
+        const b = K.bodyBones(p, "grab"), chest = b.role("chest") ?? b.role("spine") ?? b.role("hips");
+        if (chest && o.carry !== false) {
+          const { lo, hi } = K.box(p), up = b.by.get(K.limbOf(b, hand).root).head, arm = V.len(V.sub(b.by.get(hand).tail, up)), s = sideOf(b, hand);
+          p.reach(p.bone(chest.name, 0).slide({ [s > 0 ? "left" : "right"]: Math.abs(up[0] - chest.head[0]) + arm * 0.25, up: up[1] - chest.head[1] - arm * 0.35, front: Math.max(hi[2] - chest.head[2], 0) * 0.5 + arm * 0.45 }), { at: at + len + 0.08, for: o.back ?? 0.5, hand, hold: true });
+          carried.set(q, K.lastGoal());
+        }
       } finally {
         K.since = was;
       }
@@ -88,6 +116,8 @@
     },
     release(what, o = {}) {
       if (!(what instanceof Piece)) throw new Error(K.say(this) + " release expects the part it holds: hero.release(cup, { at: 3 })");
+      const goal = carried.get(what);
+      if (goal) { goal.hold = Math.max(0, (o.at ?? 0) + K.since - goal.at - goal.len); carried.delete(what); K.renew(); }
       API.release(what, o);
       return this;
     },

@@ -1,4 +1,4 @@
-import { attach, ball, become, both, box, cyl, group, limb, livwerk, look, params, pose, rig, torus, tube, union } from "livwerk"
+import { attach, ball, become, both, box, cyl, group, limb, livwerk, look, params, rig, torus, tube, union } from "livwerk"
 
 const { coat, scarf: wool, jump } = params({
   coat: { value: "#d9a06a", note: "Fur color" },
@@ -47,6 +47,5 @@ rabbit.lookAt(fruit, { at: 0.3, for: 0.4, hold: 2.9 })
 become(lump, apple, { at: 1.1, for: 0.9 })
 rabbit.smile({ at: 1.8 })
 rabbit.grab(apple, { at: 2.5, for: 0.5 })
-pose(rabbit, { armR: { up: 55 } }, { at: 3.1, for: 0.5, hold: true })
 rabbit.jump({ at: 3.8, height: jump, to: { right: 0.22 } })
 rabbit.wave({ at: 5, hand: "L", times: 3 })
