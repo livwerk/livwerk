@@ -55,6 +55,8 @@ pub struct RScene {
     pub mat_names: Vec<String>,
     pub names: Vec<String>,
     pub spans: Vec<(u32, u32)>,
+    pub coats: Vec<Arc<engine_core_trace::Coat>>,
+    pub pelts: Vec<(Arc<crate::fur::Fur>, u32, u32)>,
     each: Vec<u32>,
     pub lo: V3,
     pub hi: V3,
@@ -139,16 +141,17 @@ impl Soup {
 
 impl RScene {
     pub fn build(st: &Stage, ids: &[String], posed: &Posed) -> RScene {
-        RScene::staged(st, ids, posed, None)
+        let own = crate::glb_bake::shown(st, ids, &|i| posed.contains_key(i));
+        RScene::with(own.as_ref().unwrap_or(st), ids, posed, (true, None), None)
     }
 
     pub fn staged(st: &Stage, ids: &[String], posed: &Posed, set: Option<(Mesh, engine_core_trace::Mat)>) -> RScene {
         let own = crate::glb_bake::shown(st, ids, &|i| posed.contains_key(i));
-        RScene::with(own.as_ref().unwrap_or(st), ids, posed, true, set)
+        RScene::with(own.as_ref().unwrap_or(st), ids, posed, (true, Some(&st.furs)), set)
     }
 
     pub fn bare(st: &Stage, ids: &[String], posed: &Posed) -> RScene {
-        RScene::with(st, ids, posed, false, None)
+        RScene::with(st, ids, posed, (false, Some(&st.furs)), None)
     }
 
     pub fn quick(st: &Stage, ids: &[String]) -> RScene {
@@ -195,7 +198,8 @@ impl RScene {
         RScene::join(ids, (Soup::empty(), Vec::new(), vec![(0, 0); ids.len()], vec![0; ids.len()]), (protos, list), skins, (lo, hi), true)
     }
 
-    fn with(st: &Stage, ids: &[String], posed: &Posed, tree: bool, set: Option<(Mesh, engine_core_trace::Mat)>) -> RScene {
+    fn with(st: &Stage, ids: &[String], posed: &Posed, (tree, furs): (bool, Option<&BTreeMap<String, Arc<crate::fur::Fur>>>), set: Option<(Mesh, engine_core_trace::Mat)>) -> RScene {
+        let mut pelts = Vec::new();
         let (mut spans, mut each) = (Vec::with_capacity(ids.len()), Vec::with_capacity(ids.len()));
         let (mut soup, mut quad, mut skins) = (Soup::empty(), Vec::new(), Skins::default());
         let (mut protos, mut list): (Vec<Arc<Proto>>, Vec<One>) = Default::default();
@@ -210,6 +214,10 @@ impl RScene {
             let m = &o.mesh;
             each.push(m.nt() as u32);
             let local = skins.of(st, m, false);
+            if let Some(f) = furs.and_then(|l| l.get(id)) {
+                pelts.push((f.clone(), local[0], oi as u32));
+                continue;
+            }
             if o.inst.len() > 1 && m.nt() * o.inst.len() > CROWD && !posed.contains_key(id) {
                 let flip = Xf::scale([-1.0, 1.0, 1.0]);
                 let mut kind = [u32::MAX; 2];
@@ -252,7 +260,7 @@ impl RScene {
             skins.names.push(String::new());
             soup.take(&mut quad, &m, (&m.pos, &m.nrm), false, &[skins.mats.len() as u32 - 1], ids.len() as u32);
         }
-        RScene::join(ids, (soup, quad, spans, each), (protos, list), skins, (lo, hi), tree)
+        RScene { pelts, ..RScene::join(ids, (soup, quad, spans, each), (protos, list), skins, (lo, hi), tree) }
     }
 
     fn join(ids: &[String], (soup, quad, spans, each): (Soup, Vec<u8>, Vec<(u32, u32)>, Vec<u32>), (protos, list): (Vec<Arc<Proto>>, Vec<One>), skins: Skins, (mut lo, mut hi): (V3, V3), tree: bool) -> RScene {
@@ -271,7 +279,13 @@ impl RScene {
         let mut sc = Scene::new(blas, inst, skins.mats, skins.texs, ids.to_vec());
         (sc.lo, sc.hi) = (lo, hi);
         let bvh = Rays::new(flat, soup.pos.len() as u32, protos, list, tree);
-        RScene { soup, bvh, quad, sc, mat_names: skins.names, names: ids.to_vec(), spans, each, lo, hi }
+        RScene { soup, bvh, quad, sc, mat_names: skins.names, names: ids.to_vec(), spans, coats: Vec::new(), pelts: Vec::new(), each, lo, hi }
+    }
+
+    pub fn comb(&mut self, st: &Stage, posed: &Posed, cams: &[engine_core_trace::Camera], h: u32, fine: f32) -> engine_api::Value {
+        let worn = crate::fur_cast::wear(std::mem::take(&mut self.pelts), cams, h, fine);
+        self.coats = crate::fur_cast::coats(st, &worn, posed, &|_| Xf::ID, 0.0).into_iter().map(Arc::new).collect();
+        crate::fur_cast::tell(&worn, &self.names)
     }
 
     pub fn flat(&self, eye: V3) -> Option<Soup> {

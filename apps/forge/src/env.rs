@@ -29,6 +29,7 @@ const KIT: &[(&str, &str)] = &[
     ("pour.js", include_str!("kit/pour.js")),
     ("flow.js", include_str!("kit/flow.js")),
     ("film.js", include_str!("kit/film.js")),
+    ("tone.js", include_str!("kit/tone.js")),
     ("looks.js", include_str!("kit/looks.js")),
     ("render.js", include_str!("kit/render.js")),
     ("emit.js", include_str!("kit/emit.js")),
@@ -54,6 +55,7 @@ const KIT: &[(&str, &str)] = &[
     ("crowd.js", include_str!("kit/crowd.js")),
     ("budget.js", include_str!("kit/budget.js")),
     ("stock.js", include_str!("kit/stock.js")),
+    ("fur.js", include_str!("kit/fur.js")),
     ("ware.js", include_str!("kit/ware.js")),
     ("soft.js", include_str!("kit/soft.js")),
     ("low.js", include_str!("kit/low.js")),
@@ -65,6 +67,7 @@ const KIT: &[(&str, &str)] = &[
     ("fitting.js", include_str!("kit/fitting.js")),
     ("skin.js", include_str!("kit/skin.js")),
     ("along.js", include_str!("kit/along.js")),
+    ("matter.js", include_str!("kit/matter.js")),
     ("mats.js", include_str!("kit/mats.js")),
     ("pattern.js", include_str!("kit/pattern.js")),
     ("state.js", include_str!("kit/state.js")),
@@ -79,6 +82,7 @@ const KIT: &[(&str, &str)] = &[
     ("rails.js", include_str!("kit/rails.js")),
     ("sections.js", include_str!("kit/sections.js")),
     ("features.js", include_str!("kit/features.js")),
+    ("style.js", include_str!("kit/style.js")),
     ("opening.js", include_str!("kit/opening.js")),
     ("body.js", include_str!("kit/body.js")),
     ("operate.js", include_str!("kit/operate.js")),
@@ -99,6 +103,7 @@ pub fn env(core: Rc<RefCell<Core>>) -> Result<Js, String> {
     source.push_str(include_str!("kit/fast.js"));
     source.push_str(include_str!("script.js"));
     source.push_str(&format!("K.defs = {};\n", crate::defs::text()));
+    source.push_str(&format!("K.packs = {};\n", include_str!("kit/styles.json").trim_end()));
     let dev = crate::setting("KIT").and_then(|v| v.into_string().ok());
     for (name, src) in KIT {
         let own = dev.as_ref().and_then(|d| std::fs::read_to_string(Path::new(d).join(name)).ok());

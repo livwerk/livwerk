@@ -1,3 +1,4 @@
+mod cmd_fur; mod fur; mod fur_cast; mod fur_comb; mod fur_sway; mod reel_coat; mod reel_trail; mod ride;
 mod arap; mod args; mod ask; mod atlas; mod audit; mod audit_view; mod bake; mod bake2; mod bale; mod ballnrm; mod bite; mod blend; mod blend_anim;
 mod blend_assets; mod blend_attr; mod blend_bbone; mod blend_bbskin; mod blend_bones; mod blend_bpt; mod blend_check; mod blend_clips; mod blend_con;
 mod blend_conact; mod blend_concurve; mod blend_coneval; mod blend_contrack; mod blend_curve; mod blend_drv; mod blend_drveval; mod blend_expr;
@@ -29,6 +30,7 @@ mod slice; mod sm; mod smoke; mod solid; mod space; mod splash; mod splat_ply; m
 mod surface; mod suv; mod suv_work; mod swe; mod sweep; mod talk; mod text3d; mod thaw; mod thin; mod thread; mod tnoise; mod toon; mod touch; mod tree; mod tree_light; mod trim; mod tree_mesh;
 mod ttf; mod turned; mod types; mod types_ts; mod unit; mod unwrap; mod usda; mod vary; mod version; mod view; mod visible; mod voice; mod vox; mod warp; mod way; mod wear; mod wear_size; mod weights; mod wtransfer; mod zone;
 mod disk; mod team; mod world;
+mod style; mod support; mod surface_more;
 pub mod kit;
 #[cfg(any(target_arch = "wasm32", feature = "node"))]
 extern crate engine_jsweb as engine_jshost;
@@ -79,6 +81,7 @@ impl Plugin for ForgePlugin {
         still::register(reg);
         cmd_curvy::register(reg);
         cmd_sim::register(reg);
+        cmd_fur::register(reg);
         cmd_smoke::register(reg);
         if trial() {
             cmd_water::register(reg);

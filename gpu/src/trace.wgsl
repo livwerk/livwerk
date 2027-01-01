@@ -1,7 +1,9 @@
 @group(0) @binding(13) var<storage, read_write> acc_rgb: array<vec4f>;
 @group(0) @binding(14) var<storage, read_write> acc_alb: array<vec4f>;
 @group(0) @binding(15) var<storage, read_write> acc_nrm: array<vec4f>;
-@group(0) @binding(16) var<storage, read_write> acc_dep: array<vec2u>;
+@group(0) @binding(16) var<storage, read_write> acc_dep: array<vec4u>;
+
+var<private> spot: vec2u;
 
 struct Hit { found: bool, t: f32, tri: u32, u: f32, v: f32, who: u32 }
 
@@ -10,6 +12,9 @@ fn who_of(part: u32) -> u32 {
 }
 
 fn tri_of(part: u32, geo: u32, prim: u32) -> u32 {
+    if is_fur(who_of(part)) {
+        return prim;
+    }
     if part > 1u {
         let d = insts[part - 2u].d;
         return prim + select(d.y, d.x, geo == 0u);

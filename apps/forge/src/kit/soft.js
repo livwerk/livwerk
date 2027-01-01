@@ -22,7 +22,7 @@
     cut: [],
     data: (s) => s,
     mat({ stock: { spec: s }, finish: { polish = 0.4, coat } }) {
-      return K.surface({ kind: "hide", name: s.name, color: s.color, rough: +(0.75 - 0.5 * polish).toFixed(3), coat, game: s.game, on: [{ grain: [s.grain * 0.5, s.grain * 1.6], color: dyed(s.color, 0.76), mix: s.vary, bump: s.bump ?? s.grain * 0.09 }, { noise: s.grain * 50, color: dyed(s.color, 1.14), mix: s.vary }] }).mat;
+      return K.surface({ kind: "hide", name: s.name, color: s.color, rough: +(0.75 - 0.5 * polish).toFixed(3), coat, game: s.game, on: [{ noise: [s.grain * 90, s.grain * 60], color: dyed(s.color, 0.8), mix: s.vary }, { noise: s.grain * 24, color: dyed(s.color, 1.16), mix: s.vary }, { hide: s.grain, color: dyed(s.color, 0.62), mix: +Math.min(1, 0.45 + s.vary * 0.6).toFixed(3), bump: s.bump ?? s.grain * 0.13, rough: +(0.9 - 0.4 * polish).toFixed(3) }] }).mat;
     },
     saw: () => {},
   });

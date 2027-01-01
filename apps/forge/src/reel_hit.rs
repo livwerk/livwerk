@@ -33,7 +33,7 @@ fn span(l: &[Put]) -> f32 {
 impl<'a> Scan<'a> {
     pub fn new(st: &'a Stage, c: &'a Cast<'a>) -> Scan<'a> {
         let rest = c.ids.iter().map(|id| {
-            if st.sprays.contains_key(id) || st.pools.contains_key(id) {
+            if st.sprays.contains_key(id) || st.pools.contains_key(id) || st.furs.contains_key(id) {
                 return Vec::new();
             }
             let o = &st.objs[id];

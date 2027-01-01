@@ -1,16 +1,20 @@
 #![cfg(not(target_arch = "wasm32"))]
 mod clean;
+mod coat;
 mod live;
 mod net;
 mod pack;
+mod pass;
 mod pipecache;
 mod run;
 
 pub use clean::{Filter, Near, SLOTS, Whole};
+pub use coat::bytes as coat_bytes;
 pub use live::Live;
+pub use pass::{Ask, pass};
 
 use engine_core_mesh::v::*;
-use engine_core_trace::{Frame, Scene, Shot};
+use engine_core_trace::{Coat, Frame, Scene, Shot};
 
 pub struct Kind<'a> {
     pub pos: &'a [[V3; 3]],
@@ -38,6 +42,7 @@ pub struct Soup<'a> {
     pub live: &'a [bool],
     pub kinds: Vec<Kind<'a>>,
     pub copies: Vec<Copied>,
+    pub coats: &'a [std::sync::Arc<Coat>],
     pub lo: V3,
     pub hi: V3,
 }
@@ -49,12 +54,12 @@ pub struct Tri {
     pub n: [[f32; 4]; 3],
 }
 
-const SOURCES: [&str; 13] = [include_str!("rng.wgsl"), include_str!("pattern.wgsl"), include_str!("noise.wgsl"), include_str!("surf.wgsl"), include_str!("env.wgsl"), include_str!("trace.wgsl"), include_str!("sheen.wgsl"), include_str!("light.wgsl"), include_str!("floor.wgsl"), include_str!("fog.wgsl"), include_str!("sea.wgsl"), include_str!("sea_hit.wgsl"), include_str!("path.wgsl")];
+const SOURCES: [&str; 14] = [include_str!("rng.wgsl"), include_str!("pattern.wgsl"), include_str!("noise.wgsl"), include_str!("surf.wgsl"), include_str!("env.wgsl"), include_str!("trace.wgsl"), include_str!("sheen.wgsl"), include_str!("light.wgsl"), "", include_str!("floor.wgsl"), include_str!("fog.wgsl"), include_str!("sea.wgsl"), include_str!("sea_hit.wgsl"), include_str!("path.wgsl")];
 
-pub fn shader_source() -> String {
+pub fn shader_source(fur: bool) -> String {
     let mut s = String::from("enable wgpu_ray_query;\n");
     for part in SOURCES {
-        s.push_str(part);
+        s.push_str(if part.is_empty() { if fur { include_str!("fur.wgsl") } else { include_str!("fur_off.wgsl") } } else { part });
         s.push('\n');
     }
     s

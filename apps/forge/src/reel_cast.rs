@@ -48,6 +48,7 @@ pub struct Cast<'a> {
     now: Vec<Xf>,
     played: f32,
     boxes: Vec<(V3, V3)>,
+    pub worn: Vec<crate::fur_cast::Worn>,
 }
 
 fn mix(a: &Xf, b: &Xf, k: f32) -> Xf {
@@ -105,7 +106,7 @@ impl<'a> Cast<'a> {
         }
         let skins = Skins::new(&mut sc, &ids, if drawn { &a["paints"] } else { &Value::Null });
         let draws = Draws::new(st, &ids, &a["draws"])?;
-        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, pools, sprays, wets, now: vec![Xf::ID; n], played: f32::NAN, boxes })
+        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, pools, sprays, wets, now: vec![Xf::ID; n], played: f32::NAN, boxes, worn: Vec::new() })
     }
 
     pub fn at(&self, t: f32) -> Vec<Xf> {
@@ -145,6 +146,14 @@ impl<'a> Cast<'a> {
 
     pub fn faces(&self, t: f32) -> Result<crate::mixer::Weights, ApiError> {
         self.plays.face(self.st, t)
+    }
+
+    pub fn stirs(&self, i: usize) -> bool {
+        self.tracks.iter().any(|t| t.who.contains(&i)) || self.driven.iter().any(|d| d.0 == i) || self.bent.contains(&self.ids[i])
+    }
+
+    pub fn loose(&self) -> std::collections::BTreeSet<u32> {
+        self.sprays.iter().map(|s| s.0 as u32).collect()
     }
 
     pub fn flowing(&self) -> Vec<String> {
@@ -283,6 +292,7 @@ pub struct Slow {
     still: Option<(Arc<Soup>, Tree, Vec<Tree>)>,
     tris: BTreeMap<u32, Own>,
     live: Vec<bool>,
+    own: Vec<u32>,
 }
 
 fn part(s: &Soup, keep: impl Fn(usize) -> bool, own: &BTreeMap<u32, Own>) -> Soup {
@@ -299,7 +309,14 @@ fn part(s: &Soup, keep: impl Fn(usize) -> bool, own: &BTreeMap<u32, Own>) -> Sou
 
 impl Slow {
     pub fn new(c: &Cast) -> Slow {
-        Slow { still: None, tris: BTreeMap::new(), live: c.live() }
+        Slow { still: None, tris: BTreeMap::new(), live: c.live(), own: Vec::new() }
+    }
+
+    pub fn whole(&self, f: &mut engine_core_trace::Frame) {
+        for (s, id) in f.spot.iter_mut().zip(&f.id).filter(|(_, id)| **id > 0 && self.live.get(**id as usize - 1) == Some(&true)) {
+            s[0] = self.own.get(s[0] as usize).copied().unwrap_or(s[0]);
+            let _ = id;
+        }
     }
 
     pub fn scene(&mut self, c: &Cast, new: &[Tri]) -> Scene {
@@ -316,6 +333,9 @@ impl Slow {
             blas.push(Blas { geo: still.clone(), bvh: tree.clone() });
         }
         if self.live.iter().any(|x| *x) {
+            if self.own.is_empty() {
+                self.own = (0..s.pos.len() as u32).filter(|g| self.live[s.obj[*g as usize] as usize]).collect();
+            }
             blas.push(Blas::new(Arc::new(part(s, |g| self.live[s.obj[g] as usize], &self.tris))));
         }
         let mut inst: Vec<Inst> = (0..blas.len()).map(|i| Inst::at(i as u32, IDENT, 0, [1.0; 3], 0)).collect();

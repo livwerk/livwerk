@@ -192,7 +192,7 @@ impl<'a> World<'a> {
         let (mut movers, mut still, mut plain, mut hits) = (Vec::new(), Vec::new(), Vec::new(), Hits::default());
         let bent = if with_soft { cast.shapes(0.0)? } else { BTreeMap::new() };
         for (i, id) in cast.ids.iter().enumerate() {
-            if taken.contains(id) || st.pools.contains_key(id) || st.sprays.contains_key(id) {
+            if taken.contains(id) || st.pools.contains_key(id) || st.sprays.contains_key(id) || st.furs.contains_key(id) {
                 continue;
             }
             if let Some((p, _)) = bent.get(id) {

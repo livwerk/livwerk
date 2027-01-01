@@ -2,7 +2,16 @@ use crate::stage::{Alpha, Mat, Stage};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
-pub fn write(m: &Mat, j: &mut Value, used: &mut BTreeSet<&'static str>) {
+fn deep(st: &Stage, name: &str) -> f32 {
+    let (mut room, mut skin) = (0f64, 0f64);
+    for o in st.objs.values().filter(|o| o.mesh.mats.iter().any(|m| m == name)) {
+        let k = (o.places()[0].det().abs() as f64).cbrt();
+        (room, skin) = (room + o.mesh.volume().abs() * k * k * k, skin + o.mesh.area() * k * k);
+    }
+    if skin > 0.0 { (3.0 * room / skin) as f32 } else { 0.0 }
+}
+
+pub fn write(m: &Mat, j: &mut Value, thick: f32, used: &mut BTreeSet<&'static str>) {
     let mut params: Map<String, Value> = m.params.iter().map(|(k, v)| (k.clone(), if v.len() == 1 { json!(v[0]) } else { json!(v) })).collect();
     if let Alpha::Mask(c) = m.alpha {
         for k in ["hair.cut", "shadow.cut"] {
@@ -22,6 +31,12 @@ pub fn write(m: &Mat, j: &mut Value, used: &mut BTreeSet<&'static str>) {
     if transmit > 0.0 {
         ext("KHR_materials_transmission", json!({"transmissionFactor": transmit}));
         ext("KHR_materials_ior", json!({"ior": m.num("surf.ior")}));
+        let absorb = m.rgb("surf.absorb");
+        let most = absorb[0].max(absorb[1]).max(absorb[2]);
+        if most > 0.0 && thick > 0.0 {
+            let far = 1.0 / most;
+            ext("KHR_materials_volume", json!({"thicknessFactor": thick, "attenuationDistance": far, "attenuationColor": absorb.map(|a| engine_core_base::fm::expf(-a * far))}));
+        }
     }
     let spec = m.num("spec.strength");
     if spec < 0.995 && transmit <= 0.0 && matches!(m.kind.as_str(), "generic" | "cloth") && (m.data_tex.is_some() || m.num("surf.metal") < 1.0) && !unlit(m) {
@@ -146,6 +161,6 @@ pub fn material(st: &Stage, name: &str, tex_names: &mut Vec<String>, used: &mut 
         j["extensions"]["KHR_materials_anisotropy"] = a;
         used.insert("KHR_materials_anisotropy");
     }
-    write(&m, &mut j, used);
+    write(&m, &mut j, if m.num("surf.transmit") > 0.0 { deep(st, name) } else { 0.0 }, used);
     j
 }

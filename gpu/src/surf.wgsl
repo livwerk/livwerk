@@ -104,6 +104,9 @@ fn unpack8(c: u32) -> vec4f {
 }
 
 fn surf_at(t: u32, u: f32, v: f32, who: u32) -> Surf {
+    if is_fur(who) {
+        return fur_surf(t, u, v, who);
+    }
     let w0 = 1.0 - u - v;
     let p0 = tri_w(t, 0u, who);
     let p1 = tri_w(t, 1u, who);

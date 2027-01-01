@@ -20,7 +20,20 @@ glow    "#rrggbb" or { color, power }
 each    { color: 0.1 } varies the color from piece to piece
 ```
 
-Ready-made: `mat.brass()`, `mat.steel()`, `mat.ceramic({ color })`, `mat.velvet({ color })`; all names: `help mat`.
+Ready-made: `mat.brass()`, `mat.ceramic({ color })`, `mat.oak()`, `mat.leather()`, `mat.concrete()`, `mat.linen()`; all: `help mat words`, `help api MatSet`.
+
+## words: ready-made materials
+
+```
+oak walnut maple pine cherry mahogany teak ash birch ebony   { color, finish: raw satin oiled lacquered }
+leather { color, grain, age }   suede linen denim wool paper
+concrete { finish: smooth polished formed, pores }   terrazzo marble granite terracotta
+water { tint, clarity, ripple }   jelly { color, clarity }   ice { frost, cracks }   glass frostedGlass gem
+gold silver brass copper steel chrome { finish: polished satin brushed aged }
+ceramic pearl plastic rubber carPaint satin silk velvet emissive
+```
+
+Sizes are real: grain, pores and threads stay the same on a big or small piece. `clarity`: meters you can see into the water. What each renderer shows: `help styles support`.
 
 ## layers: bricks, dirt, worn edges, patterns
 
@@ -77,7 +90,7 @@ Photo textures: `help assets`.
 ## glass: glass, water, see-through
 
 ```
-mat.glass()    ready-made; also frostedGlass
+mat.glass()    ready-made; also frostedGlass, water, ice
 clear, ior     solid transparency: thick glass, water
 alpha          opacity; 0.25 suits thin window glass
 ```

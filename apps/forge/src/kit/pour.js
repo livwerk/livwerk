@@ -31,7 +31,7 @@
     try {
       if (!tint) return K.paint({ name: id, color, rough, soft, soft_color, coat });
       const absorb = K.linear(tint, name).map((x) => Math.min(400, -Math.log(API.clamp(x, 0.004, 0.985)) / clarity));
-      API.forge.call("mat.set", { name: id, color: "#ffffff", set: { "water.on": 1, "water.absorb": absorb.map((x) => Math.min(40, x)), "surf.rough": 0.03 } });
+      API.forge.call("mat.set", { name: id, color: "#ffffff", set: { "surf.transmit": 1, "surf.ior": ior, "surf.rough": 0.03, "surf.absorb": absorb } });
       return id;
     } finally {
       K.quiet = quiet;

@@ -56,7 +56,7 @@ fn clean(fr: Frame, set: &Setup, view: Option<&crate::photo::View>, n: usize, ke
     let raw = held.fr.rgb.clone();
     let smart = crate::gpu::guard(|| {
         let g = crate::gpu::Filter::new(w, h, true)?;
-        g.put(0, &held.irr, &held.fr.depth, &held.fr.normal, &held.fr.id, &held.fr.albedo)?;
+        g.put(0, &held.irr, &held.fr.depth, &held.fr.normal, &held.fr.id, &held.fr.albedo, &[])?;
         crate::reel_clean::clean(&[&held], 0, 1.0, Some(&g), exposure)
     });
     let mut out = smart.unwrap_or_else(|_| {
@@ -160,10 +160,12 @@ fn quick(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
 fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
     let t0 = Instant::now();
     let ids = st.pick(&[])?;
-    let mut sc = RScene::staged(st, &ids, &posed_at(st, a, &ids, 0.0)?, floor(a));
+    let posed = posed_at(st, a, &ids, 0.0)?;
+    let mut sc = RScene::staged(st, &ids, &posed, floor(a));
     let size = args::floats(a, "size");
     let (w, h) = (size.first().map_or(1280, |x| *x as u32).clamp(8, 8192), size.get(1).map_or(720, |x| *x as u32).clamp(8, 8192));
     let mut set = setup(a, camera(a)?);
+    let furs = sc.comb(st, &posed, &[set.cam], h, 0.7);
     let (view, env) = crate::photo::View::light(&a["photo"])?.unzip();
     set.sky.map = env.map(std::sync::Arc::new);
     let view = view.filter(|_| args::b(&a["photo"], "show", true));
@@ -177,6 +179,12 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
     if let Some(img) = drawn {
         return Ok((img, json!({"device": "cpu", "size": [w, h], "tris": sc.tris(), "ms": r(t0.elapsed().as_secs_f64())})));
     }
+    if crate::style::flat(&a["style"]) {
+        sc.sc.dress(&sc.coats);
+        let v = crate::style::View { sc: &sc.sc, set: &set, floor: if a["floor"].is_object() { ids.len() as u32 + 1 } else { u32::MAX }, size: (w, h), seed: args::u(a, "seed", 1), time: 0.0, at: None };
+        let crate::style::Drawn { rgb, told, .. } = crate::style::draw(&v, &a["style"], &mut Default::default());
+        return Ok((crate::style::picture(&rgb, w, h), json!({"device": "cpu", "size": [w, h], "tris": sc.tris(), "ms": r(t0.elapsed().as_secs_f64()), "changed": told})));
+    }
     let g = &a["glow"];
     let mut lights = lantern::find(&sc, args::f(g, "gain", 0.0), args::u(g, "most", 1600) as usize);
     set.lamps.extend(lights.iter().map(Lantern::lamp));
@@ -184,21 +192,24 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
         sc.sc.mats.iter_mut().filter(|m| m.emit > 0.0 || m.emit_rgb.iter().any(|x| *x > 0.0)).for_each(|m| m.casts = false);
     }
     lantern::look_from(&mut lights, &sc, set.cam.pos);
-    let mut shot = Shot::new(&sc.sc, &set);
-    (shot.bounces, shot.backdrop, shot.glow, shot.seed) = (args::u(a, "bounces", if sc.sc.mats.iter().any(|m| m.transmit > 0.0) { 16 } else { 5 }).min(32), false, lights.is_empty(), args::u(a, "seed", 1));
-    shot.catcher = view.as_ref().map(|_| args::f(&a["photo"], "low", 0.0));
+    let aim = |sc: &RScene| -> (u32, bool, u32, Option<f32>) { (args::u(a, "bounces", if sc.sc.mats.iter().any(|m| m.transmit > 0.0) { 16 } else { 5 }).min(32), lights.is_empty(), args::u(a, "seed", 1), view.as_ref().map(|_| args::f(&a["photo"], "low", 0.0))) };
+    fn shot<'s>(sc: &'s RScene, set: &'s Setup, (bounces, glow, seed, catcher): (u32, bool, u32, Option<f32>)) -> Shot<'s> {
+        Shot { bounces, backdrop: false, glow, seed, catcher, ..Shot::new(&sc.sc, set) }
+    }
     let spp = args::u(a, "spp", 256).clamp(1, 65536);
     let built = t0.elapsed().as_secs_f64();
     crate::voice::lap("成片:场景摆好");
-    let on_gpu = crate::gpu::guard(|| Ok((crate::gpu::describe()?, crate::gpu::render(&shot, &sc, w, h, spp)?.0)));
+    let on_gpu = crate::gpu::guard(|| Ok((crate::gpu::describe()?, crate::gpu::render(&shot(&sc, &set, aim(&sc)), &sc, w, h, spp)?.0)));
     let (device, fr, why) = match on_gpu {
         Ok((d, f)) => (d, f, None),
         Err(e) => {
             crate::voice::err(format!("Rendering this image on the CPU, which is much slower: {e}"));
-            ("cpu".to_string(), frame::render_ex(&shot, w, h, spp.min(64), None).0, Some(format!("Using the CPU with at most 64 samples per pixel: {e}")))
+            sc.sc.dress(&sc.coats);
+            ("cpu".to_string(), frame::render_ex(&shot(&sc, &set, aim(&sc)), w, h, spp.min(64), None).0, Some(format!("Using the CPU with at most 64 samples per pixel: {e}")))
         }
     };
     let traced = t0.elapsed().as_secs_f64();
+    crate::voice::lap("成片:光线追踪");
     let mut fr = clean(fr, &set, view.as_ref(), ids.len() + 1, ((spp as f32 - 96.0) / 480.0).clamp(0.0, 0.4));
     if view.is_none() {
         behind(a, &mut fr, &set.cam);
@@ -208,12 +219,17 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
     bloom(&mut fr.rgb, w as usize, h as usize, args::f(&a["display"], "bloom", 0.0));
     let auto = display::meter(&fr, set.display.auto);
     let auto = args::floats(&a["display"], "auto_range").get(..2).map_or(auto, |r| auto.clamp(r[0], r[1]));
-    let shown = display::present(&fr, &set.display, &set.cam, auto);
+    let mut shown = display::present(&fr, &set.display, &set.cam, auto);
+    let told = crate::style::after(&mut shown, w as usize, &a["style"], (args::u(a, "seed", 1), 0.0), None);
     let mut img = Tex::new(w, h, true);
     for (px, c) in img.px.chunks_exact_mut(4).zip(&shown) {
         px.copy_from_slice(&[crate::color::to_byte(c[0]), crate::color::to_byte(c[1]), crate::color::to_byte(c[2]), 255]);
     }
     let mut out = json!({"device": device, "size": [w, h], "spp": spp, "tris": sc.tris(), "lamps": lights.len(), "exposure": fm::roundf(auto * 100.0) / 100.0, "ms": r(t0.elapsed().as_secs_f64()), "spent": {"scene": r(built), "trace": r(traced - built), "post": r(t0.elapsed().as_secs_f64() - traced)}});
+    out["changed"] = told;
+    if !sc.coats.is_empty() {
+        out["fur"] = furs;
+    }
     if let Some(e) = why {
         out["fallback"] = json!(e);
     }
@@ -221,6 +237,10 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
 }
 
 pub fn register(reg: &mut Registry) {
+    reg.command("style.pack", "记下场景用的风格包(scene.style 用的),写进 GLB 给网页查看器", |ctx, a| {
+        crate::stage::stage(ctx).style = a["style"].clone();
+        Ok(json!({"style": a["style"]["name"]}))
+    }).open().inner();
     reg.command("film.still", "照一套布景出一张成片(render(…) 用的)", |ctx, a| {
         let path = args::path(a, "path")?;
         let (img, mut out) = if a["quick"] == true { quick(ctx.get::<Stage>(), a)? } else { shoot(ctx.get::<Stage>(), a)? };
