@@ -1,0 +1,248 @@
+use super::build::{Built, Kinds};
+use super::kind::Kind;
+use crate::digest::{Hash, Sink};
+use crate::glb_inst::Quant;
+use crate::glb_out::{Out, Save, place, prims};
+use crate::glb_pic::Pic;
+use crate::stage::Stage;
+use engine_api::{ApiError, Value, json};
+use engine_core_mesh::Mesh;
+use engine_core_mesh::v::*;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+const MESHOPT: &str = "EXT_meshopt_compression";
+const INST: &str = "EXT_mesh_gpu_instancing";
+
+pub struct Chunk {
+    views: Vec<Value>,
+    accs: Vec<Value>,
+    ps: Vec<Value>,
+    mats: Vec<String>,
+    pub file: String,
+    pub tris: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shared {
+    pub bytes: usize,
+    pub gpu: usize,
+}
+
+pub struct Store {
+    pub dir: PathBuf,
+    pub pic: Pic,
+    pub files: Mutex<BTreeMap<String, Shared>>,
+    chunks: Mutex<BTreeMap<(u128, usize), Arc<Chunk>>>,
+    texs: Mutex<BTreeMap<String, (String, Option<&'static str>, &'static str)>>,
+}
+
+fn name_of(b: &[u8]) -> String {
+    let mut h = Hash::default();
+    h.bytes(b);
+    format!("{:024x}", h.end() >> 32)
+}
+
+pub fn quant(k: &Kind) -> Quant {
+    let (lo, hi) = k.lods.iter().map(|l| l.mesh.bounds()).reduce(|a, b| (vmin(a.0, b.0), vmax(a.1, b.1))).unwrap_or_default();
+    let e = sub(hi, lo);
+    Quant { c: mul(add(lo, hi), 0.5), s: (e[0].max(e[1]).max(e[2]) * 0.5).max(1e-6) }
+}
+
+fn fallback(views: &mut [Value], spare: &mut usize) {
+    for v in views.iter_mut().filter(|v| v["buffer"] == 1) {
+        v["byteOffset"] = json!(*spare);
+        *spare += (v["byteLength"].as_u64().unwrap_or(0) as usize).next_multiple_of(4);
+    }
+}
+
+fn finish(doc: Value, bin: &[u8]) -> Vec<u8> {
+    let mut text = doc.to_string().into_bytes();
+    text.resize(text.len().next_multiple_of(4), b' ');
+    let len = bin.len().next_multiple_of(4);
+    let mut out = Vec::with_capacity(28 + text.len() + len);
+    out.extend_from_slice(b"glTF");
+    out.extend_from_slice(&2u32.to_le_bytes());
+    out.extend_from_slice(&((28 + text.len() + len) as u32).to_le_bytes());
+    out.extend_from_slice(&(text.len() as u32).to_le_bytes());
+    out.extend_from_slice(b"JSON");
+    out.extend_from_slice(&text);
+    out.extend_from_slice(&(len as u32).to_le_bytes());
+    out.extend_from_slice(b"BIN\0");
+    out.extend_from_slice(bin);
+    out.resize(28 + text.len() + len, 0);
+    out
+}
+
+pub struct Made {
+    pub file: String,
+    pub bytes: usize,
+    pub gpu: usize,
+    pub tris: usize,
+    pub draws: usize,
+    pub uses: BTreeSet<String>,
+}
+
+impl Store {
+    pub fn new(dir: &Path, pic: Pic) -> Store {
+        Store { dir: dir.into(), pic, files: Mutex::default(), chunks: Mutex::default(), texs: Mutex::default() }
+    }
+
+    fn put(&self, folder: &str, ext: &str, bytes: &[u8], gpu: usize) -> Result<String, ApiError> {
+        let file = format!("{folder}/{}.{ext}", name_of(bytes));
+        let mut had = self.files.lock().unwrap_or_else(|e| e.into_inner());
+        if had.insert(file.clone(), Shared { bytes: bytes.len(), gpu }).is_none() {
+            let path = self.dir.join(&file);
+            if std::fs::metadata(&path).is_ok_and(|m| m.len() == bytes.len() as u64) {
+                return Ok(file);
+            }
+            drop(had);
+            crate::cmd_io::write_file(&path, bytes)?;
+        }
+        Ok(file)
+    }
+
+    pub fn chunk(&self, k: &Kind, lod: usize) -> Result<Arc<Chunk>, ApiError> {
+        let key = (k.mark, lod);
+        if let Some(c) = self.chunks.lock().ok().and_then(|c| c.get(&key).cloned()) {
+            return Ok(c);
+        }
+        let m = &k.lods[lod].mesh;
+        let mut o = Out::default();
+        let ps = prims(&mut o, m, None, Some(quant(k)), true, &mut |name| m.mats.iter().position(|n| n == name).unwrap_or_default());
+        let spare = crate::glb_pack::pack(&mut o.views, &o.accs, &mut o.bin).unwrap_or(0);
+        let c = Arc::new(Chunk { file: self.put("s", "bin", &o.bin, spare.max(o.bin.len()))?, views: o.views, accs: o.accs, ps, mats: m.mats.clone(), tris: m.nt() });
+        if let Ok(mut l) = self.chunks.lock() {
+            l.insert(key, c.clone());
+        }
+        Ok(c)
+    }
+
+    pub fn tex(&self, st: &Stage, name: &str) -> Result<(String, Option<&'static str>, &'static str), ApiError> {
+        if let Some(x) = self.texs.lock().ok().and_then(|t| t.get(name).cloned()) {
+            return Ok(x);
+        }
+        let save = Save { pic: self.pic, cover: true, loose: false, instancing: true, compact: true, pack: true, still: true, sun: None, lamps: Vec::new() };
+        let (bytes, mime, ext) = crate::glb_pic::one(st, name, &save)?;
+        let t = st.tex(crate::glb_pic::source(name))?;
+        let px = (t.w * t.h) as usize * 4 / 3;
+        let end = match mime { "image/ktx2" => "ktx2", "image/jpeg" => "jpg", _ => "png" };
+        let x = (self.put("s", end, &bytes, if ext.is_some() { px } else { px * 4 })?, ext, mime);
+        if let Ok(mut l) = self.texs.lock() {
+            l.insert(name.into(), x.clone());
+        }
+        Ok(x)
+    }
+
+    pub fn kind_files(&self, st: &Stage, k: &Kind, lod: usize) -> Result<Value, ApiError> {
+        let c = self.chunk(k, lod)?;
+        let (mut names, mut used) = (Vec::new(), BTreeSet::new());
+        c.mats.iter().for_each(|m| drop(crate::glb_mat_ext::material(st, m, &mut names, &mut used)));
+        let mut uses = BTreeSet::from([c.file.clone()]);
+        for n in &names {
+            uses.insert(self.tex(st, n)?.0);
+        }
+        Ok(json!({"err": k.lods[lod].err, "tris": c.tris, "files": uses}))
+    }
+
+    pub fn tile(&self, st: &Stage, b: &Built, kinds: &Kinds, name: &str) -> Result<Made, ApiError> {
+        let mut o = Out::default();
+        let (mut mats, mut mat_ids, mut texs) = (Vec::new(), BTreeMap::<String, usize>::new(), Vec::new());
+        let mut used: BTreeSet<&'static str> = BTreeSet::from(["KHR_mesh_quantization"]);
+        let mut mat_id = |n: &str| -> usize {
+            *mat_ids.entry(n.to_string()).or_insert_with(|| {
+                mats.push(crate::glb_mat_ext::material(st, n, &mut texs, &mut used));
+                mats.len() - 1
+            })
+        };
+        let (mut meshes, mut nodes) = (Vec::new(), Vec::new());
+        let (mut tris, mut draws) = (0, 0);
+        for (n, m) in &b.meshes {
+            let q = Quant::of(m);
+            let ps = prims(&mut o, m, None, q, true, &mut mat_id);
+            (tris, draws) = (tris + m.nt(), draws + ps.len());
+            meshes.push(json!({"name": n, "primitives": ps}));
+            let mut node = json!({"name": n, "mesh": meshes.len() - 1, "extras": {"livwerk": {"part": n.split(' ').next()}}});
+            place(&mut node, q.map_or(Xf::ID, |q| q.xf()));
+            nodes.push(node);
+        }
+        let mut many = false;
+        for g in &b.groups {
+            let inner = quant(&kinds[&g.kind]).xf();
+            let mut node = json!({"name": g.kind});
+            if g.at.len() > 1 {
+                crate::glb_inst::attach(&mut o, &mut node, &g.at, inner);
+                many = true;
+            } else {
+                place(&mut node, g.at[0].mul(inner));
+            }
+            nodes.push(node);
+        }
+        let mut spare = crate::glb_pack::pack(&mut o.views, &o.accs, &mut o.bin).unwrap_or(0);
+        let (mut outer, mut at): (Vec<String>, BTreeMap<(String, usize), usize>) = Default::default();
+        for (i, g) in b.groups.iter().enumerate() {
+            let k = &kinds[&g.kind];
+            let mut lods = Vec::new();
+            for l in &g.lods {
+                let c = self.chunk(k, *l)?;
+                let mesh = match at.get(&(g.kind.clone(), *l)) {
+                    Some(m) => *m,
+                    None => {
+                        let (v0, a0) = (o.views.len(), o.accs.len());
+                        outer.push(c.file.clone());
+                        let buf = outer.len() + 1;
+                        let mut views = c.views.clone();
+                        for v in &mut views {
+                            if v["buffer"] == 1 { v["extensions"][MESHOPT]["buffer"] = json!(buf) } else { v["buffer"] = json!(buf) }
+                        }
+                        fallback(&mut views, &mut spare);
+                        o.views.extend(views);
+                        let up = |v: &mut Value, by: usize| *v = json!(v.as_u64().unwrap_or(0) as usize + by);
+                        o.accs.extend(c.accs.iter().cloned().map(|mut a| { up(&mut a["bufferView"], v0); a }));
+                        let ps: Vec<Value> = c.ps.iter().cloned().map(|mut p| {
+                            up(&mut p["indices"], a0);
+                            p["attributes"].as_object_mut().into_iter().flatten().for_each(|(_, a)| up(a, a0));
+                            p["material"] = json!(mat_id(&c.mats[p["material"].as_u64().unwrap_or(0) as usize]));
+                            p
+                        }).collect();
+                        meshes.push(json!({"name": format!("{}~{}", g.kind, l + 1), "primitives": ps, "extras": {"livwerk": {"file": c.file}}}));
+                        at.insert((g.kind.clone(), *l), meshes.len() - 1);
+                        meshes.len() - 1
+                    }
+                };
+                lods.push(json!({"mesh": mesh, "err": k.lods[*l].err}));
+            }
+            let c = self.chunk(k, g.lods[0])?;
+            (tris, draws) = (tris + c.tris * g.at.len(), draws + c.ps.len());
+            nodes[i + b.meshes.len()]["mesh"] = lods[0]["mesh"].clone();
+            nodes[i + b.meshes.len()]["extras"] = json!({"livwerk": {"part": "kind", "kind": g.kind, "count": g.at.len(), "lods": lods}});
+        }
+        let mut uses: BTreeSet<String> = BTreeSet::new();
+        let (mut images, mut textures) = (Vec::new(), Vec::new());
+        for (i, n) in texs.iter().enumerate() {
+            let (file, ext, mime) = self.tex(st, n)?;
+            images.push(json!({"uri": format!("../{file}"), "mimeType": mime}));
+            textures.push(match ext { Some(e) => json!({"sampler": 0, "extensions": {e: {"source": i}}}), None => json!({"source": i, "sampler": 0}) });
+            used.extend(ext);
+            uses.insert(file);
+        }
+        let size = |f: &String| self.files.lock().ok().and_then(|l| l.get(f).map(|s| s.bytes)).unwrap_or(0);
+        let mut buffers = vec![json!({"byteLength": o.bin.len()}), crate::glb_pack::fallback(spare.max(4))];
+        buffers.extend(outer.iter().map(|f| json!({"uri": format!("../{f}"), "byteLength": size(f)})));
+        uses.extend(outer);
+        used.insert(MESHOPT);
+        if many {
+            used.insert(INST);
+        }
+        let mut doc = json!({"asset": {"version": "2.0", "generator": "Livwerk"}, "scene": 0, "scenes": [{"name": name, "nodes": (0..nodes.len()).collect::<Vec<_>>()}], "nodes": nodes, "meshes": meshes, "materials": mats, "accessors": o.accs, "bufferViews": o.views, "buffers": buffers, "extensionsUsed": used});
+        doc["extensionsRequired"] = json!([INST, MESHOPT, "KHR_mesh_quantization", "KHR_texture_basisu"].iter().filter(|k| used.contains(*k)).collect::<Vec<_>>());
+        if !images.is_empty() {
+            (doc["images"], doc["textures"]) = (json!(images), json!(textures));
+            doc["samplers"] = json!([{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]);
+        }
+        let bytes = finish(doc, &o.bin);
+        let gpu = spare.max(o.bin.len());
+        Ok(Made { file: self.put("t", "glb", &bytes, gpu)?, bytes: bytes.len(), gpu, tris, draws, uses })
+    }
+}
