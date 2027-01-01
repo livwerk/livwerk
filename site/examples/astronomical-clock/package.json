@@ -1,0 +1,6 @@
+{
+  "name": "astronomical-clock",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "livwerk": { "entry": "./main.livwerk.js" }
+}

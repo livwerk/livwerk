@@ -43,11 +43,15 @@ fn turned(v: &Value) -> V3 {
     [a[0], -a[1], -a[2]]
 }
 
-fn nodes(d: &Doc, v: &Value) -> Value {
-    json!(v.as_array().into_iter().flatten().filter_map(|x| d.of.get(x.as_str()?)).collect::<Vec<_>>())
+type Places = std::collections::BTreeMap<String, usize>;
+
+fn nodes(of: &Places, v: &Value) -> Value {
+    let mut out: Vec<usize> = Vec::new();
+    v.as_array().into_iter().flatten().filter_map(|x| of.get(x.as_str()?)).for_each(|i| if !out.contains(i) { out.push(*i) });
+    json!(out)
 }
 
-fn pose(d: &Doc, p: &Value) -> Value {
+fn pose(d: &Places, p: &Value) -> Value {
     let mut out = p.clone();
     out["nodes"] = nodes(d, &p["ids"]);
     for k in ["move", "pivot"] {
@@ -61,14 +65,14 @@ fn pose(d: &Doc, p: &Value) -> Value {
     out
 }
 
-fn interact(d: &Doc, gear: &Value) -> Value {
+pub fn interact(d: &Places, gear: &Value) -> Value {
     let all = &gear["interact"];
     let wanted = all["joints"].as_array();
     let joints: Vec<Value> = gear["joints"].as_array().into_iter().flatten().filter(|j| wanted.is_some_and(|l| l.contains(&j["name"]))).map(|j| {
         let (slide, now) = (j["slide"].as_bool() == Some(true), j["now"].as_f64().unwrap_or(0.0));
         let ends = [0, 1].map(|k| ((j["range"][k].as_f64().unwrap_or(0.0) + now) * 1e6).round() / 1e6);
         let mut out = json!({"name": j["name"], "kind": if slide { "rail" } else { "hinge" }, "nodes": nodes(d, &j["ids"]), "at": fx(v3(&j["at"])), "axis": if slide { fx(norm(v3(&j["axis"]))) } else { turned(&j["axis"]) }, "range": ends, "value": now});
-        for k in ["press", "lead"] {
+        for k in ["press", "lead", "endless"] {
             if !j[k].is_null() {
                 out[k] = j[k].clone();
             }
@@ -88,7 +92,7 @@ pub fn gears(d: &mut Doc, o: &mut Out, st: &Stage, warn: &mut Vec<String>) {
         return;
     }
     if !st.gear["interact"].is_null() {
-        d.top["interact"] = interact(d, &st.gear);
+        d.top["interact"] = interact(d.of, &st.gear);
     }
     if ["solids", "joints"].iter().all(|k| st.gear[*k].as_array().is_none_or(Vec::is_empty)) {
         return;
@@ -143,6 +147,8 @@ pub fn gears(d: &mut Doc, o: &mut Out, st: &Stage, warn: &mut Vec<String>) {
         let slide = j["slide"].as_bool() == Some(true);
         let limits = if slide {
             json!([{"linearAxes": [0], "min": -hi, "max": -lo}, {"linearAxes": [1, 2], "min": 0.0, "max": 0.0}, {"angularAxes": [0, 1, 2], "min": 0.0, "max": 0.0}])
+        } else if j["endless"] == true {
+            json!([{"angularAxes": [1, 2], "min": 0.0, "max": 0.0}, {"linearAxes": [0, 1, 2], "min": 0.0, "max": 0.0}])
         } else {
             json!([{"angularAxes": [0], "min": lo.to_radians(), "max": hi.to_radians()}, {"angularAxes": [1, 2], "min": 0.0, "max": 0.0}, {"linearAxes": [0, 1, 2], "min": 0.0, "max": 0.0}])
         };

@@ -33,6 +33,7 @@ keys(lamp, { joint: { elbow: [[0, 90], [1, 30]] } })   keys(hero, { face: { blin
 keys("sun", { power: [[0, 1], [3, 0.2]], color, yaw, pitch })   also "sky" and named lights; power 1 = as set
 animate(piece, (t) => ({ to: { up: 0.1 * Math.sin(t) }, spin: 40 * t }))   the same properties from a function of time
 draw(line, { at: 0, for: 2 })      a tube or limb grows along itself; other pieces rise from: "bottom"
+become(pot, tree, { at: 1, for: 0.8 })   pot melts like clay into tree, shape and colors; tree stays hidden until then
 ```
 
 Passes smoothly through the values; ease: "linear" or "step" changes that.
@@ -41,6 +42,7 @@ Passes smoothly through the values; ease: "linear" or "step" changes that.
 
 ```
 attach(cup, hand.front, { at: 1, snap: 0.2 })    from then on it moves with the hand; attach(cup.back, …) grips by a spot; also hero.bone("handR"), its tip
+                                                 on skin, cloth or jelly it rides the surface as it bends
 release(cup, { at: 3 })                          falls with the speed it had; fall: false glides to a stop
 follow(bee, flower, { lag: 0.3, face: true })    keeps its distance, late by lag
 event(2, () => { go(a, { at: 0 }); … })          at inside counts from 2 s

@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  const { hash, chance, long } = K.worldTools, asked = engine.call("__asked", null).world ?? null;
+  const { hash, chance, long } = K.worldTools, asked = () => engine.call("__asked", null).world;
   const COVER = ["kinds", "gap", "where", "slope", "height", "clear", "avoid", "scale", "lean", "sink", "follow", "spin", "seed"];
   const pair = (v, d) => (v === undefined ? d : Array.isArray(v) ? [Math.min(...v), Math.max(...v)] : [v, v]);
   const fine = (v) => Math.round(v * 1024) / 1024;
@@ -17,7 +17,9 @@
     if (odd) throw new Error(who + " can only avoid covers listed before it" + (names.length ? ": " + names.join(", ") : ""));
     return { name, n, kinds, all: kinds.reduce((s, k) => s + k[1], 0), gap, avoid, where: o.where, slope: pair(o.slope, [0, 40]), height: pair(o.height, [w.sea === undefined ? -Infinity : w.sea + 0.3, Infinity]), clear: o.clear ?? 1, scale: pair(o.scale, [1, 1]), lean: o.lean ?? 0, sink: o.sink ?? 0, follow: o.follow ?? 0, spin: o.spin ?? 360, seed: w.seed * 131 + (o.seed ?? 0) * 17 + n * 1009 };
   });
-  const ROUNDS = 3;
+  const fits = (w, c, p, dice) => !(p.slope < c.slope[0] || p.slope > c.slope[1] || p.y < c.height[0] || p.y > c.height[1] || p.near() < c.clear)
+    && !w.sites.some((s) => s.pad && long(s.x - p.x, s.z - p.z) < s.pad + c.clear) && (!c.where || dice < c.where(p));
+  const ROUNDS = 3, MELT = 3;
   const grown = (w, c, i, j) => {
     w.grown ??= new Map();
     const key = c.n + " " + i + " " + j, had = w.grown.get(key);
@@ -44,9 +46,7 @@
         const r = (m) => chance((u0 + u) * 2 + k, v0 + v, c.seed + m * 7907), x = (u0 + u + r(0)) * b, z = (v0 + v + r(1)) * b;
         if (Math.abs(x) >= half || Math.abs(z) >= half) continue;
         const p = w.land.spot(x, z);
-        if (p.slope < c.slope[0] || p.slope > c.slope[1] || p.y < c.height[0] || p.y > c.height[1] || p.near() < c.clear) continue;
-        if (w.sites.some((s) => s.pad && long(s.x - x, s.z - z) < s.pad + c.clear)) continue;
-        if (c.where && !(r(2) < c.where(p))) continue;
+        if (!fits(w, c, p, r(2))) continue;
         const own = (c.gap[0] + (c.gap[1] - c.gap[0]) * r(3)) / 2;
         if (block.get((u0 + u) + "," + (v0 + v))?.some((q) => long(q.x - x, q.z - z) < q.r + own)) continue;
         const q = { x, z, r: own, u, v, first: hash((u0 + u) * 2 + k, v0 + v, c.seed + 31), state: 0, pick: r };
@@ -70,6 +70,20 @@
       out.push({ kind, x: q.x, z: q.z, r: q.r, row: [fine(q.x), fine(q.z), fine(q.pick(5) * c.spin), fine(c.scale[0] + (c.scale[1] - c.scale[0]) * q.pick(6)), fine(c.lean * q.pick(7)), fine(q.pick(8) * 360), c.sink, c.follow, null] });
     }
     w.grown.set(key, out);
+    return out;
+  };
+
+  const sparse = (w, c, box, l) => {
+    const s = 2 ** (l - 2), b = c.gap[1] * s, out = [], half = w.size / 2;
+    for (let v = Math.floor(box[1] / b); v <= Math.floor(box[3] / b); v++) for (let u = Math.floor(box[0] / b); u <= Math.floor(box[2] / b); u++) {
+      const r = (m) => chance(u * s * 2, v * s, c.seed + m * 7907), x = (u * s + r(0)) * c.gap[1], z = (v * s + r(1)) * c.gap[1];
+      if (x < box[0] || z < box[1] || x >= box[2] || z >= box[3] || Math.abs(x) >= half || Math.abs(z) >= half) continue;
+      const p = w.land.spot(x, z);
+      if (!fits(w, c, p, r(2))) continue;
+      let left = r(4) * c.all;
+      const kind = (c.kinds.find((k) => (left -= k[1]) < 0) ?? c.kinds.at(-1))[0];
+      out.push({ kind, row: [fine(x), fine(z), fine(r(5) * c.spin), fine((c.scale[0] + (c.scale[1] - c.scale[0]) * r(6)) * Math.min(2, s * 0.8)), 0, 0, c.sink, c.follow, null] });
+    }
     return out;
   };
 
@@ -122,9 +136,13 @@
         c.push([16, 8, 0].reduce((s, d) => s | Math.round(t.reduce((m, v) => m + (v >> d & 255), 0) / 5) << d, 0));
       }
     }
-    const puts = {}, put = (kind, row) => (puts[kind] ??= []).push(...row);
+    const puts = {}, put = (kind, row) => {
+      (puts[kind] ??= []).push(...row);
+      if (!l && w.insides[kind]) (puts[kind + " inside"] ??= []).push(...row);
+    };
+    if (l >= MELT) for (const o of plan(w)) for (const t of sparse(w, o, box, l)) put(t.kind, t.row);
     for (let b = j * k; b < (j + 1) * k; b++) for (let a = i * k; a < (i + 1) * k; a++) {
-      for (const o of plan(w)) for (const t of grown(w, o, a, b)) put(t.kind, t.row);
+      if (l < MELT) for (const o of plan(w)) for (const t of grown(w, o, a, b)) put(t.kind, t.row);
       if (w.fill) put("cell " + a + " " + b, [w.from[0] + (a + 0.5) * w.cell, w.from[1] + (b + 0.5) * w.cell, 0, 1, 0, 0, 0, 0, 0]);
     }
     for (const s of w.sites) if (s.x >= box[0] && s.x < box[2] && s.z >= box[1] && s.z < box[3]) put(s.kind, [s.x, s.z, s.spin, s.scale, 0, 0, 0, 0, fine(s.y ?? land.height(s.x, s.z))]);
@@ -188,7 +206,8 @@
   const flush = K.flush;
   K.flush = () => {
     flush();
-    if (asked || K.testing) return;
+    if (!K.worlds.length || asked() || K.testing) return;
+    if (engine.call("__asked", null).web) return void engine.call("__world", { op: "here", names: K.worlds.map((w) => w.name) });
     for (const w of K.worlds) {
       if (w.laid) continue;
       w.laid = {};
@@ -229,14 +248,30 @@
     end();
   };
   K.end = () => {
-    if (!asked) return end();
-    if (asked.job) return job(asked.job);
+    const want = asked();
+    if (!want) return end();
+    if (want.job) return job(want.job);
     if (!K.worlds.length) throw new Error("This script has no world(…). See livwerk help worlds");
   };
-  K.worldAsk = ({ op, world, tiles }) => {
+  const boxes = (w) => {
+    const out = [];
+    for (let l = 0; l <= w.top; l++) for (let j = 0, n = 2 ** (w.top - l); j < n; j++) for (let i = 0; i < n; i++) {
+      const S = w.cell * 2 ** l, q = 2 ** l * w.quads / 8;
+      let lo = Infinity, hi = -Infinity;
+      for (let b = 0; b <= 8; b++) for (let a = 0; a <= 8; a++) {
+        const y = w.land.sample((i * 8 + a) * q, (j * 8 + b) * q);
+        [lo, hi] = [Math.min(lo, y), Math.max(hi, y)];
+      }
+      const slack = (hi - lo) * 0.15 + 2;
+      if (w.sea !== undefined && hi + slack < w.sea - w.deep) continue;
+      out.push([l, i, j, Math.round(lo - slack), Math.round(hi + slack)]);
+    }
+    return out;
+  };
+  K.worldAsk = ({ op, world, tiles, boxes: all }) => {
     const w = world == null ? K.worlds[0] : K.worlds.find((x) => x.name === world);
     if (!w) throw new Error("No world named " + world + ". Available: " + K.worlds.map((x) => x.name).join(", "));
-    if (op === "plan") return { name: w.name, size: w.size, cell: w.cell, step: w.step, top: w.top, seed: w.seed, sea: w.sea, start: w.start && { eye: w.start.eye, look: w.start.look }, kinds: Object.keys(w.kinds), sites: w.sites.filter((s) => s.make).map((s) => s.kind), fill: !!w.fill };
+    if (op === "plan") return { name: w.name, size: w.size, cell: w.cell, step: w.step, top: w.top, seed: w.seed, sea: w.sea, start: w.start && { eye: w.start.eye, look: w.start.look }, kinds: Object.keys(w.kinds), sites: w.sites.filter((s) => s.make).map((s) => s.kind), fill: !!w.fill, texture: w.texture, ...(all && { boxes: boxes(w) }) };
     tell("tiles", tiles.map((t) => tile(w, ...t)), { world: w.name });
     return null;
   };
