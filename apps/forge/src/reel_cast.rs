@@ -42,6 +42,7 @@ pub struct Cast<'a> {
     skins: Skins,
     draws: Draws,
     driven: Vec<(usize, Arc<Motion>)>,
+    free: BTreeMap<usize, f32>,
     pools: Vec<(usize, Arc<crate::pool::Pool>)>,
     sprays: Vec<(usize, Arc<crate::spray::Spray>)>,
     now: Vec<Xf>,
@@ -81,6 +82,7 @@ impl<'a> Cast<'a> {
                 tracks.push(Track { who, from: crate::args::f(x, "from", 0.0), fps: crate::args::f(x, "fps", 24.0).max(1.0), keys });
             }
         }
+        let free = a["free"].as_array().into_iter().flatten().flat_map(|x| crate::args::strs(x, "ids").into_iter().filter_map(|n| spot.get(n.as_str()).copied()).map(|i| (i, crate::args::f(x, "at", 0.0))).collect::<Vec<_>>()).collect();
         let plays = Mixer::new(st, &a["plays"])?;
         let bent = ids.iter().filter(|i| { let o = &st.objs[*i]; plays.faces.contains(i) || o.rig.as_ref().or(o.follow.as_ref().map(|f| &f.0)).is_some_and(|r| plays.rigs.contains(r)) }).cloned().collect();
         let mut sc = RScene::bare(st, if drawn { &ids } else { &[] }, &Default::default());
@@ -103,7 +105,7 @@ impl<'a> Cast<'a> {
         }
         let skins = Skins::new(&mut sc, &ids, if drawn { &a["paints"] } else { &Value::Null });
         let draws = Draws::new(st, &ids, &a["draws"])?;
-        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, pools, sprays, now: vec![Xf::ID; n], played: f32::NAN, boxes })
+        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, free, pools, sprays, now: vec![Xf::ID; n], played: f32::NAN, boxes })
     }
 
     pub fn at(&self, t: f32) -> Vec<Xf> {
@@ -113,7 +115,9 @@ impl<'a> Cast<'a> {
             tr.who.iter().for_each(|i| l[*i] = x);
         }
         for (i, m) in &self.driven {
-            l[*i] = m.at(t).unwrap_or(Xf::ID);
+            if self.free.get(i).is_none_or(|from| t >= *from) {
+                l[*i] = m.at(t).unwrap_or(Xf::ID);
+            }
         }
         l
     }

@@ -133,7 +133,7 @@ pub fn register(reg: &mut Registry) {
 
     reg.command("clip.faults", "First moment each simulated object went wrong", |ctx, _| {
         let st = ctx.get::<Stage>();
-        Ok(json!(crate::sim_watch::review(st.motions.iter().map(|(k, m)| (k, m.as_ref()))).iter().take(8).map(|f| json!({"time": f.at, "who": f.who, "text": f.say()})).collect::<Vec<_>>()))
+        Ok(json!(crate::sim_watch::review(st.motions.iter().map(|(k, m)| (k, m.as_ref(), st.objs.get(k).map_or([0.0; 3], |o| { let (lo, hi) = o.bounds(); mul(add(lo, hi), 0.5) })))).iter().take(8).map(|f| json!({"time": f.at, "who": f.who, "text": f.say()})).collect::<Vec<_>>()))
     }).open().inner().readonly();
 
     reg.command("clip.act", "The animation to store in the GLB", |ctx, a| {

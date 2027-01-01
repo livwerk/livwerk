@@ -1,11 +1,12 @@
 "use strict";
 (() => {
   const { V, Fr, X, Y, Z, Piece, Spot, Point, ONE, acts } = K, { point, then, undo } = K.affine;
-  const MOVE = ["to", "spin", "lean", "grow", "hide", "about"], SKIN = K.SKIN = ["color", "rough", "metal", "glow"];
+  const MOVE = ["to", "spin", "lean", "grow", "stretch", "hide", "about"], SKIN = K.SKIN = ["color", "rough", "metal", "glow"];
   const keyed = new Map(), lives = new Map(), rides = new Map();
   let turn = 0, memo = new Map();
   K.turnover = () => { turn++; memo = new Map(); };
   K.mark = () => turn;
+  K.settleRides = () => { turn++; memo = new Map(); };
   const push = (m, p, x) => { m.set(p, [...(m.get(p) ?? []), x]); K.turnover(); };
 
   class Bone extends Point {
@@ -28,6 +29,7 @@
     spin: (p, v) => Number(v),
     lean: (p, v) => K.wordsOf(v, K.say(p) + " keys lean").reduce((s, [, d, x]) => V.add(s, V.mul(d, Number(x))), [0, 0, 0]),
     grow: (p, v) => K.sized(v, K.say(p) + " keys"),
+    stretch: (p, v) => { if (!(v > 0)) throw new Error(K.say(p) + " stretch expects a factor: 1.2 is taller and thinner, 0.8 flatter and wider, got " + JSON.stringify(v)); return Number(v); },
     hide: (p, v) => Number(flag(v)),
   };
   const tint = (c, who) => K.linear(c, who);
@@ -38,6 +40,7 @@
     glow: (p, v) => (v === 0 || v === false ? [0, 0, 0] : V.mul(tint(v.color ?? (v.temperature ? K.kelvin(v.temperature) : v), K.say(p) + " keys glow"), v.power ?? 3)),
   };
   K.shapedBy = (p, r, now) => {
+    if (r.stretch !== undefined) { const w = 1 / Math.sqrt(r.stretch), g = r.grow ?? [1, 1, 1]; r = { ...r, grow: [g[0] * w, g[1] * r.stretch, g[2] * w] }; }
     const size = r.hide ? (r.grow ?? [1, 1, 1]).map((g) => g * Math.max(0.0005, 1 - r.hide)) : r.grow, tip = r.lean && V.len(r.lean);
     return K.shaped(now, r.pivot, { off: r.to, spin: r.spin, turns: tip ? [[V.norm(V.cross(Y, V.norm(r.lean)), X), tip]] : [], size });
   };
@@ -149,6 +152,8 @@
   };
   K.late = late;
   const carried = (p, t) => {
+    const bone = K.heldBy(p);
+    if (bone) return refAt(bone, t);
     const up = carrier(p);
     return up && K.moves(up) ? K.delta(up, t) : ONE;
   };
@@ -194,7 +199,8 @@
   };
 
   const carrier = K.carrier = (p) => (p.base && p.base.parent === p.parent ? p.base : p.parent ?? p.base);
-  const walks = K.walks = (q) => acts.has(q) || q.sim || rides.has(q) || K.swimming(q) || lives.has(q) || keyed.has(q) || K.swings(q) || K.posed(q) || K.drawn(q);
+  const busy = K.busy = (q) => acts.has(q) || q.sim || rides.has(q) || K.swimming(q) || lives.has(q) || keyed.has(q) || K.swings(q) || K.drawn(q);
+  const walks = K.walks = (q) => busy(q) || K.posed(q);
   const alone = (q) => q.freed || walks(q);
   const up = function* (p, top) { for (let q = p, i = 0; q && q !== top && i < 64; q = carrier(q), i++) yield q; };
   K.moves = (p) => { for (const q of up(p)) if (alone(q)) return true; return false; };
@@ -205,10 +211,10 @@
   };
   K.painted = (p) => keyed.get(p)?.some((k) => SKIN.some((s) => k.made[s])) || lives.get(p)?.some((a) => a.skin.length) || false;
   K.delta = (p, t) => {
-    const had = memo.get(p);
+    const had = !K.baking && memo.get(p);
     if (had && had.t === t) return had.d;
-    const sim = p.sim && K.simmed?.has(p) && K.simAt(p, t), d = sim || then(based(p, t), K.swimming(p) ? K.swimAt(p, t) : own(p, t));
-    memo.set(p, { t, d });
+    const sim = p.sim && K.simmed?.has(p) && t >= K.simStart.get(p) && K.simAt(p, t), d = sim || then(based(p, t), K.swimming(p) ? K.swimAt(p, t) : own(p, t));
+    if (!K.baking) memo.set(p, { t, d });
     return d;
   };
   K.moved = (p, t, q) => point(K.delta(p, t), q);

@@ -53,6 +53,11 @@ pub fn dress(st: &Stage, warn: &mut Vec<String>) -> Result<Option<Stage>, ApiErr
             }
         }
     }
+    for h in st.act["held"].as_array().into_iter().flatten() {
+        if let (Some(id), Some(rig), Some(bone)) = (h[0].as_str(), h[1].as_str(), h[2].as_str()) && let Ok(o) = out.obj_mut(id) {
+            o.follow = Some((rig.into(), bone.into()));
+        }
+    }
     let cast = Cast::of(st, &st.act, keep_all(st), false)?;
     let (secs, _) = span(st);
     let soft: Vec<String> = cast.flowing().into_iter().filter(|i| st.objs.contains_key(i)).collect();

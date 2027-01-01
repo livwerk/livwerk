@@ -166,7 +166,7 @@
 
   K.film = () => {
     shoot();
-    if (K.span > 0 && (K.acting() || K.simmed?.size) && !engine.call("__bare", null)) engine.call("clip.act", { secs: K.span, fps: 30, ...K.sampled(0, K.span, 30) });
+    if (K.span > 0 && (K.acting() || K.simmed?.size) && !engine.call("__bare", null)) engine.call("clip.act", { secs: K.span, fps: 30, ...K.sampled(0, K.span, 30), held: K.heldIds() });
   };
   const shoot = () => {
     const asked = engine.call("__asked", null), web = asked.web;
@@ -189,7 +189,7 @@
     const air = K.burn(total), wet = K.flow(total, draft), only = engine.call("__only", null);
     if (sim && !draft && !sim.breaks.length && K.wantsBreak) issues.push("No fracture occurred. Impact was too weak; decrease tough");
     if (sim) issues.push(...engine.call("clip.faults", {}).map((x) => x.text));
-    if (K.acting()) issues.push(...K.clashes(total).issues);
+    if (K.acting()) issues.push(...K.shortfalls(), ...K.clashes(total).issues);
     let device = "";
     shots.forEach((s, i) => {
       if (only && !only.includes(i + 1)) return;

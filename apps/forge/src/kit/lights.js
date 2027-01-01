@@ -18,7 +18,7 @@
   K.lampEnd = () => list.reduce((m, x) => Math.max(m, x.to), 0);
   K.sampled = (from, to, fps, still) => {
     const some = (k, l) => (l.length ? { [k]: l } : {});
-    return { tracks: K.tracks(from, to, fps), ...some("plays", K.plays()), ...some("draws", K.draws(from, to, fps)), ...(still ? {} : { ...some("paints", K.paints(from, to, fps)), ...some("lights", K.lights(from, to, fps)) }) };
+    return { tracks: K.tracks(from, to, fps), ...(!still && K.simFree?.length ? { free: K.simFree } : {}), ...some("plays", K.plays()), ...some("draws", K.draws(from, to, fps)), ...(still ? {} : { ...some("paints", K.paints(from, to, fps)), ...some("lights", K.lights(from, to, fps)) }) };
   };
   const shade = K.shade;
   K.shade = (a) => {
