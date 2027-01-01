@@ -74,10 +74,13 @@ impl Look<'_> {
         if let Rig::Fast(l) = &mut self.rig {
             l.clear().map_err(oops)?;
         }
+        let t0 = Instant::now();
+        let fan = if self.ruffles { Some(self.cast.fan(&steps.iter().map(|s| s.0).collect::<Vec<f32>>())?) } else { None };
+        self.took[0] += t0.elapsed().as_secs_f64();
         for (i, (t, cam)) in steps.iter().enumerate() {
             let t0 = Instant::now();
             let (at, changed, tris): (Vec<Xf>, bool, Vec<Tri>) = self.cast.step(*t, matches!(self.rig, Rig::Slow(_)), Some((cam, self.size.0 as f32 / self.size.1 as f32)))?;
-            let coats = if self.ruffles { self.cast.coats(*t)? } else { Vec::new() };
+            let coats = fan.as_ref().map_or_else(Vec::new, |f| f.at(*t));
             if i == 0 {
                 self.hair = coats.clone();
             }

@@ -57,6 +57,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
     var inside = vec3f(0.0);
     var in_water = false;
     var met = false;
+    var veil = 0u;
     var spare = 0u;
     loop {
         if bounce > P.dims.w + cross + spare {
@@ -86,7 +87,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
         if in_water && hit.found {
             thr = thr * exp(-inside * hit.t);
         }
-        if bounce > 0u && (P.flags.w == 0u || pm > 0.0) {
+        if bounce > 0u && veil < 2u && (P.flags.w == 0u || pm > 0.0) {
             rgb += thr * balls_seen(o, d, select(far, hit.t, hit.found), pm);
         }
         if bounce == 0u && P.flags.x != 0u {
@@ -111,10 +112,13 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
                 if env_on() && pm != 0.0 {
                     wenv = power(abs(pm), env_pdf(d));
                 }
+                if veil == 2u && env_on() {
+                    wenv = 0.0;
+                }
                 if shaded {
                     rgb += thr * min(sky_rad(d) * gain, vec3f(4.0) + P.dome.xyz * 4.0);
                 } else if !met || !env_on() {
-                    rgb += thr * (sky_rad(d) * (gain * wenv) + select(lamps_seen(d, pm), vec3f(0.0), met));
+                    rgb += thr * (sky_rad(d) * (gain * wenv) + select(lamps_seen(d, pm), vec3f(0.0), met || veil == 2u));
                 }
             }
             break;
@@ -137,6 +141,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
             d = q.d;
             pm = q.pm;
             wet = q.wet;
+            veil = 0u;
             gain = 1.0;
             bounce += 1u;
             if q.foam {
@@ -168,6 +173,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
             pm = f.pm;
             gain = m.g.w;
             in_water = false;
+            veil = 1u;
             bounce += 1u;
             spare = min(spare + 1u, FUR_SPARE);
             let keep = select(1.0, clamp(0.76 * max(max(thr.x, thr.y), thr.z), 0.05, 0.8), bounce > 2u);
@@ -220,6 +226,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
                 }
                 pm = select(-coat_pdf(top, -d, away, slick), 0.0, wet);
                 met = !wet;
+                veil = 0u;
                 d = away;
                 o = s.p + ng * lift;
                 gain = m.g.w * m.h.x;
@@ -245,12 +252,14 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
                 if k < 0.0 || rnd() < schlick(f0, c) {
                     d = refl(d, hn);
                     o = s.p + ng * lift;
+                    veil = 0u;
                 } else {
                     d = norm_or(d * eta + hn * (eta * c - sqrt(k)), vec3f(0.0));
                     o = s.p + ng * (-lift);
                     thr = thr * albedo;
                     in_water = front && any3(m.g.xyz);
                     inside = m.g.xyz;
+                    veil = min(veil * 2u, 2u);
                 }
                 pm = 0.0;
                 gain = m.g.w * m.h.x;
@@ -343,6 +352,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
         }
         bounce += 1u;
         shaded = wet;
+        veil = select(1u, 0u, wet);
         if wet {
             pm = 0.0;
         }
@@ -364,36 +374,4 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
     let peak = max(max(rgb.x, rgb.y), rgb.z);
     out.rgb = select(rgb, rgb * (32.0 / peak), peak > 32.0);
     return out;
-}
-
-@group(0) @binding(17) var<uniform> band: vec4u;
-
-@compute @workgroup_size(8, 8)
-fn main(@builtin(global_invocation_id) id: vec3u) {
-    let size = P.dims.xy;
-    let gid = vec2u(id.x, id.y + band.x);
-    if gid.x >= size.x || gid.y >= size.y || id.y >= band.y {
-        return;
-    }
-    let at = vec2i(gid);
-    let k = i32(P.misc.z);
-    let seed = P.dims.z;
-    rng_seed(U64(hash3(k, at.x, at.y, seed ^ 0x9e3779b9u), hash3(at.x, at.y, k, seed)));
-    qmc_on = P.misc.w != 0u;
-    qmc_key = hash3(at.x, at.y, 0x50b0, seed);
-    qmc_index = u32(k);
-    qmc_dim = 0u;
-    let eye = (vec2f(gid) + vec2f(rnd(), rnd())) / vec2f(size) * 2.0 - 1.0;
-    let s = shoot(eye.x, -eye.y);
-    let i = gid.y * size.x + gid.x;
-    if k == 0 {
-        acc_rgb[i] = vec4f(s.rgb, s.alpha);
-        acc_alb[i] = vec4f(s.albedo, 0.0);
-        acc_nrm[i] = vec4f(s.normal, 1.0);
-        acc_dep[i] = vec4u(bitcast<u32>(s.depth), s.id, spot);
-    } else {
-        acc_rgb[i] += vec4f(s.rgb, s.alpha);
-        acc_alb[i] += vec4f(s.albedo, 0.0);
-        acc_nrm[i] += vec4f(s.normal, select(0.0, 1.0, s.id == acc_dep[i].y));
-    }
 }

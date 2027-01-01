@@ -52,6 +52,45 @@ fn blocked(o: vec3f, d: vec3f, far: f32) -> bool {
     return rayQueryGetCommittedIntersection(&rq).kind == RAY_QUERY_INTERSECTION_TRIANGLE;
 }
 
+fn sheds(o: vec3f, d: vec3f, far: f32) -> vec4f {
+    let seed = ray_seed(o, d);
+    var k = vec3f(1.0);
+    var tau = vec3f(0.0);
+    var through = 0.0;
+    var rq: ray_query;
+    rayQueryInitialize(&rq, tlas, RayDesc(RAY_FLAG_TERMINATE_ON_FIRST_HIT, 0xffu, 1e-4, far, o, d));
+    while rayQueryProceed(&rq) {
+        let c = rayQueryGetCandidateIntersection(&rq);
+        if c.kind != RAY_QUERY_INTERSECTION_TRIANGLE {
+            continue;
+        }
+        let who = who_of(c.instance_custom_data);
+        let t = tri_of(c.instance_custom_data, c.geometry_index, c.primitive_index);
+        if !accept(t, who, c.barycentrics.x, c.barycentrics.y, 1u, seed) {
+            continue;
+        }
+        var own = tmeta[t].x;
+        if who != 0u {
+            own += insts[who - 1u].d.z;
+        }
+        let m = mats[own];
+        if m.e.x <= 0.0 {
+            rayQueryConfirmIntersection(&rq);
+            continue;
+        }
+        let p0 = tri_w(t, 0u, who);
+        let n = norm_or(cross(tri_w(t, 1u, who) - p0, tri_w(t, 2u, who) - p0), Y3);
+        let f0 = ((1.0 - m.e.y) / (1.0 + m.e.y)) * ((1.0 - m.e.y) / (1.0 + m.e.y));
+        k = k * m.base.xyz * m.c.xyz * (m.e.x * (1.0 - m.a.w) * (1.0 - schlick(f0, abs(dot(n, d)))));
+        through = 1.0;
+        tau += m.g.xyz * select(c.t, -c.t, dot(n, d) < 0.0);
+    }
+    if rayQueryGetCommittedIntersection(&rq).kind == RAY_QUERY_INTERSECTION_TRIANGLE {
+        return vec4f(0.0);
+    }
+    return vec4f(k * exp(-max(tau, vec3f(0.0))), through);
+}
+
 fn ray_seed(o: vec3f, d: vec3f) -> u32 {
     var h = 0x811c9dc5u;
     h = (h ^ bitcast<u32>(o.x)) * 0x01000193u;

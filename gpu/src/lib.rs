@@ -52,7 +52,7 @@ pub struct Tri {
     pub n: [[f32; 4]; 3],
 }
 
-const SOURCES: [&str; 14] = [include_str!("rng.wgsl"), include_str!("pattern.wgsl"), include_str!("noise.wgsl"), include_str!("surf.wgsl"), include_str!("env.wgsl"), include_str!("trace.wgsl"), include_str!("sheen.wgsl"), include_str!("light.wgsl"), "", include_str!("floor.wgsl"), include_str!("fog.wgsl"), include_str!("sea.wgsl"), include_str!("sea_hit.wgsl"), include_str!("path.wgsl")];
+const SOURCES: [&str; 16] = [include_str!("rng.wgsl"), include_str!("pattern.wgsl"), include_str!("noise.wgsl"), include_str!("surf.wgsl"), include_str!("env.wgsl"), include_str!("trace.wgsl"), include_str!("sheen.wgsl"), include_str!("light.wgsl"), include_str!("seen.wgsl"), "", include_str!("floor.wgsl"), include_str!("fog.wgsl"), include_str!("sea.wgsl"), include_str!("sea_hit.wgsl"), include_str!("path.wgsl"), include_str!("main.wgsl")];
 
 pub fn shader_source(fur: bool) -> String {
     let mut s = String::from("enable wgpu_ray_query;\n");

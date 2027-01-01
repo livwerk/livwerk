@@ -115,7 +115,7 @@ fn stride(g: &mut Guide, seat: &Xf, goal: &Curve, long: f32, freq: f32, wet: f32
         let w = 2.0 * fm::PIF * freq * (1.75 - s) * (1.0 - 0.45 * wet);
         let damp = 0.22 + 0.5 * air.drag + 0.5 * wet;
         let to = madd(root, goal[k], long);
-        let push = mul(wind, 7.0 * s * (1.0 - 0.7 * wet));
+        let push = mul(wind, 13.0 * s * (1.0 - 0.7 * wet));
         let force = add(mul(sub(to, g.p[k]), w * w), push);
         let v = mul(madd(g.v[k], force, h), 1.0 / (1.0 + 2.0 * damp * w * h + w * w * h * h));
         g.p[k] = madd(was[k], v, h);

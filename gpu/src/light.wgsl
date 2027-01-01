@@ -177,15 +177,19 @@ fn local_one(l: Lamp, p: vec3f, lo: Lobes, mis: bool) -> vec3f {
     let disc = max(b * b - (d2 - r2), 0.0);
     let t = select(b - sqrt(disc), b + sqrt(disc), inside);
     let org = leave(lo, p, to);
-    if l.d.y != 0.0 && blocked(org, to, max(t - 1e-3, 1e-4)) {
-        return vec3f(0.0);
+    var lit = vec4f(1.0, 1.0, 1.0, 0.0);
+    if l.d.y != 0.0 {
+        lit = sheds(org, to, max(t - 1e-3, 1e-4));
+        if !any3(lit.xyz) {
+            return vec3f(0.0);
+        }
     }
     let kk = 2.0 * omc / max(r2, 1e-12) * k;
     var w = 1.0;
-    if mis && !inside {
+    if mis && !inside && lit.w == 0.0 {
         w = power(1.0 / (2.0 * PI * omc), e.pm);
     }
-    return e.fc * l.b.xyz * (kk * w);
+    return e.fc * lit.xyz * l.b.xyz * (kk * w);
 }
 
 const PICKS: u32 = 4u;
@@ -255,12 +259,10 @@ fn nee(p: vec3f, lo: Lobes, mis: bool) -> vec3f {
             let pl = 1.0 / (PI * l.b.w * l.c.w * c * c * c);
             let e = lobes_eval(lo, d);
             let org = leave(lo, p, d);
-            if any3(e.fc) && !blocked(org, d, 1e9) {
-                var w = 1.0;
-                if mis {
-                    w = power(pl, e.pm);
-                }
-                sum += e.fc * l.d.xyz * (profile(l.d.w, u) * w / pl);
+            if any3(e.fc) {
+                let lit = sheds(org, d, 1e9);
+                let w = select(1.0, power(pl, e.pm), mis && lit.w == 0.0);
+                sum += e.fc * lit.xyz * l.d.xyz * (profile(l.d.w, u) * w / pl);
             }
         } else if many {
             continue;
@@ -278,12 +280,10 @@ fn nee(p: vec3f, lo: Lobes, mis: bool) -> vec3f {
             let to = sp.xyz;
             let e = lobes_eval(lo, to);
             let org = leave(lo, p, to);
-            if any3(e.fc) && !blocked(org, to, 1e9) {
-                var w = 1.0;
-                if mis {
-                    w = power(sp.w, e.pm);
-                }
-                sum += e.fc * env_radiance(to) * (lo.env * w / sp.w);
+            if any3(e.fc) {
+                let lit = sheds(org, to, 1e9);
+                let w = select(1.0, power(sp.w, e.pm), mis && lit.w == 0.0);
+                sum += e.fc * lit.xyz * env_radiance(to) * (lo.env * w / sp.w);
             }
         }
     }
@@ -340,60 +340,6 @@ fn coat_nee(p: vec3f, n: vec3f, ng: vec3f, v: vec3f, rough: f32, gain: f32, out:
         if sp.w > 0.0 && f > sp.w * 1e-4 && dot(sp.xyz, ng) > 0.0 && !blocked(p, sp.xyz, 1e9) {
             sum += env_radiance(sp.xyz) * (f * gain * power(sp.w, f) / sp.w);
         }
-    }
-    return sum;
-}
-
-fn lamps_seen(d: vec3f, pm: f32) -> vec3f {
-    var sum = vec3f(0.0);
-    for (var i = 0u; i < P.flags.z; i++) {
-        let l = lamps[i];
-        if l.a.w != 0.0 {
-            continue;
-        }
-        let c = dot(d, l.a.xyz);
-        if c <= 1e-4 {
-            continue;
-        }
-        let q = d * (1.0 / c);
-        let u = dot(q, l.b.xyz) / l.b.w;
-        let v = dot(q, l.c.xyz) / l.c.w;
-        let r2 = u * u + v * v;
-        if r2 > 1.0 {
-            continue;
-        }
-        let pl = 1.0 / (PI * l.b.w * l.c.w * c * c * c);
-        sum += l.d.xyz * (profile(l.d.w, r2) * select(power(abs(pm), pl), 1.0, pm == 0.0));
-    }
-    return sum;
-}
-
-fn balls_seen(o: vec3f, d: vec3f, t_max: f32, pm: f32) -> vec3f {
-    var sum = vec3f(0.0);
-    for (var i = 0u; i < P.flags.z; i++) {
-        let l = lamps[i];
-        if l.a.w == 0.0 {
-            continue;
-        }
-        let oc = l.a.xyz - o;
-        let d2 = dot(oc, oc);
-        let r2 = l.d.x * l.d.x;
-        let b = dot(d, oc);
-        if d2 <= r2 || b <= 0.0 {
-            continue;
-        }
-        let disc = b * b - (d2 - r2);
-        if disc < 0.0 || b - sqrt(disc) >= t_max {
-            continue;
-        }
-        let dc = sqrt(d2);
-        let k = local_k(l.b.w, l.c.w, l.c.xyz, dc, oc * (-1.0 / dc));
-        let pl = 1.0 / max(2.0 * PI * one_minus_cos(r2 / d2), 1e-12);
-        var w = 1.0;
-        if pm > 0.0 {
-            w = power(pm, pl);
-        }
-        sum += l.b.xyz * (k * w / (PI * r2));
     }
     return sum;
 }
