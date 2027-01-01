@@ -53,6 +53,22 @@ export class Realm {
 
   sketch(): void { this.runtime?.sketch() }
 
+  narrow(id: string) {
+    const kit = this.runtime
+    if (!kit || kit.sites.has(id)) return 0
+    const roots = kit.all.filter(p => !p.parent && !p.hidden)
+    if (roots.some(p => p.shell || p.twin || p.name === 'pair' || p.game || p.added || p.ids)) return 0
+    const matches = roots.filter(p => p.name && (id === p.name || id.startsWith(p.name + '.')))
+    if (matches.length !== 1 || roots.some(p => !p.name || /[.#]|[0-9]$/.test(p.name))) return 0
+    let skipped = 0
+    for (const p of roots) {
+      if (p === matches[0] || p.kind === 'mesh') continue
+      p.hidden = true
+      skipped++
+    }
+    return skipped
+  }
+
   places(find: (stack: string) => { file: string; line?: number; column?: number } | null) {
     return places(this.runtime, find)
   }
@@ -64,7 +80,7 @@ export class Realm {
   }
 }
 
-interface Piece { ids?: string[]; site?: Error; kids?: Piece[]; seal?: unknown; name?: string }
+interface Piece { parent?: Piece; kind?: string; shell?: boolean; game?: unknown; twin?: Piece; added?: boolean; hidden?: boolean; ids?: string[]; site?: Error; kids?: Piece[]; seal?: unknown; name?: string }
 interface Kit { all: Piece[]; sites: Map<string, Error> }
 
 function places(kit: Kit | undefined, find: (stack: string) => { file: string; line?: number; column?: number } | null): Record<string, { file: string; line?: number; column?: number }> {

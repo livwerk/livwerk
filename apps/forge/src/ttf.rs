@@ -24,7 +24,7 @@ pub type Contour = Vec<(f32, f32, bool)>;
 
 impl<'a> Font<'a> {
     pub fn parse(d: &'a [u8]) -> Result<Font<'a>, String> {
-        let bad = || "不是能认的 TrueType 字体(要 glyf 轮廓的 .ttf)".to_string();
+        let bad = || "Not a supported TrueType font. A .ttf with glyf outlines is required".to_string();
         let n = u16_at(d, 4).ok_or_else(bad)? as usize;
         let mut t = std::collections::HashMap::new();
         for i in 0..n {
@@ -32,7 +32,7 @@ impl<'a> Font<'a> {
             let tag = d.get(r..r + 4).ok_or_else(bad)?;
             t.insert(tag.to_vec(), u32_at(d, r + 8).ok_or_else(bad)? as usize);
         }
-        let get = |s: &str| t.get(s.as_bytes()).copied().ok_or_else(|| format!("字体里没有 {s} 表(要 glyf 轮廓的 TrueType)"));
+        let get = |s: &str| t.get(s.as_bytes()).copied().ok_or_else(|| format!("The font has no {s} table. TrueType with glyf outlines is required"));
         let (head, maxp, hhea, cmap) = (get("head")?, get("maxp")?, get("hhea")?, get("cmap")?);
         let nt = u16_at(d, cmap + 2).ok_or_else(bad)? as usize;
         let mut best: Option<(u8, usize, u16)> = None;
@@ -49,7 +49,7 @@ impl<'a> Font<'a> {
                 best = Some((rank, cmap + off, fmt));
             }
         }
-        let (_, co, cf) = best.ok_or_else(|| "字体没有能认的字符表(cmap 4 / 12)".to_string())?;
+        let (_, co, cf) = best.ok_or_else(|| "The font has no supported character map (cmap 4 / 12)".to_string())?;
         Ok(Font {
             d,
             glyf: get("glyf")?,

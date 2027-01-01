@@ -11,6 +11,16 @@ export function connect(api, standard, hook, start) {
   ({ ${builtins.join(', ')} } = standard);
 }`
 
+export function broken(code: string): { text?: string; line?: number; column?: number } {
+  try {
+    parse(code, { ecmaVersion: 'latest', sourceType: 'module' })
+    return {}
+  } catch (e) {
+    const { message, loc } = e as SyntaxError & { loc?: { line: number; column: number } }
+    return { text: message.replace(/ \(\d+:\d+\)$/, ''), ...(loc && { line: loc.line, column: loc.column + 1 }) }
+  }
+}
+
 export function standardImports(code: string, url: string): string {
   const needed = new Set(builtins.filter(name => code.includes(name)))
   if (!needed.size) return ''

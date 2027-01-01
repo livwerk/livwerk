@@ -157,14 +157,14 @@ fn rim(e: &Value) -> Result<Rim, ApiError> {
     let (x, who) = (xf(&e["frame"]), args::s(e, "who", "它").to_string());
     let all = if e["sheet"]["edges"].is_array() { let g = bridged(&e["sheet"])?; of_grid(&g.0, g.1, &x) } else if e["sheet"].is_object() { of_sheet(&sheet(&e["sheet"])?.0, &x) } else { of_body(&*find(e)?, &x) };
     if all.is_empty() {
-        return Err(ApiError::bad_args(format!("{who} 上没有看得出的棱或开口的边:倒圆角比较大的棱不算")));
+        return Err(ApiError::bad_args(format!("{who} has no distinct or open edges. Edges with a large fillet do not count")));
     }
     let v = |k: &str| args::v3(e, k, [0.0; 3]);
     if !e["at"].is_null() {
-        return nearest(all, v("at")?).ok_or_else(|| ApiError::bad_args(format!("{who} 上找不到边")));
+        return nearest(all, v("at")?).ok_or_else(|| ApiError::bad_args(format!("No edge found on {who}")));
     }
     let (lo, hi) = all.iter().flat_map(|r| &r.p).fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, *p), vmax(h, *p)));
-    toward(all, norm_or(v("dir")?, Z), dist(lo, hi)).map_err(|l| ApiError::bad_args(format!("{who}.edge(\"{}\") 对上了 {} 条边,改写成离它最近的一个点:edge([x, y, z])。几条边的中点:{}", args::s(e, "word", ""), l.len(), told(&l))))
+    toward(all, norm_or(v("dir")?, Z), dist(lo, hi)).map_err(|l| ApiError::bad_args(format!("{who}.edge(\"{}\") matches {} edges. Use the nearest point instead: edge([x, y, z]). Edge midpoints: {}", args::s(e, "word", ""), l.len(), told(&l))))
 }
 
 pub fn edge(a: &Value) -> Result<Value, ApiError> {
@@ -174,7 +174,7 @@ pub fn edge(a: &Value) -> Result<Value, ApiError> {
 
 pub fn seam(a: &Value) -> Result<Value, ApiError> {
     let (p, q) = (rim(&a["a"])?, rim(&a["b"])?);
-    let (Some(s), true) = (p.sides.first(), !q.sides.is_empty()) else { return Err(ApiError::bad_args("seam 要两条零件的边:scene.seam(盖.edge(\"front\"), 翼子板.edge([x, y, z]))")) };
+    let (Some(s), true) = (p.sides.first(), !q.sides.is_empty()) else { return Err(ApiError::bad_args("seam needs two part edges: scene.seam(lid.edge(\"front\"), panel.edge([x, y, z]))")) };
     let mut l: Vec<[f32; 3]> = Vec::new();
     let mut at = [[0f32; 3]; 3];
     let mut most = [0f32; 3];
@@ -192,7 +192,7 @@ pub fn seam(a: &Value) -> Result<Value, ApiError> {
         l.push(e);
     }
     if l.is_empty() {
-        return Err(ApiError::bad_args("这两条边没有挨着的地方"));
+        return Err(ApiError::bad_args("These two edges do not run next to each other anywhere"));
     }
     let mean = |j: usize| l.iter().map(|e| e[j]).sum::<f32>() / l.len() as f32;
     let one = |j: usize| json!({"most": most[j], "mean": mean(j), "at": at[j]});
@@ -242,7 +242,7 @@ pub fn dent(core: &Core, a: &Value) -> Result<Value, ApiError> {
         let mut seams = Vec::new();
         for d in a["dents"].as_array().into_iter().flatten() {
             let axes = [0, 1, 2].map(|i| args::v3(&json!({"v": d["axes"][i]}), "v", [0.0; 3]).unwrap_or(Y));
-            let sides = d["sides"].as_array().into_iter().flatten().map(|s| Ok(crate::dent::Side { line: serde_json::from_value(s["line"].clone()).map_err(|_| ApiError::bad_args("凹面的边写一串 [a, b]"))?, join: s["join"].as_i64().unwrap_or(-1) as i32 })).collect::<Result<Vec<_>, ApiError>>()?;
+            let sides = d["sides"].as_array().into_iter().flatten().map(|s| Ok(crate::dent::Side { line: serde_json::from_value(s["line"].clone()).map_err(|_| ApiError::bad_args("Dent outline must be a list of [a, b]"))?, join: s["join"].as_i64().unwrap_or(-1) as i32 })).collect::<Result<Vec<_>, ApiError>>()?;
             let depth: Vec<[f64; 3]> = serde_json::from_value(d["depth"].clone()).unwrap_or_default();
             seams.extend(crate::dent::dent(&mut w, axes, &sides, &depth).map_err(ApiError::bad_args)?);
         }
@@ -276,7 +276,7 @@ pub fn panel(core: &Core, a: &Value) -> Result<Value, ApiError> {
         let mut hems = Vec::new();
         for (k, c) in l.iter().enumerate() {
             let axes = [0, 1, 2].map(|i| args::v3(&json!({"v": c["axes"][i]}), "v", [0.0; 3]).unwrap_or(Y));
-            let rings: Vec<Vec<[f64; 2]>> = serde_json::from_value(c["rings"].clone()).map_err(|_| ApiError::bad_args(format!("第 {} 条线的点写 [a, b]", k + 1)))?;
+            let rings: Vec<Vec<[f64; 2]>> = serde_json::from_value(c["rings"].clone()).map_err(|_| ApiError::bad_args(format!("Points of line {} must be [a, b]", k + 1)))?;
             let h = hem(c)?;
             let made = crate::trim::cut(&mut w, &Cut { axes, rings, inside: c["inside"] == true, gap: args::f(c, "gap", 0.0), round: h.round, through: c["through"] == true, all: false }, k);
             if made == 0 {
@@ -284,7 +284,7 @@ pub fn panel(core: &Core, a: &Value) -> Result<Value, ApiError> {
             }
             hems.push(h);
             if w.tris.is_empty() {
-                return Err(ApiError::bad_args(format!("切到第 {} 条线,一点也不剩:线没套住面,或者看的方向反了", k + 1)));
+                return Err(ApiError::bad_args(format!("Nothing is left after cutting along line {}: it does not enclose the surface, or the view direction is reversed", k + 1)));
             }
         }
         let thick = args::f(a, "thick", 0.0).max(0.0);
@@ -306,7 +306,7 @@ fn bridged(a: &Value) -> Result<Grid, ApiError> {
         return Ok(g);
     }
     let l = a["edges"].as_array().cloned().unwrap_or_default();
-    let names: Vec<String> = l.iter().enumerate().map(|(i, e)| format!("第 {} 条({})", i + 1, args::s(e, "who", ""))).collect();
+    let names: Vec<String> = l.iter().enumerate().map(|(i, e)| format!("line {} ({})", i + 1, args::s(e, "who", ""))).collect();
     let rims = l.iter().map(rim).collect::<Result<Vec<_>, _>>()?;
     let mut g = crate::patch::patch(&rims, &names, args::u(a, "smooth", 1).min(2)).map_err(ApiError::bad_args)?;
     if let Some(f) = facing(a)? && g.0.iter().flatten().map(|q| dot(q.1, f)).sum::<f32>() < 0.0 {

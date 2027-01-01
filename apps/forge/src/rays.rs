@@ -58,9 +58,13 @@ pub fn trim() {
     FORMS.trim(3);
 }
 
+pub fn separate(o: &crate::stage::Obj) -> bool {
+    o.mesh.nt() >= BIG || o.inst.len() > 1 && o.mesh.nt() * o.inst.len() > crate::scene::CROWD
+}
+
 fn alone(o: &crate::stage::Obj, form: u128) -> Option<Arc<Proto>> {
     let nt = o.mesh.nt();
-    (nt >= BIG || o.inst.len() > 1 && nt * o.inst.len() > crate::scene::CROWD).then(|| FORMS.of(form, || {
+    separate(o).then(|| FORMS.of(form, || {
         let pos: Vec<[V3; 3]> = (0..nt).map(|t| o.mesh.tri_pos(t)).collect();
         Arc::new(Proto { mesh: Mesh::new(), mats: Vec::new(), quad: Vec::new(), bvh: Bvh::build(&pos), soup: Arc::new(Soup { pos, ..Soup::empty() }) })
     }))
@@ -80,17 +84,21 @@ impl Around {
             places.for_each(|x| out.flat.extend((0..o.mesh.nt()).map(|t| o.mesh.tri_pos(t).map(|p| x.point(p)))));
             out.own.resize(out.flat.len(), *who);
         }
-        out.seal(span(&l.iter().map(|x| x.0).collect::<Vec<_>>()))
+        out.seal()
     }
 
     pub fn bare(self) -> Near {
-        Near { rays: Rays::new(Bvh::build(&[]), 0, Vec::new(), Vec::new(), true), own: Vec::new(), lo: [0.0; 3], hi: [0.0; 3] }
+        Near { rays: Rays::new(Bvh::build(&[]), 0, Vec::new(), Vec::new(), true), own: Vec::new() }
     }
 
-    fn seal(self, (lo, hi): (V3, V3)) -> Option<Near> {
+    fn seal(self) -> Option<Near> {
         let rays = Rays::new(Bvh::build(&self.flat), self.flat.len() as u32, self.protos, self.list, true);
-        (!self.flat.is_empty() || !rays.list.is_empty()).then_some(Near { rays, own: self.own, lo, hi })
+        (!self.flat.is_empty() || !rays.list.is_empty()).then_some(Near { rays, own: self.own })
     }
+}
+
+pub fn placed_bounds(x: Xf, lo: V3, hi: V3) -> (V3, V3) {
+    (0..8).fold(([f32::MAX; 3], [f32::MIN; 3]), |(a, b), k| { let p = x.point([0, 1, 2].map(|c| if k >> c & 1 == 0 { lo[c] } else { hi[c] })); (vmin(a, p), vmax(b, p)) })
 }
 
 pub fn span(l: &[&crate::stage::Obj]) -> (V3, V3) {
@@ -104,13 +112,15 @@ pub fn span(l: &[&crate::stage::Obj]) -> (V3, V3) {
 pub struct Near {
     pub rays: Rays,
     own: Vec<u32>,
-    pub lo: V3,
-    pub hi: V3,
 }
 
 impl Near {
     pub fn who(&self, tri: u32) -> u32 {
         self.rays.find(tri).map_or_else(|| self.own[tri as usize], |(i, _)| self.rays.list[i].obj)
+    }
+
+    pub fn contact(&self, o: V3, d: V3, reach: f32, unit: u32) -> Option<Hit> {
+        self.rays.beyond(o, d, 0.0, reach, unit, &mut |t, _, _, _| self.who(t) != unit)
     }
 
     pub fn some(&self, who: u32) -> bool {
@@ -127,10 +137,7 @@ impl Rays {
         }
         let boxes: Vec<(V3, V3)> = list.iter().filter(|_| tree).map(|x| {
             let (lo, hi) = protos[x.proto as usize].bvh.bounds();
-            (0..8).fold(([f32::MAX; 3], [f32::MIN; 3]), |(a, b), k| {
-                let p = x.xf.point([0, 1, 2].map(|c| if k >> c & 1 == 0 { lo[c] } else { hi[c] }));
-                (vmin(a, p), vmax(b, p))
-            })
+            placed_bounds(x.xf, lo, hi)
         }).collect();
         Rays { flat, top: Tree::build(&boxes), list, protos, end }
     }

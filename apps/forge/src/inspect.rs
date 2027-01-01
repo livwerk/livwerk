@@ -25,6 +25,7 @@ pub struct Ask<'a> {
     pub cut: Value,
     pub lines: &'a BTreeMap<String, String>,
     pub most: usize,
+    pub wide: u32,
 }
 
 fn core_of(w: &World) -> (V3, V3) {
@@ -142,8 +143,9 @@ pub fn picture(st: &Stage, w: &World, sc: &RScene, shown: &[(Issue, usize)], ask
     let near: Vec<(usize, &Issue)> = shown.iter().enumerate().map(|(k, i)| (k + 1, &i.0)).filter(|x| x.1.reach > 0.0).take(ask.most).collect();
     let marks: Vec<(usize, V3)> = near.iter().map(|(n, i)| (*n, i.at)).collect();
     let n = ask.show.len().max(1) as u32;
+    let wide = if n == 1 && near.is_empty() && ask.wide > 0 { ask.wide.clamp(256, 2048) } else { W };
     let spots: Vec<(u32, u32, u32, u32)> = match n {
-        1 => vec![(0, 0, W - 1, 800)],
+        1 => vec![(0, 0, wide - 1, wide * 2 / 3)],
         2 => vec![(0, 0, W / 2 - 2, 450), (W / 2 + 2, 0, W / 2 - 2, 450)],
         _ => {
             let (cw, ch) = CELL;
@@ -155,7 +157,7 @@ pub fn picture(st: &Stage, w: &World, sc: &RScene, shown: &[(Issue, usize)], ask
     };
     let top = spots.iter().map(|s| s.1 + s.3).max().unwrap_or(0);
     let rows = near.len().div_ceil(4) as u32;
-    let mut img = Tex::new(W, top + rows * (NEAR.1 + FOOT + GAP), true);
+    let mut img = Tex::new(wide, top + rows * (NEAR.1 + FOOT + GAP), true);
     img.px.chunks_exact_mut(4).for_each(|p| p.copy_from_slice(&[248, 249, 250, 255]));
     for (name, s) in ask.show.iter().zip(&spots) {
         let (t, lens) = one(&look, ask, name, s.2, s.3, &marks)?;

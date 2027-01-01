@@ -54,6 +54,19 @@ pub fn pack(views: &mut [Value], accs: &[Value], bin: &mut Vec<u8>) -> Option<us
     }
     let mut spare = 0usize;
     for (v, a) in views.iter_mut().zip(of) {
+        if v.as_object_mut().and_then(|o| o.remove("@ready")).is_some() {
+            if v["buffer"] == 1 {
+                v["byteOffset"] = json!(spare);
+                spare += (v["byteLength"].as_u64().unwrap_or_default() as usize).next_multiple_of(4);
+            }
+            let data = if v["buffer"] == 1 { &mut v["extensions"][EXT] } else { v };
+            let off = data["byteOffset"].as_u64().unwrap_or_default() as usize;
+            let len = data["byteLength"].as_u64().unwrap_or_default() as usize;
+            bin.resize(bin.len().next_multiple_of(4), 0);
+            data["byteOffset"] = json!(bin.len());
+            bin.extend_from_slice(&old[off..off + len]);
+            continue;
+        }
         let (off, len) = (v["byteOffset"].as_u64().unwrap_or(0) as usize, v["byteLength"].as_u64().unwrap_or(0) as usize);
         let src = &old[off..off + len];
         while bin.len() % 4 != 0 {

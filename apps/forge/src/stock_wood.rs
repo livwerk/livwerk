@@ -289,7 +289,7 @@ impl Grain {
         let m = st.mat(mat);
         let list = |k: &str, d: &[f32]| m.params.get(k).cloned().unwrap_or_else(|| d.to_vec());
         let three = |k: &str| { let v = list(k, &[0.0; 3]); [0, 1, 2].map(|i| v.get(i).copied().unwrap_or(0.0)) };
-        let small = m.base_tex.as_ref().zip(m.data_tex.as_ref()).and_then(|(a, b)| levels(st, a, b)).ok_or_else(|| engine_api::ApiError::bad_args(format!("材质 {mat} 不是料")))?;
+        let small = m.base_tex.as_ref().zip(m.data_tex.as_ref()).and_then(|(a, b)| levels(st, a, b)).ok_or_else(|| engine_api::ApiError::bad_args(format!("Material {mat} is not a stock material")))?;
         Ok(Grain { small, wave: three("stock.wave"), pore: three("stock.pore"), mean: three("stock.mean").map(|x| x.max(1e-4)), fibre: list("stock.fibre", &[0.14])[0], deep: list("stock.deep", &[1.0])[0], rough: m.num("surf.rough") })
     }
 

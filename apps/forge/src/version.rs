@@ -8,6 +8,6 @@ pub fn line(as_json: bool) -> String {
     if as_json {
         json!({"version": VERSION, "gpu": gpu, "commit": COMMIT}).to_string()
     } else {
-        format!("livwerk {VERSION}({COMMIT}{})", if gpu { ",带显卡出图" } else { "" })
+        format!("livwerk {VERSION} ({COMMIT}{})", if gpu { ", GPU rendering" } else { "" })
     }
 }

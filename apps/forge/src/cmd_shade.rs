@@ -7,6 +7,9 @@ use engine_core_mesh::v::*;
 use engine_core_mesh::{Mesh, noise};
 use std::collections::HashMap;
 
+#[path = "shade_adapt.rs"]
+mod adapt;
+
 const RAYS: u32 = 56;
 
 pub fn refine(m: &mut Mesh, most: f32, limit: usize) {
@@ -87,20 +90,22 @@ pub fn register(reg: &mut Registry) {
         let apart = !near.is_empty() || args::b(a, "sparse", false);
         let ids: Vec<String> = ids.into_iter().filter(|i| !skip.contains(i) && st.objs.peek(i).is_some_and(|o| o.mesh.nt() > 0 && !(apart && light(o)))).collect();
         let around: Vec<(&String, &crate::stage::Obj)> = st.objs.iter().filter(|x| !light(x.1) && !skip.contains(x.0) && (near.is_empty() || near.contains(x.0))).collect();
-        let how = format!("{:?}{:?}{:?}{:?}{:?}{apart}{}", a["amount"], a["samples"], a["slack"], a["coarse"], a["wear"], ids.len());
-        let keys = crate::shade_memo::keys(st, &ids, &around, &how);
-        let had = crate::par::rows(ids.len() as u32, &|i| crate::shade_memo::had(keys[i as usize]));
+        let spare = if apart { 1500 } else { 3000 };
+        let how = format!("{:?}|{:?}|{:?}|{:?}|{apart}|{spare}", a["amount"], a["samples"], a["slack"], a["coarse"]);
+        if !around.iter().any(|x| x.1.mesh.nt() > 0) { return Ok(json!({"objects": 0})); }
+        let wear = |k: &str| a["wear"][k].as_f64().unwrap_or(0.0) as f32;
+        let keys = crate::shade_memo::keys(st, &ids, &around, &how, wear);
+        let had = crate::par::rows(ids.len() as u32, &|i| crate::shade_memo::had(keys[i as usize].key));
         let near = if had.contains(&None) { crate::shade_memo::round(st, &around, |_| 0) } else { None };
         if near.is_none() && had.contains(&None) {
             return Ok(json!({"objects": 0}));
         }
         let none = crate::rays::Around::default().bare();
         let near = near.as_ref().unwrap_or(&none);
-        let (diag, bvh) = (dist(near.lo, near.hi), &near.rays);
+        let bvh = &near.rays;
         let amount = args::f(a, "amount", 0.8).clamp(0.0, 1.0);
         let n = args::u(a, "samples", if apart { 56 } else { 20 }).clamp(4, 128);
         let mut verts = 0;
-        let spare = if apart { (6_000 / ids.len().max(1)).clamp(200, 1500) } else { (36_000 / ids.len().max(1)).clamp(300, 3000) };
         let own: Vec<(Mesh, engine_core_mesh::Xf)> = ids.iter().map(|id| Ok((st.obj(id)?.mesh.clone(), st.obj(id)?.places()[0]))).collect::<Result<_, engine_api::ApiError>>()?;
         let slack = args::f(a, "slack", 0.0);
         let coarse = args::f(a, "coarse", 1.0).max(1.0);
@@ -109,17 +114,15 @@ pub fn register(reg: &mut Registry) {
                 return (**d).clone();
             }
             let (mut mesh, place) = own[i as usize].clone();
-            let one = { let (l, h) = mesh.bounds(); dist(l, h) * len(place.x) };
-            let edge = (diag / 45.0).min(one / 7.0).max(diag / 200.0) / len(place.x).max(1e-6);
+            let local = keys[i as usize].local;
+            let (one, reach) = (local.size, local.reach);
+            let edge = one / 45.0;
             let nt = mesh.nt();
-            if nt < 60_000 && !apart {
-                refine(&mut mesh, edge * coarse, nt * 2 + spare);
-            }
             let n = if apart && nt >= 60_000 { n.min(20) } else { n };
-            let reach = (diag * 0.12).min(one * 0.6).max(diag * 0.01);
             let old: Vec<f32> = mesh.mats.iter().map(|k| a["wear"][k].as_f64().unwrap_or(0.0) as f32).collect();
-            let shut = |p: V3, nn: V3| {
-                let o = madd(p, nn, diag * 2e-4);
+            let cache = keys[i as usize].samples();
+            let shut = |p: V3, nn: V3| cache.at(p, nn, || {
+                let o = local.origin(p, nn);
                 let (t, b) = { let t = perp(nn); (t, cross(nn, t)) };
                 let mut open = 0f32;
                 for s in 0..n {
@@ -130,9 +133,12 @@ pub fn register(reg: &mut Registry) {
                     open += bvh.hit(o, d, 0.0, reach).map_or(1.0, |h| (h.t / reach).min(1.0) * 0.8);
                 }
                 sm(0.08, 0.95, 1.0 - open / n as f32) * amount
-            };
-            let tone = |p: V3, nn: V3, k: f32, conv: f32| -> [f32; 3] {
-                let shut = shut(p, nn);
+            });
+            let few = mesh.nv() < 4096 && had.iter().filter(|h| h.is_none()).count() > 6;
+            let ao = if !apart && nt < 60_000 && coarse < 20.0 && (amount > 0.0 || old.iter().any(|k| *k > 0.0)) {
+                adapt::refine(&mut mesh, place, &keys[i as usize], edge * coarse, nt * 2 + spare, &old, few, &shut)
+            } else { Vec::new() };
+            let tone = |p: V3, shut: f32, k: f32, conv: f32| -> [f32; 3] {
                 if k <= 0.0 {
                     return [1.0 - shut * 0.72, 1.0 - shut * 0.75, 1.0 - shut * 0.78];
                 }
@@ -142,7 +148,6 @@ pub fn register(reg: &mut Registry) {
                 let base = 1.0 - 0.26 * k * (1.0 - rub);
                 [0.68, 0.76, 0.86].map(|c| (base * (1.0 - dirt * c)).clamp(0.0, 1.0))
             };
-            let few = mesh.nv() < 4096 && had.iter().filter(|h| h.is_none()).count() > 6;
             let placed = |m: &Mesh| { let mut w = m.clone(); w.transform(place); w };
             if apart && nt < 60_000 {
                 crate::flip::flip(&mut mesh);
@@ -156,11 +161,11 @@ pub fn register(reg: &mut Registry) {
             }
             let mut conv = if old.iter().any(|x| *x > 0.0) { crate::bake2::convexity_even(&w, (one * 0.02).max(1e-5), 1) } else { vec![0.0; mesh.nv()] };
             let vast = apart && nt >= 60_000 && worn.iter().all(|x| *x <= 0.0);
-            let mut col: Vec<[f32; 3]> = if vast { crate::dim::dims(&[(&w, reach)], &|_, v| shut(w.pos[v], norm_or(w.nrm[v], Y))).remove(0).into_iter().map(|s| [1.0 - s * 0.72, 1.0 - s * 0.75, 1.0 - s * 0.78]).collect() } else { spread(few, w.nv().div_ceil(512) as u32, &|r| (r as usize * 512..((r as usize + 1) * 512).min(w.nv())).map(|v| tone(w.pos[v], norm_or(w.nrm[v], Y), worn[v], conv[v])).collect::<Vec<_>>()).into_iter().flatten().collect() };
+            let mut col: Vec<[f32; 3]> = if vast { crate::dim::dims(&[(&w, reach)], &|_, v| shut(w.pos[v], norm_or(w.nrm[v], Y))).remove(0).into_iter().map(|s| [1.0 - s * 0.72, 1.0 - s * 0.75, 1.0 - s * 0.78]).collect() } else { spread(few, w.nv().div_ceil(512) as u32, &|r| (r as usize * 512..((r as usize + 1) * 512).min(w.nv())).map(|v| tone(w.pos[v], ao.get(v).copied().unwrap_or_else(|| shut(w.pos[v], norm_or(w.nrm[v], Y))), worn[v], conv[v])).collect::<Vec<_>>()).into_iter().flatten().collect() };
             if apart && nt < 60_000 && coarse < 20.0 {
                 let area: f32 = (0..w.nt()).map(|t| { let p = w.tri_pos(t); len(cross(sub(p[1], p[0]), sub(p[2], p[0]))) * 0.5 }).sum();
                 let thick = area / (3.1416 * one.max(1e-6));
-                let least = edge.max(slack * 40.0) * len(place.x);
+                let least = edge.max(slack * 40.0);
                 let mut seen: HashMap<(u32, u32), [f32; 3]> = HashMap::new();
                 for _ in 0..8 {
                     let class = engine_core_mesh::topo::weld(&w.pos, 0.0).class;
@@ -174,23 +179,31 @@ pub fn register(reg: &mut Registry) {
                     let got = spread(few, fresh.len().div_ceil(128) as u32, &|r| {
                         fresh[r as usize * 128..((r as usize + 1) * 128).min(fresh.len())].iter().map(|(a, b)| {
                             let (i, j) = (*a as usize, *b as usize);
-                            tone(mul(add(w.pos[i], w.pos[j]), 0.5), norm_or(add(w.nrm[i], w.nrm[j]), Y), (worn[i] + worn[j]) * 0.5, (conv[i] + conv[j]) * 0.5)
+                            let p = mul(add(w.pos[i], w.pos[j]), 0.5);
+                            tone(p, shut(p, norm_or(add(w.nrm[i], w.nrm[j]), Y)), (worn[i] + worn[j]) * 0.5, (conv[i] + conv[j]) * 0.5)
                         }).collect::<Vec<_>>()
                     });
                     seen.extend(fresh.iter().copied().zip(got.into_iter().flatten()));
-                    let off = |e: &(u32, u32)| {
-                        let (Some(c), [p, q]) = (seen.get(e), [col[e.0 as usize], col[e.1 as usize]]) else { return 0.0 };
-                        let most = 0.07 * coarse.sqrt() * (diag * 0.25 / far(e).min(thick * 2.5).max(1e-6)).clamp(1.0, 3.0);
-                        (0..3).map(|k| (c[k] - (p[k] + q[k]) * 0.5).abs()).fold(0f32, f32::max) / most
-                    };
                     let mut long: HashMap<(u32, u32), f32> = HashMap::new();
                     for t in 0..w.nt() {
-                        let e = ends(t);
-                        let bad = e.iter().map(off).fold(0f32, f32::max);
-                        if bad > 1.0 {
-                            let cut = e.into_iter().max_by(|a, b| far(a).total_cmp(&far(b)).then(b.cmp(a))).unwrap_or(e[0]);
-                            let s = long.entry(spot(cut.0, cut.1)).or_insert(0.0);
-                            *s = s.max(bad);
+                        let [a, b, c] = w.tri_pos(t);
+                        let twice = len(cross(sub(b, a), sub(c, a)));
+                        for e in ends(t) {
+                            let Some(mid) = seen.get(&e) else { continue };
+                            let span = far(&e);
+                            if span <= least { continue; }
+                            let (p, q) = (col[e.0 as usize], col[e.1 as usize]);
+                            let residual = (0..3).map(|k| (mid[k] - (p[k] + q[k]) * 0.5).abs()).fold(0f32, f32::max);
+                            let most = 0.07 * coarse.sqrt() * (one * 0.25 / span.min(thick * 2.5).max(1e-6)).clamp(1.0, 3.0);
+                            if residual <= most { continue; }
+                            let width = twice / span;
+                            let support = (width / least.min(span * 0.16)).clamp(0.0, 1.0);
+                            let weight = 0.60 + 0.40 * support.sqrt();
+                            let bad = residual * weight / most;
+                            if bad > 1.0 {
+                                let s = long.entry(spot(e.0, e.1)).or_insert(0.0);
+                                *s = s.max(bad);
+                            }
                         }
                     }
                     let mut worst: Vec<(f32, (u32, u32))> = long.into_iter().map(|(e, s)| (s, e)).collect();
@@ -210,10 +223,11 @@ pub fn register(reg: &mut Registry) {
                     w = placed(&mesh);
                 }
             }
+            cache.save();
             (mesh, col)
         });
         for (k, d) in done.iter().enumerate().filter(|x| had[x.0].is_none()) {
-            crate::shade_memo::keep(keys[k], std::sync::Arc::new(d.clone()));
+            crate::shade_memo::keep(keys[k].key, std::sync::Arc::new(d.clone()));
         }
         for (id, (mesh, col)) in ids.iter().zip(done) {
             verts += col.len();
@@ -250,50 +264,45 @@ pub fn register(reg: &mut Registry) {
         if around.is_empty() || units.len() < 2 && !whose.contains(&u32::MAX) {
             return Ok(json!({"objects": 0}));
         }
-        let (lo, hi) = crate::rays::span(&around.iter().map(|x| x.1).collect::<Vec<_>>());
-        let diag = dist(lo, hi);
         let (mut todo, mut fresh) = (Vec::new(), Vec::new());
         for (k, id) in units.iter().enumerate().flat_map(|(k, l)| l.iter().map(move |i| (k as u32, i))) {
             let Some(ob) = st.objs.peek(id).filter(|o| o.inst.is_empty() && o.mesh.nv() > 0 && !sheer.contains(id)) else { continue };
-            let (l, h) = if ob.xf == engine_core_mesh::Xf::ID { let f = crate::shade_memo::form(st, id, ob); (f.1, f.2) } else { ob.bounds() };
-            let reach = (diag * 0.1).min(dist(l, h) * 0.6).max(diag * 0.01);
-            let (lo, hi) = (sub(l, [reach; 3]), add(h, [reach; 3]));
-            let others: Vec<&crate::shade_memo::Spot> = spots.iter().filter(|b| whose[b.3 as usize] != k && (0..3).all(|q| b.0[q] <= hi[q] && b.1[q] >= lo[q])).collect();
-            if others.is_empty() {
-                continue;
-            }
-            let key = crate::shade_memo::touch(st, id, &others, diag);
-            match crate::shade_memo::had(key) {
+            let boxes = spots.iter().filter(|b| whose[b.3 as usize] != k).copied();
+            let Some(area) = crate::shade_memo::touch(st, id, RAYS, boxes) else { continue };
+            match crate::shade_memo::had(area.key) {
                 Some(d) => todo.push((id.clone(), d.1.iter().map(|x| x[0]).collect())),
                 None => {
                     let mut w = ob.mesh.clone();
                     w.transform(ob.xf);
-                    fresh.push((k, id, w, reach, others, key));
+                    fresh.push((k, id, w, area));
                 }
             }
         }
         let all = if fresh.is_empty() { None } else { crate::shade_memo::round(st, &around, |i| whose[i]) };
+        let caches: Vec<_> = fresh.iter().map(|x| x.3.samples()).collect();
         let shut = |j: usize, v: usize| {
-            let (k, _, w, reach, others, _) = &fresh[j];
-            let (p, reach) = (w.pos[v], *reach);
-            let (Some(all), true) = (&all, others.iter().any(|b| (0..3).all(|q| p[q] >= b.0[q] - reach && p[q] <= b.1[q] + reach))) else { return 0.0 };
+            let (k, _, w, area) = &fresh[j];
+            let (p, reach) = (w.pos[v], area.local.reach);
+            let (Some(all), true) = (&all, area.possible(p)) else { return 0.0 };
             let nn = norm_or(w.nrm[v], Y);
-            let o = madd(p, nn, diag * 2e-4);
-            let (t, b) = { let t = perp(nn); (t, cross(nn, t)) };
-            let mut open = 0f32;
-            for s in 0..RAYS {
-                let u = (s as f32 + 0.5) / RAYS as f32;
-                let ph = 2.399_963 * s as f32;
-                let r = fm::sqrtf(u);
-                let d = norm(add(add(mul(t, r * fm::cosf(ph)), mul(b, r * fm::sinf(ph))), mul(nn, fm::sqrtf(1.0 - u))));
-                let mut own = 0;
-                open += all.rays.beyond(o, d, 0.0, reach, *k, &mut |t, _, _, _| all.who(t) != *k || { own += 1; own > 64 }).filter(|_| own <= 64).map_or(1.0, |h| (h.t / reach).min(1.0) * 0.8);
-            }
-            sm(0.08, 0.95, 1.0 - open / RAYS as f32) * 0.8
+            caches[j].at(p, nn, || {
+                let o = area.local.origin(p, nn);
+                let (t, b) = { let t = perp(nn); (t, cross(nn, t)) };
+                let mut open = 0f32;
+                for s in 0..RAYS {
+                    let u = (s as f32 + 0.5) / RAYS as f32;
+                    let ph = 2.399_963 * s as f32;
+                    let r = fm::sqrtf(u);
+                    let d = norm(add(add(mul(t, r * fm::cosf(ph)), mul(b, r * fm::sinf(ph))), mul(nn, fm::sqrtf(1.0 - u))));
+                    open += all.contact(o, d, reach, *k).map_or(1.0, |h| (h.t / reach).min(1.0) * 0.8);
+                }
+                sm(0.08, 0.95, 1.0 - open / RAYS as f32) * 0.8
+            })
         };
-        let made = crate::dim::dims(&fresh.iter().map(|x| (&x.2, x.3)).collect::<Vec<_>>(), &shut);
-        for ((_, id, _, _, _, key), dim) in fresh.iter().zip(made) {
-            crate::shade_memo::keep(*key, std::sync::Arc::new((Mesh::new(), dim.iter().map(|x| [*x, 0.0, 0.0]).collect())));
+        let made = crate::dim::dims(&fresh.iter().map(|x| (&x.2, x.3.local.reach)).collect::<Vec<_>>(), &shut);
+        for cache in caches { cache.save(); }
+        for ((_, id, _, area), dim) in fresh.iter().zip(made) {
+            crate::shade_memo::keep(area.key, std::sync::Arc::new((Mesh::new(), dim.iter().map(|x| [*x, 0.0, 0.0]).collect())));
             todo.push(((*id).clone(), dim));
         }
         todo.retain(|x| x.1.iter().any(|d| *d >= 0.004));

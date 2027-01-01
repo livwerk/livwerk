@@ -122,6 +122,7 @@
       return this;
     }
     named(name) {
+      K.touch(this.parent);
       this.name = String(name);
       return this;
     }
@@ -213,15 +214,16 @@
     }
     clone(name, o) {
       if (o) return K.identify(this.clone(name), o, true);
-      if (K.sealed(this)) return Object.assign(K.again(this), { name: name ?? this.name, tagged: this.tagged, size: this.size, flip: this.flip, how: this.how, nudges: [...this.nudges], afloat: this.afloat, through: this.through });
+      if (K.sealed(this)) return Object.assign(K.again(this), { name: name ?? this.name, key: undefined, frozen: this.frozen, tagged: this.tagged, size: this.size, flip: this.flip, how: this.how, nudges: [...this.nudges], afloat: this.afloat, through: this.through });
       const c = new Piece(name ?? this.name, this.kind, this.spec, { ...this.opts });
-      Object.assign(c, { stretch: this.stretch, size: this.size, flip: this.flip, how: this.how, nudges: [...this.nudges], path: this.path, soft: this.soft, game: this.game, unit: this.unit, own: this.own, redo: this.redo, asis: this.asis, scan: this.scan, taken: this.taken, stood: this.stood, raw: this.raw, born: this.born, afloat: this.afloat, through: this.through, crew: this.crew, zones: this.zones, laid: this.laid, tagged: this.tagged, wiring: this.wiring, born: this.born });
+      Object.assign(c, { frozen: this.frozen, stretch: this.stretch, size: this.size, flip: this.flip, how: this.how, nudges: [...this.nudges], path: this.path, soft: this.soft, game: this.game, unit: this.unit, own: this.own, redo: this.redo, asis: this.asis, scan: this.scan, taken: this.taken, stood: this.stood, raw: this.raw, born: this.born, afloat: this.afloat, through: this.through, crew: this.crew, zones: this.zones, laid: this.laid, tagged: this.tagged, wiring: this.wiring, born: this.born });
       if (this.kids.length) {
         const map = new Map();
         for (const k of this.kids) {
           const placed = k.local(), value = initialValue(k);
           const f = value ? K.jointFrame(k, placed, -value) : placed;
           const d = k.clone();
+          d.key = k.key;
           d.how = () => f;
           d.nudges = [];
           d.size = 1;

@@ -213,7 +213,7 @@ fn read(a: &Value) -> Result<(World, Job), ApiError> {
         let what = match r["what"].as_str().unwrap_or_default() {
             "mate" => What::Mate, "align" => What::Align, "coaxial" => What::Coaxial, "distance" => What::Distance, "angle" => What::Angle, "tangent" => What::Tangent,
             "on" => What::On, "pin" => What::Pin, "hinge" => What::Hinge, "rail" => What::Rail,
-            x => return Err(ApiError::not_found(format!("没有 {x} 这种关系"))),
+            x => return Err(ApiError::not_found(format!("Unknown relation {x}"))),
         };
         let k = if matches!(what, What::Hinge | What::Angle) { DEG } else { 1.0 };
         rules.push(Rule { what, a: end(&r["a"]), b: end(&r["b"]), gap: r["gap"].as_f64().unwrap_or(0.0), value: r["value"].as_f64().map(|x| x * k), range: r["range"][0].as_f64().zip(r["range"][1].as_f64()).map(|(x, y)| [x * k, y * k]), spin: r["spin"].as_f64().map(|x| x * DEG), inside: r["inside"] == true, sense: r["sense"].as_f64().filter(|_| matches!(what, What::Hinge | What::Coaxial | What::Align)).unwrap_or(0.0) });

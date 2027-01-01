@@ -17,7 +17,7 @@ pub fn merged(l: Vec<Issue>) -> Vec<(Issue, usize)> {
 }
 
 pub fn worded(i: &Issue, same: usize) -> String {
-    let fix = i.fix.filter(|_| i.kind != "Detached fragment").map_or(String::new(), |f| format!(":{}", shift(f)));
-    let more = if same > 0 { format!("({same} similar issues)") } else { String::new() };
+    let fix = i.fix.filter(|_| i.kind != "Detached fragment").map_or(String::new(), |f| format!(": {}", shift(f)));
+    let more = if same > 0 { format!(" ({same} similar issues)") } else { String::new() };
     format!("{}{fix}{more}", i.text)
 }

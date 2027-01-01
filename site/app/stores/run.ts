@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import type { ForgeError, ForgeIssue, ForgeLog, ForgeReport, ForgeRuntime, ForgeStatus, RunResult } from '~/forge/types'
 import { useProject } from './project'
 import { usePrefs } from './prefs'
+import { guarded, guardResult } from '~/lib/guard/gate'
 
 export interface Spot {
   file: string
@@ -16,10 +17,11 @@ export interface LogLine extends ForgeLog {
 }
 
 const LOG_LIMIT = 1000
-const SETTLE = 300
+const SETTLE = 320
 
 type Preview = 'sketch' | 'run'
 type Mode = Preview | 'export'
+export type Target = { part: string } | { file: string } | { section: string }
 
 export const useRun = defineStore('run', () => {
   const files = useProject()
@@ -28,7 +30,11 @@ export const useRun = defineStore('run', () => {
   const gpuReady = ref(false)
   const progress = ref<number | null>(null)
   let download: AbortController | undefined
-  let cached = false
+  const target = shallowRef<Target | null>(null)
+  const quality = ref<'progressive' | 'draft' | 'full'>('progressive')
+  const phase = ref<Mode | null>(null)
+  const draftMs = shallowRef<RunResult['ms'] | null>(null)
+  let session = 0
   const status = ref<ForgeStatus>({ stage: 'download', progress: 0 })
   const version = ref('')
   const running = ref(false)
@@ -50,14 +56,13 @@ export const useRun = defineStore('run', () => {
   let turn = 0
   let count = 0
   let timer: ReturnType<typeof setTimeout> | undefined
-  let settle: ReturnType<typeof setTimeout> | undefined
-  let job: Mode | null = null
-  let next: Preview | null = null
   let queue: LogLine[] = []
   let frame = 0
 
   function log(line: ForgeLog) {
+    if (!running.value) return
     queue.push({ ...line, key: ++count })
+    if (queue.length > LOG_LIMIT) queue.shift()
     frame ||= requestAnimationFrame(() => {
       frame = 0
       logs.value = [...logs.value, ...queue].slice(-LOG_LIMIT)
@@ -67,177 +72,222 @@ export const useRun = defineStore('run', () => {
 
   async function boot(locale: string) {
     if (runtime) return
+    const mine = ++session
     const { createForge } = await import('~/forge')
-    runtime = createForge({ locale })
-    runtime.onStatus((s) => (status.value = s))
-    runtime.onLog(log)
-    runtime.ready.then(
-      async (r) => {
-        version.value = r.version
-        types.value = (await runtime?.types().catch(() => [])) ?? []
-      },
-      (e) => (status.value = { stage: 'failed', message: String(e?.message ?? e) }),
-    )
+    if (mine !== session) return
+    const host = runtime = createForge({ locale })
+    host.onStatus(s => { if (runtime === host) status.value = s })
+    host.onLog(log)
+    host.ready.then(async r => {
+      if (runtime !== host) return
+      version.value = r.version
+      const list = await host.types().catch(() => [])
+      if (runtime === host) types.value = list
+    }, e => {
+      if (runtime === host) status.value = { stage: 'failed', message: String(e?.message ?? e) }
+    })
   }
 
-  function hush() {
+  function cancel() {
     clearTimeout(timer)
-    clearTimeout(settle)
-    next = null
-  }
-
-  watch(() => prefs.saved.auto, (auto) => {
-    if (!auto) hush()
-  }, { flush: 'sync' })
-
-  async function call(mode: Mode): Promise<RunResult | null> {
-    if (!runtime || !files.loaded) return null
-    if (villa.value && !gpuReady.value) return null
-    download?.abort()
-    download = undefined
-    progress.value = null
-    cached = false
-    const mine = ++turn
-    if (running.value) runtime.stop()
-    next = null
-    job = mode
-    running.value = true
-    stale.value = false
-    since.value = performance.now()
-    logs.value = []
-    queue = []
-    const { entry, files: sources, vars } = files.project
-    let result: RunResult
-    try {
-      if (villa.value) {
-        const controller = download = new AbortController()
-        const { villaCache } = await import('~/lib/viewer/villa-cache')
-        const preview = await villaCache(files.project, controller.signal, p => { if (mine === turn) progress.value = p })
-        if (mine !== turn) return null
-        progress.value = null
-        download = undefined
-        if (preview) {
-          cached = true
-          running.value = false
-          return { id: mine, ok: true, cancelled: false, error: null, ...preview, ms: {total: 0, script: 0} }
-        }
-      }
-      result = await runtime.run({
-        files: { ...sources },
-        entry,
-        vars: { ...vars },
-        sketch: mode === 'sketch',
-        check: mode === 'run' && prefs.saved.check,
-      })
-    } catch (e) {
-      result = { id: 0, ok: false, cancelled: false, glb: null, report: null, error: { message: String((e as Error)?.message ?? e) }, ms: { total: 0, script: 0 } }
-    }
-    if (mine !== turn) return null
-    progress.value = null
-    download?.abort()
-    download = undefined
-    running.value = false
-    job = null
-    if (!result.cancelled) return result
-    stale.value = true
-    return null
-  }
-
-  async function launch(mode: Preview) {
-    const epoch = files.epoch
-    const result = await call(mode)
-    if (!result) return
-    error.value = result.error
-    if (result.ok && result.report) {
-      report.value = result.report
-      rough.value = mode === 'sketch'
-      if (mode === 'run') {
-        ms.value = result.ms
-        checked.value = result.report
-      }
-    }
-    if (result.glb) {
-      glb.value = result.glb
-      owner.value = epoch
-    }
-    if (next) launch(next)
-  }
-
-  function ask(mode: Preview) {
-    if (running.value && job === 'sketch') next = mode
-    else launch(mode)
-  }
-
-  function start() {
-    hush()
-    return launch('run')
-  }
-
-  function live() {
-    clearTimeout(timer)
-    clearTimeout(settle)
-    if (villa.value) {
-      stale.value = true
-      timer = setTimeout(start, 550)
-      return
-    }
-    ask('sketch')
-    settle = setTimeout(() => ask('run'), SETTLE)
-  }
-
-  function soon(delay = 350) {
-    hush()
-    stale.value = true
-    if (villa.value) {
-      timer = setTimeout(start, Math.max(delay, 1500))
-      return
-    }
-    timer = setTimeout(() => {
-      launch('sketch')
-      settle = setTimeout(() => ask('run'), SETTLE)
-    }, delay)
-  }
-
-  async function finest() {
-    hush()
-    if (cached && !stale.value && glb.value) return glb.value
-    const result = await call('export')
-    if (result?.error) error.value = result.error
-    return result?.glb ?? null
-  }
-
-  function stop() {
-    hush()
     turn++
     download?.abort()
     download = undefined
     progress.value = null
-    job = null
-    runtime?.stop()
+    if (running.value) runtime?.stop()
+    phase.value = null
     running.value = false
+    queue = []
+  }
+
+  function stop() {
+    cancel()
     stale.value = true
   }
 
-  function clear() {
-    stop()
-    cached = false
+  function resetView() {
     glb.value = null
     report.value = null
     checked.value = null
     rough.value = false
     error.value = null
     ms.value = null
+    draftMs.value = null
     logs.value = []
+    owner.value = -1
+  }
+
+  function clear() {
+    stop()
+    runtime?.reset()
+    resetView()
+    target.value = null
+    spot.value = null
     selected.value = ''
   }
 
   function shutdown() {
-    stop()
+    session++
+    clear()
     runtime?.dispose()
     runtime = null
     version.value = ''
+    types.value = []
     status.value = { stage: 'download', progress: 0 }
   }
+
+  async function compile(mode: Mode, mine: number, host: ForgeRuntime): Promise<RunResult> {
+    const protectedBuild = guarded(files)
+    const formal = mode === 'export' || protectedBuild
+    const scope = formal ? null : target.value
+    const project = files.project
+    const module = scope && 'file' in scope ? scope.file : ''
+    const isolate = scope && 'part' in scope ? scope.part : undefined
+    const vars = { ...project.vars }
+    if (scope && 'section' in scope) vars.only = scope.section
+    if (villa.value && !scope) {
+      const controller = download = new AbortController()
+      const { villaCache } = await import('~/lib/viewer/villa-cache')
+      const preview = await villaCache(project, controller.signal, p => { if (mine === turn) progress.value = p })
+      controller.signal.throwIfAborted()
+      if (preview) return { id: mine, ok: true, cancelled: false, error: null, ...preview, ms: { total: performance.now() - since.value, script: 0, villa: 1 } }
+    }
+    const result = await host.run({
+      files: project.files,
+      entry: module || project.entry,
+      vars: module ? {} : vars,
+      sketch: mode === 'sketch',
+      check: protectedBuild || (mode === 'run' && !scope && prefs.saved.check),
+      preview: !formal,
+      cold: formal,
+      isolate,
+    })
+    if (module && result.report) result.report.params = []
+    return result
+  }
+
+  async function build(mode: Mode) {
+    cancel()
+    if (!runtime || !files.loaded || (villa.value && !gpuReady.value && mode !== 'export')) return null
+    const mine = turn
+    const epoch = files.epoch
+    const protect = guarded(files)
+    if (protect && mode !== 'export') mode = 'run'
+    running.value = true
+    phase.value = mode
+    since.value = performance.now()
+    logs.value = []
+    try {
+      const result = await compile(mode, mine, runtime)
+      if (mine !== turn || epoch !== files.epoch || result.cancelled) return null
+      if (!result.ok || result.error || !result.report) {
+        error.value = result.error ?? { message: 'Preview unavailable' }
+        stale.value = true
+        checked.value = null
+        return null
+      }
+      if (protect || guarded(files)) {
+        const current = () => mine === turn && files.epoch === epoch
+        await guardResult(files, result, current)
+        if (!current()) return null
+      }
+      if (mode === 'export') return result.glb
+      error.value = null
+      stale.value = false
+      report.value = result.report
+      rough.value = mode === 'sketch'
+      if (rough.value) draftMs.value = result.ms
+      ms.value = result.ms
+      checked.value = rough.value ? null : result.report
+      owner.value = epoch
+      if (mode === 'run' && selected.value && !result.report.objects.some(o => o.id === selected.value)) selected.value = ''
+      glb.value = result.glb
+      return result.glb
+    } catch (e) {
+      if (mine !== turn) return null
+      error.value = { message: String((e as Error)?.message ?? e) }
+      stale.value = true
+      checked.value = null
+      return null
+    } finally {
+      if (mine === turn) {
+        progress.value = null
+        download?.abort()
+        download = undefined
+        running.value = false
+        phase.value = null
+      }
+    }
+  }
+
+  async function start() {
+    draftMs.value = null
+    await build(quality.value === 'draft' && (!villa.value || target.value) ? 'sketch' : 'run')
+  }
+
+  async function progressive() {
+    if (guarded(files) || quality.value !== 'progressive') return start()
+    const began = performance.now()
+    const work = build('sketch')
+    const mine = turn
+    await work
+    if (turn !== mine || !runtime) return
+    const lag = Math.max(60, SETTLE - (performance.now() - began))
+    timer = setTimeout(() => { if (mine === turn) void build('run') }, lag)
+  }
+
+  function soon(delay = 180) {
+    stop()
+    const mine = turn
+    const large = villa.value && !target.value
+    timer = setTimeout(() => {
+      if (mine !== turn) return
+      if (large) void start()
+      else void progressive()
+    }, large ? Math.max(500, delay) : Math.min(180, delay))
+  }
+
+  function live() {
+    soon(32)
+  }
+
+  function preview(scope: Target | null) {
+    if (scope && guarded(files)) {
+      error.value = { message: 'Local builds are disabled while protection is active.' }
+      return Promise.resolve()
+    }
+    stop()
+    target.value = scope
+    resetView()
+    selected.value = scope && 'part' in scope ? scope.part : ''
+    return villa.value && !scope ? start() : progressive()
+  }
+
+  function finest() {
+    return build('export')
+  }
+
+  function invalidate() {
+    stop()
+    logs.value = []
+    error.value = null
+    checked.value = null
+    draftMs.value = null
+    if (files.loaded && prefs.saved.auto && runtime) soon()
+  }
+
+  watch(() => files.epoch, clear, { flush: 'sync' })
+  watch([() => files.project.entry, () => files.project.files], invalidate, { deep: true, flush: 'sync' })
+  watch(() => JSON.stringify(files.project.vars, (key, v) => villa.value && key === 'shot' ? undefined : v), invalidate, { flush: 'sync' })
+  watch(() => files.project.vars.shot, () => {
+    if (villa.value && phase.value === 'export') stop()
+  }, { flush: 'sync' })
+  watch(() => prefs.saved.auto, auto => {
+    if (!auto) {
+      clearTimeout(timer)
+      if (phase.value === 'sketch') stop()
+    } else if (stale.value) soon()
+  }, { flush: 'sync' })
 
   function goto(file: string | undefined, line: number | undefined, column?: number, focus = true) {
     if (!line) return
@@ -256,5 +306,5 @@ export const useRun = defineStore('run', () => {
   const warnings = computed<string[]>(() => (error.value ? [] : (checked.value?.warnings ?? [])))
   const booting = computed(() => ['download', 'boot'].includes(status.value.stage) && !version.value)
 
-  return { villa, gpuReady, progress, status, version, running, stale, since, glb, report, rough, error, ms, logs, selected, spot, types, owner, issues, warnings, booting, boot, start, live, soon, finest, stop, clear, shutdown, goto, gotoPart }
+  return { target, quality, phase, draftMs, preview, villa, gpuReady, progress, status, version, running, stale, since, glb, report, rough, error, ms, logs, selected, spot, types, owner, issues, warnings, booting, boot, start, live, soon, finest, stop, clear, shutdown, goto, gotoPart }
 })

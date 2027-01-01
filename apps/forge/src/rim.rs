@@ -214,7 +214,7 @@ pub fn of_body(b: &Body, x: &Xf) -> Vec<Rim> {
 }
 
 pub fn told(l: &[Rim]) -> String {
-    l.iter().take(12).map(|r| format!("[{}]", halfway(&r.p).map(|x| format!("{:.3}", x)).join(", "))).collect::<Vec<_>>().join("、")
+    l.iter().take(12).map(|r| format!("[{}]", halfway(&r.p).map(|x| format!("{:.3}", x)).join(", "))).collect::<Vec<_>>().join(", ")
 }
 
 pub fn nearest(l: Vec<Rim>, p: V3) -> Option<Rim> {

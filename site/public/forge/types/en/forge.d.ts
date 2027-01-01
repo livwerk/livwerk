@@ -2866,6 +2866,7 @@ interface Piece {
   shift(o: Words): this;
   lay(to: Exclude<Side, "ownLeft" | "ownRight"> | V3, spin?: number): Piece;
   set(size: Record<string, unknown>): this;
+  freeze(): this;
   look(m: Look): this;
   material: Stock<any> | Hewn | Look;
   noise(o: number | Noise): this;
@@ -3072,7 +3073,9 @@ function distribute<T extends Piece>(objects: T[], o: { between: [Spot | V3, Spo
 var gem: Shape<{ radius: number; cut?: "brilliant" | "emerald" | "princess" | "rose"; color?: Hex } & Make>;
 var mat: { [k in "gold" | "silver" | "brass" | "copper" | "steel" | "chrome" | "satin" | "silk" | "velvet" | "glass" | "frostedGlass" | "ceramic" | "pearl" | "gem" | "emissive" | "plastic" | "rubber"]: (o?: MatHow) => Look };
 interface MatHow { color?: Hex; finish?: "polished" | "satin" | "brushed" | "aged"; glaze?: number; rough?: number; temperature?: number; power?: number; alpha?: number; weave?: number }
+interface LocalEdit { path: string; kind?: string; part?: string; set?: Record<string, unknown>; color?: Hex; look?: Skin; shift?: Words; spin?: number; scale?: number }
 var scene: {
+  edit(edits: LocalEdit[]): void;
   select(q: string | Choose): Selection;
   nearest(who: Who | V3, o?: { n?: number; within?: number }): Near[];
   above(who: Who, o?: { within?: number }): Near[]; below(who: Who, o?: { within?: number }): Near[];

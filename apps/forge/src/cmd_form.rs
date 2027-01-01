@@ -24,17 +24,17 @@ impl Shape for Form {
 pub(crate) fn sweep_mesh(parts: Vec<Part>, mats: Vec<String>, h: f32, relax: u32, crease: f32) -> Result<Mesh, ApiError> {
     let (lo, hi) = parts.iter().filter(|p| p.op == Op::Add).fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, sub(p.at, [p.reach; 3])), vmax(h, add(p.at, [p.reach; 3]))));
     if lo[0] > hi[0] {
-        return Err(args::bad("parts", "里至少要有一个 op: add 的零件", &json!(null)));
+        return Err(args::bad("parts", "needs at least one part with op: add", &json!(null)));
     }
     let ext = sub(hi, lo);
     let cells = ext.iter().map(|e| (e / h) as f64 + 4.0).product::<f64>();
     if cells > 6e10 || ext.iter().any(|e| e / h > 6000.0) {
-        return Err(ApiError::new("too_big", format!("格子太细:{:.0} × {:.0} × {:.0}", ext[0] / h, ext[1] / h, ext[2] / h)).hint("size 给大一点,先出大形,细处用 sculpt.stroke 的 detail 局部加密"));
+        return Err(ApiError::new("too_big", format!("Grid too fine: {:.0} × {:.0} × {:.0}", ext[0] / h, ext[1] / h, ext[2] / h)).hint("Use a larger size for the overall form and refine locally with detail in sculpt.stroke"));
     }
     let f = Form(parts.into_iter().map(Part::seal).collect());
     let mut s = vox::iso(lo, hi, h, &f);
     if s.tris.is_empty() {
-        return Err(ApiError::bad_args("什么都没剩下:零件比格子还小,或者全被挖掉了").with("cell", h).hint("size(格子边长)给小一点"));
+        return Err(ApiError::bad_args("Nothing is left: the parts are smaller than a grid cell or were cut away").with("cell", h).hint("Use a smaller size (grid cell)"));
     }
     vox::settle(&mut s, relax, &f);
     let mut m = Mesh::new();
@@ -129,7 +129,7 @@ pub(crate) fn spread(v: &[f32], n: usize) -> Vec<f32> {
 }
 
 fn axis_of(s: &str, key: &str, v: &Value) -> Result<usize, ApiError> {
-    ["x", "y", "z"].iter().position(|x| *x == s).ok_or_else(|| args::bad(key, "要是 x、y 或 z", v))
+    ["x", "y", "z"].iter().position(|x| *x == s).ok_or_else(|| args::bad(key, "must be x, y or z", v))
 }
 
 fn kind(st: &Stage, a: &Value) -> Result<(Kind, V3, V3), ApiError> {
@@ -200,20 +200,20 @@ fn kind(st: &Stage, a: &Value) -> Result<(Kind, V3, V3), ApiError> {
             let (lo, hi) = m.bounds();
             (Kind::Mesh { bvh: crate::ray::Bvh::build(&tris), wind: Wind::new(&tris), tris }, lo, hi)
         }
-        _ => return Err(args::bad("parts", "里的 kind 要是 ball、limb、lock、box、cylinder、torus、lathe、extrude、half 或 mesh", &a["kind"])),
+        _ => return Err(args::bad("parts", "kind must be ball, limb, lock, box, cylinder, torus, lathe, extrude, half or mesh", &a["kind"])),
     })
 }
 
 pub(crate) fn build(st: &Stage, a: &Value, blend0: f32, mats: &mut Vec<String>, mat0: &str) -> Result<Vec<Part>, ApiError> {
     let mut out = Vec::new();
-    let list = a["parts"].as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("parts", "要是一串零件", &a["parts"]))?;
+    let list = a["parts"].as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("parts", "must be a list of parts", &a["parts"]))?;
     for (i, p) in list.iter().enumerate() {
         let tag = |e: ApiError| e.with("part", i);
         let op = match args::s(p, "op", "add") {
             "add" => Op::Add,
             "cut" => Op::Cut,
             "keep" => Op::Keep,
-            _ => return Err(tag(args::bad("parts", "里的 op 要是 add、cut 或 keep", &p["op"]))),
+            _ => return Err(tag(args::bad("parts", "op must be add, cut or keep", &p["op"]))),
         };
         let mat = args::s(p, "mat", mat0).to_string();
         let mat = mats.iter().position(|m| *m == mat).unwrap_or_else(|| { mats.push(mat); mats.len() - 1 }) as u16;
@@ -250,7 +250,7 @@ pub(crate) fn build(st: &Stage, a: &Value, blend0: f32, mats: &mut Vec<String>, 
         }
         for xf in places {
             let (kind, lo, hi) = kind(st, p).map_err(tag)?;
-            let inv = xf.inverse().ok_or_else(|| tag(args::bad("scale", "不能是 0", &p["scale"])))?;
+            let inv = xf.inverse().ok_or_else(|| tag(args::bad("scale", "must not be 0", &p["scale"])))?;
             let shrink = len(xf.x).min(len(xf.y)).min(len(xf.z));
             let (mut at, mut reach) = ([0.0; 3], f32::INFINITY);
             if lo[0].is_finite() {
@@ -258,7 +258,7 @@ pub(crate) fn build(st: &Stage, a: &Value, blend0: f32, mats: &mut Vec<String>, 
                 let e = mul(sub(hi, lo), 0.5);
                 reach = (0..8).map(|k| len(xf.dir([0, 1, 2].map(|a| if k >> a & 1 == 0 { e[a] } else { -e[a] })))).fold(0f32, f32::max) + grow.max(0.0) + noise.map_or(0.0, |n| n.0.abs());
             } else if op == Op::Add {
-                return Err(tag(args::bad("parts", "里的 half 是无限大的半空间,只能 op: cut 或 keep", &p["kind"])));
+                return Err(tag(args::bad("parts", "half is an infinite half-space and only works with op: cut or keep", &p["kind"])));
             }
             out.push(Part { kind, op, blend, inv, shrink, grow, noise, mat, at, reach, loose: 1.0 });
         }

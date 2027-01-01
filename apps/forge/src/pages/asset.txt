@@ -1,6 +1,0 @@
-实拍素材(Poly Haven,CC0,可商用)。脚本里直接引:
-  import planks from "asset:brown_planks_03"  材质
-  import dusk from "asset:kloofendal_43d_clear"  天光,带背景
-  import chair from "asset:ArmChair_01"  扫描模型,真实尺寸
-  box("floor", { size: [4, 0.05, 4] }).look(planks)  细调:planks({ tile: 1.5, color: "#ddd", on: [叠纹理] })
-  sky: () => dusk({ turn: 90, gain: 1.2, blur: 0.2 })  写在 render、shot 里;show: false 只照不露

@@ -8,7 +8,7 @@
       return engine.call(name, a);
     } catch (e) {
       if (!(e instanceof EngineError)) throw e;
-      throw new Error((who ? who + ":" : "") + e.detail + (e.hint ? ". " + e.hint : ""));
+      throw new Error((who ? who + ": " : "") + e.detail + (e.hint ? ". " + e.hint : ""));
     }
   };
   K.glance = (fn) => {
@@ -41,7 +41,7 @@
   };
   const bodyOf = (p) => {
     if (p.body?.stamp !== (p.stamp ?? 0) || !p.body) {
-      const t = K.glance(() => K.tell(p)), { key, ready } = engine.call("__feel", { op: "has", desc: t.desc, objs: t.objs, unit: K.sealed(p) ? p.seal.unit : undefined });
+      const t = K.glance(() => K.tell(p)), { key, ready } = engine.call("__feel", { op: "has", desc: t.desc, objs: t.objs, unit: K.sealed(p) && p.seal.query === t.desc ? p.seal.unit : undefined });
       if (!ready) K.glance(() => raise(p, key));
       p.body = { stamp: p.stamp ?? 0, key };
     }
@@ -182,7 +182,7 @@
   K.preview = ({ view, cell, path, pixels }) => {
     const out = { view, cell };
     if (path) {
-      API.forge.view.sheet({ path, views: [view], cell, aa: 1 });
+      API.forge.view.sheet({ path, views: view.split(","), cell, aa: 1 });
       out.path = path;
     }
     if (!pixels.length) return out;

@@ -1,6 +1,6 @@
 export const brand = {
   name: 'Livwerk',
-  version: '0.10.1',
+  version: '0.11.0',
   cli: 'livwerk',
   ext: '.livwerk.js',
   entry: 'main.livwerk.js',

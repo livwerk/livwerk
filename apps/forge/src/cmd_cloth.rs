@@ -17,12 +17,12 @@ fn pair(a: &Value, key: &str, default: V2) -> Result<V2, ApiError> {
         [] if a[key].is_null() => Ok(default),
         [x] if x >= 0.0 => Ok([x; 2]),
         [x, y] if x >= 0.0 && y >= 0.0 => Ok([x, y]),
-        _ => Err(args::bad(key, "要是一个数或 [横, 竖] 两个数", &a[key])),
+        _ => Err(args::bad(key, "must be a number or [across, down]", &a[key])),
     }
 }
 
 fn side(v: &Value, who: &str) -> Result<String, ApiError> {
-    v.as_u64().map(|k| k.to_string()).or_else(|| v.as_str().filter(|s| SIDES.contains(s)).map(str::to_string)).ok_or_else(|| args::bad(who, "的边要写 top、right、bottom、left 之一;任意外形的写第几段", v))
+    v.as_u64().map(|k| k.to_string()).or_else(|| v.as_str().filter(|s| SIDES.contains(s)).map(str::to_string)).ok_or_else(|| args::bad(who, "edge must be top, right, bottom or left; free outlines use a segment number", v))
 }
 
 fn shape(a: &Value, k: usize) -> Result<Option<Shape>, ApiError> {
@@ -32,10 +32,10 @@ fn shape(a: &Value, k: usize) -> Result<Option<Shape>, ApiError> {
     let outline = args::v2s(a, "outline", 3)?;
     let cuts: Vec<usize> = if a["cuts"].is_array() { args::floats(a, "cuts").iter().map(|x| *x as usize).collect() } else { (0..outline.len()).collect() };
     if cuts.len() < 2 || cuts.windows(2).any(|w| w[0] >= w[1]) || cuts.iter().any(|c| *c >= outline.len()) {
-        return Err(args::bad("cuts", format!("第 {k} 片要从小到大、不重复,至少两个 outline 点号"), &a["cuts"]));
+        return Err(args::bad("cuts", format!("panel {k} needs at least two increasing outline point numbers"), &a["cuts"]));
     }
     if crate::sew_panel::area(&outline) > 0.0 {
-        return Err(args::bad("outline", format!("第 {k} 片转反了:y 朝上时要顺时针"), &a["outline"]));
+        return Err(args::bad("outline", format!("panel {k} is wound the wrong way: clockwise with y up"), &a["outline"]));
     }
     Ok(Some(Shape { outline, cuts, place: args::place(a)?, wrap: pair(a, "wrap", [0.0; 2])?, grade: pair(a, "grade", [1.0; 2])? }))
 }
@@ -67,12 +67,12 @@ fn cut(a: &Value, k: usize) -> Result<Cut, ApiError> {
         None => pair(a, "size", [0.0, 0.0])?,
     };
     if size[0] < cell * 4.0 || size[1] < cell * 4.0 || size[0] * size[1] / (cell * cell) > 600_000.0 {
-        return Err(args::bad("size", format!("第 {k} 片要给 [宽, 长](米),按 cell 分格后不少于 4 格、总共不超过 60 万格"), &a["size"]));
+        return Err(args::bad("size", format!("panel {k} needs [width, length] in meters, giving at least 4 and at most 600,000 cells"), &a["size"]));
     }
     let bands = list(&a["bands"]).iter().map(|b| Ok(Band { side: side(&b["side"], "bands")?, wide: args::pos(b, "width", 0.05)?, weight: args::pos(b, "weight", 1.0)?, bend: args::pos(b, "bend", 1.0)?, roll: args::f(b, "roll", 0.0), stitch: args::f(b, "stitch", 0.0) })).collect::<Result<_, ApiError>>()?;
     let beads = list(&a["beads"]).iter().map(|b| Ok(Bead { at: pair(b, "at", [0.0; 2])?, kg: args::pos(b, "weight", 0.02)?, wide: args::pos(b, "width", 0.02)? })).collect::<Result<_, ApiError>>()?;
     let g = &a["shirr"];
-    let shirr = if g.is_null() { None } else if shape.is_none() { return Err(args::bad("shirr", "只有任意外形的裁片(outline)能抽褶", g)); } else { Some(Shirr { side: args::u(g, "side", 0) as usize, each: args::pos(g, "each", 0.006)?, fade: args::pos(g, "fade", 0.08)?, to: args::pos(g, "to", 0.6)?.clamp(0.1, 1.0), deep: args::f(g, "depth", 1.0).max(0.0), seed: args::u(g, "seed", 1) }) };
+    let shirr = if g.is_null() { None } else if shape.is_none() { return Err(args::bad("shirr", "Only panels with an outline can be gathered", g)); } else { Some(Shirr { side: args::u(g, "side", 0) as usize, each: args::pos(g, "each", 0.006)?, fade: args::pos(g, "fade", 0.08)?, to: args::pos(g, "to", 0.6)?.clamp(0.1, 1.0), deep: args::f(g, "depth", 1.0).max(0.0), seed: args::u(g, "seed", 1) }) };
     let m = &a["mess"];
     let mess = Mess { loose: args::f(m, "loose", 0.0), loose_size: pair(m, "loose_size", [0.12, 0.5])?, crease: args::f(m, "crease", 0.0), crease_size: args::pos(m, "crease_size", 0.09)?, full: pair(a, "full", [0.0; 2])?, seed: args::u(m, "seed", 1) };
     Ok(Cut { name: args::s(a, "name", &format!("s{k}")).to_string(), size, cell, cloth: cloth(&a["cloth"])?, first: if shape.is_some() { Vec::new() } else { args::v3s(a, "line", 2)? }, down: norm_or(args::v3(a, "down", [0.0, -1.0, 0.0])?, [0.0, -1.0, 0.0]), bands, beads, mess, mat: args::s(a, "mat", "cloth").to_string(), tris: args::u(a, "tris", 20_000).max(200) as usize, turn: args::b(a, "turn", false), counts: shape.as_ref().map_or_else(|| grid_counts(size, cell), |s| s.counts(cell)), shape, shirr })
@@ -83,14 +83,14 @@ fn settle(ctx: &mut engine_api::Ctx, a: &Value) -> Result<Value, ApiError> {
     let id = args::s(a, "id", "").to_string();
     let mut cuts = list(&a["sheets"]).iter().enumerate().map(|(k, s)| cut(s, k)).collect::<Result<Vec<Cut>, _>>()?;
     if cuts.is_empty() {
-        return Err(args::bad("sheets", "要给至少一片布", &a["sheets"]));
+        return Err(args::bad("sheets", "needs at least one cloth", &a["sheets"]));
     }
     let names: Vec<String> = cuts.iter().map(|c| c.name.clone()).collect();
-    let find = |v: &Value, who: &str| v.as_u64().map(|x| x as usize).or_else(|| v.as_str().and_then(|s| names.iter().position(|c| c == s))).filter(|k| *k < names.len()).ok_or_else(|| args::bad(who, "里的布要写名字或序号", v));
+    let find = |v: &Value, who: &str| v.as_u64().map(|x| x as usize).or_else(|| v.as_str().and_then(|s| names.iter().position(|c| c == s))).filter(|k| *k < names.len()).ok_or_else(|| args::bad(who, "must name the cloth or give its index", v));
     let sewn = list(&a["seams"]).iter().map(|s| Ok((find(&s["from"], "seams")?, slot(&s["side"]), find(&s["to"], "seams")?, slot(&s["on"])))).collect::<Result<Vec<_>, ApiError>>()?;
     for _ in 0..cuts.len() * 2 {
         for (p, i, q, j) in &sewn {
-            let (Some(m), Some(n)) = (cuts[*p].counts.get(*i).copied(), cuts[*q].counts.get(*j).copied()) else { return Err(args::bad("seams", "里有一段边不存在", &a["seams"])) };
+            let (Some(m), Some(n)) = (cuts[*p].counts.get(*i).copied(), cuts[*q].counts.get(*j).copied()) else { return Err(args::bad("seams", "refers to an edge that does not exist", &a["seams"])) };
             let most = match (cuts[*p].shape.is_some(), cuts[*q].shape.is_some()) { (true, true) => m.max(n), (true, false) => n, _ => m };
             if cuts[*p].shape.is_some() {
                 cuts[*p].counts[*i] = most;
@@ -112,7 +112,7 @@ fn settle(ctx: &mut engine_api::Ctx, a: &Value) -> Result<Value, ApiError> {
         let between = [find(&f["between"][0], "fills")?, find(&f["between"][1], "fills")?];
         let same = { let (p, q) = (&net.sheets[between[0]], &net.sheets[between[1]]); p.w == q.w && p.h == q.h && p.patch.is_none() && q.patch.is_none() };
         if !same {
-            return Err(args::bad("fills", "两片布要一样大、cell 也一样", f));
+            return Err(args::bad("fills", "needs two cloths of the same size and cell", f));
         }
         Fill { between, loft: args::pos(f, "loft", 0.04)?, firm: args::pos(f, "firm", 3000.0)?, lump: args::f(f, "lump", 0.2), lump_size: args::pos(f, "lump_size", 0.25)?, edge: args::pos(f, "edge", 0.08)?, flange: args::f(f, "flange", 0.0).max(0.0), shear: args::pos(f, "shear", 0.6)? }.stuff(&mut net, args::u(f, "seed", 1));
     }
@@ -135,7 +135,7 @@ fn settle(ctx: &mut engine_api::Ctx, a: &Value) -> Result<Value, ApiError> {
         }
         let keys = list(&r["keys"]).iter().map(|x| Ok((args::f(x, "t", 0.0), args::v3s(x, "line", 2)?))).collect::<Result<Vec<_>, ApiError>>()?;
         if keys.is_empty() || keys.windows(2).any(|w| w[0].0 >= w[1].0) {
-            return Err(args::bad("holds", "的 keys 至少一个,t 从小到大", r));
+            return Err(args::bad("holds", "keys needs at least one entry with increasing t", r));
         }
         let s = &net.sheets[k];
         let rows = (args::f(r, "depth", 0.0) / s.dv).round() as usize + 1;
@@ -149,7 +149,7 @@ fn settle(ctx: &mut engine_api::Ctx, a: &Value) -> Result<Value, ApiError> {
         let m = o.whole();
         let tris: Vec<[V3; 3]> = (0..m.nt()).map(|t| m.tri_pos(t)).collect();
         if tris.is_empty() {
-            return Err(args::bad("stops", format!("里的 {name} 没有三角形"), s));
+            return Err(args::bad("stops", format!("contains {name}, which has no triangles"), s));
         }
         let mut f = Field::new(&tris, args::pos(s, "cell", 0.01)?, 0.04, grip);
         (f.soft, f.brush) = (args::f(s, "soft", 0.0).max(0.0), args::f(s, "brush", 0.0).max(0.0));
@@ -160,7 +160,7 @@ fn settle(ctx: &mut engine_api::Ctx, a: &Value) -> Result<Value, ApiError> {
     let mut o = Run { dt: args::pos(a, "step", 0.001)?.clamp(1e-4, 5e-3), damp: args::f(a, "damping", 1.1).max(0.0), calm: args::f(a, "calm", 1.2).max(0.0), gravity: args::f(a, "gravity", 9.81), gust: args::f(a, "gust", 0.0), gust_end: args::f(a, "gust_end", 2.0), ground: a["ground"].as_f64().map(|x| x as f32), most: 3.0, rests: Vec::new() };
     let keep: Vec<(f32, String)> = list(&a["keep"]).iter().map(|k| (args::f(k, "t", seconds), args::s(k, "as", "").to_string())).collect();
     let keep = if keep.is_empty() { vec![(seconds, String::new())] } else { keep };
-    let base = keep.iter().position(|k| k.1.is_empty()).ok_or_else(|| args::bad("keep", "要有一条不写 as 的,当基本形状", &a["keep"]))?;
+    let base = keep.iter().position(|k| k.1.is_empty()).ok_or_else(|| args::bad("keep", "needs one entry without as, used as the base shape", &a["keep"]))?;
     o.rests = keep.iter().map(|k| k.0).collect();
     let (shots, r) = run(&mut net, &fields, &o, seconds, &keep.iter().map(|k| k.0).collect::<Vec<_>>()).map_err(ApiError::bad_args)?;
     let shots: Vec<Shot> = shots.into_iter().zip(&keep).map(|(pos, k)| Shot { name: k.1.clone(), pos }).collect();

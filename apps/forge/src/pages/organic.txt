@@ -1,4 +1,0 @@
-1. 大形:union(…, { blend }) 或 sculpt.form;头、手、衣服分开做。
-2. 雕:sculpt.stroke,用坐标说笔画:crease 刻线,draw / clay 堆形,smooth 抹顺;sym: "x" 左右对称,view: "front" 时点只写 [x, y]。羽毛、鳞片一次给几十笔加 together: true;花纹文字用 stamp。
-3. 手:sculpt.hand(grip 握住、touch 按着)。衣褶、裙子、头发:sculpt.folds。
-4. 毛发:livwerk.mesh.hair({ id, on: 物体名, count, length, mat: look({ color: "#3b281c", rough: 0.36, strand: true }).mat }),strand: true 才有丝光。

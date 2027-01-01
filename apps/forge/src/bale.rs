@@ -21,7 +21,7 @@ pub fn pack(script: &Path, libs: &Libs, inputs: &BTreeSet<PathBuf>, card: Option
     let mut home = near.clone();
     while !all.iter().all(|p| p.starts_with(&home)) {
         if !home.pop() || home.parent().is_none() {
-            return Err(format!("这些文件和脚本不在一棵目录里,包不进去:{}", all.iter().filter(|p| !p.starts_with(&near)).map(|p| p.display().to_string()).collect::<Vec<_>>().join("、")));
+            return Err(format!("Cannot pack files outside the script folder: {}", all.iter().filter(|p| !p.starts_with(&near)).map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ")));
         }
     }
     if home != near && let Some(p) = crate::pkgs::above(&home).last() {
@@ -46,7 +46,7 @@ pub fn pack(script: &Path, libs: &Libs, inputs: &BTreeSet<PathBuf>, card: Option
         }
         under(&home, &p).into_iter().for_each(|n| drop(l.insert(n, p.clone())));
     }
-    let files = l.iter().map(|(n, p)| Ok((n.as_str(), std::fs::read(p).map_err(|e| format!("读 {} 失败:{e}", p.display()))?))).collect::<Result<Vec<_>, String>>()?;
+    let files = l.iter().map(|(n, p)| Ok((n.as_str(), std::fs::read(p).map_err(|e| format!("Cannot read {}: {e}", p.display()))?))).collect::<Result<Vec<_>, String>>()?;
     let more = libs.taken.pack(&home)?;
     let entry = format!("{from}{}", script.file_name().unwrap_or_default().to_string_lossy());
     let mark = [("entry.txt", entry.as_bytes())];
@@ -54,11 +54,11 @@ pub fn pack(script: &Path, libs: &Libs, inputs: &BTreeSet<PathBuf>, card: Option
     if let Some(bytes) = card {
         items.push((CARD, bytes));
         if !l.get(&entry).is_some_and(|p| p == &script) || items.len() > COUNT || items.iter().map(|(_, b)| b.len() as u64).sum::<u64>() > LIMIT {
-            return Err("附卡包缺少工厂或超限".into());
+            return Err("The package with a card lacks its factory or exceeds the limits".into());
         }
     }
     let zip = crate::print::zip(&items);
-    if card.is_some() && embedded(&zip).as_deref() != card { return Err("附卡包名称冲突、格式不符或超限".into()); }
+    if card.is_some() && embedded(&zip).as_deref() != card { return Err("The package with a card has a name conflict, a wrong format or exceeds the limits".into()); }
     let mut names: Vec<String> = l.into_keys().chain(more.into_iter().map(|x| x.0)).collect();
     if card.is_some() { names.push(CARD.into()); }
     names.sort();
@@ -92,8 +92,8 @@ pub fn source(libs: &mut Libs, src: String, what: &str, out: &mut Option<String>
 }
 
 pub fn open(file: &Path) -> Result<(PathBuf, PathBuf), String> {
-    let b = std::fs::read(file).map_err(|e| format!("读 {} 失败:{e}", file.display()))?;
-    let bad = || format!("{} 不是 livwerk pack 出来的包,或者坏了", file.display());
+    let b = std::fs::read(file).map_err(|e| format!("Cannot read {}: {e}", file.display()))?;
+    let bad = || format!("{} was not made by livwerk pack, or is damaged", file.display());
     let u16_at = |i: usize| b.get(i..i + 2).map(|x| u16::from_le_bytes([x[0], x[1]]) as usize);
     let u32_at = |i: usize| b.get(i..i + 4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]) as usize);
     let end = (0..=b.len().saturating_sub(22)).rev().find(|i| b[*i..].starts_with(b"PK\x05\x06")).ok_or_else(bad)?;
@@ -115,7 +115,7 @@ pub fn open(file: &Path) -> Result<(PathBuf, PathBuf), String> {
         if name == "entry.txt" {
             entry = Some(home.join(String::from_utf8_lossy(&text).as_ref()));
         }
-        std::fs::create_dir_all(to.parent().unwrap_or(&home)).and_then(|_| std::fs::write(&to, text)).map_err(|e| format!("解开 {name} 失败:{e}"))?;
+        std::fs::create_dir_all(to.parent().unwrap_or(&home)).and_then(|_| std::fs::write(&to, text)).map_err(|e| format!("Cannot unpack {name}: {e}"))?;
         if entry.is_none() && !name.contains('/') && crate::pkg::script_name(&name) && (crate::pkg::MAIN.contains(&name.as_str()) || name.split('.').next() == file.file_name().and_then(|f| f.to_str()).and_then(|f| f.split('.').next())) {
             entry = Some(to);
         }

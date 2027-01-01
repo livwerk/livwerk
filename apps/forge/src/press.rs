@@ -28,7 +28,7 @@ fn away(q: V2, a: V2, b: V2) -> V2 {
 fn plan(a: &Value) -> Result<Value, ApiError> {
     let mut l: Vec<V2> = a["line"].as_array().into_iter().flatten().filter_map(|p| Some([p[0].as_f64()? as f32, p[1].as_f64()? as f32])).collect();
     if l.len() < 3 {
-        return Err(args::bad("line", "要至少三个点", &a["line"]));
+        return Err(args::bad("line", "needs at least three points", &a["line"]));
     }
     if area(&l) < 0.0 {
         l.reverse();
@@ -44,7 +44,7 @@ fn plan(a: &Value) -> Result<Value, ApiError> {
     let rings: Vec<Vec<V2>> = deep.iter().map(|by| ring.iter().zip(&way).map(|(b, (m, k))| [b[0] + m[0] * by / k, b[1] + m[1] * by / k]).collect()).collect();
     let core = &rings[rings.len() - 1];
     if area(core) <= 0.0 {
-        return Err(args::bad("rim", "圆边比零件还宽:改小", &a["rim"]));
+        return Err(args::bad("rim", "is wider than the part. Use a smaller value", &a["rim"]));
     }
     let mut pts: Vec<[f32; 5]> = rings.iter().zip(&deep).flat_map(|(r, d)| r.iter().zip(&way).map(move |(p, (m, _))| [p[0], p[1], *d, m[0], m[1]])).collect();
     let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);

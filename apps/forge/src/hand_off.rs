@@ -24,7 +24,7 @@ pub const TARGETS: [Target; 5] = [
 ];
 
 pub fn named(s: &str) -> Result<&'static Target, ApiError> {
-    TARGETS.iter().find(|t| t.name == s).ok_or_else(|| ApiError::bad_args(format!("export 没有 {s} 这个目标:有 {}", TARGETS.map(|t| t.name).join("、"))))
+    TARGETS.iter().find(|t| t.name == s).ok_or_else(|| ApiError::bad_args(format!("Unknown export target {s}. Available: {}", TARGETS.map(|t| t.name).join(", "))))
 }
 
 pub fn viewer(core: &Core) -> Value {
@@ -128,7 +128,7 @@ pub fn nested(b: Vec<u8>) -> Vec<u8> {
 }
 
 pub fn write(core: &mut Core, t: &Target, dir: &Path, stem: &str) -> Result<Vec<String>, ApiError> {
-    std::fs::create_dir_all(dir).map_err(|e| ApiError::new("io", format!("建目录 {} 失败:{e}", dir.display())))?;
+    std::fs::create_dir_all(dir).map_err(|e| ApiError::new("io", format!("Cannot create {}: {e}", dir.display())))?;
     let at = |ext: &str| dir.join(format!("{stem}.{ext}"));
     let show = |p: &Path| p.display().to_string().replace('\\', "/");
     let mut told = Vec::new();
@@ -147,7 +147,7 @@ pub fn write(core: &mut Core, t: &Target, dir: &Path, stem: &str) -> Result<Vec<
             if !extra.is_empty() {
                 call(core, "mesh.delete", json!({"ids": extra}))?;
             }
-            told.push(format!("合成一个实体:{} 面", done["tris"]));
+            told.push(format!("Merged into one solid: {} triangles", done["tris"]));
             let wall = call(core, "print.check", json!({"ids": "print"}))?;
             let (shut, lumps) = core.ctx.get::<Stage>().objs.get("print").map_or((false, 0), |o| {
                 let seen = [1e-5, 0.0].map(|e| engine_core_mesh::check::check(&o.mesh, e));
@@ -157,33 +157,33 @@ pub fn write(core: &mut Core, t: &Target, dir: &Path, stem: &str) -> Result<Vec<
             let mut frail: Vec<&(String, f64)> = walls.iter().filter(|x| x.1 < cell.max(0.8)).collect();
             frail.sort_by(|a, b| a.1.total_cmp(&b.1));
             if !frail.is_empty() {
-                told.push(format!("太薄的零件 {} 件,薄于 {:.2} 毫米的合并时会丢:{}", frail.len(), cell, frail.iter().take(6).map(|x| format!("{} {:.2} 毫米", x.0, x.1)).collect::<Vec<_>>().join("、")));
+                told.push(format!("{} thin parts; anything under {:.2} mm is lost when merging: {}", frail.len(), cell, frail.iter().take(6).map(|x| format!("{} {:.2} mm", x.0, x.1)).collect::<Vec<_>>().join(", ")));
             }
-            told.push(if shut { "封闭:是".into() } else { "封闭:不是,切片软件可能填错".into() });
-            told.push(if lumps > 1 { format!("连接:断成 {lumps} 块(没碰到一起的零件,或者里面有空腔),让它们互相咬进去再导") } else { "连接:整个是一块".into() });
+            told.push(if shut { "Watertight: yes".into() } else { "Watertight: no, slicers may fill it wrongly".into() });
+            told.push(if lumps > 1 { format!("Connected: no, {lumps} separate pieces (parts that do not touch, or inner cavities). Overlap them and export again") } else { "Connected: one piece".into() });
             let w = &wall["objects"][0];
             let mm = |v: &Value| v.as_f64().unwrap_or(0.0);
             let spot = &w["thinnest"][0]["at"];
             told.push(if mm(&w["thin_share"]) > 0.0 {
-                format!("壁厚:最薄 {:.2} 毫米,有 {:.1}% 的表面薄于 0.8 毫米;最薄处在 [{:.3}, {:.3}, {:.3}],加厚那里或整体放大", mm(&w["wall_mm"]["min"]), mm(&w["thin_share"]) * 100.0, -mm(&spot[0]), mm(&spot[1]), mm(&spot[2]))
+                format!("Walls: thinnest {:.2} mm, {:.1}% of the surface under 0.8 mm, thinnest at [{:.3}, {:.3}, {:.3}]. Thicken it there or scale up", mm(&w["wall_mm"]["min"]), mm(&w["thin_share"]) * 100.0, -mm(&spot[0]), mm(&spot[1]), mm(&spot[2]))
             } else {
-                format!("壁厚:最薄 {:.2} 毫米,够打", mm(&w["wall_mm"]["min"]))
+                format!("Walls: thinnest {:.2} mm, printable", mm(&w["wall_mm"]["min"]))
             });
             for ext in ["stl", "3mf"] {
                 let s = call(core, "file.save", json!({"path": at(ext).display().to_string(), "ids": "print", "check": !shut}))?;
                 let size: Vec<String> = s["size"].as_array().into_iter().flatten().filter_map(Value::as_f64).map(|x| format!("{x:.1}")).collect();
-                told.push(format!("{}  {:.1} MB,{} 毫米", show(&at(ext)), s["bytes"].as_f64().unwrap_or(0.0) / 1e6, size.join("×")));
+                told.push(format!("{}  {:.1} MB, {} mm", show(&at(ext)), s["bytes"].as_f64().unwrap_or(0.0) / 1e6, size.join("×")));
             }
         }
         "web" | "mobile" => {
             let p = at(&format!("{}.glb", t.name));
             let s = call(core, "file.save", json!({"path": p.display().to_string(), "budget": t.budget, "textures": "ktx2", "pack": true, "bake": true}))?;
             let b = &s["budget"];
-            told.push(format!("{}  {:.1} MB,{} 面", show(&p), s["bytes"].as_f64().unwrap_or(0.0) / 1e6, s["tris"]));
+            told.push(format!("{}  {:.1} MB, {} triangles", show(&p), s["bytes"].as_f64().unwrap_or(0.0) / 1e6, s["tris"]));
             if b.is_object() {
-                told.push(format!("预算 {}:{}", if b["ok"] == true { "压进去了" } else { "没压进去" }, crate::script::inline(&b["now"], 200)));
+                told.push(format!("Budget {}: {}", if b["ok"] == true { "met" } else { "not met" }, crate::script::inline(&b["now"], 200)));
                 b["did"].as_array().into_iter().flatten().filter_map(Value::as_str).take(6).for_each(|d| told.push(format!("- {d}")));
-                b["stuck"].as_array().into_iter().flatten().filter_map(Value::as_str).take(3).for_each(|d| told.push(format!("卡在 {d}")));
+                b["stuck"].as_array().into_iter().flatten().filter_map(Value::as_str).take(3).for_each(|d| told.push(format!("Stuck on {d}")));
             }
         }
         _ => {
@@ -192,7 +192,7 @@ pub fn write(core: &mut Core, t: &Target, dir: &Path, stem: &str) -> Result<Vec<
             let s = call(core, "file.save", json!({"path": p.display().to_string(), "instancing": false, "compact": false, "pack": false, "budget": false, "textures": "png", "bake": true}))?;
             let b = std::fs::read(&p).map_err(|e| ApiError::new("io", e.to_string()))?;
             std::fs::write(&p, nested(b)).map_err(|e| ApiError::new("io", e.to_string()))?;
-            told.push(format!("{}  {:.1} MB,{n} 个物体,层级和名字照脚本,原点是每件自己的原点{}", show(&p), s["bytes"].as_f64().unwrap_or(0.0) / 1e6, if t.name == "unity" { ";1 单位 = 1 米,朝向按 glTF(Unity 的 glTF 导入器自己换左手系),每件带碰撞体(KHR_physics_rigid_bodies)" } else { "" }));
+            told.push(format!("{}  {:.1} MB, {n} objects with the names, hierarchy and origins of the script{}", show(&p), s["bytes"].as_f64().unwrap_or(0.0) / 1e6, if t.name == "unity" { ". 1 unit = 1 m, glTF axes (the Unity glTF importer converts handedness), one collider per part (KHR_physics_rigid_bodies)" } else { "" }));
         }
     }
     Ok(told)

@@ -170,13 +170,13 @@ const COMMON: &[&str] = &["V3", "Piece", "Many", "Hex", "MM", "Make", "Where", "
 fn shaped(row: &str) -> Option<String> {
     let (name, ty) = row.split_once(": Shape<")?;
     let mut body = ty.trim_end_matches(';').strip_suffix('>')?.to_string();
-    for (from, to) in [(" & Make", "; …通用"), (" & Long", "; …Long")] {
+    for (from, to) in [(" & Make", "; ...common"), (" & Long", "; ...Long")] {
         if let Some(b) = body.strip_suffix(from) {
-            body = b.trim_end().strip_suffix('}').map_or(b.to_string(), |b| format!("{b}{to} }}"));
+            body = b.trim_end().strip_suffix('}').map_or(b.to_string(), |b| format!("{}{to} }}", b.trim_end()));
             break;
         }
     }
-    Some(format!("{name}(名?, {body})"))
+    Some(format!("{name}(name?, {body})"))
 }
 
 fn words(s: &str) -> impl Iterator<Item = &str> {
@@ -187,10 +187,11 @@ fn explained(lines: &[String], defs: &[String], room: u32) -> Vec<String> {
     let mut out = Vec::new();
     let mut used: u32 = lines.iter().map(|l| crate::context::tokens(l)).sum();
     let mut text = lines.join("\n");
-    if text.contains("…通用") {
-        out.push("通用:mat round segs noise crease grain key tags float through".to_string());
+    if text.contains("...common") {
+        out.push("  common: mat round segs noise crease grain key tags float through".to_string());
     }
     let mut seen = std::collections::BTreeSet::<String>::new();
+    let mut skipped = Vec::new();
     for _ in 0..3 {
     let round = std::mem::take(&mut text);
     for w in words(&round).filter(|w| !COMMON.contains(w)) {
@@ -199,15 +200,20 @@ fn explained(lines: &[String], defs: &[String], room: u32) -> Vec<String> {
         }
         for row in defs.iter().filter(|r| symbol(r) == w && !r.contains("=> Piece")).take(1) {
             let plain = row.trim_end_matches(';').replacen("<T>", "", 1);
-            let row = if plain.contains(" = ") { plain } else { plain.replacen(" extends Make {", " = { …通用; ", 1).replacen(" {", " = {", if row.contains(" extends ") { 0 } else { 1 }) };
+            let row = if plain.contains(" = ") { plain } else { plain.replacen(" extends Make {", " = { ...common; ", 1).replacen(" {", " = {", if row.contains(" extends ") { 0 } else { 1 }) };
             let cost = crate::context::tokens(&row);
-            if cost <= 120 && used + cost <= room {
+            if cost <= 300 && used + cost <= room {
                 used += cost;
                 text.push_str(&row);
                 out.push(format!("  {row}"));
+            } else {
+                skipped.push(w.to_string());
             }
         }
     }
+    }
+    if !skipped.is_empty() {
+        out.push(format!("  Not shown: help {}", skipped.join(" ")));
     }
     out
 }
@@ -303,11 +309,12 @@ fn signatures(defs: &[String], key: &str) -> Vec<String> {
 
 pub fn signatures_for(reg: &Registry, names: &[&str]) -> Result<String, engine_api::ApiError> {
     let defs = declarations();
+    let names: Vec<&str> = names.iter().map(|n| SAME.iter().find(|x| x.0 == *n).map_or(*n, |x| x.1)).collect();
     let mut out = Vec::new();
     let mut missing = Vec::new();
     let mut remaining = 8192usize;
     let mut omitted = false;
-    for &name in names {
+    for &name in &names {
         let mut found = signatures(&defs, name);
         if found.is_empty() && let Some(c) = crate::studio::info(reg, name.strip_prefix("livwerk.").or_else(|| name.strip_prefix("forge.")).unwrap_or(name)).filter(|c| !c.inner) {
             let args = crate::studio::params(c).into_iter().map(|p| {
@@ -333,21 +340,26 @@ pub fn signatures_for(reg: &Registry, names: &[&str]) -> Result<String, engine_a
         }
     }
     if !missing.is_empty() {
-        let msg = format!("没有这个接口:{}", missing.join("、"));
+        let msg = format!("Unknown names: {}. Look each one up with help <name> to see the closest match", missing.join(", "));
         if out.is_empty() && !omitted {
             return Err(engine_api::ApiError::not_found(msg));
         }
         out.push(msg);
     }
-    let more = explained(&out, &defs, crate::help::API * names.len().clamp(1, 3) as u32);
+    let more = explained(&out, &defs, (crate::help::API - 60) * names.len().clamp(1, 3) as u32);
+    let mut pages: Vec<&str> = names.iter().filter_map(|n| crate::help::page_for(n)).collect();
+    pages.dedup();
     let shown: Vec<&&str> = names.iter().filter(|n| crate::help::has_example(n)).collect();
     if let [one] = shown[..] {
-        out.push(format!("例子:help {one} example"));
+        out.push(format!("Example: help {one} example"));
     }
     let at = out.len() - shown.len().min(1).min((shown.len() == 1) as usize);
     out.splice(at..at, more);
     if omitted {
-        out.push("… 成员过多,请分开查询或指定成员名".into());
+        out.push("More members were left out. Ask for them by name".into());
+    }
+    if !pages.is_empty() {
+        out.push(format!("Guide: {}", pages.iter().take(3).map(|p| format!("help {p}")).collect::<Vec<_>>().join(", ")));
     }
     Ok(out.join("\n"))
 }
@@ -359,7 +371,7 @@ pub fn heaviest(reg: &Registry) -> (u32, String) {
     own.chain(piece).filter(|n| n.len() > 1 && !n.starts_with(|c: char| c.is_ascii_uppercase())).filter_map(|n| Some((crate::context::tokens(&signatures_for(reg, &[&n]).ok()?), n))).max().unwrap_or_default()
 }
 
-pub fn closest(name: &str) -> Option<String> {
+pub fn closest(name: &str, more: impl Iterator<Item = String>) -> Vec<String> {
     let defs = declarations();
     let bare = name.trim_start_matches('.').to_lowercase();
     let far = |b: &str| {
@@ -375,5 +387,13 @@ pub fn closest(name: &str) -> Option<String> {
         row[b.len()]
     };
     let piece = defs.iter().find(|r| symbol(r) == "Piece").into_iter().flat_map(|r| members(r)).map(|m| format!(".{}", symbol(m)));
-    defs.iter().filter(|r| !symbol(r).starts_with(|c: char| c.is_ascii_uppercase())).map(|r| symbol(r).to_string()).chain(piece).map(|n| (far(n.trim_start_matches('.')), n)).min().filter(|x| x.0 <= (bare.len() / 3).max(1)).map(|x| x.1)
+    let tail = |n: &str| if bare.contains('.') { n.len() } else { n.rfind('.').map_or(0, |i| i + 1) };
+    let mut all: Vec<(usize, String)> = defs.iter().filter(|r| !symbol(r).starts_with(|c: char| c.is_ascii_uppercase())).map(|r| symbol(r).to_string()).chain(piece).chain(more).map(|n| {
+        let last = &n[tail(&n).min(n.len())..];
+        let whole = far(n.trim_start_matches('.'));
+        (if last.is_empty() { whole } else { whole.min(far(last)) }, n)
+    }).filter(|x| x.0 <= (bare.chars().count() / 3).max(1)).collect();
+    all.sort();
+    all.dedup();
+    all.into_iter().take(4).map(|x| x.1).collect()
 }

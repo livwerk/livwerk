@@ -18,6 +18,7 @@ let stage: Villa | undefined
 let retired = false
 let device: GPUDevice | undefined
 let generation = 0
+const shown = ref(false)
 const label = computed(() => {
   if (status.value === 'check') return 'Checking WebGPU…'
   if (status.value === 'drawing') return 'Preparing materials and lighting…'
@@ -49,8 +50,20 @@ async function draw(bytes: ArrayBuffer | null) {
   status.value = 'drawing'
   try {
     await stage.load(bytes, camera.value)
-    if (mine === generation) status.value = 'ready'
+    if (mine === generation) {
+      shown.value = true
+      status.value = 'ready'
+    }
   } catch (e) { if (mine === generation) failed(e) }
+}
+
+let press: { x: number; y: number } | null = null
+function pick(e: MouseEvent) {
+  if (!stage || !press || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) return
+  press = null
+  const id = stage.pick(e.clientX, e.clientY)
+  run.selected = id
+  if (id) run.gotoPart(id)
 }
 
 function look(view: string) {
@@ -60,6 +73,7 @@ function look(view: string) {
   stage?.look(shot)
 }
 watch(camera, name => stage?.look(name))
+watch(() => run.selected, id => stage?.select(id))
 watch(() => run.glb, draw)
 
 onMounted(async () => {
@@ -84,13 +98,13 @@ onBeforeUnmount(() => {
   retired = true
   release()
 })
-defineExpose({ look, focus: () => stage?.look(camera.value), picture: () => stage?.picture() })
+defineExpose({ look, focus: () => stage?.focus(run.selected), picture: () => stage?.picture() })
 </script>
 
 <template>
   <section ref="panel" class="stage-host relative isolate h-full min-h-0 overflow-hidden bg-neutral-950 text-white" aria-label="Xianchi Villa · WebGPU">
-    <div ref="host" class="absolute inset-0" />
-    <div v-if="status !== 'ready'" class="absolute inset-0 grid place-items-center bg-black/65 p-4">
+    <div ref="host" class="absolute inset-0" @pointerdown="press = { x: $event.clientX, y: $event.clientY }" @click="pick" />
+    <div v-if="status !== 'ready' && (status !== 'drawing' || !shown)" class="absolute inset-0 grid place-items-center bg-black/65 p-4">
       <img src="/showcase/villa/living-small.webp" alt="" class="absolute inset-0 -z-10 size-full object-cover">
       <div v-if="status === 'unsupported' || run.error" class="max-w-sm rounded-xl bg-neutral-950/85 p-6">
         <h2 class="text-xl font-semibold">{{ run.error ? 'Could not build this scene' : 'Full-detail WebGPU preview unavailable' }}</h2>

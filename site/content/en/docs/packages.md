@@ -21,7 +21,7 @@ The bench on the right comes from a second package that imports the first and re
 
 ## What to install
 
-- `"livwerk"` is the **built-in modeling module**. In Livwerk 0.10.0, each file that calls Kit functions must import them explicitly, for example `import { box, group } from "livwerk"`. Do not install `livwerk` or list it in `dependencies`.
+- `"livwerk"` is the **built-in modeling module**. Each file that calls Kit functions must import them explicitly, for example `import { box, group } from "livwerk"`. Do not install `livwerk` or list it in `dependencies`.
 - `@livwerk/cli` is the npm package for the **command-line tool**. It supplies the `livwerk` command, not the modeling functions.
 - `@ada/ripple-lamp` is a **model package**. On the desktop, install a published model in your project or use a local workspace. The Playground supports workspace packages but does not install from npm.
 

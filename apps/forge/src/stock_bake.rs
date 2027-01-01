@@ -45,7 +45,7 @@ pub fn bake(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
         m.uv2 = Vec::new();
         let done = crate::fastuv::atlas(&m, true, size, 4, 60.0);
         let mut m = done.mesh;
-        let at = m.attr(Q).ok_or_else(|| ApiError::new("internal", "料的坐标丢了"))?;
+        let at = m.attr(Q).ok_or_else(|| ApiError::new("internal", "Stock coordinates are missing"))?;
         let vals = m.attrs[at].vals.clone();
         for (slot, name) in &list {
             let (g, mat) = (Grain::of(st, name)?, st.mat(name));

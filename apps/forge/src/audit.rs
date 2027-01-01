@@ -387,7 +387,7 @@ pub fn audit(st: &Stage, rough: bool) -> Vec<Issue> {
     crate::voice::lap("audit mesh");
     let bare: Vec<String> = st.objs.iter().filter(|(_, o)| o.mesh.mats.iter().any(|m| m == "default" || st.mats.peek(m).is_none())).map(|x| x.0.clone()).collect();
     if !bare.is_empty() {
-        out.push(Issue { kind: "Missing material", text: format!("No material assigned to {}", bare.iter().take(8).cloned().collect::<Vec<_>>().join("、")), who: bare, weight: 10.0, ..Default::default() });
+        out.push(Issue { kind: "Missing material", text: format!("No material assigned to {}", bare.iter().take(8).cloned().collect::<Vec<_>>().join(", ")), who: bare, weight: 10.0, ..Default::default() });
     }
     out.sort_by(|a, b| b.weight.total_cmp(&a.weight).then(b.deep.total_cmp(&a.deep)));
     out

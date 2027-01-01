@@ -11,7 +11,7 @@ fn axis(a: &Value, key: &str, default: usize) -> Result<usize, ApiError> {
         Some("x") => Ok(0),
         Some("y") => Ok(1),
         Some("z") => Ok(2),
-        _ => Err(args::bad(key, "要是 \"x\"、\"y\" 或 \"z\"", &a[key])),
+        _ => Err(args::bad(key, "must be \"x\", \"y\" or \"z\"", &a[key])),
     }
 }
 
@@ -146,7 +146,7 @@ pub fn register(reg: &mut Registry) {
         let ids = args::strs(a, "ids");
         st.pick(&ids)?;
         if !a["sel"].is_null() {
-            let [id] = ids.as_slice() else { return Err(args::bad("ids", "给了 sel 时只能是一个物体", &a["ids"])) };
+            let [id] = ids.as_slice() else { return Err(args::bad("ids", "must be a single object when sel is given", &a["ids"])) };
             let s = crate::sel::need(st, id, a)?.map(|s| s.tris).unwrap_or_default();
             let ob = st.obj_mut(id)?;
             let before = ob.mesh.nt();
@@ -216,7 +216,7 @@ pub fn register(reg: &mut Registry) {
         edit(ctx, a, |m| {
             let levels = args::u(a, "levels", 1).clamp(1, 6);
             if m.nt() << (2 * levels) > 20_000_000 {
-                return Err(ApiError::new("too_big", format!("细分 {levels} 遍之后超过两千万个三角形")).hint("levels 给小一点"));
+                return Err(ApiError::new("too_big", format!("Subdividing {levels} times exceeds 20 million triangles")).hint("Use fewer levels"));
             }
             let mut s = sel.map(|s| s.tris);
             for _ in 0..levels {
@@ -241,7 +241,7 @@ pub fn register(reg: &mut Registry) {
         let cells = match args::s(a, "kind", "fbm") {
             "fbm" => false,
             "cells" => true,
-            _ => return Err(args::bad("kind", "要是 \"fbm\" 或 \"cells\"", &a["kind"])),
+            _ => return Err(args::bad("kind", "must be \"fbm\" or \"cells\"", &a["kind"])),
         };
         let f = move |p: V3| -> f32 {
             let q = mul(p, freq);
@@ -302,7 +302,7 @@ pub fn register(reg: &mut Registry) {
     reg.command("mesh.bend", "弯:沿 axis 的全长一共弯 deg 度,往 toward 轴的正方向弯(axis 最低处不动;网格沿 axis 要有足够的分段)", |ctx, a| {
         let (k, t) = (axis(a, "axis", 1)?, axis(a, "toward", 0)?);
         if k == t {
-            return Err(args::bad("toward", "不能和 axis 是同一根轴", &a["toward"]));
+            return Err(args::bad("toward", "must differ from axis", &a["toward"]));
         }
         let deg = args::f(a, "deg", 45.0);
         edit_sel(ctx, a, false, |m| modify::bend(m, k, t, deg), |m, s, _| modify::bend_pos(m, k, t, deg, select::bounds(m, s), sel_pivot(m, s, None)))

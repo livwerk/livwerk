@@ -3,11 +3,13 @@ import { DownloadError, declarations, download } from './fetch'
 import type { Ask, FromWorker, Mood, ToWorker } from './protocol'
 import { reported } from './report'
 import { type Key, Voice } from './say'
-import { strip, typed } from './strip'
+import { Sources } from './sources'
+import { Frame } from './transfer'
 import type { CreateForge, ForgeLog, ForgeRuntime, ForgeStatus, RunRequest, RunResult } from './types'
 
-interface Slot { worker: Worker; opened: boolean; woken: boolean; awake: boolean; mood: Mood; ms: Record<string, number> }
-interface Job { ask: Ask; from: number; sent: number; ms: Record<string, number>; resolve: (result: RunResult) => void }
+interface Slot { worker: Worker; timeout?: ReturnType<typeof setTimeout>; lane?: Lane; warm?: boolean; opened: boolean; woken: boolean; awake: boolean; mood: Mood; ms: Record<string, number> }
+interface Lane { memory: ArrayBuffer | null; frame: Frame }
+interface Job { ask: Ask; lane?: Lane; sources: [string, Blob][]; from: number; sent: number; ms: Record<string, number>; resolve: (result: RunResult) => void }
 
 const same = (a: Mood, b: Mood) => a.draft === b.draft && a.detail === b.detail && a.off === b.off
 const legal = (name: string) => name !== '' && !/^\/|\\|[\0-\x1f]/.test(name) && name.split('/').every((p) => p !== '' && p !== '.' && p !== '..')
@@ -21,8 +23,8 @@ class Runtime implements ForgeRuntime {
   private readonly states = new Set<(status: ForgeStatus) => void>()
   private engine: { module: WebAssembly.Module; kit: string } | null = null
   private status: ForgeStatus = { stage: 'download', progress: 0 }
-  private memory: ArrayBuffer | null = null
-  private away = false
+  private sources = new Sources()
+  private lanes = new Map<string, Lane>()
   private slots: Slot[] = []
   private mood: Mood = { draft: false, detail: null, off: null }
   private waiting: Job | null = null
@@ -78,7 +80,7 @@ class Runtime implements ForgeRuntime {
   }
 
   private prepare(): void {
-    if (this.closed || !this.engine) return
+    if (this.closed || this.broken || !this.engine) return
     while (this.slots.length < 2) {
       const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
       const slot: Slot = { worker, opened: false, woken: false, awake: false, mood: this.mood, ms: {} }
@@ -99,16 +101,19 @@ class Runtime implements ForgeRuntime {
 
   private wake(): void {
     const slot = this.slots[0]
-    if (!slot || !slot.opened || slot.woken || this.away) return
+    if (!slot?.opened || slot.woken || (!this.waiting && this.status.stage !== 'boot')) return
     slot.woken = true
-    slot.mood = this.waiting ? this.waiting.ask : this.mood
-    const { draft, detail, off } = slot.mood
-    this.away = this.memory !== null
-    this.send(slot, { type: 'wake', memory: this.memory, mood: { draft, detail, off } }, this.memory ? [this.memory] : [])
-    this.memory = null
+    const { draft, detail, off } = this.waiting?.ask ?? this.mood
+    slot.mood = { draft, detail, off }
+    slot.lane = this.waiting?.lane
+    const memory = slot.lane?.memory ?? null
+    if (slot.lane) slot.lane.memory = null
+    slot.warm = !!memory
+    this.send(slot, { type: 'wake', memory, mood: slot.mood }, memory ? [memory] : [])
   }
 
   private retire(slot: Slot): void {
+    clearTimeout(slot.timeout)
     slot.worker.terminate()
     this.slots = this.slots.filter((s) => s !== slot)
     this.busy = false
@@ -122,8 +127,7 @@ class Runtime implements ForgeRuntime {
         slot.opened = true
         return this.wake()
       case 'back':
-        this.memory = message.memory
-        this.away = false
+        if (slot.lane) slot.lane.memory = message.memory
         return
       case 'awake':
         slot.awake = true
@@ -141,21 +145,34 @@ class Runtime implements ForgeRuntime {
         const job = this.current
         if (!job || job.ask.id !== message.outcome.id) return
         this.current = null
+        slot.timeout = setTimeout(() => { if (this.slots[0] === slot) this.retire(slot) }, 900)
         this.set({ stage: 'idle' })
-        void this.answer(job, message.outcome)
+        void this.answer(job, message.outcome).catch(e => this.finish(job, { error: { message: String(e) } }))
         return
       }
       case 'kept':
-        if (message.memory) this.memory = message.memory
+        if (slot.lane && message.memory) {
+          slot.lane.memory = message.memory
+          let used = message.memory.byteLength
+          for (const lane of this.lanes.values()) {
+            if (lane === slot.lane || !lane.memory) continue
+            if (lane.memory.byteLength + used > 512 * 1024 * 1024) lane.memory = null
+            else used += lane.memory.byteLength
+          }
+        }
         return this.retire(slot)
       case 'broken': {
         const text = this.say('bootFailed', { text: message.text })
+        if (this.slots[0] !== slot) {
+          slot.worker.terminate()
+          this.slots = this.slots.filter(s => s !== slot)
+          return
+        }
         const job = this.current
         this.current = null
         if (!slot.awake && !job) {
-          if (this.memory || this.away) {
-            this.memory = null
-            this.away = false
+          if (slot.warm && slot.lane) {
+            slot.lane.memory = null
             return this.retire(slot)
           }
           return this.fail(text)
@@ -169,16 +186,23 @@ class Runtime implements ForgeRuntime {
 
   private next(): void {
     const slot = this.slots[0]
-    if (!this.waiting || !slot?.awake || this.busy) return
-    if (!same(slot.mood, this.waiting.ask)) return this.retire(slot)
+    if (!this.waiting || !slot || this.busy) return
+    if (!slot.awake) return this.wake()
+    if (!same(slot.mood, this.waiting.ask) || (slot.warm && this.waiting.lane !== slot.lane)) return this.retire(slot)
     const job = this.waiting
     this.waiting = null
     this.current = job
     this.busy = true
     job.sent = performance.now()
-    job.ms = slot.ms
+    slot.lane = job.lane
+    job.ms = { ...job.ms, ...slot.ms, warm: Number(slot.warm) }
     this.mood = { draft: job.ask.draft, detail: job.ask.detail, off: job.ask.off }
-    this.send(slot, { type: 'run', ask: job.ask })
+    const { files: _, ...ask } = job.ask
+    try {
+      this.send(slot, { type: 'run', ask: { ...ask, sources: job.sources, reuse: job.lane?.frame.keys() ?? [] } })
+    } catch (e) {
+      this.hear(slot, { type: 'broken', text: String(e) })
+    }
   }
 
   private finish(job: Job, part: Partial<RunResult>): void {
@@ -188,7 +212,9 @@ class Runtime implements ForgeRuntime {
   private async answer(job: Job, outcome: (FromWorker & { type: 'done' })['outcome']): Promise<void> {
     const files = Object.keys(job.ask.files)
     const error = outcome.failure ? await explain(outcome.failure, job.ask, this.voice) : null
-    this.finish(job, { ok: !error, glb: outcome.glb, report: reported(outcome, files, this.voice.translate), error, ms: { ...outcome.ms, script: outcome.ms.script ?? 0, total: 0 } })
+    if (job.ask.id !== this.count) return this.finish(job, { cancelled: true })
+    const glb = !error && job.ask.preview && job.lane ? job.lane.frame.accept(outcome) : outcome.glb
+    this.finish(job, { ok: !error, glb, report: reported(outcome, files, this.voice.translate), error, ms: { ...outcome.ms, script: outcome.ms.script ?? 0, total: 0 } })
   }
 
   async run(request: RunRequest): Promise<RunResult> {
@@ -197,23 +223,25 @@ class Runtime implements ForgeRuntime {
     const draft = request.draft ?? sketch
     const id = ++this.count
     const early = (message: string, file: string) => Promise.resolve<RunResult>({ id, ok: false, cancelled: false, glb: null, report: null, error: { message, file }, ms: { total: 0, script: 0 } })
-    if (this.broken) return early(this.broken, entry)
+    if (this.closed || this.broken) return early(this.broken || 'Runtime disposed', entry)
     const odd = Object.keys(request.files).find((name) => !legal(name))
     if (odd !== undefined) return early(this.say('badPath', { file: odd }), odd)
     if (!Object.hasOwn(request.files, entry)) return early(this.say('noEntry', { file: entry }), entry)
     if (!(request.files[entry] as string).trim()) return early(this.say('emptyEntry', { file: entry }), entry)
     const from = performance.now()
-    let files = { ...request.files }
-    let invalid: Ask['invalid'] = {}
-    if (typed(files)) {
-      const got = await strip(files)
-      if (this.count !== id) return { ...(await early('', entry)), cancelled: true, error: null }
-      invalid = got.invalid
-      files = got.files
-    }
-    const off = vars.off === undefined ? null : String(vars.off)
+    const values = { ...vars }
+    const { preview = false, isolate, cold = false } = request
+    const got = await this.sources.update({ ...request.files }, () => this.count === id)
+    if (!got || this.count !== id) return { ...(await early('', entry)), cancelled: true, error: null }
+    if (this.broken) return early(this.broken, entry)
+    const { files, invalid, sources, changed } = got
+    const off = values.off === undefined ? null : String(values.off)
+    const key = [preview, sketch, draft].join('/')
+    const lane = (cold ? undefined : this.lanes.get(key)) ?? { memory: null, frame: new Frame() }
+    if (!cold) this.lanes.set(key, lane)
     return new Promise((resolve) => {
-      this.waiting = { ask: { id, files, invalid, entry, vars: { ...vars }, draft, sketch, check, detail, off }, from, sent: from, ms: {}, resolve }
+      const ask = { id, files, invalid, entry, vars: values, draft, sketch, check, detail, off, preview, cold, isolate: preview ? isolate : undefined }
+      this.waiting = { ask, lane, sources, from, sent: from, ms: { changed }, resolve }
       this.next()
     })
   }
@@ -227,6 +255,15 @@ class Runtime implements ForgeRuntime {
     this.finish(current, { cancelled: true })
     this.set({ stage: 'idle' })
     this.retire(this.slots[0] as Slot)
+  }
+
+  reset(): void {
+    this.stop()
+    this.sources = new Sources()
+    this.lanes.clear()
+    this.mood = { draft: false, detail: null, off: null }
+    const slot = this.slots[0]
+    if (slot?.lane) this.retire(slot)
   }
 
   types(): Promise<{ path: string; text: string }[]> {
@@ -245,11 +282,17 @@ class Runtime implements ForgeRuntime {
   }
 
   dispose(): void {
-    this.stop()
     this.closed = true
-    for (const slot of this.slots) slot.worker.terminate()
+    this.stop()
+    for (const slot of this.slots) {
+      clearTimeout(slot.timeout)
+      slot.worker.terminate()
+    }
     this.slots = []
-    this.memory = null
+    this.lanes.clear()
+    this.sources = new Sources()
+    this.states.clear()
+    this.logs.clear()
   }
 }
 

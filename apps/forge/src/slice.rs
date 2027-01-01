@@ -104,15 +104,15 @@ pub fn axis(a: &Value, lo: V3, hi: V3) -> Result<(usize, f32), ApiError> {
         "x" | "left" | "right" => 0,
         "y" | "up" | "down" | "top" => 1,
         "z" | "front" | "back" => 2,
-        x => return Err(ApiError::bad_args(format!("剖面的方向写 \"x\"、\"y\"、\"z\",不是 {x}"))),
+        x => return Err(ApiError::bad_args(format!("Section axis must be \"x\", \"y\" or \"z\", got {x}"))),
     };
     let at = match &a["at"] {
         Value::Null => (lo[u] + hi[u]) * 0.5,
-        Value::String(s) => lo[u] + (hi[u] - lo[u]) * s.trim_end_matches('%').parse::<f32>().map_err(|_| ApiError::bad_args(format!("剖在哪写米数或百分比 \"50%\",不是 {s}")))? / 100.0,
+        Value::String(s) => lo[u] + (hi[u] - lo[u]) * s.trim_end_matches('%').parse::<f32>().map_err(|_| ApiError::bad_args(format!("Section position takes meters or a percentage such as \"50%\", got {s}")))? / 100.0,
         v => v.as_f64().unwrap_or(0.0) as f32,
     };
     if at < lo[u] || at > hi[u] {
-        return Err(ApiError::bad_args(format!("剖在 {} 切不到:它在 {} 到 {}", r(at), r(lo[u]), r(hi[u]))));
+        return Err(ApiError::bad_args(format!("The section at {} misses the part, which spans {} to {}", r(at), r(lo[u]), r(hi[u]))));
     }
     Ok((u, at))
 }

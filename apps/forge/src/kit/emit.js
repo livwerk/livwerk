@@ -17,25 +17,25 @@
   };
 
   const CRISP = {
-    ball(p, id, s) {
+    ball(p, id, s, call) {
       const [segs, tall] = rings.ball(p, Math.max(...p.spec.r));
       call("mesh.sphere", { id, mat: s.mat, r: p.spec.r, segs, rings: tall });
     },
-    box(p, id, s) {
+    box(p, id, s, call) {
       const e = bevel(p);
       call("mesh.box", { id, mat: s.mat, size: p.spec.size });
       if (e > 1e-6) call("mesh.bevel", { id, width: e, segments: rings.edge(p, e), ...p.opts.edge, skip: p.snug });
     },
-    cylinder(p, id, s) {
+    cylinder(p, id, s, call) {
       const { r, r_top: t, h } = p.spec, e = bevel(p), n = p.opts.segs ?? rings.ring(p, Math.max(r, t));
       const at = (d) => (!p.snug?.some((s) => s[1] === d) && (!p.opts.edge || p.opts.edge.face.some((f) => f[1] * d > 0.5)) ? e : 0);
       const a = Math.min(at(-1), r * 0.9), b = Math.min(at(1), t * 0.9), y = h / 2;
       const profile = [[0, -y], ...(a > 1e-6 ? arc(r - a, -y + a, a, -90, 0, rings.edge(p, a)) : [[r, -y]]), ...(b > 1e-6 ? arc(t - b, y - b, b, 0, 90, rings.edge(p, b)) : [[t, y]]), ...(t > 1e-6 ? [[0, y]] : [])];
       call("mesh.lathe", { id, mat: s.mat, profile, segs: n, crease: p.opts.crease ?? (n > 16 ? 50 : 20) });
     },
-    torus: (p, id, s) => call("mesh.torus", { id, mat: s.mat, r: p.spec.r, tube: p.spec.tube, segs: p.opts.segs ?? rings.ring(p, p.spec.r) * 2, sides: p.opts.segs ? Math.max(5, Math.round(p.opts.segs / 2)) : rings.tube() }),
-    lathe: (p, id, s) => call("mesh.lathe", { id, mat: s.mat, profile: p.opts.curve ? rings.run(p, p.spec.profile).map((i) => p.spec.profile[i]) : p.spec.profile, caps: K.ringed(p.spec.profile) ? false : undefined, segs: rings.lathe(p, p.sup([1, 0, 0])), crease: p.opts.crease ?? 35 }),
-    extrude(p, id, s) {
+    torus: (p, id, s, call) => call("mesh.torus", { id, mat: s.mat, r: p.spec.r, tube: p.spec.tube, segs: p.opts.segs ?? rings.ring(p, p.spec.r) * 2, sides: p.opts.segs ? Math.max(5, Math.round(p.opts.segs / 2)) : rings.tube() }),
+    lathe: (p, id, s, call) => call("mesh.lathe", { id, mat: s.mat, profile: p.opts.curve ? rings.run(p, p.spec.profile).map((i) => p.spec.profile[i]) : p.spec.profile, caps: K.ringed(p.spec.profile) ? false : undefined, segs: rings.lathe(p, p.sup([1, 0, 0])), crease: p.opts.crease ?? 35 }),
+    extrude(p, id, s, call) {
       const { outline, holes, depth } = p.spec;
       const e = bevel(p, depth * 0.3), segs = rings.edge(p, e), some = p.opts.edge ?? (p.snug && { face: [[0, 0, 1], [0, 0, -1]] });
       call("mesh.extrude", { id, mat: s.mat, outline, holes, depth, ...(e > 1e-6 && !some ? { bevel: e, segs } : {}) });
@@ -43,7 +43,7 @@
       call("mesh.move", { id, at: [0, 0, depth / 2] });
       if (e > 1e-6 && some) call("mesh.bevel", { id, width: e, segments: segs, ...some, skip: p.snug });
     },
-    limb(p, id, s) {
+    limb(p, id, s, call) {
       let path = p.path();
       const r = [].concat(p.spec.r), rs = r.length > 2 ? swell(r) : r, big = Math.max(...rs), flat = p.spec.flat ?? 1;
       let scales = path.map((_, i) => {
@@ -68,6 +68,21 @@
     },
   };
 
+  const bake = (p, id, mat, pose, plan, bare, move) => {
+    const trace = bare ? {} : K.traceOf(p, pose, K.batch);
+    const desc = toArgs(plan.map(([op, { id, mat, ...args }]) => [op, args]));
+    const hit = engine.call("__unit", { op: "shape", id, mat, desc, ...trace });
+    if (hit == null && move) return call(plan[0][0], { ...plan[0][1], ...move });
+    if (hit !== true) {
+      for (const [name, args] of plan) call(name, args);
+      if (hit === false) engine.call("__unit", { op: "freeze", id });
+    }
+    if (move) call("mesh.move", { id, ...move });
+  };
+  const bypass = (p, id, mat, pose, reason, bare) => {
+    if (!bare && K.tracing) engine.call("__unit", { op: "shape", id, mat, skip: reason, ...K.traceOf(p, pose) });
+  };
+
   const organic = K.organic = (p) => p.opts.noise || p.opts.grow || p.opts.sym;
   const cellOf = (p, s) => {
     if (s.cell) return s.cell;
@@ -87,7 +102,7 @@
     const l = [];
     for (let q = p; q; q = q.parent) {
       const top = q === K.home?.top;
-      if (top ? !q.shell || q === p : q.name !== "pair" && !q.shell) l.unshift(top ? "@" : q.name);
+      if (top ? !q.shell || q === p : q.name !== "pair" && !q.shell) l.unshift(top ? "@" : q.key === undefined ? q.name : q.name.replace(/[.#|]/g, "_") + "#" + q.key);
       if (top) return K.home.tag + l.join(".");
     }
     return l.join(".");
@@ -114,10 +129,17 @@
     const b = p.extent, way = p.opts.grain, long = (way ? (Array.isArray(way) ? way : K.WORDS[way]).map(Math.abs) : b).reduce((m, x, i, l) => (x > l[m] ? i : m), 0), n = K.turnCount++, along = K.runs(mat) ?? b[1] <= Math.min(b[0], b[2]);
     call("uv.box", { id, into: "uv", grain: !way && (done && !K.runs(mat) || !along || Math.max(...b) < 1.15 * Math.min(...b)) ? undefined : ["x", "y", "z"][long], from: [API.rand(n * 31 + 7), API.rand(n * 57 + 3)] });
   };
-  const form = (p, id, s = {}, parts = K.parts(p, p.world()), bare) => {
+  const form = (p, id, s = {}, parts = K.parts(p, p.world()), bare, pose) => {
     const mat = bare ? undefined : K.matOf(K.core(p));
-    call("sculpt.form", { id, mat, parts, blend: s.blend, size: cellOf(p, s), relax: s.relax, crease: s.crease });
-    if (K.detail > 1) call("clean.simplify", { id, ratio: 0.001, max_error: K.slackOf(p) / 2 });
+    const plan = [["sculpt.form", { id, mat, parts, blend: s.blend, size: cellOf(p, s), relax: s.relax, crease: s.crease }]];
+    if (K.detail > 1) plan.push(["clean.simplify", { id, ratio: 0.001, max_error: K.slackOf(p) / 2 }]);
+    if (parts.some((q) => q.kind === "mesh" || q.mat !== undefined && q.mat !== mat)) {
+      bypass(p, id, mat, pose, "composite-form", bare);
+      for (const [name, args] of plan) call(name, args);
+    } else {
+      plan[0][1].parts = parts.map(({ mat, ...q }) => q);
+      bake(p, id, mat, pose, plan, bare);
+    }
     if (!bare) boxed(p, id, mat, true);
   };
 
@@ -126,7 +148,7 @@
       const f = p.world(), was = Object.getOwnPropertyDescriptor(p, "world");
       p.world = () => Fr.ID;
       try {
-        form(p, id, {}, undefined, bare);
+        form(p, id, {}, undefined, bare, f);
       } finally {
         if (was) Object.defineProperty(p, "world", was);
         else delete p.world;
@@ -144,7 +166,12 @@
       if (p.own) {
         if (p.redo) {
           const [make, { cut, ...args }, single] = p.redo;
-          call(make, { id, mat, ...args, cut: K.cutOf(p, mat), ...Fr.placed(f, p.stretch) });
+          if (cut === undefined && ["mesh.raw", "mesh.sweep", "mesh.loft", "mesh.plane"].includes(make)) {
+            bake(p, id, mat, f, [[make, { ...args, id, mat }]], bare, Fr.placed(f, p.stretch));
+          } else {
+            bypass(p, id, mat, f, "special-mesh", bare);
+            call(make, { id, mat, ...args, cut: K.cutOf(p, mat), ...Fr.placed(f, p.stretch) });
+          }
           if (make === "mesh.plane" || single) call("mat.set", { name: mat, two_sided: true });
           if (!bare && K.grained(mat) && !draped(p, id, f) && (args.uv || !dotted(id, mat))) {
             const along = p.opts.grain === "along", path = ["mesh.loft", "mesh.sweep"].includes(make);
@@ -155,17 +182,21 @@
           if (!bare && !args.uv && K.pictured(mat)) call("uv.picture", { id });
           return;
         }
+        bypass(p, id, mat, f, "source-mesh", bare);
         call("mesh.copy", { from: p.spec.id, id, ...Fr.placed(f, p.stretch) });
         if (!bare && p.opts.mat !== undefined) call("mat.assign", { id, mat, sel: {} });
         return;
       }
+      bypass(p, id, mat, f, "external-mesh", bare);
       if (f !== Fr.ID && (V.len(f.t) > 0 || f.s !== 1 || f.flip || p.how)) call("mesh.move", { id: p.spec.id, ...Fr.placed(f, p.stretch) });
       if (!bare && p.opts.mat !== undefined) call("mat.assign", { id: p.spec.id, mat, sel: {} });
       return;
     }
-    CRISP[p.kind](p, id, s);
-    if (p.stretch.some((k) => k !== 1)) call("mesh.move", { id, scale: p.stretch });
-    if (["box", "cylinder"].includes(p.kind) || p.kind === "lathe" && !p.opts.curve) call("mesh.even", { id, crease: p.opts.crease ?? { cylinder: p.opts.segs <= 16 ? 20 : 50, lathe: 35 }[p.kind] ?? 32 });
+    const plan = [], add = (n, a) => plan.push([n, a]);
+    CRISP[p.kind](p, id, s, add);
+    if (p.stretch.some((k) => k !== 1)) add("mesh.move", { id, scale: p.stretch });
+    if (["box", "cylinder"].includes(p.kind) || p.kind === "lathe" && !p.opts.curve) add("mesh.even", { id, crease: p.opts.crease ?? { cylinder: p.opts.segs <= 16 ? 20 : 50, lathe: 35 }[p.kind] ?? 32 });
+    bake(p, id, mat, f, plan, bare);
     const round = !bare && K.fitted(mat) && { lathe: [1, 1], cylinder: [1, 1], limb: [1, 1], ball: p.spec.r && [2 * Math.PI * p.spec.r[0], Math.PI * p.spec.r[1]], torus: [2 * Math.PI * p.spec.r, 2 * Math.PI * p.spec.tube] }[p.kind];
     if (round && K.grained(mat) && !K.layOf(p) && !(p.kind !== "cylinder" && dotted(id, mat))) {
       const turned = ["lathe", "cylinder"].includes(p.kind), rim = turned && 2 * Math.PI * p.sup([1, 0, 0]), high = !turned || p.kind === "cylinder" ? p.spec.h : p.spec.profile.reduce((s, q, i, l) => s + (i ? Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) : 0), 0);
@@ -204,7 +235,9 @@
     for (const p of list) {
       if (p.kind === "mesh" || p.kids.length && p.kind !== "csg" || p.ids || p.opts.over || K.moves(p) || K.footed(p) || K.hewn(p)) continue;
       const f = p.world();
-      const key = JSON.stringify([p.kind, p.kids.length ? K.tell(p).desc : p.spec, p.stretch, { ...p.opts, mat: K.matOf(p) }, p.path && !p.pinned ? p.path() : p.pinned ? p.name + K.turnCount++ : 0, nameOf(p.twin ?? p), organic(p) ? f.s : 0]);
+      const t = p.kids.length ? K.tell(p) : null;
+      if (t?.objs.length) continue;
+      const key = toArgs([p.kind, t ? t.desc : p.spec, p.stretch, p.soft, K.slackOf(p), K.layOf(p), { ...p.opts, mat: K.matOf(p) }, p.path && !p.pinned ? p.path() : p.pinned ? p.name + K.turnCount++ : 0, nameOf(p.twin ?? p), organic(p) ? f.s : 0]);
       by.set(key, [...(by.get(key) ?? []), p]);
     }
     for (const l of by.values()) {
@@ -212,8 +245,14 @@
       const proto = K.unique("_one_" + l[0].name), id = K.unique(nameOf(l[0]));
       const keep = l[0].world;
       l[0].world = () => Fr.ID;
-      one(l[0], proto);
-      l[0].world = keep;
+      const was = K.batch;
+      K.batch = l;
+      try {
+        one(l[0], proto);
+      } finally {
+        l[0].world = keep;
+        K.batch = was;
+      }
       call("mesh.place", { from: proto, id, list: l.map((p) => Fr.placed(p.world())) });
       call("mesh.delete", { ids: proto });
       l.forEach((p, i) => { p.ids = [id]; p.shared = true; p.refs = [[id, "", 0, i]]; });
@@ -222,6 +261,16 @@
 
   K.hands = { build, twins, nameOf, one, form };
   K.flush = () => {
+    const was = K.tracing;
+    try {
+      K.tracing = !K.testing;
+      if (K.tracing) K.indexPaths(K.roots());
+      flush();
+    } finally {
+      K.tracing = was;
+    }
+  };
+  const flush = () => {
     const roots = K.roots().filter((p) => !p.ids);
     K.ready(roots);
     if (!roots.length) return;
@@ -237,7 +286,7 @@
       while (q && !q.ids) q = q.parent;
       return q?.ids ?? [];
     };
-    const mine = K.all.filter((p) => p.own && !p.redo), done = (p) => up(p).length > 0 || K.under(p)?.standin;
+    const mine = K.all.filter((p) => p.own && !K.sealed(p) && !p.redo), done = (p) => up(p).length > 0 || K.under(p)?.standin;
     const own = [...new Set(mine.filter((p) => done(p) && !p.gone && !mine.some((q) => !done(q) && q.spec === p.spec)).map((p) => p.spec.id))];
     K.clear(own);
     K.sweepUp();
@@ -248,14 +297,23 @@
     for (const p of open) if (p.wires && !K.sealed(p)) K.links.push(...p.wires.splice(0));
     const pairs = [...K.links.splice(0).map((l) => l.map(K.label)).filter(([a, b]) => a && b && a !== b), ...shut.flatMap((p) => p.seal.links.map((l) => head(p, l)))];
     const marked = (k) => [...open.filter((p) => p[k]).map(K.label).filter(Boolean), ...shut.flatMap((p) => head(p, p.seal[k + "s"]))];
-    engine.call("stage.links", { pairs, float: marked("afloat"), scans: open.filter((p) => p.scan).flatMap(up), through: marked("through"), crews: marked("crew"), zones: [...open.filter((p) => p.zones && !(p.whole && K.sealed(p))).flatMap((p) => p.zones.map((z) => K.zoned(p.world(), z, K.label(p)))), ...shut.flatMap((p) => (p.seal.zones ?? []).map((z) => K.zoned(p.world(), z, [K.label(p), z.who].filter(Boolean).join("."))))] });
+    engine.call("stage.links", { pairs, float: marked("afloat"), scans: open.filter((p) => p.scan).flatMap(up), through: marked("through"), crews: marked("crew"), zones: [...open.filter((p) => !(p.whole && K.sealed(p)) && p.zones).flatMap((p) => p.zones.map((z) => K.zoned(p.world(), z, K.label(p)))), ...shut.flatMap((p) => (p.seal.zones ?? []).map((z) => K.zoned(p.world(), z, [K.label(p), z.who].filter(Boolean).join("."))))] });
     K.finish(roots, singles);
     K.clear();
     if (K.worn.size && !engine.call("__asked", null).plain) (engine.call("stage.wear", { worn: [...K.worn].map(([mat, w]) => ({ mat, ...w })), eyes: K.eyes(), fine: K.fine }).told ?? []).forEach((t) => engine.call("__warn", t));
   };
   Piece.prototype.build = function () {
-    const ids = build(this);
-    return ids.length === 1 ? ids[0] : ids;
+    const was = K.tracing;
+    try {
+      if (!this.ids && !was && !K.testing) {
+        K.tracing = true;
+        K.indexPaths(K.roots());
+      }
+      const ids = build(this);
+      return ids.length === 1 ? ids[0] : ids;
+    } finally {
+      K.tracing = was;
+    }
   };
 
   const FLUSH = /^(film\.(?!sky)|view|file|stage|print|clean|ref|bake\.grime)\b/;
@@ -264,7 +322,7 @@
     if (/^(light\.|film\.sky|render\.set)/.test(name)) K.lit = true;
     if (name === "film.sky") K.photo = null;
     if (K.quiet) return args;
-    if (name === "file.save" && args?.live !== undefined) K.live = args.live, args = Object.fromEntries(Object.entries(args).filter(([k]) => k !== "live"));
+    if (name === "file.save" && args?.live !== undefined) K.live = args.live, args = Object.fromEntries(Object.entries({ ...(args.live ? { bake: false } : {}), ...args }).filter(([k]) => k !== "live"));
     for (const w of K.watching) w.bad = true;
     if (typeof args?.id === "string") K.sites.set(args.id, new Error());
     if (name === "file.load" && args.id) K.files.add(args.id);
@@ -280,6 +338,8 @@
     }
   };
   K.end = () => {
+    const edits = engine.call("__unit", { op: "edits" });
+    if (edits !== null) K.editScene(typeof edits === "string" ? JSON.parse(edits) : edits);
     K.quiet = true;
     K.flush();
     if (engine.call("__out", null) || engine.call("__asked", null).render === false) K.season();

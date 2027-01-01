@@ -111,7 +111,7 @@ pub fn sew(panels: &[Panel], seams: &[(usize, usize, usize, usize)], body: &[[V3
         base.push(flat.len());
         let (xmin, xmax, _, ymax) = p.bounds();
         if !p.outline.is_empty() {
-            let m = crate::sew_panel::mesh(&p.outline, &p.cuts, &cnt[pi], o.edge).map_err(|e| format!("版片 {}:{e}", p.name))?;
+            let m = crate::sew_panel::mesh(&p.outline, &p.cuts, &cnt[pi], o.edge).map_err(|e| format!("Panel {}: {e}", p.name))?;
             for q in &m.flat {
                 let g = [q[0] * p.grade[0], q[1] * p.grade[1]];
                 flat.push(g);
@@ -164,7 +164,7 @@ pub fn sew(panels: &[Panel], seams: &[(usize, usize, usize, usize)], body: &[[V3
     for &(a, sa, b, sb) in seams {
         let (ea, eb) = (edge_of(a, sa), edge_of(b, sb));
         if ea.len() != eb.len() {
-            return Err(format!("缝线两边点数对不上:{} 对 {}", ea.len(), eb.len()));
+            return Err(format!("The two sides of the seam have {} and {} points", ea.len(), eb.len()));
         }
         pairs.extend(ea.iter().zip(eb.iter().rev()).map(|(x, y)| (*x, *y)));
     }

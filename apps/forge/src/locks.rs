@@ -35,13 +35,13 @@ pub fn check(core: &Core, src: &str) -> Vec<String> {
     if l.is_empty() && old.is_empty() {
         return Vec::new();
     }
-    let say = |w: &str| match w { "transform" => "位置", "material" => "材质", _ => "形状" };
+    let say = |w: &str| match w { "transform" => "transform", "material" => "material", _ => "geometry" };
     let bad: Vec<String> = if core.accept { Vec::new() } else {
         l.iter().filter_map(|(p, v)| {
             let was = old.get(p)?;
             let what: Vec<&str> = v.as_object()?.iter().filter(|(k, h)| was[*k].is_string() && was[*k] != **h).map(|(k, _)| say(k)).collect();
-            (!what.is_empty()).then(|| format!("{p} 锁住的{}变了", what.join("、")))
-        }).chain(old.keys().filter(|k| !l.contains_key(*k)).map(|k| format!("{k} 锁着,现在没有了(改名、去掉,或把 lock 拿掉了)"))).collect()
+            (!what.is_empty()).then(|| format!("{p}: locked {} changed", what.join(", ")))
+        }).chain(old.keys().filter(|k| !l.contains_key(*k)).map(|k| format!("{k} was locked and is now missing (renamed, removed, or its lock was dropped)"))).collect()
     };
     if bad.is_empty() {
         let _ = std::fs::write(file, json!(l).to_string());

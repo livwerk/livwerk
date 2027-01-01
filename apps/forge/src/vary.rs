@@ -63,10 +63,10 @@ fn one(o: &Ask, more: &[(String, Value)]) -> Result<Shown, String> {
 pub fn vary(o: &Ask, dir: &Path) -> Result<String, String> {
     let n: usize = o.axes.iter().map(|a| a.1.len()).product();
     if o.axes.is_empty() || n == 0 {
-        return Err("写成 livwerk vary <脚本 | part:零件> 名=值,值,值 [名=值,值] --out 目录".into());
+        return Err("Usage: livwerk vary <script | part:name> name=value,value,value [name=value,value] --out <directory>".into());
     }
     if n > MOST {
-        return Err(format!("一共 {n} 种,最多 {MOST} 种:少写几个值"));
+        return Err(format!("{n} combinations exceed the limit of {MOST}. Use fewer values"));
     }
     let cols = if o.axes.len() > 1 { o.axes[0].1.len() } else { (1..=n).find(|c| c * c >= n).unwrap_or(1) };
     let mut all = Vec::new();
@@ -93,21 +93,21 @@ pub fn vary(o: &Ask, dir: &Path) -> Result<String, String> {
         }
         out.push(s.line);
     }
-    std::fs::create_dir_all(dir).map_err(|e| format!("建目录 {} 失败:{e}", dir.display()))?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("Cannot create {}: {e}", dir.display()))?;
     let png = dir.join("vary.png");
     crate::cmd_io::save_png(&png, &pic).map_err(|e| e.msg)?;
     let all = json!({"picture": png.display().to_string(), "cols": cols, "rows": rows, "cell": o.cell, "list": out});
-    std::fs::write(dir.join("vary.json"), all.to_string()).map_err(|e| format!("写 vary.json 失败:{e}"))?;
+    std::fs::write(dir.join("vary.json"), all.to_string()).map_err(|e| format!("Cannot write vary.json: {e}"))?;
     let told: Vec<String> = out.iter().enumerate().map(|(i, l)| {
         let v = l["vars"].as_object().into_iter().flatten().map(|(k, v)| format!("{k}={}", v.as_str().map_or_else(|| v.to_string(), str::to_string))).collect::<Vec<_>>().join(" ");
         let more = match l["error"].as_str() {
-            Some(e) => format!("出错:{e}"),
-            None => format!("{} 面{}", l["tris"], l["issues"].as_array().map_or(String::new(), |x| format!(" {} 处毛病:{}", x.len(), x[0].as_str().unwrap_or_default()))),
+            Some(e) => format!("error: {e}"),
+            None => format!("{} triangles{}", l["tris"], l["issues"].as_array().map_or(String::new(), |x| format!(", {} issues: {}", x.len(), x[0].as_str().unwrap_or_default()))),
         };
-        format!("{} 行 {} 列  {v}  {more}", i / cols + 1, i % cols + 1)
+        format!("row {} column {}  {v}  {more}", i / cols + 1, i % cols + 1)
     }).collect();
     if out.iter().all(|l| l["error"].is_string()) {
-        return Err(format!("一种也没跑通\n{}", told.join("\n")));
+        return Err(format!("Every combination failed\n{}", told.join("\n")));
     }
-    Ok(format!("{}  {} 种,同一比例\n{}", png.display(), n, told.join("\n")))
+    Ok(format!("{}  {} variants at the same scale\n{}", png.display(), n, told.join("\n")))
 }

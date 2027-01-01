@@ -34,7 +34,7 @@ impl Cam {
     }
 }
 
-pub const VIEWS: &str = "front(正面,物体朝 +Z)、back、left、right、top、bottom、iso(右前上方)、iso2(左后上方)、az<方位角>el<仰角>(如 az30el20;方位角 0 = 正面,正 = 往物体右手边绕)";
+pub const VIEWS: &str = "front (the object faces +Z), back, left, right, top, bottom, iso (front right, above), iso2 (back left, above), az<azimuth>el<elevation> such as az30el20 (azimuth 0 = front, positive turns toward +X)";
 
 pub fn named(view: &str, lo: V3, hi: V3, aspect: f32) -> Result<Cam, ApiError> {
     let c = mul(add(lo, hi), 0.5);
@@ -51,7 +51,7 @@ pub fn named(view: &str, lo: V3, hi: V3, aspect: f32) -> Result<Cam, ApiError> {
         v => {
             let parsed = v.strip_prefix("az").and_then(|x| x.split_once("el")).and_then(|(a, e)| Some((a.parse::<f32>().ok()?, e.parse::<f32>().ok()?)));
             let Some((az, el)) = parsed else {
-                return Err(ApiError::bad_args(format!("不认识机位 {v}")).with("view", v).hint(format!("可用的机位:{VIEWS}")));
+                return Err(ApiError::bad_args(format!("Unknown view {v}")).with("view", v).hint(format!("Available: {VIEWS}")));
             };
             let (sa, ca, se, ce) = (fm::sinf(rad(az)), fm::cosf(rad(az)), fm::sinf(rad(el)), fm::cosf(rad(el)));
             ([sa * ce, se, ca * ce], Y, false)

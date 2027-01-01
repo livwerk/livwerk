@@ -1,3 +1,4 @@
+use crate::gpu::{Filter, Near, Whole};
 use crate::photo::View;
 use engine_core_mesh::v::*;
 use engine_core_trace::{Camera, Frame, Setup};
@@ -8,11 +9,13 @@ pub struct Held {
     pub at: Vec<Xf>,
     pub irr: Vec<V3>,
     pub behind: Vec<V3>,
+    pub slot: usize,
     pub air: Vec<crate::plume::Now>,
+    pub fixed: Option<std::sync::Arc<Vec<bool>>>,
 }
 
 impl Held {
-    pub fn new(mut fr: Frame, cam: Camera, at: Vec<Xf>, set: &Setup, view: Option<&View>, air: Vec<crate::plume::Now>) -> Held {
+    pub fn new(mut fr: Frame, cam: Camera, at: Vec<Xf>, set: &Setup, view: Option<&View>, slot: usize, air: Vec<crate::plume::Now>, fixed: &std::sync::Arc<Vec<bool>>) -> Held {
         set.veil(&cam, &mut fr);
         let aspect = fr.w as f32 / fr.h as f32;
         let both = engine_core_trace::par::rows(fr.h, 0, &|row| (row as usize * fr.w as usize..(row as usize + 1) * fr.w as usize).map(|i| {
@@ -36,7 +39,7 @@ impl Held {
         if view.is_some() {
             fr.rgb.iter_mut().zip(&behind).for_each(|(c, b)| *c = add(*c, *b));
         }
-        Held { fr, cam, at, irr, behind, air }
+        Held { fr, cam, at, irr, behind, slot, air, fixed: (set.fog.on() && view.is_none()).then(|| fixed.clone()) }
     }
 
     fn tone(&self, k: usize) -> f32 {
@@ -66,12 +69,28 @@ impl Held {
     }
 }
 
-pub fn clean(l: &[&Held], mid: usize, strength: f32) -> Frame {
+pub fn clean(l: &[&Held], mid: usize, strength: f32, filter: Option<&Filter>, scale: f32) -> Result<Frame, String> {
     let me = l[mid];
     let f = &me.fr;
-    let irr = slow(l,mid,strength);
+    let irr = match filter {
+        Some(g) if strength > 0.0 => {
+            let back: Vec<Option<Xf>> = me.at.iter().map(|x| x.inverse()).collect();
+            let near: Vec<Near> = l.iter().enumerate().filter(|(j, _)| *j != mid).map(|(j, q)| Near { slot: q.slot, cam: &q.cam, weight: if j.abs_diff(mid) == 1 { 0.95 } else { 0.75 }, rel: back.iter().zip(&q.at).map(|(b, x)| b.map(|b| x.mul(b))).collect() }).collect();
+            let even = if g.smart() { crate::reel_calm::calm(l, mid) } else { None };
+            let whole = match &even {
+                Some(c) => Whole { albedo: &c.albedo, behind: &c.behind, cover: &c.cover, whole: &c.whole, scale },
+                None => Whole { albedo: &f.albedo, behind: &me.behind, cover: if me.fixed.is_some() { &f.alpha } else { &[] }, whole: &[], scale },
+            };
+            let done = g.run(me.slot, &me.cam, &near, strength, g.smart().then_some(whole))?;
+            if g.smart() {
+                return Ok(Frame { w: f.w, h: f.h, rgb: done, alpha: f.alpha.clone(), albedo: Vec::new(), normal: Vec::new(), depth: f.depth.clone(), id: f.id.clone() });
+            }
+            done
+        }
+        _ => slow(l, mid, strength),
+    };
     let rgb = engine_core_trace::par::rows(f.h, 0, &|y| (y as usize * f.w as usize..(y as usize + 1) * f.w as usize).map(|i| if f.id[i] == 0 { f.rgb[i] } else { add([0, 1, 2].map(|k| irr[i][k] * f.albedo[i][k].max(0.02)), me.behind[i]) }).collect::<Vec<V3>>()).into_iter().flatten().collect();
-    Frame { w: f.w, h: f.h, rgb, alpha: f.alpha.clone(), albedo: Vec::new(), normal: Vec::new(), depth: f.depth.clone(), id: f.id.clone() }
+    Ok(Frame { w: f.w, h: f.h, rgb, alpha: f.alpha.clone(), albedo: Vec::new(), normal: Vec::new(), depth: f.depth.clone(), id: f.id.clone() })
 }
 
 fn slow(l: &[&Held], mid: usize, strength: f32) -> Vec<V3> {
@@ -128,3 +147,8 @@ fn slow(l: &[&Held], mid: usize, strength: f32) -> Vec<V3> {
     out.rgb.iter().zip(&f.albedo).map(|(c, a)| [0, 1, 2].map(|k| c[k] / a[k].max(0.02))).collect()
 }
 
+pub fn exposure(f: &Frame) -> f32 {
+    let l = |c: &V3| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    let (sum, n) = f.rgb.iter().step_by(7).map(l).filter(|x| *x > 1e-6).fold((0f32, 0f32), |(s, n), x| (s + x.ln(), n + 1.0));
+    if n == 0.0 { 1.0 } else { (0.18 / (sum / n).exp()).clamp(1e-3, 1e4) }
+}

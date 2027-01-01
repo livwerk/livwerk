@@ -1,6 +1,0 @@
-  render("studio", { look: chair, from: { left: 30, up: 12 } })  跑完存 <名>.png
-布景:studio 摄影棚 snownight 雪夜 miniature 微缩 clay 黏土 isometric 等距 cinematic 电影感 architecture 建筑 toon 卡通 blueprint 蓝图
-机位同 shot(help film),另有 name size spp;glow 的料自己照亮周围
-微调:light glow fog snow 写倍数(0 关掉);key: { left: 40, up: 30 } 主光从哪来;back 背景色;exposure 加减几档
-命令行 --render studio 临时换,none 不拍
-snow(件, { depth: 0.12, cover, press: 压过它的, against: 墙 }) 积雪;moss(石头, { cover: 0.4 }) 青苔

@@ -11,7 +11,7 @@
   K.detail = 1;
   K.slackOf = (p) => {
     if (K.baring) return K.baring;
-    const top = K.unit(p), u = top.unit ? top : p.parent ?? p, e = u.unit?.error;
+    const top = K.unit(p), u = top.unit || top.frozen ? top : p.parent ?? p, e = u.unit?.error;
     return K.detail * (e ? e / 1000 : u.slack ??= API.clamp(Math.max(...K.guessed(() => u.extent)) * u.world().s * 0.00025, 0.00004, 0.001));
   };
   K.bevel = (p, most, placing) => {
@@ -46,7 +46,7 @@
       const drawn = (q) => !q.how && (q.asis || q.path || q.kind === "lathe" || q.kind === "extrude" || q.kids.length > 0 && q.kids.every(drawn));
       const held = K.stand(p, rough);
       if (held) return held;
-      if (p.kind === "group" || p.kind === "csg" || p.kind === "mesh" && !p.own || drawn(p)) return rough;
+      if (p.kind === "group" || p.kind === "csg" || p.kind === "mesh" && !p.own || (K.sealed(p) ? p.seal.drawn : drawn(p))) return rough;
       return { ...rough, t: neg(Fr.point(rough, p.foot(Y))) };
     },
   };

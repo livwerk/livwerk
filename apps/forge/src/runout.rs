@@ -26,7 +26,7 @@ impl Default for Opts {
 }
 
 fn place_of(text: &str) -> Option<String> {
-    let mut l = crate::jslib::spots(text);
+    let mut l = crate::jslib::spots(text).filter(|x| !x.1.contains("livwerk-query-"));
     Some(match l.next()? {
         (None, at) => format!("at {at}"),
         (Some(_), at) => l.find(|x| x.0.is_none()).map_or_else(|| format!("in library at {at}"), |x| format!("at {}, in library at {at}", x.1)),
@@ -43,7 +43,7 @@ pub fn told(core: &Core, text: &str) -> ApiError {
     let old = text.contains("Material cannot be a string") || text.contains("材质不能写成一句话") || text.contains("tex.pbr");
     let text = if old { text + &worded(core) } else { text };
     let hint = hit.map(|e| e.hint.clone()).filter(|h| !h.is_empty()).unwrap_or_else(|| if head.contains("help ") { String::new() } else { page_of(&head) });
-    let text = clipped(text.strip_prefix("Error: ").unwrap_or(&text));
+    let text = clipped(text.trim_start_matches("Error: "));
     ApiError::new(hit.map_or("script_error", |e| e.code), text).hint(hint)
 }
 
@@ -130,7 +130,7 @@ fn gather(l: &[String]) -> Vec<String> {
     let mut out: Vec<(String, String, Vec<String>)> = Vec::new();
     for w in l {
         let mut p = w.splitn(3, ':');
-        let (a, b, c) = (p.next().unwrap_or(""), p.next().unwrap_or(""), p.next());
+        let (a, b, c) = (p.next().unwrap_or("").trim(), p.next().unwrap_or("").trim(), p.next().map(str::trim));
         let Some(c) = c.filter(|_| b.len() < 40) else {
             out.push((String::new(), w.clone(), Vec::new()));
             continue;
@@ -142,9 +142,9 @@ fn gather(l: &[String]) -> Vec<String> {
     }
     out.into_iter().map(|(a, c, ids)| match ids.len() {
         0 => c,
-        1 => format!("{a}:{}:{c}", ids[0]),
-        n if n <= 6 => format!("{a}:{}:{c}", ids.join("、")),
-        n => format!("{a}: {} ({n} total): {c}", ids[..5].join("、")),
+        1 => format!("{a}: {}: {c}", ids[0]),
+        n if n <= 6 => format!("{a}: {}: {c}", ids.join(", ")),
+        n => format!("{a}: {} ({n} total): {c}", ids[..5].join(", ")),
     }).collect()
 }
 
@@ -173,27 +173,13 @@ fn mark(core: &Core) -> Value {
     json!({"livwerk": env!("CARGO_PKG_VERSION"), "src": format!("{:016x}", crate::fnv(format!("{:x}{:?}{}", core.libs.mark(), core.vars, core.draft).as_bytes())), "sum": format!("{:016x}", all.end() as u64), "objs": objs})
 }
 
-fn marked(b: Vec<u8>, mark: &Value) -> Vec<u8> {
-    let n = u32::from_le_bytes([b[12], b[13], b[14], b[15]]) as usize;
-    let Some(at) = std::str::from_utf8(&b[20..20 + n]).ok().and_then(|s| s.find("\"asset\":{")).map(|i| 20 + i + 9) else { return b };
-    let mut j = [&b[20..at], format!("\"extras\":{{\"livwerk\":{mark}}},").as_bytes(), &b[at..20 + n]].concat();
-    while j.last() == Some(&b' ') {
-        j.pop();
-    }
-    j.resize(j.len().next_multiple_of(4), b' ');
-    let rest = &b[20 + n..];
-    let mut out = b[..8].to_vec();
-    out.extend(((20 + j.len() + rest.len()) as u32).to_le_bytes());
-    out.extend((j.len() as u32).to_le_bytes());
-    out.extend(&b[16..20]);
-    out.extend(j);
-    out.extend(rest);
-    out
-}
+pub(crate) mod output;
 
 fn textures(b: &[u8]) -> Option<Value> {
     let n = u32::from_le_bytes([b[12], b[13], b[14], b[15]]) as usize;
-    let j: Value = serde_json::from_slice(&b[20..20 + n]).ok()?;
+    let text = std::str::from_utf8(&b[20..20 + n]).ok()?;
+    if !text.contains("\"images\":[") { return None; }
+    let j: Value = serde_json::from_str(text).ok()?;
     let size = |i: usize| j["bufferViews"][j["images"][i]["bufferView"].as_u64()? as usize]["byteLength"].as_u64();
     let mut own = std::collections::BTreeSet::new();
     let mats: Vec<&Value> = j["materials"].as_array().into_iter().flatten().filter(|m| m["name"].as_str().is_some_and(|n| n.contains(crate::wear::OWN))).collect();
@@ -241,14 +227,18 @@ fn write_all(core: &mut Core, dir: &Path, o: &Opts, report: &mut Value) -> Resul
     }
     clock.lap("mark");
     let (glb, name) = if o.fmesh { (dir.join(OWN[4]), OWN[4]) } else { (dir.join(OWN[0]), OWN[0]) };
-    let done = core.reg.call(&mut core.ctx, "file.save", &json!({"path": glb.display().to_string(), "compare": dir.join(OWN[3]).display().to_string()}))?;
-    if !o.fmesh && let Ok(b) = std::fs::read(&glb) {
-        if let Some(t) = textures(&b) {
-            report["textures"] = t;
-        }
-        let mut told = report["mark"].clone();
-        told["view"] = crate::hand_off::viewer(core);
-        std::fs::write(&glb, marked(b, &told)).map_err(|e| crate::cmd_io::io_err("write file", &glb, e))?;
+    let mut told = report["mark"].clone();
+    if !o.fmesh { told["view"] = crate::hand_off::viewer(core); }
+    let save = || core.reg.call(&mut core.ctx, "file.save", &json!({"path": glb.display().to_string(), "compare": dir.join(OWN[3]).display().to_string()}));
+    let (done, stats) = output::capture(&glb, told.clone(), save);
+    let done = done?;
+    if let Some(t) = stats {
+        if !t.is_null() { report["textures"] = t; }
+    } else if !o.fmesh {
+        let b = std::fs::read(&glb).map_err(|e| crate::cmd_io::io_err("read file", &glb, e))?;
+        if let Some(t) = textures(&b) { report["textures"] = t; }
+        let (head, rest) = output::marked(&b, &told);
+        std::fs::write(&glb, [head.as_slice(), rest].concat()).map_err(|e| crate::cmd_io::io_err("write file", &glb, e))?;
     }
     let mb = done["bytes"].as_f64().unwrap_or(0.0) / 1e6;
     for k in ["budget", "fmesh"].into_iter().filter(|k| done[*k].is_object()) {
@@ -258,14 +248,14 @@ fn write_all(core: &mut Core, dir: &Path, o: &Opts, report: &mut Value) -> Resul
         core.warn(format!("{name} is {mb:.0} MB, too large for mobile. Retry with --budget file=40"));
     }
     for n in ["engine_notes", "warnings"].iter().flat_map(|k| done[*k].as_array().into_iter().flatten()).filter_map(Value::as_str) {
-        core.warn(format!("{name}:{n}"));
+        core.warn(format!("{name}: {n}"));
     }
     clock.lap("save");
     let back = crate::seen::see(core, dir, o, report, &mut clock)?;
     report["spent"] = clock.1.into_iter().collect::<std::collections::BTreeMap<_, _>>().into_iter().map(|(k, v)| (k.to_string(), json!(v))).collect::<serde_json::Map<_, _>>().into();
     if !back.is_empty() {
         let l: Vec<String> = back.iter().take(12).map(|(i, k)| format!("{i}({:.0}%)", k * 100.0)).collect();
-        core.warn(format!("Exposed backfaces (magenta in preview, invisible in viewer): {}. Use mesh.flip {{id}} for reversed faces or mat.set {{two_sided: true}} for sheets", l.join("、")));
+        core.warn(format!("Exposed backfaces (magenta in preview, invisible in viewer): {}. Use mesh.flip {{id}} for reversed faces or mat.set {{two_sided: true}} for sheets", l.join(", ")));
     }
     if o.sheet && (core.film.is_none() && o.cell > 0 || !o.views.is_empty()) {
         let mut a = json!({"path": dir.join(OWN[1]).display().to_string(), "cell": if o.cell > 0 { o.cell } else { 512 }});
@@ -320,6 +310,9 @@ pub fn finish(core: &mut Core, res: Result<(), String>, dir: &Path, o: &Opts, t0
     let own = OWN.map(|f| root.join(f));
     report["files"] = json!(core.files.iter().filter(|f| !own.contains(f)).map(|f| f.display().to_string()).collect::<Vec<_>>());
     report["warnings"] = json!(gather(&core.warnings));
+    if let Some(l) = report["issues"].as_array().filter(|_| core.film.is_none()) {
+        crate::steps::rate(src, l.len());
+    }
     if let Some(f) = &core.film {
         report["film"] = f.clone();
     }
@@ -354,6 +347,7 @@ pub fn finish(core: &mut Core, res: Result<(), String>, dir: &Path, o: &Opts, t0
     }
     let pics = core.pics.clone();
     crate::imprint::stamp(core, src, &pics);
+    report["incremental"] = crate::unit::incremental(core, src, code == 0 && !core.preview);
     if let Some(k) = &core.keep {
         report["reused"] = json!({"commands": k.hits, "saved_ms": k.saved_ms.round()});
         k.tidy(core.started);

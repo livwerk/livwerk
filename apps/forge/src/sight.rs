@@ -14,7 +14,7 @@ pub fn cam_of(w: &World, a: &Value) -> Result<(Cam, f32), ApiError> {
     }
     let n: Vec<f32> = c.as_array().into_iter().flatten().filter_map(|x| x.as_f64().map(|x| x as f32)).collect();
     if n.len() < 10 {
-        return Err(ApiError::bad_args("机位写成 { look: 零件, from: \"front\" } 这样(同 shot),或 \"iso\"、\"top\"、\"az30el20\""));
+        return Err(ApiError::bad_args("Give the camera as { look: part, from: \"front\" } (same as shot), or \"iso\", \"top\", \"az30el20\""));
     }
     let (fwd, up) = (norm_or([n[3], n[4], n[5]], Z), norm_or([n[6], n[7], n[8]], Y));
     let right = norm_or(cross(up, fwd), X);
@@ -74,7 +74,7 @@ pub fn visible(w: &World, a: &Value) -> Result<Value, ApiError> {
     let two = |b: [f32; 4]| b.map(|x| (x as f64 * 100.0).round() / 100.0);
     if aim.is_some() {
         if could == 0 {
-            return Ok(json!({"seen": 0, "why": "不在画面里"}));
+            return Ok(json!({"seen": 0, "why": "out of frame"}));
         }
         let mut l: Vec<(&str, u32)> = over.into_iter().collect();
         l.sort_by(|a, b| b.1.cmp(&a.1));

@@ -67,7 +67,7 @@ fn slopes(base: &Take, src: &str, who: &str, like: &Core, keep: bool, notes: &mu
         let got: Vec<_> = [1.0, 2.0].iter().map(|k| take(src, who, like, Some((name, json!(now + d * k))), keep).map(|t| split(&t.code))).collect();
         let [Ok(a), Ok(b)] = &got[..] else { continue };
         if a.0 != text || b.0 != text {
-            notes.push(format!("{name} 会改变零件的数量或种类,没有带成参数,按现在的值定死了"));
+            notes.push(format!("{name} changes the number or kind of pieces, so it was fixed at its current value instead of becoming a parameter"));
             continue;
         }
         let mut hit = false;
@@ -78,7 +78,7 @@ fn slopes(base: &Take, src: &str, who: &str, like: &Core, keep: bool, notes: &mu
                 continue;
             }
             if ((z - x) - 2.0 * (y - x)).abs() > 1e-4 * x.abs().max(0.01) + 3e-6 {
-                notes.push(format!("{name} 对其中一处不是按比例变的,那一处用直线近似"));
+                notes.push(format!("{name} is not linear in one place; a straight line approximates it there"));
             }
             by.entry(i).or_default().push((name.into(), k, now));
             hit = true;
@@ -116,7 +116,7 @@ pub fn part(core: Core, src: &str, who: &str, name: &str, dir: &Path, suffix: &s
     let title = base.code["name"].as_str().unwrap_or("part").to_string();
     let id = if name.is_empty() { title.to_ascii_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect::<String>().trim_matches('-').to_string() } else { name.to_string() };
     if id.is_empty() || !id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
-        return Err(ApiError::bad_args("零件名用小写字母、数字和短横线:--name golden-bow"));
+        return Err(ApiError::bad_args("Part names use lowercase letters, digits and hyphens: --name golden-bow"));
     }
     let mut notes: Vec<String> = base.code["warn"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
     let (by, used) = slopes(&base, src, who, &core, keep, &mut notes);
@@ -148,10 +148,10 @@ pub fn part(core: Core, src: &str, who: &str, name: &str, dir: &Path, suffix: &s
     }
     let mut params: Vec<(String, String)> = used.iter().map(|p| (p["name"].as_str().unwrap_or_default().to_string(), spec(p))).collect();
     params.extend(base.params.iter().filter(|p| p["name"].as_str().is_some_and(|n| colors.contains(n))).map(|p| (p["name"].as_str().unwrap_or_default().to_string(), spec(p))));
-    params.extend(mats.iter().map(|m| (m["name"].as_str().unwrap_or_default().to_string(), format!("{{ value: {}, note: \"材质\" }}", m["spec"]))));
+    params.extend(mats.iter().map(|m| (m["name"].as_str().unwrap_or_default().to_string(), format!("{{ value: {}, note: \"material\" }}", m["spec"]))));
     if used.is_empty() && !params.iter().any(|(k, _)| k == "width") && let Some(w) = base.code["width"].as_f64().filter(|w| *w > 1e-6) {
         let width = tidy(w);
-        params.insert(0, ("width".into(), format!("{{ value: {width}, min: 0.000001, note: \"宽(米)\" }}")));
+        params.insert(0, ("width".into(), format!("{{ value: {width}, min: 0.000001, note: \"width (m)\" }}")));
         body.push_str(&format!(".grow(width / {width})"));
     }
     let imports: String = base.code["parts"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|p| format!("import part_{} from \"part:{p}\"\n", p.replace('-', "_"))).collect();
@@ -160,13 +160,13 @@ pub fn part(core: Core, src: &str, who: &str, name: &str, dir: &Path, suffix: &s
         tags.push(json!(title));
     }
     let from = Path::new(src).file_name().and_then(|n| n.to_str()).unwrap_or_default();
-    let text = format!("import * as __api from \"livwerk\"\n{imports}export const part = {{\n  name: {}, tags: {}, note: {},\n  params: {{\n{}  }},\n}}\nexport default ({{ {} }}) => {body}\n", json!(title), json!(tags), json!(format!("取自 {from} 的 {who}")), params.iter().map(|(k, v)| format!("    {k}: {v},\n")).collect::<String>(), params.iter().map(|p| p.0.as_str()).collect::<Vec<_>>().join(", "));
-    std::fs::create_dir_all(dir).map_err(|e| ApiError::new("io", format!("建目录 {} 失败:{e}", dir.display())))?;
+    let text = format!("import * as __api from \"livwerk\"\n{imports}export const part = {{\n  name: {}, tags: {}, note: {},\n  params: {{\n{}  }},\n}}\nexport default ({{ {} }}) => {body}\n", json!(title), json!(tags), json!(format!("extracted from {who} in {from}")), params.iter().map(|(k, v)| format!("    {k}: {v},\n")).collect::<String>(), params.iter().map(|p| p.0.as_str()).collect::<Vec<_>>().join(", "));
+    std::fs::create_dir_all(dir).map_err(|e| ApiError::new("io", format!("Cannot create {}: {e}", dir.display())))?;
     let file = dir.join(format!("{id}{suffix}"));
     if file.exists() {
-        return Err(ApiError::bad_args(format!("{} 已经有了:换个 --name", file.display())));
+        return Err(ApiError::bad_args(format!("{} already exists. Choose another --name", file.display())));
     }
-    std::fs::write(&file, &text).map_err(|e| ApiError::new("io", format!("写 {} 失败:{e}", file.display())))?;
+    std::fs::write(&file, &text).map_err(|e| ApiError::new("io", format!("Cannot write {}: {e}", file.display())))?;
     let tmp = std::env::temp_dir().join(format!("livwerk-extract-{}", std::process::id()));
     let run = std::process::Command::new(std::env::current_exe().map_err(|e| ApiError::new("io", e.to_string()))?).arg("run").arg(&file).args(["--draft", "--studio", "--views", "iso,front", "--cell", "400", "--out"]).arg(&tmp).output().map_err(|e| ApiError::new("io", e.to_string()))?;
     let pic = dir.join(format!("{id}.png"));
@@ -174,10 +174,10 @@ pub fn part(core: Core, src: &str, who: &str, name: &str, dir: &Path, suffix: &s
     let _ = std::fs::remove_dir_all(&tmp);
     if !good {
         let _ = std::fs::remove_file(&file);
-        return Err(ApiError::new("extract", format!("取出来的零件单独跑不通,没有存:{}", String::from_utf8_lossy(&run.stderr).lines().next().unwrap_or_default())));
+        return Err(ApiError::new("extract", format!("The extracted part does not run on its own and was not saved: {}", String::from_utf8_lossy(&run.stderr).lines().next().unwrap_or_default())));
     }
     let show = |p: &Path| p.display().to_string().replace('\\', "/");
-    let mut out = vec![format!("{}  缩略图 {}", show(&file), show(&pic)), format!("可调:{}", if params.is_empty() { "无".into() } else { params.iter().map(|p| p.0.clone()).collect::<Vec<_>>().join("、") }), format!("用:import make from \"part:{id}\";make({{ … }}).on(…)")];
-    out.extend(notes.into_iter().map(|n| format!("注意:{n}")));
+    let mut out = vec![format!("{}  thumbnail {}", show(&file), show(&pic)), format!("Parameters: {}", if params.is_empty() { "none".into() } else { params.iter().map(|p| p.0.clone()).collect::<Vec<_>>().join(", ") }), format!("Use: import make from \"part:{id}\"; make({{ … }}).on(…)")];
+    out.extend(notes.into_iter().map(|n| format!("Note: {n}")));
     Ok(out.join("\n"))
 }

@@ -172,7 +172,7 @@ pub fn agree(home: &Path, l: &Set) -> Result<bool, String> {
             Some(_) => return Err(format!("Dependency {name}@{ver} of {n} differs from {FILE}. Remove node_modules/{name} and run bun install. {fix}")),
             None => {
                 let have: Vec<&str> = l[1..].iter().filter(|x| x.name == name).map(|x| x.version.as_str()).collect();
-                return Err(format!("Dependency {name} of {n} is pinned to {ver} in {FILE}, but {}. Restore it with bun install --frozen-lockfile. {fix}", if have.is_empty() { "it is not installed".to_string() } else { format!("{} is installed", have.join("、")) }));
+                return Err(format!("Dependency {name} of {n} is pinned to {ver} in {FILE}, but {}. Restore it with bun install --frozen-lockfile. {fix}", if have.is_empty() { "it is not installed".to_string() } else { format!("{} is installed", have.join(", ")) }));
             }
         }
     }
@@ -184,7 +184,7 @@ pub fn agree(home: &Path, l: &Set) -> Result<bool, String> {
 
 fn said(l: &Set) -> String {
     let more: Vec<String> = l[1..].iter().map(|k| k.told()).collect();
-    if more.is_empty() { l[0].told() } else { format!("{} (including {})", l[0].told(), more.join("、")) }
+    if more.is_empty() { l[0].told() } else { format!("{} (including {})", l[0].told(), more.join(", ")) }
 }
 
 pub fn write(home: &Path, l: &[Set]) -> Result<String, String> {

@@ -1,6 +1,6 @@
 [package]
 name = "engine-forge"
-version = "0.10.1"
+version = "0.11.0"
 default-run = "livwerk"
 license-file.workspace = true
 edition.workspace = true
@@ -35,13 +35,14 @@ engine-jsweb = { workspace = true, optional = true }
 livwerk-gpu = { path = "../../gpu", optional = true }
 engine-uastc = { workspace = true }
 engine-fmesh = { workspace = true }
+toml_edit = "0.25"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 engine-jsweb = { workspace = true }
 
 [features]
 gpu = ["dep:livwerk-gpu"]
-default = ["embedded"]
+default = ["embedded", "gpu"]
 embedded = ["dep:engine-jshost"]
 node = ["dep:engine-jsweb"]
 

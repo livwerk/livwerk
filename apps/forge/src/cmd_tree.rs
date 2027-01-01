@@ -43,7 +43,7 @@ fn stems(v: &Value) -> Result<Vec<Vec<P>>, ApiError> {
         pts.filter(|p| p.len() > 1).map(|p| curve(&p, (smooth as usize).clamp(1, 32)))
     };
     let all: Option<Vec<_>> = rows(v).iter().map(one).collect();
-    all.filter(|l| !l.is_empty()).ok_or_else(|| args::bad("stems", "要写成 [{path: [[x, y, z], …]}, …],每根至少两个点", v))
+    all.filter(|l| !l.is_empty()).ok_or_else(|| args::bad("stems", "must be [{path: [[x, y, z], …]}, …] with at least two points each", v))
 }
 
 fn tint(v: &Value) -> Tint {

@@ -50,7 +50,20 @@ export class Disk {
     return leaf
   }
 
+  mount(path: string, size: number, load: () => Uint8Array): void {
+    let data: Uint8Array | undefined
+    this.insert(path, {
+      get data() { return data ??= load() },
+      set data(next) { data = next },
+      size, at: this.now(),
+    })
+  }
+
   write(path: string, data: Uint8Array): void {
+    this.insert(path, { data, size: data.length, at: this.now() })
+  }
+
+  private insert(path: string, leaf: Leaf): void {
     let at = this.root
     const parts = steps(path)
     const name = parts.pop() as string
@@ -64,7 +77,7 @@ export class Disk {
       at.kids.set(part, made)
       at = made
     }
-    at.kids.set(name, { data, size: data.length, at: this.now() })
+    at.kids.set(name, leaf)
   }
 
   read(path: string): Uint8Array | undefined {

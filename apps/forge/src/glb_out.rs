@@ -1,3 +1,4 @@
+pub(crate) mod reuse;
 use crate::clip::Chan;
 use crate::glb_inst::{Group, Quant};
 use crate::q;
@@ -153,6 +154,7 @@ use crate::glb_pic::Pic;
 pub struct Save {
     pub pic: Pic,
     pub cover: bool,
+    pub loose: bool,
     pub instancing: bool,
     pub compact: bool,
     pub pack: bool,
@@ -192,8 +194,16 @@ pub fn write_opts(st: &Stage, ids: &[String], save: &Save, warn: &mut Vec<String
     let mut obj_node: BTreeMap<String, usize> = BTreeMap::new();
     let mut same: BTreeMap<String, usize> = BTreeMap::new();
     let mut count: BTreeMap<String, usize> = BTreeMap::new();
+    let mut shapes = BTreeMap::new();
+    let mut store = None;
     if save.instancing {
-        ids.iter().filter_map(|i| st.objs.get(i)).filter(|o| o.inst.is_empty() && o.mesh.nt() > 0).for_each(|o| *count.entry(crate::glb_same::whole(&o.mesh)).or_default() += 1);
+        for id in ids {
+            if let Some(ob) = st.objs.get(id).filter(|o| o.inst.is_empty() && o.mesh.nt() > 0) {
+                let key = crate::glb_same::whole(&ob.mesh);
+                *count.entry(key.clone()).or_default() += 1;
+                shapes.insert(id.as_str(), key);
+            }
+        }
     }
     let repeated: BTreeSet<String> = count.into_iter().filter(|x| x.1 > 1).map(|x| x.0).collect();
     for id in ids {
@@ -225,11 +235,10 @@ pub fn write_opts(st: &Stage, ids: &[String], save: &Save, warn: &mut Vec<String
             place(&mut node, at[0]);
         }
         let still = ob.rig.is_none() && ob.follow.is_none() && ob.lod.is_none() && at.len() == 1 && mesh.nt() > 0 && !mesh.skinned() && mesh.morphs.is_empty();
-        if save.instancing && still {
-            let (lo, hi) = mesh.bounds();
-            let c = engine_core_mesh::v::mul(engine_core_mesh::v::add(lo, hi), 0.5);
-            let home = Xf { t: c, ..Xf::ID };
-            if let Some(m) = same.get(&crate::glb_same::whole(&mesh)) {
+        let shape = (save.instancing && still).then(|| shapes.get(id.as_str()).cloned().unwrap_or_else(|| crate::glb_same::whole(&mesh)));
+        if let Some(m) = shape.as_ref().and_then(|key| same.get(key)) {
+                let (lo, hi) = mesh.bounds();
+                let home = Xf { t: engine_core_mesh::v::mul(engine_core_mesh::v::add(lo, hi), 0.5), ..Xf::ID };
                 let mut leaf = json!({"mesh": m});
                 let quant = if save.compact || save.pack { Quant::of(&mesh) } else { None };
                 place(&mut leaf, quant.map_or(home, |q| q.xf()));
@@ -242,13 +251,12 @@ pub fn write_opts(st: &Stage, ids: &[String], save: &Save, warn: &mut Vec<String
                 obj_node.entry(id.clone()).or_insert(nodes.len() - 1);
                 roots.push(nodes.len() - 1);
                 continue;
-            }
         }
-        let twin = (save.instancing && still && repeated.contains(&crate::glb_same::whole(&mesh))).then(|| {
+        let mark = shape.filter(|key| repeated.contains(key));
+        let twin = mark.as_ref().map(|_| {
             let (lo, hi) = mesh.bounds();
             engine_core_mesh::v::mul(engine_core_mesh::v::add(lo, hi), 0.5)
         });
-        let mark = twin.map(|_| crate::glb_same::whole(&mesh));
         if let Some(c) = twin {
             mesh.transform(Xf::translate(engine_core_mesh::v::mul(c, -1.0)));
         }
@@ -261,7 +269,11 @@ pub fn write_opts(st: &Stage, ids: &[String], save: &Save, warn: &mut Vec<String
             materials.len() - 1
         };
         let quant = if save.compact || save.pack { Quant::of(&mesh) } else { None };
-        let ps = prims(&mut o, &mesh, ob.lod.as_deref(), quant, save.pack, &mut mat_id);
+        let ps = if still && !save.still && reuse::eligible(&mesh) && let Some(k) = store.get_or_insert_with(crate::keep::shared).as_ref() {
+            reuse::append(k, &mut o, &mesh, quant, save.pack, &mut mat_id)
+        } else {
+            prims(&mut o, &mesh, ob.lod.as_deref(), quant, save.pack, &mut mat_id)
+        };
         let inner = quant.map_or(Xf::ID, |q| q.xf());
         let inner = twin.map_or(inner, |c| Xf::translate(c).mul(inner));
         if quant.is_some() && !ps.is_empty() {
@@ -345,9 +357,9 @@ pub fn write_opts(st: &Stage, ids: &[String], save: &Save, warn: &mut Vec<String
     more.clouds(&mut o, st.clouds.iter(), save.pack);
     more.lamps(&save.lamps, save.sun);
     let top = more.top;
-    let (textures, images) = crate::glb_pic::write(st, &mut o, &tex_names, save, &mut used)?;
     let spare = if save.pack { crate::glb_pack::pack(&mut o.views, &o.accs, &mut o.bin) } else { None };
-    let mut buffers = vec![json!({"byteLength": o.bin.len()})];
+    let crate::glb_pic::Pictures { textures, images, end, data } = crate::glb_pic::write(st, &mut o, &tex_names, save, &mut used)?;
+    let mut buffers = vec![json!({"byteLength": end})];
     if let Some(n) = spare {
         buffers.push(crate::glb_pack::fallback(n));
         used.insert("EXT_meshopt_compression");
@@ -377,23 +389,5 @@ pub fn write_opts(st: &Stage, ids: &[String], save: &Save, warn: &mut Vec<String
     }
     let must: Vec<Value> = ["EXT_mesh_gpu_instancing", "EXT_meshopt_compression", "KHR_mesh_quantization", "KHR_texture_basisu"].iter().filter(|k| used.contains(*k)).map(|k| json!(k)).collect();
     put("extensionsRequired", must);
-    let mut text = doc.to_string().into_bytes();
-    while text.len() % 4 != 0 {
-        text.push(b' ');
-    }
-    while o.bin.len() % 4 != 0 {
-        o.bin.push(0);
-    }
-    let total = 12 + 8 + text.len() + 8 + o.bin.len();
-    let mut out = Vec::with_capacity(total);
-    out.extend_from_slice(b"glTF");
-    out.extend_from_slice(&2u32.to_le_bytes());
-    out.extend_from_slice(&(total as u32).to_le_bytes());
-    out.extend_from_slice(&(text.len() as u32).to_le_bytes());
-    out.extend_from_slice(b"JSON");
-    out.extend_from_slice(&text);
-    out.extend_from_slice(&(o.bin.len() as u32).to_le_bytes());
-    out.extend_from_slice(b"BIN\0");
-    out.extend_from_slice(&o.bin);
-    Ok(out)
+    Ok(reuse::finish(doc, o.bin, data, end))
 }

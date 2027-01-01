@@ -44,7 +44,7 @@ pub fn see(core: &mut Core, dir: &Path, o: &Opts, report: &mut Value, clock: &mu
     let ids: Vec<String> = st.objs.keys().cloned().collect();
     let sc = crate::scene::RScene::quick(st, &ids);
     clock.lap("scene");
-    let mut j = json!({"back": crate::measure::flipped(&sc, &ids, 256)?});
+    let mut j = json!({"back": crate::measure::backs::check(&sc, &ids, st, core.keep.as_ref())?});
     clock.lap("backs");
     let found = if o.check { crate::ask::list(st, core.draft, &None) } else { Vec::new() };
     if o.check {
@@ -52,7 +52,7 @@ pub fn see(core: &mut Core, dir: &Path, o: &Opts, report: &mut Value, clock: &mu
         clock.lap("audit");
     }
     if o.sheet && plain {
-        let ask = crate::inspect::Ask { own: None, show: crate::inspect::SHOW.map(String::from).to_vec(), from: None, cut: Value::Null, lines: &core.lines, most: 8 };
+        let ask = crate::inspect::Ask { own: None, show: crate::inspect::SHOW.map(String::from).to_vec(), from: None, cut: Value::Null, lines: &core.lines, most: 8, wide: 0 };
         let (pic, cells) = crate::inspect::picture(st, &crate::space::World::of(st), &sc, &found, &ask)?;
         crate::cmd_io::save_png(&dir.join(OWN[1]), &pic)?;
         j["cells"] = json!(cells);

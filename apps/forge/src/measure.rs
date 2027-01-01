@@ -1,3 +1,5 @@
+pub(crate) mod backs;
+
 use crate::cam;
 use crate::color;
 use crate::ray::Bvh;
@@ -97,18 +99,31 @@ pub fn flipped(sc: &RScene, ids: &[String], cell: u32) -> Result<Vec<(String, f3
         let rows = crate::par::rows(cell, &|y| {
             let mut n = vec![(0u32, 0u32); ids.len()];
             for x in 0..cell {
-                let (o, d) = c.ray((x as f32 + 0.5) / cell as f32 * 2.0 - 1.0, 1.0 - (y as f32 + 0.5) / cell as f32 * 2.0, 1.0);
-                if let Some(h) = sc.bvh.closest(o, d, 1e-4, far, &mut |t, u, v, _| sc.solid_at(t, u, v)) {
-                    let s = sc.surf(&h);
-                    let e = &mut n[sc.obj_at(h.tri) as usize];
-                    *e = (e.0 + 1, e.1 + (!sc.mat_of(&s).two_sided && dot(s.ng, d) > 0.0) as u32);
+                let (o, d) = sample_ray(&c, x, y, cell);
+                if let Some((obj, back)) = face(sc, o, d, far) {
+                    let e = &mut n[obj as usize];
+                    *e = (e.0 + 1, e.1 + back as u32);
                 }
             }
             n
         });
         rows.iter().flat_map(|r| r.iter().enumerate()).for_each(|(k, n)| sum[k] = (sum[k].0 + n.0, sum[k].1 + n.1));
     }
-    Ok(ids.iter().zip(sum).filter(|(_, n)| n.1 >= 12 && n.1 * 4 > n.0).map(|(i, n)| (i.clone(), n.1 as f32 / n.0 as f32)).collect())
+    Ok(flagged(ids, sum))
+}
+
+fn sample_ray(c: &cam::Cam, x: u32, y: u32, cell: u32) -> (V3, V3) {
+    c.ray((x as f32 + 0.5) / cell as f32 * 2.0 - 1.0, 1.0 - (y as f32 + 0.5) / cell as f32 * 2.0, 1.0)
+}
+
+fn face(sc: &RScene, o: V3, d: V3, far: f32) -> Option<(u32, bool)> {
+    let h = sc.bvh.closest(o, d, 1e-4, far, &mut |t, u, v, _| sc.solid_at(t, u, v))?;
+    let s = sc.surf(&h);
+    Some((sc.obj_at(h.tri), !sc.mat_of(&s).two_sided && dot(s.ng, d) > 0.0))
+}
+
+fn flagged(ids: &[String], sum: Vec<(u32, u32)>) -> Vec<(String, f32)> {
+    ids.iter().zip(sum).filter(|(_, n)| n.1 >= 12 && n.1 * 4 > n.0).map(|(i, n)| (i.clone(), n.1 as f32 / n.0 as f32)).collect()
 }
 
 pub fn compare(a: &RScene, b: &RScene, views: &[String], cell: u32, aa: u32) -> Result<Compare, ApiError> {

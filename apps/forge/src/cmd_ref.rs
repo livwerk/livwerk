@@ -79,7 +79,7 @@ fn resize(t: &Tex, w: u32, h: u32) -> Tex {
 }
 
 pub fn get<'a>(st: &'a Stage, name: &str) -> Result<&'a Ref, ApiError> {
-    st.refs.get(name).ok_or_else(|| ApiError::not_found(format!("没有叫 {name} 的参考图")).with("have", st.refs.keys().cloned().collect::<Vec<String>>()).hint("先 ref.solve 定好相机"))
+    st.refs.get(name).ok_or_else(|| ApiError::not_found(format!("No reference named {name}")).with("have", st.refs.keys().cloned().collect::<Vec<String>>()).hint("Solve the camera with ref.solve first"))
 }
 
 fn cam_json(c: &Cam, far: f32) -> Value {
@@ -94,7 +94,7 @@ fn run_solve(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     for p in a["points"].as_array().into_iter().flatten() {
         let px = args::floats(p, "px");
         if px.len() != 2 {
-            return Err(args::bad("points", "里的 px 要是图上的像素 [x, y](左上角是 0, 0)", p));
+            return Err(args::bad("points", "px must be image pixels [x, y] from the top left", p));
         }
         let at = args::v3s(&json!({"at": [p["at"].clone()]}), "at", 1)?[0];
         pts.push((at, [px[0] as f64, px[1] as f64]));
@@ -108,7 +108,7 @@ fn run_solve(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     } else if let (Some(g), true) = (guess, pts.is_empty()) {
         g
     } else {
-        return Err(args::bad("points", format!("至少要 {need} 个点(现在 {} 个);点别都在一条线、一个平面上,散开些更准", pts.len()), &json!(pts.len())).hint("给 fov(竖直视角,度)能少要一个点;一个点也没有时给 guess 直接指定相机"));
+        return Err(args::bad("points", format!("needs at least {need} points (got {}), spread out and not all on one line or plane", pts.len()), &json!(pts.len())).hint("Giving fov (vertical, degrees) saves one point. With no points, set the camera with guess"));
     };
     let cam = pose.cam(h);
     let mut errs = Vec::new();
@@ -125,10 +125,10 @@ fn run_solve(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     let mut out = json!({"id": id, "size": [w, h], "camera": cam_json(&cam, c), "rms_px": (rms * 10.0).round() / 10.0, "rms_share": share, "points": errs});
     let mut warn = Vec::new();
     if share > 0.02 {
-        warn.push(format!("{id}:平均差 {rms:.0} 像素(画面高的 {:.1}%),偏大:看 points 里 error_px 最大的那个点是不是对错了位置,或者模型的比例和照片不一样", share * 100.0));
+        warn.push(format!("{id}: mean error {rms:.0} px ({:.1}% of image height) is high. Check the point with the largest error_px, or whether model and photo proportions differ", share * 100.0));
     }
     if pts.len() < 6 && !pts.is_empty() {
-        warn.push(format!("{id}:只有 {} 个点,误差小也不一定对:多给几个再核一遍(ref.compare)", pts.len()));
+        warn.push(format!("{id}: with only {} points a small error proves little. Add points and check with ref.compare", pts.len()));
     }
     if !warn.is_empty() {
         out["warnings"] = json!(warn);
@@ -217,7 +217,7 @@ fn compare(st: &Stage, a: &Value) -> Result<Value, ApiError> {
                 }
                 t
             }
-            _ => return Err(args::bad("modes", "里只认 ref、model、blend、lines", &a["modes"])),
+            _ => return Err(args::bad("modes", "accepts ref, model, blend and lines", &a["modes"])),
         };
         if m != "ref" && args::b(a, "points", true) {
             let hh = r.img.h as f32;

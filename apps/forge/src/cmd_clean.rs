@@ -64,7 +64,7 @@ pub(crate) fn attach(st: &mut Stage, id: &str, from_mat: &Mat, b: bake::Baked, c
     let mut m = Mat { base: [1.0; 4], base_tex: Some(name("base")), normal_tex: Some(name("normal")), alpha: Alpha::Opaque, two_sided: from_mat.two_sided && !closed, recipe: None, ..from_mat.clone() };
     m.data_tex = None;
     m.put("surf.normal", 1.0);
-    m.params.retain(|k, _| !k.starts_with("pat"));
+    m.params.retain(|k, _| !k.starts_with("pat") && !k.starts_with("stock."));
     st.texs.insert(name("base"), std::sync::Arc::new(b.base));
     st.texs.insert(name("normal"), std::sync::Arc::new(b.normal));
     if let Some(d) = b.data {

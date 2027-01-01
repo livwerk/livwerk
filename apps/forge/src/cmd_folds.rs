@@ -9,10 +9,10 @@ pub fn register(reg: &mut Registry) {
     reg.command("sculpt.folds", "顺着力线长出布褶(或者发丝、褶裥):给两条以上的 guides —— 每条从受力点(肩、腰带、胯、肘、膝)画到布垂下去的地方,排成一排;中间自动铺满自然的褶:脊窄谷宽、两侧不对称、有的分叉、有的并拢、有的半路消失,越靠近受力点挤得越密越浅。style: \"hair\" 出一丝丝的发流(头发、胡须、毛、流水),\"pleat\" 出整齐的百褶。网格不够密的地方自动加密", |ctx, a| {
         let st = stage(ctx);
         let id = args::s(a, "id", "").to_string();
-        let list = a["guides"].as_array().filter(|l| l.len() >= 2).ok_or_else(|| args::bad("guides", "至少要两条线,每条是一串 [x, y, z]", &a["guides"]))?;
+        let list = a["guides"].as_array().filter(|l| l.len() >= 2).ok_or_else(|| args::bad("guides", "needs at least two lines, each a list of [x, y, z]", &a["guides"]))?;
         let mut raw = list.iter().map(|g| args::v3s(&json!({"guides": g}), "guides", 2)).collect::<Result<Vec<_>, _>>()?;
         for s in args::strs(a, "sym") {
-            let k = ["x", "y", "z"].iter().position(|x| *x == s).ok_or_else(|| args::bad("sym", "要是 x、y 或 z", &a["sym"]))?;
+            let k = ["x", "y", "z"].iter().position(|x| *x == s).ok_or_else(|| args::bad("sym", "must be x, y or z", &a["sym"]))?;
             let o: Vec<Vec<V3>> = raw.iter().map(|g| g.iter().map(|p| { let mut q = *p; q[k] = -q[k]; q }).collect()).collect();
             raw.push(Vec::new());
             raw.extend(o);
@@ -23,7 +23,7 @@ pub fn register(reg: &mut Registry) {
         let bvh = crate::ray::Bvh::build(&soup);
         let (lo, hi) = m.pos.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, *p), vmax(h, *p)));
         let diag = dist(lo, hi);
-        let style = match args::s(a, "style", "cloth") { "cloth" => Style::Cloth, "pleat" => Style::Pleat, "hair" => Style::Hair, _ => return Err(args::bad("style", "要是 cloth、pleat 或 hair", &a["style"])) };
+        let style = match args::s(a, "style", "cloth") { "cloth" => Style::Cloth, "pleat" => Style::Pleat, "hair" => Style::Hair, _ => return Err(args::bad("style", "must be cloth, pleat or hair", &a["style"])) };
         let hair = style == Style::Hair;
         let closed = args::b(a, "closed", false);
         let (mut moved, mut width, mut full) = (0, 0.0f32, false);
@@ -56,8 +56,8 @@ pub fn register(reg: &mut Registry) {
         out["moved_verts"] = json!(moved);
         out["fold_width"] = json!(width);
         let mut warn: Vec<Value> = Vec::new();
-        if moved == 0 { warn.push(json!(format!("{id}:guides 附近没有表面,什么也没动"))) }
-        if full { warn.push(json!(format!("{id}:三角形到上限了,褶子没做足(max_tris 调大,或 detail 调粗)"))) }
+        if moved == 0 { warn.push(json!(format!("{id}: no surface near guides, nothing changed"))) }
+        if full { warn.push(json!(format!("{id}: triangle limit reached, folds are incomplete. Raise max_tris or use a coarser detail"))) }
         if !warn.is_empty() { out["warnings"] = json!(warn) }
         Ok(out)
     })

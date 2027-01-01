@@ -70,6 +70,18 @@ pub fn note(src: &str, sources: &BTreeMap<PathBuf, u64>, told: Value) -> Option<
     l.last().and_then(|s| s["n"].as_u64())
 }
 
+pub fn rate(src: &str, bad: usize) {
+    let mut l = list(src);
+    if let (Some(d), Some(s)) = (dir(src), l.last_mut()) {
+        s["bad"] = json!(bad);
+        write(&d, &l);
+    }
+}
+
+fn clean(s: &Value) -> bool {
+    s["ok"] == true && s["bad"].as_u64().unwrap_or(0) == 0
+}
+
 pub fn last(src: &str, now: &Value) -> Option<Value> {
     let file = dir(src)?.join("last.json");
     let old = std::fs::read_to_string(&file).ok().and_then(|s| serde_json::from_str(&s).ok());
@@ -82,10 +94,10 @@ pub fn pick(src: &str, want: &str) -> Result<Value, ApiError> {
     let n = l.len();
     let hit = match want {
         "" => n.checked_sub(2).map(|i| &l[i]),
-        "good" => l.iter().rev().skip(1).find(|s| s["ok"] == true).or_else(|| l.iter().rev().find(|s| s["ok"] == true)),
+        "good" => l.iter().rev().skip(1).find(|s| clean(s)).or_else(|| l.iter().rev().find(|s| clean(s))),
         x => x.trim_start_matches('#').parse::<u64>().ok().and_then(|k| l.iter().find(|s| s["n"].as_u64() == Some(k))),
     };
-    hit.cloned().ok_or_else(|| ApiError::not_found(if n == 0 { "这个脚本还没有存过步骤:跑一次就有".to_string() } else { format!("没有第 {want} 步:有 {} 到 {}", l[0]["n"], l[n - 1]["n"]) }))
+    hit.cloned().ok_or_else(|| ApiError::not_found(if n == 0 { "No steps saved for this script yet. Run it once".to_string() } else { if want.is_empty() { "Only one step is saved. Change the source and run again to compare".to_string() } else if want == "good" { "No step without issues is saved yet".to_string() } else { format!("No step {want}. Available: {} to {}", l[0]["n"], l[n - 1]["n"]) } }))
 }
 
 pub fn texts(src: &str, step: &Value) -> BTreeMap<PathBuf, String> {
@@ -99,25 +111,25 @@ pub fn back(src: &str, want: &str) -> Result<String, ApiError> {
     let mut done = Vec::new();
     for (p, t) in texts(src, &step) {
         if std::fs::read_to_string(&p).ok().as_deref() != Some(t.as_str()) {
-            std::fs::write(&p, t).map_err(|e| ApiError::new("io", format!("写 {} 失败:{e}", p.display())))?;
+            std::fs::write(&p, t).map_err(|e| ApiError::new("io", format!("Cannot write {}: {e}", p.display())))?;
             done.push(p.file_name().unwrap_or_default().to_string_lossy().into_owned());
         }
     }
-    Ok(if done.is_empty() { format!("现在就是第 {} 步的样子", step["n"]) } else { format!("回到第 {} 步:换回 {}(刚才的样子也存着,livwerk steps 里能看到)", step["n"], done.join("、")) })
+    Ok(if done.is_empty() { format!("Already at step {}", step["n"]) } else { format!("Restored step {}: {}. The previous state is saved as a step too", step["n"], done.join(", ")) })
 }
 
 fn ago(at: u64) -> String {
     let s = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |t| t.as_secs()).saturating_sub(at);
-    if s < 90 { format!("{s} 秒前") } else if s < 5400 { format!("{} 分前", s / 60) } else if s < 129_600 { format!("{} 小时前", s / 3600) } else { format!("{} 天前", s / 86400) }
+    if s < 90 { format!("{s} s ago") } else if s < 5400 { format!("{} min ago", s / 60) } else if s < 129_600 { format!("{} h ago", s / 3600) } else { format!("{} d ago", s / 86400) }
 }
 
 pub fn shown(src: &str) -> String {
     let l = list(src);
     l.iter().rev().take(20).map(|s| {
-        let state = if s["ok"] == true { "好" } else if s["ok"] == false { "出错" } else { "没跑" };
-        let size = s["tris"].as_u64().map_or(String::new(), |t| format!("  {:.1} 万面", t as f64 / 1e4));
-        let bad = s["bad"].as_u64().map_or(String::new(), |b| format!("  毛病 {b}"));
+        let state = if s["ok"] == true { "ok" } else if s["ok"] == false { "error" } else { "not run" };
+        let size = s["tris"].as_u64().map_or(String::new(), |t| format!("  {t} triangles"));
+        let bad = s["bad"].as_u64().map_or(String::new(), |b| format!("  {b} issue{}", if b == 1 { "" } else { "s" }));
         let what: Vec<&str> = s["changed"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-        format!("第 {} 步  {}  {state}{size}{bad}  改了 {}", s["n"], ago(s["at"].as_u64().unwrap_or(0)), what.join("、"))
+        format!("Step {}  {}  {state}{size}{bad}  changed: {}", s["n"], ago(s["at"].as_u64().unwrap_or(0)), what.join(", "))
     }).collect::<Vec<_>>().join("\n")
 }

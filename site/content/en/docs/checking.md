@@ -27,13 +27,13 @@ The cup floats 30 mm above the table. The marble is buried inside the tabletop, 
 ```json
 [
   {
-    "n": 1, "kind": "悬空", "who": "cup", "with": "table",
+    "n": 1, "kind": "Floating", "who": "cup", "with": "table",
     "gap": 0.03, "at": [0.171, 0.455, -0.0202],
     "line": "table.livwerk.js:5", "fix": "shift({ down: 0.03 })"
   },
   {
-    "n": 2, "kind": "看不见", "who": "marble", "with": "table",
-    "text": "marble 整个埋在 table 里面",
+    "n": 2, "kind": "Hidden", "who": "marble", "with": "table",
+    "text": "marble is entirely inside table",
     "at": [-0.2, 0.42, 0], "line": "table.livwerk.js:6"
   }
 ]
@@ -45,15 +45,15 @@ The Playground shows the same list under the viewport.
 
 | `kind` | Meaning | Usual fix |
 | --- | --- | --- |
-| 悬空 (floating) | Touches nothing that reaches the ground | Use `.on()` or `.against()` instead of a coordinate, or apply the `shift` |
-| 穿模 (overlapping) | Two pieces pass through each other | Move one, or `union` them if they are one object |
-| 看不见 (hidden) | Completely inside something else | Move it out or delete it |
-| 重面 (coplanar) | Two faces share a plane and will flicker | Offset one by a millimeter or two |
-| 碎片 (fragment) | Part of a piece is cut off from the rest | Check the boolean or the path that made it |
-| 没落稳 (unstable) | Center of mass is outside its support | Widen the base or move it |
-| 比例怪 (odd scale) | Far smaller or larger than its siblings | Often a typo in a size |
-| 没材质 (no material) | The piece has no look | Add `.look()` or a `mat` on the group |
-| 贴图拉伸 (stretched texture) | A pattern is distorted on part of the piece | Cut the material to the piece's real size |
+| `Floating` | Touches nothing that reaches the ground | Use `.on()` or `.against()` instead of a coordinate, or apply the `shift` |
+| `Intersection` | Two pieces pass through each other | Move one, or `union` them if they are one object |
+| `Hidden` | Completely inside something else | Move it out or delete it |
+| `Overlapping faces` | Two faces share a plane and will flicker | Offset one by a millimeter or two |
+| `Detached fragment` | Part of a piece is cut off from the rest | Check the boolean or the path that made it |
+| `Unstable` | Center of mass is outside its support | Widen the base or move it |
+| `Unexpected scale` | Far smaller or larger than its siblings | Often a typo in a size |
+| `Missing material` | The piece has no look | Add `.look()` or a `mat` on the group |
+| `Texture distortion` | A pattern is distorted on part of the piece | Cut the material to the piece's real size |
 
 ## When it is on purpose
 
@@ -80,4 +80,4 @@ Numbers in the picture match `n` in the list. `--show` takes `persp`, `explode`,
 
 ## When the script stops
 
-Errors name the problem and the line. The most common ones, with the original messages, are in [Common errors](/docs/errors).
+Errors name the problem and the line. The most common ones are explained in [Common errors](/docs/errors).

@@ -38,7 +38,7 @@ pub fn read(m: &Model, name: &str, split: bool) -> Result<Loaded, ApiError> {
     for (i, im) in m.images.iter().enumerate() {
         match engine_assets::img::decode(&im.bytes) {
             Ok(d) => out.texs.push((format!("{name}.tex{i}"), Tex { w: d.width, h: d.height, px: d.data, srgb: true })),
-            Err(e) => out.notes.push(format!("图 {i}({}) 解不开:{e}", im.name)),
+            Err(e) => out.notes.push(format!("Cannot decode image {i} ({}): {e}", im.name)),
         }
     }
     let mat_name = |i: i32| if i >= 0 { format!("{name}.{}", m.materials[i as usize].name) } else { "default".into() };
@@ -146,7 +146,7 @@ pub fn read(m: &Model, name: &str, split: bool) -> Result<Loaded, ApiError> {
         out.rigs.push((rn, rig));
     }
     if out.objs.iter().all(|o| o.1.mesh.nt() == 0) {
-        return Err(ApiError::new("bad_file", "文件里没有网格"));
+        return Err(ApiError::new("bad_file", "The file has no mesh"));
     }
     Ok(out)
 }

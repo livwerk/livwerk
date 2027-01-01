@@ -1,4 +1,4 @@
-export const size = 587545;
+export const size = 598928;
 export const create = (function() {
 "use strict";
 class EngineError extends Error {
@@ -485,7 +485,7 @@ return (native, standardMath = Math) => {
     rand: K.fast.rand,
   });
 
-  const cli = host("vars");
+  const { $edits, ...cli } = host("vars");
   const FIXED = Symbol("fixed");
   const livwerk = {
     call(name, args) {
@@ -499,6 +499,7 @@ return (native, standardMath = Math) => {
       }
     },
     var(name, dflt) {
+      K.readInput();
       K.asked.add(name);
       return Object.hasOwn(cli, name) ? cli[name] : dflt;
     },
@@ -673,7 +674,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   K.detail = 1;
   K.slackOf = (p) => {
     if (K.baring) return K.baring;
-    const top = K.unit(p), u = top.unit ? top : p.parent ?? p, e = u.unit?.error;
+    const top = K.unit(p), u = top.unit || top.frozen ? top : p.parent ?? p, e = u.unit?.error;
     return K.detail * (e ? e / 1000 : u.slack ??= API.clamp(Math.max(...K.guessed(() => u.extent)) * u.world().s * 0.00025, 0.00004, 0.001));
   };
   K.bevel = (p, most, placing) => {
@@ -708,7 +709,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const drawn = (q) => !q.how && (q.asis || q.path || q.kind === "lathe" || q.kind === "extrude" || q.kids.length > 0 && q.kids.every(drawn));
       const held = K.stand(p, rough);
       if (held) return held;
-      if (p.kind === "group" || p.kind === "csg" || p.kind === "mesh" && !p.own || drawn(p)) return rough;
+      if (p.kind === "group" || p.kind === "csg" || p.kind === "mesh" && !p.own || (K.sealed(p) ? p.seal.drawn : drawn(p))) return rough;
       return { ...rough, t: neg(Fr.point(rough, p.foot(Y))) };
     },
   };
@@ -871,6 +872,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       return this;
     }
     named(name) {
+      K.touch(this.parent);
       this.name = String(name);
       return this;
     }
@@ -962,15 +964,16 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     }
     clone(name, o) {
       if (o) return K.identify(this.clone(name), o, true);
-      if (K.sealed(this)) return Object.assign(K.again(this), { name: name ?? this.name, tagged: this.tagged, size: this.size, flip: this.flip, how: this.how, nudges: [...this.nudges], afloat: this.afloat, through: this.through });
+      if (K.sealed(this)) return Object.assign(K.again(this), { name: name ?? this.name, key: undefined, frozen: this.frozen, tagged: this.tagged, size: this.size, flip: this.flip, how: this.how, nudges: [...this.nudges], afloat: this.afloat, through: this.through });
       const c = new Piece(name ?? this.name, this.kind, this.spec, { ...this.opts });
-      Object.assign(c, { stretch: this.stretch, size: this.size, flip: this.flip, how: this.how, nudges: [...this.nudges], path: this.path, soft: this.soft, game: this.game, unit: this.unit, own: this.own, redo: this.redo, asis: this.asis, scan: this.scan, taken: this.taken, stood: this.stood, raw: this.raw, born: this.born, afloat: this.afloat, through: this.through, crew: this.crew, zones: this.zones, laid: this.laid, tagged: this.tagged, wiring: this.wiring, born: this.born });
+      Object.assign(c, { frozen: this.frozen, stretch: this.stretch, size: this.size, flip: this.flip, how: this.how, nudges: [...this.nudges], path: this.path, soft: this.soft, game: this.game, unit: this.unit, own: this.own, redo: this.redo, asis: this.asis, scan: this.scan, taken: this.taken, stood: this.stood, raw: this.raw, born: this.born, afloat: this.afloat, through: this.through, crew: this.crew, zones: this.zones, laid: this.laid, tagged: this.tagged, wiring: this.wiring, born: this.born });
       if (this.kids.length) {
         const map = new Map();
         for (const k of this.kids) {
           const placed = k.local(), value = initialValue(k);
           const f = value ? K.jointFrame(k, placed, -value) : placed;
           const d = k.clone();
+          d.key = k.key;
           d.how = () => f;
           d.nudges = [];
           d.size = 1;
@@ -2074,6 +2077,13 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const textured = (spec, over) => over !== undefined || [].concat(spec.on ?? []).map(layer).some(tiled);
   const waiting = new Map();
   K.ready = (roots, args) => {
+    if (!waiting.size && roots) {
+      const prime = (p) => {
+        if (K.sealed(p)) K.fixed(p);
+        else if (p.kind === "group") p.kids.forEach(prime);
+      };
+      roots.forEach(prime);
+    }
     if (!waiting.size) return;
     const far = {}, seek = (p) => {
       if (K.fixed(p)) {
@@ -2215,7 +2225,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const mats = [...known].filter(([, k]) => k.grid).map(([mat, { grid: { size: [w, h = w], shift, gap } }]) => ({ mat, w, h, shift, gap: gap ?? API.clamp(Math.min(w, h) * 0.02, 0.6, 12) }));
     if (mats.length && ids.length) engine.call("uv.course", { ids, mats });
   };
-  K.selfOf = (mat) => known.get(mat)?.self;
+  K.selfOf = (mat) => known.get(mat)?.self ?? known.get(mat)?.made;
   K.specOf = (mat) => (known.get(mat)?.made ?? known.get(mat)?.self)?.[0];
   K.footAt = (mat) => known.get(mat)?.foot;
   K.footed = (p) => K.matsOf(p).some((m) => known.get(m)?.foot);
@@ -3080,25 +3090,25 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
 
   const CRISP = {
-    ball(p, id, s) {
+    ball(p, id, s, call) {
       const [segs, tall] = rings.ball(p, Math.max(...p.spec.r));
       call("mesh.sphere", { id, mat: s.mat, r: p.spec.r, segs, rings: tall });
     },
-    box(p, id, s) {
+    box(p, id, s, call) {
       const e = bevel(p);
       call("mesh.box", { id, mat: s.mat, size: p.spec.size });
       if (e > 1e-6) call("mesh.bevel", { id, width: e, segments: rings.edge(p, e), ...p.opts.edge, skip: p.snug });
     },
-    cylinder(p, id, s) {
+    cylinder(p, id, s, call) {
       const { r, r_top: t, h } = p.spec, e = bevel(p), n = p.opts.segs ?? rings.ring(p, Math.max(r, t));
       const at = (d) => (!p.snug?.some((s) => s[1] === d) && (!p.opts.edge || p.opts.edge.face.some((f) => f[1] * d > 0.5)) ? e : 0);
       const a = Math.min(at(-1), r * 0.9), b = Math.min(at(1), t * 0.9), y = h / 2;
       const profile = [[0, -y], ...(a > 1e-6 ? arc(r - a, -y + a, a, -90, 0, rings.edge(p, a)) : [[r, -y]]), ...(b > 1e-6 ? arc(t - b, y - b, b, 0, 90, rings.edge(p, b)) : [[t, y]]), ...(t > 1e-6 ? [[0, y]] : [])];
       call("mesh.lathe", { id, mat: s.mat, profile, segs: n, crease: p.opts.crease ?? (n > 16 ? 50 : 20) });
     },
-    torus: (p, id, s) => call("mesh.torus", { id, mat: s.mat, r: p.spec.r, tube: p.spec.tube, segs: p.opts.segs ?? rings.ring(p, p.spec.r) * 2, sides: p.opts.segs ? Math.max(5, Math.round(p.opts.segs / 2)) : rings.tube() }),
-    lathe: (p, id, s) => call("mesh.lathe", { id, mat: s.mat, profile: p.opts.curve ? rings.run(p, p.spec.profile).map((i) => p.spec.profile[i]) : p.spec.profile, caps: K.ringed(p.spec.profile) ? false : undefined, segs: rings.lathe(p, p.sup([1, 0, 0])), crease: p.opts.crease ?? 35 }),
-    extrude(p, id, s) {
+    torus: (p, id, s, call) => call("mesh.torus", { id, mat: s.mat, r: p.spec.r, tube: p.spec.tube, segs: p.opts.segs ?? rings.ring(p, p.spec.r) * 2, sides: p.opts.segs ? Math.max(5, Math.round(p.opts.segs / 2)) : rings.tube() }),
+    lathe: (p, id, s, call) => call("mesh.lathe", { id, mat: s.mat, profile: p.opts.curve ? rings.run(p, p.spec.profile).map((i) => p.spec.profile[i]) : p.spec.profile, caps: K.ringed(p.spec.profile) ? false : undefined, segs: rings.lathe(p, p.sup([1, 0, 0])), crease: p.opts.crease ?? 35 }),
+    extrude(p, id, s, call) {
       const { outline, holes, depth } = p.spec;
       const e = bevel(p, depth * 0.3), segs = rings.edge(p, e), some = p.opts.edge ?? (p.snug && { face: [[0, 0, 1], [0, 0, -1]] });
       call("mesh.extrude", { id, mat: s.mat, outline, holes, depth, ...(e > 1e-6 && !some ? { bevel: e, segs } : {}) });
@@ -3106,7 +3116,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       call("mesh.move", { id, at: [0, 0, depth / 2] });
       if (e > 1e-6 && some) call("mesh.bevel", { id, width: e, segments: segs, ...some, skip: p.snug });
     },
-    limb(p, id, s) {
+    limb(p, id, s, call) {
       let path = p.path();
       const r = [].concat(p.spec.r), rs = r.length > 2 ? swell(r) : r, big = Math.max(...rs), flat = p.spec.flat ?? 1;
       let scales = path.map((_, i) => {
@@ -3131,6 +3141,21 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     },
   };
 
+  const bake = (p, id, mat, pose, plan, bare, move) => {
+    const trace = bare ? {} : K.traceOf(p, pose, K.batch);
+    const desc = toArgs(plan.map(([op, { id, mat, ...args }]) => [op, args]));
+    const hit = engine.call("__unit", { op: "shape", id, mat, desc, ...trace });
+    if (hit == null && move) return call(plan[0][0], { ...plan[0][1], ...move });
+    if (hit !== true) {
+      for (const [name, args] of plan) call(name, args);
+      if (hit === false) engine.call("__unit", { op: "freeze", id });
+    }
+    if (move) call("mesh.move", { id, ...move });
+  };
+  const bypass = (p, id, mat, pose, reason, bare) => {
+    if (!bare && K.tracing) engine.call("__unit", { op: "shape", id, mat, skip: reason, ...K.traceOf(p, pose) });
+  };
+
   const organic = K.organic = (p) => p.opts.noise || p.opts.grow || p.opts.sym;
   const cellOf = (p, s) => {
     if (s.cell) return s.cell;
@@ -3150,7 +3175,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const l = [];
     for (let q = p; q; q = q.parent) {
       const top = q === K.home?.top;
-      if (top ? !q.shell || q === p : q.name !== "pair" && !q.shell) l.unshift(top ? "@" : q.name);
+      if (top ? !q.shell || q === p : q.name !== "pair" && !q.shell) l.unshift(top ? "@" : q.key === undefined ? q.name : q.name.replace(/[.#|]/g, "_") + "#" + q.key);
       if (top) return K.home.tag + l.join(".");
     }
     return l.join(".");
@@ -3177,10 +3202,17 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const b = p.extent, way = p.opts.grain, long = (way ? (Array.isArray(way) ? way : K.WORDS[way]).map(Math.abs) : b).reduce((m, x, i, l) => (x > l[m] ? i : m), 0), n = K.turnCount++, along = K.runs(mat) ?? b[1] <= Math.min(b[0], b[2]);
     call("uv.box", { id, into: "uv", grain: !way && (done && !K.runs(mat) || !along || Math.max(...b) < 1.15 * Math.min(...b)) ? undefined : ["x", "y", "z"][long], from: [API.rand(n * 31 + 7), API.rand(n * 57 + 3)] });
   };
-  const form = (p, id, s = {}, parts = K.parts(p, p.world()), bare) => {
+  const form = (p, id, s = {}, parts = K.parts(p, p.world()), bare, pose) => {
     const mat = bare ? undefined : K.matOf(K.core(p));
-    call("sculpt.form", { id, mat, parts, blend: s.blend, size: cellOf(p, s), relax: s.relax, crease: s.crease });
-    if (K.detail > 1) call("clean.simplify", { id, ratio: 0.001, max_error: K.slackOf(p) / 2 });
+    const plan = [["sculpt.form", { id, mat, parts, blend: s.blend, size: cellOf(p, s), relax: s.relax, crease: s.crease }]];
+    if (K.detail > 1) plan.push(["clean.simplify", { id, ratio: 0.001, max_error: K.slackOf(p) / 2 }]);
+    if (parts.some((q) => q.kind === "mesh" || q.mat !== undefined && q.mat !== mat)) {
+      bypass(p, id, mat, pose, "composite-form", bare);
+      for (const [name, args] of plan) call(name, args);
+    } else {
+      plan[0][1].parts = parts.map(({ mat, ...q }) => q);
+      bake(p, id, mat, pose, plan, bare);
+    }
     if (!bare) boxed(p, id, mat, true);
   };
 
@@ -3189,7 +3221,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const f = p.world(), was = Object.getOwnPropertyDescriptor(p, "world");
       p.world = () => Fr.ID;
       try {
-        form(p, id, {}, undefined, bare);
+        form(p, id, {}, undefined, bare, f);
       } finally {
         if (was) Object.defineProperty(p, "world", was);
         else delete p.world;
@@ -3207,7 +3239,12 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       if (p.own) {
         if (p.redo) {
           const [make, { cut, ...args }, single] = p.redo;
-          call(make, { id, mat, ...args, cut: K.cutOf(p, mat), ...Fr.placed(f, p.stretch) });
+          if (cut === undefined && ["mesh.raw", "mesh.sweep", "mesh.loft", "mesh.plane"].includes(make)) {
+            bake(p, id, mat, f, [[make, { ...args, id, mat }]], bare, Fr.placed(f, p.stretch));
+          } else {
+            bypass(p, id, mat, f, "special-mesh", bare);
+            call(make, { id, mat, ...args, cut: K.cutOf(p, mat), ...Fr.placed(f, p.stretch) });
+          }
           if (make === "mesh.plane" || single) call("mat.set", { name: mat, two_sided: true });
           if (!bare && K.grained(mat) && !draped(p, id, f) && (args.uv || !dotted(id, mat))) {
             const along = p.opts.grain === "along", path = ["mesh.loft", "mesh.sweep"].includes(make);
@@ -3218,17 +3255,21 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
           if (!bare && !args.uv && K.pictured(mat)) call("uv.picture", { id });
           return;
         }
+        bypass(p, id, mat, f, "source-mesh", bare);
         call("mesh.copy", { from: p.spec.id, id, ...Fr.placed(f, p.stretch) });
         if (!bare && p.opts.mat !== undefined) call("mat.assign", { id, mat, sel: {} });
         return;
       }
+      bypass(p, id, mat, f, "external-mesh", bare);
       if (f !== Fr.ID && (V.len(f.t) > 0 || f.s !== 1 || f.flip || p.how)) call("mesh.move", { id: p.spec.id, ...Fr.placed(f, p.stretch) });
       if (!bare && p.opts.mat !== undefined) call("mat.assign", { id: p.spec.id, mat, sel: {} });
       return;
     }
-    CRISP[p.kind](p, id, s);
-    if (p.stretch.some((k) => k !== 1)) call("mesh.move", { id, scale: p.stretch });
-    if (["box", "cylinder"].includes(p.kind) || p.kind === "lathe" && !p.opts.curve) call("mesh.even", { id, crease: p.opts.crease ?? { cylinder: p.opts.segs <= 16 ? 20 : 50, lathe: 35 }[p.kind] ?? 32 });
+    const plan = [], add = (n, a) => plan.push([n, a]);
+    CRISP[p.kind](p, id, s, add);
+    if (p.stretch.some((k) => k !== 1)) add("mesh.move", { id, scale: p.stretch });
+    if (["box", "cylinder"].includes(p.kind) || p.kind === "lathe" && !p.opts.curve) add("mesh.even", { id, crease: p.opts.crease ?? { cylinder: p.opts.segs <= 16 ? 20 : 50, lathe: 35 }[p.kind] ?? 32 });
+    bake(p, id, mat, f, plan, bare);
     const round = !bare && K.fitted(mat) && { lathe: [1, 1], cylinder: [1, 1], limb: [1, 1], ball: p.spec.r && [2 * Math.PI * p.spec.r[0], Math.PI * p.spec.r[1]], torus: [2 * Math.PI * p.spec.r, 2 * Math.PI * p.spec.tube] }[p.kind];
     if (round && K.grained(mat) && !K.layOf(p) && !(p.kind !== "cylinder" && dotted(id, mat))) {
       const turned = ["lathe", "cylinder"].includes(p.kind), rim = turned && 2 * Math.PI * p.sup([1, 0, 0]), high = !turned || p.kind === "cylinder" ? p.spec.h : p.spec.profile.reduce((s, q, i, l) => s + (i ? Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) : 0), 0);
@@ -3267,7 +3308,9 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     for (const p of list) {
       if (p.kind === "mesh" || p.kids.length && p.kind !== "csg" || p.ids || p.opts.over || K.moves(p) || K.footed(p) || K.hewn(p)) continue;
       const f = p.world();
-      const key = JSON.stringify([p.kind, p.kids.length ? K.tell(p).desc : p.spec, p.stretch, { ...p.opts, mat: K.matOf(p) }, p.path && !p.pinned ? p.path() : p.pinned ? p.name + K.turnCount++ : 0, nameOf(p.twin ?? p), organic(p) ? f.s : 0]);
+      const t = p.kids.length ? K.tell(p) : null;
+      if (t?.objs.length) continue;
+      const key = toArgs([p.kind, t ? t.desc : p.spec, p.stretch, p.soft, K.slackOf(p), K.layOf(p), { ...p.opts, mat: K.matOf(p) }, p.path && !p.pinned ? p.path() : p.pinned ? p.name + K.turnCount++ : 0, nameOf(p.twin ?? p), organic(p) ? f.s : 0]);
       by.set(key, [...(by.get(key) ?? []), p]);
     }
     for (const l of by.values()) {
@@ -3275,8 +3318,14 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const proto = K.unique("_one_" + l[0].name), id = K.unique(nameOf(l[0]));
       const keep = l[0].world;
       l[0].world = () => Fr.ID;
-      one(l[0], proto);
-      l[0].world = keep;
+      const was = K.batch;
+      K.batch = l;
+      try {
+        one(l[0], proto);
+      } finally {
+        l[0].world = keep;
+        K.batch = was;
+      }
       call("mesh.place", { from: proto, id, list: l.map((p) => Fr.placed(p.world())) });
       call("mesh.delete", { ids: proto });
       l.forEach((p, i) => { p.ids = [id]; p.shared = true; p.refs = [[id, "", 0, i]]; });
@@ -3285,6 +3334,16 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 
   K.hands = { build, twins, nameOf, one, form };
   K.flush = () => {
+    const was = K.tracing;
+    try {
+      K.tracing = !K.testing;
+      if (K.tracing) K.indexPaths(K.roots());
+      flush();
+    } finally {
+      K.tracing = was;
+    }
+  };
+  const flush = () => {
     const roots = K.roots().filter((p) => !p.ids);
     K.ready(roots);
     if (!roots.length) return;
@@ -3300,7 +3359,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       while (q && !q.ids) q = q.parent;
       return q?.ids ?? [];
     };
-    const mine = K.all.filter((p) => p.own && !p.redo), done = (p) => up(p).length > 0 || K.under(p)?.standin;
+    const mine = K.all.filter((p) => p.own && !K.sealed(p) && !p.redo), done = (p) => up(p).length > 0 || K.under(p)?.standin;
     const own = [...new Set(mine.filter((p) => done(p) && !p.gone && !mine.some((q) => !done(q) && q.spec === p.spec)).map((p) => p.spec.id))];
     K.clear(own);
     K.sweepUp();
@@ -3311,14 +3370,23 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     for (const p of open) if (p.wires && !K.sealed(p)) K.links.push(...p.wires.splice(0));
     const pairs = [...K.links.splice(0).map((l) => l.map(K.label)).filter(([a, b]) => a && b && a !== b), ...shut.flatMap((p) => p.seal.links.map((l) => head(p, l)))];
     const marked = (k) => [...open.filter((p) => p[k]).map(K.label).filter(Boolean), ...shut.flatMap((p) => head(p, p.seal[k + "s"]))];
-    engine.call("stage.links", { pairs, float: marked("afloat"), scans: open.filter((p) => p.scan).flatMap(up), through: marked("through"), crews: marked("crew"), zones: [...open.filter((p) => p.zones && !(p.whole && K.sealed(p))).flatMap((p) => p.zones.map((z) => K.zoned(p.world(), z, K.label(p)))), ...shut.flatMap((p) => (p.seal.zones ?? []).map((z) => K.zoned(p.world(), z, [K.label(p), z.who].filter(Boolean).join("."))))] });
+    engine.call("stage.links", { pairs, float: marked("afloat"), scans: open.filter((p) => p.scan).flatMap(up), through: marked("through"), crews: marked("crew"), zones: [...open.filter((p) => !(p.whole && K.sealed(p)) && p.zones).flatMap((p) => p.zones.map((z) => K.zoned(p.world(), z, K.label(p)))), ...shut.flatMap((p) => (p.seal.zones ?? []).map((z) => K.zoned(p.world(), z, [K.label(p), z.who].filter(Boolean).join("."))))] });
     K.finish(roots, singles);
     K.clear();
     if (K.worn.size && !engine.call("__asked", null).plain) (engine.call("stage.wear", { worn: [...K.worn].map(([mat, w]) => ({ mat, ...w })), eyes: K.eyes(), fine: K.fine }).told ?? []).forEach((t) => engine.call("__warn", t));
   };
   Piece.prototype.build = function () {
-    const ids = build(this);
-    return ids.length === 1 ? ids[0] : ids;
+    const was = K.tracing;
+    try {
+      if (!this.ids && !was && !K.testing) {
+        K.tracing = true;
+        K.indexPaths(K.roots());
+      }
+      const ids = build(this);
+      return ids.length === 1 ? ids[0] : ids;
+    } finally {
+      K.tracing = was;
+    }
   };
 
   const FLUSH = /^(film\.(?!sky)|view|file|stage|print|clean|ref|bake\.grime)\b/;
@@ -3343,6 +3411,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     }
   };
   K.end = () => {
+    const edits = engine.call("__unit", { op: "edits" });
+    if (edits !== null) K.editScene(typeof edits === "string" ? JSON.parse(edits) : edits);
     K.quiet = true;
     K.flush();
     if (engine.call("__out", null) || engine.call("__asked", null).render === false) K.season();
@@ -3363,14 +3433,92 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 
 "use strict";
 (() => {
-  const { Fr } = K;
+  const { Fr, V } = K;
+  K.Piece.prototype.freeze = function () {
+    if (this.ids) throw new Error(K.say(this) + " is already built; freeze it before rendering");
+    K.touch(this.parent);
+    this.frozen = true;
+    return this;
+  };
+  const paths = new WeakMap();
+  const index = K.indexPaths = (roots, head = "") => {
+    for (const [p, n] of K.named(roots)) {
+      const path = head + n;
+      paths.set(p, path);
+      if (p.kind === "group" && !K.sealed(p)) index(p.kids, path + ".");
+    }
+  };
+  const pathOf = (p) => {
+    for (let q = p.real ?? p; q; q = q.parent) if (paths.has(q)) return paths.get(q);
+  };
+  K.traceOf = (p, pose, list) => {
+    if (!K.tracing || K.feeling || K.baring) return {};
+    const path = pathOf(p);
+    if (!path) return {};
+    const part = [];
+    for (let q = p.real ?? p; q && !paths.has(q) && q.parent; q = q.parent) part.unshift(q.parent.kids.indexOf(q));
+    return { path, kind: p.kind, pose, operand: part.length ? part : undefined, paths: list?.length > 1 ? list.slice(0, 64).map(pathOf) : undefined };
+  };
+  const locate = (path) => {
+    let kids = K.roots(), p;
+    for (const name of path.split(".")) {
+      if (p) {
+        if (p.kind !== "group") throw new Error("Cannot descend into " + K.say(p) + " in " + path);
+        kids = p.kids;
+      }
+      const match = K.named(kids).find(([, label]) => label === name);
+      if (!match) throw new Error("Unknown edit path: " + path + " (missing " + name + ")");
+      p = match[0];
+      if (p.key === undefined && name.includes("#")) throw new Error("Unstable edit path: " + path + ". Assign a key to same-named siblings");
+      if (p.ids) throw new Error("Already built: " + path + ". Apply edits before build or rendering");
+    }
+    return p;
+  };
+  const fields = ["set", "color", "look", "shift", "spin", "scale"];
+  K.editScene = (edits) => {
+    if (!Array.isArray(edits)) throw new Error("Expected edits: [{ path, set, color, shift, spin, scale }]");
+    const seen = new Set();
+    const targets = edits.map((o) => {
+      if (!K.isPlain(o) || typeof o.path !== "string" || !o.path || seen.has(o.path)) throw new Error("Each edit needs a unique path");
+      const { path, kind, part, ...delta } = o, keys = Object.keys(delta);
+      seen.add(path);
+      const p = locate(path);
+      if (kind !== undefined && p.kind !== kind || part !== undefined && p.unit?.id !== part) throw new Error("Edit target changed: " + path);
+      const bad = keys.find((k) => !fields.includes(k));
+      if (!keys.length || bad || keys.includes("color") && keys.includes("look")) throw new Error("Invalid edit at " + path + ": " + (bad ?? "use one of color or look"));
+      if (keys.includes("shift") && (!K.isPlain(o.shift) || !Object.values(o.shift).every(Number.isFinite))) throw new Error(path + ": shift expects directions in meters");
+      if (keys.includes("spin") && !Number.isFinite(o.spin) || keys.includes("scale") && !(Number.isFinite(o.scale) && o.scale > 0)) throw new Error(path + ": expected spin in degrees and positive scale");
+      if (keys.includes("set")) {
+        const b = K.core(p).born;
+        if (!K.isPlain(o.set) || !Object.keys(o.set).length || !b || !["ball", "box", "cyl", "cone", "torus", "lathe", "plate", "limb", "tube", "rod", "ribbon"].includes(b.title) || p.kind === "mesh" || p.kind === "csg") throw new Error("Unsupported dimension edit at " + path);
+        for (const k of Object.keys(o.set)) if (![K.first[b.title], ...b.own, "round", "segs", "crease"].includes(k) || k === "over" || k === "section") throw new Error(path + ": unsupported dimension " + k);
+      }
+      if (keys.includes("color") && !(/^#[0-9a-f]{6}$/i.test(String(o.color)) || Array.isArray(o.color) && o.color.length === 3 && o.color.every(Number.isFinite))) throw new Error(path + ": color expects #rrggbb or [r,g,b]");
+      if (keys.includes("look") && !K.skin(o.look)) throw new Error(path + ": look expects numeric material settings");
+      if (keys.some((k) => ["shift", "spin", "set", "scale"].includes(k))) p.open("edit " + path);
+      return { p, delta, path, keys };
+    });
+    for (const { p, delta: o } of targets) {
+      if (o.set) p.set(o.set);
+      if (o.look) p.look(o.look);
+      if (o.color !== undefined) p.adjust({ color: o.color });
+      if (o.scale !== undefined) p.grow(o.scale);
+      if (o.spin !== undefined) {
+        K.touch(p.parent);
+        const degrees = o.spin;
+        p.nudges.push((f) => ({ ...f, m: f.m.map((v) => V.turn(v, K.Y, degrees)) }));
+      }
+      if (o.shift) p.shift(o.shift);
+    }
+    engine.call("__unit", { op: "edited", edits: targets.map(({ path, keys }) => ({ path, fields: keys })) });
+  };
   if (engine.call("__asked", null).plain) K.shading = false;
   const down = (p) => (p.whole ? [p] : p.kids.length && p.kind === "group" ? p.kids.flatMap(down) : [p]);
   const every = (p, top = p) => [p, ...(p !== top && K.sealed(p) ? [] : p.kids.flatMap((k) => every(k, top)))];
   K.unit = (p) => {
     let top = p;
     for (let q = p; q; q = q.parent) {
-      if (q.unit) return q;
+      if (q.unit || q.frozen) return q;
       top = q;
     }
     return top;
@@ -3391,33 +3539,55 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   const many = (p) => p.kind === "group" && p.kids.some((k) => k.kind === "group" || p.kids.length > 2);
   const apart = engine.call("__asked", null).apart === true;
-  const fit = (p) => !apart && (p.unit || p.twin && p.kind === "group" || K.crowded && !K.home && many(p)) && !p.hidden && free(p) && (K.fixed(p) ? !p.ids : every(p).every((q) => !q.ids && (q === p || !K.stirs(q, p))));
-  const tell = (u) => {
+  const safe = (p) => {
+    if (K.sealed(p)) return true;
+    if (p.stock || p.sim || p.scan || p.redo?.[2] || ["mesh.plane", "mesh.text"].includes(p.redo?.[0])) return false;
+    return p.kind !== "mesh" || !!p.redo;
+  };
+  const fit = (p) => !apart && (p.unit || p.frozen || p.twin && p.kind === "group" || K.crowded && !K.home && many(p)) && !p.hidden && free(p) && (K.fixed(p) ? !p.ids : every(p).every((q) => safe(q) && !q.ids && (q === p || !K.stirs(q, p))));
+  const tell = (u, cutting = false) => {
     const mats = new Set(), objs = [];
+    let mono = cutting;
     const dress = (name) => {
       mats.add(name);
       return name;
     };
     const one = (p, f) => {
       if (p !== u || p.kind !== "csg") p.local();
-      if (K.fixed(p)) {
+      const key = p === u ? undefined : p.key;
+      if (!cutting && K.fixed(p)) {
         Object.keys(K.sizes(p)).forEach(dress);
-        return { seal: p.seal.key, f: p === u ? 0 : [f.m, f.t, f.s, f.flip], n: p === u ? "" : p.name };
+        return { key, seal: p.seal.key, slight: p.slight, game: p.game, f: p === u ? 0 : [f.m, f.t, f.s, f.flip], n: p === u ? "" : p.name };
       }
       const { mat, over, path, ...opts } = p.opts, { box, id, ...spec } = p.spec;
-      if (p.kind === "mesh" && (!p.own || p.taken)) objs.push(id);
-      (p.spec.steps ?? []).forEach((s) => s.skin && dress(K.paint(s.skin)));
+      if (p.kind === "mesh") {
+        mono = false;
+        if (!p.redo) objs.push(id);
+      }
+      for (const step of p.spec.steps ?? []) {
+        if (step.skin) dress(K.paint(step.skin));
+        if (step.how?.skin) dress(step.how.skin);
+        if (step.skin || step.how?.skin || step.blend || K.work[step.op]) mono = false;
+      }
+      if (K.organic(p)) mono = false;
+      const m = p.kids.length ? undefined : dress(K.matOf(p));
+      if (m !== undefined && p.redo?.[1].cut !== undefined) dress(K.cutOf(p, m));
       return {
         k: p.kind, n: p === u ? "" : p.name, s: spec, o: opts, z: p.stretch, f: [f.m, f.t, f.s, f.flip], b: p.soft, g: p.redo, w: p.own && p.scan ? id : p.own, h: p !== u && !!p.how, l: p.shell, j: K.hinged(p) ? K.jointed(p).map(({ mine, base, ...j }) => j) : p.game,
-        m: p.kids.length ? undefined : dress(K.matOf(p)),
+        m, key, frozen: p.frozen, hidden: p.hidden, lay: m !== undefined ? K.layOf(p) : undefined, twin: !!p.twin,
         p: p.path ? p.path() : undefined,
-        u: p.unit && [p.unit.id, p.unit.error],
+        u: p.unit && [p.unit.id, p.unit.error, p.unit.game, K.bindingHash(p.unit)],
         y: p.slight,
         c: p.kids.map((k) => one(k, Fr.then(f, k.local()))),
       };
     };
-    const d = one(u, Fr.ID), core = JSON.stringify([d, [...mats].map((m) => [m, K.grained(m), K.fitted(m), K.footAt(m)]), K.detail, K.facets]);
-    return { core, desc: core + JSON.stringify([K.shading !== false, K.gaming(), K.moves(u)]), mats: [...mats], objs };
+    const d = one(u, Fr.ID), names = [...mats];
+    const tint = mono && names.length === 1 && !K.grained(names[0]) && !K.pictured(names[0]) ? names[0] : undefined;
+    const erase = (n) => { delete n.m; n.c.forEach(erase); };
+    if (tint) erase(d);
+    const looks = tint ? "mono" : names.map((m) => [m, K.grained(m), K.fitted(m), K.footAt(m), K.runs(m), K.pictured(m), K.speckled(m), K.specOf(m)]);
+    const core = toArgs([d, looks, K.detail, K.facets]);
+    return { core, tint, desc: core + toArgs([K.shading !== false, !!K.live, !!K.feeling, K.gaming(), K.moves(u)]), mats: names, objs };
   };
   K.tagsOf = (p) => {
     const out = [];
@@ -3434,6 +3604,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     K.home = { top: p, tag: "_" + (K.sealed(p) ? p.seal.key.slice(0, 10) : "u" + ++depth) + "." };
     try {
       return K.scope(() => K.alone(p, () => {
+        if (K.tracing && p.kind === "group" && paths.has(p) && K.sealed(p)) index(p.kids, paths.get(p) + ".");
         const singles = K.wholes(p.kids);
         h.twins(down(p).filter((q) => !q.ids));
         const ids = [...new Set(h.build(p))];
@@ -3479,10 +3650,11 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     });
     return p;
   };
-  const lay = (l) => {
-    const h = K.hands, t = tell(l[0]), found = engine.call("__unit", { op: "find", id: l[0].unit?.id ?? l[0].name, ...t });
+  const lay = ({ list: l, t }) => {
+    const h = K.hands, found = engine.call("__unit", { op: "find", id: l[0].unit?.id ?? l[0].name, ...t, ...K.traceOf(l[0], K.tracing && !K.feeling ? l[0].local() : undefined, l), frozen: !!l[0].frozen || K.fixed(l[0]) });
     const { key, names, map: raw } = found.names ? found : make(l[0], found.key), map = JSON.parse(raw);
-    if (K.sealed(l[0]) && K.shading !== false && l[0].seal.unit !== key) {
+    if (K.fixed(l[0]) && K.shading !== false && l[0].seal.unit !== key) {
+      l[0].seal.query = t.desc;
       l[0].seal.unit = key;
       K.dirty(l[0].seal);
     }
@@ -3514,8 +3686,15 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       if (fit(p)) {
         const d = tell(p);
         const key = JSON.stringify([d.desc, d.objs.length ? engine.call("__marks", d.objs) : 0]);
-        by.set(key, [...(by.get(key) ?? []), p]);
-      } else if (p.kind === "group" && !p.hidden && !p.ids) p.kids.forEach(seek);
+        if (!by.has(key)) by.set(key, { list: [], t: d });
+        by.get(key).list.push(p);
+      } else if (!p.hidden && !p.ids) {
+        if (K.tracing && (p.frozen || p.unit)) {
+          const reason = apart ? "apart" : !free(p) ? "operand" : every(p).some((q) => !safe(q)) ? "external-or-stateful" : "moving-or-built";
+          engine.call("__unit", { op: "bypass", reason, ...K.traceOf(p) });
+        }
+        if (p.kind === "group") p.kids.forEach(seek);
+      }
     };
     roots.forEach(seek);
     return [...by.values()].flatMap(lay);
@@ -3526,7 +3705,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const ids = [...new Set(roots.flatMap(down).filter((q) => !q.whole && !q.scan).flatMap((q) => q.ids ?? []))];
     if (!K.feeling) roots.forEach((p) => K.courses(down(p).filter((q) => !q.whole && !q.scan)));
     if (K.shading !== false && !K.live) {
-      const skip = thin(roots.flatMap((p) => every(p)));
+      const skip = thin(roots.flatMap((p) => p.whole && K.sealed(p) ? [p] : every(p)));
       if (ids.length) K.shade({ ids, sparse: true, among: game ? ids : undefined, ...skip });
       if (singles.length && !game) engine.call("stage.contact", { units: singles, ...skip });
     }
@@ -3683,14 +3862,14 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 "use strict";
 (() => {
   const { V, Fr, Piece } = K;
-  const HELD = ["kids", "stood", "spec", "opts", "spots", "path", "soft", "mated"];
+  const HELD = ["kids", "stood", "spec", "opts", "spots", "path", "soft", "mated", "born", "redo", "raw", "pinned", "zones"];
   const kept = new Map(), fresh = new Set();
   K.watching = [];
   K.epoch = 0;
   K.sealed = (p) => p.seal !== undefined && !p.touched;
   K.touch = (p) => {
     K.epoch++;
-    for (let q = p; q; q = q.parent) [q.touched, q.stamp] = [true, (q.stamp ?? 0) + 1];
+    for (let q = p; q; q = q.parent) [q.touched, q.stamp, q.slack] = [true, (q.stamp ?? 0) + 1, undefined];
   };
   K.under = (p) => {
     let top = null;
@@ -3734,17 +3913,27 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   K.rels = rels;
 
-  const tidy = (v) => {
-    if (v === undefined || v === null || ["number", "string", "boolean"].includes(typeof v)) return v;
-    if (Array.isArray(v)) return v.map(tidy);
-    if (typeof v?.mat === "string" && v.spec) return { spec: tidy(v.spec) };
-    if (typeof v === "object" && K.record(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)]));
-    throw null;
+  const tidy = (v, seen = new Set()) => {
+    if (v === undefined) return ["undefined"];
+    if (v === null || ["string", "boolean"].includes(typeof v) || Number.isFinite(v)) return v;
+    if (typeof v !== "object" || seen.has(v)) throw null;
+    seen.add(v);
+    if (Array.isArray(v)) {
+      if (Object.keys(v).length !== v.length) throw null;
+      return ["list", v.map((x) => tidy(x, seen))];
+    }
+    if (!K.record(v) || Object.getOwnPropertySymbols(v).length) throw null;
+    if (typeof v.mat === "string" && v.spec && typeof v.with === "function") return ["look", v.mat, tidy(v.spec, seen)];
+    return ["object", Object.getOwnPropertyNames(v).map((k) => {
+      const d = Object.getOwnPropertyDescriptor(v, k);
+      if (!d.enumerable || !Object.hasOwn(d, "value")) throw null;
+      return [k, tidy(d.value, seen)];
+    })];
   };
   const same = ([spec, over, id, own]) => (own ? K.assetOf(own, spec) : K.surface(spec, over ?? undefined).mat) === id;
   let bypass = false;
   K.seal = (unit, run, dynamic = false) => {
-    if (bypass || dynamic) {
+    if (bypass || dynamic || K.allVars || !unit.src) {
       for (const rec of K.watching) rec.dynamic = true;
       const was = bypass;
       bypass = true;
@@ -3756,9 +3945,10 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     }
     let desc;
     try {
-      desc = JSON.stringify([unit.id, unit.src, unit.error, tidy(unit.params)]);
+      desc = toArgs([unit.id, unit.src, unit.error, tidy(unit.params), unit.context, K.detail, K.facets]);
     } catch (e) {
       if (e !== null) throw e;
+      for (const w of K.watching) w.dynamic = true;
       return named(run(), unit);
     }
     let r = kept.get(desc);
@@ -3767,7 +3957,9 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       kept.set(desc, r = { ...(data ? JSON.parse(data) : { tab: {} }), key });
     }
     if (r.ok === undefined) return watch(unit, r, run);
-    return r.ok && r.mats.every(same) ? shut(unit, r, run) : named(run(), unit);
+    if (r.ok && r.mats.every(same)) return shut(unit, r, run);
+    for (const w of K.watching) w.dynamic = true;
+    return named(run(), unit);
   };
   const named = (p, unit) => {
     if (p instanceof Piece) p.unit = unit;
@@ -3777,7 +3969,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const shut = (unit, r, run) => {
     const p = K.make(r.name, r.kind, {}, {});
     HELD.forEach((k) => Object.defineProperty(p, k, { configurable: true, enumerable: true, get: () => { open(p, run); return p[k]; }, set: (v) => { open(p, run); p[k] = v; } }));
-    return Object.assign(p, { unit, seal: r, run, afloat: r.afloat, through: r.through, crew: r.crew, tagged: r.tagged });
+    return Object.assign(p, { unit, seal: r, run, key: r.identity, own: r.own, asis: r.asis, slight: r.slight, locked: r.locked, afloat: r.afloat, through: r.through, crew: r.crew, tagged: r.tagged });
   };
   const open = (p, run) => {
     HELD.forEach((k) => delete p[k]);
@@ -3799,22 +3991,33 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     } finally {
       K.watching.pop();
     }
-    if (!(p instanceof Piece)) return p;
+    if (!(p instanceof Piece)) {
+      for (const w of K.watching) w.dynamic = true;
+      return p;
+    }
     p.unit = unit;
     if (rec.dynamic) return p;
     const own = K.all.slice(from), wires = K.links.slice(links), mine = new Set(own);
-    r.ok = !rec.bad && K.asked.size === asked && plain(p) && own.every((q) => (q.kind !== "mesh" || q.own && !q.scan) && !q.sim && !K.stirs(q, null)) && wires.every((l) => l.every((x) => mine.has(x)));
+    const safe = (q) => {
+      if (q !== p && !q.parent && !q.hidden) return false;
+      if (q.stock || q.sim || q.freed || q.clicks || K.stirs(q, null)) return false;
+      if (K.sealed(q)) return true;
+      return q.kind !== "mesh" || q.own && !q.scan && ["mesh.raw", "mesh.sweep", "mesh.loft"].includes(q.redo?.[0]) && !q.redo[2];
+    };
+    r.ok = !rec.bad && !K.allVars && K.asked.size === asked && mine.has(p) && plain(p) && own.every(safe) && wires.every((l) => l.every((x) => mine.has(x)));
     if (!r.ok) {
+      for (const w of K.watching) w.dynamic = true;
       K.dirty(r);
       return p;
     }
     const at = rels(p), rel = (q) => { for (let x = q; x; x = x.parent) if (at.has(x)) return at.get(x); };
-    Object.assign(r, { name: p.name, kind: p.kind, afloat: p.afloat, through: p.through, crew: p.crew, tagged: p.tagged, mats: [...rec.mats].map(([id, m]) => [m[0], m[1], id, m[2]]) });
+    Object.assign(r, { name: p.name, identity: p.key, own: p.own, asis: p.asis, slight: p.slight, locked: p.locked, kind: p.kind, afloat: p.afloat, through: p.through, crew: p.crew, tagged: p.tagged, mats: [...rec.mats].map(([id, m]) => [m[0], m[1], id, m[2]]) });
     r.game = own.some((q) => q !== p && (q.game || K.sealed(q) && q.seal.game)) || own.some((q) => !K.sealed(q) && K.hinged(q));
+    if (!p.stood && p.kind !== "group" && p.kind !== "csg") r.drawn = !!(p.asis || p.path || p.kind === "lathe" || p.kind === "extrude" || p.kids.length);
     if (p.stood) r.rest = K.glance(() => p.stood.local());
     r.links = wires.map((l) => l.map(rel)).filter(([a, b]) => a && b && a !== b);
     for (const k of ["afloat", "through", "crew"]) r[k + "s"] = own.filter((q) => q !== p && q[k]).map(rel).filter(Boolean);
-    r.zones = own.filter((q) => q.zones && !K.sealed(q)).flatMap((q) => q.zones.map((z) => K.zoned(q.seen(p), z, rel(q))));
+    r.zones = own.filter((q) => !K.sealed(q) && q.zones).flatMap((q) => q.zones.map((z) => K.zoned(q.seen(p), z, rel(q))));
     for (const q of own) if (q !== p && K.sealed(q)) {
       const head = rel(q);
       for (const k of ["afloats", "throughs", "crews"]) r[k].push(...q.seal[k].map((n) => head + "." + n));
@@ -3832,7 +4035,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   K.sizes = (p) => {
     const r = p.seal;
     if (r.sizes) return r.sizes;
-    const out = {};
+    const out = Object.create(null);
     const seek = (q) => {
       if (q !== p && K.sealed(q)) {
         const s = q.seen(p).s;
@@ -3853,8 +4056,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   K.fixed = (p) => {
     if (!K.sealed(p)) return false;
+    if (!p.seal.sizes || p.seal.loose) for (let q = p.parent; q; q = q.parent) if (q.opts.mat !== undefined) return false;
     K.sizes(p);
-    if (p.seal.loose) for (let q = p.parent; q; q = q.parent) if (q.opts.mat !== undefined) return false;
     return true;
   };
   const stand = (p) => {
@@ -3969,14 +4172,14 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return map;
   };
 
-  const put = (key, id, f) => engine.call("__unit", { op: "put", key, names: [id], list: [Fr.placed(f)] });
+  const put = ({ key, tint }, id, f) => engine.call("__unit", { op: "put", key, mat: tint, names: [id], list: [Fr.placed(f)] });
   const many = (l) => [...l.reduce((m, k) => m.set(k.name, (m.get(k.name) ?? 0) + 1), new Map())].map(([n, c]) => n + (c > 1 ? "×" + c : "")).join(", ");
   const lay = (k, host, step, bare, whose) => {
     if (k.kind === "group") return k.kids.filter((q) => !q.hidden).flatMap((q) => lay(q, host, step, bare, whose));
     const id = "_csg" + ++count;
     whose.set(id, k);
     if (k.kind === "csg" && !K.organic(k)) {
-      put(knit(k, bare).key, id, k.seen(host));
+      put(knit(k, bare), id, k.seen(host));
       return [id];
     }
     const opts = k.opts;
@@ -4023,7 +4226,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
         if (!i) return join(lay(p.kids[0], host, null, bare, whose));
         const id = "_csg" + ++count;
         whose.set(id, host);
-        put(knit(before(p, i), bare).key, id, Fr.ID);
+        put(knit(before(p, i), bare), id, Fr.ID);
         return id;
       };
       let id, r;
@@ -4050,18 +4253,21 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       [K.baring, K.quiet] = was;
     }
   });
-  const knit = (p, how) => {
-    const t = K.tell(p), woven = t.mats.filter(K.grained), bare = how === 1 && !woven.length ? 0 : how, s = p.spec.steps.at(-1), fine = bare > 1 ? 0 : [[...new Set(all(p).map(K.slackOf))], all(p).map((k) => joints(p).get(k) ?? 0)], id = (p.real ?? p).name + " " + called(s.op) + " " + many(p.kids.slice(start(p, p.spec.steps.length - 1)));
-    const had = engine.call("__unit", { op: "find", id, hush: bare > 0, desc: JSON.stringify(["csg", bare, fine, t.core]), mats: bare ? [] : woven, objs: t.objs });
+  const knit = (p, how, pose) => {
+    const t = K.tell(p, true), woven = t.mats.filter(K.grained), bare = how === 1 && !woven.length ? 0 : how, s = p.spec.steps.at(-1), fine = bare > 1 ? 0 : [[...new Set(all(p).map(K.slackOf))], all(p).map((k) => joints(p).get(k) ?? 0)], id = (p.real ?? p).name + " " + called(s.op) + " " + many(p.kids.slice(start(p, p.spec.steps.length - 1)));
+    const had = engine.call("__unit", { op: "find", id, ...K.traceOf(p, pose, K.batch), step: p.spec.steps.length, mat: t.tint, hush: bare > 0, desc: toArgs(["csg", bare, fine, t.core]), mats: bare ? [] : woven, objs: t.objs });
     const k = had.names ? had : make(p, had.key, bare);
     if (bare < 2 && !costs.has(s)) costs.set(s, { ms: k.ms, kept: !!had.names });
-    return { key: k.key, ...JSON.parse(k.map) };
+    return { key: k.key, tint: t.tint, ...JSON.parse(k.map) };
   };
-  K.weave = (p, id) => put(knit(p, K.feeling ? 1 : 0).key, id, p.world());
+  K.weave = (p, id) => {
+    const f = p.world();
+    put(knit(p, K.feeling ? 1 : 0, f), id, f);
+  };
   K.bare = (p) => {
     if (p.bared?.stamp !== (p.stamp ?? 0) || !temps.includes(p.bared.id)) {
       const k = knit(p, 2), id = "_csg" + ++count;
-      put(k.key, id, Fr.ID);
+      put(k, id, Fr.ID);
       temps.push(id);
       p.bared = { stamp: p.stamp ?? 0, id, box: k.box };
     }
@@ -5071,7 +5277,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 "use strict";
 (() => {
   const cli = engine.call("__vars", null) ?? {};
-  const asked = new Set(), known = new Set();
+  const asked = new Set(), known = new Set(), numeric = new Map();
+  K.readInput = () => { for (const w of K.watching) w.bad = true; };
   const UNIT = /[((]\s*(米|m|厘米|cm|毫米|mm|度|°|秒|s|%|成|倍|个|根|层|块|条|片|圈|颗|只|级|帧)\s*[))]\s*$/;
   const OWN = Symbol("tune");
   const num = (v) => typeof v === "number" && Number.isFinite(v);
@@ -5132,7 +5339,9 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   const tuned = (name, d, v) => (num(v) && d.min !== undefined && d.max !== undefined ? engine.call("__tune", { name, value: v, lo: d.min, hi: d.max, step: d.step }) : v);
   const given = (name, d) => {
+    K.readInput();
     const now = settled(name, d);
+    if (num(now)) numeric.set(name, now);
     engine.call("__param", { name, ...d, now });
     return now;
   };
@@ -5277,6 +5486,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   K.modelOf = (unit) => models.get(unit);
   K.part = (id, part, make, src, origin = null) => {
     if (factories.has(make)) return make;
+    const context = [...new Set([...asked, ...known])].map((k) => [k, Object.hasOwn(cli, k), cli[k], numeric.get(k)]);
     if (!part || typeof part !== "object") throw new Error("Part " + id + " must export const part = {...}");
     const who = "Part " + id, s = K.schema(part.params, who), own = Object.fromEntries(Object.entries(s).map(([k, d]) => [k, d.value]));
     const { presets = {}, provide, provides } = part;
@@ -5312,7 +5522,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
           mine[k] = given(id + "." + k, { ...d, value: check(d, v.value ?? d.value, who + ": " + k) });
         } else mine[k] = v === undefined ? v : check(d, tint(d, v), who + ": " + k);
       }
-      const unit = { id, params: mine, game: part.game, error: part.error, src };
+      const unit = { id, params: mine, game: part.game, error: part.error, src, context };
       if (Object.keys(replacements).length) fingerprint(unit, replacements);
       const entries = bindings(replacements);
       models.set(unit, { schema: s, origin, part, presets, preset, bindings: entries, provide: type });
@@ -5440,7 +5650,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   K.leftover = () => {
     if (K.allVars) return;
-    const odd = Object.keys(cli).filter((k) => !asked.has(k) && !(k === "off" && K.offs.size));
+    const odd = Object.keys(cli).filter((k) => k !== "$edits" && !asked.has(k) && !(k === "off" && K.offs.size));
     if (odd.length) engine.call("__warn", "--var " + odd.join(", ") + " unused: " + (known.size ? "available script parameters: " + [...known].join(", ") : "no params(…), tune(…) or livwerk.var(…) declaration in the script"));
   };
 })();
@@ -5488,7 +5698,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   const bodyOf = (p) => {
     if (p.body?.stamp !== (p.stamp ?? 0) || !p.body) {
-      const t = K.glance(() => K.tell(p)), { key, ready } = engine.call("__feel", { op: "has", desc: t.desc, objs: t.objs, unit: K.sealed(p) ? p.seal.unit : undefined });
+      const t = K.glance(() => K.tell(p)), { key, ready } = engine.call("__feel", { op: "has", desc: t.desc, objs: t.objs, unit: K.sealed(p) && p.seal.query === t.desc ? p.seal.unit : undefined });
       if (!ready) K.glance(() => raise(p, key));
       p.body = { stamp: p.stamp ?? 0, key };
     }
@@ -6520,12 +6730,15 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (K.over) return fn();
     const was = new Map(K.all.map((p) => [p, FIELDS.map((k) => p[k])])), links = [...K.links], temps = [...K.temps], loaded = new Map(K.loaded), turns = K.turnCount, back = K.used(), quiet = K.quiet;
     const spares = K.spares();
+    const testing = K.testing;
+    K.testing = true;
     engine.call("__hold", "keep");
     K.quiet = true;
     try {
       K.flush();
       return fn();
     } finally {
+      K.testing = testing;
       engine.call("__hold", "back");
       K.spares(spares);
       K.all.forEach((p) => FIELDS.forEach((k, j) => { p[k] = was.get(p)?.[j]; }));
@@ -6615,7 +6828,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const left = [], kept = new Set();
   K.tidy = () => {
     if (!K.manual) return;
-    const own = new Set([...kept, ...K.all.filter((p) => p.added).flatMap((p) => [p.spec?.id, ...(p.ids ?? [])])]), mine = K.all.filter((p) => !p.parent && !p.hidden && !p.added && !p.gone);
+    const own = new Set([...kept, ...K.all.filter((p) => p.added).flatMap((p) => [K.sealed(p) ? undefined : p.spec?.id, ...(p.ids ?? [])])]), mine = K.all.filter((p) => !p.parent && !p.hidden && !p.added && !p.gone);
     const loose = [...K.sites.keys()].filter((id) => !own.has(id) && !mine.some((p) => p.kind === "mesh" && p.spec.id === id));
     const have = new Set(engine.call("stage.list", {}).objects.map((o) => o.id)), idle = [...(K.crowds ?? [])].filter((c) => !c.added), drop = [...loose, ...idle.flatMap((c) => c.ids), ...mine.filter((p) => p.kind === "mesh").map((p) => p.spec.id)].filter((id) => have.has(id));
     left.push(...mine.map((p) => [p.name, where(p.site)]), ...idle.map((c) => [c.name]), ...loose.filter((id) => have.has(id)).map((id) => [id, where(K.sites.get(id))]));
@@ -6819,6 +7032,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return free(this, o);
   };
   API.scene = Object.freeze({
+    edit: K.editScene,
     describe,
     manual,
     add,
@@ -8744,7 +8958,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       for (const [p, n] of K.named(list)) {
         if (out.length >= MOST) return;
         const path = head + n, shut = K.sealed(p), unit = p.unit && { part: p.unit.id, params: plain(p.unit.params) };
-        out.push({ path, kind: p.kind, key: p.key, tags: p.tagged, ...unit, made: shut ? undefined : madeOf(p), steps: !shut && p.kind === "csg" ? K.short(JSON.stringify(plain(p.spec.steps))) : undefined, mat: shut ? undefined : matOf(p), at: K.short(JSON.stringify(where(p))), lock: p.locked, site: K.siteOf(p), sockets: p.spots && !shut && K.socketsOf(p).length ? K.socketsOf(p).map((s) => s.name) : undefined });
+        out.push({ path, kind: p.kind, key: p.key, tags: p.tagged, ...unit, made: shut ? undefined : madeOf(p), steps: !shut && p.kind === "csg" ? K.short(JSON.stringify(plain(p.spec.steps))) : undefined, mat: shut ? undefined : matOf(p), at: K.short(JSON.stringify(where(p))), lock: p.locked, site: K.siteOf(p), sockets: !shut && p.spots && K.socketsOf(p).length ? K.socketsOf(p).map((s) => s.name) : undefined });
         if (!shut && p.kind === "group") walk(p.kids, path + ".");
       }
     };

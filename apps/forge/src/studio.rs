@@ -25,7 +25,7 @@ pub const CORE: [&str; 48] = [
     "file.load", "file.save", "ref.solve", "ref.compare", "print.check",
 ];
 
-const _: () = assert!(CORE.len() <= 50, "核心命令最多 50 条:先看能不能写成零件库里的 .livwerk.js");
+const _: () = assert!(CORE.len() <= 50, "At most 50 core commands. Prefer a library part");
 
 const PRIVATE: &[&str] = &["figure.", "hair."];
 
@@ -56,5 +56,5 @@ pub fn check(reg: &Registry, name: &str) -> Result<(), ApiError> {
     }
     let (group, last) = name.split_once('.').unwrap_or((name, ""));
     let near: Vec<&str> = commands(reg).map(|c| c.name).filter(|n| n.split_once('.').is_some_and(|(g, l)| g == group || (!last.is_empty() && l == last))).take(12).collect();
-    Err(ApiError::not_found(format!("没有这条命令:{name}")).with("similar", near).hint("help 列出各组"))
+    Err(ApiError::not_found(format!("Unknown command {name}")).with("similar", near).hint("livwerk help groups lists them"))
 }

@@ -7,14 +7,7 @@ use engine_core_trace::{Blas, Camera, Inst, Scene, scene::IDENT};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-#[derive(Clone, Copy)]
-pub struct Tri {
-    pub at: u32,
-    pub p: [[f32; 4]; 3],
-    pub n: [[f32; 4]; 3],
-}
-
-
+pub use crate::gpu::Tri;
 
 fn v4(v: V3) -> [f32; 4] {
     [v[0], v[1], v[2], 0.0]

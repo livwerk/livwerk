@@ -1,8 +1,0 @@
-inspect <脚本> [谁] --out 图.png  检查图,编号对着毛病。--show persp,explode,normal,wire,zebra  --section y=1.5
-  --focus 名 --views 4  自动对准这件拍几面;--smallest 5 最小的几件;--contacts 每处接触拍特写
-pick <图.png> x y  图上这一点是哪件、哪行、什么材质;--rect x0,y0,x1,y1 框里有哪些件。render、sheet、inspect 出的图都行
-diff <脚本> [第几步]  和上次比:增、删、改了什么;--allow "Gift.Bow.*" 超出范围就报;--out 图.png
-  件.lock("transform", "geometry", "material") 锁住,下次变了就报;有意改的加 --accept
-report <脚本>  面数、绘制次数、看不见的面、最小的细节、哪件面太多
-vary <脚本> h=2,3,4 theme=a,b --out 目录  一张图比几种
-看能力卡(不跑源码):inspect 卡.livwerk.json --describe;找能装上的:inspect <目录> --for 卡.livwerk.json --slot 名

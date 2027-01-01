@@ -67,7 +67,7 @@ pub fn register(reg: &mut Registry) {
         let id = args::s(a, "id", "");
         let (keep, into) = (args::b(a, "keep_mats", false), args::s(a, "into", "uv"));
         if !["uv", "uv2"].contains(&into) {
-            return Err(args::bad("into", "只能是 \"uv\" 或 \"uv2\"", &a["into"]));
+            return Err(args::bad("into", "must be \"uv\" or \"uv2\"", &a["into"]));
         }
         let ob = stage(ctx).obj_mut(id)?;
         if crate::studio::on() && into == "uv" && ob.mesh.nt() >= crate::fastuv::BIG {
@@ -171,11 +171,11 @@ pub fn register(reg: &mut Registry) {
         let id = args::s(a, "id", "");
         let into = args::s(a, "into", "uv2");
         if !["uv", "uv2"].contains(&into) {
-            return Err(args::bad("into", "只能是 \"uv\" 或 \"uv2\"", &a["into"]));
+            return Err(args::bad("into", "must be \"uv\" or \"uv2\"", &a["into"]));
         }
         let size = args::f(a, "size", 1.0);
         if !(size > 1e-4 && size.is_finite()) {
-            return Err(args::bad("size", "要是正数(米)", &a["size"]));
+            return Err(args::bad("size", "must be positive (meters)", &a["size"]));
         }
         let st = stage(ctx);
         let own = a["size"].is_null();
@@ -241,7 +241,7 @@ pub fn register(reg: &mut Registry) {
         let id = args::s(a, "id", "");
         let ob = stage(ctx).obj_mut(id)?;
         if ob.mesh.uv2.is_empty() {
-            return Err(engine_api::ApiError::bad_args(format!("物体 {id} 没有第 2 套 UV")).hint("先 uv.unwrap {into: \"uv2\"}"));
+            return Err(engine_api::ApiError::bad_args(format!("Object {id} has no second UV set")).hint("Run uv.unwrap {into: \"uv2\"} first"));
         }
         let m = &mut ob.mesh;
         core::mem::swap(&mut m.uv, &mut m.uv2);

@@ -26,7 +26,7 @@ pub fn put(st: &mut Stage, from: &str, id: &str, xfs: Vec<Xf>, instance: bool) -
     let all: Vec<Xf> = xfs.iter().flat_map(|x| own.iter().map(|o| x.mul(*o))).collect();
     let ob = st.objs.entry(id.to_string()).or_insert_with(|| Obj { proto: Some(from.to_string()), ..Obj::new(mesh.clone()) });
     if ob.proto.as_deref() != Some(from) || (ob.mesh.nv(), ob.mesh.nt()) != (mesh.nv(), mesh.nt()) {
-        return Err(ApiError::bad_args(format!("{id} 里已经有别的东西:一个实例物体只装同一个原型的很多份")).with("id", id).with("from", from).hint("换一个新的 id(每种原型一个),或 instance: false 把网格真的抄进去"));
+        return Err(ApiError::bad_args(format!("{id} already holds something else. An instance object holds copies of one prototype")).with("id", id).with("from", from).hint("Use a new id per prototype, or instance: false to copy the mesh"));
     }
     ob.inst.extend(all);
     Ok(info(id, ob))
@@ -44,14 +44,14 @@ pub fn one(p: &Value) -> Result<Xf, ApiError> {
     }
     let n = args::floats(&json!({"n": p}), "n");
     if !(3..=5).contains(&n.len()) {
-        return Err(args::bad("list", "的每一份要写成 [x, y, z]、[x, y, z, 绕 y 转几度]、[x, y, z, 度, 倍数] 或 {at, rot, scale}", p));
+        return Err(args::bad("list", "entries must be [x, y, z], [x, y, z, degrees about y], [x, y, z, degrees, scale] or {at, rot, scale}", p));
     }
     Ok(Xf::trs([n[0], n[1], n[2]], [0.0, n.get(3).copied().unwrap_or(0.0), 0.0], [n.get(4).copied().unwrap_or(1.0); 3]))
 }
 
 pub fn register(reg: &mut Registry) {
     reg.command("mesh.place", "一次摆很多份:物体 from 按 list 里的位置各摆一份,成物体 id。缺省做成实例(只存一份网格,文件小、内存省)—— 柱子、窗、路灯、招牌、座位、树这类重复的东西都用它,比循环调 mesh.copy 快得多", |ctx, a| {
-        let list = a["list"].as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("list", "要是一串摆放", &a["list"]))?;
+        let list = a["list"].as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("list", "must be a list of placements", &a["list"]))?;
         let xfs = list.iter().map(one).collect::<Result<Vec<_>, _>>()?;
         put(stage(ctx), args::s(a, "from", ""), args::s(a, "id", ""), xfs, args::b(a, "instance", true))
     })

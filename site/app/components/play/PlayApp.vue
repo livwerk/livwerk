@@ -4,11 +4,19 @@ import { save } from '~/lib/zip'
 import { useProject } from '~/stores/project'
 import { usePrefs } from '~/stores/prefs'
 import { useRun } from '~/stores/run'
+import { useRecording } from '~/lib/history/record'
+import { useTeam } from '~/lib/team/watch'
+import { useGuard } from '~/lib/guard/watch'
+import { useMarket } from '~/lib/market/watch'
 
 const { t, locale } = useI18n()
 const files = useProject()
 const run = useRun()
 const prefs = usePrefs()
+useRecording()
+useTeam()
+useGuard()
+useMarket()
 const door = useDoor()
 const toast = useToast()
 const wide = useMediaQuery('(min-width: 900px)')
@@ -19,8 +27,9 @@ const showKeys = ref(false)
 const picker = ref<HTMLInputElement>()
 const stage = ref<{ look(v: string): void; focus(): void; picture(): Promise<Blob | null> | undefined }>()
 const out = ref<'problems' | 'console'>('problems')
-const side = ref<'params' | 'parts'>('params')
-const page = ref<'params' | 'code' | 'problems' | 'console' | 'parts'>('params')
+const tool = ref('Preview')
+const side = ref<'params' | 'parts' | 'tools'>('params')
+const page = ref<'params' | 'code' | 'problems' | 'console' | 'parts' | 'tools'>('params')
 const dragging = ref(false)
 const typing = ref(false)
 const tall = ref('')
@@ -33,8 +42,9 @@ const outTabs = computed(() => [
 const sideTabs = computed(() => [
   { id: 'params' as const, label: t('dock.params') },
   { id: 'parts' as const, label: t('dock.parts'), count: run.report?.objects.length },
+  { id: 'tools' as const, label: 'Tools' },
 ])
-const pageTabs = computed(() => [{ id: 'params' as const, label: t('dock.params') }, { id: 'code' as const, label: t('dock.code') }, ...outTabs.value, sideTabs.value[1]!])
+const pageTabs = computed(() => [{ id: 'params' as const, label: t('dock.params') }, { id: 'code' as const, label: t('dock.code') }, sideTabs.value[2]!, ...outTabs.value, sideTabs.value[1]!])
 
 watch(() => run.error, (e) => e && (out.value = 'problems'))
 watch(() => run.spot, (s) => s?.focus && (page.value = 'code'))
@@ -65,11 +75,17 @@ function saveNow() {
   files.save().then(() => toast.add({ title: t(files.saveFailed ? 'play.saveFailed' : 'play.saved'), id: 'saved' }))
 }
 
+function openTools() {
+  if (wide.value) side.value = 'tools'
+  else page.value = 'tools'
+}
+
 const keys: Record<string, () => void> = {
   'mod+enter': () => run.start(),
   'mod+.': () => run.stop(),
   'mod+s': saveNow,
   'mod+b': () => (prefs.saved.side = !prefs.saved.side),
+  'alt+KeyT': openTools,
   'alt+KeyE': () => (showExamples.value = !showExamples.value),
   'alt+Digit1': () => stage.value?.look('home'),
   'alt+Digit2': () => stage.value?.look('front'),
@@ -149,6 +165,7 @@ onBeforeUnmount(() => {
         <PlaySplit v-model="prefs.saved.dockSize" axis="y" from="end" :min="12" :max="70" :label="t('dock.resize')" />
         <PlayDock v-model="side" :tabs="sideTabs" class="shrink-0" :style="{ height: `${prefs.saved.dockSize}%` }">
           <PlayParams v-if="side === 'params'" />
+          <PlayTools v-else-if="side === 'tools'" v-model="tool" />
           <PlayParts v-else />
         </PlayDock>
       </div>
@@ -169,6 +186,7 @@ onBeforeUnmount(() => {
         </div>
         <PlayProblems v-else-if="page === 'problems'" />
         <PlayConsole v-else-if="page === 'console'" />
+        <PlayTools v-else-if="page === 'tools'" v-model="tool" />
         <PlayParts v-else />
       </PlayDock>
     </div>

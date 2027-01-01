@@ -8,6 +8,9 @@ export interface RunRequest {
   sketch?: boolean
   check?: boolean
   detail?: number | string
+  preview?: boolean
+  cold?: boolean
+  isolate?: string
 }
 
 export interface ForgeError {
@@ -79,6 +82,7 @@ export interface ForgeRuntime {
   readonly ready: Promise<{ version: string }>
   run(request: RunRequest): Promise<RunResult>
   stop(): void
+  reset(): void
   types(): Promise<{ path: string; text: string }[]>
   onLog(listener: (log: ForgeLog) => void): () => void
   onStatus(listener: (status: ForgeStatus) => void): () => void

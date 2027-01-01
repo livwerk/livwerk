@@ -61,10 +61,10 @@ fn read_back(gpu: &crate::Gpu, src: &[wgpu::Buffer; 4]) -> Result<[Vec<u8>; 4], 
     });
     gpu.queue.submit([enc.finish()]);
     backs.iter().for_each(|b| b.slice(..).map_async(wgpu::MapMode::Read, |_| {}));
-    gpu.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| format!("等显卡出错:{e}"))?;
+    gpu.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| format!("GPU wait failed: {e}"))?;
     let mut out: [Vec<u8>; 4] = Default::default();
     for (o, b) in out.iter_mut().zip(&backs) {
-        *o = b.slice(..).get_mapped_range().map_err(|e| format!("读不回来:{e:?}"))?.to_vec();
+        *o = b.slice(..).get_mapped_range().map_err(|e| format!("GPU readback failed: {e:?}"))?.to_vec();
     }
     Ok(out)
 }
@@ -107,7 +107,7 @@ impl Live {
         let lim = dev.limits();
         let need = px * 72;
         if px * 16 > lim.max_storage_buffer_binding_size as u64 || px * 16 > lim.max_buffer_size || need > (1u64 << 31) {
-            return Err(format!("画面太大:{w} × {h} 要约 {} MB 显存攒采样(上限按 2 GB 和这块显卡的单块缓冲上限 {} MB 算);改小 size", need >> 20, lim.max_buffer_size.min(lim.max_storage_buffer_binding_size as u64) >> 20));
+            return Err(format!("The image is too large: {w} × {h} needs about {} MB of GPU memory for samples (the limit is 2 GB or the largest buffer of this GPU, {} MB). Use a smaller size", need >> 20, lim.max_buffer_size.min(lim.max_storage_buffer_binding_size as u64) >> 20));
         }
         let acc = |label: &str, per: u64| dev.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: px * per, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | dst, mapped_at_creation: false });
         let accs = [acc("gpu_trace.acc_rgb", 16), acc("gpu_trace.acc_alb", 16), acc("gpu_trace.acc_nrm", 16), acc("gpu_trace.acc_dep", 8)];
@@ -147,7 +147,7 @@ impl Live {
         }
         let pipe = PIPE.get_or_init(|| {
             let module = dev.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("gpu_trace"), source: wgpu::ShaderSource::Wgsl(shader_source().into()) });
-            dev.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: Some("gpu_trace"), layout: None, module: &module, entry_point: Some("main"), compilation_options: Default::default(), cache: None })
+            dev.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: Some("gpu_trace"), layout: None, module: &module, entry_point: Some("main"), compilation_options: Default::default(), cache: crate::pipecache::get() })
         });
         let mut entries = vec![wgpu::BindGroupEntry { binding: 0, resource: tlas.as_binding() }];
         let named = [(1, &params), (2, &pos), (3, &nrm), (12, &lamps)].into_iter().chain(bufs.iter().enumerate().map(|(i, b)| (4 + i as u32, b))).chain(accs.iter().enumerate().map(|(i, b)| (13 + i as u32, b))).chain(envs.iter().enumerate().map(|(i, b)| (18 + i as u32, b))).chain([(22, &insts)]);
@@ -170,7 +170,7 @@ impl Live {
         drop(entries);
         let mover = POSE.get_or_init(|| {
             let module = dev.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("gpu_trace.pose"), source: wgpu::ShaderSource::Wgsl(include_str!("pose.wgsl").into()) });
-            dev.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: Some("gpu_trace.pose"), layout: None, module: &module, entry_point: Some("main"), compilation_options: Default::default(), cache: None })
+            dev.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: Some("gpu_trace.pose"), layout: None, module: &module, entry_point: Some("main"), compilation_options: Default::default(), cache: crate::pipecache::get() })
         });
         let verts = p.cuts.iter().sum::<u32>() * 3;
         let pose = (0..(verts - still).div_ceil(POSE_RUN)).map(|k| {
@@ -181,8 +181,9 @@ impl Live {
         }).collect();
         let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, slot: p.slot, params, lamps, pos, rest, xf, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc) };
         live.build(gpu, false);
+        crate::pipecache::flush();
         if let Some(e) = pollster::block_on(scope.pop()) {
-            return Err(format!("显卡出图建不起来:{e}"));
+            return Err(format!("Cannot set up GPU rendering: {e}"));
         }
         Ok(live)
     }
@@ -219,7 +220,7 @@ impl Live {
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         {
             let mut pass = enc.begin_compute_pass(&Default::default());
-            pass.set_pipeline(POSE.get().ok_or("显卡出图还没建好")?);
+            pass.set_pipeline(POSE.get().ok_or("GPU rendering is not set up")?);
             for (n, b) in &self.pose {
                 pass.set_bind_group(0, b, &[]);
                 pass.dispatch_workgroups(*n, 1, 1);
@@ -253,7 +254,7 @@ impl Live {
     pub fn gather(&mut self, spp: u32) -> Result<(), String> {
         let gpu = device()?;
         let (dev, queue) = (&gpu.device, &gpu.queue);
-        let pipe = PIPE.get().ok_or("显卡出图还没建好")?;
+        let pipe = PIPE.get().ok_or("GPU rendering is not set up")?;
         for i in 0..spp {
             let (k, t0) = (self.done, std::time::Instant::now());
             queue.write_buffer(&self.params, (pack::SAMPLE_WORD * 4) as u64, &k.to_le_bytes());
@@ -271,7 +272,7 @@ impl Live {
             }
             self.done += 1;
             if self.done % self.pace.1 == 0 || i + 1 == spp {
-                dev.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| format!("等显卡出错:{e}"))?;
+                dev.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| format!("GPU wait failed: {e}"))?;
             }
             if k == 1 && self.pace == (1, 1) {
                 let ms = t0.elapsed().as_secs_f64() * 1000.0;

@@ -1,8 +1,0 @@
-export <脚本> --target web | mobile | print | blender | unity [--out 目录]
-  web 压网格贴图、合批;mobile 再限面数和贴图边长;print 合成封闭实体、量壁厚、出 STL 和 3MF
-  blender 留层级、名字、每件的原点;unity 换坐标、带碰撞体
-能点的(查看器里执行,GLB 照样通用):
-  gift.state("open", { Lid: { up: 0.4, spin: 20 } }).state("closed", { Lid: { up: 0 } })
-  gift.onClick(() => gift.toggle("open", "closed"))
-  tree.onClick(() => scene.select({ tag: "light" }).toggle())  不写状态 = 开关发光
-  状态里能写 left up front… spin lean grow glow hide

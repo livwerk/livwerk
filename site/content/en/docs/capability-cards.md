@@ -77,7 +77,7 @@ livwerk pack lamp.livwerk.js --card ripple-lamp.livwerk.json --out ripple-lamp.l
 livwerk inspect ripple-lamp.livwerk.zip --describe
 ```
 
-When packing, Livwerk runs the source once and refuses the card if it does not match. When someone inspects the bundle, nothing is executed. The output says `作者附卡，未验证源码`: this card came with the bundle and was not checked against the source.
+When packing, Livwerk runs the source once and refuses the card if it does not match. When someone inspects the bundle, nothing is executed. The output says `Author card attached; source not verified`: the card came with the bundle and was not checked against the source.
 
 ## Limits
 

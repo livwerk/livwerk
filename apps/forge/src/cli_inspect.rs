@@ -11,7 +11,7 @@ pub(super) fn single(args: &[String]) -> Result<bool, ApiError> {
     let flag = |a: &String| matches!(a.split('=').next(), Some("--preview" | "--pick"));
     if !args.iter().any(flag) { return Ok(false); }
     let mut it = args.iter().map(String::as_str);
-    let bad = || ApiError::bad_args("Usage: livwerk inspect model.livwerk.js [--preview image.png] [--pick X,Y]… [--views iso] [--cell 1024]");
+    let bad = || ApiError::bad_args("Usage: livwerk inspect model.livwerk.js [--preview image.png] [--pick X,Y]… [--views iso,front] [--cell 1024]. --pick takes one view");
     let mut seen = std::collections::BTreeSet::new();
     while let Some(a) = it.next() {
         if !a.starts_with("--") { continue; }
@@ -23,7 +23,6 @@ pub(super) fn single(args: &[String]) -> Result<bool, ApiError> {
             _ => return Err(bad()),
         }
         let v = it.next().filter(|v| !v.trim().is_empty() && !v.starts_with("--")).ok_or_else(bad)?;
-        if a == "--views" && v.contains(',') { return Err(bad()); }
     }
     Ok(true)
 }
@@ -34,8 +33,8 @@ pub(super) fn query(rest: &mut Vec<String>, opts: &crate::runout::Opts) -> Resul
     if op != "inspect" || !(src.ends_with(".js") || src.ends_with(".ts")) { return Err(bad()); }
     let cell = opts.cell;
     if !(32..=2048).contains(&cell) { return Err(ApiError::bad_args("--cell must be 32…2048")); }
-    let view = opts.views.first().map_or("iso", String::as_str);
-    crate::cam::named(view, [0.0; 3], [1.0; 3], 1.0)?;
+    let views = if opts.views.is_empty() { vec!["iso".to_string()] } else { opts.views.clone() };
+    for v in &views { crate::cam::named(v, [0.0; 3], [1.0; 3], 1.0)?; }
     let mut path = None;
     let mut pixels = Vec::new();
     for pair in flags.chunks(2) {
@@ -52,8 +51,8 @@ pub(super) fn query(rest: &mut Vec<String>, opts: &crate::runout::Opts) -> Resul
             _ => return Err(bad()),
         }
     }
-    if path.is_none() && pixels.is_empty() { return Err(bad()); }
-    let made = (crate::talk::preview(view, cell, path, &pixels), path.map(String::from));
+    if path.is_none() && pixels.is_empty() || !pixels.is_empty() && views.len() > 1 { return Err(bad()); }
+    let made = (crate::talk::preview(&views, cell, path, &pixels), path.map(String::from));
     rest.truncate(2);
     Ok(made)
 }
@@ -78,7 +77,7 @@ pub(super) fn dispatch(core: Rc<RefCell<Core>>, src: &str, rest: &[String], out_
         built = true;
         if single { js.action("preview", &words) } else { crate::talk::query(&mut js, &core, &words) }
     });
-    let step = noted(&core.borrow(), src, got.is_ok());
+    let step = noted(&core.borrow(), src, built);
     let got = match (&sight.diff, got) {
         (Some(n), Ok(_)) => differ(&core.borrow(), src, n, out_path.as_deref().unwrap_or("inspect.png"), extra).map_err(|e| e.msg),
         (_, g) => g,
@@ -87,6 +86,7 @@ pub(super) fn dispatch(core: Rc<RefCell<Core>>, src: &str, rest: &[String], out_
         Ok(v) => {
             tell!("{}", v.replacen('{', &format!("{{\"step\":{step},"), if what == "ask" || single { 0 } else { 1 }));
             placed(&core.borrow(), true);
+            crate::imprint::stamp(&core.borrow(), src, &core.borrow().pics);
             if what == "ask" && v.contains("\"Intersection\"") {
                 crate::voice::err(crate::outro::JOINED);
             }

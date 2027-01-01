@@ -20,7 +20,7 @@ fn v3(a: &Value, k: &str, d: V3) -> V3 {
 fn camera(a: &Value) -> Result<Camera, ApiError> {
     let l = args::floats(a, "cam");
     if l.len() != 12 {
-        return Err(args::bad("cam", "要是 12 个数:位置、朝向、上、视角、对焦、光圈", &a["cam"]));
+        return Err(args::bad("cam", "must be 12 numbers: position, direction, up, field of view, focus, aperture", &a["cam"]));
     }
     let v = |i: usize| [l[i], l[i + 1], l[i + 2]];
     let fwd = norm_or(v(3), Z);
@@ -50,11 +50,20 @@ fn setup(a: &Value, cam: Camera) -> Setup {
 }
 
 fn clean(fr: Frame, set: &Setup, view: Option<&crate::photo::View>, n: usize, keep: f32) -> Frame {
-    let (depth,normal)=(fr.depth.clone(),fr.normal.clone());
-    let held = crate::reel_clean::Held::new(fr, set.cam, vec![Xf::ID; n], set, view, Vec::new());
+    let (w, h, depth, normal) = (fr.w, fr.h, fr.depth.clone(), fr.normal.clone());
+    let exposure = crate::reel_clean::exposure(&fr);
+    let held = crate::reel_clean::Held::new(fr, set.cam, vec![Xf::ID; n], set, view, 0, Vec::new(), &Default::default());
     let raw = held.fr.rgb.clone();
-    let mut out = held.fr;
-    post::denoise(&mut out,0.8,0);
+    let smart = crate::gpu::guard(|| {
+        let g = crate::gpu::Filter::new(w, h, true)?;
+        g.put(0, &held.irr, &held.fr.depth, &held.fr.normal, &held.fr.id, &held.fr.albedo)?;
+        crate::reel_clean::clean(&[&held], 0, 1.0, Some(&g), exposure)
+    });
+    let mut out = smart.unwrap_or_else(|_| {
+        let mut f = held.fr;
+        post::denoise(&mut f, 0.8, 0);
+        f
+    });
     (out.depth, out.normal) = (depth, normal);
     out.rgb.iter_mut().zip(raw).for_each(|(c, r)| *c = lerp(*c, r, keep));
     out
@@ -181,9 +190,14 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
     let spp = args::u(a, "spp", 256).clamp(1, 65536);
     let built = t0.elapsed().as_secs_f64();
     crate::voice::lap("成片:场景摆好");
-    let device="cpu";
-    let spp=spp.min(64);
-    let fr=frame::render_ex(&shot,w,h,spp,None).0;
+    let on_gpu = crate::gpu::guard(|| Ok((crate::gpu::describe()?, crate::gpu::render(&shot, &sc, w, h, spp)?.0)));
+    let (device, fr, why) = match on_gpu {
+        Ok((d, f)) => (d, f, None),
+        Err(e) => {
+            crate::voice::err(format!("Rendering this image on the CPU, which is much slower: {e}"));
+            ("cpu".to_string(), frame::render_ex(&shot, w, h, spp.min(64), None).0, Some(format!("Using the CPU with at most 64 samples per pixel: {e}")))
+        }
+    };
     let traced = t0.elapsed().as_secs_f64();
     let mut fr = clean(fr, &set, view.as_ref(), ids.len() + 1, ((spp as f32 - 96.0) / 480.0).clamp(0.0, 0.4));
     if view.is_none() {
@@ -199,7 +213,10 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
     for (px, c) in img.px.chunks_exact_mut(4).zip(&shown) {
         px.copy_from_slice(&[crate::color::to_byte(c[0]), crate::color::to_byte(c[1]), crate::color::to_byte(c[2]), 255]);
     }
-    let out = json!({"device": device, "size": [w, h], "spp": spp, "tris": sc.tris(), "lamps": lights.len(), "exposure": fm::roundf(auto * 100.0) / 100.0, "ms": r(t0.elapsed().as_secs_f64()), "spent": {"scene": r(built), "trace": r(traced - built), "post": r(t0.elapsed().as_secs_f64() - traced)}});
+    let mut out = json!({"device": device, "size": [w, h], "spp": spp, "tris": sc.tris(), "lamps": lights.len(), "exposure": fm::roundf(auto * 100.0) / 100.0, "ms": r(t0.elapsed().as_secs_f64()), "spent": {"scene": r(built), "trace": r(traced - built), "post": r(t0.elapsed().as_secs_f64() - traced)}});
+    if let Some(e) = why {
+        out["fallback"] = json!(e);
+    }
     Ok((img, out))
 }
 

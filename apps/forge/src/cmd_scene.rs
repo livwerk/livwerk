@@ -20,7 +20,7 @@ pub fn register(reg: &mut Registry) {
         let back = match a["back"].as_array() {
             None => [(top, TOP, BACK[0]), (rim, RIM, BACK[1])].map(|(c, d, b)| std::array::from_fn(|i| c[i] / d[i] * b[i])),
             Some(l) if l.len() == 2 => [rgb_of(&l[0])?, rgb_of(&l[1])?],
-            Some(_) => return Err(args::bad("back", "要写成 [上面的颜色, 下面的颜色]", &a["back"])),
+            Some(_) => return Err(args::bad("back", "must be [top color, bottom color]", &a["back"])),
         };
         let k = args::f(a, "ambient", 1.0).max(0.0);
         let sun = json!({"yaw": args::f(a, "yaw", 40.0), "pitch": args::f(a, "pitch", 30.0), "color": rgb("color", [1.0, 0.91, 0.78])?, "intensity": args::f(a, "intensity", 2.2).max(0.0), "size": args::f(a, "size", 0.8)});
@@ -58,7 +58,7 @@ pub fn register(reg: &mut Registry) {
         let ratio = t.w as f32 / t.h.max(1) as f32;
         let (w, h) = match (a["w"].as_f64(), a["h"].as_f64()) { (Some(w), Some(h)) => (w as f32, h as f32), (Some(w), None) => (w as f32, w as f32 / ratio), (None, Some(h)) => (h as f32 * ratio, h as f32), _ => (ratio, 1.0) };
         if w <= 0.0 || h <= 0.0 {
-            return Err(args::bad("w", "和 h 要是正数(米)", &a["w"]));
+            return Err(args::bad("w", "and h must be positive (meters)", &a["w"]));
         }
         let glow = args::f(a, "glow", 0.0).max(0.0);
         let face = format!("{tex}.sign{}", if glow > 0.0 { format!(".{glow}") } else { String::new() });

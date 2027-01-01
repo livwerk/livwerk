@@ -21,7 +21,7 @@ fn view_ray(v: &Value) -> Result<Option<(V3, [usize; 2])>, ApiError> {
             "left" => ([1.0, 0.0, 0.0], [2, 1]),
             "top" => ([0.0, -1.0, 0.0], [0, 2]),
             "bottom" => ([0.0, 1.0, 0.0], [0, 2]),
-            _ => return Err(args::bad("view", "要是 front、back、left、right、top、bottom 或方向 [x, y, z]", v)),
+            _ => return Err(args::bad("view", "must be front, back, left, right, top, bottom or a direction [x, y, z]", v)),
         }),
         _ => Some((norm_or(args::v3(&json!({"v": v}), "v", Z)?, Z), [0, 1])),
     })
@@ -36,11 +36,11 @@ fn points(a: &Value, ray: Option<(V3, [usize; 2])>) -> Result<Vec<V3>, ApiError>
         out.push(match (n.len(), ray) {
             (3, _) => [n[0], n[1], n[2]],
             (2, Some((_, k))) => { let mut q = [0.0; 3]; (q[k[0]], q[k[1]]) = (n[0], n[1]); q }
-            (2, None) => return Err(args::bad("path", "的点只有两个数时要给 view(从哪面打到表面上)", p)),
-            _ => return Err(args::bad(if a["path"].is_array() { "path" } else { "at" }, "的点要写成 [x, y, z];给了 view 时可以只写 [横, 竖]", p)),
+            (2, None) => return Err(args::bad("path", "points with two numbers need view (the side to project from)", p)),
+            _ => return Err(args::bad(if a["path"].is_array() { "path" } else { "at" }, "points must be [x, y, z], or [across, up] when view is given", p)),
         });
     }
-    if out.is_empty() { Err(args::bad("path", "至少要一个点", &a["path"])) } else { Ok(out) }
+    if out.is_empty() { Err(args::bad("path", "needs at least one point", &a["path"])) } else { Ok(out) }
 }
 
 fn profile(v: &Value) -> Result<Profile, ApiError> {
@@ -48,7 +48,7 @@ fn profile(v: &Value) -> Result<Profile, ApiError> {
         Value::Null => Profile::Smooth,
         Value::Array(_) => {
             let c = args::floats(&json!({"c": v}), "c");
-            if c.len() < 2 { return Err(args::bad("profile", "给数组时至少两个数(从中心到边缘)", v)) }
+            if c.len() < 2 { return Err(args::bad("profile", "as an array needs at least two numbers, center to edge", v)) }
             Profile::Curve(c)
         }
         _ => match v.as_str().unwrap_or("") {
@@ -57,14 +57,14 @@ fn profile(v: &Value) -> Result<Profile, ApiError> {
             "round" => Profile::Round,
             "flat" => Profile::Flat,
             "linear" => Profile::Linear,
-            _ => return Err(args::bad("profile", "要是 smooth、sharp、round、flat、linear 或一串数", v)),
+            _ => return Err(args::bad("profile", "must be smooth, sharp, round, flat, linear or a list of numbers", v)),
         },
     })
 }
 
 fn stroke_of(st: &Stage, a: &Value) -> Result<Stroke, ApiError> {
     let name = args::s(a, "brush", "draw");
-    let brush = BRUSHES.iter().find(|b| b.0 == name).map(|b| b.1).ok_or_else(|| args::bad("brush", format!("要是 {}", BRUSHES.iter().map(|b| b.0).collect::<Vec<_>>().join("、")), &a["brush"]))?;
+    let brush = BRUSHES.iter().find(|b| b.0 == name).map(|b| b.1).ok_or_else(|| args::bad("brush", format!("must be {}", BRUSHES.iter().map(|b| b.0).collect::<Vec<_>>().join(", ")), &a["brush"]))?;
     let ray = view_ray(&a["view"])?;
     let raw = points(a, ray)?;
     let path = if args::b(a, "curve", true) && raw.len() > 2 { curve(&raw, args::b(a, "closed", false), 8) } else { raw };
@@ -74,7 +74,7 @@ fn stroke_of(st: &Stage, a: &Value) -> Result<Stroke, ApiError> {
     }
     let big = r.iter().copied().fold(0f32, f32::max);
     if big <= 0.0 || r.iter().any(|x| !x.is_finite() || *x < 0.0) {
-        return Err(args::bad("r", "要是正数(米),或沿路渐变的几个", &a["r"]));
+        return Err(args::bad("r", "must be positive (meters), or several values along the path", &a["r"]));
     }
     r.iter_mut().for_each(|x| *x = x.max(big * 0.02));
     let mut depth = args::floats(a, "depth");
@@ -83,7 +83,7 @@ fn stroke_of(st: &Stage, a: &Value) -> Result<Stroke, ApiError> {
     }
     let mut mirror = Vec::new();
     for s in args::strs(a, "sym") {
-        let k = ["x", "y", "z"].iter().position(|x| *x == s).ok_or_else(|| args::bad("sym", "要是 x、y 或 z", &a["sym"]))?;
+        let k = ["x", "y", "z"].iter().position(|x| *x == s).ok_or_else(|| args::bad("sym", "must be x, y or z", &a["sym"]))?;
         let c = args::v3(a, "center", [0.0; 3])?[k];
         if path.iter().any(|p| (p[k] - c).abs() > big * 0.05) || args::v3(a, "move", [0.0; 3])?[k] != 0.0 {
             mirror.push((k, c));
@@ -91,7 +91,7 @@ fn stroke_of(st: &Stage, a: &Value) -> Result<Stroke, ApiError> {
     }
     let stamp = if brush == Brush::Stamp {
         let t = args::s(a, "tex", "");
-        let tex = st.texs.get(t).cloned().ok_or_else(|| args::bad("tex", "要是一张贴图(tex.load 读进来的高度图,或 tex.make 出的):白凸黑凹", &a["tex"]))?;
+        let tex = st.texs.get(t).cloned().ok_or_else(|| args::bad("tex", "must be a texture (a height map from tex.load or tex.make): white raises, black lowers", &a["tex"]))?;
         let up = if a["up"].is_null() { None } else { Some(norm_or(args::v3(a, "up", Y)?, Y)) };
         Some(Stamp { aspect: tex.w as f32 / tex.h.max(1) as f32, tex, up, turn: args::f(a, "turn", 0.0), tile: args::b(a, "tile", false), mid: args::f(a, "mid", 0.0) })
     } else {
@@ -127,7 +127,7 @@ fn run(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
             let mut m = a.clone();
             if let Some(o) = m.as_object_mut() {
                 o.remove("strokes");
-                s.as_object().ok_or_else(|| args::bad("strokes", "里每一笔要是一个对象", s))?.iter().for_each(|(k, v)| drop(o.insert(k.clone(), v.clone())));
+                s.as_object().ok_or_else(|| args::bad("strokes", "needs an object for each stroke", s))?.iter().for_each(|(k, v)| drop(o.insert(k.clone(), v.clone())));
             }
             list.push(stroke_of(st, &m).map_err(|e| e.with("stroke", i))?);
         },
@@ -135,7 +135,7 @@ fn run(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     let ob = st.obj_mut(&id)?;
     let mut m = Sm::new(&ob.mesh, ob.xf);
     if m.tris.is_empty() {
-        return Err(ApiError::bad_args(format!("物体 {id} 没有三角形")));
+        return Err(ApiError::bad_args(format!("Object {id} has no triangles")));
     }
     let limit = m.pos.len().max(args::u(a, "max_tris", 4_000_000) as usize / 2);
     let mut soup: Vec<[V3; 3]> = m.tris.iter().map(|t| t.map(|v| m.pos[v as usize])).collect();
@@ -147,7 +147,7 @@ fn run(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     let once = args::b(a, "together", false);
     if once {
         if list.iter().any(|s| matches!(s.brush, Brush::Smooth | Brush::Mask)) {
-            return Err(args::bad("together", "时不能混 smooth / mask 笔,另外调一次", &a["together"]));
+            return Err(args::bad("together", "cannot be combined with smooth or mask strokes. Use a separate call", &a["together"]));
         }
         let c = stroke::together(&mut m, &list, &Hint { bvh: &bvh, diag }, limit, args::u(a, "melt", 1).min(50));
         touched = c.iter().sum();
@@ -165,7 +165,7 @@ fn run(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
         }
     }
     if m.pos.iter().flatten().any(|x| !x.is_finite()) {
-        return Err(ApiError::new("internal", "雕出了坏数(NaN),这一次没有生效").hint("看看 r / depth 是不是给得离谱"));
+        return Err(ApiError::new("internal", "Sculpting produced invalid numbers and was not applied").hint("Check r and depth for extreme values"));
     }
     ob.mesh = m.mesh(args::f(a, "crease", 60.0));
     ob.xf = Xf::ID;
@@ -173,10 +173,10 @@ fn run(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     out["touched"] = json!(touched);
     if !empty.is_empty() {
         out["missed"] = json!(empty);
-        out["warnings"] = json!([format!("{id}:第 {empty:?} 笔没碰到表面(路径离物体太远,或 view 打空了)")]);
+        out["warnings"] = json!([format!("{id}: strokes {empty:?} missed the surface (path too far away, or view points past it)")]);
     }
     if m.pos.len() >= limit {
-        out["warnings"] = json!([format!("{id}:三角形到上限了,后面的笔没再加密(max_tris 调大,或 detail 调粗)")]);
+        out["warnings"] = json!([format!("{id}: triangle limit reached, later strokes were not refined. Raise max_tris or use a coarser detail")]);
     }
     Ok(out)
 }
@@ -253,7 +253,7 @@ pub fn register(reg: &mut Registry) {
                 }
                 ob.mesh = m.mesh(60.0);
             }
-            _ => return Err(args::bad("op", "要是 set、invert、clear 或 blur", &a["op"])),
+            _ => return Err(args::bad("op", "must be set, invert, clear or blur", &a["op"])),
         }
         let covered = ob.mesh.attr(crate::sm::MASK).map_or(0.0, |k| ob.mesh.attrs[k].vals.iter().filter(|x| x[0] > 0.5).count() as f32 / ob.mesh.nv().max(1) as f32);
         Ok(json!({"id": id, "masked": covered}))

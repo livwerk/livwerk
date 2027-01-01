@@ -5,7 +5,7 @@ section: reference
 order: 1
 ---
 
-In Livwerk 0.10.0, every file must explicitly import the Kit names it uses. The Playground and the command line provide the built-in module `"livwerk"`. Do not install a package named `livwerk` or import modeling functions from `@livwerk/cli`, the npm package for the command line.
+Every file must import the Kit names it uses. The Playground and the command line provide the built-in module `"livwerk"`. Do not install a package named `livwerk` or import modeling functions from `@livwerk/cli`, the npm package for the command line.
 
 ```js
 import { box, look } from "livwerk"

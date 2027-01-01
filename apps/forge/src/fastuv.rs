@@ -284,11 +284,21 @@ fn flat(pos: &[V3], tris: &[[u32; 3]], of: &[u32], n: usize, size: u32, pad: u32
 pub const BIG: usize = 40_000;
 
 pub fn atlas(m: &Mesh, by_mat: bool, size: u32, pad: u32, cone: f32) -> Done {
+    let (orig, uv, charts, density) = spread(m, by_mat, size, pad, cone, BIG);
+    Done { mesh: rebuild(m, &orig, &uv, false), charts, density }
+}
+
+pub fn corners(m: &Mesh, by_mat: bool, size: u32, pad: u32, cone: f32) -> (Vec<u32>, Vec<[V2; 3]>) {
+    let (orig, uv, ..) = spread(m, by_mat, size, pad, cone, BIG / 10);
+    (orig, uv)
+}
+
+fn spread(m: &Mesh, by_mat: bool, size: u32, pad: u32, cone: f32, big: usize) -> (Vec<u32>, Vec<[V2; 3]>, usize, f32) {
     let (pos, tris, orig) = positions(m, by_mat);
-    if tris.len() < BIG {
+    if tris.len() < big {
         let u = unwrap::unwrap(&pos, &tris, &Opts { mat: "", cone_deg: cone, min_tris: 16, size, pad, crease_deg: 50.0, relax: 6 });
         if u.density > 0.0 && u.charts < 4000 {
-            return Done { mesh: rebuild(m, &orig, &u.corner_uv, false), charts: u.charts, density: u.density };
+            return (orig, u.corner_uv, u.charts, u.density);
         }
     }
     let group: Vec<u16> = orig.iter().map(|t| if by_mat { m.tri_mat[*t as usize] } else { 0 }).collect();
@@ -298,7 +308,7 @@ pub fn atlas(m: &Mesh, by_mat: bool, size: u32, pad: u32, cone: f32) -> Done {
         let n = unfold(&pos, &tris, &mut of, n);
         let (uv, density) = flat(&pos, &tris, &of, n, size, pad);
         if density > 0.0 || most < 20 {
-            return Done { mesh: rebuild(m, &orig, &uv, false), charts: n, density };
+            return (orig, uv, n, density);
         }
         (most, pad) = (most / 3, (pad / 2).max(1));
     }

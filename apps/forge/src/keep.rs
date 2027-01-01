@@ -17,7 +17,7 @@ const FILES: usize = 20_000;
 const TRACES: usize = 12;
 const LEAST_MS: f64 = 40.0;
 
-const NEVER: &[&str] = &["clean.low", "figure.", "hair.", "rig.", "clip.", "shapekey.", "head.", "shape.", "file.", "ref.", "img.", "mat.", "stage.list", "stage.links", "stage.names", "stage.wear", "stage.spot", "film.frames", "film.video", "film.sky", "film.mark", "film.clash", "film.cut", "tex.save", "sculpt.probe", "mesh.box", "mesh.cylinder", "mesh.sphere", "mesh.torus", "mesh.capsule", "mesh.plane", "mesh.raw", "mesh.delete", "mesh.move", "mesh.copy", "mesh.place", "mesh.array", "mesh.lathe", "mesh.extrude", "mesh.sweep", "mesh.check", "view.pick", "sim."];
+const NEVER: &[&str] = &["clean.low", "figure.", "hair.", "rig.", "clip.", "shapekey.", "head.", "shape.", "file.", "ref.", "img.", "mat.", "stage.list", "stage.shade", "stage.contact", "stage.note", "stage.gear", "stage.links", "stage.names", "stage.wear", "stage.spot", "film.frames", "film.video", "film.sky", "film.mark", "film.clash", "film.cut", "tex.save", "sculpt.probe", "mesh.box", "mesh.cylinder", "mesh.sphere", "mesh.torus", "mesh.capsule", "mesh.plane", "mesh.raw", "mesh.delete", "mesh.move", "mesh.copy", "mesh.place", "mesh.array", "mesh.lathe", "mesh.extrude", "mesh.sweep", "mesh.check", "view.pick", "sim."];
 const SEEN: &[&str] = &["film.", "view."];
 
 pub fn alpha_out(a: Alpha) -> f32 {
@@ -56,11 +56,13 @@ fn get_h(r: &mut In) -> Option<u128> {
 
 fn file_mark(p: &Path, h: &mut Hash) {
     if let Ok(b) = std::fs::read(p) {
+        h.word(b.len() as u32);
         h.bytes(&b);
     }
 }
 
 fn walk(v: &Value, key: &str, seen: bool, h: &mut Hash) {
+    h.word(match v { Value::Null => 0, Value::Bool(_) => 1, Value::Number(_) => 2, Value::String(_) => 3, Value::Array(_) => 4, Value::Object(m) => 5 + m.len() as u32 });
     match v {
         Value::Object(m) => m.iter().for_each(|(k, x)| {
             h.text(k);
@@ -108,6 +110,7 @@ impl Keep {
     pub fn open(dir: PathBuf) -> Option<Keep> {
         std::fs::create_dir_all(&dir).ok()?;
         let mut h = Hash::default();
+        h.text("local-2");
         h.text(&crate::version::line(true));
         if let Some(m) = std::env::current_exe().ok().and_then(|p| std::fs::metadata(p).ok()) {
             h.word(m.len() as u32);

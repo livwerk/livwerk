@@ -92,4 +92,4 @@ Dress a whole group in one piece of wood with `group.material = walnut`. Neighbo
 
 These materials take longer to compute than a plain `look`, since the texture is generated. In the Playground, block out the shape with a plain color and add the wood at the end.
 
-Rind, crumb and metal textures are computed by the Livwerk engine when the model loads. A GLB opened in another viewer shows their base color and roughness only.
+The live Playground preview shows rind, crumb and metal in plain color to stay fast. The exported GLB has their full textures, and other viewers show them too.

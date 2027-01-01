@@ -43,7 +43,7 @@ pub fn blame(path: &str) -> Option<String> {
 
 pub fn spots(text: &str) -> impl Iterator<Item = (Option<String>, String)> {
     let tmp = format!("livwerk-{}.mjs", crate::pid());
-    text.lines().filter(move |l| !l.contains("engine:") && !l.contains(&tmp) && [".js:", ".mjs:", ".cjs:", ".ts:"].iter().any(|e| l.contains(e)) && l.trim_start().starts_with("at ")).filter_map(|l| {
+    text.lines().filter(move |l| !l.contains("engine:") && !l.replace('\\', "/").contains("/@livwerk/cli/") && !l.contains(&tmp) && [".js:", ".mjs:", ".cjs:", ".ts:"].iter().any(|e| l.contains(e)) && l.trim_start().starts_with("at ")).filter_map(|l| {
         let mut p = l.trim().trim_end_matches(')').rsplit(':');
         let (_, row, path) = (p.next()?, p.next()?, p.next()?);
         Some((blame(path), format!("{} line {row}", path.rsplit(['/', '\\']).next()?)))
@@ -201,7 +201,7 @@ impl Libs {
     }
 
     pub fn library(&mut self, spec: &str, from: &Path, common: bool) -> Option<Result<Book, String>> {
-        if ["part-raw:", "part-at:", "part-file:"].iter().any(|k| spec.starts_with(k)) {
+        if spec == "livwerk:bindings" || ["part-raw:", "part-at:", "part-file:"].iter().any(|k| spec.starts_with(k)) {
             return None;
         }
         if is(from) && !model(from) {
@@ -334,6 +334,6 @@ impl Taken {
 
     pub fn unlicensed(&self) -> Option<String> {
         let l: Vec<String> = self.files.values().filter(|x| x.0.papers.is_empty()).map(|x| format!("{}({})", x.0.told(), if x.0.license.is_empty() { "not declared in package.json either".to_string() } else { format!("package.json specifies {}", x.0.license) })).collect();
-        (!l.is_empty()).then(|| format!("Libraries missing license files: {}", l.join("、")))
+        (!l.is_empty()).then(|| format!("Libraries missing license files: {}", l.join(", ")))
     }
 }

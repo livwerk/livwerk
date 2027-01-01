@@ -81,10 +81,10 @@ pub struct Report {
 impl Cut {
     fn spread(&self, s: &Shape, net: &mut Net) -> Result<usize, String> {
         let (c, m) = (&self.cloth, &self.mess);
-        let (mut patch, pos, own) = Patch::new(s, self.cell, &self.counts, c.pull, c.shear, c.bend).map_err(|e| format!("裁片 {}:{e}", self.name))?;
+        let (mut patch, pos, own) = Patch::new(s, self.cell, &self.counts, c.pull, c.shear, c.bend).map_err(|e| format!("Panel {}: {e}", self.name))?;
         if let Some(g) = &self.shirr {
             if g.side >= patch.sides.len() {
-                return Err(format!("裁片 {} 的 shirr 写的边不存在", self.name));
+                return Err(format!("shirr of panel {} names an edge that does not exist", self.name));
             }
             patch.draw_in(g);
         }
@@ -209,16 +209,16 @@ impl Fill {
 pub fn edge(net: &Net, k: usize, side: &str) -> Result<Vec<u32>, String> {
     let s = &net.sheets[k];
     match s.patch {
-        Some(p) => side.parse::<usize>().ok().and_then(|i| net.patches[p].sides.get(i)).map(|l| l.iter().map(|v| v + s.from as u32).collect()).ok_or_else(|| format!("任意外形的裁片,边要写第几段(0 … {}),不是 {side}", net.patches[p].sides.len() - 1)),
+        Some(p) => side.parse::<usize>().ok().and_then(|i| net.patches[p].sides.get(i)).map(|l| l.iter().map(|v| v + s.from as u32).collect()).ok_or_else(|| format!("Free outlines use a segment number (0 … {}) for the edge, not {side}", net.patches[p].sides.len() - 1)),
         None if ["top", "right", "bottom", "left"].contains(&side) => Ok(s.side(side)),
-        None => Err(format!("长方形布片的边要写 top、right、bottom、left,不是 {side}")),
+        None => Err(format!("Edges of rectangular cloth are top, right, bottom or left, not {side}")),
     }
 }
 
 pub fn seam(net: &mut Net, a: (usize, &str), b: (usize, &str), turn: bool) -> Result<usize, String> {
     let (ea, mut eb) = (edge(net, a.0, a.1)?, edge(net, b.0, b.1)?);
     if ea.len() != eb.len() {
-        return Err(format!("缝线两边的点数对不上:{} 对 {}(两边的长度除以 cell 要一样)", ea.len(), eb.len()));
+        return Err(format!("The two sides of the seam have {} and {} points. Edge length divided by cell must match", ea.len(), eb.len()));
     }
     if turn {
         eb.reverse();
@@ -303,7 +303,7 @@ pub fn run(net: &mut Net, fields: &[Field], o: &Run, seconds: f32, keep: &[f32])
             }
         }
         if s % 200 == 0 && !net.speed().is_finite() {
-            return Err(format!("第 {t:.2} 秒算崩了:把 step 调小,或把两块布一开始摆开些"));
+            return Err(format!("The simulation diverged at {t:.2} s. Use a smaller step or start the cloths farther apart"));
         }
     }
     Ok((out, Report { speed: net.speed(), strain: net.strain(), inside, steps }))

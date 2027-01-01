@@ -38,7 +38,7 @@
       const r = engine.call("clean.low", JSON.parse(JSON.stringify({ ids, name, tris: o.tris, size: o.bake === false ? 0 : o.size, tol: mm(o.tol), fill: mm(o.fill), parts, apart, eye, mid: o.mid, far: o.far, textures: o.textures, format: o.format, dir: engine.call("__draft", null) ? undefined : dir })));
       const countText = (n) => (n >= 1e4 ? +(n / 1e3).toFixed(1) + "K" : String(n)), l = r.levels;
       const say = [name + " low-poly: " + countText(r.was) + " → " + l.map((x) => ({ near: "near ", mid: "medium ", far: "far " })[x.level] + countText(x.tris) + " (silhouette deviation " + +x.outline_mm[1].toFixed(1) + " mm)").join(", ")];
-      for (const p of r.parts) say.push("  " + p.name.split(".").pop() + ":" + p.how + "," + countText(p.was) + " → " + countText(p.tris) + (p.note ? "(" + p.note + ")" : ""));
+      for (const p of r.parts) say.push("  " + p.name.split(".").pop() + ": " + p.how + ", " + countText(p.was) + " → " + countText(p.tris) + (p.note ? " (" + p.note + ")" : ""));
       if (r.gone.length) say.push("  removed (hidden from outside): " + r.gone.join(", "));
       engine.call("__echo", say.join("\n"));
       for (const id of [...r.mid, ...r.far]) engine.call("mesh.delete", { ids: id });

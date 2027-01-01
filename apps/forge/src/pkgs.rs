@@ -98,7 +98,7 @@ impl Pkg {
             _ if sub == "." => Pkg::pick(e, common),
             _ => None,
         };
-        let have = || e.as_object().map_or(".".to_string(), |m| m.keys().filter(|k| k.starts_with('.')).cloned().collect::<Vec<_>>().join("、"));
+        let have = || e.as_object().map_or(".".to_string(), |m| m.keys().filter(|k| k.starts_with('.')).cloned().collect::<Vec<_>>().join(", "));
         let to = to.ok_or_else(|| format!("Package {} does not export {}. Available package.json exports: {}", self.name(), if sub == "." { "entry point".into() } else { sub.replacen('.', self.name(), 1) }, have()))?;
         Ok(tidy(&self.dir.join(to)))
     }
@@ -154,7 +154,7 @@ pub fn resolve(spec: &str, from: &Path) -> Result<PathBuf, String> {
         Some(p) => p.export(&sub, false),
         None => {
             let have: Vec<String> = members(home).iter().map(|p| p.name().to_string()).filter(|n| !n.is_empty()).collect();
-            Err(format!("Cannot find package {name} in {}: {}. Install third-party packages with bun add {name}", from.file_name().unwrap_or_default().to_string_lossy(), if have.is_empty() { "no ancestor package.json with workspaces".to_string() } else { format!("workspace packages: {}", have.join("、")) }))
+            Err(format!("Cannot find package {name} in {}: {}. Install third-party packages with bun add {name}", from.file_name().unwrap_or_default().to_string_lossy(), if have.is_empty() { "no ancestor package.json with workspaces".to_string() } else { format!("workspace packages: {}", have.join(", ")) }))
         }
     }
 }
@@ -170,7 +170,7 @@ fn section(p: &Pkg) -> Result<Value, ApiError> {
     let key = if p.json.get("livwerk").is_none() && p.json.get("forge").is_some() { "forge" } else { "livwerk" };
     let f = &p.json[key];
     if let Some(k) = f.as_object().and_then(|m| m.keys().find(|k| !OWN.contains(&k.as_str()))) {
-        return Err(ApiError::bad_args(format!("{}: unknown {key} entry {k}. Options: {}", p.dir.join("package.json").display(), OWN.join("、"))));
+        return Err(ApiError::bad_args(format!("{}: unknown {key} entry {k}. Options: {}", p.dir.join("package.json").display(), OWN.join(", "))));
     }
     Ok(f.clone())
 }
@@ -181,7 +181,7 @@ fn begin(p: &Pkg) -> Result<Start, ApiError> {
         Some(e) => p.dir.join(e),
         None => crate::pkg::main_of(&p.dir).or_else(|_| p.export(".", false)).map_err(|_| {
             let l: Vec<String> = p.members().unwrap_or_default().iter().map(|p| p.name().to_string()).collect();
-            ApiError::bad_args(format!("{} has no entry point", p.dir.join("package.json").display())).hint(if l.is_empty() { "Add \"livwerk\": { \"entry\": \"./main.livwerk.js\" }".to_string() } else { format!("Specify a package: livwerk run {}", l.join("、")) })
+            ApiError::bad_args(format!("{} has no entry point", p.dir.join("package.json").display())).hint(if l.is_empty() { "Add \"livwerk\": { \"entry\": \"./main.livwerk.js\" }".to_string() } else { format!("Specify a package: livwerk run {}", l.join(", ")) })
         })?,
     };
     if !at.is_file() {
@@ -213,7 +213,7 @@ pub fn start(arg: Option<&str>) -> Result<Start, ApiError> {
         Some(p) => begin(&p),
         None => {
             let l: Vec<String> = members(&here).iter().map(|p| p.name().to_string()).collect();
-            Err(ApiError::not_found(format!("No file or package named {a}")).hint(if l.is_empty() { "Use livwerk run with a script file or workspace package name".to_string() } else { format!("workspace packages: {}", l.join("、")) }))
+            Err(ApiError::not_found(format!("No file or package named {a}")).hint(if l.is_empty() { "Use livwerk run with a script file or workspace package name".to_string() } else { format!("workspace packages: {}", l.join(", ")) }))
         }
     }
 }

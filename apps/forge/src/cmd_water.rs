@@ -35,7 +35,7 @@ fn swim(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     let half = (size[k] * 0.5).max(1e-3);
     let path = Arc::new(Path::new(args::f(a, "fps", 60.0), args::v3s(a, "path", 2)?, args::floats(a, "roll"), args::floats(a, "aim").chunks_exact(2).map(|x| [x[0], x[1]]).collect(), head));
     if path.roll.len() != path.p.len() {
-        return Err(args::bad("roll", "要和 path 一样长", &Value::Null));
+        return Err(args::bad("roll", "must be as long as path", &Value::Null));
     }
     for (id, rest) in ids.iter().zip(all) {
         let f = Flex { rest, mid, ax: [long, up, cross(up, long)], half, path: path.clone(), wave: args::f(a, "wave", 0.03), beat: args::f(a, "beat", 1.6), coil: args::f(a, "coil", half * 2.6).max(0.02) };

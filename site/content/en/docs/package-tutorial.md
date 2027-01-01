@@ -5,7 +5,7 @@ section: packages
 order: 2
 ---
 
-This walkthrough uses two people and two folders. Use Livwerk 0.10.0 and Bun for both projects. Each file imports its own modeling functions from the built-in `"livwerk"` module. Bun installs the lamp package, not the modeling functions.
+This walkthrough uses two people and two folders. Use Livwerk and Bun for both projects. Each file imports its own modeling functions from the built-in `"livwerk"` module. Bun installs the lamp package, not the modeling functions.
 
 ```text
 ada/ripple-lamp/        the package
@@ -180,23 +180,21 @@ livwerk run
 ```
 
 ```text
-…\reading-corner\livwerk.lock 记下了 @ada/ripple-lamp 1.0.0
-23892 面,56 件,0.52 × 0.82 × 0.52 米,1.1 秒
-模型 …/reading-corner/out/model.glb
-没有毛病
+…/reading-corner/livwerk.lock now records @ada/ripple-lamp 1.0.0
+27666 triangles, 56 objects, 0.52 × 0.82 × 0.52 m, 1.9 s
+Inspection …/reading-corner/out/sheet.png; Model …/reading-corner/out/model.glb
+No issues
 ```
 
-The first line says that `livwerk.lock` now records the package. Then 23,892 triangles in 56 pieces, and no problems found.
+The first line appears once, when the package is added to `livwerk.lock`.
 
 ![A round side table with a green and tan lamp topped by a pair of leaves, and two books](/docs/package-tutorial-1.webp)
 
 Ada's files are untouched. If Ben tries a value she did not allow, he hears about it in her terms. For `GardenLamp({ height: 3 })`:
 
 ```text
-零件 lamp 的 height(Height of the light) 要 0.14 … 0.42 m,给的是 3
+Error: Part lamp: height(Height of the light) expects 0.14 … 0.42 m, got 3
 ```
-
-"The height of part lamp must be between 0.14 and 0.42 m, but was given 3."
 
 ## Ada ships a new version
 

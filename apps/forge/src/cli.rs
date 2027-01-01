@@ -52,6 +52,7 @@ pub fn main(argv: Vec<String>) -> i32 {
 }
 
 pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
+    if let Some(code) = crate::mcp::early(&argv, extra) { return code; }
     crate::surface::QUICK.store(0, std::sync::atomic::Ordering::Relaxed);
     let as_json = argv.iter().any(|a| a == "--json");
     if let Some(result) = crate::describe::cards::early(&argv) {
@@ -96,7 +97,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
     let mut rest: Vec<String> = Vec::new();
     let mut out_path: Option<String> = None;
     let mut keep = true;
-    let mut sight = Sight { shots: extra_flags.shots.clone(), ..Default::default() };
+    let mut sight = Sight { shots: extra_flags.shots.clone(), most: extra_flags.most, ..Default::default() };
     let mut fit = crate::fit::Opts { shots: Vec::new(), secs: 90.0, keep: false, libs: Default::default() };
     let mut it = argv.into_iter();
     while let Some(a) = it.next() {
@@ -172,6 +173,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
             _ => rest.push(a),
         }
     }
+    sight.cell = opts.cell;
     let preview = if single {
         match inspection::query(&mut rest, &opts) {
             Ok((words, path)) => {

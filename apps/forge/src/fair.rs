@@ -230,7 +230,7 @@ pub fn fair(lines: &[Line], guides: &[Line]) -> Result<(Sheet, Off), String> {
     let same = lines.iter().all(|l| l.p.len() == lines[0].p.len());
     let gaps: Vec<f64> = lines.windows(2).zip(runs.windows(2)).map(|(l, r)| (0..=24).map(|i| { let t = i as f64 / 24.0; dist(sample(&l[0].p, &r[0], t), sample(&l[1].p, &r[1], t)) as f64 }).sum::<f64>() / 25.0).collect();
     if let Some(i) = gaps.iter().position(|g| *g < 1e-6) {
-        return Err(format!("第 {} 条线和第 {} 条线叠在一起", i + 1, i + 2));
+        return Err(format!("Lines {} and {} coincide", i + 1, i + 2));
     }
     let lv: f64 = gaps.iter().sum();
     let vs: Vec<f64> = gaps.iter().scan(0.0, |s, g| { *s += g; Some(*s / lv) }).collect::<Vec<_>>().into_iter().fold(vec![0.0], |mut l, x| { l.push(x); l });
@@ -262,7 +262,7 @@ pub fn fair(lines: &[Line], guides: &[Line]) -> Result<(Sheet, Off), String> {
         }
         size = ((size.0 * 3 / 2).min(44), (size.1 * 3 / 2).min(34));
     }
-    let (_, net, x) = best.filter(|b| b.0.is_finite() && !b.2.is_empty()).ok_or_else(|| format!("算不出面:{}", gaps.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).map_or(String::new(), |(i, g)| format!("第 {} 条线和第 {} 条线之间空了 {:.0} 毫米,中间补几条线,或把 fit 放宽", i + 1, i + 2, g * 1000.0))))?;
+    let (_, net, x) = best.filter(|b| b.0.is_finite() && !b.2.is_empty()).ok_or_else(|| format!("Cannot compute the surface: {}", gaps.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).map_or(String::new(), |(i, g)| format!("Lines {} and {} are {:.0} mm apart. Add lines between them or loosen fit", i + 1, i + 2, g * 1000.0))))?;
     let off = told(&net, &x, &dots);
     Ok((sheet(&net, &x, lines), off))
 }

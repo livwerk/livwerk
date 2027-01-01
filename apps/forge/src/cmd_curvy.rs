@@ -34,7 +34,7 @@ fn ring(v: &Value, who: &str) -> Result<Vec<V2>, ApiError> {
         let n = ((fm::PIF / fm::acosf(1.0 - (wide * 0.0003).clamp(2e-5, 2e-4) / wide).max(0.01) / 8.0).ceil() as usize * 8).clamp(48, 256);
         return Ok((0..n).map(|i| { let a = 2.0 * fm::PIF * i as f32 / n as f32; [r[0] * fm::cosf(a), r[1] * fm::sinf(a)] }).collect());
     }
-    Err(args::bad(who, "写一圈点 [[x, y], …]、圆的半径,或 [半宽, 半高]", v))
+    Err(args::bad(who, "must be a ring of points [[x, y], …], a radius, or [half width, half height]", v))
 }
 
 fn spread(v: &Value, t: f32) -> V2 {
@@ -90,30 +90,30 @@ fn along(a: &Value) -> Result<Vec<Cut>, ApiError> {
 
 fn stacked(a: &Value) -> Result<Vec<Cut>, ApiError> {
     a["sections"].as_array().into_iter().flatten().enumerate().map(|(i, s)| {
-        let who = format!("第 {} 个截面", i + 1);
+        let who = format!("section {}", i + 1);
         Ok(Cut { at: args::v3(s, "at", [0.0; 3])?, ring: if args::b(s, "point", false) { vec![[0.0; 2]] } else { ring(&s["section"], &who)? }, turn: args::f(s, "turn", 0.0), scale: pair(&s["scale"], 1.0), facing: if s["facing"].is_null() { None } else { Some(args::v3(s, "facing", Z)?) } })
     }).collect()
 }
 
 fn rail_surface(a: &Value) -> Result<Mesh, ApiError> {
     use engine_core_mesh::surface::{MAX_VERTS, rails};
-    let input = a["rails"].as_array().ok_or_else(|| ApiError::bad_args("rails 需要空间折线数组"))?;
+    let input = a["rails"].as_array().ok_or_else(|| ApiError::bad_args("rails must be a list of 3D polylines"))?;
     let n = input.first().and_then(Value::as_array).map_or(0, Vec::len);
     if input.len() < 2 || n < 2 || input.len() > MAX_VERTS / n {
-        return Err(ApiError::bad_args("rails 至少两排,每排至少两点,总点数不超过一百万"));
+        return Err(ApiError::bad_args("rails needs at least two rows of at least two points, up to one million points in total"));
     }
     let steps = match a.get("steps") {
         None => 1,
         Some(v) => v.as_f64().filter(|x| *x >= 1.0 && x.fract() == 0.0 && *x <= MAX_VERTS as f64)
-            .ok_or_else(|| args::bad("steps", "需要正整数且不超过一百万", v))? as usize,
+            .ok_or_else(|| args::bad("steps", "must be a positive integer up to one million", v))? as usize,
     };
     let mut rows = Vec::with_capacity(input.len());
     for (i, row) in input.iter().enumerate() {
         let points = row.as_array().filter(|r| r.len() == n)
-            .ok_or_else(|| ApiError::bad_args(format!("rails[{i}] 点数应为 {n}")))?;
+            .ok_or_else(|| ApiError::bad_args(format!("rails[{i}] must have {n} points")))?;
         let mut out = Vec::with_capacity(n);
         for (j, p) in points.iter().enumerate() {
-            let bad = || ApiError::bad_args(format!("rails[{i}][{j}] 需要 [x,y,z]"));
+            let bad = || ApiError::bad_args(format!("rails[{i}][{j}] must be [x, y, z]"));
             let xyz = p.as_array().filter(|v| v.len() == 3).ok_or_else(bad)?;
             let mut point = [0.0; 3];
             for k in 0..3 {

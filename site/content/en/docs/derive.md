@@ -44,10 +44,8 @@ export default ({ width }, { dial = MoonDial }) => { … }
 A replacement has to declare the same interface with `provide: "lighting.dial"`. Without it, `derive` refuses:
 
 ```text
-零件 lamp 的 slots.knob 要 lamp.knob,peek 未声明接口
+Error: Part lamp slots.knob requires lamp.knob, peek does not declare an interface; use a factory declaring part.provide: "lamp.knob" instead
 ```
-
-"Slot knob of part lamp needs lamp.knob; peek declares no interface."
 
 The type string is an agreement between authors. Livwerk compares the strings and does not check the geometry, so write down in `note` what the replacement must respect: where its origin is, how large it can be.
 

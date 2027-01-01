@@ -35,14 +35,14 @@ fn run(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
         Plant { name: args::s(p, "name", "").to_string(), wide, tall, sun: span(p, "sun"), wet: span(p, "wet"), back: span(p, "back"), salt: args::f(p, "salt", 1.0), slope: args::f(p, "slope", 40.0), herd: args::f(p, "herd", 5.0).max(1.0), share: args::f(p, "share", 1.0).max(0.0), apart: args::f(p, "apart", 0.92).clamp(0.3, 3.0) }
     }).collect();
     if kinds.is_empty() {
-        return Err(args::bad("plants", "要至少一种植物", &a["plants"]));
+        return Err(args::bad("plants", "needs at least one plant", &a["plants"]));
     }
     let areas: Vec<Vec<V2>> = a["areas"].as_array().into_iter().flatten().map(|l| args::v2s(&json!({"l": l}), "l", 3)).collect::<Result<_, _>>()?;
     let land = ground(st, a)?;
     let all = areas.iter().flatten().copied().chain(land.iter().flatten().filter(|_| areas.is_empty()).map(|p| [p[0], p[2]]));
     let (lo, hi) = all.fold(([f32::MAX; 2], [f32::MIN; 2]), |(l, h), p| ([l[0].min(p[0]), l[1].min(p[1])], [h[0].max(p[0]), h[1].max(p[1])]));
     if lo[0] > hi[0] {
-        return Err(args::bad("areas", "要写种在哪:areas 给几圈 [x, z],或 on 给地面", &a["areas"]));
+        return Err(args::bad("areas", "needs a place: areas with rings of [x, z], or on with the ground", &a["areas"]));
     }
     let cell = args::f(a, "cell", 0.12).max((hi[0] - lo[0]).max(hi[1] - lo[1]) / 900.0);
     let n = [0, 1].map(|k| ((hi[k] - lo[k]) / cell).ceil().max(1.0) as usize);

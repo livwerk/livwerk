@@ -54,7 +54,7 @@ pub fn register(reg: &mut Registry) {
             return Ok(json!({"id": id, "dropped": before != ob.mesh.attrs.len(), "groups": select::groups(&ob.mesh)}));
         }
         if a["sel"].is_null() {
-            return Err(args::bad("sel", "要给(挑哪些面)", &a["sel"]).hint(SYNTAX));
+            return Err(args::bad("sel", "is required (which faces to select)", &a["sel"]).hint(SYNTAX));
         }
         let s = if args::b(a, "empty_ok", false) { sel::opt(st, id, a)? } else { sel::need(st, id, a)? }.unwrap_or(sel::Sel { tris: Vec::new(), soft: 0.0 });
         let ob = st.obj(id)?;
@@ -92,12 +92,12 @@ pub fn register(reg: &mut Registry) {
     reg.command("mesh.split", "选中的面拆出来成另一个物体 into(摆放、骨架照原物体;keep = 原物体里也留着,等于抄一份)", |ctx, a| {
         let (id, into) = (args::s(a, "id", ""), args::s(a, "into", ""));
         if into.is_empty() || into == id {
-            return Err(args::bad("into", "要给一个和 id 不同的新物体名", &a["into"]));
+            return Err(args::bad("into", "needs a new object name different from id", &a["into"]));
         }
         let st = stage(ctx);
-        let s = sel::need(st, id, a)?.ok_or_else(|| args::bad("sel", "要给(拆哪些面)", &a["sel"]).hint(SYNTAX))?;
+        let s = sel::need(st, id, a)?.ok_or_else(|| args::bad("sel", "is required (which faces to split off)", &a["sel"]).hint(SYNTAX))?;
         if st.objs.contains_key(into) {
-            return Err(args::bad("into", "这个物体已经有了", &a["into"]).hint("换个名字,或先 mesh.delete"));
+            return Err(args::bad("into", "already exists", &a["into"]).hint("Use another name, or mesh.delete it first"));
         }
         let ob = st.obj_mut(id)?;
         let part = Obj { mesh: select::take(&ob.mesh, &s.tris), ..ob.clone() };
@@ -120,10 +120,10 @@ pub fn register(reg: &mut Registry) {
         let id = args::s(a, "id", "");
         let d = args::f(a, "dist", 0.0);
         if d == 0.0 || !d.is_finite() {
-            return Err(args::bad("dist", "要是不为 0 的数(米;负数 = 压进去)", &a["dist"]));
+            return Err(args::bad("dist", "must be a nonzero number (meters; negative pushes in)", &a["dist"]));
         }
         let st = stage(ctx);
-        let s = sel::need(st, id, a)?.ok_or_else(|| args::bad("sel", "要给(拉哪些面)", &a["sel"]).hint(SYNTAX))?;
+        let s = sel::need(st, id, a)?.ok_or_else(|| args::bad("sel", "is required (which faces to extrude)", &a["sel"]).hint(SYNTAX))?;
         let ob = st.obj_mut(id)?;
         let dir = if a["dir"].is_null() {
             None
@@ -147,10 +147,10 @@ pub fn register(reg: &mut Registry) {
     reg.command("mat.assign", "选中的面换成材质 mat(没定过的材质是中灰,用 mat.set 定)", |ctx, a| {
         let (id, mat) = (args::s(a, "id", ""), args::s(a, "mat", ""));
         if mat.is_empty() {
-            return Err(args::bad("mat", "要给材质名", &a["mat"]));
+            return Err(args::bad("mat", "needs a material name", &a["mat"]));
         }
         let st = stage(ctx);
-        let s = sel::need(st, id, a)?.ok_or_else(|| args::bad("sel", "要给(换哪些面)", &a["sel"]).hint(SYNTAX))?;
+        let s = sel::need(st, id, a)?.ok_or_else(|| args::bad("sel", "is required (which faces to change)", &a["sel"]).hint(SYNTAX))?;
         let ob = st.obj_mut(id)?;
         let n = select::assign(&mut ob.mesh, &s.tris, mat);
         let mats = ob.mesh.mats.clone();

@@ -8,6 +8,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
+#[path = "unit_local.rs"]
+mod local;
+pub use local::incremental;
+
 const FLAT: usize = 30_000;
 
 #[derive(Clone)]
@@ -38,6 +42,7 @@ static LAID: Memo<u128> = Memo::new();
 static SEALS: Memo<Arc<String>> = Memo::new();
 
 pub fn trim() {
+    local::trim();
     MADE.trim(6);
     LAID.trim(6);
     SEALS.trim(6);
@@ -45,6 +50,7 @@ pub fn trim() {
 
 #[derive(Default)]
 pub struct Units {
+    local: local::Local,
     made: BTreeMap<u128, Arc<Unit>>,
     open: Vec<(u128, Instant, f32)>,
     lines: BTreeMap<u128, Line>,
@@ -85,47 +91,56 @@ fn told(key: u128, u: Option<&Unit>) -> Value {
 }
 
 fn find(core: &mut Core, a: &Value) -> Value {
-    let mut h = Hash::default();
+    let mut h = local::start(core, "unit");
     h.text(a["desc"].as_str().unwrap_or_default());
-    h.word(core.draft as u32 | (core.bare as u32) << 1);
     let st = core.ctx.get::<Stage>();
     for m in strs(&a["mats"]) {
-        h.text(&format!("{m}{:?}{:?}", st.mats.digest_of(&m), st.tiles.digest_of(&m)));
+        h.text(&m);
+        h.text(&format!("{:?}{:?}", st.mats.digest_of(&m), st.tiles.digest_of(&m)));
+        if let Some(mat) = st.mats.peek(&m) {
+            for t in [&mat.base_tex, &mat.normal_tex, &mat.data_tex, &mat.emit_tex, &mat.ao_tex].into_iter().flatten() {
+                h.text(&format!("{:?}", st.texs.digest_of(t)));
+            }
+        }
     }
+    h.text("objects");
     for o in strs(&a["objs"]) {
         h.text(&format!("{:?}", st.objs.digest_of(&o)));
-    }
-    if let Some(k) = &core.keep {
-        k.stamp(&mut h);
+        if let Some(spans) = st.spans.get(&o) { spans.put(&mut h); }
     }
     let key = h.end();
+    local::link(core, key, false);
     let id = a["id"].as_str().unwrap_or_default().to_string();
-    if !core.units.made.contains_key(&key) && !core.bare && let Some(u) = MADE.get(key).or_else(|| core.keep.as_mut().and_then(|k| k.load(key, "u")).and_then(|b| read(&b)).map(Arc::new)) {
+    let mut source = "session";
+    let cached = || {
+        let k = core.keep.as_ref()?;
+        if let Some(u) = MADE.get(key) { return Some(("memory", u)); }
+        Some(("disk", Arc::new(read(&k.load(key, "u")?)?)))
+    };
+    if !core.units.made.contains_key(&key) && !core.bare && let Some((where_from, u)) = cached() {
+        source = where_from;
         MADE.put(key, u.clone());
         if a["hush"] != true {
             core.units.lines.insert(key, Line { id: id.clone(), ms: u.ms, kept: true, ..Default::default() });
         }
         core.units.made.insert(key, u);
     }
-    let had = core.units.made.get(&key);
-    if had.is_none() {
+    if !core.units.made.contains_key(&key) {
+        source = "miss";
         core.units.open.push((key, Instant::now(), 0.0));
         if a["hush"] != true {
             core.units.lines.insert(key, Line { id, ..Default::default() });
         }
     }
-    told(key, had.map(|u| &**u))
+    local::unit(core, a, key, source);
+    told(key, core.units.made.get(&key).map(Arc::as_ref))
 }
 
 fn open(core: &Core, a: &Value) -> Value {
-    let mut h = Hash::default();
+    let mut h = local::start(core, "seal");
     h.text(a["desc"].as_str().unwrap_or_default());
-    h.word(core.draft as u32 | (core.bare as u32) << 1);
-    if let Some(k) = &core.keep {
-        k.stamp(&mut h);
-    }
     let key = h.end();
-    let had = SEALS.get(key).or_else(|| core.keep.as_ref()?.load(key, "s").and_then(|b| String::from_utf8(b).ok()).map(Arc::new));
+    let had = core.keep.as_ref().and_then(|k| SEALS.get(key).or_else(|| k.load(key, "s").and_then(|b| String::from_utf8(b).ok()).map(Arc::new)));
     if let Some(s) = &had {
         SEALS.put(key, s.clone());
     }
@@ -133,8 +148,8 @@ fn open(core: &Core, a: &Value) -> Value {
 }
 
 fn seal(core: &Core, key: u128, data: &str) {
-    SEALS.put(key, Arc::new(data.to_string()));
     if let Some(k) = &core.keep {
+        SEALS.put(key, Arc::new(data.to_string()));
         k.save(key, "s", data.as_bytes());
     }
 }
@@ -165,6 +180,7 @@ fn keep(core: &mut Core, key: u128, a: &Value) -> Result<Value, ApiError> {
     if let Some(l) = core.units.lines.get_mut(&key) {
         l.ms = ms;
     }
+    local::done(core, key, ms);
     let (j, u) = (told(key, Some(&u)), Arc::new(u));
     if core.keep.is_some() {
         MADE.put(key, u.clone());
@@ -174,7 +190,7 @@ fn keep(core: &mut Core, key: u128, a: &Value) -> Result<Value, ApiError> {
 }
 
 fn put(core: &mut Core, key: u128, a: &Value) -> Result<Value, ApiError> {
-    let u = core.units.made.get(&key).cloned().ok_or_else(|| ApiError::not_found("这个零件还没造出来"))?;
+    let u = core.units.made.get(&key).cloned().ok_or_else(|| ApiError::not_found("This part has not been built yet"))?;
     let xfs = a["list"].as_array().into_iter().flatten().map(crate::args::place).collect::<Result<Vec<Xf>, _>>()?;
     let st = core.ctx.get_mut::<Stage>();
     for d in strs(&a["drop"]) {
@@ -185,6 +201,7 @@ fn put(core: &mut Core, key: u128, a: &Value) -> Result<Value, ApiError> {
         let mut h = Hash::default();
         h.text(&format!("{key:x} {}", ids.len()));
         h.word(a["id"].is_string() as u32);
+        if let Some(m) = a["mat"].as_str() { h.text(m); }
         xfs.put(&mut h);
         let d = LAID.of(h.end(), || crate::shelf::Digest::digest(&o));
         st.objs.insert_as(id.clone(), o, d);
@@ -227,6 +244,7 @@ fn put(core: &mut Core, key: u128, a: &Value) -> Result<Value, ApiError> {
         let heavy = u.parts.iter().map(|p| p.obj.mesh.nt()).sum::<usize>() > 20_000;
         let one = |k: u32| {
             let mut c = u.parts[k as usize].obj.clone();
+            if let Some(m) = a["mat"].as_str() { c.mesh.mats.fill(m.to_string()); }
             for x in &xfs {
                 if c.inst.is_empty() {
                     c.mesh.transform(*x);
@@ -256,6 +274,14 @@ fn put(core: &mut Core, key: u128, a: &Value) -> Result<Value, ApiError> {
 pub fn call(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
     let key = || u128::from_str_radix(a["key"].as_str().unwrap_or_default(), 16).unwrap_or(0);
     match a["op"].as_str() {
+        Some("bypass") => {
+            local::record(core, a, "unit", 0, a["reason"].as_str().unwrap_or("unsupported"));
+            Ok(Value::Null)
+        }
+        Some("shape") => Ok(local::shape(core, a)),
+        Some("freeze") => local::freeze(core, a),
+        Some("edited") => Ok(local::edited(core, a)),
+        Some("edits") => Ok(core.vars.get("$edits").cloned().unwrap_or_default()),
         Some("find") => Ok(find(core, a)),
         Some("keep") => keep(core, key(), a),
         Some("open") => Ok(open(core, a)),
@@ -320,7 +346,7 @@ pub fn summary(core: &Core) -> Option<String> {
     let mut fresh: Vec<(String, (usize, f32))> = new.into_iter().collect();
     fresh.sort_by(|a, b| b.1.1.total_cmp(&a.1.1));
     let many = |n: usize| if n > 1 { format!("×{n}") } else { String::new() };
-    let a: Vec<String> = fresh.iter().take(5).map(|(n, (c, ms))| format!("{n}{} {}", many(*c), if *ms < 100.0 { format!("{ms:.0} 毫秒") } else { format!("{:.1} 秒", ms / 1000.0) })).collect();
+    let a: Vec<String> = fresh.iter().take(5).map(|(n, (c, ms))| format!("{n}{} {}", many(*c), if *ms < 100.0 { format!("{ms:.0} ms") } else { format!("{:.1} s", ms / 1000.0) })).collect();
     let b: Vec<String> = old.iter().take(5).map(|(n, (c, _))| format!("{n}{}", many(*c))).collect();
-    Some(format!("零件重算 {};留用 {}", if a.is_empty() { "无".into() } else { a.join("、") }, if b.is_empty() { "无".into() } else { b.join("、") }))
+    Some(format!("Rebuilt: {}. Reused: {}", if a.is_empty() { "none".into() } else { a.join(", ") }, if b.is_empty() { "none".into() } else { b.join(", ") }))
 }

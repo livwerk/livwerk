@@ -124,7 +124,7 @@ impl Core {
             }
             Err(e) => {
                 if self.terse {
-                    self.say(format!("{name} ✗ {}:{}", e.code, inline(&json!(e.msg), 600)));
+                    self.say(format!("{name} ✗ {}: {}", e.code, inline(&json!(e.msg), 600)));
                 }
                 self.last_err = Some(e.clone());
                 Err(e.with("command", name).with("args", args.clone()))
@@ -166,13 +166,13 @@ impl Core {
             self.film = Some(out["film"].clone());
         }
         if let Some(w) = out["fallback"].as_str() {
-            self.warn(format!("{name}:{w}"));
+            self.warn(format!("{name}: {w}"));
         }
         if let (Some(p), true) = (out["path"].as_str(), out["cells"][0]["lens"].is_array()) {
             self.pics.push((PathBuf::from(p), out["cells"].clone()));
         }
         for w in out["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-            self.warn(format!("{name}:{w}"));
+            self.warn(format!("{name}: {w}"));
         }
         let mut paths: Vec<&Value> = vec![&args["path"], &args["dir"], &out["path"]];
         paths.extend(out["passes"].as_array().into_iter().flatten());

@@ -1,7 +1,8 @@
 "use strict";
 (() => {
   const cli = engine.call("__vars", null) ?? {};
-  const asked = new Set(), known = new Set();
+  const asked = new Set(), known = new Set(), numeric = new Map();
+  K.readInput = () => { for (const w of K.watching) w.bad = true; };
   const UNIT = /[((]\s*(米|m|厘米|cm|毫米|mm|度|°|秒|s|%|成|倍|个|根|层|块|条|片|圈|颗|只|级|帧)\s*[))]\s*$/;
   const OWN = Symbol("tune");
   const num = (v) => typeof v === "number" && Number.isFinite(v);
@@ -62,7 +63,9 @@
   };
   const tuned = (name, d, v) => (num(v) && d.min !== undefined && d.max !== undefined ? engine.call("__tune", { name, value: v, lo: d.min, hi: d.max, step: d.step }) : v);
   const given = (name, d) => {
+    K.readInput();
     const now = settled(name, d);
+    if (num(now)) numeric.set(name, now);
     engine.call("__param", { name, ...d, now });
     return now;
   };
@@ -207,6 +210,7 @@
   K.modelOf = (unit) => models.get(unit);
   K.part = (id, part, make, src, origin = null) => {
     if (factories.has(make)) return make;
+    const context = [...new Set([...asked, ...known])].map((k) => [k, Object.hasOwn(cli, k), cli[k], numeric.get(k)]);
     if (!part || typeof part !== "object") throw new Error("Part " + id + " must export const part = {...}");
     const who = "Part " + id, s = K.schema(part.params, who), own = Object.fromEntries(Object.entries(s).map(([k, d]) => [k, d.value]));
     const { presets = {}, provide, provides } = part;
@@ -242,7 +246,7 @@
           mine[k] = given(id + "." + k, { ...d, value: check(d, v.value ?? d.value, who + ": " + k) });
         } else mine[k] = v === undefined ? v : check(d, tint(d, v), who + ": " + k);
       }
-      const unit = { id, params: mine, game: part.game, error: part.error, src };
+      const unit = { id, params: mine, game: part.game, error: part.error, src, context };
       if (Object.keys(replacements).length) fingerprint(unit, replacements);
       const entries = bindings(replacements);
       models.set(unit, { schema: s, origin, part, presets, preset, bindings: entries, provide: type });
@@ -370,7 +374,7 @@
   };
   K.leftover = () => {
     if (K.allVars) return;
-    const odd = Object.keys(cli).filter((k) => !asked.has(k) && !(k === "off" && K.offs.size));
+    const odd = Object.keys(cli).filter((k) => k !== "$edits" && !asked.has(k) && !(k === "off" && K.offs.size));
     if (odd.length) engine.call("__warn", "--var " + odd.join(", ") + " unused: " + (known.size ? "available script parameters: " + [...known].join(", ") : "no params(…), tune(…) or livwerk.var(…) declaration in the script"));
   };
 })();

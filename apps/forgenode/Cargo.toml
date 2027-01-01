@@ -10,7 +10,7 @@ name = "livwerk_node"
 crate-type = ["cdylib"]
 
 [dependencies]
-engine-forge = { path = "../forge", default-features = false, features = ["node"] }
+engine-forge = { path = "../forge", default-features = false, features = ["node", "gpu"] }
 engine-jsweb.workspace = true
 serde_json.workspace = true
 libloading = "0.8.9"

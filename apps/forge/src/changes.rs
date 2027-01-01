@@ -14,7 +14,7 @@ pub struct Row {
 fn short(v: &Value) -> String {
     let s = match v {
         Value::String(s) => s.clone(),
-        Value::Null => "没写".into(),
+        Value::Null => "unset".into(),
         Value::Number(n) => n.as_f64().map_or(n.to_string(), |x| format!("{}", (x * 1e4).round() / 1e4)),
         Value::Array(l) => format!("[{}]", l.iter().map(short).collect::<Vec<_>>().join(", ")),
         v => v.to_string(),
@@ -30,13 +30,33 @@ fn above<'a>(path: &str, l: &BTreeMap<&'a str, &'a Value>) -> bool {
     crate::space::heads(path).skip(1).any(|h| l.contains_key(h))
 }
 
+fn apart(x: &Value, y: &Value, at: String, out: &mut Vec<String>) {
+    match (x, y) {
+        (Value::Array(a), Value::Array(b)) if a.len() == b.len() => a.iter().zip(b).enumerate().for_each(|(i, (p, q))| apart(p, q, format!("{at}[{i}]"), out)),
+        (Value::Object(a), Value::Object(b)) if a.keys().eq(b.keys()) => a.iter().zip(b).for_each(|((k, p), (_, q))| apart(p, q, format!("{at}.{k}"), out)),
+        _ if x != y => out.push(format!("{at} {} → {}", short(x), short(y))),
+        _ => {}
+    }
+}
+
+fn told(k: &str, x: &Value, y: &Value) -> String {
+    let (a, b) = (short(x), short(y));
+    if a != b && !a.ends_with('…') && !b.ends_with('…') {
+        return format!("{k} {a} → {b}");
+    }
+    let mut l = Vec::new();
+    apart(x, y, k.to_string(), &mut l);
+    let many = l.len();
+    format!("{}{}", l[..many.min(3)].join(", "), if many > 3 { format!(" and {} more values", many - 3) } else { String::new() })
+}
+
 fn fields(old: &Value, new: &Value, what: &str, path: &str, out: &mut Vec<Row>) {
     let (a, b) = (old[what].as_object(), new[what].as_object());
     let names: std::collections::BTreeSet<&String> = a.into_iter().chain(b).flat_map(|m| m.keys()).collect();
     for k in names {
         let (x, y) = (&old[what][k], &new[what][k]);
         if x != y {
-            out.push(Row { mark: '~', path: path.into(), text: format!("{k} {} → {}", short(x), short(y)) });
+            out.push(Row { mark: '~', path: path.into(), text: told(k, x, y) });
         }
     }
 }
@@ -56,10 +76,10 @@ pub fn rows(old: &Value, new: &Value, f: &Found) -> Vec<Row> {
         fields(x, y, "params", k, &mut out);
         if x["mat"][1] != y["mat"][1] {
             let (m, n) = (short(&x["mat"][0]), short(&y["mat"][0]));
-            out.push(Row { mark: '~', path: k.to_string(), text: if m == n { format!("材质 {m} 的数值变了") } else { format!("材质 {m} → {n}") } });
+            out.push(Row { mark: '~', path: k.to_string(), text: if m == n { format!("material {m} settings changed") } else { format!("material {m} → {n}") } });
         }
         if x["steps"] != y["steps"] {
-            out.push(Row { mark: '~', path: k.to_string(), text: "加工步骤变了".into() });
+            out.push(Row { mark: '~', path: k.to_string(), text: "modeling steps changed".into() });
         }
         if out.len() > was {
             told.insert(k);
@@ -67,10 +87,10 @@ pub fn rows(old: &Value, new: &Value, f: &Found) -> Vec<Row> {
     }
     let same = |k: &str| crate::space::heads(k).find_map(|h| a.get(h).zip(b.get(h))).is_some_and(|(x, y)| !(x["made"].is_null() && x["steps"].is_null()) && x["made"] == y["made"] && x["steps"] == y["steps"]);
     for (k, v) in f.changed.iter().filter(|x| !crate::space::heads(&x.0).any(|h| told.contains(h)) && a.contains_key(x.0.as_str()) && !(x.1.is_null() && same(&x.0))) {
-        out.push(Row { mark: '~', path: k.clone(), text: if v.is_null() { "形状变了".into() } else { format!("大小 {} → {}", short(&v["was"]), short(&v["now"])) } });
+        out.push(Row { mark: '~', path: k.clone(), text: if v.is_null() { "shape changed".into() } else { format!("size {} → {}", short(&v["was"]), short(&v["now"])) } });
     }
     for (k, v) in &f.moved {
-        out.push(Row { mark: '~', path: k.clone(), text: format!("挪了 {}", short(v)) });
+        out.push(Row { mark: '~', path: k.clone(), text: format!("moved {}", short(v)) });
     }
     out
 }
@@ -101,7 +121,7 @@ pub fn text(l: &[Row]) -> Vec<String> {
     for (path, mark, what) in each {
         let plain = path.split('.').map(bare).collect::<Vec<_>>().join(".");
         let more = what.len().saturating_sub(2);
-        let text = format!("{}{}", what[..what.len().min(2)].join(";"), if more > 0 { format!(";另 {more} 项") } else { String::new() });
+        let text = format!("{}{}", what[..what.len().min(2)].join("; "), if more > 0 { format!("; {more} more") } else { String::new() });
         match out.iter_mut().find(|x| x.0 == plain && x.1 == text && x.2 == mark) {
             Some(x) => x.3 += 1,
             None => out.push((plain, text, mark, 1)),
@@ -110,7 +130,7 @@ pub fn text(l: &[Row]) -> Vec<String> {
     let many = out.len();
     let mut l: Vec<String> = out.into_iter().take(24).map(|(p, t, m, n)| format!("{m} {p}{}{}", if n > 1 { format!(" ×{n}") } else { String::new() }, if t.is_empty() { String::new() } else { format!("  {t}") })).collect();
     if many > 24 {
-        l.push(format!("… 还有 {} 样", many - 24));
+        l.push(format!("… {} more", many - 24));
     }
     l
 }
@@ -123,18 +143,18 @@ pub fn diff(now: &Core, src: &str, want: &str, out: Option<&str>, allow: &[Strin
     let side = |k: usize| Side { st: two[k], w: &worlds[k] };
     let found = find(&side(0), &side(1));
     let l = rows(&old.manifest, &now.manifest, &found);
-    let mut told = vec![format!("和第 {step} 步比:{}", if l.is_empty() { "没有变化".into() } else { format!("{} 处", l.len()) })];
+    let mut told = vec![format!("Compared with step {step}: {}", if l.is_empty() { "no changes".into() } else { format!("{} change{}", l.len(), if l.len() > 1 { "s" } else { "" }) })];
     told.extend(text(&l));
     if let Some(p) = out {
         let scenes = two.map(|st| crate::scene::RScene::quick(st, &st.objs.keys().cloned().collect::<Vec<_>>()));
         crate::cmd_io::save_png(std::path::Path::new(p), &draw(&side(0), &side(1), [&scenes[0], &scenes[1]], &found))?;
-        told.push(format!("对比图 {p}(绿新增、红去掉、橙变了、蓝挪了、灰没动)"));
+        told.push(format!("Comparison image {p} (green added, red removed, orange changed, blue moved, gray unchanged)"));
     }
     let odd: Vec<Row> = if allow.is_empty() { Vec::new() } else { l.into_iter().filter(|r| !allow.iter().any(|a| fits(a, &r.path))).collect() };
     if odd.is_empty() {
         return Ok((told.join("\n"), 0));
     }
-    told.push(format!("超出允许的范围({}):", allow.join("、")));
+    told.push(format!("Outside the allowed parts ({}):", allow.join(", ")));
     told.extend(text(&odd));
     Ok((told.join("\n"), 3))
 }

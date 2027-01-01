@@ -8,7 +8,7 @@ use std::rc::Rc;
 pub(crate) mod cards;
 
 pub fn read(mut core: Core, args: &[String]) -> Result<String, ApiError> {
-    let usage = || ApiError::bad_args("写成 livwerk inspect parts/foo.livwerk.js --describe [--preset library] [--param width] [--slot handle]");
+    let usage = || ApiError::bad_args("Usage: livwerk inspect parts/foo.livwerk.js --describe [--preset library] [--param width] [--slot handle]");
     let [src, flag, options @ ..] = args else { return Err(usage()) };
     if flag != "--describe" || !crate::pkg::script_name(src) {
         return Err(usage());
@@ -37,7 +37,7 @@ pub fn read(mut core: Core, args: &[String]) -> Result<String, ApiError> {
     }
     let path = Path::new(src);
     if !path.is_file() {
-        return Err(ApiError::not_found(format!("没有零件文件 {src}")));
+        return Err(ApiError::not_found(format!("No part file {src}")));
     }
     let start = crate::pkgs::start(Some(src))?;
     core.project = crate::pkgs::told(&start.forge);

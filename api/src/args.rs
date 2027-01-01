@@ -36,22 +36,22 @@ pub fn check_args(c: &Command, args: &Value) -> Result<(), ApiError> {
     let m = match args {
         Value::Null => &empty,
         Value::Object(m) => m,
-        _ => return Err(ApiError::bad_args(format!("{} 的参数要是一个对象", c.name)).with("got", args.clone()).hint(format!("{}({{{}}})", c.name, usage()))),
+        _ => return Err(ApiError::bad_args(format!("{} takes one object of arguments", c.name)).with("got", args.clone()).hint(format!("{}({{{}}})", c.name, usage()))),
     };
     for p in &c.params {
         match m.get(p.name) {
             None | Some(Value::Null) if p.default.is_none() => {
-                return Err(ApiError::bad_args(format!("{} 缺参数 {}({})", c.name, p.name, p.doc)).with("param", p.name).with("expected", p.ty).hint(format!("{}({{{}}})", c.name, usage())));
+                return Err(ApiError::bad_args(format!("{} requires {}", c.name, p.name)).with("param", p.name).with("expected", p.ty).hint(format!("{}({{{}}})", c.name, usage())));
             }
             Some(v) if !v.is_null() && !kind_ok(p.ty, v) => {
-                return Err(ApiError::bad_args(format!("{} 的参数 {} 类型不对:要 {},给的是 {v}", c.name, p.name, p.ty)).with("param", p.name).with("expected", p.ty).with("got", v.clone()));
+                return Err(ApiError::bad_args(format!("{}: {} must be {}, got {v}", c.name, p.name, p.ty)).with("param", p.name).with("expected", p.ty).with("got", v.clone()));
             }
             _ => {}
         }
     }
     if !c.open {
         if let Some(k) = m.keys().find(|k| !c.params.iter().any(|p| p.name == k.as_str())) {
-            return Err(ApiError::bad_args(format!("{} 不认识参数 {k}", c.name)).with("param", k.as_str()).hint(format!("可用的参数:{}", usage())));
+            return Err(ApiError::bad_args(format!("{} has no argument {k}", c.name)).with("param", k.as_str()).hint(format!("Arguments: {}", usage())));
         }
     }
     Ok(())

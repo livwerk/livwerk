@@ -26,22 +26,22 @@ pub fn register(reg: &mut Registry) {
     reg.command("sculpt.hand", "按骨线长出一只手(连手腕,可以连着小臂):四指长短粗细各不相同、指节处有转折和横纹、指背平指腹鼓、有指甲、指根的蹼、手背的筋和掌骨、拇指和掌根的肉。姿势用名字,或给每根手指的弯曲角度;给 grip(一根棍子的轴线和半径)就自动弯到正好握住它,拇指压在食指上", |ctx, a| {
         let id = args::s(a, "id", "").to_string();
         if id.is_empty() {
-            return Err(args::bad("id", "不能是空的", &a["id"]));
+            return Err(args::bad("id", "must not be empty", &a["id"]));
         }
         let len = args::pos(a, "length", 0.19)?;
         let g = &a["grip"];
         let name = args::s(a, "pose", if g.is_object() { "grip" } else { "relaxed" });
-        let (mut curl, spread, mut thumb) = pose(name).ok_or_else(|| args::bad("pose", "要是 open、flat、relaxed、fist、point、hold 或 grip", &a["pose"]))?;
+        let (mut curl, spread, mut thumb) = pose(name).ok_or_else(|| args::bad("pose", "must be open, flat, relaxed, fist, point, hold or grip", &a["pose"]))?;
         match &a["curl"] {
             Value::Number(n) => { let t = n.as_f64().unwrap_or(0.0) as f32; curl = [[0, 1, 2].map(|k| OPEN[k] + (FIST[k] - OPEN[k]) * t); 4] }
             Value::Array(l) => for (i, x) in l.iter().take(4).enumerate() {
                 let v = args::floats(&json!({"v": x}), "v");
-                match v.len() { 1 => curl[i] = [0, 1, 2].map(|k| OPEN[k] + (FIST[k] - OPEN[k]) * v[0]), 3 => curl[i] = [v[0], v[1], v[2]], _ => return Err(args::bad("curl", "每根手指给一个数(0 伸直 … 1 握紧)或三个角度 [指根, 中节, 末节]", x)) }
+                match v.len() { 1 => curl[i] = [0, 1, 2].map(|k| OPEN[k] + (FIST[k] - OPEN[k]) * v[0]), 3 => curl[i] = [v[0], v[1], v[2]], _ => return Err(args::bad("curl", "needs one number per finger (0 straight … 1 clenched) or three angles [base, middle, tip]", x)) }
             },
             _ => {}
         }
         if let Some(t) = a["thumb"].as_str() {
-            thumb = match t { "open" => Thumb::Open, "relaxed" => Thumb::Relaxed, "over" => Thumb::Over, "along" => Thumb::Along, "clamp" => Thumb::Clamp, _ => return Err(args::bad("thumb", "要是 open、relaxed、over、along 或 clamp", &a["thumb"])) };
+            thumb = match t { "open" => Thumb::Open, "relaxed" => Thumb::Relaxed, "over" => Thumb::Over, "along" => Thumb::Along, "clamp" => Thumb::Clamp, _ => return Err(args::bad("thumb", "must be open, relaxed, over, along or clamp", &a["thumb"])) };
         }
         let y = norm_or(args::v3(a, "dir", Y)?, Y);
         let z = args::v3(a, "palm", Z)?;

@@ -46,14 +46,16 @@ const box = makeBox('base', { size: [0.16, 0.016, 0.16] })
 
 ## Source build
 
-This repository contains the independent Livwerk modeling runtime. The Windows and npm binaries use a larger production runtime. They share the same modeling API but are not byte-for-byte builds of this source tree. The public runtime does not include the private character tools, procedural importer or AI denoiser.
+This repository is the complete source of Livwerk. The Windows and npm binaries are built from it.
 
-Build the CLI with `cargo build --locked --release -p engine-forge --bin livwerk`. For optional Vulkan path tracing in `film.render`, add `--features gpu`. The default build uses the CPU. The web app needs a matching WebAssembly kernel and the villa viewer uses a separately generated scene cache.
+Build the CLI with `cargo build --locked --release -p engine-forge --bin livwerk`. Pictures and films render with Vulkan path tracing and a neural denoiser when the GPU supports ray queries, and on the CPU otherwise. The denoiser weights come from Intel Open Image Denoise under the [Apache License 2.0](gpu/src/oidn_small.LICENSE.txt). The web app needs a matching WebAssembly kernel and the villa viewer uses a separately generated scene cache.
 
 ## License
 
 Livwerk is source-available, not OSI open source. It is dual-licensed under the Community License and a separate Commercial License.
 
 The Community License permits commercial production up to **$10M in annual Group Revenue** (consolidated worldwide gross revenue). Above that, commercial production requires a Commercial License after any applicable 90-day transition. Learning, internal evaluation and noncommercial use have no revenue limit.
+
+The examples in `site/examples`, the agent skill in `skill/livwerk` and the TypeScript declarations (`livwerk.d.ts`, `npm/index.d.ts`, `apps/forge/src/kit/*.d.ts`) are available under the [MIT License](LICENSE-MIT). Copy them into your own projects freely.
 
 Your original model code and outputs are yours to license and sell without output royalties. See [LICENSE](LICENSE) for definitions and full terms.

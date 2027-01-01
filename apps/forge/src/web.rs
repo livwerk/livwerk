@@ -15,6 +15,8 @@ pub struct Run {
     js: Js,
     opts: Opts,
     src: String,
+    isolate: Option<String>,
+    reuse: Option<Vec<String>>,
     dir: PathBuf,
     from: Instant,
 }
@@ -35,6 +37,7 @@ impl Run {
         let text = |k: &str, d: &str| ask[k].as_str().unwrap_or(d).to_string();
         crate::fence::lower();
         crate::studio::set(false);
+        crate::glb_bake::LIVE.store(false, Relaxed);
         crate::surface::QUICK.store(if on("draft") { 512 } else { 0 }, Relaxed);
         crate::solid::next_turn();
         let (reg, ctx) = crate::boot();
@@ -55,16 +58,19 @@ impl Run {
         let core = Rc::new(RefCell::new(core));
         let js = env(core.clone())?;
         let opts = Opts { sheet: false, check: on("check"), ..Opts::default() };
-        Ok(Run { core, js, opts, src: String::new(), dir, from })
+        Ok(Run { core, js, opts, src: String::new(), isolate: None, reuse: None, dir, from })
     }
 
     pub fn start(&mut self, ask: &Value) -> Result<Value, String> {
         self.from = Instant::now();
+        self.isolate = ask["isolate"].as_str().map(String::from);
+        self.reuse = ask["reuse"].as_array().map(|l| l.iter().filter_map(Value::as_str).map(String::from).collect());
         let mut core = self.core.borrow_mut();
         core.started = std::time::SystemTime::now();
         core.vars = ask["vars"].as_object().cloned().unwrap_or_default();
         self.opts.check = ask["check"].as_bool() == Some(true);
         core.asked["plain"] = json!(ask["sketch"].as_bool() == Some(true));
+        crate::glb_bake::LIVE.store(ask["preview"].as_bool() == Some(true), Relaxed);
         self.src = ask["entry"].as_str().map(str::to_owned).unwrap_or_else(|| crate::pkg::main_of(Path::new("/model")).unwrap_or_else(|_| PathBuf::from("/model/main.livwerk.js")).display().to_string());
         core.libs.around(Path::new(&self.src));
         let _ = std::env::set_current_dir(ask["home"].as_str().unwrap_or("/model"));
@@ -90,6 +96,34 @@ impl Run {
             Some(e) => Err(crate::jslib::named(e)),
             None => self.js.action("end", "").map(drop).map_err(crate::jslib::named),
         };
+        if res.is_ok() && let Some(id) = &self.isolate {
+            let mut core = self.core.borrow_mut();
+            let st = core.ctx.get_mut::<crate::stage::Stage>();
+            let others = st.objs.keys().filter(|k| *k != id).cloned().collect::<Vec<_>>();
+            for k in others {
+                st.objs.remove(&k);
+            }
+            st.clouds.clear();
+            st.phys.clear();
+            st.gear = Value::Null;
+            st.budget = Value::Null;
+            st.notes.retain(|k, _| k == id);
+        }
+        if res.is_ok() && crate::glb_bake::LIVE.load(Relaxed) {
+            let core = self.core.borrow();
+            let st = core.ctx.get::<crate::stage::Stage>();
+            let l = crate::glb_bake::lost::plain(st, &st.objs.keys().cloned().collect::<Vec<_>>());
+            if core.asked["plain"] != true && !l.is_empty() {
+                crate::voice::out(format!("The live preview shows plain color on {}. The exported GLB has the full textures", l.join(", ")));
+            }
+        }
+        if res.is_ok() && !self.opts.check && let Some(reuse) = &self.reuse {
+            let saved = preview(&self.core.borrow(), &self.dir, &self.src, reuse);
+            if saved.is_some() {
+                crate::book::trim();
+                return 0;
+            }
+        }
         if res.is_ok() && self.opts.check {
             let _ = self.js.action("lined", "");
         }
@@ -97,6 +131,72 @@ impl Run {
         crate::book::trim();
         code
     }
+}
+
+fn preview(core: &Core, dir: &Path, src: &str, reuse: &[String]) -> Option<()> {
+    use crate::digest::{Hash, Sink};
+    use engine_core_mesh::v::{sub, vmax, vmin};
+    use std::collections::{BTreeMap, BTreeSet};
+    let st = core.ctx.get::<crate::stage::Stage>();
+    if core.failed_checks != 0 || !core.libs.missing.is_empty() || core.film.is_some() || !st.clouds.is_empty() || !st.clips.is_empty() || !st.phys.is_empty() || !st.gear.is_null() || !st.budget.is_null() || st.objs.is_empty() {
+        return None;
+    }
+    let old = reuse.iter().collect::<BTreeSet<_>>();
+    let mut groups = BTreeMap::<u64, Vec<String>>::new();
+    let mut objects = Vec::new();
+    let mut lo = [f32::INFINITY; 3];
+    let mut hi = [f32::NEG_INFINITY; 3];
+    let mut tris = 0;
+    for (id, o) in &st.objs {
+        if o.rig.is_some() || o.follow.is_some() || o.lod.is_some() || !o.mesh.morphs.is_empty() || o.mesh.nt() == 0 {
+            return None;
+        }
+        let n = o.mesh.nt() * o.copies();
+        let (a, b) = o.bounds();
+        lo = vmin(lo, a);
+        hi = vmax(hi, b);
+        tris += n;
+        objects.push(json!({"id": id, "size": sub(b, a), "tris": n}));
+        let textured = o.mesh.mats.iter().any(|name| st.mats.get(name).is_some_and(|m| {
+            m.base_tex.is_some() || m.data_tex.is_some() || m.ao_tex.is_some() || m.normal_tex.is_some() || m.emit_tex.is_some()
+        }));
+        let group = if textured { 0 } else { 1 + crate::fnv(id.as_bytes()) % 64 };
+        groups.entry(group).or_default().push(id.clone());
+    }
+    let save = crate::glb_out::Save { pic: crate::glb_pic::Pic::Png, cover: false, loose: false, instancing: true, compact: false, pack: false, still: true, sun: None, lamps: Vec::new() };
+    let mut keys = Vec::new();
+    let mut warnings = core.warnings.clone();
+    for (i, (&group, ids)) in groups.iter().enumerate() {
+        let mut h = Hash::default();
+        if group == 0 {
+            for name in st.texs.keys() {
+                h.text(name);
+                h.text(&format!("{:x}", st.texs.digest_of(name)?));
+            }
+        }
+        for id in ids {
+            h.text(id);
+            h.text(&format!("{:x}", st.objs.digest_of(id)?));
+            h.text(&serde_json::to_string(&st.notes.get(id)).ok()?);
+            for name in &st.objs[id].mesh.mats {
+                h.text(&format!("{:?}", st.mats.digest_of(name)));
+            }
+        }
+        let key = format!("batch:{:032x}", h.end());
+        if !old.contains(&key) {
+            let data = crate::glb_out::write_opts(st, ids, &save, &mut warnings).ok()?;
+            std::fs::write(dir.join(format!("batch-{i}.glb")), data).ok()?;
+        }
+        keys.push(key);
+    }
+    let mut report = json!({"ok": true, "draft": core.draft, "params": core.params, "warnings": warnings, "tris": tris, "objects": objects, "size": sub(hi, lo), "batches": keys});
+    report["incremental"] = crate::unit::incremental(core, src, true);
+    report["parts"] = crate::unit::report(core);
+    if let Some(k) = &core.keep {
+        report["reused"] = json!({"commands": k.hits, "saved_ms": k.saved_ms.round()});
+        k.tidy(core.started);
+    }
+    std::fs::write(dir.join("report.json"), serde_json::to_vec(&report).ok()?).ok()
 }
 
 pub fn link(b: &mut dyn Bridge, spec: &str, from: &Path) -> Result<Value, String> {

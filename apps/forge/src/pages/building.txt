@@ -1,6 +1,0 @@
-1. 材质:look({ … }).mat 或 asset;用 livwerk.* 做的形状,最后 uv.box({ id, into: "uv" }) 按真实尺寸铺。
-2. 构件:两三个不同 seed 的变体 → stone.weather 磨棱崩角 → uv.box → bake.grime 刷旧污。
-3. 摆:help crowd。断墙断柱 stone.break,碎石 stone.rock 再 crowd。
-街景:mesh.sign 图片招牌;霓虹字 words 加 glow。
-地形:mesh.heightfield 读高度图,crowd 的 slope、height 按坡度和高度撒。
-用 livwerk.* 命令时:mesh.box、cylinder、sphere 的原点在正中,extrude 从 y = 0 往上;mesh.* 碰到已有的 id 是接进去,sculpt.form 是换掉。

@@ -10,7 +10,7 @@ pub fn tool() -> PathBuf {
 }
 
 fn no_tool(e: std::io::Error) -> ApiError {
-    ApiError::new("no_ffmpeg", format!("拍短片要用 ffmpeg 合成视频,这台电脑上起不来:{e}")).hint("在 设置 → 额外功能 → ffmpeg 点一下安装(单独用 livwerk:装上 ffmpeg,或用环境变量 LIVWERK_FFMPEG 指给它)")
+    ApiError::new("no_ffmpeg", format!("Films need ffmpeg, which does not start on this machine: {e}")).hint("Install ffmpeg or set LIVWERK_FFMPEG to its path")
 }
 
 pub fn ready() -> Result<(), ApiError> {
@@ -51,7 +51,7 @@ impl Enc {
             if let Some(mut s) = self.child.stderr.take() {
                 let _ = std::io::Read::read_to_string(&mut s, &mut why);
             }
-            return Err(ApiError::new("io", format!("ffmpeg 不收画面了:{e};{}", why.trim())));
+            return Err(ApiError::new("io", format!("ffmpeg stopped accepting frames: {e}; {}", why.trim())));
         }
         Ok(())
     }
@@ -59,7 +59,7 @@ impl Enc {
     pub fn end(mut self) -> Result<(), ApiError> {
         drop(self.child.stdin.take());
         let o = self.child.wait_with_output().map_err(|e| ApiError::new("io", e.to_string()))?;
-        if o.status.success() { Ok(()) } else { Err(ApiError::new("io", format!("ffmpeg 没合成:{}", String::from_utf8_lossy(&o.stderr).chars().take(400).collect::<String>()))) }
+        if o.status.success() { Ok(()) } else { Err(ApiError::new("io", format!("ffmpeg failed to encode: {}", String::from_utf8_lossy(&o.stderr).chars().take(400).collect::<String>()))) }
     }
 }
 
@@ -107,7 +107,7 @@ pub fn join(l: &[Bit], out: &Path, fps: f32, sound: Option<(&str, f32, f32)>, hd
         c.args(["-c:v", "libx264", "-pix_fmt", "yuv420p"]);
     }
     let o = c.args(["-preset", "medium", "-crf", "17", "-movflags", "+faststart"]).arg(out).stdin(Stdio::null()).output().map_err(no_tool)?;
-    if o.status.success() { Ok(()) } else { Err(ApiError::new("io", format!("ffmpeg 没接起来:{}", String::from_utf8_lossy(&o.stderr).chars().take(600).collect::<String>()))) }
+    if o.status.success() { Ok(()) } else { Err(ApiError::new("io", format!("ffmpeg failed to join the clips: {}", String::from_utf8_lossy(&o.stderr).chars().take(600).collect::<String>()))) }
 }
 
 pub fn bytes(px: &[V3], w: u32) -> Vec<u8> {

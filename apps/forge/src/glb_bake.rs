@@ -1,11 +1,34 @@
+use crate::digest::{Hash, Pack, Sink};
+use crate::solid::Memo;
 use crate::stage::{Mat, Obj, Stage, Tex};
 use engine_api::ApiError;
 use engine_core_mesh::Mesh;
 use engine_core_mesh::v::*;
+use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
-fn textured(m: &Mat) -> bool {
-    m.base_tex.is_some() || m.normal_tex.is_some() || m.data_tex.is_some() || m.emit_tex.is_some() || (m.ao_tex.is_some() && !m.ao_uv2)
+pub mod lost;
+mod sheet;
+mod skin;
+
+pub static LIVE: AtomicBool = AtomicBool::new(false);
+
+type Done = (Option<Stage>, Vec<String>);
+
+const MOST: u32 = if cfg!(target_arch = "wasm32") { 1024 } else { 2048 };
+const TILE: (u32, f32) = (512, 0.16);
+
+static SHEETS: Memo<Arc<sheet::Sheet>> = Memo::new();
+static TILES: Memo<[Arc<Tex>; 3]> = Memo::new();
+
+pub fn trim() {
+    SHEETS.trim(2);
+    TILES.trim(2);
+}
+
+fn stocked(m: &Mat) -> bool {
+    m.params.get("stock.on").and_then(|v| v.first()).is_some_and(|x| *x > 1.5)
 }
 
 pub(crate) fn overlaps(m: &Mesh, keep: &dyn Fn(usize) -> bool) -> bool {
@@ -56,121 +79,264 @@ fn mean(t: &Tex) -> V3 {
     mul(s, 1.0 / n.max(1.0)).map(|x| x.max(0.004))
 }
 
-fn unique(st: &Stage, want: String) -> String {
-    let mut n = want.clone();
-    let mut k = 1;
-    while st.mats.contains_key(&n) {
-        k += 1;
-        n = format!("{want}.{k}");
-    }
-    n
+struct Group {
+    own: Mesh,
+    users: Vec<(String, u16, bool)>,
 }
 
-fn by_vertex(st: &mut Stage, id: &str, ob: &mut Obj, mi: usize, world: &Mesh) {
-    let mn = ob.mesh.mats[mi].clone();
-    let mt = st.mat(&mn);
+fn alike(a: &Mesh, b: &Mesh, layers: &[engine_core_trace::Layer]) -> bool {
+    if a.nv() != b.nv() || a.idx != b.idx || a.uv != b.uv || a.uv2 != b.uv2 {
+        return false;
+    }
+    let (lo, hi) = a.bounds();
+    let tol = dist(lo, hi) * 1e-4;
+    let (up, high) = (layers.iter().any(|l| l.kind == 4), layers.iter().any(|l| matches!(l.kind, 3 | 5)));
+    (0..a.nv()).all(|v| (!up || (a.nrm[v][1] - b.nrm[v][1]).abs() < 0.01) && (!high || (a.pos[v][1] - b.pos[v][1]).abs() < tol))
+        && a.idx.chunks_exact(3).all(|t| [(0, 1), (1, 2), (2, 0)].iter().all(|(i, j)| { let e = |m: &Mesh| dist(m.pos[t[*i] as usize], m.pos[t[*j] as usize]); (e(a) - e(b)).abs() < tol }))
+}
+
+fn gather(st: &Stage, users: Vec<(String, u16)>, layers: &[engine_core_trace::Layer]) -> Vec<Group> {
+    let mut out: Vec<Group> = Vec::new();
+    let mut at: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+    for (id, slot) in users {
+        let ob = &st.objs[&id];
+        let mut own = crate::wear::part(&ob.mesh, slot);
+        let at0 = ob.places()[0];
+        own.transform(at0);
+        let odd = at0.det() < 0.0;
+        let same = at.entry((own.nt() as u64) << 32 | own.nv() as u64).or_default();
+        match same.iter().find(|k| alike(&out[**k].own, &own, layers)) {
+            Some(k) => out[*k].users.push((id, slot, odd)),
+            None => {
+                same.push(out.len());
+                out.push(Group { own, users: vec![(id, slot, odd)] });
+            }
+        }
+    }
+    out
+}
+
+fn relay(ob: &mut Obj, (slot, odd): (u16, bool), uvs: &[[V2; 3]]) {
+    let (m, mut k) = (&ob.mesh, 0);
+    let corner: Vec<[V2; 3]> = (0..m.nt()).map(|t| if m.tri_mat[t] == slot { k += 1; let [a, b, c] = uvs[k - 1]; if odd { [a, c, b] } else { [a, b, c] } } else { m.tri(t).map(|v| m.uv[v]) }).collect();
+    ob.mesh = crate::cmd_uv::rebuild(m, &(0..m.nt() as u32).collect::<Vec<_>>(), &corner, false);
+}
+
+fn metric(m: &Mesh) -> Vec<[V2; 3]> {
+    let (mut flat, mut real) = (0f64, 0f64);
+    for t in 0..m.nt() {
+        let q = m.tri(t).map(|v| m.uv[v]);
+        flat += (((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1])) as f64).abs();
+        real += len(m.face_normal(t)) as f64;
+    }
+    if (0.25..4.0).contains(&(flat / real.max(1e-20))) {
+        return (0..m.nt()).map(|t| m.tri(t).map(|v| m.uv[v])).collect();
+    }
+    let (lo, hi) = m.bounds();
+    let (mid, size) = (mul(add(lo, hi), 0.5), sub(hi, lo));
+    (0..m.nt()).map(|t| {
+        let n = m.face_normal(t).map(f32::abs);
+        let k = (0..3).max_by(|a, b| n[*a].total_cmp(&n[*b])).unwrap_or(0);
+        let (a, b) = ((k + 1) % 3, (k + 2) % 3);
+        let (u, v) = if size[a] > size[b] { (b, a) } else { (a, b) };
+        m.tri_pos(t).map(|p| [p[u] - mid[u], p[v] - mid[v]])
+    }).collect()
+}
+
+fn attach(st: &mut Stage, name: &str, m: &mut Mat, maps: [(&str, Option<Arc<Tex>>); 3]) {
+    for (k, t) in maps {
+        let Some(t) = t else { continue };
+        let id = format!("{name}{}{k}", crate::glb_pic::BAKED);
+        st.texs.insert(id.clone(), t);
+        match k {
+            "base" => (m.base_tex, m.base) = (Some(id), [1.0, 1.0, 1.0, m.base[3]]),
+            "normal" => { m.normal_tex = Some(id); m.put("surf.normal", 1.0) }
+            _ => {
+                m.data_tex = Some(id);
+                m.put("surf.rough_map", 1.0);
+                m.put("surf.metal", 1.0);
+            }
+        }
+    }
+}
+
+fn thick(groups: &[Group], t: Option<&Tex>) -> f32 {
+    let Some(t) = t else { return 0.0 };
+    groups.iter().map(|g| {
+        let (mut flat, mut real) = (0f32, 1e-12f32);
+        for k in 0..g.own.nt() {
+            let q = g.own.tri(k).map(|v| g.own.uv[v]);
+            flat += ((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1])).abs();
+            real += len(g.own.face_normal(k));
+        }
+        (flat / real * t.w as f32 * t.h as f32).sqrt()
+    }).fold(0.0, f32::max)
+}
+
+fn by_vertex(st: &mut Stage, mt: &mut Mat, groups: &[Group]) {
     let avg = mt.base_tex.as_ref().and_then(|t| st.texs.get(t)).map_or([1.0; 3], |t| mean(t));
     let layers = mt.layers();
-    let mut hot = vec![false; ob.mesh.nv()];
-    (0..ob.mesh.nt()).filter(|t| ob.mesh.tri_mat[*t] as usize == mi).for_each(|t| ob.mesh.tri(t).iter().for_each(|v| hot[*v] = true));
-    let col: Vec<Option<V3>> = crate::par::rows(ob.mesh.nv().div_ceil(4096) as u32, &|r| {
-        (r as usize * 4096..((r as usize + 1) * 4096).min(hot.len())).map(|v| hot[v].then(|| {
-            let mut c = [mt.base[0], mt.base[1], mt.base[2]];
-            for l in &layers {
-                let k = l.at_n(world.pos[v], world.nrm[v]) * l.mix;
-                c = [0, 1, 2].map(|i| c[i] + (l.color[i] / avg[i] - c[i]) * k);
-            }
-            c
+    let cols: Vec<Vec<V3>> = groups.iter().map(|g| crate::par::rows(g.own.nv().div_ceil(4096) as u32, &|r| {
+        (r as usize * 4096..((r as usize + 1) * 4096).min(g.own.nv())).map(|v| layers.iter().fold([mt.base[0], mt.base[1], mt.base[2]], |c, l| {
+            let k = l.at_n(g.own.pos[v], g.own.nrm[v]) * l.mix;
+            [0, 1, 2].map(|i| c[i] + (l.color[i] / avg[i] - c[i]) * k)
         })).collect::<Vec<_>>()
-    }).into_iter().flatten().collect();
-    let peak = col.iter().flatten().fold([1e-4f32; 3], |m, c| vmax(m, *c));
-    for (v, c) in col.iter().enumerate() {
-        if let Some(c) = c {
-            let old = ob.mesh.col[v];
-            ob.mesh.col[v] = [0, 1, 2, 3].map(|k| if k == 3 { old[3] } else { ((c[k] / peak[k]).clamp(0.0, 1.0) * old[k] as f32 + 0.5) as u8 });
+    }).into_iter().flatten().collect()).collect();
+    let peak = cols.iter().flatten().fold([1e-4f32; 3], |m, c| vmax(m, *c));
+    for (g, col) in groups.iter().zip(&cols) {
+        for (id, slot, _) in &g.users {
+            let Some(m) = st.objs.get_mut(id).map(|o| &mut o.mesh) else { continue };
+            let mut hot = vec![false; m.nv()];
+            (0..m.nt()).filter(|t| m.tri_mat[*t] == *slot).for_each(|t| m.tri(t).iter().for_each(|v| hot[*v] = true));
+            for (v, c) in (0..m.nv()).filter(|v| hot[*v]).zip(col) {
+                let old = m.col[v];
+                m.col[v] = [0, 1, 2, 3].map(|k| if k == 3 { old[3] } else { ((c[k] / peak[k]).clamp(0.0, 1.0) * old[k] as f32 + 0.5) as u8 });
+            }
         }
     }
-    let mut m2 = mt.clone();
-    m2.params.retain(|k, _| !k.starts_with("pat"));
-    m2.base = [peak[0], peak[1], peak[2], mt.base[3]];
-    let new = unique(st, format!("{id}.{mn}"));
-    st.mats.insert(new.clone(), m2);
-    ob.mesh.mats[mi] = new;
+    mt.base = [peak[0], peak[1], peak[2], mt.base[3]];
 }
 
-fn by_texture(st: &mut Stage, id: &str, ob: &mut Obj, mi: usize, world: &Mesh, size: u32) {
-    let mn = ob.mesh.mats[mi].clone();
-    let mt = st.mat(&mn);
-    let tex = |t: &Option<String>| t.as_ref().and_then(|t| st.texs.get(t)).cloned();
-    let (bt, et) = (tex(&mt.base_tex), tex(&mt.emit_tex));
-    let (base, emit, mr) = crate::bake2::pattern(&ob.mesh, world, mi as u16, &mt, bt.as_deref(), et.as_deref(), size, 6);
-    let new = unique(st, format!("{id}.{mn}"));
-    let mut m2 = mt.clone();
-    m2.params.retain(|k, _| !k.starts_with("pat"));
-    if let Some(d) = mr {
-        st.texs.insert(format!("{new}.data"), Arc::new(d));
-        m2.data_tex = Some(format!("{new}.data"));
-        m2.put("surf.rough_map", 1.0);
-        m2.put("surf.metal", 1.0);
+fn by_sheet(st: &mut Stage, (name, new): (&str, &str), mt: &mut Mat, mut groups: Vec<Group>, want: u32, warn: &mut Vec<String>) {
+    let layers = mt.layers();
+    let on = mt.params.get("stock.on").map_or(0, |v| v[0] as u8);
+    if on > 2 {
+        for g in &mut groups {
+            let (lo, hi) = g.own.bounds();
+            g.own.transform(Xf::translate(mul(add(lo, hi), -0.5)));
+        }
     }
-    m2.base = [1.0, 1.0, 1.0, mt.base[3]];
-    st.texs.insert(format!("{new}.base"), Arc::new(base));
-    m2.base_tex = Some(format!("{new}.base"));
-    if let Some((e, peak)) = emit {
-        st.texs.insert(format!("{new}.emit"), Arc::new(e));
-        m2.emit_tex = Some(format!("{new}.emit"));
-        let _ = m2.set("surf.emit_rgb", &[peak; 3]);
+    let map = |t: &Option<String>| t.as_ref().and_then(|t| st.texs.get(t)).cloned();
+    let own = thick(&groups, map(&mt.base_tex).or(map(&mt.normal_tex)).as_deref());
+    let need = if on > 2 { 1.0 / skin::Ware::of(mt).finest() } else { layers.iter().filter(|l| l.kind < 4).map(|l| l.scale * 15.6).fold(own.max(if on == 2 { 200.0 } else { 20.0 }), f32::max) };
+    let most = if want > 0 { want.clamp(64, 8192) } else if own > 0.0 { MOST * 2 } else { MOST };
+    let mut h = Hash::default();
+    Pack::put(&*mt, &mut h);
+    [&mt.base_tex, &mt.normal_tex, &mt.data_tex, &mt.emit_tex].into_iter().flatten().for_each(|t| h.text(&format!("{:?}", st.texs.digest_of(t))));
+    h.text(&format!("{need}|{most}|{want}"));
+    groups.iter().for_each(|g| g.own.put(&mut h));
+    let meshes: Vec<Mesh> = groups.iter_mut().map(|g| std::mem::take(&mut g.own)).collect();
+    let s = SHEETS.of(h.end(), || Arc::new(sheet::paint(st, &meshes, &sheet::Ask { mat: mt, dense: need, most, fixed: want > 0 })));
+    if s.dense < need * 0.35 {
+        warn.push(format!("{}: its pattern is baked at {:.1} mm per pixel over {:.1} m², so the finest detail is lost. Raise bake_size (now {most}) in file.save, or split the surface into several materials", lost::named(name, &groups.iter().flat_map(|g| g.users.iter().map(|u| u.0.clone())).collect::<Vec<_>>()), 1000.0 / s.dense, meshes.iter().map(Mesh::area).sum::<f64>()));
     }
-    st.mats.insert(new.clone(), m2);
-    ob.mesh.mats[mi] = new;
+    attach(st, new, mt, [("base", Some(s.base.clone())), ("normal", s.normal.clone()), ("data", s.data.clone())]);
+    if on > 2 && mt.num("surf.aniso") > 0.0 {
+        mt.put("surf.aniso_map", 2.0);
+    }
+    mt.emit_tex = None;
+    if let Some((t, peak)) = &s.emit {
+        let id = format!("{new}{}emit", crate::glb_pic::BAKED);
+        st.texs.insert(id.clone(), t.clone());
+        mt.emit_tex = Some(id);
+        let _ = mt.set("surf.emit_rgb", &[*peak; 3]);
+    }
+    for (g, uv) in groups.iter().zip(&s.uvs) {
+        for (id, slot, odd) in &g.users {
+            if let Some(ob) = st.objs.get_mut(id) {
+                relay(ob, (*slot, *odd), uv);
+                if on == 2 && ob.mesh.mats.len() == 1 {
+                    ob.mesh.uv2.clear();
+                }
+            }
+        }
+    }
 }
 
-pub fn prepare(st: &Stage, ids: &[String], want: u32) -> Result<(Option<Stage>, Vec<String>), ApiError> {
-    let patterned = |id: &String| -> Vec<usize> {
-        st.objs[id].mesh.mats.iter().enumerate().filter(|(_, m)| !st.mat(m).layers().is_empty()).map(|(i, _)| i).collect()
-    };
-    if ids.iter().all(|i| patterned(i).is_empty()) {
+fn by_tile(st: &mut Stage, new: &str, mt: &mut Mat, groups: &[Group]) {
+    let mut h = Hash::default();
+    Pack::put(&*mt, &mut h);
+    let maps = TILES.of(h.end(), || sheet::tile(mt, TILE.0, TILE.1));
+    for g in groups {
+        let uvs: Vec<[V2; 3]> = metric(&g.own).into_iter().map(|c| c.map(|p| p.map(|x| x / TILE.1))).collect();
+        for (id, slot, odd) in &g.users {
+            if let Some(ob) = st.objs.get_mut(id) {
+                relay(ob, (*slot, *odd), &uvs);
+            }
+        }
+    }
+    let [base, normal, data] = maps;
+    attach(st, new, mt, [("base", Some(base)), ("normal", Some(normal)), ("data", Some(data))]);
+}
+
+fn coarse(groups: &[Group], layers: &[engine_core_trace::Layer]) -> f32 {
+    let (area, n) = groups.iter().fold((0f64, 0usize), |s, g| (s.0 + g.own.area(), s.1 + g.own.nt()));
+    (area / n.max(1) as f64 * 2.3).sqrt() as f32 * layers.iter().filter(|l| l.kind < 4).map(|l| l.scale).fold(0.1f32, f32::max)
+}
+
+fn paint(st: &Stage, ids: &[String], rest: &[String], want: u32, pick: &dyn Fn(&Mat) -> bool) -> Result<Done, ApiError> {
+    let mut by: BTreeMap<String, Vec<(String, u16)>> = BTreeMap::new();
+    for id in ids {
+        let m = &st.obj(id)?.mesh;
+        let mut used = vec![false; m.mats.len()];
+        m.tri_mat.iter().for_each(|k| used[*k as usize] = true);
+        for (k, n) in m.mats.iter().enumerate().filter(|(k, _)| used[*k]) {
+            by.entry(n.clone()).or_default().push((id.clone(), k as u16));
+        }
+    }
+    by.retain(|n, _| st.mats.get(n).is_some_and(pick));
+    if by.is_empty() {
         return Ok((None, Vec::new()));
     }
-    let mut out = Stage { mats: st.mats.clone(), texs: st.texs.clone(), rigs: st.rigs.clone(), clips: st.clips.clone(), clouds: st.clouds.clone(), phys: st.phys.clone(), notes: st.notes.clone(), gear: st.gear.clone(), ..Stage::default() };
-    let mut warn = Vec::new();
-    for id in ids {
-        let mut ob = st.obj(id)?.clone();
-        let mis = patterned(id);
-        if mis.is_empty() {
-            out.objs.insert(id.clone(), ob);
-            continue;
+    let (mut out, mut warn) = (crate::budget::husk(st), Vec::new());
+    for id in ids.iter().chain(rest) {
+        out.objs.insert(id.clone(), st.obj(id)?.clone());
+    }
+    for (name, users) in by {
+        let mut mt = st.mat(&name);
+        let layers = mt.layers();
+        let varied = layers.iter().any(|l| l.kind > 2) && users.iter().any(|(id, _)| { let at = st.objs[id].places(); at.iter().any(|x| (x.t[1] - at[0].t[1]).abs() > 1e-3 || (x.y[1] - at[0].y[1]).abs() > 1e-3) });
+        if varied {
+            warn.push(format!("{}: its pattern depends on height or direction, but placed copies share one baked texture, so every copy looks like the first. Build them as separate objects if they must differ", lost::named(&name, &users.iter().map(|u| u.0.clone()).collect::<Vec<_>>())));
         }
-        let place = ob.places()[0];
-        let mut world = ob.mesh.clone();
-        world.transform(place);
-        let on = |m: &Mesh, t: usize| mis.contains(&(m.tri_mat[t] as usize));
-        let (mut area, mut n) = (0f64, 0usize);
-        (0..world.nt()).filter(|t| on(&world, *t)).for_each(|t| { area += len(world.face_normal(t)) as f64 * 0.5; n += 1 });
-        let scale = mis.iter().flat_map(|i| st.mat(&ob.mesh.mats[*i]).layers()).filter(|l| l.kind < 4).map(|l| l.scale).fold(0.1f32, f32::max);
-        let edge = (area / n.max(1) as f64 * 2.3).sqrt() as f32;
-        let any_tex = ob.mesh.mats.iter().any(|m| textured(&st.mat(m)));
-        let own_uv = !overlaps(&ob.mesh, &|t| on(&ob.mesh, t));
-        let glow = mis.iter().any(|i| st.mat(&ob.mesh.mats[*i]).layers().iter().any(|l| l.emit > 0.0));
-        let dense = edge * scale < 0.12 && !glow;
-        if (any_tex && !own_uv) || dense {
-            if mis.iter().any(|i| st.mat(&ob.mesh.mats[*i]).layers().iter().any(|l| l.rough >= 0.0 || l.metal >= 0.0)) {
-                warn.push(format!("{id}:花纹烘进了顶点色,花纹里改的粗糙 / 金属没带上"));
-            }
-            if !dense && edge * scale > 0.5 {
-                warn.push(format!("{id}:底色贴图是平铺的,花纹只能烘进顶点色,而网格比花纹稀(边长约 {edge:.2} 米),会糊:mesh.subdivide {{smooth: false}} 加密,或 bake.layers 烘成独有的贴图"));
-            }
-            mis.iter().for_each(|mi| by_vertex(&mut out, id, &mut ob, *mi, &world));
+        let slots = users.clone();
+        let groups = gather(st, users, &layers);
+        let new = if rest.iter().any(|i| st.objs[i].mesh.mats.contains(&name)) { format!("{name}·baked") } else { name.clone() };
+        let steep = coarse(&groups, &layers);
+        let tiled = !stocked(&mt) && [&mt.base_tex, &mt.normal_tex, &mt.data_tex, &mt.emit_tex].into_iter().any(Option::is_some) && groups.iter().any(|g| overlaps(&g.own, &|_| true));
+        let fits = layers.iter().all(|l| l.emit <= 0.0 && l.rough < 0.0 && l.metal < 0.0);
+        if stocked(&mt) && skin::Ware::of(&mt).tiles() {
+            by_tile(&mut out, &new, &mut mt, &groups);
+        } else if !stocked(&mt) && fits && (steep < 0.12 || tiled && steep < 0.5) {
+            by_vertex(&mut out, &mut mt, &groups);
         } else {
-            let size = if want > 0 { want.clamp(64, 8192) } else { ((area.sqrt() as f32 * 1.3 * scale * 12.0) as u32).clamp(256, 4096).next_power_of_two().min(4096) };
-            if !own_uv {
-                ob.mesh = crate::fastuv::atlas(&ob.mesh, true, size, 6, 75.0).mesh;
-                world = ob.mesh.clone();
-                world.transform(place);
-            }
-            mis.iter().for_each(|mi| by_texture(&mut out, id, &mut ob, *mi, &world, size));
+            by_sheet(&mut out, (&name, &new), &mut mt, groups, want, &mut warn);
         }
-        out.objs.insert(id.clone(), ob);
+        mt.params.retain(|k, _| !k.starts_with("pat") && !k.starts_with("stock."));
+        out.mats.insert(new.clone(), mt);
+        if new != name {
+            for (id, slot) in slots {
+                if let Some(o) = out.objs.get_mut(&id) {
+                    o.mesh.mats[slot as usize] = new.clone();
+                }
+            }
+        }
     }
     Ok((Some(out), warn))
+}
+
+pub fn dress(st: &Stage, ids: &[String], want: u32) -> Result<Done, ApiError> {
+    paint(st, ids, &[], want, &stocked)
+}
+
+pub fn prepare(st: &Stage, ids: &[String], want: u32) -> Result<Done, ApiError> {
+    paint(st, ids, &[], want, &|m| !m.layers().is_empty())
+}
+
+pub fn settle(st: &mut Stage, ids: &[String]) -> Result<(), ApiError> {
+    let rest: Vec<String> = st.objs.keys().filter(|k| !ids.contains(k)).cloned().collect();
+    if let (Some(mut out), _) = paint(st, ids, &rest, 0, &|m| stocked(m) || !m.layers().is_empty())? {
+        for id in ids {
+            if let Some(o) = out.objs.remove(id) {
+                st.objs.insert(id.clone(), o);
+            }
+        }
+        (st.mats, st.texs) = (out.mats, out.texs);
+    }
+    Ok(())
+}
+
+pub fn shown(st: &Stage, ids: &[String], still: &dyn Fn(&str) -> bool) -> Option<Stage> {
+    let (own, rest): (Vec<String>, Vec<String>) = ids.iter().filter(|i| st.objs.contains_key(*i)).cloned().partition(|i| !still(i));
+    paint(st, &own, &rest, 0, &stocked).ok()?.0
 }

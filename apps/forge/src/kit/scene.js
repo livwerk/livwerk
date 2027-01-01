@@ -35,12 +35,15 @@
     if (K.over) return fn();
     const was = new Map(K.all.map((p) => [p, FIELDS.map((k) => p[k])])), links = [...K.links], temps = [...K.temps], loaded = new Map(K.loaded), turns = K.turnCount, back = K.used(), quiet = K.quiet;
     const spares = K.spares();
+    const testing = K.testing;
+    K.testing = true;
     engine.call("__hold", "keep");
     K.quiet = true;
     try {
       K.flush();
       return fn();
     } finally {
+      K.testing = testing;
       engine.call("__hold", "back");
       K.spares(spares);
       K.all.forEach((p) => FIELDS.forEach((k, j) => { p[k] = was.get(p)?.[j]; }));
@@ -73,7 +76,7 @@
   };
   K.sites = new Map();
   const site = (name) => {
-    const full = name.replace(/ 的 \d+ 个零件$|、.*$| 等 \d+ 个$/, "");
+    const full = name.replace(/ \(\d+ parts\)$|, .*$| and \d+ more$/, "");
     let best = null;
     for (const [p, l] of labels) if ((full === l || full.startsWith(l + ".")) && (!best || l.length > best[1].length)) best = [p, l];
     if (!best) return where(K.sites.get(full.replace(/#.*$/, "").split(".")[0]));
@@ -130,7 +133,7 @@
   const left = [], kept = new Set();
   K.tidy = () => {
     if (!K.manual) return;
-    const own = new Set([...kept, ...K.all.filter((p) => p.added).flatMap((p) => [p.spec?.id, ...(p.ids ?? [])])]), mine = K.all.filter((p) => !p.parent && !p.hidden && !p.added && !p.gone);
+    const own = new Set([...kept, ...K.all.filter((p) => p.added).flatMap((p) => [K.sealed(p) ? undefined : p.spec?.id, ...(p.ids ?? [])])]), mine = K.all.filter((p) => !p.parent && !p.hidden && !p.added && !p.gone);
     const loose = [...K.sites.keys()].filter((id) => !own.has(id) && !mine.some((p) => p.kind === "mesh" && p.spec.id === id));
     const have = new Set(engine.call("stage.list", {}).objects.map((o) => o.id)), idle = [...(K.crowds ?? [])].filter((c) => !c.added), drop = [...loose, ...idle.flatMap((c) => c.ids), ...mine.filter((p) => p.kind === "mesh").map((p) => p.spec.id)].filter((id) => have.has(id));
     left.push(...mine.map((p) => [p.name, where(p.site)]), ...idle.map((c) => [c.name]), ...loose.filter((id) => have.has(id)).map((id) => [id, where(K.sites.get(id))]));
@@ -334,6 +337,7 @@
     return free(this, o);
   };
   API.scene = Object.freeze({
+    edit: K.editScene,
     describe,
     manual,
     add,

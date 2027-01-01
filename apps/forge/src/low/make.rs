@@ -142,6 +142,9 @@ fn make(st: &mut Stage, a: &Value) -> Result<(Value, Option<Stage>), ApiError> {
     let off = if a["tol"].is_number() { args::pos(a, "tol", 1.0)? } else { (wide / 500.0).min(0.0015) };
     let fill = if a["fill"].is_number() { args::f(a, "fill", 0.0).max(0.0) } else { off * 6.0 };
     let bare = args::u(a, "size", 2048) == 0;
+    if !bare {
+        crate::glb_bake::settle(st, &ids)?;
+    }
     let size = if bare { 2048 } else { args::u(a, "size", 2048).clamp(256, 8192).next_power_of_two() };
     let aim = args::u(a, "tris", 45_000) as usize;
     let area: f64 = ids.iter().map(|i| crate::budget_tris::spread(&st.objs[i])).sum();

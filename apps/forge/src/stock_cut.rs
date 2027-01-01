@@ -52,7 +52,7 @@ pub fn below(poly: &[Dot3], s: &impl Fn(V3) -> f32, at: f32, keep_low: bool) -> 
 }
 
 fn leaves(v: &Value) -> Result<Vec<Leaf>, ApiError> {
-    let l = v.as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("leaves", "要至少一张", v))?;
+    let l = v.as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("leaves", "needs at least one sheet", v))?;
     l.iter().map(|x| Ok(Leaf { to: args::f(x, "to", f32::MAX), at: args::v3(x, "at", [0.0; 3])?, u: args::v3(x, "u", X)?, v: args::v3(x, "v", Z)?, n: args::v3(x, "n", Y)?, row: args::f(x, "row", 0.5) })).collect()
 }
 

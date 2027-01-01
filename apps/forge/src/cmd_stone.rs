@@ -154,7 +154,7 @@ pub fn register(reg: &mut Registry) {
         out["detail"] = json!(o.detail);
         out["solid"] = crate::cmd_mesh::solid(&ob.mesh);
         if m.pos.len() >= o.limit {
-            out["warnings"] = json!([format!("{id}:加密到上限了,细处没做足(max_tris 调大,或 detail 调粗)")]);
+            out["warnings"] = json!([format!("{id}: triangle limit reached, fine detail is incomplete. Raise max_tris or use a coarser detail")]);
         }
         Ok(out)
     })
@@ -196,7 +196,7 @@ pub fn register(reg: &mut Registry) {
         ob.xf = Xf::ID;
         let mut out = crate::cmd_mesh::brief(&id, &ob.mesh);
         if m.pos.len() >= o.limit {
-            out["warnings"] = json!([format!("{id}:加密到上限了,有的缝没刻出来(max_tris 调大,或 width / detail 调粗;大片墙面的缝用材质的 grid 更省)")]);
+            out["warnings"] = json!([format!("{id}: triangle limit reached, some joints are missing. Raise max_tris or use a coarser width / detail; for large walls a material grid is cheaper")]);
         }
         Ok(out)
     })
@@ -233,7 +233,7 @@ pub fn register(reg: &mut Registry) {
         }
         let (r, _) = crate::boolean::boolean(&m, &c, crate::boolean::Op::Subtract, crease);
         if r.nt() == 0 {
-            return Err(ApiError::bad_args("整个都被切掉了").hint("normal 指向要切掉的那一侧;at 是断面过的点"));
+            return Err(ApiError::bad_args("Everything was cut away").hint("normal points to the side to remove; at is a point on the cut"));
         }
         let ob = st.obj_mut(&id)?;
         (ob.mesh, ob.xf) = (r, Xf::ID);
@@ -258,7 +258,7 @@ pub fn register(reg: &mut Registry) {
     crate::cmd_mesh::placed(reg.command("stone.rock", "石头:一块带劈裂面的天然石头(碎石、落石、假山、垫脚石)。封闭的实体;几块不同 seed 的做原型,crowd 撒开就看不出重复", |ctx, a| {
         let r = mul(args::v3(a, "size", [1.0; 3])?, 0.5);
         if r.iter().any(|x| *x <= 0.0) {
-            return Err(args::bad("size", "要是正数", &a["size"]));
+            return Err(args::bad("size", "must be positive", &a["size"]));
         }
         let seed = args::u(a, "seed", 1);
         let n = args::u(a, "facets", 12).min(64);
@@ -273,7 +273,7 @@ pub fn register(reg: &mut Registry) {
         let s = Rock { slope: 1.6 * big / r[0].min(r[1]).min(r[2]) + s.rough * s.freq * 3.0, ..s };
         let h = args::pos(a, "detail", big / 18.0)?;
         if big / h > 400.0 {
-            return Err(args::bad("detail", "太细了(至多半径的 1/400)", &a["detail"]));
+            return Err(args::bad("detail", "is too fine (at most 1/400 of the radius)", &a["detail"]));
         }
         let ext = add(r, [s.rough * 2.0; 3]);
         let mut g = vox::iso(mul(ext, -1.0), ext, h, &s);

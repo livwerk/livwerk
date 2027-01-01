@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { Dimensions } from './dims'
 import { ContactShadow, fitGrid, makeGrid } from './floor'
 import { type Model, boxOf, freeModel, ghost, makeLoader, readModel } from './model'
+import { Display, type DisplayInfo, type DisplayOptions } from './display'
+import { reuse } from './reuse'
 import { studioLight } from './studio'
 
 export type View = 'home' | 'front' | 'side' | 'top'
@@ -12,6 +14,7 @@ export interface StageOptions {
   known: (name: string) => boolean
   onPick?: (id: string, twice: boolean) => void
   embed?: boolean
+  onDisplay?: (info: DisplayInfo) => void
 }
 
 const HOME = new THREE.Vector3(0.62, 0.42, 1).normalize()
@@ -36,9 +39,12 @@ export class Stage {
   private env?: THREE.WebGLRenderTarget
   private backdrop?: THREE.CanvasTexture
   private model: Model | null = null
+  private display?: Display
+  private settings: DisplayOptions = { scope: 'All', anchor: '', radius: 1, detail: 'Auto' }
   private glow: THREE.Group | null = null
   private glowMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false })
   private mixer: THREE.AnimationMixer | null = null
+  private phase = 0
   private timer = new THREE.Timer()
   private watcher: ResizeObserver
   private frame = 0
@@ -64,7 +70,7 @@ export class Stage {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement)
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, zoomToCursor: true, enableZoom: !options.embed, enablePan: !options.embed, autoRotateSpeed: 1.1 })
     if (options.embed) this.renderer.domElement.style.touchAction = 'pan-y'
-    this.controls.addEventListener('change', () => this.touch())
+    this.controls.addEventListener('change', () => { this.display?.motion(); this.touch() })
     this.controls.addEventListener('start', () => (this.glide = null))
     this.dims = new Dimensions(host, options.format)
     this.sun.castShadow = true
@@ -125,31 +131,65 @@ export class Stage {
 
   async load(data: ArrayBuffer, fresh: boolean) {
     const mine = ++this.queue
-    const next = await readModel(this.loader, data)
+    const next = await readModel(this.loader, data, !!this.options.onDisplay)
     if (mine !== this.queue) return freeModel(next)
     const old = this.model
-    this.model = next
-    this.scene.add(next.root)
-    this.contact.group.visible = true
+    const clip = old?.clips[0]
+    if (fresh || !old) this.phase = 0
+    else if (clip?.duration && this.mixer) this.phase = this.mixer.clipAction(clip).time / clip.duration
+    this.mixer?.stopAllAction()
+    this.mixer = null
+    this.display?.dispose()
+    this.display = undefined
+    const hot = !fresh && !!this.options.onDisplay
+    const kept = old && hot ? reuse(old, next) : new Set<THREE.Object3D>()
     if (old) {
       this.scene.remove(old.root)
-      freeModel(old)
+      if (!hot) freeModel(old)
     }
-    this.mixer = null
+    if (fresh) this.settings = { scope: 'All', anchor: '', radius: 1, detail: 'Auto' }
+    this.model = next
+    this.scene.add(next.root)
     if (next.clips.length) {
       this.mixer = new THREE.AnimationMixer(next.root)
       this.mixer.clipAction(next.clips[0]!).play()
+      this.mixer.setTime(this.phase * next.clips[0]!.duration)
+      next.root.updateMatrixWorld(true)
     }
     this.paintWire()
-    this.ground()
-    this.highlight(next.parts.has(this.selected) ? this.selected : '')
-    if (fresh || !old) this.look('home', !old)
-    this.touch()
+    if (fresh || !old) {
+      this.glide = null
+      this.controls.minDistance = 0
+      this.controls.maxDistance = Infinity
+      this.look('home', !old || !!this.options.onDisplay)
+    }
+    if (this.options.onDisplay) {
+      this.display = new Display(next, this.settings, this.options.onDisplay, kept)
+      this.scene.add(this.display.context)
+      this.camera.near = 1e-4
+      this.camera.far = this.camera.position.distanceTo(this.controls.target) + next.box.getSize(new THREE.Vector3()).length() * 12 + 1
+      this.camera.updateProjectionMatrix()
+    }
+    this.highlight(next.parts.has(this.selected) ? this.selected : '', true)
     return next
+  }
+
+  view() {
+    return this.model && { scene: this.scene, camera: this.camera, controls: this.controls, canvas: this.renderer.domElement, model: this.model, touch: () => this.touch() }
+  }
+
+  configure(change: Partial<DisplayOptions>) {
+    if (!this.display) return
+    Object.assign(this.settings, change)
+    if (change.scope === 'Nearby' && !change.anchor) this.settings.point = this.controls.target.clone()
+    this.highlight(this.selected, true)
   }
 
   clear() {
     this.queue++
+    this.glide = null
+    this.display?.dispose()
+    this.display = undefined
     if (this.model) {
       this.scene.remove(this.model.root)
       freeModel(this.model)
@@ -173,9 +213,19 @@ export class Stage {
     return list ? (boxOf(list).getSize(new THREE.Vector3()).toArray() as [number, number, number]) : null
   }
 
-  highlight(id: string) {
+  highlight(id: string, reset = false) {
     this.selected = id
-    if (this.glow) this.scene.remove(this.glow)
+    if (!reset && id && this.model?.parts.has(id) && (this.settings.scope === 'Solo' || this.settings.scope === 'Context')) this.settings.anchor = id
+    if (this.display && (reset || this.display.limited || this.display.pending)) this.display.plan(this.camera, id)
+    this.mark(id)
+    if (reset) this.ground()
+  }
+
+  private mark(id: string) {
+    if (this.glow) {
+      this.scene.remove(this.glow)
+      this.glow.traverse(o => { if (o instanceof THREE.InstancedMesh) o.dispose() })
+    }
     this.glow = null
     const list = id ? this.model?.parts.get(id) : undefined
     if (list) {
@@ -194,21 +244,28 @@ export class Stage {
 
   focus(id: string) {
     const list = this.model?.parts.get(id)
-    const box = list ? boxOf(list) : this.model?.box
+    const area = this.settings.anchor === id ? this.display?.area : undefined
+    const box = area ?? (list ? boxOf(list) : this.model?.box)
     if (box) this.aim(box, this.camera.position.clone().sub(this.controls.target).normalize(), false)
   }
 
   async picture() {
-    this.renderer.render(this.scene, this.camera)
+    if (this.display?.pending) { this.display.finish(); this.mark(this.selected); this.ground() }
+    this.draw()
     return new Promise<Blob | null>((done) => this.renderer.domElement.toBlob(done, 'image/png'))
   }
 
   dispose() {
     cancelAnimationFrame(this.frame)
-    this.queue++
+    this.clear()
     this.watcher.disconnect()
     this.controls.dispose()
-    if (this.model) freeModel(this.model)
+    this.grid.geometry.dispose()
+    this.grid.material.dispose()
+    this.shade.geometry.dispose()
+    this.shade.material.dispose()
+    this.sun.shadow.dispose()
+    this.glowMat.dispose()
     this.contact.dispose()
     this.dims.dispose()
     this.env?.dispose()
@@ -218,6 +275,7 @@ export class Stage {
   }
 
   private aim(box: THREE.Box3, dir: THREE.Vector3, now: boolean) {
+    if (box.isEmpty()) return
     const pad = this.options.embed ? 1.2 : 1.3
     const mid = box.getCenter(new THREE.Vector3())
     const size = box.getSize(new THREE.Vector3())
@@ -237,7 +295,7 @@ export class Stage {
 
   private ground() {
     const box = this.model!.box
-    if (box.isEmpty()) return
+    if (box.isEmpty()) { this.contact.group.visible = false; return }
     const most = Math.max(...box.getSize(new THREE.Vector3()).toArray(), 1e-3)
     const mid = box.getCenter(new THREE.Vector3())
     fitGrid(this.grid, box)
@@ -251,13 +309,16 @@ export class Stage {
     cam.updateProjectionMatrix()
     this.sun.shadow.normalBias = most * 0.002
     this.sun.shadow.bias = -0.0002
+    this.controls.minDistance = most * (this.options.embed ? 0.05 : 1e-6)
+    this.controls.maxDistance = Math.max(most * 25, this.camera.position.distanceTo(this.controls.target))
+    this.sun.castShadow = !this.display?.heavy
+    this.contact.group.visible = !this.display?.limited && !this.display?.pending
+    if (!this.contact.group.visible) return
     const extras = [this.grid, this.shade, this.dims.lines, this.glow]
     const were = extras.map((o) => o?.visible)
     extras.forEach((o) => o && (o.visible = false))
     this.contact.render(this.renderer, this.scene, box, this.dark)
     extras.forEach((o, i) => o && (o.visible = were[i]!))
-    this.controls.minDistance = most * 0.05
-    this.controls.maxDistance = most * 25
   }
 
   private paintWire() {
@@ -273,7 +334,7 @@ export class Stage {
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.camera)
     const hit = ray.intersectObject(this.model.root, true)[0]
     let first = ''
-    for (let o: THREE.Object3D | null | undefined = hit?.object; o; o = o.parent) {
+    for (let o: THREE.Object3D | null | undefined = hit?.object ?? this.display?.pick(ray.ray); o; o = o.parent) {
       const name = this.model.names.get(o)
       if (!name) continue
       first ||= name
@@ -286,6 +347,7 @@ export class Stage {
     this.width = Math.max(this.host.clientWidth, 1)
     this.height = Math.max(this.host.clientHeight, 1)
     this.renderer.setSize(this.width, this.height)
+    this.display?.motion()
     this.camera.aspect = this.width / this.height
     this.camera.updateProjectionMatrix()
     this.draw()
@@ -323,6 +385,12 @@ export class Stage {
     if (this.mixer && this.playing) {
       this.mixer.update(dt)
       this.wanted = true
+    }
+    const pending = this.display?.pending
+    if (this.display?.step(this.camera)) {
+      this.wanted = true
+      if (pending && !this.display.pending && this.selected) this.mark(this.selected)
+      if (!this.display.pending && !this.display.limited) this.ground()
     }
     if (this.wanted) this.draw()
   }

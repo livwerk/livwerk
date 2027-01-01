@@ -39,7 +39,7 @@
       for (const [p, n] of K.named(list)) {
         if (out.length >= MOST) return;
         const path = head + n, shut = K.sealed(p), unit = p.unit && { part: p.unit.id, params: plain(p.unit.params) };
-        out.push({ path, kind: p.kind, key: p.key, tags: p.tagged, ...unit, made: shut ? undefined : madeOf(p), steps: !shut && p.kind === "csg" ? K.short(JSON.stringify(plain(p.spec.steps))) : undefined, mat: shut ? undefined : matOf(p), at: K.short(JSON.stringify(where(p))), lock: p.locked, site: K.siteOf(p), sockets: p.spots && !shut && K.socketsOf(p).length ? K.socketsOf(p).map((s) => s.name) : undefined });
+        out.push({ path, kind: p.kind, key: p.key, tags: p.tagged, ...unit, made: shut ? undefined : madeOf(p), steps: !shut && p.kind === "csg" ? K.short(JSON.stringify(plain(p.spec.steps))) : undefined, mat: shut ? undefined : matOf(p), at: K.short(JSON.stringify(where(p))), lock: p.locked, site: K.siteOf(p), sockets: !shut && p.spots && K.socketsOf(p).length ? K.socketsOf(p).map((s) => s.name) : undefined });
         if (!shut && p.kind === "group") walk(p.kids, path + ".");
       }
     };

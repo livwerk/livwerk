@@ -39,7 +39,7 @@ pub fn register(reg: &mut Registry) {
         let ids = st.pick(&args::strs(a, "ids"))?;
         let id = args::s(a, "id", "").to_string();
         if id.is_empty() {
-            return Err(args::bad("id", "不能是空的", &a["id"]));
+            return Err(args::bad("id", "must not be empty", &a["id"]));
         }
         let mut meshes = Vec::new();
         for k in &ids {
@@ -52,13 +52,13 @@ pub fn register(reg: &mut Registry) {
         }
         let (lo, hi) = meshes.iter().filter(|m| m.nv() > 0).map(Mesh::bounds).fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), (a, b)| (vmin(l, a), vmax(h, b)));
         if lo[0] > hi[0] {
-            return Err(ApiError::bad_args("这些物体里没有三角形"));
+            return Err(ApiError::bad_args("These objects have no triangles"));
         }
         let e = sub(hi, lo);
         let h = if a["size"].is_number() { args::pos(a, "size", 0.01)? } else { e[0].max(e[1]).max(e[2]) / args::pos(a, "res", 512.0)?.clamp(16.0, 3000.0) };
         let cells = e.iter().map(|x| (x / h) as f64 + 5.0).product::<f64>();
         if cells > 3e9 {
-            return Err(ApiError::new("too_big", format!("{:.1} 亿个格子,内存放不下(上限 30 亿)", cells / 1e8)).with("cell", h).hint("res 给小一点(或 size 给大一点)"));
+            return Err(ApiError::new("too_big", format!("{:.1} × 10⁸ grid cells do not fit in memory (limit 30 × 10⁸)", cells / 1e8)).with("cell", h).hint("Lower res or raise size"));
         }
         let mut soup = Vec::new();
         let sheets: usize = meshes.iter().map(|m| fuse::solid_soup(m, args::f(a, "thin", h * 1.5).max(1e-9), &mut soup)).sum();
@@ -68,7 +68,7 @@ pub fn register(reg: &mut Registry) {
         let (mut pos, mut tris) = (r.pos, r.tris);
         let raw = tris.len();
         if raw == 0 {
-            return Err(ApiError::bad_args("合出来是空的:所有墙都比格子薄").with("cell", h).hint("res 给大一点"));
+            return Err(ApiError::bad_args("The merge is empty: every wall is thinner than a grid cell").with("cell", h).hint("Raise res"));
         }
         let target = args::u(a, "tris", 0) as usize;
         let error = args::f(a, "error", h * 0.15).max(0.0);
@@ -118,10 +118,10 @@ pub fn register(reg: &mut Registry) {
         out["solid"] = crate::cmd_mesh::solid(m);
         let mut warn = Vec::new();
         if r.votes_split > 0.02 {
-            warn.push(format!("{id}:有 {:.0}% 的格子三个方向看里外不一致:零件里有没封口的,合出来可能缺块(mesh.check 看哪个不封闭)", r.votes_split * 100.0));
+            warn.push(format!("{id}: {:.0}% of the cells disagree on inside and outside, so some part is open and pieces may be missing. Find it with mesh.check", r.votes_split * 100.0));
         }
         if r.parts > 1 {
-            warn.push(format!("{id}:合完还是 {} 块互不相连的实体:打印时会散开,让它们搭上,或加一块底板", r.parts));
+            warn.push(format!("{id}: still {} unconnected solids after merging. They will fall apart when printed; overlap them or add a base", r.parts));
         }
         if !warn.is_empty() {
             out["warnings"] = json!(warn);

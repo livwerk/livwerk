@@ -68,8 +68,8 @@ pub fn put(path: &Path, told: &Value) -> Option<()> {
 }
 
 pub fn get(path: &Path) -> Result<Value, ApiError> {
-    let b = std::fs::read(path).map_err(|e| ApiError::not_found(format!("读不了 {}:{e}", path.display())))?;
-    chunks(&b).find_map(|x| metadata(x.2)).and_then(|data| serde_json::from_slice(data).ok()).ok_or_else(|| ApiError::bad_args(format!("{} 不是 livwerk 出的图,或者是旧版出的:重跑一次脚本再查", path.display())))
+    let b = std::fs::read(path).map_err(|e| ApiError::not_found(format!("Cannot read {}: {e}", path.display())))?;
+    chunks(&b).find_map(|x| metadata(x.2)).and_then(|data| serde_json::from_slice(data).ok()).ok_or_else(|| ApiError::bad_args(format!("{} carries no Livwerk view data. Make a new image with this version and pick again", path.display())))
 }
 
 pub fn stamp(core: &Core, src: &str, pics: &[(std::path::PathBuf, Value)]) {

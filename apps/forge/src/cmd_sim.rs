@@ -38,7 +38,7 @@ pub fn register(reg: &mut Registry) {
                     Keys::Soft(l) => if let Some(p) = l.last() {
                         let o = st.obj_mut(n)?;
                         if p.len() != o.mesh.nv() {
-                            return Err(ApiError::bad_args(format!("{n} 是一批实例,不能当布")));
+                            return Err(ApiError::bad_args(format!("{n} is a set of instances and cannot be cloth")));
                         }
                         let back = o.xf.inverse().unwrap_or(engine_core_mesh::Xf::ID);
                         o.mesh.pos = p.iter().map(|q| back.point(*q)).collect();

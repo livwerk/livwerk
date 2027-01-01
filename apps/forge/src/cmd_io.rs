@@ -20,7 +20,7 @@ pub fn put_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), ApiError> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| io_err("create directory", dir, e))?;
     }
-    std::fs::write(path, bytes).map_err(|e| io_err("write file", path, e))
+    crate::runout::output::write(path, bytes).map_err(|e| io_err("write file", path, e))
 }
 
 pub fn save_png(path: &std::path::Path, t: &Tex) -> Result<usize, ApiError> {
@@ -229,8 +229,8 @@ pub fn register(reg: &mut Registry) {
     .opt("fit", "number", "原大(1 米 = 1000 毫米)", ".stl / .3mf:整个等比缩放到最长边这么多毫米(建筑、雕像这种大东西打小样:fit: 180)")
     .opt("check", "boolean", "true", ".stl / .3mf:先查封闭、没有三面共用的边,不过就不存")
     .opt("ids", "string | string[]", "全部", "存哪些物体")
-    .opt("bake", "boolean", if crate::studio::on() { "true" } else { "false" }, "程序花纹(mat.set 的 layers)烘成贴图写进去,别的查看器(three.js、Blender)才看得到:没有能用的 UV 的自动展;底色贴图是平铺的,花纹改烘进顶点色,平铺照旧。工作台上的东西不变")
-    .opt("bake_size", "number", "按面积和花纹的疏密(256 … 4096)", "bake 的贴图边长")
+    .opt("bake", "boolean", "true(.fmesh:false)", "程序花纹(mat.set 的 layers,metal、rind、crumb 的纹理,rain 的雨痕)烘成标准 PBR 贴图写进去,别的查看器(three.js、Blender)也看得到。一种材质一套图,一样的零件共用;没有程序花纹的材质不动。false = 不烘,warnings 里说每种材质少了什么。工作台上的东西不变")
+    .opt("bake_size", "number", "按面积和花纹的疏密,至多 2048(平铺贴图上叠花纹的至多 4096)", "bake 的贴图边长")
     .opt("instancing", "boolean", "true", "实例物体(mesh.place、instance: true)写成 EXT_mesh_gpu_instancing,网格只存一份;false = 全部展开(给不认这个扩展的软件)")
     .opt("compact", "boolean", if crate::studio::on() { "三十万三角形以上时 true" } else { "false" }, "顶点压成整数(KHR_mesh_quantization;位置的精度 = 物体尺寸的六万分之一),文件约小一半;three.js、Blender 直接认")
     .opt("budget", "string | {target?: string, tris?: number, draws?: number, tex?: number | string, file?: number | string} | false", "脚本里 budget(…) 定的,没定就不压", "存的时候压进预算:目标档 mobile-web、web、pc,或自己定面数、绘制次数、贴图显存、文件大小(MB)的上限。自动换实例、并材质、减面、烘法线贴图、缩贴图;压不进去时 budget.stuck、budget.cut 说卡在哪、砍哪里。工作台上的东西不变")
@@ -308,7 +308,7 @@ pub fn register(reg: &mut Registry) {
         let sc = RScene::build(st, &ids, &BTreeMap::new());
         let (img, cells) = view::sheet(&sc, &views, cell, aa, mode)?;
         save_png(&path, &img)?;
-        let layout: Vec<Value> = views.iter().zip(&cells).map(|(v, c)| json!({"view": v, "rect": c})).collect();
+        let layout = views.iter().zip(&cells).map(|(v, c)| cam::named(v, sc.lo, sc.hi, 1.0).map(|cam| json!({"view": v, "rect": c, "lens": crate::imprint::lens(&|x, y| cam.ray(x, y, 1.0))}))).collect::<Result<Vec<_>, _>>()?;
         Ok(json!({"path": path.display().to_string(), "size": [img.w, img.h], "cells": layout, "tris": sc.tris(), "min": sc.lo, "max": sc.hi}))
     })
     .arg("path", "string", "存到哪(.png)")

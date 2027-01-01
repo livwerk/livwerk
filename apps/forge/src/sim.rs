@@ -150,7 +150,7 @@ impl<'a> World<'a> {
                 for (id, m) in ids.iter().zip(&meshes) {
                     if !engine_core_mesh::check::check(m, 1e-5).closed() {
                         if ids.len() > 1 { continue }
-                        return Err(ApiError::bad_args(format!("{id} 不是封闭的实体,碎不了")).hint("有开口的先封上,薄壳先 mesh.solidify 加厚"));
+                        return Err(ApiError::bad_args(format!("{id} is not a closed solid and cannot break")).hint("Close openings first, or thicken thin shells with mesh.solidify"));
                     }
                     let mat = args::s(b, "inner", m.mats.first().map_or("default", |s| s.as_str())).to_string();
                     let tile = st.tiles.get(&mat).map_or(1.0, |t| t[0].abs().max(1e-3));
@@ -187,7 +187,7 @@ impl<'a> World<'a> {
             let m = st.obj(&id)?.whole();
             if c["jelly"] != true {
                 if m.nt() == 0 {
-                    return Err(ApiError::bad_args(format!("{id} 是空的")));
+                    return Err(ApiError::bad_args(format!("{id} is empty")));
                 }
                 taken.push(id.clone());
                 sheets.push(Sheet::new(&id, &m, c));
@@ -200,7 +200,7 @@ impl<'a> World<'a> {
             let pins = held(&pos, &c["hold"]);
             let area: f32 = tris.iter().map(|t| len(cross(sub(pos[t[1] as usize], pos[t[0] as usize]), sub(pos[t[2] as usize], pos[t[0] as usize]))) * 0.5).sum();
             let edge = engine_core_base::fm::sqrtf(area / tris.len().max(1) as f32 * 2.3);
-            let soft = SoftBodyBuilder::trimesh(pos.iter().map(|p| vc(*p)).collect(), tris.clone()).ok_or_else(|| ApiError::bad_args(format!("{id} 是空的")))?;
+            let soft = SoftBodyBuilder::trimesh(pos.iter().map(|p| vc(*p)).collect(), tris.clone()).ok_or_else(|| ApiError::bad_args(format!("{id} is empty")))?;
             let mut mat = SoftBodyMaterial::default();
             mat.edge_softness = SpringCoefficients::new(4.0 + 20.0 * stiff, 1.0);
             mat.bend_softness = SpringCoefficients::new(3.0 + 12.0 * stiff, 0.7);

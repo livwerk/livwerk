@@ -14,12 +14,12 @@ livwerk run lamp.livwerk.js --out out
 ```
 
 ```text
-20576 面,48 件,0.24 × 0.31 × 0.24 米,1.8 秒
-检查图 out/sheet.png;模型 out/model.glb
-没有毛病
+23570 triangles, 48 objects, 0.24 × 0.31 × 0.24 m, 1.3 s
+Inspection out/sheet.png; Model out/model.glb
+No issues
 ```
 
-That reads: 20,576 triangles, 48 pieces, the size in meters, the time taken. Then the paths of the check sheet and the model. The last line means no problems were found.
+The first line gives the triangle count, the number of pieces, the size in meters and the time taken. Then come the paths of the check sheet and the model. The last line is the result of the automatic check.
 
 `--out` creates three files:
 

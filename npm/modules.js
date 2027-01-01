@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, isAbsolute, join } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Graph } from './dist/graph.js'
 
@@ -54,8 +54,12 @@ export function load(bridge, entry, runtime, readResult) {
   const source = bridge('source', entry)
   const dir = mkdtempSync(join(tmpdir(), 'livwerk-'))
   let next = 0
-  const emit = code => {
-    const path = join(dir, ++next + '.mjs')
+  const emit = (code, key) => {
+    let path = join(dir, ++next + '.mjs')
+    if (process.versions.bun && isAbsolute(key) && /\.m?[jt]s$/.test(key)) {
+      path = join(dir, String(next), basename(dirname(key)), basename(key))
+      mkdirSync(dirname(path), { recursive: true })
+    }
     writeFileSync(path, code, { flag: 'wx', mode: 0o600 })
     return urlOf(path)
   }

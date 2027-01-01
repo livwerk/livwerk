@@ -76,7 +76,7 @@ pub fn register(reg: &mut Registry) {
     reg.command("mesh.recipe", "按形体配方造(engine_assets::recipe —— 引擎的 object.load {recipe} 用的是同一份实现):一串 [步骤, {参数}] 的结果接进物体 id;配方里 mat 给的颜色记成材质的底色(没定过的材质)", |ctx, a| {
         let id = args::s(a, "id", "").to_string();
         if id.is_empty() {
-            return Err(args::bad("id", "不能是空的", &a["id"]));
+            return Err(args::bad("id", "must not be empty", &a["id"]));
         }
         let mut colors = Vec::new();
         let m = engine_assets::recipe::mesh(&a["steps"], &mut colors).map_err(|e| engine_api::ApiError::bad_args(e).with("param", "steps"))?;
@@ -141,7 +141,7 @@ pub fn register(reg: &mut Registry) {
         for (k, mv) in a["move"].as_array().map(|v| v.as_slice()).unwrap_or(&[]).iter().enumerate() {
             let x: Vec<f32> = mv.as_array().map(|v| v.iter().filter_map(Value::as_f64).map(|f| f as f32).collect()).unwrap_or_default();
             let at = (x.len() == 6).then(|| lat.at(x[0] as usize, x[1] as usize, x[2] as usize)).flatten();
-            let Some(i) = at else { return Err(args::bad(&format!("move[{k}]"), format!("要写成 [i, j, k, dx, dy, dz],i j k 在格子里(0 … {:?} − 1)", lat.res), mv)) };
+            let Some(i) = at else { return Err(args::bad(&format!("move[{k}]"), format!("must be [i, j, k, dx, dy, dz] with i j k inside the grid (0 … {:?} − 1)", lat.res), mv)) };
             lat.pts[i] = add(lat.pts[i], [x[3], x[4], x[5]]);
         }
         lattice::deform(&mut ob.mesh, &lat, args::f(a, "crease", 40.0));
@@ -159,7 +159,7 @@ pub fn register(reg: &mut Registry) {
     reg.command("mesh.shrinkwrap", "贴合包裹:把物体 id 的顶点贴到物体 target 的表面上(衣服贴身、补丁贴皮、防穿透)。mode:nearest 贴到最近的面、project 沿法线打、outside 只推出钻进去的点", |ctx, a| {
         let mode = args::s(a, "mode", "nearest").to_string();
         if !["nearest", "project", "outside"].contains(&mode.as_str()) {
-            return Err(args::bad("mode", "要是 \"nearest\"、\"project\" 或 \"outside\"", &a["mode"]));
+            return Err(args::bad("mode", "must be \"nearest\", \"project\" or \"outside\"", &a["mode"]));
         }
         let st = stage(ctx);
         let t = st.obj(args::s(a, "target", ""))?;

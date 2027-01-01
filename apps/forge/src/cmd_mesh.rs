@@ -29,10 +29,10 @@ pub fn solid(m: &Mesh) -> Value {
 pub(crate) fn add(ctx: &mut Ctx, a: &Value, part: Mesh) -> Result<Value, ApiError> {
     let id = args::s(a, "id", "");
     if id.is_empty() {
-        return Err(args::bad("id", "不能是空的", &a["id"]));
+        return Err(args::bad("id", "must not be empty", &a["id"]));
     }
     if part.nt() == 0 {
-        return Err(ApiError::bad_args("这个形一个三角形也没有:尺寸或点数给得不够").with("args", a.clone()));
+        return Err(ApiError::bad_args("This shape has no triangles: the size or the number of points is too small").with("args", a.clone()));
     }
     let xf = args::place(a)?;
     let st = stage(ctx);
@@ -183,7 +183,7 @@ pub fn register(reg: &mut Registry) {
 
     placed(reg.command("mesh.extrude", "平板挤出:xz 平面里的外形(可以带洞)从 y = 0 挤到 y = depth(牌匾、窗框、齿轮、墙)", |ctx, a| {
         let holes: Vec<Vec<V2>> = match a["holes"].as_array() {
-            Some(list) => list.iter().enumerate().map(|(i, h)| args::v2s(&json!({"h": h}), "h", 3).map_err(|_| args::bad("holes", format!("的第 {} 个洞要是至少 3 个 [x, z]", i + 1), h))).collect::<Result<_, _>>()?,
+            Some(list) => list.iter().enumerate().map(|(i, h)| args::v2s(&json!({"h": h}), "h", 3).map_err(|_| args::bad("holes", format!("hole {} needs at least 3 [x, z] points", i + 1), h))).collect::<Result<_, _>>()?,
             None => Vec::new(),
         };
         let (mat, outline, depth, bevel) = (args::s(a, "mat", "default"), args::v2s(a, "outline", 3)?, args::pos(a, "depth", 0.1)?, args::f(a, "bevel", 0.0));
@@ -208,7 +208,7 @@ pub fn register(reg: &mut Registry) {
 
     placed(reg.command("mesh.kept", "把算好的面(snow、fill 的)放上工作台", |ctx, a| {
         let k = u128::from_str_radix(args::s(a, "key", ""), 16).unwrap_or(0);
-        let mut m = (*crate::drift::FALLEN.get(k).ok_or_else(|| args::bad("key", "对应的面还没算", &a["key"]))?).clone();
+        let mut m = (*crate::drift::FALLEN.get(k).ok_or_else(|| args::bad("key", "The corresponding faces have not been computed", &a["key"]))?).clone();
         let mat = args::s(a, "mat", "default").to_string();
         m.mats = vec![mat.clone()];
         match a["cut"].as_str().filter(|c| *c != mat) {
@@ -222,7 +222,7 @@ pub fn register(reg: &mut Registry) {
         let pos = args::v3s(a, "pos", 3)?;
         let tris = args::floats(a, "tris");
         if tris.len() % 3 != 0 || tris.iter().any(|i| *i < 0.0 || *i as usize >= pos.len()) {
-            return Err(args::bad("tris", format!("要是 3 的倍数个顶点号,每个在 0 … {} 之间", pos.len() - 1), &json!(tris.len())));
+            return Err(args::bad("tris", format!("must hold vertex numbers in multiples of 3, each in 0 … {}", pos.len() - 1), &json!(tris.len())));
         }
         let uv = if a["uv"].is_array() { args::v2s(a, "uv", pos.len())? } else { vec![[0.0, 0.0]; pos.len()] };
         let col: Vec<[u8; 4]> = match a["color"].as_array() {
@@ -231,8 +231,8 @@ pub fn register(reg: &mut Registry) {
                 .iter()
                 .map(|c| c.as_array().filter(|c| c.len() == 4).and_then(|c| Some([0, 1, 2, 3].map(|k| c[k].as_u64().filter(|x| *x <= 255).map(|x| x as u8)))).and_then(|c| Some([c[0]?, c[1]?, c[2]?, c[3]?])))
                 .collect::<Option<Vec<_>>>()
-                .ok_or_else(|| args::bad("color", "每个顶点要写成 [r, g, b, a],各是 0 … 255 的整数", &json!(list.len())))?,
-            Some(list) => return Err(args::bad("color", format!("要和顶点一样多({} 个)", pos.len()), &json!(list.len()))),
+                .ok_or_else(|| args::bad("color", "needs [r, g, b, a] per vertex, integers in 0 … 255", &json!(list.len())))?,
+            Some(list) => return Err(args::bad("color", format!("must have one entry per vertex ({})", pos.len()), &json!(list.len()))),
         };
         let mut m = Mesh::new();
         let mat = m.mat(args::s(a, "mat", "default"));
@@ -246,7 +246,7 @@ pub fn register(reg: &mut Registry) {
         for (name, list) in a["attrs"].as_object().into_iter().flatten() {
             let rows: Option<Vec<Vec<f32>>> = list.as_array().map(|l| l.iter().map(|r| r.as_array().map_or_else(|| r.as_f64().map(|x| vec![x as f32]), |r| r.iter().map(|x| x.as_f64().map(|x| x as f32)).collect())).collect::<Option<Vec<_>>>()).unwrap_or(None);
             let dim = rows.as_ref().and_then(|r| r.first()).map_or(0, Vec::len);
-            let rows = rows.filter(|r| r.len() == pos.len() && (1..=4).contains(&dim) && r.iter().all(|x| x.len() == dim)).ok_or_else(|| args::bad("attrs", format!("的 {name} 要每个顶点一份({} 个),每份 1 到 4 个数、个数一样", pos.len()), &json!(list.as_array().map(Vec::len))))?;
+            let rows = rows.filter(|r| r.len() == pos.len() && (1..=4).contains(&dim) && r.iter().all(|x| x.len() == dim)).ok_or_else(|| args::bad("attrs", format!("{name} needs one entry per vertex ({}), each with the same 1 to 4 numbers", pos.len()), &json!(list.as_array().map(Vec::len))))?;
             m.attrs.push(engine_core_mesh::chan::Attr { name: if name.starts_with('_') { name.clone() } else { format!("_{name}") }, dim: dim as u8, dir: false, vals: rows.iter().map(|r| [0, 1, 2, 3].map(|k| r.get(k).copied().unwrap_or(0.0))).collect() });
         }
         if a["nrm"].is_array() {

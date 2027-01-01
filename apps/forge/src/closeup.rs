@@ -60,10 +60,10 @@ fn plan(core: &Core, w: &World, a: &Value, own: Option<&[u32]>) -> Result<Vec<Sh
             let (lo, hi) = (vmax(a.lo, b.lo), vmin(a.hi, b.hi));
             let at = mul(add(lo, hi), 0.5);
             let wide = (dist(lo, hi) * 0.8).max(a.size().min(b.size()) * 0.4).clamp(all * 0.004, all * 0.5);
-            out.push(Shot { title: format!("{} 和 {} {}", leaf(p), leaf(q), if m.deep > 1e-4 { format!("陷 {}", crate::audit::cm(m.deep)) } else { "贴着".into() }), lo: sub(at, [wide * 0.5; 3]), hi: add(at, [wide * 0.5; 3]), from: best(core, at, wide) });
+            out.push(Shot { title: format!("{} and {}: {}", leaf(p), leaf(q), if m.deep > 1e-4 { format!("{} deep", crate::audit::cm(m.deep)) } else { "touching".into() }), lo: sub(at, [wide * 0.5; 3]), hi: add(at, [wide * 0.5; 3]), from: best(core, at, wide) });
         }
         if out.is_empty() {
-            return Err(ApiError::not_found("没有互相挨着的零件"));
+            return Err(ApiError::not_found("No parts touch each other"));
         }
     } else if let Some(n) = a["smallest"].as_u64() {
         let mut by: BTreeMap<String, Vec<u32>> = BTreeMap::new();
@@ -83,7 +83,7 @@ fn plan(core: &Core, w: &World, a: &Value, own: Option<&[u32]>) -> Result<Vec<Sh
         let (lo2, hi2) = grown(lo, hi, 1.12, all * 1e-3);
         for k in 0..n {
             let (az, el) = if n >= 4 && k == n - 1 { (first, 72.0) } else { (first + 360.0 * k as f32 / (if n >= 4 { n - 1 } else { n }) as f32, 18.0) };
-            out.push(Shot { title: format!("{} {az:.0}° 高 {el:.0}°", leaf(&w.sum(&l))), lo: lo2, hi: hi2, from: (az % 360.0, el) });
+            out.push(Shot { title: format!("{} {az:.0}°, elevation {el:.0}°", leaf(&w.sum(&l))), lo: lo2, hi: hi2, from: (az % 360.0, el) });
         }
     }
     Ok(out)
@@ -110,7 +110,7 @@ pub fn shots(core: &Core, w: &World, sc: &RScene, a: &Value, own: Option<&[u32]>
         cells.push(json!({"rect": [x, y, cw, ch], "lens": crate::imprint::lens(&|x, y| cam.ray(x, y, asp))}));
     }
     if more > 0 {
-        ink::text(&mut img, 8.0, (rows * (ch + GAP)) as f32 + 16.0, 15.0, ink::DARK, &format!("还有 {more} 处没画:指名看,inspect <脚本> 名 --contacts"));
+        ink::text(&mut img, 8.0, (rows * (ch + GAP)) as f32 + 16.0, 15.0, ink::DARK, &format!("{more} more not shown. Name a part: inspect <script> <part> --contacts"));
     }
     Ok((img, cells))
 }

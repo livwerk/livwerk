@@ -97,7 +97,7 @@ fn bed(a: &Value) -> Result<stock_bed::Spec, ApiError> {
 
 pub fn stone(a: &Value) -> Result<Arc<Rock>, ApiError> {
     let key = a.to_string();
-    let mut held = HELD.lock().map_err(|_| ApiError::new("internal", "料的缓存坏了"))?;
+    let mut held = HELD.lock().map_err(|_| ApiError::new("internal", "The stock cache is damaged"))?;
     if let Some(x) = held.iter().find(|x| x.0 == key) {
         return Ok(x.1.clone());
     }
@@ -174,7 +174,7 @@ pub fn cut(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
         }
     }
     if charts.is_empty() {
-        return Err(ApiError::bad_args("没有要切的面"));
+        return Err(ApiError::bad_args("No faces to cut"));
     }
     let asked = args::f(a, "mm", 1.0).max(0.05) / 1000.0;
     let mut mm = asked;

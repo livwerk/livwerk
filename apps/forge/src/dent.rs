@@ -155,7 +155,7 @@ pub fn dent(w: &mut Work, axes: [V3; 3], sides: &[Side], depth: &[[f64; 3]]) -> 
     let ring: Vec<P2> = sides.iter().flat_map(|s| s.line[..s.line.len() - 1].to_vec()).collect();
     let made = cut(w, &Cut { axes, rings: vec![ring.clone()], inside: true, gap: 0.0, round: 0.0, through: false, all: true }, 0);
     if made == 0 {
-        return Err("凹面的轮廓没套住面:看看 from 和线的位置".into());
+        return Err("The dent outline does not enclose the surface. Check from and the position of the line".into());
     }
     let flat = Flat::new(w, &axes, false);
     let mut inside = vec![false; w.tris.len()];

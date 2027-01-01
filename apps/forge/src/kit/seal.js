@@ -1,14 +1,14 @@
 "use strict";
 (() => {
   const { V, Fr, Piece } = K;
-  const HELD = ["kids", "stood", "spec", "opts", "spots", "path", "soft", "mated"];
+  const HELD = ["kids", "stood", "spec", "opts", "spots", "path", "soft", "mated", "born", "redo", "raw", "pinned", "zones"];
   const kept = new Map(), fresh = new Set();
   K.watching = [];
   K.epoch = 0;
   K.sealed = (p) => p.seal !== undefined && !p.touched;
   K.touch = (p) => {
     K.epoch++;
-    for (let q = p; q; q = q.parent) [q.touched, q.stamp] = [true, (q.stamp ?? 0) + 1];
+    for (let q = p; q; q = q.parent) [q.touched, q.stamp, q.slack] = [true, (q.stamp ?? 0) + 1, undefined];
   };
   K.under = (p) => {
     let top = null;
@@ -52,17 +52,27 @@
   };
   K.rels = rels;
 
-  const tidy = (v) => {
-    if (v === undefined || v === null || ["number", "string", "boolean"].includes(typeof v)) return v;
-    if (Array.isArray(v)) return v.map(tidy);
-    if (typeof v?.mat === "string" && v.spec) return { spec: tidy(v.spec) };
-    if (typeof v === "object" && K.record(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)]));
-    throw null;
+  const tidy = (v, seen = new Set()) => {
+    if (v === undefined) return ["undefined"];
+    if (v === null || ["string", "boolean"].includes(typeof v) || Number.isFinite(v)) return v;
+    if (typeof v !== "object" || seen.has(v)) throw null;
+    seen.add(v);
+    if (Array.isArray(v)) {
+      if (Object.keys(v).length !== v.length) throw null;
+      return ["list", v.map((x) => tidy(x, seen))];
+    }
+    if (!K.record(v) || Object.getOwnPropertySymbols(v).length) throw null;
+    if (typeof v.mat === "string" && v.spec && typeof v.with === "function") return ["look", v.mat, tidy(v.spec, seen)];
+    return ["object", Object.getOwnPropertyNames(v).map((k) => {
+      const d = Object.getOwnPropertyDescriptor(v, k);
+      if (!d.enumerable || !Object.hasOwn(d, "value")) throw null;
+      return [k, tidy(d.value, seen)];
+    })];
   };
   const same = ([spec, over, id, own]) => (own ? K.assetOf(own, spec) : K.surface(spec, over ?? undefined).mat) === id;
   let bypass = false;
   K.seal = (unit, run, dynamic = false) => {
-    if (bypass || dynamic) {
+    if (bypass || dynamic || K.allVars || !unit.src) {
       for (const rec of K.watching) rec.dynamic = true;
       const was = bypass;
       bypass = true;
@@ -74,9 +84,10 @@
     }
     let desc;
     try {
-      desc = JSON.stringify([unit.id, unit.src, unit.error, tidy(unit.params)]);
+      desc = toArgs([unit.id, unit.src, unit.error, tidy(unit.params), unit.context, K.detail, K.facets]);
     } catch (e) {
       if (e !== null) throw e;
+      for (const w of K.watching) w.dynamic = true;
       return named(run(), unit);
     }
     let r = kept.get(desc);
@@ -85,7 +96,9 @@
       kept.set(desc, r = { ...(data ? JSON.parse(data) : { tab: {} }), key });
     }
     if (r.ok === undefined) return watch(unit, r, run);
-    return r.ok && r.mats.every(same) ? shut(unit, r, run) : named(run(), unit);
+    if (r.ok && r.mats.every(same)) return shut(unit, r, run);
+    for (const w of K.watching) w.dynamic = true;
+    return named(run(), unit);
   };
   const named = (p, unit) => {
     if (p instanceof Piece) p.unit = unit;
@@ -95,7 +108,7 @@
   const shut = (unit, r, run) => {
     const p = K.make(r.name, r.kind, {}, {});
     HELD.forEach((k) => Object.defineProperty(p, k, { configurable: true, enumerable: true, get: () => { open(p, run); return p[k]; }, set: (v) => { open(p, run); p[k] = v; } }));
-    return Object.assign(p, { unit, seal: r, run, afloat: r.afloat, through: r.through, crew: r.crew, tagged: r.tagged });
+    return Object.assign(p, { unit, seal: r, run, key: r.identity, own: r.own, asis: r.asis, slight: r.slight, locked: r.locked, afloat: r.afloat, through: r.through, crew: r.crew, tagged: r.tagged });
   };
   const open = (p, run) => {
     HELD.forEach((k) => delete p[k]);
@@ -117,22 +130,33 @@
     } finally {
       K.watching.pop();
     }
-    if (!(p instanceof Piece)) return p;
+    if (!(p instanceof Piece)) {
+      for (const w of K.watching) w.dynamic = true;
+      return p;
+    }
     p.unit = unit;
     if (rec.dynamic) return p;
     const own = K.all.slice(from), wires = K.links.slice(links), mine = new Set(own);
-    r.ok = !rec.bad && K.asked.size === asked && plain(p) && own.every((q) => (q.kind !== "mesh" || q.own && !q.scan) && !q.sim && !K.stirs(q, null)) && wires.every((l) => l.every((x) => mine.has(x)));
+    const safe = (q) => {
+      if (q !== p && !q.parent && !q.hidden) return false;
+      if (q.stock || q.sim || q.freed || q.clicks || K.stirs(q, null)) return false;
+      if (K.sealed(q)) return true;
+      return q.kind !== "mesh" || q.own && !q.scan && ["mesh.raw", "mesh.sweep", "mesh.loft"].includes(q.redo?.[0]) && !q.redo[2];
+    };
+    r.ok = !rec.bad && !K.allVars && K.asked.size === asked && mine.has(p) && plain(p) && own.every(safe) && wires.every((l) => l.every((x) => mine.has(x)));
     if (!r.ok) {
+      for (const w of K.watching) w.dynamic = true;
       K.dirty(r);
       return p;
     }
     const at = rels(p), rel = (q) => { for (let x = q; x; x = x.parent) if (at.has(x)) return at.get(x); };
-    Object.assign(r, { name: p.name, kind: p.kind, afloat: p.afloat, through: p.through, crew: p.crew, tagged: p.tagged, mats: [...rec.mats].map(([id, m]) => [m[0], m[1], id, m[2]]) });
+    Object.assign(r, { name: p.name, identity: p.key, own: p.own, asis: p.asis, slight: p.slight, locked: p.locked, kind: p.kind, afloat: p.afloat, through: p.through, crew: p.crew, tagged: p.tagged, mats: [...rec.mats].map(([id, m]) => [m[0], m[1], id, m[2]]) });
     r.game = own.some((q) => q !== p && (q.game || K.sealed(q) && q.seal.game)) || own.some((q) => !K.sealed(q) && K.hinged(q));
+    if (!p.stood && p.kind !== "group" && p.kind !== "csg") r.drawn = !!(p.asis || p.path || p.kind === "lathe" || p.kind === "extrude" || p.kids.length);
     if (p.stood) r.rest = K.glance(() => p.stood.local());
     r.links = wires.map((l) => l.map(rel)).filter(([a, b]) => a && b && a !== b);
     for (const k of ["afloat", "through", "crew"]) r[k + "s"] = own.filter((q) => q !== p && q[k]).map(rel).filter(Boolean);
-    r.zones = own.filter((q) => q.zones && !K.sealed(q)).flatMap((q) => q.zones.map((z) => K.zoned(q.seen(p), z, rel(q))));
+    r.zones = own.filter((q) => !K.sealed(q) && q.zones).flatMap((q) => q.zones.map((z) => K.zoned(q.seen(p), z, rel(q))));
     for (const q of own) if (q !== p && K.sealed(q)) {
       const head = rel(q);
       for (const k of ["afloats", "throughs", "crews"]) r[k].push(...q.seal[k].map((n) => head + "." + n));
@@ -150,7 +174,7 @@
   K.sizes = (p) => {
     const r = p.seal;
     if (r.sizes) return r.sizes;
-    const out = {};
+    const out = Object.create(null);
     const seek = (q) => {
       if (q !== p && K.sealed(q)) {
         const s = q.seen(p).s;
@@ -171,8 +195,8 @@
   };
   K.fixed = (p) => {
     if (!K.sealed(p)) return false;
+    if (!p.seal.sizes || p.seal.loose) for (let q = p.parent; q; q = q.parent) if (q.opts.mat !== undefined) return false;
     K.sizes(p);
-    if (p.seal.loose) for (let q = p.parent; q; q = q.parent) if (q.opts.mat !== undefined) return false;
     return true;
   };
   const stand = (p) => {

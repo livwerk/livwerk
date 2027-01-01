@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { effectScope } from 'vue'
 import { examples } from '~/lib/examples'
 import { useProject } from '~/stores/project'
+import { activeView, sceneStage, sceneInfo } from '~/lib/viewer/active'
 import type { Stage, View } from '~/lib/viewer/stage'
 import { usePrefs } from '~/stores/prefs'
 import { useRun } from '~/stores/run'
@@ -19,6 +21,8 @@ const animated = ref(false)
 const playing = ref(true)
 let stage: Stage | undefined
 let drawn = -1
+let ticket = 0
+const scope = effectScope()
 
 const known = (id: string) => !!run.report?.lines[id]
 
@@ -28,17 +32,33 @@ function pick(id: string, twice: boolean) {
   if (id) run.gotoPart(id)
 }
 
+function disconnect() {
+  if (sceneStage.value !== stage) return
+  activeView.value = null
+  sceneInfo.value = null
+}
+
 async function draw() {
   if (!stage) return
-  if (!run.glb) return stage.clear()
-  const fresh = drawn !== run.owner
-  drawn = run.owner
+  const mine = ++ticket
+  if (!run.glb) {
+    drawn = -1
+    lost.value = ''
+    animated.value = false
+    disconnect()
+    return stage.clear()
+  }
+  const owner = run.owner
   try {
-    await stage.load(run.glb.slice(0), fresh)
+    const model = await stage.load(run.glb, drawn !== owner)
+    if (!model || mine !== ticket || sceneStage.value !== stage) return
+    drawn = owner
     animated.value = stage.animated
     lost.value = ''
+    if (run.selected && model.parts.has(run.selected) && stage.selected !== run.selected) stage.highlight(run.selected)
+    activeView.value = stage.view()
   } catch (e) {
-    lost.value = String((e as Error)?.message ?? e)
+    if (mine === ticket) lost.value = String((e as Error)?.message ?? e)
   }
 }
 
@@ -46,27 +66,40 @@ onMounted(async () => {
   try {
     const { Stage: Make } = await import('~/lib/viewer/stage')
     if (!host.value) return
-    stage = new Make(host.value, { format: f.length, known, onPick: pick })
+    stage = new Make(host.value, {
+      format: f.length, known, onPick: pick,
+      onDisplay(info) {
+        if (stage === sceneStage.value) sceneInfo.value = info
+      },
+    })
+    sceneStage.value = stage
   } catch {
     lost.value = t('stage.noWebgl')
     return
   }
-  const light = () => stage!.setDark(night.value || mode.value === 'dark')
-  light()
-  watch(() => [prefs.saved.grid, prefs.saved.dims, prefs.saved.spin, prefs.saved.wire], ([grid, dims, spin, wire]) => stage!.set({ grid, dims, spin, wire }), { immediate: true })
-  watch([night, () => mode.value], light, { flush: 'post' })
-  watch(() => run.glb, draw, { immediate: true })
-  watch(() => run.selected, (id) => stage!.highlight(id))
-  watch(playing, (p) => {
-    stage!.playing = p
+  scope.run(() => {
+    const light = () => stage!.setDark(night.value || mode.value === 'dark')
+    light()
+    watch(() => [prefs.saved.grid, prefs.saved.dims, prefs.saved.spin, prefs.saved.wire], ([grid, dims, spin, wire]) => stage!.set({ grid, dims, spin, wire }), { immediate: true })
+    watch([night, () => mode.value], light, { flush: 'post' })
+    watch(() => run.glb, draw, { immediate: true })
+    watch(() => run.selected, id => stage!.highlight(id))
+    watch(playing, p => { stage!.playing = p })
   })
 })
-onBeforeUnmount(() => stage?.dispose())
+onBeforeUnmount(() => {
+  ticket++
+  clearTimeout(wait)
+  scope.stop()
+  disconnect()
+  if (sceneStage.value === stage) sceneStage.value = null
+  stage?.dispose()
+})
 
 const selected = computed(() => {
   const id = run.selected
   if (!id || !run.report) return null
-  const size = stage?.sizeOf(id) ?? run.report.objects.find((o) => o.id === id)?.size
+  const size = (activeView.value && stage?.sizeOf(id)) ?? run.report.objects.find((o) => o.id === id)?.size
   return { id, size, at: run.report.lines[id] }
 })
 
@@ -130,8 +163,10 @@ defineExpose({
         <UButton icon="i-lucide-x" size="xs" :aria-label="t('stage.deselect')" @click="run.selected = ''" />
       </div>
       <span v-else />
+      <button v-if="sceneInfo && sceneInfo.scope !== 'All'" type="button" class="pointer-events-auto cursor-pointer rounded-xs bg-default/95 px-2 py-1 text-xs" @click="stage?.configure({ scope: 'All', anchor: '' })">{{ sceneInfo.scope }} · Show all</button>
       <p v-if="run.error && run.glb" class="rounded-xs bg-default px-2 py-1 text-xs text-error" role="status">{{ t('stage.old') }}</p>
       <p v-else-if="run.report" class="figure rounded-xs bg-default/90 px-2 py-1 text-xs text-toned" aria-live="polite">
+        <span v-if="sceneInfo && (sceneInfo.pending || sceneInfo.demand)" class="me-3">{{ sceneInfo.visible }}/{{ sceneInfo.total }} meshes</span>
         <span v-if="late" class="me-3 text-highlighted">{{ t('stage.updating') }}<span v-if="spent > 1" class="ms-1">{{ f.seconds(spent) }}</span></span>
         <span v-if="run.rough">{{ t('stage.rough') }}</span><template v-else><span>{{ t('stage.tris', { n: f.count(run.report.tris) }, run.report.tris) }}</span><span v-if="run.ms" class="ms-3">{{ f.time(run.ms.total) }}</span></template>
       </p>

@@ -23,6 +23,10 @@ pub fn write(m: &Mat, j: &mut Value, used: &mut BTreeSet<&'static str>) {
         ext("KHR_materials_transmission", json!({"transmissionFactor": transmit}));
         ext("KHR_materials_ior", json!({"ior": m.num("surf.ior")}));
     }
+    let spec = m.num("spec.strength");
+    if spec < 0.995 && transmit <= 0.0 && matches!(m.kind.as_str(), "generic" | "cloth") && (m.data_tex.is_some() || m.num("surf.metal") < 1.0) && !unlit(m) {
+        ext("KHR_materials_specular", json!({"specularFactor": spec}));
+    }
     let trans = m.num("surf.trans");
     if trans > 0.0 {
         ext("KHR_materials_diffuse_transmission", json!({"diffuseTransmissionFactor": (trans * 0.5).min(1.0), "diffuseTransmissionColorFactor": m.rgb("surf.trans_color")}));

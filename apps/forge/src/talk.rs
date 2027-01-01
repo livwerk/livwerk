@@ -9,10 +9,10 @@ pub fn placed(core: &Core, short: bool) {
         crate::voice::err(t);
     }
     let Some(p) = &core.placed else { return };
-    let words = |k: &str| p[k].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join("、");
+    let words = |k: &str| p[k].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
     let left = words("left");
     if !left.is_empty() || !short {
-        crate::voice::err(format!("进场景 {} 件({});{}", p["put"], words("names"), if left.is_empty() { "建了的都放进去了".to_string() } else { format!("没放进去:{left}") }));
+        crate::voice::err(format!("{} parts in the scene ({}). {}", p["put"], words("names"), if left.is_empty() { "Everything built was added".to_string() } else { format!("Not added: {left}") }));
     }
 }
 
@@ -23,10 +23,12 @@ pub struct Sight {
     pub cut: String,
     pub diff: Option<String>,
     pub shots: Value,
+    pub most: Option<usize>,
+    pub cell: u32,
 }
 
-pub fn preview(view: &str, cell: u32, path: Option<&str>, pixels: &[[u32; 2]]) -> String {
-    let o = json!({"view": view, "cell": cell, "path": path, "pixels": pixels});
+pub fn preview(views: &[String], cell: u32, path: Option<&str>, pixels: &[[u32; 2]]) -> String {
+    let o = json!({"view": views.join(","), "cell": cell, "path": path, "pixels": pixels});
     json!([o]).to_string()
 }
 
@@ -46,6 +48,12 @@ pub fn picture(who: Option<&String>, path: &str, s: &Sight) -> String {
     } else if !s.from.is_empty() {
         o["from"] = json!(s.from);
     }
+    if let Some(n) = s.most {
+        o["n"] = json!(n);
+    }
+    if s.cell > 0 {
+        o["cell"] = json!(s.cell);
+    }
     if s.shots.is_object() {
         o["shots"] = s.shots.clone();
     }
@@ -57,7 +65,7 @@ pub fn noted(core: &Core, src: &str, ok: bool) -> u64 {
         return 0;
     }
     let st = core.ctx.get::<crate::stage::Stage>();
-    let told = if ok { json!({"ok": true, "tris": st.objs.values().map(|o| o.mesh.nt() * o.copies()).sum::<usize>(), "bad": core.lines.len()}) } else { json!({"ok": false}) };
+    let told = if ok { json!({"ok": true, "tris": st.objs.values().map(|o| o.mesh.nt() * o.copies()).sum::<usize>()}) } else { json!({"ok": false}) };
     crate::steps::note(src, &core.libs.sources, told).unwrap_or(0)
 }
 
@@ -69,7 +77,7 @@ pub fn former(now: &Core, src: &str, want: &str, extra: &[&dyn engine_api::Plugi
     core.libs.overlay = crate::steps::texts(src, &step);
     core.keep = crate::keep::dir_default().filter(|_| now.keep.is_some()).and_then(crate::keep::Keep::open);
     let core = Rc::new(RefCell::new(core));
-    env(core.clone()).and_then(|mut js| run_src(&mut js, &core, src)).map_err(|e| ApiError::new("script_error", format!("第 {} 步那时候的脚本跑不通:{}", step["n"], e.lines().next().unwrap_or_default())))?;
+    env(core.clone()).and_then(|mut js| run_src(&mut js, &core, src)).map_err(|e| ApiError::new("script_error", format!("The script as of step {} does not run: {}", step["n"], e.lines().next().unwrap_or_default())))?;
     Ok((step["n"].clone(), core))
 }
 
@@ -88,9 +96,12 @@ pub fn differ(now: &Core, src: &str, want: &str, path: &str, extra: &[&dyn engin
 }
 
 pub fn query(js: &mut engine_jshost::Js, core: &Rc<RefCell<Core>>, expression: &str) -> Result<String, String> {
+    module(js, core, format!("import {{ scene }} from 'livwerk'; export default ({expression});"))
+}
+
+pub fn module(js: &mut engine_jshost::Js, core: &Rc<RefCell<Core>>, code: String) -> Result<String, String> {
     let path = crate::temp().join(format!("livwerk-query-{}.mjs", crate::pid()));
     let entry = engine_jshost::tidy(&std::path::absolute(path).map_err(|e| e.to_string())?);
-    let code = format!("import {{ scene }} from 'livwerk'; export default ({expression});");
     core.borrow_mut().libs.overlay.insert(entry.clone(), code);
     let result = js.import_result(&entry);
     let libs = &mut core.borrow_mut().libs;

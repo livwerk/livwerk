@@ -30,22 +30,28 @@ struct Ran {
     fallback: Option<String>,
 }
 
+fn device_default() -> &'static str {
+    if crate::studio::on() { "auto" } else { "cpu" }
+}
+
+fn gpu_block(a: &Value, adaptive: bool, direct: engine_core_trace::lobes::Direct) -> Option<ApiError> {
+    if adaptive {
+        return Some(ApiError::bad_args("device: gpu does not support adaptive sampling").hint("Remove adaptive or use device: cpu"));
+    }
+    (direct != engine_core_trace::lobes::Direct::Mis).then(|| ApiError::bad_args("device: gpu supports only direct: mis").with("direct", a["direct"].clone()).hint("Remove direct or use device: cpu"))
+}
+
 pub(crate) fn rgb(a: &Value, key: &str, default: V3) -> Result<V3, ApiError> {
     let c = args::color(a, key, [default[0], default[1], default[2], 1.0])?;
     Ok([c[0], c[1], c[2]])
 }
 
 fn render_all(set: &Setup, scenes: &[RScene], a: &Value, w: u32, h: u32, spp: u32, toon: bool) -> Result<Ran, ApiError> {
-    let device = args::s(a, "device", "cpu");
-    if !matches!(device, "cpu" | "auto" | "gpu") { return Err(ApiError::bad_args("Expected cpu, auto or gpu")); }
-    #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
-    if device == "gpu" { return Err(ApiError::new("gpu", "GPU rendering requires the native gpu feature")); }
-    if device == "gpu" && toon { return Err(ApiError::bad_args("Toon rendering requires CPU")); }
-    let direct = engine_core_trace::lobes::Direct::parse(args::s(a, "direct", "mis")).ok_or_else(|| args::bad("direct", "要是 mis、lamp 或 bsdf", &a["direct"]))?;
+    let direct = engine_core_trace::lobes::Direct::parse(args::s(a, "direct", "mis")).ok_or_else(|| args::bad("direct", "must be mis, lamp or bsdf", &a["direct"]))?;
     let sobol = match args::s(a, "sampler", "sobol") {
         "sobol" => true,
         "pcg" => false,
-        _ => return Err(args::bad("sampler", "要是 sobol 或 pcg", &a["sampler"])),
+        _ => return Err(args::bad("sampler", "must be sobol or pcg", &a["sampler"])),
     };
     let catcher = match &a["catcher"] {
         Value::Bool(true) => Some(scenes[0].lo[1]),
@@ -67,30 +73,29 @@ fn render_all(set: &Setup, scenes: &[RScene], a: &Value, w: u32, h: u32, spp: u3
     let adaptive = a["adaptive"].as_object().map(|_| (args::u(&a["adaptive"], "min", 16).max(1), args::f(&a["adaptive"], "tol", 0.02).max(1e-4))).or(if a["adaptive"].as_bool() == Some(true) { Some((16, 0.02)) } else { None });
     let n = scenes.len() as u32;
     let each = (spp / n).max(1);
-    #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
-    let fallback = None;
-    #[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
-    let fallback = if device != "cpu" {
-        let render = || -> Result<Ran, String> {
-            if adaptive.is_some() || direct != engine_core_trace::lobes::Direct::Mis {
-                return Err("GPU requires direct=mis and adaptive=false".into());
-            }
-            let device = livwerk_gpu::describe()?;
-            let (mut frames, mut rays) = (Vec::new(), 0u64);
-            for (i, sc) in scenes.iter().enumerate() {
-                let (f, r) = crate::gpu::render(&shot_of(sc, set, a, i, catcher, backdrop, direct, sobol), sc, w, h, each)?;
-                rays += r;
-                frames.push(f);
-            }
-            Ok(Ran { fr: Frame::average(frames).expect("至少一份场景"), rays, device, fallback: None })
-        };
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(render)).unwrap_or_else(|_| Err("GPU pipeline failure".into()));
-        match result {
-            Ok(out) => return Ok(out),
-            Err(e) if device == "gpu" => return Err(ApiError::new("gpu",e)),
-            Err(e) => Some(e),
+    let on_gpu = || -> Result<Ran, String> {
+        let device = crate::gpu::describe()?;
+        let (mut frames, mut rays) = (Vec::new(), 0u64);
+        for (i, sc) in scenes.iter().enumerate() {
+            let (f, r) = crate::gpu::render(&shot_of(sc, set, a, i, catcher, backdrop, direct, sobol), sc, w, h, each)?;
+            rays += r;
+            frames.push(f);
         }
-    } else { None };
+        Ok(Ran { fr: Frame::average(frames).expect("至少一份场景"), rays, device, fallback: None })
+    };
+    let block = gpu_block(a, adaptive.is_some(), direct);
+    let fallback = match args::s(a, "device", device_default()) {
+        "cpu" => None,
+        "gpu" => return block.map_or_else(|| on_gpu().map_err(|e| ApiError::new("gpu", e)), Err),
+        "auto" => match block {
+            Some(e) => Some(format!("Using the CPU: {}", e.msg)),
+            None => match crate::gpu::guard(on_gpu) {
+                Ok(r) => return Ok(r),
+                Err(e) => Some(format!("Using the CPU: {e}")),
+            },
+        },
+        _ => return Err(args::bad("device", "must be \"auto\", \"cpu\" or \"gpu\"", &a["device"])),
+    };
     let (mut frames, mut rays) = (Vec::new(), 0u64);
     for (i, sc) in scenes.iter().enumerate() {
         let (f, r) = frame::render_ex(&shot_of(sc, set, a, i, catcher, backdrop, direct, sobol), w, h, each, adaptive);
@@ -154,7 +159,7 @@ fn shoot(ctx: &engine_api::Ctx, st: &Stage, a: &Value, time: Option<f32>) -> Res
             let bytes = std::fs::read(p).map_err(|e| crate::cmd_io::io_err("read background", std::path::Path::new(p), e))?;
             let im = engine_assets::img::decode(&bytes).map_err(|e| ApiError::new("bad_file", e))?;
             if (im.width, im.height) != (w, h) {
-                return Err(ApiError::bad_args(format!("背景板是 {} × {},出图是 {w} × {h}:两边要一样大", im.width, im.height)).hint("size 改成背景板的大小"));
+                return Err(ApiError::bad_args(format!("The backdrop is {} × {} but the image is {w} × {h}. They must match", im.width, im.height)).hint("Set size to the backdrop size"));
             }
             Some(Tex { w, h, px: im.data, srgb: true })
         }
@@ -191,7 +196,7 @@ fn shoot(ctx: &engine_api::Ctx, st: &Stage, a: &Value, time: Option<f32>) -> Res
 }
 
 pub fn register(reg: &mut Registry) {
-    reg.command("film.render", "离线出一张图(路径追踪;CPU)。相机、灯、环境、雾、背景、曝光都用世界里现在的(camera.look、light.*、fog.set、render.set),材质用 mat.set 的参数,和游戏里同一套。clip + time = 先摆姿势;view = 换成框住物体的现成机位。同样的参数出的图逐字节相同", |ctx, a| {
+    reg.command("film.render", "离线出一张图(路径追踪;CPU,或 device: gpu)。相机、灯、环境、雾、背景、曝光都用世界里现在的(camera.look、light.*、fog.set、render.set),材质用 mat.set 的参数,和游戏里同一套。clip + time = 先摆姿势;view = 换成框住物体的现成机位。同样的参数出的图逐字节相同", |ctx, a| {
         let mut path = args::path(a, "path")?;
         let ctx: &engine_api::Ctx = ctx;
         let (img, mut out, extra) = shoot(ctx, ctx.get::<Stage>(), a, None)?;
@@ -227,7 +232,7 @@ pub fn register(reg: &mut Registry) {
     .opt("seed", "number", "1", "随机数的种子")
     .opt("direct", "string", "\"mis\"", "直接光怎么估:mis = 灯那一头和材质那一头按幂次规则分权重;lamp / bsdf = 只靠一头(核对用,三种收敛到同一张图;只在 CPU 上)")
     .opt("sampler", "string", "\"sobol\"", "随机数:sobol = 低差异序列(同样的采样数噪点少);pcg = 伪随机数。CPU、显卡同一串")
-    .opt("device", "\"auto\" | \"cpu\" | \"gpu\"", "cpu", "Native gpu feature required for Vulkan ray tracing")
+    .opt("device", "\"auto\" | \"cpu\" | \"gpu\"", if crate::studio::on() { "\"auto\"" } else { "\"cpu\"" }, "auto = 显卡能用就用、不能用自动退 CPU(返回的 device 是实际用的那个,退了的话 fallback 写为什么);cpu;gpu(不能用就报错。显卡光线查询;同一套材质、灯、相机,降噪等后期照旧在 CPU 上;同一台机器同一个驱动逐位相同,换机器不保证;不支持 adaptive)")
     .opt("denoise", "boolean | number", "false", "降噪(借底色 / 法线 / 深度 / 物体号辅助图的边缘保持滤波;给数 = 强度,true = 1):少几倍采样也干净")
     .opt("adaptive", "boolean | {min?: number, tol?: number}", "false", "按噪点自动增减采样:至少 min 条(16),亮度的标准误差小于 tol(0.02)× 均值就停,难的地方打满 spp")
     .opt("shutter", "number", "0", "运动模糊:快门开几秒(要给 clip;在 time 前后各一半)")

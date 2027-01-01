@@ -1,6 +1,0 @@
-脚本是 JS 模块(.livwerk.ts 也行)。
-- 随机:rand(n) 是 0…1,同一个 n 同一个数;Math.random、Date 不能用。
-- 角度用度:sind cosd tand asind acosd atand atan2d;另有 clamp lerp mod。
-- 拆文件:import a from "../树/tree.livwerk.js";if (import.meta.main) { … } 只在直接跑它时做,有 part 的用 import.meta.make({ … }) 造自己。
-- 工程:根 package.json 写 workspaces,每个模型一个 package.json(name、exports),import tree from "@圣诞/tree";# 开头的别名写 imports。livwerk 一栏只有 entry、out、budget、render;livwerk run 包名。
-- npm 库:bun add 后直接 import,只收纯计算的,随机数传 rand;版本锁在 livwerk.lock,换版后 livwerk lock 库名。

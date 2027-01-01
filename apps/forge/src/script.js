@@ -62,7 +62,7 @@
     rand: K.fast.rand,
   });
 
-  const cli = host("vars");
+  const { $edits, ...cli } = host("vars");
   const FIXED = Symbol("fixed");
   const livwerk = {
     call(name, args) {
@@ -72,10 +72,11 @@
       } catch (e) {
         if (!(e instanceof EngineError)) throw e;
         const more = (e.hint ? "\n  Hint: " + e.hint : "") + (e.ctx ? "\n  Context: " + JSON.stringify(e.ctx) : "");
-        throw new Error(name + " failed (" + e.code + "):" + e.detail + more, { cause: e });
+        throw new Error(name + " failed (" + e.code + "): " + e.detail + more, { cause: e });
       }
     },
     var(name, dflt) {
+      K.readInput();
       K.asked.add(name);
       return Object.hasOwn(cli, name) ? cli[name] : dflt;
     },

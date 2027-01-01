@@ -40,23 +40,23 @@ fn join(group: &mut [usize], a: usize, b: usize) {
 
 pub fn rails(rows: &[Vec<V3>], steps: usize, closed: bool, flip: bool) -> Result<Mesh, &'static str> {
     if rows.len() < 2 || steps == 0 {
-        return Err("rails 至少两排,steps 必须是正整数");
+        return Err("rails needs at least two rows and steps must be a positive integer");
     }
     let n = rows[0].len();
     if n < 2 + closed as usize || rows.iter().any(|r| r.len() != n) {
-        return Err("rails 每排点数要相同,开放至少两点,闭合至少三点");
+        return Err("rails rows need the same number of points: at least two when open, three when closed");
     }
     let width = n + closed as usize;
     let count = (rows.len() - 1).saturating_mul(steps).saturating_add(1);
     if count > MAX_VERTS / width {
-        return Err("rails 采样后不能超过一百万顶点");
+        return Err("rails must not exceed one million vertices after sampling");
     }
     for row in rows {
         if row.iter().flatten().any(|x| !x.is_finite() || x.abs() > 1e8) {
-            return Err("rails 坐标必须是有限数且绝对值不超过一亿米");
+            return Err("rails coordinates must be finite and within 100 million meters");
         }
         if closed && row[0] == row[n - 1] && row.iter().any(|p| *p != row[0]) {
-            return Err("closed 时不要重复首点");
+            return Err("Do not repeat the first point when closed");
         }
     }
     let mut mesh = Mesh::new();
@@ -99,7 +99,7 @@ pub fn rails(rows: &[Vec<V3>], steps: usize, closed: bool, flip: bool) -> Result
         }
     }
     if mesh.nt() == 0 {
-        return Err("rails 没有形成非退化三角形");
+        return Err("rails form no valid triangle");
     }
     for i in 0..mesh.nv() {
         let r = root(&mut group, i);

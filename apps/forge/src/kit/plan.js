@@ -2,7 +2,7 @@
 (() => {
   const { V, Fr, X, Y, Z, WORDS, Piece, Spot, Line } = K;
   const neg = (v) => V.mul(v, -1), cm = (v) => +(v * 100).toFixed(1) + " cm", m2 = (v) => +v.toFixed(2) + " m", spot = (p) => "[" + p.map((x) => +x.toFixed(3)).join(", ") + "]";
-  const bad = (asm, r, t) => { throw new Error(K.say(asm) + " " + K.toldRule(r) + ":" + t); };
+  const bad = (asm, r, t) => { throw new Error(K.say(asm) + " " + K.toldRule(r) + ": " + t); };
   const num = (asm, r, k, dflt, least = 0) => {
     const v = r[k] ?? dflt;
     if (!Number.isFinite(v) || v < least) bad(asm, r, k + " requires a " + (least > 0 ? "positive " : "") + "number, got " + r[k]);
@@ -101,7 +101,7 @@
       m.fixed.add(piece);
       m.made.set(r, piece);
       r.note = note;
-      if (!quiet) for (const t of told) engine.call("__warn", K.say(asm) + " " + K.toldRule(r) + ":" + t);
+      if (!quiet) for (const t of told) engine.call("__warn", K.say(asm) + " " + K.toldRule(r) + ": " + t);
       K.touch(asm);
     }
   };

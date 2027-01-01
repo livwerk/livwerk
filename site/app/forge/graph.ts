@@ -1,5 +1,5 @@
 import { type Import, parse } from 'es-module-lexer'
-import { scopeModule, standardImports } from './scope'
+import { broken, scopeModule, standardImports } from './scope'
 import type { Kernel } from './kernel'
 import type { Ask, Spot } from './protocol'
 
@@ -35,8 +35,8 @@ export class Graph {
     private readonly kernel: Kernel,
     private readonly main: string,
     private readonly invalid: Ask['invalid'],
-    private readonly emit: (source: string) => string = (code) => url.createObjectURL(new Packet([code], { type: 'text/javascript' })),
-  ) { this.scope = emit(scopeModule) }
+    private readonly emit: (source: string, key: string) => string = (code) => url.createObjectURL(new Packet([code], { type: 'text/javascript' })),
+  ) { this.scope = emit(scopeModule, '') }
 
   get keys(): string[] {
     return this.order.map((u) => u.key).filter((k) => k.startsWith(HERE))
@@ -52,7 +52,7 @@ export class Graph {
     this.visit(key, text, [])
     const done = this.kernel.linked()
     if (done.err !== undefined) {
-      const words = done.err.split(/[\s、]+/)
+      const words = done.err.split(/[\s、,]+/)
       const first = [...this.uses].find(([spec]) => /^(part|asset):/.test(spec) && words.includes(spec.slice(spec.indexOf(':') + 1)))
       throw new Fault('raw', { text: done.err }, first?.[1] ?? null)
     }
@@ -73,7 +73,8 @@ export class Graph {
     try {
       ;[imports] = parse(text, key)
     } catch {
-      throw new Fault('syntax', {}, { file: key })
+      const { text: why, ...at } = broken(text)
+      throw new Fault('syntax', why ? { text: why } : {}, { file: key, ...at })
     }
     const unit: Unit = { key, text, imports, deps: [], code: '', url: '' }
     this.units.set(key, unit)
@@ -116,7 +117,7 @@ export class Graph {
       if (unit.imports.some(i => i.type === 'import-meta')) code = this.meta(unit.key, code)
     }
     unit.code = `${code}\n//# sourceURL=${unit.key.replace(/\s/g, encodeURIComponent)}`
-    unit.url = this.emit(unit.code)
+    unit.url = this.emit(unit.code, unit.key)
     this.urls.set(unit.key, unit.url)
   }
 

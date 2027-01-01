@@ -20,10 +20,10 @@ pub fn register(reg: &mut Registry) {
         }
         let (shape, kind) = (args::s(a, "shape", "hull"), args::s(a, "kind", "dynamic"));
         if !SHAPES.contains(&shape) {
-            return Err(args::bad("shape", "要是 box / sphere / capsule / cylinder / hull / mesh", &a["shape"]));
+            return Err(args::bad("shape", "must be box, sphere, capsule, cylinder, hull or mesh", &a["shape"]));
         }
         if !KINDS.contains(&kind) {
-            return Err(args::bad("kind", "要是 dynamic / static / trigger", &a["kind"]));
+            return Err(args::bad("kind", "must be dynamic, static or trigger", &a["kind"]));
         }
         let mut v = json!({"shape": shape, "kind": kind, "friction": args::f(a, "friction", 0.6).max(0.0), "bounce": args::f(a, "bounce", 0.0).clamp(0.0, 1.0)});
         if !a["mass"].is_null() {
@@ -44,13 +44,13 @@ pub fn register(reg: &mut Registry) {
 
     reg.command("splat.load", "读一份三维高斯(3DGS 训练出来的 .ply)当点云 id;存 GLB 时写成标准的 KHR_gaussian_splatting,引擎用 object.load 载进去就画。工作台的预览图、离线出图里不画它", |ctx, a| {
         let path = args::path(a, "path")?;
-        let bytes = std::fs::read(&path).map_err(|e| ApiError::new("io", format!("读 {} 失败:{e}", path.display())))?;
+        let bytes = std::fs::read(&path).map_err(|e| ApiError::new("io", format!("Cannot read {}: {e}", path.display())))?;
         let cloud = crate::splat_ply::read(&bytes).map_err(|e| ApiError::new("bad_file", e).with("path", path.display().to_string()))?;
         let turn = match args::s(a, "up", "-y") {
             "-y" => q::axis_angle(X, 180.0),
             "z" => q::axis_angle(X, -90.0),
             "y" => q::QID,
-            _ => return Err(args::bad("up", "要是 -y、y 或 z", &a["up"])),
+            _ => return Err(args::bad("up", "must be -y, y or z", &a["up"])),
         };
         let at = args::v3(a, "at", [0.0; 3])?;
         let k = args::pos(a, "scale", 1.0)?;
@@ -74,7 +74,7 @@ pub fn register(reg: &mut Registry) {
         let st = stage(ctx);
         match st.clouds.remove(id) {
             Some(_) => Ok(Value::Null),
-            None => Err(ApiError::not_found(format!("没有叫 {id} 的高斯")).with("have", st.clouds.keys().cloned().collect::<Vec<_>>())),
+            None => Err(ApiError::not_found(format!("No splat named {id}")).with("have", st.clouds.keys().cloned().collect::<Vec<_>>())),
         }
     })
     .arg("id", "string", "哪一份")

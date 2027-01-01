@@ -6,7 +6,7 @@ pub(super) fn call_in(commands: &BTreeMap<&'static str, Command>, ctx: &mut Ctx,
     let c = commands.get(name).ok_or_else(|| {
         let module = name.split('.').next().unwrap_or(name);
         let near: Vec<&str> = commands.keys().copied().filter(|k| k.starts_with(module) || name.split('.').nth(1).is_some_and(|a| k.ends_with(a))).take(8).collect();
-        ApiError::not_found(format!("没有命令 {name}")).with("similar", near).hint("engine.commands 列出全部命令和参数")
+        ApiError::not_found(format!("Unknown command {name}")).with("similar", near).hint("engine.commands lists all commands and arguments")
     })?;
     check_args(c, args)?;
     if c.script {

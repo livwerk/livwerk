@@ -31,7 +31,7 @@ export function main(addon, argv) {
           if (generation !== current) throw new Error('Livwerk script environment has ended')
           return addon.bridge(op, arg)
         }
-        const create = Function('return ' + payload)()
+        const create = Function('return ' + payload + '\n//# sourceURL=engine:kit.js')()
         runtime = create(native(bridge))
         return ''
       }

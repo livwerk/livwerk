@@ -205,7 +205,7 @@ pub fn plan(core: &crate::script::Core, src: &str, dir: &std::path::Path) -> Res
     use engine_api::{Value, json};
     use std::fs;
     let entry = fs::canonicalize(src).map_err(|e| e.to_string())?;
-    let root = entry.parent().ok_or("找不到项目目录")?;
+    let root = entry.parent().ok_or("Cannot find the project folder")?;
     let mut files = Vec::new();
     for (p, hash) in &core.libs.sources {
         let Ok(path) = fs::canonicalize(p) else { continue };
@@ -216,15 +216,15 @@ pub fn plan(core: &crate::script::Core, src: &str, dir: &std::path::Path) -> Res
         }
         let before = fs::read_to_string(&path).map_err(|e| e.to_string())?;
         if crate::fnv(before.as_bytes()) != *hash {
-            return Err(format!("{} 已改动,请重新预览", relative.display()));
+            return Err(format!("{} changed. Preview again", relative.display()));
         }
         files.push((relative.to_path_buf(), before.clone(), before));
     }
     for k in core.vars.keys() {
-        let param = core.params.iter().find(|p| p["name"].as_str() == Some(k.as_str())).ok_or_else(|| format!("没有参数 {k}"))?;
+        let param = core.params.iter().find(|p| p["name"].as_str() == Some(k.as_str())).ok_or_else(|| format!("No parameter {k}"))?;
         let mut hits = files.iter_mut().filter_map(|(_, _, code)| set(code, k, &param["now"]).map(|text| (code, text)));
-        let Some((code, updated)) = hits.next() else { return Err(format!("找不到 {k} 的缺省值:请在 params 或 tune 里直接写值")) };
-        if hits.next().is_some() { return Err(format!("有多个文件定义了 {k},请先区分参数名")); }
+        let Some((code, updated)) = hits.next() else { return Err(format!("No default value for {k}. Write a literal value in params or tune")) };
+        if hits.next().is_some() { return Err(format!("Several files define {k}. Use distinct parameter names")); }
         *code = updated;
     }
     let edits: Vec<Value> = files.into_iter().filter(|(_, old, new)| old != new).map(|(path, before, after)| json!({"path": path, "before": before, "after": after})).collect();

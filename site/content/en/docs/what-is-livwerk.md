@@ -51,6 +51,6 @@ This has practical consequences:
 
 The [Playground](/playground) runs Livwerk in the browser, with nothing to install. The desktop command line, `livwerk`, runs the same source with threads and a GPU renderer. It also handles packages, project folders and batch work.
 
-These docs describe Livwerk 0.10.0. In this version the command line prints its messages in Chinese. The docs explain them in English and quote the original text where you may need to search for it.
+The output shown in these docs comes from the current version. Livwerk 0.10.0 printed its command-line messages in Chinese; later versions print them in English.
 
 Next: [build your first model](/docs/first-model).

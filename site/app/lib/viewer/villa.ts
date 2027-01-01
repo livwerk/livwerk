@@ -5,6 +5,10 @@ import { pass } from 'three/tsl'
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js'
 import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js'
 import { freeModel, readModel, type Model } from './model'
+import { reuse } from './reuse'
+import { activeView, sceneStage, sceneInfo } from './active'
+import { Display, type DisplayOptions } from './display'
+import { boxOf } from './model'
 
 const shots: Record<string, [number, number, number, number, number, number, number]> = {
   living: [-5.45, 1.55, -0.75, 0.6, 1.6, 4.3, 19],
@@ -57,6 +61,10 @@ export class Villa {
   private pipeline: T.RenderPipeline
   private resize: ResizeObserver
   private model?: Model
+  private display?: Display
+  private settings: DisplayOptions = { scope: 'All', anchor: '', radius: 1, detail: 'Full' }
+  private selected = ''
+  private replan?: ReturnType<typeof setTimeout>
   private frame = 0
   private epoch = 0
   private disposed = false
@@ -119,7 +127,12 @@ export class Villa {
     this.controls.screenSpacePanning = true
     this.controls.minDistance = 0.1
     this.controls.maxDistance = 75
-    this.controls.addEventListener('change', this.invalidate)
+    this.controls.addEventListener('change', () => {
+      this.invalidate()
+      if (!this.display || this.settings.detail === 'Full') return
+      clearTimeout(this.replan)
+      this.replan = setTimeout(() => this.configure({}), 130)
+    })
     this.resize = new ResizeObserver(() => this.fit())
     this.resize.observe(host)
   }
@@ -152,15 +165,53 @@ export class Villa {
     this.fit()
   }
 
+  configure(change: Partial<DisplayOptions>) {
+    Object.assign(this.settings, change)
+    if (change.scope === 'Nearby' && !change.anchor) this.settings.point = this.controls.target.clone()
+    this.display?.plan(this.camera, this.selected)
+    this.sun.shadow.needsUpdate = true
+    this.invalidate()
+  }
+
+  select(id: string) {
+    this.selected = id
+    if (!id || !this.model?.parts.has(id)) return
+    if (this.settings.scope === 'Solo' || this.settings.scope === 'Context') this.configure({ anchor: id })
+    else if (this.settings.detail !== 'Full') this.configure({})
+  }
+
+  focus(id: string) {
+    const parts = this.model?.parts.get(id)
+    if (!parts?.length) return this.look(this.shot)
+    const bounds = boxOf(parts)
+    if (bounds.isEmpty()) return
+    const dir = this.camera.position.clone().sub(this.controls.target).normalize()
+    const distance = Math.max(0.15, bounds.getSize(new T.Vector3()).length() / (1.65 * Math.tan(T.MathUtils.degToRad(this.camera.fov / 2))))
+    bounds.getCenter(this.controls.target)
+    this.camera.position.copy(this.controls.target).addScaledVector(dir, distance)
+    this.controls.update()
+    this.invalidate()
+  }
+
+  pick(x: number, y: number) {
+    if (!this.model || !this.controls.enabled) return ''
+    const rect = this.canvas.getBoundingClientRect()
+    if (!rect.width || !rect.height) return ''
+    const ray = new T.Raycaster()
+    ray.setFromCamera(new T.Vector2(2 * (x - rect.left) / rect.width - 1, 1 - 2 * (y - rect.top) / rect.height), this.camera)
+    const hit = ray.intersectObject(this.model.root)[0]
+    for (let node: T.Object3D | undefined = hit?.object ?? this.display?.pick(ray.ray); node; node = node.parent ?? undefined) {
+      const name = this.model.names.get(node)
+      if (name) return name
+    }
+    return ''
+  }
+
   async load(data: ArrayBuffer, shot: string) {
     const ticket = ++this.epoch
-    const model = await readModel(new GLTFLoader(), data)
+    const model = await readModel(new GLTFLoader(), data, true)
     if (this.disposed || ticket !== this.epoch) return freeModel(model)
-    if (this.model) {
-      this.scene.remove(this.model.root)
-      freeModel(this.model)
-    }
-    this.model = model
+    const old = this.model
     model.root.traverse(o => {
       if (!(o instanceof T.Mesh)) return
       for (const material of [o.material].flat()) {
@@ -171,9 +222,21 @@ export class Villa {
         if (material.map) material.map.anisotropy = 8
       }
     })
+    this.display?.dispose()
+    if (old) {
+      if (activeView.value?.model === old) activeView.value = null
+      this.scene.remove(old.root)
+    }
+    const kept = old ? reuse(old, model) : new Set<T.Object3D>()
+    this.model = model
     this.scene.add(model.root)
+    activeView.value = { model, camera: this.camera, canvas: this.canvas, scene: this.scene, controls: this.controls, touch: this.invalidate }
     this.sun.shadow.needsUpdate = true
     if (shot !== this.shot) this.look(shot)
+    sceneStage.value = this
+    this.display = new Display(model, this.settings, info => { sceneInfo.value = info }, kept)
+    this.scene.add(this.display.context)
+    this.display.plan(this.camera, this.selected)
     await this.paint()
   }
 
@@ -192,6 +255,7 @@ export class Villa {
     this.waiting = true
     const at = performance.now()
     try {
+      if (this.display?.step(this.camera)) this.sun.shadow.needsUpdate = true
       this.pipeline.render()
       await this.device.queue.onSubmittedWorkDone()
       if (!document.hidden && this.pending && performance.now() - at > 450) this.busyFrames++
@@ -199,11 +263,12 @@ export class Villa {
       if (this.busyFrames >= 6) throw new Error('GPU frame time is too high')
     } finally {
       this.waiting = false
-      if (this.pending) { this.pending = false; this.invalidate() }
+      if (this.pending || this.display?.pending) { this.pending = false; this.invalidate() }
     }
   }
 
   async picture() {
+    this.display?.finish()
     this.pipeline.render()
     return new Promise<Blob | null>(resolve => this.canvas.toBlob(resolve))
   }
@@ -212,10 +277,17 @@ export class Villa {
     if (this.disposed) return
     this.disposed = true
     cancelAnimationFrame(this.frame)
+    clearTimeout(this.replan)
+    this.display?.dispose()
+    if (sceneStage.value === this) {
+      sceneStage.value = null
+      sceneInfo.value = null
+    }
     this.resize.disconnect()
     this.controls.dispose()
     this.device.removeEventListener('uncapturederror', this.deviceError)
     this.canvas.remove()
+    if (activeView.value?.model === this.model) activeView.value = null
     if (this.model) freeModel(this.model)
     this.sky.dispose()
     this.sun.shadow.dispose()

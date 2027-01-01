@@ -27,7 +27,7 @@ fn wood(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     let id = args::s(a, "id", "").to_string();
     let tones = a["tones"].as_array().into_iter().flatten().map(|c| rgb(&json!({"c": c}), "c", [0.5; 3])).collect::<Result<Vec<_>, _>>()?;
     if tones.is_empty() {
-        return Err(args::bad("tones", "要至少一种颜色", &a["tones"]));
+        return Err(args::bad("tones", "needs at least one color", &a["tones"]));
     }
     let w = Wood {
         seed: args::u(a, "seed", 1),

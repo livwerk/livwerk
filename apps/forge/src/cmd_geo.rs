@@ -10,7 +10,7 @@ pub fn register(reg: &mut Registry) {
         let id = args::s(a, "id", "");
         let method = args::s(a, "method", "rust").to_string();
         if !["rust", "native", "terrain", "off"].contains(&method.as_str()) {
-            return Err(args::bad("method", "只能是 rust / native / terrain / off", &a["method"]));
+            return Err(args::bad("method", "must be rust, native, terrain or off", &a["method"]));
         }
         let ob = st.obj_mut(id)?;
         ob.lod = (method != "off").then(|| method.clone());

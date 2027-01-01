@@ -55,7 +55,7 @@ impl Way {
             "path" => {
                 let l: Vec<V3> = a["path"].as_array().into_iter().flatten().map(|p| args::v3(&json!({"p": p}), "p", [0.0; 3])).collect::<Result<_, _>>()?;
                 if l.len() < 2 {
-                    return Err(args::bad("path", "要至少两个点", &a["path"]));
+                    return Err(args::bad("path", "needs at least two points", &a["path"]));
                 }
                 let closed = args::b(a, "loop", false);
                 Ok(Way::Path { knots: knots(&l, closed), closed })

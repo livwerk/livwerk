@@ -2,7 +2,7 @@ use crate::cmd_io::{save_png, write_file};
 use crate::fmesh_out::{Sealed, seal};
 use crate::glb_pic::Pic;
 use crate::stage::Stage;
-use crate::{args, budget, glb_out};
+use crate::{args, budget, glb_bake, glb_out};
 use engine_api::{ApiError, Value, json};
 use std::path::Path;
 
@@ -17,10 +17,16 @@ pub fn model(st: &Stage, ids: &[String], a: &Value, path: &Path, (sun, lamps): (
     let path = &home.join(path.file_name().unwrap_or_default());
     let fixed = a["textures"].is_string();
     let pic = match args::s(a, "textures", if studio { "jpg" } else { "png" }) { "ktx2" => Pic::Ktx2, "bc7" => return Err(ApiError::bad_args("GLB textures: use ktx2, png or jpg")), "jpg" => Pic::Jpg, _ => Pic::Png };
-    let prep = |st: &Stage, ids: &[String]| if args::b(a, "bake", studio) { crate::glb_bake::prepare(st, ids, args::u(a, "bake_size", 0)) } else { Ok((None, Vec::new())) };
+    let bake = args::b(a, "bake", if solid { studio } else { !glb_bake::LIVE.load(std::sync::atomic::Ordering::Relaxed) });
+    let (dressed, mut told) = if bake && (!solid || a["bake"] == true) { glb_bake::dress(st, ids, args::u(a, "bake_size", 0))? } else { (None, if !solid && a["bake"] == false { glb_bake::lost::raw(st, ids) } else { Vec::new() }) };
+    if !solid {
+        told.extend(glb_bake::lost::beyond(st, ids));
+    }
+    let (bare, mut st) = (st, dressed.as_ref().unwrap_or(st));
+    let prep = |st: &Stage, ids: &[String]| if bake { glb_bake::prepare(st, ids, args::u(a, "bake_size", 0)) } else { Ok((None, Vec::new())) };
     let write = |st: &Stage, ids: &[String], way: &budget::Way| -> Result<(Vec<u8>, Vec<String>), ApiError> {
         let mut warn = Vec::new();
-        let save = glb_out::Save { pic: way.pic, cover: args::b(a, "cover", false), instancing: args::b(a, "instancing", true), compact: way.compact, pack: way.pack, still: solid, sun, lamps: lamps.clone() };
+        let save = glb_out::Save { pic: way.pic, cover: args::b(a, "cover", false), loose: !fixed, instancing: args::b(a, "instancing", true), compact: way.compact, pack: way.pack, still: solid, sun, lamps: lamps.clone() };
         Ok((glb_out::write_opts(st, ids, &save, &mut warn)?, warn))
     };
     let want = match &a["budget"] {
@@ -35,6 +41,13 @@ pub fn model(st: &Stage, ids: &[String], a: &Value, path: &Path, (sun, lamps): (
             let way = if solid { budget::Way { compact: true, pack: true, ..own } } else { own };
             let tools = budget::Tools { prep: &prep, write: &write };
             let mut f = budget::fit(st, ids, w, way, &tools)?;
+            if bake && !solid && f.over(w) > 1.0 && !glb_bake::lost::plain(bare, ids).is_empty() {
+                let raw = budget::fit(bare, ids, w, way, &budget::Tools { prep: &|_, _| Ok((None, Vec::new())), write: &write })?;
+                if raw.over(w) < f.over(w) * 0.98 {
+                    told = glb_bake::lost::cut(raw.stage.as_ref().unwrap_or(bare), &raw.ids).into_iter().chain(glb_bake::lost::beyond(bare, ids)).collect();
+                    (st, f) = (bare, raw);
+                }
+            }
             let mut tight = w.clone();
             for k in 0..if solid { 4 } else { 0 } {
                 let baked = if f.stage.is_none() { prep(st, ids)?.0 } else { None };
@@ -57,6 +70,7 @@ pub fn model(st: &Stage, ids: &[String], a: &Value, path: &Path, (sun, lamps): (
             (b, [warn, more].concat(), None)
         }
     };
+    warnings.splice(0..0, told);
     let last = fitted.as_ref().and_then(|f| f.stage.as_ref().map(|s| (s, &f.ids)));
     let tris = budget::count(last.map_or(st, |x| x.0), last.map_or(ids, |x| x.1.as_slice()))[0] as usize;
     let mut out = json!({"path": path.display().to_string(), "bytes": bytes.len(), "objects": last.map_or(ids.len(), |x| x.1.len()), "tris": tris, "hash": format!("{:016x}", crate::fnv(&bytes))});
@@ -73,11 +87,11 @@ pub fn model(st: &Stage, ids: &[String], a: &Value, path: &Path, (sun, lamps): (
             save_png(std::path::Path::new(p), &crate::budget_say::compare((st, ids), (s, &f.ids), 640)?)?;
         }
         for w in f.report["stuck"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-            warnings.push(format!("预算没压进去:{w}"));
+            warnings.push(format!("Over budget: {w}"));
         }
     }
     if solid && (!st.gear.is_null() || !st.phys.is_empty()) {
-        warnings.push(".fmesh 只装模型,门轴、滑轨、刚体和碰撞没存:要它们就另存一份 .glb".into());
+        warnings.push(".fmesh stores the model only. Joints, rigid bodies and collision shapes were left out; save a .glb as well to keep them".into());
     }
     if !warnings.is_empty() {
         out["warnings"] = json!(warnings);
@@ -85,7 +99,7 @@ pub fn model(st: &Stage, ids: &[String], a: &Value, path: &Path, (sun, lamps): (
     if !solid && args::b(a, "verify", !studio) {
         match engine_assets::load::load_glb(&bytes) {
             Ok(m) => out["engine_notes"] = json!(m.notes),
-            Err(e) => return Err(ApiError::new("internal", format!("写出的 GLB 引擎读不了:{e}")).with("path", path.display().to_string())),
+            Err(e) => return Err(ApiError::new("internal", format!("Livwerk cannot read back the GLB it wrote: {e}")).with("path", path.display().to_string())),
         }
     }
     Ok(out)

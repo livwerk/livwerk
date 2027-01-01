@@ -86,7 +86,7 @@ fn swap(whole: &Mesh, k: u16, new: &Mesh) -> Mesh {
     out
 }
 
-fn part(m: &Mesh, k: u16) -> Mesh {
+pub(crate) fn part(m: &Mesh, k: u16) -> Mesh {
     let mut out = m.clone();
     let keep: Vec<usize> = (0..m.nt()).filter(|t| m.tri_mat[*t] == k).collect();
     out.idx = keep.iter().flat_map(|t| m.idx[t * 3..t * 3 + 3].to_vec()).collect();

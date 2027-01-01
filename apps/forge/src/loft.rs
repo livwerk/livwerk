@@ -193,12 +193,12 @@ fn thin(rows: &[Vec<V3>], slack: f32) -> Vec<usize> {
 pub fn loft(cuts: &[Cut], h: &How) -> Result<Mesh, String> {
     let n = cuts.len();
     if n < 2 {
-        return Err("至少要两个截面".into());
+        return Err("needs at least two sections".into());
     }
     let rings = matched(&cuts.iter().map(|c| c.ring.clone()).collect::<Vec<_>>());
     let cols = rings[0].len();
     if cols < 3 {
-        return Err("截面至少要三个点".into());
+        return Err("each section needs at least three points".into());
     }
     let set = frames(cuts, h.looped, h.up);
     let place = |i: usize| -> Vec<V3> {

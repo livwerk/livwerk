@@ -41,6 +41,10 @@ pub struct Fitted {
 }
 
 impl Fitted {
+    pub fn over(&self, want: &Want) -> f64 {
+        (0..4).map(|k| self.now[k] / want.most[k]).fold(0.0, f64::max)
+    }
+
     pub fn weigh(&mut self, want: &Want, size: f64) {
         self.now[3] = size;
         if let Some(l) = self.report["did"].as_array_mut() {
@@ -75,7 +79,7 @@ fn number(k: usize, v: &Value) -> Option<f64> {
 
 impl Want {
     pub fn read(v: &Value) -> Result<Want, ApiError> {
-        let names = TARGETS.map(|t| t.0).join("、");
+        let names = TARGETS.map(|t| t.0).join(", ");
         let odd = |why: String| ApiError::bad_args(why).with("got", v.clone()).hint(format!("Use budget(\"mobile-web\"), budget({{ tris: 50000, draws: 60, tex: \"64MB\", file: \"8MB\" }}) or combine them: {{ target: \"web\", file: \"20MB\" }}. Targets: {names}"));
         let mut w = Want { target: String::new(), most: [f64::INFINITY; 4], detail: 1.0, side: 0, near: 0.0 };
         let mut aim = |w: &mut Want, n: &str| -> bool {

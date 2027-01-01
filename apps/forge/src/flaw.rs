@@ -1,5 +1,6 @@
 use crate::audit::Issue;
 use crate::solid::Memo;
+use crate::digest::{Hash, Sink};
 use crate::space::{World, bare};
 use crate::stage::Stage;
 use engine_core_base::fm;
@@ -17,6 +18,10 @@ static FOUND: Memo<Found> = Memo::new();
 
 pub fn trim() {
     FOUND.trim(2);
+}
+
+pub(crate) fn textured(m: &crate::stage::Mat) -> bool {
+    !m.params.contains_key("stock.on") && (m.base_tex.is_some() || m.normal_tex.is_some())
 }
 
 fn pull(m: &Mesh, worn: &[bool]) -> (f32, f32, V3, f32) {
@@ -106,8 +111,15 @@ pub fn flaws(w: &World, st: &Stage) -> Vec<Issue> {
     let got = crate::par::rows(list.len() as u32, &|k| {
         let id = &w.ids[list[k as usize].0 as usize];
         let o = st.objs.peek(id)?;
-        let worn: Vec<bool> = o.mesh.mats.iter().map(|m| st.mats.peek(m).is_some_and(|m| !m.params.contains_key("stock.on") && (m.base_tex.is_some() || m.normal_tex.is_some()))).collect();
-        Some(FOUND.of(st.objs.digest_of(id)? ^ worn.iter().fold(1, |s, x| s << 1 | *x as u128), || Found { pull: if worn.contains(&true) && !st.scans.contains(id) { pull(&o.mesh, &worn) } else { Default::default() }, rough: if o.mesh.nt() < 40_000 { rough(&o.mesh) } else { Default::default() } }))
+        let worn: Vec<bool> = o.mesh.mats.iter().map(|m| st.mats.peek(m).is_some_and(textured)).collect();
+        let check = worn.contains(&true) && !st.scans.contains(id);
+        let mut key = Hash::default();
+        key.bytes(&st.objs.digest_of(id)?.to_le_bytes());
+        key.word(check as u32);
+        if check {
+            worn.iter().for_each(|x| key.word(*x as u32));
+        }
+        Some(FOUND.of(key.end(), || Found { pull: if check { pull(&o.mesh, &worn) } else { Default::default() }, rough: if o.mesh.nt() < 40_000 { rough(&o.mesh) } else { Default::default() } }))
     });
     for ((_, i), f) in list.iter().zip(got).filter_map(|(a, f)| Some((a, f?))) {
         let (n, name) = (&w.nodes[*i as usize], w.name(*i as usize).to_string());

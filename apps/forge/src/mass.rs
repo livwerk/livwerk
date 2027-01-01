@@ -135,7 +135,7 @@ impl Body {
     pub fn bare(&self) -> Option<String> {
         let (n, many) = self.open.first()?;
         let name = Some(self.names[*n as usize].as_str()).filter(|n| !n.is_empty()).unwrap_or("它");
-        Some(format!("{name} 不是封闭的({many} 条边只有一个面{})", if self.open.len() > 1 { format!(",这样的有 {} 件", self.open.len()) } else { String::new() }))
+        Some(format!("{name} is not closed ({many} edges with a single face{})", if self.open.len() > 1 { format!(", {} such parts", self.open.len()) } else { String::new() }))
     }
 
     pub fn volume(&self) -> f64 {

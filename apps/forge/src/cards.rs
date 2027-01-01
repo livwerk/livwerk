@@ -9,7 +9,7 @@ fn card_name(s: &str) -> bool { s.ends_with(".livwerk.json") || s.ends_with(".fo
 type Requirements<'a> = BTreeMap<&'a str, f64>;
 
 fn usage() -> ApiError {
-    ApiError::bad_args("livwerk inspect <可信文件.livwerk.js> --describe --card <新文件.livwerk.json> 或 livwerk inspect <卡片目录> --provide 接口 [--match span=0.128]")
+    ApiError::bad_args("Usage: livwerk inspect <file.livwerk.js> --describe --card <new.livwerk.json>, or livwerk inspect <card folder> --provide <type> [--match span=0.128]")
 }
 
 #[path = "card_detail.rs"]
@@ -31,7 +31,7 @@ pub(crate) fn early(argv: &[String]) -> Option<Result<String, ApiError>> {
             return Some(detail::read(file, rest));
         }
         if args.contains(&"inspect") && args.iter().any(|s| crate::bale::is(s)) {
-            return Some(Err(ApiError::bad_args("livwerk inspect 包.livwerk.zip --describe [--param 名] [--slot 名]")));
+            return Some(Err(ApiError::bad_args("Usage: livwerk inspect package.livwerk.zip --describe [--param name] [--slot name]")));
         }
     }
     if argv.iter().any(|a| a == "--for" || a.starts_with("--for=")) {
@@ -39,7 +39,7 @@ pub(crate) fn early(argv: &[String]) -> Option<Result<String, ApiError>> {
         if args.contains(&"inspect") {
             return Some(match args.as_slice() {
                 ["inspect", dir, "--for", file, "--slot", slot] if clean(slot) => by_slot(dir, file, slot),
-                _ => Err(ApiError::bad_args("写成 livwerk inspect <卡片目录> --for <卡名.livwerk.json|包名.livwerk.zip> --slot handle,不能混用其他查询条件")),
+                _ => Err(ApiError::bad_args("Usage: livwerk inspect <card folder> --for <card.livwerk.json|package.livwerk.zip> --slot handle, without other filters")),
             });
         }
     }
@@ -82,7 +82,7 @@ fn portable(v: &Value) -> bool {
 }
 
 fn bad() -> ApiError {
-    ApiError::bad_args("能力卡无效、含路径或过大;只接受 format 1、64 KiB 内的本地工厂卡")
+    ApiError::bad_args("Invalid card, or it contains paths or is too large. Only local factory cards of format 1 up to 64 KiB are accepted")
 }
 
 fn valid(v: &Value) -> bool {
@@ -105,8 +105,8 @@ pub(super) fn save(file: &Path, out: &str, description: &str) -> Result<String, 
     let v = describe_card(file, description)?;
     let text = v.to_string();
     if text.len() > SIZE as usize { return Err(bad()); }
-    let mut f = File::create_new(target).map_err(|e| ApiError::bad_args(format!("能力卡只写新文件:{e}")))?;
-    f.write_all(text.as_bytes()).map_err(|e| ApiError::bad_args(format!("写能力卡失败:{e}")))?;
+    let mut f = File::create_new(target).map_err(|e| ApiError::bad_args(format!("Cards are only written to new files: {e}")))?;
+    f.write_all(text.as_bytes()).map_err(|e| ApiError::bad_args(format!("Cannot write the card: {e}")))?;
     Ok(text)
 }
 
@@ -197,9 +197,9 @@ fn candidate(card: &Value, name: &str, required: &Requirements) -> Value {
     result
 }
 
-fn io(e: std::io::Error) -> ApiError { ApiError::bad_args(format!("读取本地能力卡失败:{e}")) }
+fn io(e: std::io::Error) -> ApiError { ApiError::bad_args(format!("Cannot read the card: {e}")) }
 
-fn unsafe_path() -> ApiError { ApiError::bad_args("只接受本地普通目录和文件,不支持链接、上级跳转或设备路径") }
+fn unsafe_path() -> ApiError { ApiError::bad_args("Only plain local folders and files are accepted, without links, parent segments or device paths") }
 
 fn open(path: &Path, dir: bool) -> Result<File, ApiError> { open_limited(path, dir, SIZE) }
 
@@ -286,17 +286,17 @@ fn list(root: &Path, demand: Option<&str>) -> Result<Vec<String>, ApiError> {
     let mut names = Vec::new();
     let mut hits = 0;
     for (i, item) in fs::read_dir(root).map_err(io)?.enumerate() {
-        if i >= 1024 { return Err(ApiError::bad_args("目录最多 1024 项")); }
+        if i >= 1024 { return Err(ApiError::bad_args("A folder may hold at most 1024 entries")); }
         let name = item.map_err(io)?.file_name();
         let Some(name) = name.to_str() else { continue };
         if demand == Some(name) { hits += 1; }
         if !card_name(name) { continue; }
         if !leaf(name) { return Err(unsafe_path()); }
-        if names.len() >= 128 { return Err(ApiError::bad_args("最多 128 张卡")); }
+        if names.len() >= 128 { return Err(ApiError::bad_args("At most 128 cards")); }
         names.push(name.to_owned());
     }
     if demand.is_some() && hits != 1 {
-        return Err(ApiError::bad_args("请精确填写同目录唯一的需求卡或附卡包文件名,区分大小写"));
+        return Err(ApiError::bad_args("Give the exact, case-sensitive name of the one requirement card or package in the same folder"));
     }
     names.sort();
     Ok(names)
@@ -334,7 +334,7 @@ fn read_card(path: &Path, total: &mut usize, strict: bool) -> Result<Value, ApiE
 
 fn parse_card(bytes: &[u8], strict: bool) -> Result<Value, ApiError> {
     let card: Value = serde_json::from_slice(bytes).map_err(|_| bad())?;
-    if (strict || card.get("package").is_some()) && !unique(bytes, &card) { return Err(ApiError::bad_args("能力卡含重复 JSON 字段")); }
+    if (strict || card.get("package").is_some()) && !unique(bytes, &card) { return Err(ApiError::bad_args("The card has duplicate JSON fields")); }
     if !valid(&card) { return Err(bad()); }
     Ok(card)
 }
@@ -348,17 +348,17 @@ fn by_slot(dir: &str, file: &str, slot: &str) -> Result<String, ApiError> {
     let path = root.join(file);
     let card = if zip { bundle::read_counted(&path, &mut total)? }
         else { read_card(&path, &mut total, true)? };
-    let incomplete = || ApiError::bad_args("需求卡槽位摘要缺失、截断或数量不一致");
-    let missing = || ApiError::bad_args(format!("需求卡没有声明槽位 {slot}"));
+    let incomplete = || ApiError::bad_args("The slot summary of the requirement card is missing, truncated or inconsistent");
+    let missing = || ApiError::bad_args(format!("The requirement card declares no slot {slot}"));
     let count = card["slotCount"].as_u64().ok_or_else(incomplete)?;
     if count == 0 && card.get("slots").is_none() { return Err(missing()); }
     let slots = card["slots"].as_object().ok_or_else(incomplete)?;
     if count > 32 || count != slots.len() as u64 { return Err(incomplete()); }
     let d = slots.get(slot).ok_or_else(missing)?;
     let kind = d["type"].as_str().filter(|s| interface(s)).ok_or_else(|| {
-        ApiError::bad_args("槽位 type 缺失、截断或不能表示为 --provide")
+        ApiError::bad_args("The slot type is missing, truncated or cannot be used as --provide")
     })?;
-    let unsupported = || ApiError::bad_args("槽位约束不能精确表示为 --match,只支持最多 16 个公开参数的有限数值");
+    let unsupported = || ApiError::bad_args("The slot constraints cannot be expressed as --match. Up to 16 public parameters with finite numbers are supported");
     if d.as_object().unwrap().keys().any(|k| !matches!(k.as_str(), "type" | "note" | "match" | "replacement" | "derived")) {
         return Err(unsupported());
     }
@@ -393,6 +393,6 @@ fn search(root: &Path, names: &[String], kind: &str, required: &Requirements, so
         if card["provide"] == kind { candidates.push(candidate(card, name, required)); }
     }
     let out = json!({"provide":kind,"match":required,"scanned":names.len(),"candidates":candidates}).to_string();
-    if out.len() > SIZE as usize { return Err(ApiError::bad_args("查询输出超过 64 KiB,请拆分目录")); }
+    if out.len() > SIZE as usize { return Err(ApiError::bad_args("The result exceeds 64 KiB. Split the folder")); }
     Ok(out)
 }

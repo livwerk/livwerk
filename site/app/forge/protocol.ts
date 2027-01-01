@@ -6,6 +6,9 @@ export interface Mood { draft: boolean; detail: number | string | null; off: str
 
 export interface Ask extends Mood {
   id: number
+  preview: boolean
+  cold: boolean
+  isolate?: string
   files: Record<string, string>
   invalid: Record<string, { line: number; column: number; text: string }>
   entry: string
@@ -14,10 +17,13 @@ export interface Ask extends Mood {
   sketch: boolean
 }
 
+export interface Block { key: string; bytes?: ArrayBuffer; length?: number }
+export type Work = Omit<Ask, 'files'> & { sources: [string, Blob][]; reuse: string[] }
+
 export type ToWorker =
   | { type: 'open'; module: WebAssembly.Module; kit: string }
   | { type: 'wake'; memory: ArrayBuffer | null; mood: Mood }
-  | { type: 'run'; ask: Ask }
+  | { type: 'run'; ask: Work }
 
 export interface Failure {
   key: string
@@ -31,6 +37,8 @@ export interface Failure {
 export interface Outcome {
   id: number
   glb: ArrayBuffer | null
+  blocks?: Block[]
+  split?: boolean
   report: Record<string, unknown> | null
   lines: Record<string, Spot>
   failure: Failure | null

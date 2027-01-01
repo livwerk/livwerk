@@ -26,38 +26,38 @@ pub fn register(reg: &mut Registry) {
 fn axis(a: &Value, key: &str, n: usize) -> Result<Vec<usize>, ApiError> {
     let Some(v) = a.get(key) else {
         if n > MAX_POINTS / 2 {
-            return Err(ApiError::bad_args("地形过大,请用 cols / rows 分块"));
+            return Err(ApiError::bad_args("Terrain too large. Split it with cols / rows"));
         }
         return Ok((0..n).collect());
     };
     let indices = v.as_array().and_then(|l| l.iter().map(|x| x.as_u64().and_then(|i| usize::try_from(i).ok())).collect::<Option<Vec<_>>>());
     indices
         .filter(|s| s.len() >= 2 && s[s.len() - 1] < n && s.windows(2).all(|p| p[0] < p[1]))
-        .ok_or_else(|| args::bad(key, format!("要给至少两个递增的整数,范围 0 … {}", n - 1), v))
+        .ok_or_else(|| args::bad(key, format!("needs at least two increasing integers in 0 … {}", n - 1), v))
 }
 
 const MAX_POINTS: usize = 4_194_304;
 
 fn read_tile(a: &Value, file: &mut (impl Read + Seek)) -> Result<Mesh, ApiError> {
     let io = |e| io_err("read height map", std::path::Path::new(args::s(a, "path", "")), e);
-    let len = usize::try_from(file.seek(SeekFrom::End(0)).map_err(io)?).map_err(|_| ApiError::bad_args("高度图文件过大"))?;
-    let integer = |k: &str| a[k].as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| args::bad(k, "要是非负整数", &a[k]));
+    let len = usize::try_from(file.seek(SeekFrom::End(0)).map_err(io)?).map_err(|_| ApiError::bad_args("Height map file too large"))?;
+    let integer = |k: &str| a[k].as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| args::bad(k, "must be a non-negative integer", &a[k]));
     let skip = if a.get("skip").is_some() { integer("skip")? } else { 0 };
-    let len = len.checked_sub(skip).ok_or_else(|| args::bad("skip", "超过文件长度", &a["skip"]))?;
+    let len = len.checked_sub(skip).ok_or_else(|| args::bad("skip", "exceeds the file length", &a["skip"]))?;
     let w = integer("width")?;
     if w < 2 || w > len / 8 || len % (4 * w) != 0 {
-        return Err(args::bad("width", format!("去掉文件头后有 {} 字节,需要完整的 float32 行,至少 2 行 2 列", len), &a["width"]));
+        return Err(args::bad("width", format!("leaves {} bytes after the header. Complete float32 rows are required, at least 2 × 2", len), &a["width"]));
     }
     let h = len / (4 * w);
     let step = args::pos(a, "step", 1.)?;
     let inset = args::f(a, "inset", 0.);
     if !(0.0..0.5).contains(&inset) {
-        return Err(args::bad("inset", "要在 [0, 0.5) 内", &a["inset"]));
+        return Err(args::bad("inset", "must be in [0, 0.5)", &a["inset"]));
     }
     let xs = axis(a, "cols", w)?;
     let zs = axis(a, "rows", h)?;
     if xs.len().saturating_mul(zs.len()) > MAX_POINTS {
-        return Err(ApiError::bad_args("一块超过 4194304 个点,用 cols / rows 分块或抽稀"));
+        return Err(ApiError::bad_args("More than 4194304 points in one block. Split or thin it with cols / rows"));
     }
     let x0 = xs[0].saturating_sub(1);
     let x1 = (xs[xs.len() - 1] + 1).min(w - 1);
@@ -93,7 +93,7 @@ fn read_tile(a: &Value, file: &mut (impl Read + Seek)) -> Result<Mesh, ApiError>
         let i = j * stride_bytes + col * 4;
         let z = rows[j];
         let y = f32::from_le_bytes(data[i..i + 4].try_into().unwrap());
-        if y.is_finite() { Ok(y) } else { Err(ApiError::bad_args(format!("高度图第 {z} 行第 {x} 列不是有限数(从 0 起)"))) }
+        if y.is_finite() { Ok(y) } else { Err(ApiError::bad_args(format!("Height map row {z}, column {x} (from 0) is not a finite number"))) }
     };
     let uv = |k: usize, s: &[usize]| inset + (1. - 2. * inset) * ((k - s[0]) as f32 / (s[s.len() - 1] - s[0]) as f32);
     let mut mesh = Mesh::new();
@@ -109,7 +109,7 @@ fn read_tile(a: &Value, file: &mut (impl Read + Seek)) -> Result<Mesh, ApiError>
             let p = [x as f32 * step, height(x, i, line)?, z as f32 * step];
             let n = norm_or([-dx, step, -dz], Y);
             if !p.iter().chain(&n).all(|v| v.is_finite()) {
-                return Err(ApiError::bad_args("高度或间距过大,地形顶点溢出"));
+                return Err(ApiError::bad_args("Height or spacing too large: terrain vertices overflow"));
             }
             let k = mesh.push(p, n, [uv(x, &xs), uv(z, &zs)], [255; 4]);
             if i > 0 && j > 0 {

@@ -139,11 +139,12 @@ impl Soup {
 
 impl RScene {
     pub fn build(st: &Stage, ids: &[String], posed: &Posed) -> RScene {
-        RScene::with(st, ids, posed, true, None)
+        RScene::staged(st, ids, posed, None)
     }
 
     pub fn staged(st: &Stage, ids: &[String], posed: &Posed, set: Option<(Mesh, engine_core_trace::Mat)>) -> RScene {
-        RScene::with(st, ids, posed, true, set)
+        let own = crate::glb_bake::shown(st, ids, &|i| posed.contains_key(i));
+        RScene::with(own.as_ref().unwrap_or(st), ids, posed, true, set)
     }
 
     pub fn bare(st: &Stage, ids: &[String], posed: &Posed) -> RScene {

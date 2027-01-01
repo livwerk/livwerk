@@ -143,7 +143,7 @@ pub fn serve(stamp: &str, extra: &[&dyn Plugin]) -> i32 {
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::cli::main_with(argv, extra)));
         let [out, err] = voice::take();
         let bad = done.is_err();
-        let _ = writeln!(back, "{}", json!({"code": done.unwrap_or(1), "out": out, "err": if bad { err + "出错:这一趟崩了,常驻的那份已经退出,再跑一次就是新的\n" } else { err }}));
+        let _ = writeln!(back, "{}", json!({"code": done.unwrap_or(1), "out": out, "err": if bad { err + "Error: this run crashed and the resident process has exited. Run again to start a new one\n" } else { err }}));
         if bad {
             break;
         }

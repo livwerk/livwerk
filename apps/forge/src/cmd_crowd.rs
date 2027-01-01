@@ -30,7 +30,7 @@ fn sorts(st: &Stage, a: &Value) -> Result<(Vec<Sort>, Vec<Kind>), ApiError> {
             (lo, hi) = (vmin(lo, l), vmax(hi, h));
         }
         if ids.is_empty() || lo[0] > hi[0] {
-            return Err(args::bad("kinds", "里有一种是空的:每种写物体名,或 {ids: [物体名…], part: 占几份}", k));
+            return Err(args::bad("kinds", "has an empty kind. Give each an object name or {ids: [names…], part: share}", k));
         }
         let low = lo[1].max(0.0) + (hi[1] - lo[1].max(0.0)) * 0.08;
         let mut foot = 0f32;
@@ -44,7 +44,7 @@ fn sorts(st: &Stage, a: &Value) -> Result<(Vec<Sort>, Vec<Kind>), ApiError> {
         kinds.push(Kind { part: args::f(k, "part", 1.0).max(0.0), lo, hi, foot: if foot > 0.0 { foot } else { ((hi[0] - lo[0]).max(hi[2] - lo[2])) * 0.5 } });
     }
     if kinds.is_empty() || kinds.iter().all(|k| k.part <= 0.0) {
-        return Err(args::bad("kinds", "要至少一种东西", &a["kinds"]));
+        return Err(args::bad("kinds", "needs at least one kind", &a["kinds"]));
     }
     Ok((names, kinds))
 }
@@ -56,11 +56,11 @@ fn how(a: &Value) -> Result<How, ApiError> {
         Value::Number(n) => Turn::Step(n.as_f64().unwrap_or(90.0) as f32),
         Value::Array(_) => { let p = pair(a, "turn", [0.0; 2]); Turn::Span(p[0], p[1]) }
         Value::Bool(false) => Turn::None,
-        v => return Err(args::bad("turn", "写 \"any\"(随便转)、90(按 90 度一档)、[-10, 10](几度到几度)或 false(不转)", v)),
+        v => return Err(args::bad("turn", "must be \"any\", a step such as 90, a range such as [-10, 10] in degrees, or false", v)),
     };
     let size = pair(a, "scale", [1.0; 2]);
     if size[0] <= 0.0 {
-        return Err(args::bad("scale", "要大于 0", &a["scale"]));
+        return Err(args::bad("scale", "must be greater than 0", &a["scale"]));
     }
     Ok(How {
         count: a["count"].as_u64().map(|n| n as usize),
@@ -111,7 +111,7 @@ pub(crate) fn ban(st: &Stage, a: &Value, lo: V2, hi: V2) -> Result<Ban, ApiError
     for s in v["spots"].as_array().into_iter().flatten() {
         let n = args::floats(&json!({"n": s}), "n");
         if n.len() != 3 {
-            return Err(args::bad("avoid", "的 spots 每个写 [x, z, 半径]", s));
+            return Err(args::bad("avoid", "spots must be [x, z, radius]", s));
         }
         b.disc([n[0], n[1]], n[2]);
     }
@@ -135,7 +135,7 @@ fn map_of(a: &Value, lo: V2, hi: V2) -> Result<Option<Map>, ApiError> {
     }
     let (w, vals) = (args::u(v, "w", 0) as usize, args::floats(v, "v"));
     if w < 2 || vals.len() < w * 2 || vals.len() % w != 0 {
-        return Err(args::bad("map", "写图片路径(白的地方密),或 {w: 每行几个, v: [0 … 1]}", v));
+        return Err(args::bad("map", "must be an image path (white is dense) or {w: columns, v: [0 … 1]}", v));
     }
     Ok(Some(Map { w, h: vals.len() / w, v: vals, lo, hi }))
 }
@@ -145,9 +145,9 @@ fn shortfall(want: usize, got: usize, t: &Told, h: &How) -> String {
     let k = (got.max(1) as f32 / want as f32).sqrt();
     let wide = |x: f32| (x * k * 20.0).floor() / 20.0;
     let open = t.open.round();
-    let mut s = format!("要 {want} 件,只放下 {got} 件:能放的地方有 {open} 平方米(整片 {} 平方米,其余被避开、坡度或边界挡掉)", t.area.round());
+    let mut s = format!("Asked for {want}, placed {got}: {open} m² is free (of {} m²; the rest is avoided, too steep or outside)", t.area.round());
     if t.tight > t.shut / 4 && g[1] > 0.0 {
-        s.push_str(&format!("。间隔 [{}, {}] 太大,改成 [{}, {}] 或把地方放大到约 {} 平方米", g[0], g[1], wide(g[0]), wide(g[1]), (t.area / (k * k) as f64).round()));
+        s.push_str(&format!(". The spacing [{}, {}] is too large. Use [{}, {}] or enlarge the area to about {} m²", g[0], g[1], wide(g[0]), wide(g[1]), (t.area / (k * k) as f64).round()));
     }
     s
 }
@@ -220,7 +220,7 @@ pub fn register(reg: &mut Registry) {
             };
             if land.is_empty() {
                 if edge.is_empty() {
-                    return Err(args::bad("on", "要写撒在哪:on 给地面、墙这样的物体,或 area 给 [宽, 深](米)", &a["on"]));
+                    return Err(args::bad("on", "needs a place: on with a ground or wall object, or area with [width, depth] in meters", &a["on"]));
                 }
                 let (p, t) = engine_core_mesh::poly::triangulate(&edge, &[]);
                 let y = args::v3(a, "at", [0.0; 3])?[1];
@@ -242,7 +242,7 @@ pub fn register(reg: &mut Registry) {
         let tris: usize = ids.iter().map(|i| st.objs[i].mesh.nt() * st.objs[i].copies()).sum();
         let mut out = json!({"id": id, "placed": puts.len(), "kinds": n, "objects": ids, "tris": tris});
         if let Some(w) = h.count.filter(|w| puts.len() < *w) {
-            out["short"] = json!(if told.area > 0.0 { shortfall(w, puts.len(), &told, &h) } else { format!("要 {w} 件,只放下 {} 件:其余的位置被避开了", puts.len()) });
+            out["short"] = json!(if told.area > 0.0 { shortfall(w, puts.len(), &told, &h) } else { format!("Asked for {w}, placed {}: the other positions are avoided", puts.len()) });
         }
         Ok(out)
     })
@@ -279,6 +279,6 @@ pub fn register(reg: &mut Registry) {
 fn pair_of(a: &Value, key: &str) -> Result<V2, ApiError> {
     match args::floats(a, key)[..] {
         [x, y] if x > 0.0 && y > 0.0 => Ok([x, y]),
-        _ => Err(args::bad(key, "要写 [宽, 高](米)", &a[key])),
+        _ => Err(args::bad(key, "must be [width, height] in meters", &a[key])),
     }
 }

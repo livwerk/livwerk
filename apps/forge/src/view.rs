@@ -18,7 +18,7 @@ pub enum Mode {
 }
 
 impl Mode {
-    pub const NAMES: &'static str = "shaded(上色)、normal(法线)、uv(UV 棋盘格,看拉伸和接缝)、wire(带网格线)、id(每个物体一种颜色)、zebra(斑马纹,看曲面接得顺不顺)";
+    pub const NAMES: &'static str = "shaded, normal, uv (checkerboard for stretch and seams), wire, id (one color per object), zebra (stripes show surface continuity)";
     pub fn parse(s: &str) -> Result<Mode, ApiError> {
         Ok(match s {
             "shaded" => Mode::Lit,
@@ -27,7 +27,7 @@ impl Mode {
             "wire" => Mode::Wire,
             "id" => Mode::Id,
             "zebra" => Mode::Zebra,
-            _ => return Err(ApiError::bad_args(format!("不认识看法 {s}")).hint(format!("可用的看法:{}", Mode::NAMES))),
+            _ => return Err(ApiError::bad_args(format!("Unknown view mode {s}")).hint(format!("Available: {}", Mode::NAMES))),
         })
     }
 }

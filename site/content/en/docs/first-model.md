@@ -15,7 +15,7 @@ import { box } from "livwerk"
 const base = box("base", { size: [0.16, 0.016, 0.16] })
 ```
 
-Livwerk 0.10.0 requires an explicit import in each file that uses modeling functions. The runtime provides `"livwerk"` as a built-in module in the Playground and on the command line. There is nothing to install for this import. The npm package `@livwerk/cli` provides the `livwerk` command, not the functions you import in a model.
+Each file that uses modeling functions must import them. The runtime provides `"livwerk"` as a built-in module in the Playground and on the command line. There is nothing to install for this import. The npm package `@livwerk/cli` provides the `livwerk` command, not the functions you import in a model.
 
 Sizes are in meters, written as width, height, depth. The first argument is a name. Names show up in error messages and in the exported file, so use real ones.
 

@@ -76,7 +76,7 @@ pub fn relate(core: &Core, w: &World, a: &Value) -> Result<Value, ApiError> {
             let k = (0..3).max_by(|x, y| { let g = |k: usize| (qa[k] - hi[k]).max(lo[k] - qb[k]); g(*x).total_cmp(&g(*y)) }).unwrap_or(0);
             let (from, to) = if qa[k] >= hi[k] { (hi[k], qa[k]) } else { (qb[k], lo[k]) };
             if to - from < 1e-4 {
-                return Err(ApiError::bad_args(format!("{} 和 {} 之间没有空当", w.sum(&own), w.sum(&other))));
+                return Err(ApiError::bad_args(format!("No gap between {} and {}", w.sum(&own), w.sum(&other))));
             }
             let (a, b) = (vmin(lo, qa), vmax(hi, qb));
             let both: Vec<u32> = own.iter().chain(&other).copied().collect();
@@ -88,7 +88,7 @@ pub fn relate(core: &Core, w: &World, a: &Value) -> Result<Value, ApiError> {
             }).map(|x| x.0).collect();
             json!(l)
         }
-        x => return Err(ApiError::not_found(format!("scene 没有 {x}"))),
+        x => return Err(ApiError::not_found(format!("Unknown scene relation {x}"))),
     })
 }
 

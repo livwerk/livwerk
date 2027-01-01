@@ -88,14 +88,14 @@
     return map;
   };
 
-  const put = (key, id, f) => engine.call("__unit", { op: "put", key, names: [id], list: [Fr.placed(f)] });
+  const put = ({ key, tint }, id, f) => engine.call("__unit", { op: "put", key, mat: tint, names: [id], list: [Fr.placed(f)] });
   const many = (l) => [...l.reduce((m, k) => m.set(k.name, (m.get(k.name) ?? 0) + 1), new Map())].map(([n, c]) => n + (c > 1 ? "×" + c : "")).join(", ");
   const lay = (k, host, step, bare, whose) => {
     if (k.kind === "group") return k.kids.filter((q) => !q.hidden).flatMap((q) => lay(q, host, step, bare, whose));
     const id = "_csg" + ++count;
     whose.set(id, k);
     if (k.kind === "csg" && !K.organic(k)) {
-      put(knit(k, bare).key, id, k.seen(host));
+      put(knit(k, bare), id, k.seen(host));
       return [id];
     }
     const opts = k.opts;
@@ -128,7 +128,7 @@
     }
     if (r.open) fail(K.say(whose.get(id)) + " is an open sheet with a boundary near " + where(r.open.at) + ". Give it thickness first");
     if (!r.tris) throw new Error(K.say(p) + " after " + SAY[more.op] + " has nothing left. Check the placement of " + many(rest.map((x) => whose.get(x))) + " in the scene");
-    if (r.missed && !K.baring) engine.call("__warn", K.say(p) + " " + SAY[more.op] + ":" + many(r.missed.map((x) => whose.get(x))) + " did not intersect it; " + (more.op === "union" ? "the union still has separate pieces" : "nothing was removed"));
+    if (r.missed && !K.baring) engine.call("__warn", K.say(p) + " " + SAY[more.op] + ": " + many(r.missed.map((x) => whose.get(x))) + " did not intersect it; " + (more.op === "union" ? "the union still has separate pieces" : "nothing was removed"));
     call("mesh.delete", { ids: rest });
     return r;
   };
@@ -142,7 +142,7 @@
         if (!i) return join(lay(p.kids[0], host, null, bare, whose));
         const id = "_csg" + ++count;
         whose.set(id, host);
-        put(knit(before(p, i), bare).key, id, Fr.ID);
+        put(knit(before(p, i), bare), id, Fr.ID);
         return id;
       };
       let id, r;
@@ -169,18 +169,21 @@
       [K.baring, K.quiet] = was;
     }
   });
-  const knit = (p, how) => {
-    const t = K.tell(p), woven = t.mats.filter(K.grained), bare = how === 1 && !woven.length ? 0 : how, s = p.spec.steps.at(-1), fine = bare > 1 ? 0 : [[...new Set(all(p).map(K.slackOf))], all(p).map((k) => joints(p).get(k) ?? 0)], id = (p.real ?? p).name + " " + called(s.op) + " " + many(p.kids.slice(start(p, p.spec.steps.length - 1)));
-    const had = engine.call("__unit", { op: "find", id, hush: bare > 0, desc: JSON.stringify(["csg", bare, fine, t.core]), mats: bare ? [] : woven, objs: t.objs });
+  const knit = (p, how, pose) => {
+    const t = K.tell(p, true), woven = t.mats.filter(K.grained), bare = how === 1 && !woven.length ? 0 : how, s = p.spec.steps.at(-1), fine = bare > 1 ? 0 : [[...new Set(all(p).map(K.slackOf))], all(p).map((k) => joints(p).get(k) ?? 0)], id = (p.real ?? p).name + " " + called(s.op) + " " + many(p.kids.slice(start(p, p.spec.steps.length - 1)));
+    const had = engine.call("__unit", { op: "find", id, ...K.traceOf(p, pose, K.batch), step: p.spec.steps.length, mat: t.tint, hush: bare > 0, desc: toArgs(["csg", bare, fine, t.core]), mats: bare ? [] : woven, objs: t.objs });
     const k = had.names ? had : make(p, had.key, bare);
     if (bare < 2 && !costs.has(s)) costs.set(s, { ms: k.ms, kept: !!had.names });
-    return { key: k.key, ...JSON.parse(k.map) };
+    return { key: k.key, tint: t.tint, ...JSON.parse(k.map) };
   };
-  K.weave = (p, id) => put(knit(p, K.feeling ? 1 : 0).key, id, p.world());
+  K.weave = (p, id) => {
+    const f = p.world();
+    put(knit(p, K.feeling ? 1 : 0, f), id, f);
+  };
   K.bare = (p) => {
     if (p.bared?.stamp !== (p.stamp ?? 0) || !temps.includes(p.bared.id)) {
       const k = knit(p, 2), id = "_csg" + ++count;
-      put(k.key, id, Fr.ID);
+      put(k, id, Fr.ID);
       temps.push(id);
       p.bared = { stamp: p.stamp ?? 0, id, box: k.box };
     }

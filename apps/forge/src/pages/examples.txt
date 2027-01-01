@@ -1,51 +1,118 @@
-ball ball("灯", { radius: 0.02, mat: mat.emissive({ temperature: 2700 }) })
-box box("盖", { size: [1.05, 0.16, 1.05], round: 0.02, mat: mat.plastic({ color: "#b70e32" }) }).on(body)
-cyl cyl("帽", { radius: 0.03, height: 0.02, segs: 6 })
-cone cone("尖", { radius: 0.1, height: 0.3 })
-rod rod("杆", { radius: 0.01, height: 0.8 })
-torus torus("箍", { radius: 0.3, tube: 0.01 })
-lathe lathe("瓶", { profile: [[0.034, 0], [0.072, 0.08], [0.026, 0.19], [0.04, 0.24]], curve: true })
-revolve revolve("树冠", { profile: [[0.92, 0], [0.42, 0.6], [0.04, 1]], curve: true, wave: { count: 12, radius: 0.04, height: 0.05 } })
-plate plate("牌", { outline: [[0, 0], [0.4, 0], { at: [0.4, 0.2], round: 0.03 }, [0, 0.2]], depth: 0.01, holes: [[[0.18, 0.08], [0.22, 0.08], [0.22, 0.12], [0.18, 0.12]]] })
-slab slab("台面", { outline: [[-0.6, -0.3], [0.6, -0.3], [0.6, 0.3], [-0.6, 0.3]], depth: 0.03 })
-limb limb("枝", { path: [[0, 0, 0], [0.1, 0.4, 0], [0.3, 0.6, 0]], radius: [0.03, 0.01] })
-tube tube("串", { path: 点, loop: true, radius: 0.007 });tube("框", { path: 四角, section: [[0, 0], [0.03, 0], [0.03, 0.02], [0, 0.02]], loop: true, curve: false })
-ribbon ribbon("带", { path: [[0, 0, 0], [0.2, 0.2, 0], [0.4, 0, 0]], width: [0.08, 0.16, 0.08], thick: 0.01, side: [0, 0, 1] })
-words words("字", { text: "福", size: 0.2, depth: 0.02 }).against(门.front, { u: 0, v: 0.3 })
-solid solid("四面体", { pos: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], tris: [[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]], mat: { color: "#c0c0c0" }, crease: 5 })  三个下标一面,逆着看反了会报里外翻
-gem gem("钻", { radius: 0.01, cut: "brilliant", color: "#eef6ff" }).on(戒指, { by: "origin" })
-loft loft("船壳", { sections: [{ at: [0, 0, 0], section: 0.1 }, { at: [0, 0.5, 0], section: 0.3, turn: 15 }, { at: [0, 0.8, 0], point: true }], curve: true })
-surface surface("帆", { fn: (u, v) => [u * 2 - 1, v, 0.3 * sind(180 * u) * sind(180 * v)], u: 64, v: 32, thick: 0.004 })
-sweep sweep("线脚", { path: 门.outline("front").offset(-0.08), profile: "ogee", size: 0.025, mat: mat.brass() })
-profile plate("一截", { outline: profile("cove", 0.05), depth: 0.4 })
-panel panel("盖板", { base: 壳, inside: { from: "top", line: [[-0.3, -0.2], [0.3, -0.2], [0.3, 0.2], [-0.3, 0.2]] }, gap: 0.004, hem: 0.015, thick: 0.001 })
-fill fill("补面", { edges: [盖.edge("front"), 翼.edge([0.4, 0.6, 0.2])], smooth: 2 })
-sheet sheet("罩", { lines: [[[0, 0, 0], [0.5, 0.2, 0], [1, 0, 0]], [[0, 0.1, 1], [0.5, 0.4, 1], [1, 0.1, 1]]], thick: 0.003 })
-group group("礼盒", [盒, 盖, 蝴蝶结], { mat: { color: "#b70e32" } }).on(桌)
-union union("身", 头, 躯, { blend: 0.04, mat: { color: "#f2f5f8" } })
-subtract body.subtract(cyl("孔", { radius: 0.01, height: 1 }).at([0.2, 0, 0]), { chamfer: 0.002 })
-along along(树, { path: "ring", from: 0.2, wave: 0.07, waves: 9, count: 27, offset: 0.012 }, (at, i) => ball("灯", { radius: 0.02, key: i, tags: "light" }).center(at))
-pattern pattern(盒.front, { motif: "star", size: 0.07, layout: "diamond", spacing: 0.2, margin: 0.05, avoid: 缎带, mat: mat.gold() })
-variation variation({ seed: 42, scale: 0.04, rotation: 3, color: 0.05 })(彩球)
-theme const T = theme({ classic: { primary: "#086755", accent: mat.gold() }, nordic: { primary: "#23406b", accent: mat.silver() } })
-distribute distribute(书, { between: [左板.right, 右板.left], mode: "equalGap" })
-fitInside fitInside(瓶, 盒, { padding: 0.02 })
-around around({ count: 6, radius: 0.4 }, (at, i) => leg.on(座, at))
-row row({ count: 5, gap: 0.3 }, (at, i) => ball("珠", { radius: 0.05 }).on(杆, at))
-params const P = params({ h: { value: 0.7, min: 0.4, max: 1.2, note: "高(米)" } })
-render render("studio", { look: 椅, from: { left: 30, up: 12 }, size: [1280, 960] })
-look 壶.look({ color: "#b4693c", rough: 0.28, on: [{ noise: 40, color: "#6b3a22", mix: 0.6 }] })
-.on 盖.on(盒, { sink: 0 });眼.on(头.front.turn({ left: 21, up: 14 }))
-.against 星.against(盒.left, { u: 0.2, v: 0.1, spin: 15 })
-.pin 结.pin(盖.top, { by: "origin" })
-.connect 轮.connect(车.socket("前左"), { by: "right", spin: 30 })
-.socket 车.socket("前左", { at: 车.left.slide({ front: 1.2, down: 0.2 }), size: [0.5, 0.7], depth: 0.02 })
-.surface ball("灯", { radius: 0.02 }).on(树.surface({ height: "40%", azimuth: 30 }))
-.freeSpace 瓶.at(架.freeSpace({ size: [0.2, 0.35, 0.2], gap: 0.01 })[0])
-.modifier body.modifier("bend").set({ front: 25 });body.modifier("noise").disable()
-.state 盒.state("开", { 盖: { up: 0.4, spin: 20 } }).state("关", { 盖: { up: 0 } })
-.onClick 盒.onClick(() => 盒.toggle("开", "关"))
-.select scene.select({ tag: "light" }).adjust({ glow: { temperature: 3500, power: 3 } })
-scene.select scene.select("Tree.Bauble").grow(1.2)
-scene.nearest scene.nearest(树, { n: 3 })  → [{ who, gap, side }]
-assemble assemble("接头", [法兰, 螺栓], [{ coaxial: [螺栓, 法兰.hole("孔")] }, { mate: [螺栓.bottom, 法兰.top] }])
+## gem
+import { box, gem, torus } from "livwerk"
+const stand = box("stand", { size: [0.06, 0.02, 0.06], mat: { color: "#26201c", rough: 0.9 } })
+const ring = torus("ring", { radius: 0.009, tube: 0.001, mat: { color: "#d3a55b", metal: 1, rough: 0.2 } }).lay("front").on(stand, { sink: 0.001 })
+gem("stone", { radius: 0.004, cut: "brilliant", color: "#dfeaff" }).on(ring.top, { sink: 0.001 })
+## ribbon
+import { ribbon } from "livwerk"
+ribbon("banner", { path: [[-0.2, 0.3, 0], [0, 0.26, 0.04], [0.2, 0.3, 0]], width: [0.06, 0.08, 0.06], thick: 0.002, side: [0, 1, 0], mat: { color: "#c8553d", rough: 0.8 } })
+## words
+import { box, words } from "livwerk"
+const door = box("door", { size: [0.8, 2, 0.04], mat: { color: "#2f5d50", rough: 0.5 } })
+words("number", { text: "12", size: 0.15, depth: 0.01, mat: { color: "#d3a55b", metal: 1, rough: 0.3 } }).against(door.front, { u: 0, v: 0.5 })
+## solid
+import { solid } from "livwerk"
+solid("wedge", { pos: [[0, 0, 0], [0.1, 0, 0], [0, 0.1, 0], [0, 0, 0.1]], tris: [[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]], mat: { color: "#8c8880" } })
+## torus
+import { torus } from "livwerk"
+torus("ring", { radius: 0.1, tube: 0.015, mat: { color: "#d3a55b", metal: 1, rough: 0.3 } }).lay("front")
+## sweep
+import { box, sweep } from "livwerk"
+const door = box("door", { size: [0.8, 2, 0.04], round: 0, mat: { color: "#e9dfcc", rough: 0.6 } })
+sweep("molding", { path: door.outline("front").offset(-0.08), profile: "ogee", size: 0.025, mat: { color: "#d3a55b", metal: 1, rough: 0.3 } })
+## profile
+import { plate, profile } from "livwerk"
+plate("cornice", { outline: profile("cove", 0.05), depth: 0.4, mat: { color: "#e9dfcc", rough: 0.8 } })
+## sheet
+import { sheet } from "livwerk"
+sheet("hood", { lines: [[[0, 0, 0], [0.5, 0.2, 0], [1, 0, 0]], [[0, 0.1, 0.5], [0.5, 0.35, 0.5], [1, 0.1, 0.5]], [[0, 0.1, 1], [0.5, 0.4, 1], [1, 0.1, 1]]], thick: 0.004, mat: { color: "#c8553d", rough: 0.3, coat: 1 } })
+## fill
+import { fill, sheet } from "livwerk"
+const paint = { color: "#c8553d", rough: 0.3, two_sided: true }
+const a = sheet("left panel", { lines: [[[-0.6, 0, 0], [-0.4, 0.05, 0], [-0.2, 0.08, 0]], [[-0.6, 0, 0.5], [-0.4, 0.05, 0.5], [-0.2, 0.08, 0.5]]], mat: paint })
+const b = sheet("right panel", { lines: [[[0.2, 0.08, 0], [0.4, 0.05, 0], [0.6, 0, 0]], [[0.2, 0.08, 0.5], [0.4, 0.05, 0.5], [0.6, 0, 0.5]]], mat: paint })
+fill("bridge", { edges: [a.edge("left"), b.edge("right")], smooth: 1, mat: paint })
+## panel
+import { ball, panel } from "livwerk"
+const shell = ball("shell", { radius: [0.6, 0.35, 0.9], mat: { color: "#9aa4aa", rough: 0.4 } }).guide()
+panel("hood", { base: shell, inside: { from: "top", line: [[-0.3, -0.2], [0.3, -0.2], [0.3, 0.3], [-0.3, 0.3]] }, gap: 0.004, hem: 0.015, thick: 0.002, mat: { color: "#c8553d", rough: 0.3, coat: 1 } })
+## pattern
+import { box, pattern } from "livwerk"
+const gift = box("gift", { size: 0.3, mat: { color: "#b70e32", rough: 0.5 } })
+pattern(gift.front, { motif: "star", size: 0.04, layout: "diamond", spacing: 0.08, margin: 0.03, mode: "emboss", mat: { color: "#d3a55b", metal: 1, rough: 0.3 } })
+## variation
+import { ball, row, variation } from "livwerk"
+const beads = row({ count: 6, gap: 0.12 }, (at) => ball("bead", { radius: 0.05, mat: { color: "#2f6690", rough: 0.4 } }).at([at.left, 0, 0]))
+variation({ seed: 42, scale: 0.08, rotation: 10, color: 0.08 })(beads)
+## theme
+import { ball, theme } from "livwerk"
+const T = theme({ classic: { main: "#086755", accent: "#d3a55b" }, nordic: { main: "#23406b", accent: "#e9e2d3" } })
+ball("bauble", { radius: 0.05, mat: { color: T.main, rough: 0.2 } })
+## distribute
+import { both, box, distribute } from "livwerk"
+const ends = both((side, s) => box("end", { size: [0.02, 0.3, 0.2], mat: { color: "#6d4a30" } }).at([s * 0.3, 0, 0]))
+const books = [0.03, 0.05, 0.04].map((w, i) => box("book", { size: [w, 0.22, 0.15], mat: { color: ["#8c2f2b", "#23395b", "#2f5d50"][i] } }))
+distribute(books, { between: [ends.left.right, ends.right.left], mode: "equalGap" })
+## fitInside
+import { ball, box, fitInside } from "livwerk"
+const crate = box("crate", { size: [0.3, 0.3, 0.3], mat: { color: "#b98a5a" } })
+crate.subtract(box("cavity", { size: [0.28, 0.4, 0.28] }).at([0, 0.01, 0]))
+fitInside(ball("melon", { radius: 0.3, mat: { color: "#4f7f52" }, float: true }), crate, { padding: 0.02 })
+## .modifier
+import { box } from "livwerk"
+const sign = box("sign", { size: [0.4, 0.1, 0.01], mat: { color: "#2f5d50" } }).bend({ front: 30 })
+sign.modifier("bend").set({ front: 60 })
+## .select
+import { around, ball, cyl, group } from "livwerk"
+const plate = cyl("plate", { radius: 0.1, height: 0.01, mat: { color: "#e9e2d3" } })
+const set = group("set", [plate, around({ count: 6, radius: "80%" }, (at) => ball("bead", { radius: 0.01, tags: "light", mat: { color: "#ffd08a" } }).on(plate, at))])
+set.select({ tag: "light" }).adjust({ glow: { color: "#ffb347", power: 2 } })
+## .instance
+import { box } from "livwerk"
+const brick = box("brick", { size: [0.2, 0.06, 0.1], mat: { color: "#a4513c" } })
+for (let i = 1; i < 5; i++) brick.instance().at([i * 0.21, 0, 0])
+## .connect
+import { box, cyl } from "livwerk"
+const car = box("car", { size: [1, 0.3, 2], mat: { color: "#c8553d" } }).at([0, 0.2, 0])
+car.socket("front left", { at: car.left.slide({ front: 0.7, down: 0.1 }) })
+cyl("wheel", { radius: 0.2, height: 0.1, mat: { color: "#26201c" } }).lay("left").connect(car.socket("front left"), { by: "right" })
+## .freeSpace
+import { box, cyl } from "livwerk"
+const shelf = box("shelf", { size: [0.8, 0.02, 0.3], mat: { color: "#b98a5a" } })
+box("book", { size: [0.3, 0.2, 0.2], mat: { color: "#8c2f2b" } }).on(shelf, { left: 0.2 })
+const [space] = shelf.freeSpace({ size: [0.1, 0.2, 0.1], gap: 0.01 })
+cyl("vase", { radius: 0.05, height: 0.2, mat: { color: "#e9e2d3" } }).at(space)
+## .surface
+import { ball } from "livwerk"
+const globe = ball("globe", { radius: 0.1, mat: { color: "#2f6690", rough: 0.4 } })
+ball("pin", { radius: 0.006, mat: { color: "#c8553d" } }).on(globe.surface({ height: "70%", azimuth: 30 }))
+## .raycast
+import { ball, box } from "livwerk"
+const wall = box("wall", { size: [1, 1, 0.1], mat: { color: "#e9dfcc" } })
+const hit = wall.raycast({ origin: [0.2, 0.6, 1], direction: [0, 0, -1] })
+if (hit) ball("nail", { radius: 0.01, mat: { color: "#7f8c93" } }).on(hit)
+## tune
+import { cyl, tune } from "livwerk"
+const r = tune("radius", { value: 0.04, min: 0.02, max: 0.08 })
+cyl("cup", { radius: r, height: 0.1, mat: { color: "#e9e2d3" } })
+## scene.contour
+import { box, row, scene } from "livwerk"
+const line = scene.contour([[-0.2, 0, 0.1], [0.2, 0, 0.1], [0.2, 0, -0.1], [-0.2, 0, -0.1]]).round(0.05)
+row({ along: line, count: 30, face: "out" }, (at) => box("picket", { size: [0.012, 0.06, 0.006], mat: { color: "#e9dfcc" } }).on(at, { sink: 0 }))
+## snow
+import { box, snow } from "livwerk"
+const bench = box("bench", { size: [1, 0.4, 0.4], mat: { color: "#6d4a30" } })
+snow(bench, { depth: 0.05 })
+## moss
+import { ball, moss } from "livwerk"
+const rock = ball("rock", { radius: [0.3, 0.16, 0.22], noise: { amount: 0.03, freq: 5 }, mat: { color: "#8c8880", rough: 0.95 } })
+moss(rock, { cover: 0.4 })
+## book
+import { book } from "livwerk"
+book("book", { width: 0.15, height: 0.22, cover: { color: "#8c2f2b", rough: 0.6 }, pages: { color: "#efe6d2", rough: 0.9 }, band: { color: "#d3a55b" } })
+## loaf
+import { loaf } from "livwerk"
+loaf("bread", { length: 0.28, slashes: [{ path: [[-0.05, 0.03], [0.05, -0.03]] }], mat: { color: "#c98d4b", rough: 0.85 } })
+## .wear
+import { box } from "livwerk"
+box("chest", { size: [0.5, 0.3, 0.3], mat: { color: "#2f5d50", rough: 0.5 } }).wear({ amount: 0.5 })

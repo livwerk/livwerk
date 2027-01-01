@@ -21,11 +21,8 @@ The first time a script imports an installed package, Livwerk writes `livwerk.lo
 The hash covers every file in the package. Packages it depends on are listed under `needs` with their own hashes. On each run Livwerk compares what is installed with what is recorded, and stops when they differ:
 
 ```text
-库 @ada/ripple-lamp 1.0.0 的内容和 livwerk.lock 记的不一样,有文件被改过。
-重装:删掉 node_modules/@ada/ripple-lamp 再 bun install;认现在装的:livwerk lock @ada/ripple-lamp
+Error: The contents of @ada/ripple-lamp@1.0.0 differ from livwerk.lock. Remove node_modules/@ada/ripple-lamp and run bun install. After reviewing the update, accept it with livwerk lock @ada/ripple-lamp.
 ```
-
-"The contents of @ada/ripple-lamp 1.0.0 do not match livwerk.lock; a file was changed. To reinstall, delete the folder and run bun install. To accept what is installed, run livwerk lock."
 
 - `livwerk lock <name>` accepts the installed version of one package.
 - `livwerk lock` accepts all of them.
@@ -52,12 +49,9 @@ Code is foreign if it comes from `node_modules` or from a `.livwerk.zip`. As soo
 An attempt outside the limits stops the run:
 
 ```text
-"code": "fenced",
-"hint": "确认来源可信,再加 --trust 重跑",
-"msg": "库 peek 里出错:Error: file.load 出错(fenced):别人的代码只能读项目目录里的文件,不能碰 E:/…/model.glb"
+Error: file.load failed (fenced): Third-party code can only read project files. Cannot read ../other/model.glb. (at main.livwerk.js line 4)
+Hint: verify the source before running again with --trust
 ```
-
-"Foreign code may only read files in the project folder." The hint says to rerun with `--trust` if you trust the source.
 
 The limits cover your own code too. For example, after `import { livwerk } from "livwerk"`, a call to `livwerk.file.save({ path: "part.stl" })` outside `--out` is refused if the same run imports an installed model. Save into the `--out` folder instead.
 
@@ -74,7 +68,7 @@ livwerk run main.livwerk.js --trust --out out
 With or without `--trust`, scripts have no network or process APIs, no `Math.random` and no clock. Imports of `node:fs`, `node:http` and similar are refused:
 
 ```text
-脚本里不能用 node:fs(读写磁盘)
+Error: Scripts cannot use node:fs (disk access)
 ```
 
 That also applies to npm libraries. Pure computation works. We ran `simplex-noise`, for example, without changes.

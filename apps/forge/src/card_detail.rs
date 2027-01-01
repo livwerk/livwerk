@@ -23,7 +23,7 @@ fn clipped(v: &Value) -> bool {
 }
 
 pub(super) fn read(file: &str, args: &[&str]) -> Result<String, ApiError> {
-    let usage = || ApiError::bad_args("livwerk inspect 单卡.livwerk.json --describe [--param 参数名] [--slot 槽名]");
+    let usage = || ApiError::bad_args("livwerk inspect card.livwerk.json --describe [--param name] [--slot name]");
     let ["--describe", options @ ..] = args else { return Err(usage()) };
     let (mut param, mut slot) = (None, None);
     for pair in options.chunks(2) {
@@ -35,7 +35,7 @@ pub(super) fn read(file: &str, args: &[&str]) -> Result<String, ApiError> {
     }
     let card = load(file)?;
     let mut out = json!({});
-    if crate::bale::is(file) { out["source"] = json!("作者附卡，未验证源码"); }
+    if crate::bale::is(file) { out["source"] = json!("Author card attached; source not verified"); }
     if let Some(pkg) = card.get("package") { out["package"] = pkg.clone(); }
     let mut incomplete = Vec::new();
     for key in ["name", "title", "provide", "preset"] {
@@ -58,12 +58,12 @@ pub(super) fn read(file: &str, args: &[&str]) -> Result<String, ApiError> {
         out[count] = json!(total);
         if let Some(name) = wanted {
             let Some(d) = map.get(name) else {
-                let reason = if partial { "摘要不全,无法确认" } else { "未声明" };
-                return Err(ApiError::bad_args(format!("能力卡 {key} {reason}: {name}")));
+                let reason = if partial { "cannot be confirmed from an incomplete summary" } else { "is not declared" };
+                return Err(ApiError::bad_args(format!("Card {key} entry {reason}: {name}")));
             };
             if !d["type"].is_string() { return Err(bad()); }
             if key == "params" && (d.get("default").is_none() || d.get("value").is_none()) {
-                return Err(ApiError::bad_args("参数摘要不全,缺 default 或 value"));
+                return Err(ApiError::bad_args("Incomplete parameter summary: default or value is missing"));
             }
             if clipped(d) || d.get("ofCount").is_some() { incomplete.push(if key == "params" { "paramDetail" } else { "slotDetail" }); }
             out[key] = json!({ (name): d });

@@ -286,7 +286,7 @@ pub fn faces(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     let (size, smooth, tiled) = (two(a, "size"), args::f(a, "rough", 0.8), args::b(a, "tiled", false));
     let cells = a["cells"].as_array().into_iter().flatten().map(|c| Ok(Cell { at: two(c, "at"), size: two(c, "size"), of: args::u(c, "of", 0) as usize, from: args::v3(c, "from", [0.0; 3])?, turn: args::f(c, "turn", 0.0).to_radians(), edge: args::f(c, "edge", 0.0) * 0.001 })).collect::<Result<Vec<_>, ApiError>>()?;
     if rocks.is_empty() || cells.iter().any(|c| c.of >= rocks.len()) {
-        return Err(ApiError::bad_args("faces 要给每一面写明是哪种石头"));
+        return Err(ApiError::bad_args("faces must name a stone for every face"));
     }
     let wide = args::u(a, "wide", 2048).clamp(64, 8192);
     let px = size[0] / wide as f32;

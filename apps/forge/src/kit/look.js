@@ -99,6 +99,13 @@
   const textured = (spec, over) => over !== undefined || [].concat(spec.on ?? []).map(layer).some(tiled);
   const waiting = new Map();
   K.ready = (roots, args) => {
+    if (!waiting.size && roots) {
+      const prime = (p) => {
+        if (K.sealed(p)) K.fixed(p);
+        else if (p.kind === "group") p.kids.forEach(prime);
+      };
+      roots.forEach(prime);
+    }
     if (!waiting.size) return;
     const far = {}, seek = (p) => {
       if (K.fixed(p)) {
@@ -152,7 +159,7 @@
     if (odd) throw new Error("Unknown look option " + odd + ". Options: " + SPEC.filter((k) => !["one", "kind", ...Object.keys(ONLY)].includes(k)).join(", "));
     if (spec.kind === undefined) {
       const no = Object.keys(ONLY).find((k) => spec[k] !== undefined);
-      if (no) throw new Error("look does not support " + no + ":" + ONLY[no]);
+      if (no) throw new Error("look does not support " + no + ": " + ONLY[no]);
       [].concat(spec.on ?? []).forEach(open);
     }
     if (spec.color !== undefined && color(spec.color, "look") !== spec.color) spec = { ...spec, color: color(spec.color, "look") };
@@ -240,7 +247,7 @@
     const mats = [...known].filter(([, k]) => k.grid).map(([mat, { grid: { size: [w, h = w], shift, gap } }]) => ({ mat, w, h, shift, gap: gap ?? API.clamp(Math.min(w, h) * 0.02, 0.6, 12) }));
     if (mats.length && ids.length) engine.call("uv.course", { ids, mats });
   };
-  K.selfOf = (mat) => known.get(mat)?.self;
+  K.selfOf = (mat) => known.get(mat)?.self ?? known.get(mat)?.made;
   K.specOf = (mat) => (known.get(mat)?.made ?? known.get(mat)?.self)?.[0];
   K.footAt = (mat) => known.get(mat)?.foot;
   K.footed = (p) => K.matsOf(p).some((m) => known.get(m)?.foot);

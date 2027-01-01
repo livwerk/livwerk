@@ -372,7 +372,7 @@ impl Libs {
         }
         let code = match self.over(path) {
             Some(t) => t,
-            None => crate::fence::read(path).map_err(|e| e.msg).and_then(|_| std::fs::read_to_string(path).map_err(|e| format!("Cannot read module {}: {e}", path.display())))?,
+            None => crate::fence::read(path).map_err(|e| e.msg).and_then(|_| std::fs::read_to_string(path).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { format!("No module file {}", path.display()) } else { format!("Cannot read module {}: {e}", path.display()) }))?,
         };
         self.sources.insert(path.to_path_buf(), crate::fnv(code.as_bytes()));
         match path.extension().and_then(|e| e.to_str()) {
@@ -388,7 +388,7 @@ impl Libs {
     }
 
     pub fn lacking(&self) -> String {
-        self.missing.iter().map(|m| m.replacen("part:", "part ", 1).replacen("asset:", "asset ", 1)).collect::<Vec<_>>().join("、")
+        self.missing.iter().map(|m| m.replacen("part:", "part ", 1).replacen("asset:", "asset ", 1)).collect::<Vec<_>>().join(", ")
     }
 
     pub fn mark(&self) -> u64 {

@@ -19,8 +19,32 @@ export function makeLoader(renderer: THREE.WebGLRenderer) {
   return new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder)
 }
 
-export async function readModel(loader: GLTFLoader, data: ArrayBuffer): Promise<Model> {
+export const imageBytes = new WeakMap<THREE.Texture, Uint8Array>()
+
+function rememberImages(parser: Awaited<ReturnType<GLTFLoader['parseAsync']>>['parser'], data: ArrayBuffer) {
+  const doc = parser.json
+  if (!doc.images?.length || data.byteLength < 28) return
+  const view = new DataView(data)
+  if (view.getUint32(0, true) !== 0x46546c67) return
+  const bin = 28 + view.getUint32(12, true)
+  const images = new Map<number, Uint8Array>()
+  for (const [item, entry] of parser.associations) {
+    const ref = (entry as { textures?: number }).textures
+    if (!(item instanceof THREE.Texture) || ref === undefined) continue
+    const spec = doc.textures?.[ref]
+    if (!spec || spec.extensions?.EXT_texture_webp || spec.extensions?.EXT_texture_avif) continue
+    const index = spec.extensions?.KHR_texture_basisu?.source ?? spec.source
+    const block = doc.bufferViews?.[doc.images[index]?.bufferView]
+    if (!block || block.buffer !== 0 || block.extensions) continue
+    const start = bin + (block.byteOffset ?? 0)
+    if (!images.has(index)) images.set(index, new Uint8Array(data.slice(start, start + block.byteLength)))
+    imageBytes.set(item, images.get(index)!)
+  }
+}
+
+export async function readModel(loader: GLTFLoader, data: ArrayBuffer, cache = false): Promise<Model> {
   const gltf = await loader.parseAsync(data, '')
+  if (cache) rememberImages(gltf.parser, data)
   const root = gltf.scene as THREE.Group
   const names = new Map<THREE.Object3D, string>()
   const parts = new Map<string, THREE.Object3D[]>()
@@ -30,7 +54,9 @@ export async function readModel(loader: GLTFLoader, data: ArrayBuffer): Promise<
     const name = at === undefined ? undefined : nodes[at]?.name
     if (name) {
       names.set(o, name)
-      parts.set(name, [...(parts.get(name) ?? []), o])
+      const list = parts.get(name)
+      if (list) list.push(o)
+      else parts.set(name, [o])
     }
     if (o instanceof THREE.Mesh) {
       const glass = [o.material].flat().some((m) => m.transparent || m.transmission > 0)
@@ -48,28 +74,56 @@ export function boxOf(list: THREE.Object3D[]) {
   return box
 }
 
-export function freeModel(model: Model) {
-  const seen = new Set<{ dispose(): void }>()
+export type Drawable = THREE.Mesh | THREE.Points | THREE.Line
+
+export function drawable(o: THREE.Object3D): o is Drawable {
+  return o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line
+}
+
+export const materials = (o: Drawable): THREE.Material[] => Array.isArray(o.material) ? o.material : [o.material]
+
+type Resource = { dispose(): void }
+
+export function resources(model: Model, seen = new Set<Resource>()) {
   model.root.traverse((o) => {
-    if (o instanceof THREE.InstancedMesh || o instanceof THREE.SkinnedMesh) seen.add(o as never)
-    if (!(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.LineSegments)) return
+    if (o instanceof THREE.InstancedMesh) seen.add(o)
+    if (o instanceof THREE.SkinnedMesh && o.skeleton) seen.add(o.skeleton)
+    if (!drawable(o)) return
     seen.add(o.geometry)
-    for (const m of [o.material].flat() as THREE.Material[]) {
+    for (const m of materials(o)) {
+      if (seen.has(m)) continue
       seen.add(m)
       for (const v of Object.values(m)) if (v instanceof THREE.Texture) seen.add(v)
     }
   })
-  seen.forEach((d) => d.dispose?.())
+  return seen
 }
 
-export function ghost(source: THREE.Object3D, mat: THREE.Material) {
+export function release(all: Set<Resource>, live = new Set<Resource>()) {
+  const images = new Set<unknown>()
+  for (const r of live) if (r instanceof THREE.Texture) images.add(r.image)
+  for (const r of all) {
+    if (live.has(r)) continue
+    r.dispose()
+    if (r instanceof THREE.Texture && imageBytes.has(r) && !images.has(r.image) && typeof ImageBitmap !== 'undefined' && r.image instanceof ImageBitmap) {
+      images.add(r.image)
+      r.image.close()
+    }
+  }
+}
+
+export function freeModel(model: Model) {
+  release(resources(model))
+}
+
+export function ghost(source: THREE.Object3D, mat: THREE.Material, deep = true) {
   const out = new THREE.Group()
-  source.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return
+  const add = (o: THREE.Object3D) => {
+    if (!(o instanceof THREE.Mesh) || (deep && !o.layers.mask)) return
     let copy: THREE.Mesh
     if (o instanceof THREE.InstancedMesh) {
       const many = new THREE.InstancedMesh(o.geometry, mat, o.count)
-      many.instanceMatrix = o.instanceMatrix
+      many.instanceMatrix.copy(o.instanceMatrix)
       copy = many
     } else if (o instanceof THREE.SkinnedMesh) {
       const skin = new THREE.SkinnedMesh(o.geometry, mat)
@@ -81,10 +135,12 @@ export function ghost(source: THREE.Object3D, mat: THREE.Material) {
       copy.morphTargetInfluences = o.morphTargetInfluences
     }
     copy.matrixAutoUpdate = false
-    copy.matrix.copy(o.matrixWorld)
+    copy.matrix = o.matrixWorld
     copy.frustumCulled = false
     copy.renderOrder = 5
     out.add(copy)
-  })
+  }
+  if (deep) source.traverse(add)
+  else add(source)
   return out
 }

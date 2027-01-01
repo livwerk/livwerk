@@ -59,12 +59,12 @@ pub fn fit(src: &str, o: &Opts, dir: &Path) -> Result<Value, String> {
     let t0 = Instant::now();
     let mut like = Vec::new();
     for s in o.shots.iter().filter(|s| s.corner.is_some()) {
-        let bytes = std::fs::read(&s.photo).map_err(|e| format!("读照片 {} 失败:{e}", s.photo))?;
+        let bytes = std::fs::read(&s.photo).map_err(|e| format!("Cannot read photo {}: {e}", s.photo))?;
         let i = crate::imgfile::decode(&bytes, Path::new(&s.photo))?;
         if s.size.iter().any(|x| *x <= 0.0) {
-            return Err(format!("{}:--patch 后面要写 --size 宽,高(米)", s.photo));
+            return Err(format!("{}: --patch requires --size width,height in meters", s.photo));
         }
-        like.push(grain::flat(&Tex { w: i.w, h: i.h, px: i.px, srgb: true }, s.corner.unwrap_or_default(), s.size, MOST).map_err(|e| format!("{}:{e}", s.photo))?);
+        like.push(grain::flat(&Tex { w: i.w, h: i.h, px: i.px, srgb: true }, s.corner.unwrap_or_default(), s.size, MOST).map_err(|e| format!("{}: {e}", s.photo))?);
     }
     let of: Vec<usize> = like.iter().map(|p| kinds(&like).iter().position(|k| same(&like[*k], p)).unwrap_or(0)).collect();
     let want: Vec<Trait> = like.iter().map(grain::traits).collect();
@@ -102,7 +102,7 @@ pub fn fit(src: &str, o: &Opts, dir: &Path) -> Result<Value, String> {
             (tuned, now, shown) = (put(&best.1), t, Some(l));
         }
     }
-    std::fs::create_dir_all(dir).map_err(|e| format!("建目录 {} 失败:{e}", dir.display()))?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("Cannot create {}: {e}", dir.display()))?;
     let pic = dir.join("fit.png");
     let row = |k: usize| beside([Some(&like[k]), Some(&first[of[k]][0]), shown.as_ref().map(|l| &l[of[k]][0])].into_iter().flatten().map(grain::shown).collect());
     crate::cmd_io::save_png(&pic, &stack((0..like.len()).map(row).collect())).map_err(|e| e.msg)?;

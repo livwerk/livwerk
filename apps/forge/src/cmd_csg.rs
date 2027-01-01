@@ -27,14 +27,14 @@ fn fillet(ctx: &mut engine_api::Ctx, a: &Value) -> Result<Value, ApiError> {
     let r = match &a["r"] { Value::Array(_) => args::floats(a, "r").iter().map(|x| *x as f32).collect(), v => vec![v.as_f64().unwrap_or(0.0) as f32] };
     let most = r.iter().copied().fold(0.0, f32::max);
     if r.is_empty() || most <= 0.0 {
-        return Err(ApiError::bad_args("圆角半径要是正数(米),或沿着棱的一串"));
+        return Err(ApiError::bad_args("Fillet radius must be positive (meters) or a list along the edge"));
     }
     let skin = a["skin"].as_str().map_or_else(|| m.mats.first().cloned().unwrap_or_default(), str::to_string);
     let tile = st.tiles.get(&skin).copied().unwrap_or([1.0; 2]);
     let g = Ground::new(&m);
     let l = chains(&g, args::f(a, "crease", 25.0));
     if l.is_empty() {
-        return Err(ApiError::bad_args("这件没有折棱可倒:面都是圆滑接上的"));
+        return Err(ApiError::bad_args("This part has no sharp edge to fillet: all faces join smoothly"));
     }
     let mut own: Vec<usize> = (0..l.len()).collect();
     if a["at"].is_array() {
@@ -43,7 +43,7 @@ fn fillet(ctx: &mut engine_api::Ctx, a: &Value) -> Result<Value, ApiError> {
             let (k, gap) = l.iter().map(|c| far(c, p)).enumerate().min_by(|x, y| x.1.total_cmp(&y.1)).unwrap_or((0, 0.0));
             if gap > most * 2.0 + 0.003 {
                 let near: Vec<String> = l.iter().map(|c| c.p[c.p.len() / 2]).take(10).map(at).collect();
-                return Err(ApiError::bad_args(format!("{} 附近没有棱,最近的在 {:.1} 毫米外", at(p), gap * 1000.0)).hint(format!("棱的中点:{}", near.join("、"))));
+                return Err(ApiError::bad_args(format!("No edge near {}; the closest is {:.1} mm away", at(p), gap * 1000.0)).hint(format!("Edge midpoints: {}", near.join(", "))));
             }
             own.push(k);
         }
@@ -52,13 +52,13 @@ fn fillet(ctx: &mut engine_api::Ctx, a: &Value) -> Result<Value, ApiError> {
     }
     let mut made = Vec::new();
     for k in &own {
-        made.extend(along(&g, &l[*k], &r, tile, &skin).map_err(|t| ApiError::new("rim", format!("圆角 {} 毫米放不下:{} 附近的面不够宽", most * 1000.0, at(t.at))).hint(if t.most > 0.0 { format!("最多 {:.1} 毫米", most * t.most * 1000.0) } else { "这条棱太碎".into() }))?);
+        made.extend(along(&g, &l[*k], &r, tile, &skin).map_err(|t| ApiError::new("rim", format!("A {} mm fillet does not fit: the faces near {} are too narrow", most * 1000.0, at(t.at))).hint(if t.most > 0.0 { format!("At most {:.1} mm", most * t.most * 1000.0) } else { "This edge is too fragmented".into() }))?);
     }
     let done = own.len();
-    crate::csg::wear(&mut m, &made, None).map_err(|p| ApiError::new("rim", format!("圆角接不上:坏在 {} 附近", at(p))))?;
+    crate::csg::wear(&mut m, &made, None).map_err(|p| ApiError::new("rim", format!("The fillet does not join near {}", at(p))))?;
     let shape = solid(&m);
     if shape["closed"] != true {
-        return Err(ApiError::new("rim", format!("圆角接完不封闭:坏在 {} 附近", at(torn(&m)))).hint("半径改小一点,或者几条棱分几次写"));
+        return Err(ApiError::new("rim", format!("The result of the fillet is not closed near {}", at(torn(&m)))).hint("Use a smaller radius, or fillet the edges one at a time"));
     }
     let ob = st.obj_mut(&id)?;
     ob.mesh = m;
@@ -75,7 +75,7 @@ pub fn register(reg: &mut Registry) {
             "union" => Op::Union,
             "subtract" => Op::Subtract,
             "intersect" => Op::Intersect,
-            _ => return Err(args::bad("op", "要是 \"union\"、\"subtract\" 或 \"intersect\"", &a["op"])),
+            _ => return Err(args::bad("op", "must be \"union\", \"subtract\" or \"intersect\"", &a["op"])),
         };
         let st = stage(ctx);
         let id = args::s(a, "id", "").to_string();
@@ -101,11 +101,11 @@ pub fn register(reg: &mut Registry) {
                 }
                 (m, Default::default())
             }
-            Err(Fail::Open(i, p)) => return Err(ApiError::new("open", format!("{} 没有封口,做不了布尔:{} 附近有开口的边", who(i), at(p))).with("who", json!(i)).with("at", json!(p)).hint("先补成实心的:薄片用 mesh.solidify 加厚,轮廓首尾接上")),
+            Err(Fail::Open(i, p)) => return Err(ApiError::new("open", format!("{} is not closed, so boolean operations fail: open edges near {}", who(i), at(p))).with("who", json!(i)).with("at", json!(p)).hint("Make it solid first: thicken sheets with mesh.solidify and close the outline")),
             Err(Fail::Rim(p)) => {
                 let fits = [0.7, 0.5, 0.35, 0.25, 0.15, 0.1, 0.05].into_iter().find(|k| run(&ob.mesh, &with, &Ask { round: ask.round * k, chamfer: ask.chamfer * k, ..ask.clone() }).is_ok());
                 let size = ask.round.max(ask.chamfer);
-                return Err(ApiError::new("rim", format!("切口的{} {size} 米放不下:{} 附近两条切口挨得太近或拐得太急", if ask.round > 0.0 { "倒圆" } else { "倒角" }, at(p))).with("at", json!(p)).hint(fits.map_or("这处切口太碎,不倒,或者把两件挪开一点".to_string(), |k| format!("改成 {} 放得下", (size * k * 1e5).floor() / 1e5))));
+                return Err(ApiError::new("rim", format!("The {} of {size} m along the cut does not fit: near {} two cuts are too close or turn too sharply", if ask.round > 0.0 { "fillet" } else { "chamfer" }, at(p))).with("at", json!(p)).hint(fits.map_or("The cut is too fragmented here. Leave it sharp or move the parts apart slightly".to_string(), |k| format!("{} fits", (size * k * 1e5).floor() / 1e5))));
             }
         };
         if [&ob.mesh].into_iter().chain(&with).any(crate::carry::worth) {
@@ -116,7 +116,7 @@ pub fn register(reg: &mut Registry) {
         let shape = solid(&out);
         if open.is_null() && !out.idx.is_empty() && shape["closed"] != true {
             let p = torn(&out);
-            return Err(ApiError::new("boolean", format!("{id} 和 {} 做不出封闭的结果:坏在 {} 附近", names.join("、"), at(p))).with("at", json!(p)).hint("把其中一件挪开或放大 1 毫米以上,让它们明确地相交"));
+            return Err(ApiError::new("boolean", format!("{id} and {} do not give a closed result: broken near {}", names.join(", "), at(p))).with("at", json!(p)).hint("Move or scale one of them by more than 1 mm so they clearly intersect"));
         }
         let ob = st.obj_mut(&id)?;
         ob.mesh = out;

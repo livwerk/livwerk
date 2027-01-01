@@ -4,7 +4,7 @@ use engine_api::{ApiError, Registry, Value, json};
 fn load(a: &Value, key: &str) -> Result<(u32, u32, Vec<u8>), ApiError> {
     let p = args::path(a, key)?;
     let bytes = std::fs::read(&p).map_err(|e| crate::cmd_io::io_err("read image", &p, e))?;
-    let im = engine_assets::img::decode(&bytes).map_err(|e| ApiError::new("bad_file", format!("{}:{e}", p.display())))?;
+    let im = engine_assets::img::decode(&bytes).map_err(|e| ApiError::new("bad_file", format!("{}: {e}", p.display())))?;
     Ok((im.width, im.height, im.data))
 }
 
@@ -31,13 +31,13 @@ pub fn register(reg: &mut Registry) {
         let x = load(a, "a")?;
         let y = load(a, "b")?;
         if (x.0, x.1) != (y.0, y.1) {
-            return Err(ApiError::bad_args(format!("两张图不一样大:{} × {} 和 {} × {}", x.0, x.1, y.0, y.1)));
+            return Err(ApiError::bad_args(format!("The images differ in size: {} × {} and {} × {}", x.0, x.1, y.0, y.1)));
         }
         let mut out = json!({"size": [x.0, x.1], "a_b": diff(&x, &y), "same_bytes": x.2 == y.2});
         if a["ref"].is_string() {
             let r = load(a, "ref")?;
             if (r.0, r.1) != (x.0, x.1) {
-                return Err(ApiError::bad_args("参考图和 a、b 不一样大"));
+                return Err(ApiError::bad_args("The reference image differs in size from a and b"));
             }
             out["a_ref"] = diff(&x, &r);
             out["b_ref"] = diff(&y, &r);

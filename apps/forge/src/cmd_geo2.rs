@@ -69,7 +69,7 @@ pub fn register(reg: &mut Registry) {
         let id = args::s(a, "id", "").to_string();
         let ids = st.pick(&args::strs(a, "ids"))?;
         if ids.is_empty() {
-            return Err(ApiError::bad_args("没有要并的物体"));
+            return Err(ApiError::bad_args("No objects to merge"));
         }
         let p = crate::atlas::pack(st, &ids, &id, args::u(a, "size", 2048).clamp(64, 8192))?;
         if !args::b(a, "keep", false) {

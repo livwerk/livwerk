@@ -293,7 +293,7 @@ impl World {
             let head = &first[..cut];
             let under = |n: &str| n.strip_prefix(head).is_some_and(|r| r.is_empty() || r.starts_with('.'));
             if have.iter().all(|n| under(&self.names[*n as usize])) {
-                return if have.len() > 1 && self.names.iter().filter(|n| under(n)).count() > have.len() { format!("{head} 的 {} 个零件", have.len()) } else { head.to_string() };
+                return if have.len() > 1 && self.names.iter().filter(|n| under(n)).count() > have.len() { format!("{head} ({} parts)", have.len()) } else { head.to_string() };
             }
             match head.rfind('.') {
                 Some(k) => cut = k,
@@ -301,6 +301,6 @@ impl World {
             }
         }
         let show: Vec<&str> = have.iter().take(3).map(|n| self.names[*n as usize].as_str()).collect();
-        if have.len() > 3 { format!("{} 等 {} 个", show.join("、"), have.len()) } else { show.join("、") }
+        if have.len() > 3 { format!("{} and {} more", show.join(", "), have.len() - show.len()) } else { show.join(", ") }
     }
 }

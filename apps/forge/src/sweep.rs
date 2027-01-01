@@ -36,7 +36,7 @@ fn step(w: &World, groups: &[Vec<u32>], p: &Value) -> Result<Step, ApiError> {
     for m in p.as_array().into_iter().flatten() {
         let g = m[0].as_u64().unwrap_or(u64::MAX) as usize;
         let n: Vec<f32> = m[1].as_array().into_iter().flatten().filter_map(|x| x.as_f64().map(|x| x as f32)).collect();
-        let (Some(own), true) = (groups.get(g), n.len() == 12) else { return Err(ApiError::bad_args("poses 每项写 [第几组, 12 个数]")) };
+        let (Some(own), true) = (groups.get(g), n.len() == 12) else { return Err(ApiError::bad_args("Each poses entry must be [group index, 12 numbers]")) };
         let c = |k: usize| [n[k * 3], n[k * 3 + 1], n[k * 3 + 2]];
         let x = Xf { x: c(0), y: c(1), z: c(2), t: c(3) };
         if !still(&x) {

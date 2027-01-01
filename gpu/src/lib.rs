@@ -1,9 +1,12 @@
 #![cfg(not(target_arch = "wasm32"))]
+mod clean;
 mod live;
-
+mod net;
 mod pack;
+mod pipecache;
 mod run;
 
+pub use clean::{Filter, Near, SLOTS, Whole};
 pub use live::Live;
 
 use engine_core_mesh::v::*;
@@ -61,6 +64,9 @@ pub fn render(shot: &Shot, soup: &Soup, sc: &Scene, w: u32, h: u32, spp: u32) ->
     run::render(shot, soup, sc, w, h, spp)
 }
 
+pub fn keep(dir: std::path::PathBuf) {
+    run::keep(dir);
+}
 
 pub fn describe() -> Result<String, String> {
     run::describe()
@@ -84,7 +90,7 @@ impl Gpu {
             return Err(format!("Vulkan ray queries unavailable on {}",info.name));
         }
         let descriptor=wgpu::DeviceDescriptor {
-            label:Some("Livwerk"),required_features,required_limits:adapter.limits(),
+            label:Some("Livwerk"),required_features:required_features | adapter.features() & wgpu::Features::PIPELINE_CACHE,required_limits:adapter.limits(),
             experimental_features:unsafe { wgpu::ExperimentalFeatures::enabled() },
             memory_hints:wgpu::MemoryHints::Manual { suballocated_device_memory_block_size:8 << 20..16 << 20 },
             ..Default::default()

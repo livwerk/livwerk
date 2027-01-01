@@ -1,234 +1,235 @@
 use engine_api::{ApiError, Command, Param, Registry};
 
-pub const TOP: u32 = 300;
-pub const PAGE: u32 = 500;
-pub const API: u32 = 300;
-pub const TASK: u32 = 2400;
+#[path = "help_find.rs"]
+mod find;
+pub use find::page_for;
+
+pub const TOP: u32 = 420;
+pub const GUIDE: u32 = 1500;
+pub const PAGE: u32 = 1900;
+pub const API: u32 = 480;
+pub const TASK: u32 = 4200;
 pub const PAGES: &[(&str, &str, u32)] = &[
-    ("start", include_str!("pages/start.txt"), TOP),
-    ("kit", include_str!("pages/kit.txt"), PAGE),
-    ("place", include_str!("pages/place.txt"), PAGE),
-    ("repeat", include_str!("pages/repeat.txt"), PAGE),
-    ("look", include_str!("pages/look.txt"), PAGE),
-    ("stock", include_str!("pages/stock.txt"), PAGE),
-    ("curvy", include_str!("pages/curvy.txt"), PAGE),
-    ("assemble", include_str!("pages/assemble.txt"), PAGE),
-    ("scene", include_str!("pages/scene.txt"), PAGE),
-    ("inspect", include_str!("pages/inspect.txt"), PAGE),
-    ("export", include_str!("pages/export.txt"), PAGE),
-    ("params", include_str!("pages/params.txt"), PAGE),
-    ("part", include_str!("pages/part.txt"), PAGE),
-    ("project", include_str!("pages/project.txt"), PAGE),
-    ("game", include_str!("pages/game.txt"), PAGE),
-    ("fit", include_str!("pages/fit.txt"), PAGE),
-    ("render", include_str!("pages/render.txt"), PAGE),
-    ("film", include_str!("pages/film.txt"), PAGE),
-    ("physics", include_str!("pages/physics.txt"), PAGE),
-    ("asset", include_str!("pages/asset.txt"), PAGE),
-    ("organic", include_str!("pages/organic.txt"), PAGE),
-    ("tree", include_str!("pages/tree.txt"), PAGE),
-    ("building", include_str!("pages/building.txt"), PAGE),
-    ("photo", include_str!("pages/photo.txt"), PAGE),
-    ("print", include_str!("pages/print.txt"), PAGE),
-    ("crowd", include_str!("pages/crowd.txt"), PAGE),
-    ("budget", include_str!("pages/budget.txt"), PAGE),
-    ("finish", include_str!("pages/finish.txt"), PAGE),
-    ("script", include_str!("pages/script.txt"), PAGE),
+    ("guide", include_str!("../../../skill/livwerk/SKILL.md"), GUIDE),
+    ("shapes", include_str!("../../../skill/livwerk/references/shapes.md"), PAGE),
+    ("placement", include_str!("../../../skill/livwerk/references/placement.md"), PAGE),
+    ("repetition", include_str!("../../../skill/livwerk/references/repetition.md"), PAGE),
+    ("materials", include_str!("../../../skill/livwerk/references/materials.md"), PAGE),
+    ("booleans", include_str!("../../../skill/livwerk/references/booleans.md"), PAGE),
+    ("surfaces", include_str!("../../../skill/livwerk/references/surfaces.md"), PAGE),
+    ("joints", include_str!("../../../skill/livwerk/references/joints.md"), PAGE),
+    ("parts", include_str!("../../../skill/livwerk/references/parts.md"), PAGE),
+    ("packages", include_str!("../../../skill/livwerk/references/packages.md"), PAGE),
+    ("export", include_str!("../../../skill/livwerk/references/export.md"), PAGE),
+    ("checking", include_str!("../../../skill/livwerk/references/checking.md"), PAGE),
+    ("trees", include_str!("pages/trees.md"), PAGE),
+    ("buildings", include_str!("pages/buildings.md"), PAGE),
+    ("physics", include_str!("pages/physics.md"), PAGE),
+    ("film", include_str!("pages/film.md"), PAGE),
+    ("sculpt", include_str!("pages/sculpt.md"), PAGE),
+    ("photo", include_str!("pages/photo.md"), PAGE),
+    ("assets", include_str!("pages/assets.md"), PAGE),
+    ("interact", include_str!("pages/interact.md"), PAGE),
+    ("cli", include_str!("pages/cli.md"), PAGE),
+];
+const TOPICS: &str = "Special topics, as livwerk help <topic>:
+  trees      broadleaf, pine and bare trees
+  buildings  windows and doors in openings, roofs, stairs, pipes, rocks, terrain
+  physics    falling, breaking, cloth, soft bodies
+  film       camera moves, animation, fire and smoke
+  sculpt     organic forms, brush strokes, hands, folds, hair
+  photo      fit a model to a photo, match a camera
+  assets     photo textures, environment maps, scanned models
+  interact   states and clicks for a web viewer
+  cli        every command and flag, AI setup, MCP
+Modeling pages: shapes placement repetition materials booleans surfaces joints parts packages export checking
+";
+const ALIAS: &[(&str, &str)] = &[
+    ("start", "guide"), ("skill", "guide"), ("livwerk", "guide"), ("kit", "guide"), ("kit all", "guide"), ("api", "guide"),
+    ("kit shapes", "shapes"), ("kit place", "placement"), ("place", "placement"), ("rooms", "placement"), ("spots", "placement"),
+    ("kit repeat", "repetition"), ("repeat", "repetition"), ("kit look", "materials"), ("material", "materials"), ("looks", "materials"), ("kit stock", "materials"), ("stock", "materials"), ("kit ware", "examples"),
+    ("boolean", "booleans"), ("kit curvy", "surfaces"), ("curvy", "surfaces"), ("kit assemble", "joints"), ("game", "joints"), ("joint", "joints"), ("mechanisms", "joints"),
+    ("part", "parts"), ("parameters", "parts"), ("project", "parts"), ("script", "parts"), ("derive", "parts"), ("slots", "parts"), ("package", "packages"), ("npm", "packages"),
+    ("budgets", "export"), ("rendering", "export"), ("printing", "export"), ("inspect", "checking"), ("check", "checking"), ("finish", "checking"), ("errors", "checking"), ("error", "checking"), ("troubleshooting", "checking"),
+    ("tree", "trees"), ("building", "buildings"), ("terrain", "buildings"), ("organic", "sculpt"), ("sculpting", "sculpt"), ("fit", "photo"), ("asset", "assets"), ("state", "interact"), ("import", "cli"), ("commands", "groups"), ("all", "groups"), ("topic", "topics"),
 ];
 const EXAMPLES: &str = include_str!("pages/examples.txt");
-const ALIAS: &[(&str, &str)] = &[("guide", "start"), ("terrain", "building"), ("parts", "part"), ("shapes", "kit"), ("kit shapes", "kit"), ("kit all", "start"), ("kit place", "place"), ("kit repeat", "repeat"), ("kit look", "look"), ("kit stock", "stock"), ("kit ware", "stock"), ("kit curvy", "curvy"), ("kit assemble", "assemble"), ("material", "look"), ("select", "repeat"), ("state", "export"), ("interact", "export"), ("diff", "inspect"), ("pick", "inspect"), ("report", "inspect"), ("lock", "inspect"), ("vary", "inspect"), ("extract", "part"), ("snow", "render"), ("lowpoly", "budget"), ("detail", "budget"), ("api", "start")];
+const NOTES: &str = include_str!("pages/commands.txt");
 
 const _: () = {
     let mut i = 0;
     while i < PAGES.len() {
-        assert!(crate::context::tokens(PAGES[i].1) <= PAGES[i].2, "说明页超预算了(livwerk context 看各页多少):删旧的、并重复的,或者挪进报错和例子,不要放宽上限");
+        assert!(crate::context::tokens(PAGES[i].1) <= PAGES[i].2, "A help page is over its token budget. Shorten it or move detail one level down");
         i += 1;
     }
+    assert!(crate::context::tokens(BRIEF) <= TOP, "The help home page is over its token budget");
 };
 
-pub const BRIEF: &str = "livwerk:用 JS 写参数化三维模型。\n\
-    \x20 livwerk run <目录 | 脚本> [--preview | --draft] [--var 名=值] [--out 目录]\n\
-    \x20 livwerk search | add | registry   查零件、复制源码、生成源码目录(help add)\n\
-    \x20 livwerk ask <脚本> [问法]     查毛病、问距离\n\
-    \x20 livwerk inspect | pick | diff | report | vary | extract | tune   看图、查像素、比改动、量指标、比参数、取零件、写回参数(help inspect)\n\
-    \x20 livwerk export <脚本> --target web|mobile|print|blender|unity\n\
-    \x20 livwerk help [页 | 名字…]     写法;先看 help kit\n\
-    \x20 livwerk steps | back | fit | pack | lock | types | context | call | mcp | serve | version | stop   help cli\n";
+pub const BRIEF: &str = include_str!("pages/home.txt");
 
-const CLI: &str = "--studio 只露建模和出图的命令;--json 完整结果;--quiet 有毛病才出声;--live 常驻着跑,livwerk stop 关\n\
-    --views iso,front --cell 512 --no-sheet --no-check --no-cache --budget web --detail low --render none --fmesh 配合 --out\n\
-    --parts 目录 --assets 目录  part:、asset: 去哪找(缺省脚本旁的 parts/、assets/ 和 LIVWERK_PARTS、LIVWERK_ASSETS)\n\
-    --trust 放开对别人代码的限制(.livwerk.zip、装来的包缺省只能读项目目录、只能写 --out)\n\
-    fit <脚本> --ref 照片 --out 目录;pack <脚本> [--card 卡];steps、back <脚本> [第几步];types --out livwerk.d.ts;context 看说明占多少上下文\n\
-    livwerk call <命令> 后面的参数:\n\
-    \x20 键=值        按参数表里的类型认:数、true / false、字符串原样、数组写 a,b,c(或 JSON)\n\
-    \x20 键:=JSON     照 JSON 用\n\
-    \x20 '{…}'        整个参数给一个 JSON 对象\n\
-    退出码:0 成功;3 体检没过;1 出错(报错带 msg、ctx、hint)。\n";
-
-fn cut(s: &str, stops: &[char], max: usize) -> (String, bool) {
-    let (mut out, mut deep) = (String::new(), 0i32);
-    for (i, c) in s.chars().enumerate() {
-        if (deep == 0 && stops.contains(&c) && (c == '。' && i > 1 || i > 5)) || i >= max {
-            let more = s.chars().skip(i + 1).filter(|c| c.is_alphanumeric()).count() > 3;
-            return (out.trim_end().to_string(), more);
-        }
-        deep += match c {
-            '(' | '[' | '{' => 1,
-            ')' | ']' | '}' => -1,
-            _ => 0,
-        };
-        out.push(c);
-    }
-    (out, false)
+fn body(text: &str) -> &str {
+    text.strip_prefix("---").and_then(|t| t.split_once("\n---")).map_or(text, |t| t.1).trim_start()
 }
 
-pub fn title(c: &Command) -> &str {
-    let at = c.doc.char_indices().enumerate().find(|(n, (_, ch))| *ch == '。' || (*n > 4 && matches!(ch, '(' | ':' | ';'))).map_or(c.doc.len(), |(_, (b, _))| b);
-    c.doc[..at].split(" ——").next().unwrap_or(c.doc)
+fn page(key: &str) -> Option<&'static str> {
+    PAGES.iter().find(|p| p.0 == key).map(|p| body(p.1))
 }
 
-fn param(p: &Param, full: bool) -> String {
-    if full {
-        return match p.default {
-            None => format!("  {}: {}    必填。{}\n", p.name, p.ty, p.doc),
-            Some(d) => format!("  {}?: {}    缺省 {}。{}\n", p.name, p.ty, d, p.doc),
-        };
-    }
-    let (doc, more) = cut(p.doc, &['。', '(', ';', ':'], 40);
-    let wide = p.ty.chars().count() > 34;
-    let ty = if wide { "{…}" } else { p.ty };
-    let set = p.default.filter(|d| d.chars().count() <= 14 && *d != "无" && !d.starts_with("不改") && !d.is_empty()).map_or(String::new(), |d| format!(" = {d}"));
-    format!("  {}{} {}{}  {}{}\n", p.name, if p.default.is_none() { "*" } else { "" }, ty, set, doc, if more || wide { " …" } else { "" })
+fn note(key: &str) -> Option<&'static str> {
+    NOTES.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix(' '))
 }
 
-const PLACING: [&str; 4] = ["mat", "at", "rot", "scale"];
+pub fn title(c: &Command) -> &'static str {
+    note(c.name).unwrap_or("no English description yet")
+}
+
+fn about(c: &Command, p: &Param) -> Option<&'static str> {
+    note(&format!("{}.{}", c.name, p.name)).or_else(|| note(&format!("*.{}", p.name)).filter(|_| crate::studio::modelling(c)))
+}
+
+fn param(c: &Command, p: &Param, full: bool) -> String {
+    let said = about(c, p);
+    let set = p.default.map(str::trim).filter(|d| !d.is_empty() && d.is_ascii() && (full || d.len() <= 24)).map_or(String::new(), |d| format!(" = {d}"));
+    let ty = if !full && p.ty.chars().count() > 60 { "{…}" } else { p.ty };
+    let doc = match said {
+        Some(s) => format!("  {s}"),
+        None if full => format!("  [zh] {}", p.doc),
+        None => String::new(),
+    };
+    format!("  {}{} {ty}{set}{doc}\n", p.name, if p.default.is_none() { "*" } else { "" })
+}
 
 fn usage(c: &Command, full: bool) -> String {
     let list = crate::studio::params(c);
-    if full {
-        let mut out = format!("{}\n  {}\n参数:\n", c.name, c.doc);
-        list.iter().for_each(|p| out.push_str(&param(p, true)));
-        if !c.returns.is_empty() && list.len() == c.params.len() {
-            out.push_str(&format!("返回:{}\n", c.returns));
-        }
-        if !c.example.is_empty() {
-            out.push_str(&format!("例:livwerk.{}({})\n", c.name, c.example));
-        }
-        return out;
+    let mut out = format!("livwerk.{}  {}\n", c.name, title(c));
+    if full && !c.doc.is_ascii() {
+        out.push_str(&format!("  [zh] {}\n", c.doc));
     }
-    let (doc, more) = cut(c.doc, &['。'], 110);
-    let mut out = format!("{}  {}{}\n", c.name, doc, if more { " …" } else { "" });
-    let placed = PLACING.iter().all(|n| list.iter().any(|p| p.name == *n));
-    for p in list.iter().filter(|p| !placed || !PLACING.contains(&p.name)) {
-        out.push_str(&param(p, false));
-    }
-    if placed {
-        out.push_str("  mat at rot scale  材质、位置(米)、欧拉角(度)、放大倍数\n");
+    list.iter().for_each(|p| out.push_str(&param(c, p, full)));
+    if full && !c.returns.is_empty() && list.len() == c.params.len() {
+        out.push_str(&format!("Returns {}\n", c.returns));
     }
     if !c.example.is_empty() {
-        out.push_str(&format!("例:livwerk.{}({})\n", c.name, c.example));
+        out.push_str(&format!("Example: livwerk.{}({})\n", c.name, c.example));
     }
-    if out.contains(" …\n") {
-        out.push_str(&format!("… = 还有细节:help {} <参数名>,或 help {} full\n", c.name, c.name));
+    let plain = list.iter().filter(|p| about(c, p).is_none()).count();
+    if full {
+        if out.contains("[zh]") {
+            out.push_str("[zh] marks notes that exist only in Chinese so far.\n");
+        }
+    } else {
+        out.push_str(&format!("* required. Full types{}: help {} full\n", if plain > 0 { " and the original Chinese notes" } else { "" }, c.name));
     }
     out
+}
+
+fn shown(reg: &Registry) -> impl Iterator<Item = &Command> {
+    crate::studio::commands(reg).filter(|c| !c.inner && crate::studio::modelling(c))
 }
 
 fn groups(reg: &Registry) -> String {
-    let secs = crate::sections::sections(reg);
-    let mut out = crate::sections::warning(reg);
-    for s in &secs {
-        let mut counts = std::collections::BTreeMap::new();
-        for c in &s.cmds {
-            *counts.entry(c.name.split_once('.').map_or(c.name, |x| x.0)).or_insert(0usize) += 1;
-        }
-        out.push_str(&format!("{}:{}\n", s.title, counts.iter().map(|(g, n)| format!("{g} {n}")).collect::<Vec<_>>().join("、")));
+    let mut all = std::collections::BTreeMap::<&str, Vec<&str>>::new();
+    for c in shown(reg) {
+        let (g, name) = c.name.split_once('.').unwrap_or((c.name, ""));
+        all.entry(g).or_default().push(name);
     }
-    out
+    let rows: String = all.iter().map(|(g, l)| format!("  {g}: {}\n", l.join(" "))).collect();
+    format!("Low-level commands, called as livwerk.<group>.<name>({{ … }}) after import {{ livwerk }} from \"livwerk\". The Kit functions in help guide cover most modeling.\n{rows}One group with descriptions: help stone. One command: help stone.rock.\n")
 }
 
-fn lines<'a>(l: impl Iterator<Item = &'a Command>) -> String {
-    l.map(|c| format!("  {:<16} {}\n", c.name, title(c))).collect()
+fn group(reg: &Registry, name: &str) -> Option<String> {
+    let head = format!("{}.", name.trim_end_matches('*').trim_end_matches('.'));
+    let hits: Vec<&Command> = shown(reg).filter(|c| c.name.starts_with(&head)).collect();
+    if hits.is_empty() {
+        return None;
+    }
+    let (main, rest): (Vec<&Command>, Vec<&Command>) = hits.iter().partition(|c| hits.len() <= 12 || crate::studio::CORE.contains(&c.name));
+    let mut out: String = main.iter().map(|c| format!("  {:<16} {}\n", c.name, title(c))).collect();
+    if !rest.is_empty() {
+        out.push_str(&format!("  Also: {}\n", rest.iter().map(|c| c.name.trim_start_matches(&head)).collect::<Vec<_>>().join(" ")));
+    }
+    Some(format!("{out}Parameters: help {}\n", hits[0].name))
 }
 
-fn example(name: &str) -> Result<String, ApiError> {
+fn example(name: &str) -> Option<String> {
     let bare = name.trim_start_matches("Piece");
-    EXAMPLES.lines().find_map(|l| l.strip_prefix(bare)?.strip_prefix(' ')).map(str::to_string).ok_or_else(|| ApiError::not_found(format!("{name} 没有单独的例子")).hint(format!("help {name} 看写法")))
+    let find = |n: &str| EXAMPLES.split("## ").find_map(|b| b.strip_prefix(n)?.strip_prefix('\n')).map(|s| s.trim_end().to_string()).or_else(|| find::block(n));
+    if bare.trim_start_matches('.').is_empty() {
+        return None;
+    }
+    find(bare).or_else(|| find(&if bare.starts_with('.') { bare[1..].to_string() } else { format!(".{bare}") }))
 }
 
 pub fn has_example(name: &str) -> bool {
-    EXAMPLES.lines().any(|l| l.split(' ').next() == Some(name))
+    example(name).is_some()
+}
+
+fn answer(reg: &Registry, t: &str) -> Option<String> {
+    if let Some(p) = page(ALIAS.iter().find(|a| a.0 == t).map_or(t, |a| a.1)) {
+        return Some(p.into());
+    }
+    let bare = t.strip_prefix("livwerk.").or_else(|| t.strip_prefix("forge.")).unwrap_or(t);
+    if let Some(c) = crate::studio::info(reg, bare) {
+        return Some(usage(c, false));
+    }
+    if (t == "mesh" || t.ends_with(['.', '*'])) && let Some(g) = group(reg, bare) {
+        let kit = crate::types::signatures_for(reg, &[&format!("{}.*", t.trim_end_matches(['.', '*']))]).ok().filter(|_| t != "mesh");
+        return Some(kit.map_or(String::new(), |k| k + "\n\n") + &g);
+    }
+    if let Ok(s) = crate::types::signatures_for(reg, &[t]) {
+        let more = group(reg, bare).filter(|_| !t.contains('.')).map_or(String::new(), |_| format!("\nLow-level commands with this prefix: help {t}.*"));
+        return Some(s + &more);
+    }
+    group(reg, bare)
 }
 
 pub fn help(reg: &Registry, topic: &[&str]) -> Result<String, ApiError> {
     let key = topic.join(" ");
     let key = ALIAS.iter().find(|a| a.0 == key).map_or(key.as_str(), |a| a.1);
-    if key.is_empty() || key == "start" {
-        return Ok(PAGES[0].1.into());
-    }
-    if let Some(p) = PAGES.iter().find(|p| p.0 == key) {
-        return Ok(p.1.into());
-    }
-    if let [names @ .., "example"] = topic && !names.is_empty() {
-        return names.iter().map(|n| example(n)).collect::<Result<Vec<_>, _>>().map(|l| l.join("\n"));
-    }
-    if let ["api" | "kit", names @ ..] = topic && !names.is_empty() {
-        return crate::types::signatures_for(reg, names);
-    }
     match key {
-        "all" => return Ok(crate::sections::sections(reg).iter().map(|s| format!("{}({} 条):\n{}", s.title, s.cmds.len(), lines(s.cmds.iter().copied().filter(|c| !c.inner)))).collect()),
+        "" | "help" | "home" => return Ok(BRIEF.into()),
+        "topics" => return Ok(TOPICS.into()),
         "groups" => return Ok(groups(reg)),
-        "cli" => return Ok(CLI.into()),
+        "examples" => return Ok(format!("help <name> example prints a complete small script. Written for: {}. Names used on the modeling pages have one too.\n", EXAMPLES.split("## ").filter_map(|b| b.lines().next()).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" "))),
         _ => {}
     }
-    let first = crate::studio::info(reg, topic[0]);
-    if let (Some(c), [_, rest @ ..]) = (first, topic) {
+    if let Some(p) = page(key) {
+        return Ok(p.into());
+    }
+    if let [names @ .., "example"] = topic && !names.is_empty() {
+        return names.iter().map(|n| example(n).ok_or_else(|| find::missing(reg, n, Some("has no example")))).collect::<Result<Vec<_>, _>>().map(|l| l.join("\n\n"));
+    }
+    let topic = match topic {
+        ["api" | "kit", rest @ ..] if !rest.is_empty() => rest,
+        _ => topic,
+    };
+    if let [name, rest @ ..] = topic && !rest.is_empty() && let Some(c) = crate::studio::info(reg, name) {
         if rest == ["full"] {
             return Ok(usage(c, true));
         }
-        if !rest.is_empty() && rest.iter().all(|n| !n.contains('.')) {
-            let known = crate::studio::params(c);
-            return rest.iter().map(|n| {
-                known.iter().find(|p| p.name == *n).map(|p| param(p, true)).ok_or_else(|| ApiError::not_found(format!("{} 没有参数 {n};有 {}", c.name, known.iter().map(|p| p.name).collect::<Vec<_>>().join("、"))))
-            }).collect();
+        if rest.iter().all(|n| crate::studio::params(c).iter().any(|p| p.name == *n)) {
+            return Ok(crate::studio::params(c).iter().filter(|p| rest.contains(&p.name)).map(|p| param(c, p, true)).collect());
         }
     }
-    if !topic.iter().any(|t| crate::studio::info(reg, t).is_some()) && let Ok(s) = crate::types::signatures_for(reg, topic) {
+    let names: Vec<&str> = topic.iter().copied().filter(|t| answer_is_symbol(reg, t)).collect();
+    if names.len() == topic.len() && names.len() > 1 && let Ok(s) = crate::types::signatures_for(reg, &names) {
         return Ok(s);
     }
     let mut out = Vec::new();
+    let mut lost = Vec::new();
     for t in topic {
-        if let Some(p) = PAGES.iter().find(|p| p.0 == *t) {
-            out.push(p.1.to_string());
-            continue;
+        match answer(reg, t) {
+            Some(s) => out.push(s.trim_end().to_string()),
+            None => lost.push(find::missing(reg, t, None)),
         }
-        if crate::studio::info(reg, t).is_none() && let Ok(s) = crate::types::signatures_for(reg, &[t]) {
-            out.push(s);
-            continue;
-        }
-        if let Some(c) = crate::studio::info(reg, t) {
-            out.push(usage(c, false));
-            continue;
-        }
-        let head = format!("{}.", t.trim_end_matches('.'));
-        let hits: Vec<&Command> = crate::studio::commands(reg).filter(|c| !c.inner && c.name.starts_with(&head)).collect();
-        let (main, rest): (Vec<&Command>, Vec<&Command>) = hits.iter().partition(|c| hits.len() <= 12 || crate::studio::CORE.contains(&c.name));
-        let mut list = lines(main.into_iter());
-        if !rest.is_empty() {
-            list.push_str(&format!("  另外还有:{}\n", rest.iter().map(|c| c.name).collect::<Vec<_>>().join(" ")));
-        }
-        if list.is_empty() {
-            let near: Vec<&str> = crate::studio::commands(reg).filter(|c| !c.inner && (c.name.contains(t) || c.doc.contains(t))).map(|c| c.name).take(12).collect();
-            let like = crate::types::closest(t);
-            let more = match like {
-                Some(l) => format!(",最像的是 {l}"),
-                None if near.is_empty() => String::new(),
-                None => format!(";提到它的命令:{}", near.join("、")),
-            };
-            return Err(ApiError::not_found(format!("没有 {t}{more}")).hint("help 看全部名字,help groups 看命令组"));
-        }
-        out.push(list);
     }
-    Ok(out.join("\n"))
+    if out.is_empty() && let Some(e) = lost.pop() {
+        return Err(e);
+    }
+    out.extend(lost.into_iter().map(|e| format!("{}. {}", e.msg, e.hint)));
+    Ok(out.join("\n\n") + "\n")
+}
+
+fn answer_is_symbol(reg: &Registry, t: &str) -> bool {
+    page(ALIAS.iter().find(|a| a.0 == t).map_or(t, |a| a.1)).is_none() && crate::studio::info(reg, t).is_none() && crate::types::signatures_for(reg, &[t]).is_ok()
 }

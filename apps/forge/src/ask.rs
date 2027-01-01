@@ -28,7 +28,7 @@ pub fn find(w: &World, v: &Value) -> Result<Vec<u32>, ApiError> {
     for q in l {
         let got = w.find(q);
         if got.is_empty() {
-            return Err(ApiError::not_found(format!("No object named {q}. Available: {}", w.like(q).join("、"))));
+            return Err(ApiError::not_found(format!("No object named {q}. Available: {}", w.like(q).join(", "))));
         }
         out.extend(got);
     }
@@ -180,16 +180,34 @@ pub fn list(st: &Stage, draft: bool, own: &Option<Vec<u32>>) -> Vec<(Issue, usiz
     static LAST: std::sync::Mutex<Option<(u128, Vec<Issue>)>> = std::sync::Mutex::new(None);
     let mut h = crate::digest::Hash::default();
     let w = World::of(st);
-    crate::digest::Sink::text(&mut h, &format!("{:x}{:?}{:?}{:?}{:?}{:?}{draft}", w.key, st.links, st.afloat, st.through, st.crews, st.zones));
+    use crate::digest::Sink;
+    h.text(&format!("{:x}{:?}{:?}{:?}{:?}{:?}{:?}", w.key, st.links, st.afloat, st.through, st.crews, st.zones, st.scans));
+    let mut seen = HashSet::new();
+    for id in &w.ids {
+        if let Some(o) = st.objs.peek(id) {
+            for name in &o.mesh.mats {
+                if !seen.insert(name) {
+                    continue;
+                }
+                h.word(st.mats.peek(name).map_or(0, |m| {
+                    let clear = m.alpha != crate::stage::Alpha::Opaque || m.num("surf.transmit") > 0.05;
+                    1 | (clear as u32) << 1 | (m.two_sided as u32) << 2 | (crate::flaw::textured(m) as u32) << 3
+                }));
+            }
+        }
+    }
     let key = h.end();
     let had = LAST.lock().ok().and_then(|l| l.as_ref().filter(|x| x.0 == key).map(|x| x.1.clone()));
-    let all = had.unwrap_or_else(|| {
-        let l = crate::audit::audit(st, draft);
+    let mut all = had.unwrap_or_else(|| {
+        let l = crate::audit::audit(st, false);
         if let Ok(mut x) = LAST.lock() {
             *x = Some((key, l.clone()));
         }
         l
     });
+    if draft {
+        all.retain(|i| i.kind != "Detached fragment");
+    }
     crate::audit::merged(crate::inspect::touching(all, own))
 }
 
@@ -200,7 +218,7 @@ fn show(core: &Core, st: &Stage, w: &World, a: &Value) -> Result<Value, ApiError
     let found = list(st, core.draft, &own);
     let words = crate::args::strs(a, "show");
     let from = a["from"].as_array().and_then(|l| Some((l.first()?.as_f64()? as f32, l.get(1)?.as_f64()? as f32)));
-    let ask = crate::inspect::Ask { own, show: if words.is_empty() { crate::inspect::SHOW.map(String::from).to_vec() } else { words }, from, cut: json!({"axis": a["axis"], "at": a["at"]}), lines: &core.lines, most: a["n"].as_u64().unwrap_or(8) as usize };
+    let ask = crate::inspect::Ask { own, show: if words.is_empty() { crate::inspect::SHOW.map(String::from).to_vec() } else { words }, from, cut: json!({"axis": a["axis"], "at": a["at"]}), lines: &core.lines, most: a["n"].as_u64().unwrap_or(8) as usize, wide: a["cell"].as_u64().unwrap_or(0) as u32 };
     crate::voice::lap("image: scene");
     let (pic, cells) = if a["shots"].is_object() { crate::closeup::shots(core, w, &sc, &a["shots"], ask.own.as_deref())? } else { crate::inspect::picture(st, w, &sc, &found, &ask)? };
     let path = crate::args::path(a, "path")?;
@@ -267,7 +285,7 @@ pub fn ask(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
             let l = rule.joints();
             if !l.is_empty() {
                 let few: Vec<String> = l.iter().take(4).map(|(a, b, d)| format!("{a} and {b}: {}", crate::audit::cm(*d))).collect();
-                crate::voice::err(format!("Ignored {} intersections within groups (no action needed if intentional): {}{}", l.len(), few.join("、"), if l.len() > few.len() { " …" } else { "" }));
+                crate::voice::err(format!("Ignored {} intersections within groups (no action needed if intentional): {}{}", l.len(), few.join(", "), if l.len() > few.len() { " …" } else { "" }));
             }
             all(&[])?
         }

@@ -81,17 +81,17 @@ fn looped(l: Vec<Edge>, names: &[String], tol: f32) -> Result<Vec<Edge>, String>
     let mut order = vec![first];
     while !left.is_empty() {
         let end = out[out.len() - 1].p[STEPS];
-        let (k, flip, gap) = left.iter().enumerate().flat_map(|(k, (_, e))| [(k, false, dist(e.p[0], end)), (k, true, dist(e.p[STEPS], end))]).min_by(|a, b| a.2.total_cmp(&b.2)).ok_or("一条边也没有")?;
+        let (k, flip, gap) = left.iter().enumerate().flat_map(|(k, (_, e))| [(k, false, dist(e.p[0], end)), (k, true, dist(e.p[STEPS], end))]).min_by(|a, b| a.2.total_cmp(&b.2)).ok_or("No edges given")?;
         let (i, e) = left.remove(k);
         if gap > tol {
-            return Err(format!("{} 和 {} 首尾接不上,差 {:.2} 毫米", names[order[order.len() - 1]], names[i], gap * 1000.0));
+            return Err(format!("{} and {} do not meet: {:.2} mm apart", names[order[order.len() - 1]], names[i], gap * 1000.0));
         }
         out.push(if flip { e.back() } else { e });
         order.push(i);
     }
     let gap = dist(out[out.len() - 1].p[STEPS], out[0].p[0]);
     if gap > tol {
-        return Err(format!("{} 和 {} 首尾接不上,差 {:.2} 毫米", names[order[order.len() - 1]], names[first], gap * 1000.0));
+        return Err(format!("{} and {} do not meet: {:.2} mm apart", names[order[order.len() - 1]], names[first], gap * 1000.0));
     }
     Ok(out)
 }
@@ -146,7 +146,7 @@ pub fn patch(rims: &[Rim], names: &[String], smooth: u32) -> Result<(Vec<Vec<(V3
             }
             edges = [Some(a), Some(b), left, Some(right)].into_iter().flatten().collect();
         }
-        n => return Err(format!("fill 收 2 到 4 条边,给了 {n} 条")),
+        n => return Err(format!("fill takes 2 to 4 edges, got {n}")),
     }
     let shut = edges.len() == 2 && edges[0].shut() && edges[1].shut();
     let (nv, nu) = (rows.len(), rows[0].len());

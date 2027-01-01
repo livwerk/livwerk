@@ -45,7 +45,7 @@ fn folded(l: Vec<(String, Value)>) -> Value {
     let many = out.len();
     let mut l: Vec<Value> = out.into_iter().take(16).map(|(p, n, v, c)| { let who = if c > 1 { format!("{p}×{c}") } else { n }; if v.is_null() { json!(who) } else { json!([who, v]) } }).collect();
     if many > 16 {
-        l.push(json!(format!("还有 {} 样", many - 16)));
+        l.push(json!(format!("{} more", many - 16)));
     }
     json!(l)
 }
@@ -81,7 +81,11 @@ pub fn find(old: &Side, new: &Side) -> Found {
             }
             Some(o) if o.0 != x.0 => {
                 let (p, q) = (sub(o.2, o.1), sub(x.2, x.1));
-                changed.push((n.to_string(), if dist(p, q) > 1e-4 { json!({"was": rv(p), "now": rv(q)}) } else { Value::Null }));
+                let same = dist(p, q) <= 1e-4;
+                changed.push((n.to_string(), if same { Value::Null } else { json!({"was": rv(p), "now": rv(q)}) }));
+                if same && dist(o.1, x.1) > 1e-4 {
+                    moved.push((n.to_string(), json!(sub(x.1, o.1).map(r))));
+                }
                 mark(1, x, [0.95, 0.45, 0.05]);
                 mark(0, o, [0.95, 0.45, 0.05]);
             }
@@ -124,13 +128,13 @@ pub fn draw(old: &Side, new: &Side, sc: [&crate::scene::RScene; 2], f: &Found) -
     let mut img = Tex::new(1200, ch * 2 + 4, true);
     img.px.fill(250);
     let (cam, close) = panel::eye(&Look { st: new.st, w: new.w, sc: sc[1], lo, hi }, None, cw as f32 / ch as f32);
-    for (k, (s, name)) in [(old, "前"), (new, "后")].into_iter().enumerate() {
+    for (k, (s, name)) in [(old, "Before"), (new, "After")].into_iter().enumerate() {
         let look = Look { st: s.st, w: s.w, sc: sc[k], lo, hi };
         let x = k as u32 * (cw + 4);
         paste(&mut img, &panel::titled(panel::shaded(&look, &cam, close, cw, ch, crate::view::Mode::Shaded), name), x, 0);
         let hot = &tint[k];
         let t = Scene { look: &look, own: None, off: Vec::new() }.paint(&cam, close, cw, ch, None, &|i| hot.get(&i).copied().unwrap_or([0.55, 0.57, 0.6]));
-        paste(&mut img, &panel::titled(t, if k == 0 { "前:红 = 去掉的" } else { "后:绿 = 新的 橙 = 变了 蓝 = 挪了" }), x, ch + 4);
+        paste(&mut img, &panel::titled(t, if k == 0 { "Before: red = removed" } else { "After: green = added, orange = changed, blue = moved" }), x, ch + 4);
     }
     ink::line(&mut img, [600.0, 0.0], [600.0, (ch * 2 + 4) as f32], 1.0, ink::DARK);
     img

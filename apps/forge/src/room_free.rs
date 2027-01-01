@@ -123,7 +123,7 @@ pub fn free(core: &Core, w: &World, own: &[u32], a: &Value) -> Result<Value, Api
     }
     all.sort_by(|a, b| b.0.cmp(&a.0).then(a.1[1].total_cmp(&b.1[1])));
     if all.is_empty() {
-        return Err(ApiError::not_found(format!("{} 上放不下 {} × {} × {} 米的东西", w.sum(own), r(sw), r(sh), r(sd))).hint("size 或 gap 改小,或换一件来放;scene.list 看它有多大"));
+        return Err(ApiError::not_found(format!("{} has no room for {} × {} × {} m", w.sum(own), r(sw), r(sh), r(sd))).hint("Reduce size or gap, or use another support. scene.list shows its size"));
     }
     Ok(json!(all.into_iter().take(most).map(|(_, p, s, on)| json!({"point": rv(p), "normal": [0, 1, 0], "size": s.map(|x| r(x.min(99.0))), "on": on})).collect::<Vec<_>>()))
 }

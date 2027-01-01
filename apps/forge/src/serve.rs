@@ -1,4 +1,5 @@
 use crate::env::env;
+use crate::mcp::{Reply, listen};
 use crate::script::Core;
 use crate::stage::{Stage, stage};
 use engine_api::{Value, json};
@@ -18,18 +19,19 @@ pub struct Session {
 fn tools() -> Value {
     let obj = |props: Value, req: &[&str]| json!({"type": "object", "properties": props, "required": req});
     json!([
-        {"name": "run", "description": "在常驻的工作台上跑一段 JS(livwerk 的脚本环境:livwerk.mesh.box({…})、livwerk.call、parts、fm、sind …;写法见 help {topic: \"script\"})。最后一个表达式的值交回;顶层的 var / globalThis.x 留到下一次,const / let 只在这一段里。strict:跑完有不封闭的物体就整个退回去", "inputSchema": obj(json!({"code": {"type": "string"}, "strict": {"type": "boolean"}}), &["code"])},
-        {"name": "call", "description": "调一条命令(名字 + 参数,同 livwerk call)", "inputSchema": obj(json!({"name": {"type": "string"}, "args": {"type": "object"}}), &["name"])},
-        {"name": "inspect", "description": "工作台上有什么:各物体的三角形数、尺寸、封闭没有、体积;材质;存档点", "inputSchema": obj(json!({}), &[])},
-        {"name": "tx", "description": "撤销和存档点:action = undo(退回上一步改动之前)/ checkpoint(存档点 tag)/ rollback(回到存档点 tag)/ reset(清空工作台)", "inputSchema": obj(json!({"action": {"type": "string", "enum": ["undo", "checkpoint", "rollback", "reset"]}, "tag": {"type": "string"}}), &["action"])},
-        {"name": "help", "description": "说明,分层看:不给 topic = 有哪些页和组;mesh = 这一组一行一条;mesh.lathe = 一条命令,后面加参数名或 full 看细节", "inputSchema": obj(json!({"topic": {"type": "string"}}), &[])},
+        {"name": "run", "description": "Run JS on the live workbench, e.g. livwerk.mesh.box({...}). Returns the last expression. globalThis.x persists; const and let do not. strict rolls everything back if an object ends up open", "inputSchema": obj(json!({"code": {"type": "string"}, "strict": {"type": "boolean"}}), &["code"])},
+        {"name": "call", "description": "Call one command by name, like livwerk call", "inputSchema": obj(json!({"name": {"type": "string"}, "args": {"type": "object"}}), &["name"])},
+        {"name": "inspect", "description": "What is on the workbench: triangles, size, closed or open, volume, materials, checkpoints", "inputSchema": obj(json!({}), &[])},
+        {"name": "tx", "description": "undo the last change, save or roll back to a checkpoint by tag, or reset the workbench", "inputSchema": obj(json!({"action": {"type": "string", "enum": ["undo", "checkpoint", "rollback", "reset"]}, "tag": {"type": "string"}}), &["action"])},
+        {"name": "help", "description": "Reference. Omit topic for the index; mesh lists a group, mesh.lathe shows one command", "inputSchema": obj(json!({"topic": {"type": "string"}}), &[])},
     ])
 }
 
 impl Session {
     pub fn new(core: Rc<RefCell<Core>>) -> Result<Session, String> {
         core.borrow_mut().capture = Some(Vec::new());
-        let js = env(core.clone())?;
+        let mut js = env(core.clone())?;
+        crate::talk::module(&mut js, &core, "import * as api from 'livwerk'; Object.assign(globalThis, api); export default '';".into())?;
         Ok(Session { core, js, undo: Vec::new(), marks: BTreeMap::new() })
     }
 
@@ -82,7 +84,7 @@ impl Session {
                                 self.put(s);
                             }
                             self.undo.pop();
-                            Err(format!("strict:跑完这些物体不封闭,整段退回去了:{open:?}(mesh.check {{solid: true}} 看毛病)"))
+                            Err(format!("strict: rolled back because these objects are open: {open:?}. Inspect them with mesh.check {{solid: true}}"))
                         }
                     }
                     Err(e) => Err(e),
@@ -107,7 +109,7 @@ impl Session {
                             self.put(s);
                             Ok(json!({"undone": true, "left": self.undo.len()}))
                         }
-                        None => Err("没有可以撤销的".into()),
+                        None => Err("Nothing to undo".into()),
                     },
                     "checkpoint" => {
                         let s = self.snap();
@@ -120,17 +122,17 @@ impl Session {
                             self.put(s);
                             Ok(json!({"rolled_back_to": tag}))
                         }
-                        None => Err(format!("没有存档点 {tag}(有:{:?})", self.marks.keys().collect::<Vec<_>>())),
+                        None => Err(format!("No checkpoint {tag}. Available: {:?}", self.marks.keys().collect::<Vec<_>>())),
                     },
                     "reset" => {
                         self.save_undo();
                         self.put(Stage::default());
                         Ok(json!({"reset": true}))
                     }
-                    other => Err(format!("不认识的 action {other}:undo / checkpoint / rollback / reset")),
+                    other => Err(format!("Unknown action {other}. Use undo, checkpoint, rollback or reset")),
                 }
             }
-            other => Err(format!("没有工具 {other}:run / call / inspect / tx / help")),
+            other => Err(format!("Unknown tool {other}. Use run, call, inspect, tx or help")),
         };
         let log = self.core.borrow_mut().capture.as_mut().map(std::mem::take).unwrap_or_default();
         (res, log)
@@ -153,7 +155,7 @@ pub fn serve(core: Rc<RefCell<Core>>) -> Result<(), String> {
         let req: Value = match serde_json::from_str(&line) {
             Ok(v) => v,
             Err(e) => {
-                send(&mut out, &json!({"err": format!("不是合法 JSON:{e}")}));
+                send(&mut out, &json!({"err": format!("Invalid JSON: {e}")}));
                 continue;
             }
         };
@@ -168,33 +170,13 @@ pub fn serve(core: Rc<RefCell<Core>>) -> Result<(), String> {
 
 pub fn mcp(core: Rc<RefCell<Core>>) -> Result<(), String> {
     let mut s = Session::new(core)?;
-    let (stdin, mut out) = (std::io::stdin(), std::io::stdout());
-    for line in stdin.lock().lines() {
-        let Ok(line) = line else { break };
-        let Ok(req) = serde_json::from_str::<Value>(&line) else { continue };
-        let id = req["id"].clone();
-        if id.is_null() {
-            continue;
-        }
-        let p = &req["params"];
-        let result = match req["method"].as_str().unwrap_or("") {
-            "initialize" => json!({"protocolVersion": p["protocolVersion"].as_str().unwrap_or("2024-11-05"), "capabilities": {"tools": {}}, "serverInfo": {"name": "livwerk", "version": env!("CARGO_PKG_VERSION")}, "instructions": "livwerk:给 AI 用的建模工坊。先 help 看命令;run 跑 JS(livwerk.mesh.box({…}) …),工作台在几次调用之间留着;tx 撤销、存档点;实体做完 mesh.check {solid: true}"}),
-            "ping" => json!({}),
-            "tools/list" => json!({"tools": tools()}),
-            "tools/call" => {
-                let (res, log) = s.handle(p["name"].as_str().unwrap_or(""), &p["arguments"]);
-                let (text, is_err) = match res {
-                    Ok(v) => (serde_json::to_string_pretty(&json!({"result": v, "log": log})).unwrap_or_default(), false),
-                    Err(e) => (serde_json::to_string_pretty(&json!({"error": e, "log": log})).unwrap_or_default(), true),
-                };
-                json!({"content": [{"type": "text", "text": text}], "isError": is_err})
-            }
-            m => {
-                send(&mut out, &json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": format!("没有方法 {m}")}}));
-                continue;
-            }
+    listen(&tools(), "A live Livwerk workbench. Objects stay between calls. Start with help, build with run or call, and use tx to undo or save checkpoints.", |name, a| {
+        let (res, log) = s.handle(name, a);
+        let (v, bad) = match res {
+            Ok(v) => (json!({"result": v, "log": log}), false),
+            Err(e) => (json!({"error": e, "log": log}), true),
         };
-        send(&mut out, &json!({"jsonrpc": "2.0", "id": id, "result": result}));
-    }
+        Reply::text(v.to_string(), bad)
+    });
     Ok(())
 }

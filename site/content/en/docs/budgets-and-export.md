@@ -55,24 +55,43 @@ livwerk.file.save({ path: "out/part.obj" })
 
 ## Procedural patterns in other viewers
 
-`look` layers are evaluated in the shader by Livwerk's own renderer. Another viewer does not have that shader. Pass `bake: true` to write them into textures:
+A GLB carries procedural patterns as standard PBR textures, so Three.js, Blender and other glTF viewers show them. There is nothing to turn on. Identical pieces share one set of textures.
+
+If file size matters more, save without the textures:
 
 ```js
 import { livwerk } from "livwerk"
 
-livwerk.file.save({ path: "out/wall.glb", bake: true })
+livwerk.file.save({ path: "out/wall.glb", bake: false })
 ```
+
+Livwerk then lists the materials that lose detail. It also warns about effects that glTF cannot store, such as moving water.
 
 ## 3D printing
 
-Pieces that overlap look fine on screen but confuse a slicer. Fuse them first, then check the walls:
+Pieces that overlap look fine on screen but confuse a slicer. Join them into one solid:
 
 ```js
-import { livwerk } from "livwerk"
+import { box, cyl, union } from "livwerk"
 
-livwerk.mesh.fuse({ ids: ["body", "handle"], id: "print", floor: 0 })
-livwerk.print.check({ ids: "print", fit: 120, min_wall: 0.0008 })
-livwerk.file.save({ path: "out/print.3mf", ids: "print", fit: 120 })
+const body = box("body", { size: [0.1, 0.1, 0.1] })
+const handle = cyl("handle", { radius: 0.01, height: 0.14 }).at([0, 0.05, 0])
+union("print", body, handle).look({ color: "#c9a56a" })
 ```
 
-`floor: 0` cuts the bottom flat. `fit: 120` scales the longest side to 120 mm.
+Then export for printing:
+
+```sh
+livwerk export part.livwerk.js --target print --out print
+```
+
+```text
+Merged into one solid: 2696 triangles
+Watertight: yes
+Connected: one piece
+Walls: thinnest 19.75 mm, printable
+print/part.stl  0.1 MB, 100.0×100.0×190.0 mm
+print/part.3mf  0.0 MB, 100.0×100.0×190.0 mm
+```
+
+Files are in millimeters at the size you modeled.

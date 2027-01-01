@@ -6,7 +6,7 @@ use engine_core_mesh::v::*;
 use engine_core_mesh::{Mesh, normals};
 
 fn panels(a: &Value) -> Result<Vec<crate::sew::Panel>, ApiError> {
-    let ps = a["panels"].as_array().filter(|p| p.len() >= 1).ok_or_else(|| args::bad("panels", "要给至少一片版片", &a["panels"]))?;
+    let ps = a["panels"].as_array().filter(|p| p.len() >= 1).ok_or_else(|| args::bad("panels", "needs at least one panel", &a["panels"]))?;
     let pts = |v: &Value| -> Vec<V2> { v.as_array().map(|c| c.iter().filter_map(|q| Some([q[0].as_f64()? as f32, q[1].as_f64()? as f32])).collect()).unwrap_or_default() };
     ps.iter().enumerate().map(|(k, p)| {
         let name = p["name"].as_str().map_or(format!("p{k}"), str::to_string);
@@ -14,22 +14,22 @@ fn panels(a: &Value) -> Result<Vec<crate::sew::Panel>, ApiError> {
         if p["outline"].is_array() {
             outline = pts(&p["outline"]);
             if outline.len() < 3 {
-                return Err(args::bad("panels", format!("第 {k} 片的 outline 至少要三个 [x, y]"), p));
+                return Err(args::bad("panels", format!("outline of panel {k} needs at least three [x, y]"), p));
             }
             cuts = match p["cuts"].as_array() {
                 Some(c) => c.iter().map(|x| x.as_u64().map(|x| x as usize)).collect::<Option<Vec<usize>>>().unwrap_or_default(),
                 None => (0..outline.len()).collect(),
             };
             if cuts.len() < 2 || cuts.windows(2).any(|w| w[0] >= w[1]) || cuts.iter().any(|c| *c >= outline.len()) {
-                return Err(args::bad("panels", format!("第 {k} 片的 cuts 要是从小到大、不重复的 outline 点号(至少两个):边 k 从 outline[cuts[k]] 走到 outline[cuts[k + 1]]"), p));
+                return Err(args::bad("panels", format!("cuts of panel {k} must be at least two increasing outline point numbers: edge k runs from outline[cuts[k]] to outline[cuts[k + 1]]"), p));
             }
             if crate::sew_panel::area(&outline) > 0.0 {
-                return Err(args::bad("panels", format!("第 {k} 片的 outline 转反了:要和 corners 一样转(上边从左往右走,y 朝上时顺时针)"), p).hint("把 outline 倒过来排,cuts 跟着换"));
+                return Err(args::bad("panels", format!("outline of panel {k} is wound the wrong way: clockwise with y up, like corners"), p).hint("Reverse outline and adjust cuts"));
             }
         } else {
             let c = pts(&p["corners"]);
             if c.len() != 4 {
-                return Err(args::bad("panels", format!("第 {k} 片要给 corners(四个 [x, y]:左上、右上、右下、左下,米)或 outline"), p));
+                return Err(args::bad("panels", format!("panel {k} needs corners (four [x, y] in meters: top left, top right, bottom right, bottom left) or outline"), p));
             }
             corners = [c[0], c[1], c[2], c[3]];
         }
@@ -43,7 +43,7 @@ fn grade(p: &Value) -> Result<V2, ApiError> {
         (Some(x), _) if x > 0.0 => Ok([x as f32; 2]),
         (None, Some(a)) if a.len() == 2 && a.iter().all(|x| x.as_f64().is_some_and(|v| v > 0.0)) => Ok([a[0].as_f64().unwrap_or(1.0) as f32, a[1].as_f64().unwrap_or(1.0) as f32]),
         _ if g.is_null() => Ok([1.0, 1.0]),
-        _ => Err(args::bad("panels", "grade 要给正数或 [横, 竖]", g)),
+        _ => Err(args::bad("panels", "grade must be positive or [across, down]", g)),
     }
 }
 
@@ -54,7 +54,7 @@ fn seams(a: &Value, ps: &[crate::sew::Panel]) -> Result<Vec<(usize, usize, usize
         let edge = |p: Option<usize>, v: &Value| p.and_then(|p| v.as_u64().map(|x| x as usize).filter(|x| *x < ps[p].sides()));
         match (pa, edge(pa, &s[1]), pb, edge(pb, &s[3])) {
             (Some(pa), Some(sa), Some(pb), Some(sb)) => Ok((pa, sa, pb, sb)),
-            _ => Err(args::bad("seams", "每条要写成 [片, 边, 片, 边](片 = 名字或序号;四边形版片的边 0 上 / 1 右 / 2 下 / 3 左,任意外形的边 = cuts 分出来的第几段)", s)),
+            _ => Err(args::bad("seams", "entries must be [panel, edge, panel, edge]. Panels go by name or index; edges are 0 top, 1 right, 2 bottom, 3 left, or the segment number from cuts", s)),
         }
     }).collect()
 }

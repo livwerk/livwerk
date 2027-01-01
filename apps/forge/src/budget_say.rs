@@ -32,7 +32,7 @@ pub fn stuck(st: &Stage, ids: &[String], want: &Want, now: &[f64; 4], pictures: 
     let wide: BTreeMap<&String, f64> = ids.iter().map(|i| (i, tris::spread(&st.objs[i]))).collect();
     let whole = wide.values().sum::<f64>().max(1e-9);
     let pct = |x: f64| if x >= 0.1 { format!("{:.0}%", x * 100.0) } else { format!("{:.1}%", x * 100.0) };
-    let head = |l: &[(String, f64, f64)]| l.iter().take(3).map(|(n, _, k)| format!("{n} {}", pct(*k))).collect::<Vec<_>>().join("、");
+    let head = |l: &[(String, f64, f64)]| l.iter().take(3).map(|(n, _, k)| format!("{n} {}", pct(*k))).collect::<Vec<_>>().join(", ");
     let (mut why, mut cut) = (Vec::new(), Vec::new());
     if over[0] {
         why.push(format!("Cannot reduce below {} triangles; budget: {}. Largest contributors: {}", many(now[0]), many(want.most[0]), head(&by_tris)));

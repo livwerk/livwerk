@@ -64,6 +64,7 @@ pub fn trim() {
     crate::unit::trim();
     crate::keep::trim();
     crate::scene::trim();
+    crate::glb_bake::trim();
     crate::stock_wood::trim();
     crate::lscm::trim();
 }

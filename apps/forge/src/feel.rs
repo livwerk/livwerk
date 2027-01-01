@@ -36,11 +36,11 @@ pub fn xf(v: &Value) -> Xf {
 
 fn v3(v: &Value) -> Result<V3, ApiError> {
     let l: Vec<f32> = v.as_array().into_iter().flatten().filter_map(|x| x.as_f64().map(|x| x as f32)).collect();
-    if l.len() == 3 { Ok([l[0], l[1], l[2]]) } else { Err(ApiError::bad_args(format!("要一个点或方向 [x, y, z],给的是 {v}"))) }
+    if l.len() == 3 { Ok([l[0], l[1], l[2]]) } else { Err(ApiError::bad_args(format!("Expected a point or direction [x, y, z], got {v}"))) }
 }
 
 pub fn find(a: &Value) -> Result<Arc<Body>, ApiError> {
-    BODIES.get(key_of(a)).ok_or_else(|| ApiError::not_found("这件东西还没有造出网格"))
+    BODIES.get(key_of(a)).ok_or_else(|| ApiError::not_found("This part has no mesh yet"))
 }
 
 pub fn moved(b: &Body, x: &Xf) -> Vec<Put> {
@@ -186,7 +186,7 @@ pub fn feel(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
     }
     let b = find(a)?;
     let x = xf(&a["frame"]);
-    let back = x.inverse().ok_or_else(|| ApiError::bad_args("这件东西被压扁成了零,查不了"))?;
+    let back = x.inverse().ok_or_else(|| ApiError::bad_args("This part is scaled to zero and cannot be queried"))?;
     let k = len(x.x);
     let told = |p: V3, n: V3, d: f32, i: u32| { let (p, n) = (x.point(p), norm_or(x.dir(n), Y)); json!([p[0], p[1], p[2], n[0], n[1], n[2], d, b.name[i as usize]]) };
     let many = |f: &(dyn Fn(&Value) -> Result<Value, ApiError> + Sync)| -> Result<Value, ApiError> {
@@ -202,7 +202,7 @@ pub fn feel(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
         "ray" => many(&|r| {
             let (o, d) = (v3(&r["origin"])?, v3(&r["direction"])?);
             if len(d) < 1e-9 {
-                return Err(ApiError::bad_args("raycast 的 direction 不能是零"));
+                return Err(ApiError::bad_args("raycast direction must not be zero"));
             }
             let d = norm(d);
             Ok(b.cast(back.point(o), norm(back.dir(d)), r["far"].as_f64().map_or(f32::INFINITY, |x| x as f32 / k)).map_or(Value::Null, |(t, n, i)| told(madd(back.point(o), norm(back.dir(d)), t), n, t * k, i)))
@@ -216,14 +216,14 @@ pub fn feel(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
                     return Ok(json!(true));
                 }
                 match &bad {
-                    Some(w) if (0..3).all(|k| q[k] >= b.lo[k] && q[k] <= b.hi[k]) => Err(ApiError::bad_args(format!("contains 答不了:{w},分不出内外")).hint("补上开口,或者改问 closestPoint 离表面多远")),
+                    Some(w) if (0..3).all(|k| q[k] >= b.lo[k] && q[k] <= b.hi[k]) => Err(ApiError::bad_args(format!("contains needs a closed part: {w}")).hint("Close the opening, or use closestPoint for the distance to the surface")),
                     _ => Ok(json!(false)),
                 }
             })
         }
         "surface" => many(&|s| {
             let (h, turn) = (s["height"].as_f64(), s["azimuth"].as_f64().unwrap_or(0.0) as f32);
-            let Some(h) = h else { return Err(ApiError::bad_args("surface 写成 { height: 1.2, azimuth: 45 }:height 从它的最低处量(米);azimuth 0 是它的正面,往它左边的画面左侧转为正(度)")) };
+            let Some(h) = h else { return Err(ApiError::bad_args("Use surface({ height: 1.2, azimuth: 45 }). Height is meters above its lowest point. Azimuth 0 is its front, positive turns toward picture left, in degrees")) };
             let axis = s["axis"].as_array().and_then(|l| Some([l.first()?.as_f64()? as f32, l.get(1)?.as_f64()? as f32]));
             let (out, reach) = (s["offset"].as_f64().unwrap_or(0.0) as f32 / k, s["reach"].as_f64().unwrap_or(0.0) as f32 / k);
             if let Some(hit) = s["hit"].as_str().filter(|h| *h != "outermost") {
@@ -241,7 +241,7 @@ pub fn feel(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
             Ok(json!({"list": sample(&b, &c).into_iter().map(|(p, n, i)| told(p, n, 0.0, i)).collect::<Vec<_>>(), "names": b.names}))
         }
         "volume" => match b.bare() {
-            Some(w) => Err(ApiError::bad_args(format!("volume 算不出:{w}")).hint("补上开口再算")),
+            Some(w) => Err(ApiError::bad_args(format!("volume needs a closed part: {w}")).hint("Close the opening first")),
             None => Ok(json!(b.volume() * (k as f64).powi(3))),
         },
         "section" => {
@@ -268,7 +268,7 @@ pub fn feel(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
             }
             Ok(closest(&p.iter().collect::<Vec<_>>(), &q.iter().collect::<Vec<_>>(), f32::MAX).map_or(Value::Null, |n| json!({"distance": n.d, "from": n.a, "to": n.b, "names": [b.names[b.name[n.i as usize] as usize], c.names[c.name[n.j as usize] as usize]]})))
         }
-        _ => Err(ApiError::not_found(format!("没有 {op} 这种查法"))),
+        _ => Err(ApiError::not_found(format!("Unknown query {op}"))),
     }
 }
 

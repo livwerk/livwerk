@@ -190,7 +190,7 @@ pub fn written(src: &str, list: &[Value]) -> Result<Vec<Value>, String> {
             None => unwritten.push(t["name"].clone()),
         }
     }
-    std::fs::write(src, code).map_err(|e| format!("新的数写不回 {src}:{e}"))?;
+    std::fs::write(src, code).map_err(|e| format!("Cannot write the new values to {src}: {e}"))?;
     Ok(unwritten)
 }
 
@@ -202,17 +202,17 @@ pub fn fit(src: &str, o: &Opts, dir: &Path) -> Result<Value, String> {
     let mut photos = Vec::new();
     let mut likes: [Vec<Shape2>; 2] = [Vec::new(), Vec::new()];
     for s in &o.shots {
-        let bytes = std::fs::read(&s.photo).map_err(|e| format!("读照片 {} 失败:{e}", s.photo))?;
+        let bytes = std::fs::read(&s.photo).map_err(|e| format!("Cannot read photo {}: {e}", s.photo))?;
         let i = crate::imgfile::decode(&bytes, Path::new(&s.photo))?;
         let photo = Tex { w: i.w, h: i.h, px: i.px, srgb: true };
         for (k, g) in GRID.iter().enumerate() {
-            likes[k].push(im::photo(&photo, *g, &s.outline).map_err(|e| format!("{}:{e}", s.photo))?);
+            likes[k].push(im::photo(&photo, *g, &s.outline).map_err(|e| format!("{}: {e}", s.photo))?);
         }
         photos.push(photo);
     }
     let (first, tunes, used) = build(src, &o.libs, &BTreeMap::new())?;
     if first.tris.is_empty() {
-        return Err("脚本没造出任何东西,没法跟照片对".into());
+        return Err("The script built nothing to compare with the photo".into());
     }
     let one = t0.elapsed().as_secs_f64();
     let share = |k: f64| t0 + std::time::Duration::from_secs_f64(o.secs.max(5.0) * k);
@@ -230,7 +230,7 @@ pub fn fit(src: &str, o: &Opts, dir: &Path) -> Result<Value, String> {
         let n = m.len() as f32;
         Some((l, m.iter().map(|x| x.0).sum::<f32>() / n, m.iter().map(|x| x.1).sum::<f32>() / n))
     };
-    let before = judge(&first, &cams).ok_or("模型画不出来")?;
+    let before = judge(&first, &cams).ok_or("The model cannot be rendered")?;
 
     let nt = tunes.len();
     let mut after = None;
@@ -276,7 +276,7 @@ pub fn fit(src: &str, o: &Opts, dir: &Path) -> Result<Value, String> {
             (tuned, cams, after) = (put(&best.1), c, Some(got));
         }
     }
-    std::fs::create_dir_all(dir).map_err(|e| format!("建目录 {} 失败:{e}", dir.display()))?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("Cannot create {}: {e}", dir.display()))?;
     let pic = dir.join("fit.png");
     let shown = after.as_ref().unwrap_or(&before);
     let rows = photos.iter().enumerate().map(|(k, p)| picture(p, &fine[k], after.is_some().then(|| &before.0[k].shape), &shown.0[k])).collect();
@@ -293,7 +293,7 @@ pub fn fit(src: &str, o: &Opts, dir: &Path) -> Result<Value, String> {
             }
         }
         for (p, s, _) in code.iter().filter(|c| c.2) {
-            std::fs::write(p, s).map_err(|e| format!("新的数写不回 {}:{e}", p.display()))?;
+            std::fs::write(p, s).map_err(|e| format!("Cannot write the new values to {}: {e}", p.display()))?;
             wrote.push(p.display().to_string());
         }
     }

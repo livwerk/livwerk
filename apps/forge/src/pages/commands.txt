@@ -1,0 +1,313 @@
+*.id Object name; an existing object is added to
+*.mat Material name
+*.at Position in meters
+*.rot Euler angles in degrees, X then Y then Z
+*.scale Scale factor
+*.seed Random seed
+*.crease Edges sharper than this angle in degrees stay hard
+bake.ao Bake ambient occlusion into a texture
+bake.card Render objects to one cutout texture, for leaves and distant plants
+bake.curvature Bake a curvature map: 0.5 flat, lighter ridges, darker grooves
+bake.grime Paint age and dirt into the vertex colors
+bake.layers Stack materials on one object and bake them to its own texture set
+bake.pattern Bake the procedural pattern of a material into textures
+bake.project Project pictures taken from known cameras onto an object
+bake.relief Derive relief from a color texture
+bake.textures Transfer color, roughness and normals from one mesh to another
+bake.thickness Bake a thickness map
+clean.auto Clean up a generated or scanned mesh in one step: hidden layers, fragments, simplify, UVs, bake
+clean.compare Measure how far two objects differ
+clean.outer Remove triangles that cannot be seen from outside
+clean.simplify Reduce triangles
+clip.check Measure an animation clip: foot sliding, jumps, limits
+clip.gait Make a walk or run cycle for two or four legs
+clip.ik Bake a clip from inverse-kinematics targets
+clip.lipsync Make a lip-sync track from a line of speech
+clip.make Write an animation clip as text
+clip.morph Animate shape keys
+clip.plant Remove foot sliding
+clip.pose Pose an object as in a clip at a given time
+clip.retarget Move a clip from one skeleton to another
+clip.sheet Draw a clip as a strip of poses
+clip.wave Make a sine-wave motion
+file.blend_assets List the images inside a .blend file
+file.blend_curves Read animation curves of an action in a .blend file
+file.blend_export Export each mesh object in a .blend file to OBJ
+file.blend_info Show what is inside a .blend file
+file.blend_poses Read bone matrices at given frames of a .blend file
+file.blend_rigs List skeletons, skinning and actions in a .blend file
+file.blend_solve Evaluate a skeleton from a .blend file
+file.blend_texts Extract text blocks from a .blend file
+file.check Check an asset before it goes into a game
+file.load Load GLB, glTF, FBX, OBJ, PMX, USDA or .blend
+file.load.path The model file
+file.load.id Name for the loaded object
+file.load.split One object per mesh node, named id.node
+file.load.scene For .blend: read the whole scene instead of the control meshes
+file.load.tex_max Longest texture side in pixels; 0 keeps the original
+file.load.clips Only these animation clips
+file.save Save objects as GLB, OBJ, STL, 3MF or the engine format .fmesh; the extension decides
+file.save.path Output file
+file.save.ids Which objects; all by default
+file.save.units Units for STL and 3MF
+file.save.fit STL and 3MF: scale the longest side to this many millimeters
+file.save.check STL and 3MF: refuse a mesh that is not closed
+film.frames Render frames of a clip to PNG files
+film.render Render one picture
+film.sky Set sun, sky light and background together
+film.sky.yaw Sun direction in degrees: 0 from the front, positive toward +x
+film.sky.pitch Sun height in degrees: 50 at noon, 10 before sunset
+film.sky.color Sun color, linear RGB or "#rrggbb"
+film.sky.intensity Sun strength; 0 for none
+film.sky.size Apparent sun size in degrees; larger means softer shadows
+film.sky.sky Sky light from straight above
+film.sky.horizon Sky light around the horizon
+film.sky.ground Light bounced from the ground
+film.sky.ambient Multiplier for the three sky colors
+film.sky.back Background gradient [top, bottom]
+film.video Turn numbered frames into a video
+garment.drape Let cloth fall and settle
+garment.settle Drop, hang or stack cut cloth pieces until they rest
+garment.sew Sew a garment from a pattern
+img.compare Measure the difference between two pictures of the same size
+lod.make Add lower levels of detail to an object
+mat.assign Give the selected faces another material
+mat.set Define a material by name
+mesh.array Repeat an object by applying one step again and again
+mesh.bend Bend along an axis
+mesh.bevel Bevel edges sharper than an angle
+mesh.boolean Union, subtract or intersect objects
+mesh.box Box centered on the origin
+mesh.capsule Capsule along y
+mesh.check Check a mesh: openings, overlaps, flipped faces, UVs, weights
+mesh.colors List the colors on an object and the area of each
+mesh.copy Copy an object into another at a position
+mesh.cylinder Cylinder, cone or frustum
+mesh.delete Delete objects, or only the selected faces
+mesh.displace Displace the surface with noise
+mesh.extrude Extrude an outline in the xz plane upward from y = 0
+mesh.fill Close open holes
+mesh.flip Turn a mesh inside out
+mesh.fuse Merge overlapping parts into one closed solid
+mesh.fuse.ids Objects to merge; all by default
+mesh.fuse.id Name of the result
+mesh.fuse.res Grid cells along the longest side; 512 takes seconds, 1200 about half a minute
+mesh.fuse.size Grid cell in meters, instead of res
+mesh.fuse.floor Cut everything below this height so the bottom is flat
+mesh.fuse.fill Fill sealed cavities
+mesh.fuse.thin Thickness given to open sheets, in meters
+mesh.fuse.thicken Grow the whole shape by this many cells
+mesh.fuse.drop Drop fragments smaller than this share of the largest
+mesh.fuse.error Simplification tolerance in meters; 0 keeps every triangle
+mesh.fuse.tris Triangle limit
+mesh.fuse.keep Keep the original objects
+mesh.hair Grow hair, fur or grass blades on a surface
+mesh.hair.on Object to grow on
+mesh.hair.count Number of strands
+mesh.hair.length Strand length in meters
+mesh.hair.segs Segments per strand
+mesh.hair.width Strand width in meters, narrowing to the tip
+mesh.hair.curl Curl in degrees per segment
+mesh.hair.gravity How strongly strands hang
+mesh.hair.jitter Random variation in length, as a fraction
+mesh.heightfield Build terrain from a little-endian float32 height file
+mesh.heightfield.path Height file
+mesh.heightfield.width Samples per row; the row count follows from the file size
+mesh.heightfield.skip Header bytes to skip
+mesh.heightfield.step Distance between samples in meters
+mesh.heightfield.cols Column numbers to keep, increasing
+mesh.heightfield.rows Row numbers to keep, increasing
+mesh.heightfield.inset UV inset on each side
+mesh.join Merge several objects into one
+mesh.lathe Turned shape: a profile spun around y
+mesh.lattice Deform an object with a lattice of control points
+mesh.mirror Add a mirrored copy of the object to itself
+mesh.move Move the mesh of an object
+mesh.normals Recompute normals with a crease angle
+mesh.pivot Move the origin of an object
+mesh.place Place many copies of an object as instances
+mesh.plane Flat sheet at y = 0, facing up
+mesh.pull Pull selected faces out or push them in
+mesh.quadify Rebuild a mesh as quads
+mesh.quality Measure the quality of a quad mesh
+mesh.rails Surface between polylines with equal point counts
+mesh.raw Mesh from vertices and triangles
+mesh.realize Turn instances into separate geometry
+mesh.recipe Build from a list of [step, options]
+mesh.relax Smooth by moving vertices toward their neighbors
+mesh.retopo Rebuild the topology as quads
+mesh.select Select part of an object and show it
+mesh.shell Hollow a solid, leaving walls of a given thickness
+mesh.shrinkwrap Snap an object to the surface of another
+mesh.sign Sign, picture or screen from an image
+mesh.solidify Give a sheet thickness
+mesh.sphere Sphere or ellipsoid
+mesh.split Separate the selected faces into another object
+mesh.subdivide Split each triangle into four
+mesh.sweep Sweep a cross-section along a path
+mesh.taper Taper along an axis
+mesh.text Solid 3D text
+mesh.thread Threaded rod along y
+mesh.tint Tint the vertex colors
+mesh.torus Ring lying in the xz plane
+mesh.tree Grow a tree from stems and crown clouds; see help trees
+mesh.tree.id Object name
+mesh.tree.height Approximate height in meters; other sizes follow from it
+mesh.tree.stems Trunk first, then main limbs, each a path of points
+mesh.tree.crown Clouds the twigs grow into: center, radii, many share, hollow fraction, lean
+mesh.tree.points Attraction points in the crown; more means denser twigs
+mesh.tree.step Growth step in meters
+mesh.tree.reach How far a point attracts a twig, in meters
+mesh.tree.kill Distance at which a point counts as reached; smaller is denser
+mesh.tree.pull Overall growth direction
+mesh.tree.wander Waviness
+mesh.tree.open Sharpest turn, -1 to 1; larger is straighter
+mesh.tree.apart Least steps between forks
+mesh.tree.base Trunk radius at the ground in meters
+mesh.tree.tip Twig tip radius in meters
+mesh.tree.power How quickly branches thin after a fork; smaller makes a thicker trunk
+mesh.tree.taper Thinning between forks
+mesh.tree.full Below 1, all branches are thicker
+mesh.tree.sag How much twigs hang
+mesh.tree.rough Bark relief in meters
+mesh.tree.gaps Openings in the crown
+mesh.tree.light Let shaded twigs die back, which opens the crown
+mesh.tree.bark Bark material name
+mesh.tree.fine Mesh detail of the branches
+mesh.tree.thin Branches thinner than this, in meters, are not round
+mesh.tree.tile Meters per repeat of the bark texture
+mesh.tree.flare How much the base widens
+mesh.tree.roots Ridges at the base
+mesh.tree.lobes How far the trunk is from round
+mesh.tree.tint Vertex color by height
+mesh.tree.claws Exposed roots; {} for defaults
+mesh.tree.stubs Broken branch stubs
+mesh.tree.leaf Leaves: many, size, colors in linear RGB, or cells from bake.card
+mesh.tree.twigs Replace thin twigs with flat cards
+mesh.tree.wind Store sway data for a game engine
+mesh.twist Twist along an axis, degrees per meter
+mesh.uv_stretch Measure texture stretch and density
+mesh.volume Signed volume
+mesh.weld Merge vertices and repair
+mesh.wrap Rebuild one clean outer skin around broken geometry
+phys.set Mark an object as a rigid body, saved with KHR_physics_rigid_bodies
+print.check Check wall thickness before 3D printing
+print.check.ids Objects to check; all by default
+print.check.fit Check as if the longest side were this many millimeters
+print.check.min_wall Thinnest printable wall in meters; about 0.0008 for FDM, 0.0003 for resin
+print.check.samples Number of sample points
+print.check.strict Fail, with exit code 3, if any wall is too thin
+ref.compare Overlay the model on a reference photo
+ref.grid Draw a grid with coordinates on a reference picture
+ref.solve Recover the camera of a photo from matching points
+rig.attach Fix an object to one bone
+rig.check Bend every bone and measure the worst skinning
+rig.copy Copy skin weights from another object
+rig.fit Pose a skinned character so that its surface meets a target
+rig.list List the bones of a skeleton
+rig.make Write a skeleton as text
+rig.skin Compute skin weights automatically
+rig.unpose Return a posed object to its rest pose
+scatter.crowd Place a large number of instances; the Kit function is crowd
+scene.pack Merge static objects and materials to save draw calls
+sculpt.folds Grow cloth folds along lines of tension
+sculpt.form Block out a closed form from primitives that melt together
+sculpt.form.id Object name; an existing one is replaced
+sculpt.form.parts Primitives in order. kind: ball limb lock box cylinder torus lathe extrude half mesh; op: add cut keep; blend in meters
+sculpt.form.blend Default blend in meters
+sculpt.form.size Grid cell in meters; finer detail is lost
+sculpt.form.res Cells along the longest side, when size is not given
+sculpt.form.sym Mirror every part, usually "x"
+sculpt.form.relax Smoothing passes
+sculpt.hand Grow a hand from bone lines
+sculpt.mask Protect areas from sculpt.stroke and stone.weather
+sculpt.remesh Rebuild with even triangles
+sculpt.stroke Sculpt one stroke or many along curves
+sculpt.stroke.id Object to sculpt
+sculpt.stroke.brush draw inflate clay flatten scrape fill smooth pinch crease grab stamp noise mask
+sculpt.stroke.path Points of the stroke in world meters, snapped to the surface; with view, two numbers per point
+sculpt.stroke.at A single dab instead of a path
+sculpt.stroke.view Project from front, back, left, right, top, bottom or a direction
+sculpt.stroke.r Brush radius in meters, or a list along the stroke
+sculpt.stroke.depth Meters pushed out, negative for in
+sculpt.stroke.strength 0 to 1 for smooth, flatten, scrape, fill, pinch and clay
+sculpt.stroke.profile Falloff: smooth sharp round flat linear, or a list
+sculpt.stroke.detail Triangle size under the brush in meters; 0 adds none
+sculpt.stroke.sym Mirror the stroke, usually "x"
+sculpt.stroke.center Point on the mirror plane
+sculpt.stroke.curve Smooth the path; false keeps corners
+sculpt.stroke.closed Join the end of the path to its start
+sculpt.stroke.through Also move other layers within the radius
+sculpt.stroke.move grab: offset in meters
+sculpt.stroke.tex stamp: texture used as height
+sculpt.stroke.strokes Many strokes at once; each inherits the outer options
+sculpt.stroke.together Apply all strokes to the untouched surface, for rows of folds, feathers or scales
+shape.wrap Wrap an object around a detailed target, keeping topology and UVs
+shapekey.bake Bake shape keys into the mesh
+shapekey.check Check shape keys
+shapekey.copy Copy shape keys from another object
+shapekey.edit Edit a shape key or its default weight
+shapekey.list List shape keys
+shapekey.make Make a shape key
+shapekey.mirror Mirror a shape key
+shapekey.normals Recompute shape key normals
+shapekey.split Split a shape key into left and right
+splat.drop Remove a Gaussian splat
+splat.load Load a Gaussian splat
+stage.list List the objects built so far
+stage.shade Darken contacts and wear edges on many objects at once
+stone.break Break off part of an object with a rough face
+stone.joints Carve staggered masonry joints into a surface
+stone.rock Natural stone with split faces
+stone.rock.size Size in meters
+stone.rock.facets Number of split faces; 0 for a pebble
+stone.rock.rough Relief in meters
+stone.rock.freq Relief per meter
+stone.rock.detail Grid cell in meters
+stone.weather Wear down real geometry: rounded edges, chips, cracks, pits
+stone.weather.id Object to weather; its UVs are lost
+stone.weather.wear Edge rounding in meters
+stone.weather.chips Chips per meter of edge
+stone.weather.chip Chip radius in meters
+stone.weather.cracks Crack coverage, 0 to 1
+stone.weather.crack_width Half width of a crack in meters
+stone.weather.crack_depth Crack depth in meters
+stone.weather.crack_size Distance between cracks in meters
+stone.weather.pits Pit density, 0 to 1
+stone.weather.pit Pit radius in meters
+stone.weather.spall Share of the surface that has flaked off
+stone.weather.spall_depth Flake depth in meters
+stone.weather.spall_size Flake size in meters
+stone.weather.rough Overall relief in meters
+stone.weather.rough_size Relief wavelength in meters
+stone.weather.detail Triangle size near edges in meters
+stone.weather.max_tris Triangle limit
+stone.weather.tint How much cracks and chips darken
+stone.weather.angle Angle that counts as an edge, in degrees
+tex.from_image Derive a whole seamless material from one photo
+tex.load Load a picture as a texture
+tex.make Draw a simple two-color texture
+tex.save Save a texture to a file
+tex.surface Build a seamless material from layers, as look({ on }) does
+uv.box Box-projected UVs for tiling materials
+uv.box.id Object
+uv.box.into "uv" for the first set, "uv2" for the second
+uv.box.size Meters per UV unit
+uv.box.grain Axis the grain follows: "x", "y" or "z"
+uv.box.from Offset in UV units
+uv.drop Remove the second UV set
+uv.picture Fit one picture to the front face
+uv.swap Swap the two UV sets
+uv.unwrap Unwrap UVs automatically
+view.pick Find which point of the model a pixel shows
+view.sheet Draw several views as one picture
+camera.look Set the camera position and target
+fog.set Set the fog
+light.env Set the ambient light
+light.envmap Use an environment map
+light.list List the lights
+light.rig Use a preset lighting setup
+light.set Set one light
+look.params List material kinds and all style settings
+render.set Set render options
+style.set Set the parameters of a style
