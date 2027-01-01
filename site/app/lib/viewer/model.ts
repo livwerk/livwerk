@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { weatherIn } from './live/air/read'
 import { Operator, interactOf } from './operate'
 import { type Tint, readTints } from './player'
 
@@ -50,6 +51,8 @@ export async function readModel(loader: GLTFLoader, data: ArrayBuffer, cache = f
   const gltf = await loader.parseAsync(data, '')
   if (cache) rememberImages(gltf.parser, data)
   const root = gltf.scene as THREE.Group
+  const air = (gltf.parser.json.asset?.extras?.livwerk?.view as { air?: object } | undefined)?.air
+  if (air) root.userData.livwerk = { ...root.userData.livwerk, air }
   const names = new Map<THREE.Object3D, string>()
   const parts = new Map<string, THREE.Object3D[]>()
   const byNode = new Map<number, THREE.Object3D>()
@@ -72,7 +75,8 @@ export async function readModel(loader: GLTFLoader, data: ArrayBuffer, cache = f
   })
   root.updateMatrixWorld(true)
   const interact = interactOf(root)
-  return { root, box: boxOf([root]), clips: gltf.animations, tints: await readTints(gltf), names, parts, operator: interact && new Operator(interact, byNode, root) }
+  const sea = weatherIn(root)?.sea ? parts.get('sea') : undefined
+  return { root, box: boxOf(sea ? [...names.keys()].filter(o => !o.children.length && !sea.includes(o)) : [root]), clips: gltf.animations, tints: await readTints(gltf), names, parts, operator: interact && new Operator(interact, byNode, root) }
 }
 
 export function boxOf(list: THREE.Object3D[]) {

@@ -3,7 +3,7 @@ import { diffuseColor, float, mrt, normalWorld, pow4, positionWorld, reflectVect
 import type { Live } from '../live'
 import code from './ambient.wgsl?raw'
 
-const LOOKS = 64, SIZE = 384, SUN = 96, UNIFORM = 64 | 8, STORAGE = 128, COMPUTE = 4
+const COUNTS = [44, 18, 44] as const, LOOKS = 64, SIZE = 384, SUN = 96, UNIFORM = 64 | 8, STORAGE = 128, COMPUTE = 4
 const FORMAT = 'rgba16float'
 type Num = T.Node<'float'>
 type Tri = T.Node<'vec3'>
@@ -32,25 +32,23 @@ export class Ambient {
   private plain = new T.MeshBasicNodeMaterial({ side: T.DoubleSide })
   private stand = new T.Scene()
   private camera = new T.OrthographicCamera()
-  private counts: [number, number, number]
+  private counts = COUNTS
+  private size = uniform(new T.Vector3(1, 1, 1))
+  box = new T.Box3()
+  private on = false
   private step = -1
   private wait = 0
   private stale = true
 
-  constructor(private live: Live, readonly box: T.Box3) {
-    const { device } = live, size = box.getSize(new T.Vector3())
-    const cell = Math.max(size.x / 44, size.z / 44, size.y / 20, 0.55)
-    this.counts = [size.x, size.y, size.z].map(v => Math.max(2, Math.ceil(v / cell))) as [number, number, number]
-    this.low.value.copy(box.min)
-    this.cell.value = cell
-    this.span.value.set(...this.counts).multiplyScalar(cell)
+  constructor(private live: Live) {
+    const { device } = live
     const many = this.counts[0] * this.counts[1] * this.counts[2]
     const t = this.texture = device.createTexture({ size: [this.counts[0], this.counts[1], this.counts[2] * 4], dimension: '3d', format: FORMAT, usage: 4 | 8 })
     const w = this.volume = new T.ExternalTexture(t as unknown as ConstructorParameters<typeof T.ExternalTexture>[0])
     Object.assign(w, { isData3DTexture: true, image: { width: this.counts[0], height: this.counts[1], depth: this.counts[2] * 4 }, type: T.HalfFloatType, wrapR: T.ClampToEdgeWrapping, generateMipmaps: false })
     w.magFilter = w.minFilter = T.LinearFilter
     this.probes = device.createBuffer({ size: many * 64, usage: STORAGE })
-    this.ask = device.createBuffer({ size: 144, usage: UNIFORM })
+    this.ask = device.createBuffer({ size: 160, usage: UNIFORM })
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'repeat' })
     this.blank = device.createTexture({ size: [1, 1], format: FORMAT, usage: 4 })
     const seen = (binding: number, sampleType: GPUTextureSampleType) => ({ binding, visibility: COMPUTE, texture: { sampleType } })
@@ -70,13 +68,27 @@ export class Ambient {
     this.stand.children.push(live.blocks.group)
   }
 
+  enclose(box: T.Box3 | null) {
+    this.on = !!box
+    this.ready.value = 0
+    this.step = -1
+    if (!box) return
+    const size = box.getSize(this.size.value)
+    this.box.copy(box)
+    this.low.value.copy(box.min)
+    this.cell.value = Math.max(size.x / COUNTS[0], size.y / COUNTS[1], size.z / COUNTS[2], 0.55)
+    this.span.value.set(...COUNTS).multiplyScalar(this.cell.value)
+    this.stale = true
+    this.wait = 0
+  }
+
   renew() {
     this.stale = true
     this.wait = 12
   }
 
   get busy() {
-    return this.stale || this.step >= 0 || this.ready.value < 1
+    return this.on && (this.stale || this.step >= 0 || this.ready.value < 1)
   }
 
   private aim(toward: T.Vector3, size: number) {
@@ -108,9 +120,10 @@ export class Ambient {
   }
 
   private run(names: string[], dir: T.Vector3, weight: number, area = 0) {
-    const { device, renderer, heaven } = this.live, beam = heaven!.beam.value
+    const { device, renderer, heaven } = this.live, beam = heaven!.beam.value, wall = new T.Color(this.live.setting.bounce.color)
+    wall.multiplyScalar(1 / Math.max(0.01, (wall.r + wall.g + wall.b) / 3))
     const view = new T.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)
-    device.queue.writeBuffer(this.ask, 0, new Float32Array([...this.low.value.toArray(), 0, this.cell.value, ...this.counts, ...dir.toArray(), weight, beam.r, beam.g, beam.b, area, ...view.elements, heaven!.ground.value.r, heaven!.ground.value.g, heaven!.ground.value.b, 0]))
+    device.queue.writeBuffer(this.ask, 0, new Float32Array([...this.low.value.toArray(), 0, this.cell.value, ...this.counts, ...dir.toArray(), weight, beam.r, beam.g, beam.b, area, ...view.elements, heaven!.ground.value.r, heaven!.ground.value.g, heaven!.ground.value.b, 0, wall.r, wall.g, wall.b, 0]))
     const gpu = (t: T.Texture | null) => ((renderer.backend as unknown as { get(t: unknown): { texture?: GPUTexture } }).get(t).texture ?? this.blank).createView()
     const [paint, facing, spot] = this.flux.textures
     const bind = device.createBindGroup({ layout: this.layout, entries: [
@@ -131,7 +144,7 @@ export class Ambient {
 
   frame() {
     const { heaven } = this.live
-    if (!heaven?.gpu.ready) return
+    if (!this.on || !heaven?.gpu.ready) return
     if (this.stale && this.step < 0) {
       if (this.wait-- > 0) return
       this.stale = false
@@ -169,7 +182,7 @@ export class Ambient {
     const spot = at(normalWorld.mul(this.cell.mul(0.6)) as unknown as Tri).toVar()
     const load = (k: number, uvw: Tri) => volume.sample(vec3(uvw.xy, uvw.z.add(k).div(4))).level(float(0)) as unknown as T.Node<'vec4'>
     const flood = (c: T.Node<'vec4'>, n: Tri) => c.x.mul(0.8862269).add(c.yzw.dot(n).mul(1.0233267)).max(0) as unknown as Num
-    const e = inside(positionWorld as unknown as Tri).sub(0.5).abs().mul(2)
+    const e = positionWorld.sub(this.low).div(this.size).sub(0.5).abs().mul(2)
     const held = smoothstep(1, 0.94, e.x.max(e.y).max(e.z)).mul(this.ready)
     const light = vec3(flood(load(red, spot as unknown as Tri), normalWorld as unknown as Tri), flood(load(green, spot as unknown as Tri), normalWorld as unknown as Tri), flood(load(blue, spot as unknown as Tri), normalWorld as unknown as Tri))
     const back = pow4(roughness).mix(reflectVector, normalWorld).normalize().toVar() as unknown as Tri
