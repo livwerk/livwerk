@@ -46,6 +46,7 @@
       const set = Object.fromEntries([["color", x.color], ["rough", x.rough], ["metal", x.metal], ["glow", x.glow.map(lit)]].filter(([, v]) => !same(v)).map(([k, v]) => [k, span(v)]));
       if (Object.keys(set).length) API.keys(p, set, { ease });
     }
+    K.links.push([a, b]);
     K.turnover();
     return into;
   };

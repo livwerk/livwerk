@@ -23,7 +23,7 @@
   const shade = K.shade;
   K.shade = (a) => {
     const top = (p) => { let hit = null; for (let q = p, i = 0; q && i < 64; q = K.carrier(q), i++) if (K.walks(q)) hit = q; return hit; }, loose = (p, q) => { for (let x = p, i = 0; x && x !== q && i < 64; x = K.carrier(x), i++) if (K.busy(x)) return true; return false; }, by = new Map(), apart = new Set(), still = [];
-    for (const p of K.all) for (const id of K.leaf(p) ? p.ids ?? [] : []) { const q = top(p); if (!q) { still.push(id); continue; } by.set(id, q); if (loose(p, q)) apart.add(id); }
+    for (const p of K.all) for (const id of K.leaf(p) ? p.ids ?? [] : []) { const q = top(p); if (!q) { still.push(id); continue; } by.set(id, q); if (loose(p, q) || K.playing() && K.facesOf(p).length) apart.add(id); }
     if (!by.size) return shade(a);
     const groups = new Map();
     for (const id of a.ids) { const q = by.get(id) ?? null; groups.set(q, [...(groups.get(q) ?? []), id]); }

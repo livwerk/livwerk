@@ -133,17 +133,16 @@ pub fn register(reg: &mut Registry) {
         let st = ctx.get::<Stage>();
         let mix = Mixer::new(st, &a["plays"])?;
         let ids = vec![args::s(a, "id", "").to_string()];
-        let o = st.obj(&ids[0])?;
-        let mut rest = o.mesh.clone();
-        rest.pos.iter_mut().for_each(|p| *p = o.xf.point(*p));
-        let ride = crate::ride::Ride::bind(&rest, &[args::v3(a, "at", [0.0; 3])?]);
-        let seat = |pos: &[V3]| ride.at(pos, &ride.normals(pos))[0];
-        let back = seat(&rest.pos).inverse().unwrap_or(Xf::ID);
+        let near = crate::ride::patch(st, &ids[0], args::v3(a, "at", [0.0; 3])?)?;
+        let small = Stage { rigs: st.rigs.clone(), objs: [(ids[0].clone(), near.obj.clone())].into_iter().collect(), ..Stage::default() };
+        let seat = |pos: &[V3]| near.ride.at(pos, &near.ride.normals(pos))[0];
+        let rest: Vec<V3> = near.obj.mesh.pos.iter().map(|p| near.obj.xf.point(*p)).collect();
+        let back = seat(&rest).inverse().unwrap_or(Xf::ID);
         let soft = st.motions.get(&ids[0]);
         let rows = args::floats(a, "times").iter().map(|t| {
             let pos = match soft.and_then(|m| m.shape(*t)) {
-                Some(p) => p,
-                None => match crate::morph::posed_with(st, &ids, &mix.poses(st, *t)?, &mix.face(st, *t)?).remove(&ids[0]) { Some(p) => p.0, None => return Ok(Xf::ID) },
+                Some(p) => near.from.iter().map(|k| p[*k as usize]).collect(),
+                None => match crate::morph::posed_with(&small, &ids, &mix.poses(st, *t)?, &mix.face(st, *t)?).remove(&ids[0]) { Some(p) => p.0, None => return Ok(Xf::ID) },
             };
             Ok(seat(&pos).mul(back))
         }).collect::<Result<Vec<Xf>, ApiError>>()?;
