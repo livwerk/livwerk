@@ -8,7 +8,7 @@ use engine_core_mesh::v::V3;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-const MADE_OF: &[&str] = &[include_str!("sim.rs"), include_str!("sim_cloth.rs"), include_str!("sim_soft.rs"), include_str!("sim_keep.rs"), include_str!("frac.rs"), include_str!("solid.rs"), include_str!("motion.rs"), "rapier 0.36"];
+const MADE_OF: &[&str] = &[include_str!("sim.rs"), include_str!("sim_make.rs"), include_str!("sim_hits.rs"), include_str!("sim_soft.rs"), include_str!("sim_keep.rs"), include_str!("frac.rs"), include_str!("solid.rs"), include_str!("motion.rs"), "rapier 0.36"];
 const OUTSIDE: &[&str] = &["bake", "probe"];
 
 static LAST: Mutex<Option<(u128, Arc<Done>)>> = Mutex::new(None);
@@ -21,7 +21,7 @@ pub struct Found {
 
 pub fn key(st: &Stage, a: &Value) -> u128 {
     let mut h = Hash::default();
-    MADE_OF.iter().for_each(|s| h.text(s));
+    MADE_OF.iter().chain(&engine_core_sim::SOURCE).for_each(|s| h.text(s));
     for (k, v) in a.as_object().into_iter().flatten().filter(|(k, _)| !OUTSIDE.contains(&k.as_str())) {
         h.text(k);
         h.text(&v.to_string());
@@ -89,6 +89,10 @@ fn thaw(b: &[u8]) -> Option<(Done, f64)> {
     let n = r.word()?;
     let shards = (0..n).map(|_| Some((r.text()?, Obj::get(&mut r)?))).collect::<Option<Vec<_>>>()?;
     Some((Done { motions, shards, breaks: Pack::get(&mut r)?, calm: bool::get(&mut r)?, lost: Pack::get(&mut r)?, told: serde_json::from_str(&r.text()?).ok()? }, ms))
+}
+
+pub fn last() -> Option<Arc<Done>> {
+    LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|x| x.1.clone())
 }
 
 pub fn find<E>(st: &Stage, a: &Value, run: impl FnOnce() -> Result<Done, E>) -> Result<Found, E> {

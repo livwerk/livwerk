@@ -2,7 +2,7 @@
 (() => {
   const { V, X, Y, Z, Piece } = K;
   const list = [];
-  const KEYS = ["at", "fall", "break", "cloth", "jelly", "push", "turn", "spin", "bounce", "heavy", "grip", "tough", "pin", "stiff", "inner", "seed"];
+  const KEYS = ["at", "fall", "break", "cloth", "jelly", "push", "turn", "spin", "bounce", "heavy", "grip", "tough", "pin", "stiff", "inner", "seed", "spring", "damp", "fine"];
   const round = (v) => v.map((x) => Math.round(x * 1e6) / 1e6);
   K.physical = (o) => o.fall || o.break || o.cloth || o.jelly;
   K.drop = (l, o) => {
@@ -29,20 +29,27 @@
     return false;
   }).flatMap((q) => q.ids ?? []);
   const HOLD = { top: Y, bottom: [0, -1, 0], left: X, right: [-1, 0, 0], front: Z, back: [0, 0, -1] };
-  const holds = (pin, p) => (pin === undefined ? [] : [].concat(pin).map((x) => {
+  const place = (x, p) => {
     if (x === "corners") return { corners: true };
     if (typeof x === "string") {
       if (!HOLD[x]) throw new Error(K.say(p) + " pin must be " + Object.keys(HOLD).join(", ") + ", corners or a part location");
       return { dir: HOLD[x] };
     }
     return { at: round(K.spot(x, "mid0").find(null).p) };
+  };
+  const GRAB = ["spot", "by", "from", "until"];
+  const holds = (pin, p) => (pin === undefined ? [] : [].concat(pin).map((x) => {
+    if (!K.isPlain(x) || x.spot === undefined) return place(x, p);
+    const odd = Object.keys(x).find((k) => !GRAB.includes(k)), by = x.by === undefined ? undefined : K.leavesOf(x.by)[0]?.ids?.[0];
+    if (odd) throw new Error(K.say(p) + " pin does not recognize " + odd + ". Use { spot: \"top\", until: 2 } or { spot: \"corners\", by: hand, from: 1, until: 3 }");
+    return { ...place(x.spot, p), from: x.from, until: x.until, by };
   }));
   const run = (secs, bake, probe) => {
     const bodies = [], cloths = [];
     for (const { p, o } of list) {
       const ids = [...new Set(under(p))], who = K.say(p);
       if (!ids.length) throw new Error(who + " was not built and cannot fall");
-      if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip });
+      if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip, damp: o.damp, spring: o.spring, cells: o.fine === undefined ? undefined : Math.round(700 * o.fine) });
       else bodies.push({ ids, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), bounce: o.bounce, heavy: o.heavy, grip: o.grip, pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
     }
     const clean = (x) => JSON.parse(JSON.stringify(x));
@@ -72,13 +79,21 @@
     const r = API.forge.call("sim.smoke", JSON.parse(JSON.stringify({ fire, path, secs: total, size: size ?? (fire ? 0.4 : 0.5), from, to: len === undefined ? undefined : (from ?? 0) + len, wind: K.air?.wind, fine: engine.call("__draft", null) ? 0.62 : 1, ...rest })));
     return r.hash;
   }).join("");
+  const nameOf = (x) => (typeof x === "string" ? [x] : K.flat(x).flatMap((p) => K.leavesOf(p).flatMap((q) => q.ids ?? [])));
+  const report = (r) => {
+    const own = new Map(K.all.filter((p) => K.leaf(p) && p.ids).flatMap((p) => p.ids.map((id) => [id, p]))), among = (id, x) => { const l = nameOf(x); return l.includes(id) || l.some((n) => id.startsWith(n + ".shard.")); };
+    const parts = (x) => nameOf(x).map((id) => r.told.soft[id]).filter(Boolean);
+    const at = (x, t) => { const l = API.forge.call("sim.at", { ids: nameOf(x), times: [].concat(t) }); return Array.isArray(t) ? l : l[0]; };
+    const hits = (a, b) => r.told.hits.filter((h) => (a === undefined || among(h.a, a) && (b === undefined || among(h.b, b)) || among(h.b, a) && (b === undefined || among(h.a, b)))).map((h) => ({ time: h.t, a: h.a, b: h.b, at: h.at, normal: h.n, velocity: h.v, speed: h.speed, impulse: h.push }));
+    return { calm: r.calm, cached: r.cached, ms: r.ms, breaks: r.breaks, hits, at, of: (x) => parts(x)[0] ?? null, landed: (x) => parts(x)[0]?.landed ?? hits(x)[0]?.time ?? null, parts: own.size };
+  };
   API.simulate = (secs = 4) => {
     if (!list.length) throw new Error("simulate requires a prior go(part, { fall: true }), cloth or jelly");
     const quiet = K.quiet;
     K.quiet = true;
     K.flush();
     try {
-      return run(secs, false, true);
+      return report(run(secs, false, true));
     } finally {
       K.quiet = quiet;
     }

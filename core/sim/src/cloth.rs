@@ -1,0 +1,260 @@
+use crate::cloth_feel::{Layer, Press, layers, touches};
+use crate::wall::{Place, Wall};
+use engine_core_base::fm;
+use engine_core_mesh::noise;
+use engine_core_mesh::v::*;
+use std::collections::{BTreeMap, BinaryHeap};
+
+pub const SUB: usize = 6;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Fabric {
+    pub stiff: f32,
+    pub weight: f32,
+    pub thick: f32,
+    pub grip: f32,
+}
+
+pub struct Pin {
+    pub who: Vec<(u32, V3)>,
+    pub from: f32,
+    pub until: f32,
+    pub lead: Option<u32>,
+    pub on: bool,
+}
+
+pub type Link = (u32, u32, f32);
+
+pub struct Cloth {
+    pub rest: Vec<V3>,
+    pub tris: Vec<[u32; 3]>,
+    pub x: Vec<V3>,
+    pub v: Vec<V3>,
+    pub pull: Vec<Link>,
+    fold: Vec<Link>,
+    leash: Vec<Link>,
+    pub pins: Vec<Pin>,
+    pub fixed: Vec<bool>,
+    pub of: Fabric,
+    pub edge: f32,
+    mass: f32,
+    pub landed: bool,
+    pub stretch: f32,
+}
+
+pub struct Air {
+    pub wind: V3,
+    pub gust: f32,
+    pub ground: Option<f32>,
+}
+
+pub fn far(n: usize, edges: &[Link], from: impl Iterator<Item = u32>) -> Vec<Link> {
+    let mut next: Vec<Vec<(u32, f32)>> = vec![Vec::new(); n];
+    edges.iter().for_each(|(a, b, l)| { next[*a as usize].push((*b, *l)); next[*b as usize].push((*a, *l)); });
+    let mut best = vec![(f32::INFINITY, 0u32); n];
+    let mut heap: BinaryHeap<(std::cmp::Reverse<u64>, u32)> = BinaryHeap::new();
+    for i in from {
+        best[i as usize] = (0.0, i);
+        heap.push((std::cmp::Reverse(0), i));
+    }
+    while let Some((std::cmp::Reverse(d), i)) = heap.pop() {
+        let d = d as f32 * 1e-6;
+        if d > best[i as usize].0 + 2e-6 {
+            continue;
+        }
+        for (j, l) in &next[i as usize] {
+            if best[i as usize].0 + l < best[*j as usize].0 - 1e-6 {
+                best[*j as usize] = (best[i as usize].0 + l, best[i as usize].1);
+                heap.push((std::cmp::Reverse((best[*j as usize].0 * 1e6) as u64), *j));
+            }
+        }
+    }
+    best.iter().enumerate().filter(|(_, b)| b.0.is_finite() && b.0 > 0.0).map(|(i, b)| (i as u32, b.1, b.0 * 1.01)).collect()
+}
+
+pub fn gusts(pos: &[V3], vel: &[V3], tris: &[[u32; 3]], air: &Air, t: f32, k: f32) -> Vec<V3> {
+    let (wind, mut push) = (air.wind, vec![[0f32; 3]; pos.len()]);
+    for f in tris {
+        let [a, b, c] = f.map(|k| k as usize);
+        let area = mul(cross(sub(pos[b], pos[a]), sub(pos[c], pos[a])), 0.5);
+        let size = len(area);
+        if size < 1e-12 {
+            continue;
+        }
+        let nn = mul(area, 1.0 / size);
+        let p = pos[a];
+        let puff = 1.0 + air.gust * 1.6 * noise::perlin([p[0] * 1.3 - t * 1.7 * wind[0].signum(), p[1] * 1.3 + t * 0.6, p[2] * 1.3 - t * 1.4], 5);
+        let rel = sub(mul(wind, puff), mul(add(add(vel[a], vel[b]), vel[c]), 1.0 / 3.0));
+        let force = mul(nn, dot(rel, nn) * len(rel).max(0.6) * size * 0.75);
+        let dv = mul(force, k / 3.0);
+        [a, b, c].iter().for_each(|i| push[*i] = add(push[*i], dv));
+    }
+    push
+}
+
+impl Cloth {
+    pub fn new(rest: Vec<V3>, tris: Vec<[u32; 3]>, pins: Vec<Pin>, mut of: Fabric) -> Cloth {
+        let mut sides: BTreeMap<(u32, u32), Vec<u32>> = BTreeMap::new();
+        for t in &tris {
+            (0..3).for_each(|k| sides.entry((t[k].min(t[(k + 1) % 3]), t[k].max(t[(k + 1) % 3]))).or_default().push(t[(k + 2) % 3]));
+        }
+        let gap = |a: u32, b: u32| dist(rest[a as usize], rest[b as usize]);
+        let mut pull: Vec<Link> = sides.keys().map(|(a, b)| (*a, *b, gap(*a, *b))).collect();
+        let fold: Vec<Link> = sides.values().filter_map(|v| match v[..] { [c, d] if c != d => Some((c, d, gap(c, d))), _ => None }).collect();
+        pull.sort_by_key(|e| noise::hash3(e.0 as i32, e.1 as i32, 3, 9));
+        let edge = pull.iter().map(|e| e.2).sum::<f32>() / pull.len().max(1) as f32;
+        let area: f32 = tris.iter().map(|t| len(cross(sub(rest[t[1] as usize], rest[t[0] as usize]), sub(rest[t[2] as usize], rest[t[0] as usize]))) * 0.5).sum();
+        of.thick = of.thick.max(edge * 0.12).max(0.0015);
+        let n = rest.len();
+        Cloth { x: rest.clone(), v: vec![[0.0; 3]; n], fixed: vec![false; n], leash: Vec::new(), pins, mass: of.weight * area / n.max(1) as f32, of, edge, landed: false, stretch: 1.0, pull, fold, rest, tris }
+    }
+
+    pub fn carry(&mut self, now: &Xf, next: &Xf, dt: f32) {
+        for (i, p) in self.rest.iter().enumerate() {
+            let (a, b) = (now.point(*p), next.point(*p));
+            (self.x[i], self.v[i]) = (b, mul(sub(b, a), 1.0 / dt));
+        }
+    }
+
+    fn grip(&mut self, t: f32, own: &Xf, leads: &[Place]) {
+        let mut changed = false;
+        for p in &mut self.pins {
+            let on = t >= p.from && t < p.until;
+            if on == p.on {
+                continue;
+            }
+            (p.on, changed) = (on, true);
+            if on && p.from > 0.0 {
+                let back = p.lead.map_or(*own, |k| leads[k as usize].now).inverse().unwrap_or(Xf::ID);
+                p.who.iter_mut().for_each(|(i, q)| *q = back.point(self.x[*i as usize]));
+            }
+        }
+        if changed {
+            self.fixed.fill(false);
+            self.pins.iter().filter(|p| p.on).flat_map(|p| &p.who).for_each(|(i, _)| self.fixed[*i as usize] = true);
+            self.leash = far(self.x.len(), &self.pull, (0..self.x.len() as u32).filter(|i| self.fixed[*i as usize]));
+        }
+    }
+
+    fn links(x: &mut [V3], fixed: &[bool], l: &[Link], k: f32) {
+        for (a, b, rest) in l {
+            let (a, b) = (*a as usize, *b as usize);
+            let (wa, wb) = match (fixed[a], fixed[b]) { (true, true) => continue, (true, false) => (0.0, 1.0), (false, true) => (1.0, 0.0), _ => (0.5, 0.5) };
+            let d = sub(x[b], x[a]);
+            let len = fm::sqrtf(dot(d, d));
+            if len > 1e-12 {
+                let c = (len - rest) / len * k;
+                x[a] = madd(x[a], d, c * wa);
+                x[b] = madd(x[b], d, -c * wb);
+            }
+        }
+    }
+
+    fn press(x: &mut [V3], prev: &[V3], fixed: &[bool], c: &Press, grip: f32, thick: f32, u: f32) {
+        let who = || c.who.iter().zip(c.share).filter(|(i, s)| *s > 0.0 && !fixed[**i as usize]).map(|(i, s)| (*i as usize, s));
+        let give: f32 = who().map(|(_, s)| s * s).sum();
+        if give < 1e-6 {
+            return;
+        }
+        let at = |l: &[V3]| c.who.iter().zip(c.share).fold([0.0; 3], |a, (i, s)| madd(a, l[*i as usize], s));
+        let (p, q) = (at(x), lerp(c.from, c.to, u));
+        let deep = thick - dot(sub(p, q), c.n);
+        if deep <= 0.0 {
+            return;
+        }
+        let ride = mul(sub(c.to, c.from), 1.0 / SUB as f32);
+        let slip = sub(sub(madd(p, c.n, deep), at(prev)), ride);
+        let side = sub(slip, mul(c.n, dot(slip, c.n)));
+        let l = len(side);
+        let drag = if l > 1e-9 { -((grip * deep.max(1e-5) * 3.0) / l).min(1.0) } else { 0.0 };
+        let by = add(mul(c.n, deep), mul(side, drag));
+        who().for_each(|(i, s)| x[i] = madd(x[i], by, s / give));
+    }
+
+    fn apart(&mut self, prev: &[V3], l: &[Layer]) {
+        let gap = self.edge * 0.72;
+        for (a, b) in l.iter().map(|p| (p.0 as usize, p.1 as usize)) {
+            let (wa, wb) = match (self.fixed[a], self.fixed[b]) { (true, true) => continue, (true, false) => (0.0, 1.0), (false, true) => (1.0, 0.0), _ => (0.5, 0.5) };
+            let (d, d0) = (sub(self.x[b], self.x[a]), sub(prev[b], prev[a]));
+            let (l, l0) = (len(d), len(d0));
+            let by = if l0 > 1e-9 && dot(d, d0) < 0.0 && dot(d, d) - (dot(d, d0) / l0).powi(2) < gap * gap * 0.5 {
+                mul(d0, (l0.min(gap) - dot(d, d0) / l0) / l0)
+            } else if l < gap && l > 1e-9 {
+                mul(d, (gap - l) / l * 0.8)
+            } else {
+                continue;
+            };
+            let rub = mul(sub(d, d0), -0.15);
+            let by = add(by, sub(rub, mul(d, dot(rub, d) / (l * l).max(1e-12))));
+            self.x[a] = madd(self.x[a], by, -wa);
+            self.x[b] = madd(self.x[b], by, wb);
+        }
+    }
+
+    pub fn step(&mut self, t: f32, dt: f32, own: (&Xf, &Xf), walls: &[Wall], at: &[Place], skip: u32, leads: &[Place], air: &Air) -> bool {
+        self.grip(t, own.0, leads);
+        let h = dt / SUB as f32;
+        let hits = touches(self, walls, at, skip, dt);
+        let near = layers(self, dt);
+        let push = gusts(&self.x, &self.v, &self.tris, air, t, h / self.mass);
+        let bend = 0.002 + 0.25 * self.of.stiff * self.of.stiff;
+        let n = self.x.len();
+        let mut touched = false;
+        for s in 0..SUB {
+            let u = (s + 1) as f32 / SUB as f32;
+            let prev = self.x.clone();
+            for i in (0..n).filter(|i| !self.fixed[*i]) {
+                let mut v = add(self.v[i], push[i]);
+                v[1] -= 9.81 * h;
+                let l = len(v);
+                if l > 25.0 {
+                    v = mul(v, 25.0 / l);
+                }
+                self.x[i] = madd(self.x[i], v, h);
+            }
+            for p in self.pins.iter().filter(|p| p.on) {
+                let to = p.lead.map_or(own.1, |k| &leads[k as usize].next);
+                p.who.iter().for_each(|(i, q)| self.x[*i as usize] = lerp(self.x[*i as usize], to.point(*q), 1.0 / (SUB - s) as f32));
+            }
+            Self::links(&mut self.x, &self.fixed, &self.pull, 1.0);
+            Self::links(&mut self.x, &self.fixed, &self.fold, bend);
+            for (i, p, most) in &self.leash {
+                let d = sub(self.x[*i as usize], self.x[*p as usize]);
+                let l = len(d);
+                if l > *most {
+                    self.x[*i as usize] = madd(self.x[*p as usize], d, most / l);
+                }
+            }
+            self.apart(&prev, &near);
+            for c in &hits {
+                Self::press(&mut self.x, &prev, &self.fixed, c, self.of.grip * walls[c.wall as usize].grip * 1.4, self.of.thick, u);
+            }
+            if let Some(g) = air.ground {
+                for i in (0..n).filter(|i| !self.fixed[*i]) {
+                    if self.x[i][1] < g + self.of.thick {
+                        let p = lerp(self.x[i], prev[i], 0.6);
+                        self.x[i] = [p[0], g + self.of.thick, p[2]];
+                        touched = true;
+                    }
+                }
+            }
+            for i in 0..n {
+                self.v[i] = mul(sub(self.x[i], prev[i]), (1.0 - 0.6 * h) / h);
+            }
+        }
+        touched |= hits.iter().any(|c| c.share[0] == 1.0 && dot(sub(self.x[c.who[0] as usize], c.to), c.n) < self.of.thick * 1.05);
+        self.landed |= touched;
+        self.stretch = self.longest();
+        touched
+    }
+
+    pub fn longest(&self) -> f32 {
+        let mut l: Vec<f32> = self.pull.iter().map(|(a, b, r)| dist(self.x[*a as usize], self.x[*b as usize]) / r.max(1e-9)).collect();
+        let k = l.len() * 99 / 100;
+        if l.is_empty() { 1.0 } else { *l.select_nth_unstable_by(k, f32::total_cmp).1 }
+    }
+
+    pub fn speed(&self) -> f32 {
+        self.v.iter().map(|v| len(*v)).fold(0.0, f32::max)
+    }
+}

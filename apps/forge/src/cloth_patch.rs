@@ -115,7 +115,7 @@ impl Patch {
     pub fn tether(&mut self, held: &[u32]) {
         let pull: Vec<(u32, u32, f32)> = self.edges.iter().map(|e| (e.a, e.b, e.rest)).collect();
         let pins: Vec<(usize, V3)> = held.iter().map(|h| (*h as usize, [0.0; 3])).collect();
-        self.leash = if pins.is_empty() { Vec::new() } else { crate::sim_cloth::far(self.uv.len(), &pull, &pins) };
+        self.leash = if pins.is_empty() { Vec::new() } else { engine_core_sim::cloth::far(self.uv.len(), &pull, pins.iter().map(|p| p.0 as u32)) };
     }
 
     pub fn solve(&self, net: &mut Net, from: usize, dt: f32, passes: usize, turn: bool) {

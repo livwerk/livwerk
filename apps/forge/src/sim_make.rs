@@ -1,0 +1,207 @@
+use crate::args;
+use crate::reel_cast::Cast;
+use crate::sim::{Blob, DT, Lump, Ride, Sheet, Soft, World, num, vc};
+use crate::sim_hits::Hits;
+use crate::sim_soft::{held, pins};
+use crate::stage::Stage;
+use engine_api::{ApiError, Value};
+use engine_core_mesh::v::*;
+use engine_core_mesh::{Mesh, topo};
+use engine_core_sim::cloth::{Air, Cloth, Fabric};
+use engine_core_sim::jelly::{Jelly, Recipe};
+use engine_core_sim::wall::Wall;
+use rapier3d::prelude::*;
+use std::collections::BTreeMap;
+
+pub fn hulls(m: &[Mesh], centre: V3) -> Vec<(Pose, SharedShape)> {
+    let mut out = Vec::new();
+    for m in m {
+        for s in crate::solid::solids(m, &[]).iter().flatten() {
+            let (tris, closed) = (&s.tris, s.closed);
+            let flat: Vec<V3> = tris.iter().flatten().map(|p| sub(*p, centre)).collect();
+            let w = topo::weld(&flat, 1e-6);
+            let mut pos: Vec<V3> = w.rep.iter().map(|r| flat[*r as usize]).collect();
+            let Some(hull) = SharedShape::convex_hull(&pos.iter().map(|p| vc(*p)).collect::<Vec<_>>()) else { continue };
+            let own: f32 = tris.iter().map(|t| dot(sub(t[0], centre), cross(sub(t[1], centre), sub(t[2], centre))) / 6.0).sum::<f32>().abs();
+            let full = hull.mass_properties(1.0).mass();
+            if closed && own > 0.0 && full > own * 1.25 && tris.len() > 12 {
+                let mut idx: Vec<[u32; 3]> = (0..tris.len() as u32).map(|t| [0, 1, 2].map(|k| w.class[(t * 3 + k) as usize])).collect();
+                if idx.len() > 1600 {
+                    crate::decim::decimate(&mut pos, &mut idx, 1600, f32::MAX, &|_| false);
+                }
+                let pts: Vec<Vector> = pos.iter().map(|p| vc(*p)).collect();
+                let c = ColliderBuilder::convex_decomposition(&pts, &idx).build();
+                out.push((Pose::identity(), c.shared_shape().clone()));
+            } else {
+                out.push((Pose::identity(), hull));
+            }
+        }
+    }
+    out
+}
+
+pub fn body_shape(l: Vec<(Pose, SharedShape)>, bounce: f32, grip: f32, heavy: f32) -> ColliderBuilder {
+    let flat: Vec<(Pose, SharedShape)> = l.into_iter().flat_map(|(p, s)| match s.as_compound() {
+        Some(c) => c.shapes().to_vec(),
+        None => vec![(p, s)],
+    }).collect();
+    ColliderBuilder::compound(flat).restitution(bounce).friction(grip).density(400.0 * heavy)
+}
+
+fn soup(m: &Mesh) -> Vec<[V3; 3]> {
+    (0..m.nt()).map(|t| m.tri_pos(t)).collect()
+}
+
+fn soft(id: &str, class: Vec<u32>, lead: usize, c: &Value) -> Soft {
+    Soft { id: id.into(), class, lead, at: args::f(c, "at", 0.0).max(0.0), push: num(c, "push"), turn: num(c, "turn"), live: false, wall: None, until: f32::MAX, landed: None, calm: None, worst: [1.0, 1.0, 0.0] }
+}
+
+impl<'a> World<'a> {
+    pub fn new(st: &'a Stage, a: &Value) -> Result<World<'a>, ApiError> {
+        let cast = Cast::new(st, a)?;
+        let mut w = PhysicsWorld::new();
+        w.integration_parameters.set_dt(DT);
+        w.integration_parameters.num_solver_iterations = 6;
+        let mut taken: Vec<String> = args::strs(a, "skip");
+        let (mut lumps, mut pieces) = (Vec::new(), BTreeMap::new());
+        let mut size = Vec::new();
+        for b in a["bodies"].as_array().into_iter().flatten() {
+            let ids: Vec<String> = args::strs(b, "ids").into_iter().filter(|i| st.objs.contains_key(i)).collect();
+            if ids.is_empty() {
+                continue;
+            }
+            let meshes: Vec<Mesh> = ids.iter().map(|i| st.objs[i].whole()).collect();
+            let (lo, hi) = meshes.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), m| { let (a, b) = m.bounds(); (vmin(l, a), vmax(h, b)) });
+            let centre = mul(add(lo, hi), 0.5);
+            size.push(dist(lo, hi));
+            let (bounce, grip, heavy) = (args::f(b, "bounce", 0.25).clamp(0.0, 0.98), args::f(b, "grip", 0.6).max(0.0), args::f(b, "heavy", 1.0).max(0.01));
+            let n = args::u(b, "pieces", 0) as usize;
+            let mut shards = Vec::new();
+            if n > 1 {
+                for (id, m) in ids.iter().zip(&meshes) {
+                    if !engine_core_mesh::check::check(m, 1e-5).closed() {
+                        if ids.len() > 1 { continue }
+                        return Err(ApiError::bad_args(format!("{id} is not a closed solid and cannot break")).hint("Close openings first, or thicken thin shells with mesh.solidify"));
+                    }
+                    let mat = args::s(b, "inner", m.mats.first().map_or("default", |s| s.as_str())).to_string();
+                    let tile = st.tiles.get(&mat).map_or(1.0, |t| t[0].abs().max(1e-3));
+                    let focus = b["focus"].is_array().then(|| num(b, "focus"));
+                    let each = if ids.len() > 1 { (n as f32 * dist(m.bounds().0, m.bounds().1) / dist(lo, hi)).ceil().max(2.0) as usize } else { n };
+                    for (k, s) in crate::frac::shatter(m, each, focus, args::u(b, "seed", 1), &mat, tile).into_iter().enumerate() {
+                        let (l, h) = s.bounds();
+                        let name = format!("{id}.shard.{k}");
+                        let c = mul(add(l, h), 0.5);
+                        shards.push((name.clone(), c));
+                        pieces.insert(name, (s, c));
+                    }
+                }
+            }
+            let at = args::f(b, "at", 0.0).max(0.0);
+            let body = w.insert(RigidBodyBuilder::kinematic_position_based().translation(vc(centre)).ccd_enabled(true).can_sleep(true), body_shape(hulls(&meshes, centre), bounce, grip, heavy)).0;
+            taken.extend(ids.iter().cloned());
+            lumps.push(Lump { ids, centre, body, at, push: num(b, "push"), turn: num(b, "turn"), bounce, grip, heavy, tough: args::f(b, "tough", 1.0), shards, live: false, broke: None, was: [0.0; 3] });
+        }
+        let list: Vec<&Value> = a["cloths"].as_array().into_iter().flatten().collect();
+        let (with_soft, with_cloth) = (!list.is_empty(), list.iter().any(|c| c["jelly"] != true));
+        let (mut blobs, mut sheets, mut walls, mut rides, mut leads): (Vec<Blob>, Vec<Sheet>, Vec<Wall>, Vec<Ride>, Vec<Ride>) = Default::default();
+        if with_soft {
+            for (k, l) in lumps.iter().enumerate() {
+                let l: &Lump = l;
+                walls.push(Wall::new(l.ids.iter().flat_map(|i| soup(&st.objs[i].whole())).collect(), l.grip));
+                rides.push(Ride::Lump(k));
+            }
+            for (n, (m, _)) in &pieces {
+                walls.push(Wall::new(soup(m), 0.6));
+                rides.push(Ride::Shard(n.clone()));
+            }
+        }
+        for c in list {
+            let id = args::s(c, "id", "").to_string();
+            let m = st.obj(&id)?.whole();
+            if m.nt() == 0 {
+                return Err(ApiError::bad_args(format!("{id} is empty")));
+            }
+            let lead = cast.ids.iter().position(|x| *x == id).unwrap_or(0);
+            let weld = topo::weld(&m.pos, 1e-6);
+            let pos: Vec<V3> = weld.rep.iter().map(|r| m.pos[*r as usize]).collect();
+            let tris: Vec<[u32; 3]> = m.idx.chunks_exact(3).map(|t| [0, 1, 2].map(|k| weld.class[t[k] as usize])).filter(|t| t[0] != t[1] && t[1] != t[2] && t[0] != t[2]).collect();
+            let (stiff, heavy, grip) = (args::f(c, "stiff", 0.3).clamp(0.0, 1.0), args::f(c, "heavy", 1.0).max(0.01), args::f(c, "grip", 0.5).max(0.0));
+            let mut of = soft(&id, weld.class, lead, c);
+            taken.push(id.clone());
+            size.push(dist(m.bounds().0, m.bounds().1));
+            if c["jelly"] == true {
+                let hold = held(&pos, &c["hold"]);
+                of.until = c["hold"].as_array().into_iter().flatten().filter_map(|h| h["until"].as_f64()).map(|x| x as f32).fold(f32::MAX, f32::min);
+                let jelly = Jelly::new(&pos, &tris, &hold.iter().map(|p| p.0).collect::<Vec<_>>(), Recipe { stiff, density: 1000.0 * heavy, grip, damp: args::f(c, "damp", 2.5).max(0.0), kick: c["spring"].as_f64().map(|x| x as f32), cells: args::u(c, "cells", 700).clamp(8, 6000) as usize });
+                if with_cloth {
+                    of.wall = Some(walls.len() as u32);
+                    walls.push(Wall::new(soup(&m), grip));
+                    rides.push(Ride::Still);
+                }
+                blobs.push(Blob { of, jelly });
+            } else {
+                let pins = pins(&pos, &c["hold"], |who| {
+                    let i = cast.ids.iter().position(|x| x == who)?;
+                    let ride = lumps.iter().position(|l: &Lump| l.ids.iter().any(|x| x == who)).map_or(Ride::Track(i), Ride::Lump);
+                    leads.push(ride);
+                    Some(leads.len() as u32 - 1)
+                });
+                sheets.push(Sheet { of, cloth: Cloth::new(pos, tris, pins, Fabric { stiff, weight: 0.22 * heavy, thick: args::f(c, "thick", 0.0), grip }) });
+            }
+        }
+        let secs = args::f(a, "secs", 4.0);
+        let probe: Vec<Vec<Xf>> = (0..=24).map(|k| cast.at(secs * k as f32 / 24.0)).collect();
+        let (mut verts, mut idx, mut low) = (Vec::new(), Vec::new(), 0f32);
+        let (mut movers, mut still, mut hits) = (Vec::new(), Vec::new(), Hits::default());
+        for (i, id) in cast.ids.iter().enumerate() {
+            if taken.contains(id) {
+                continue;
+            }
+            let m = st.objs[id].whole();
+            if m.nt() == 0 {
+                continue;
+            }
+            let pts: Vec<Vector> = m.pos.iter().map(|p| vc(*p)).collect();
+            let tri: Vec<[u32; 3]> = m.idx.chunks_exact(3).map(|t| [t[0], t[1], t[2]]).collect();
+            if probe.iter().any(|x| x[i] != Xf::ID) {
+                if let Ok(c) = ColliderBuilder::trimesh(pts, tri) {
+                    let (b, c) = w.insert(RigidBodyBuilder::kinematic_position_based(), c.friction(0.7));
+                    movers.push((i, b, true));
+                    hits.who.insert(c, Ride::Track(i));
+                }
+                if with_soft {
+                    walls.push(Wall::new(soup(&m), 1.0));
+                    rides.push(Ride::Track(i));
+                }
+            } else {
+                low = low.min(m.bounds().0[1]);
+                hits.still.push(i);
+                if with_soft {
+                    still.extend(soup(&m));
+                }
+                let base = verts.len() as u32;
+                verts.extend(pts);
+                idx.extend(tri.iter().map(|t| t.map(|k| k + base)));
+            }
+        }
+        if !still.is_empty() {
+            walls.push(Wall::new(still, 1.0));
+            rides.push(Ride::Still);
+        }
+        let ground = (a["ground"] != false).then(|| args::f(a, "ground", low));
+        if !idx.is_empty() && let Ok(c) = ColliderBuilder::trimesh(verts, idx) {
+            let c = w.insert(RigidBodyBuilder::fixed(), c.friction(0.7).restitution(0.1)).1;
+            hits.who.insert(c, Ride::Still);
+        }
+        if let Some(g) = ground {
+            hits.ground = Some(w.insert(RigidBodyBuilder::fixed().translation(vc([0.0, g - 5.0, 0.0])), ColliderBuilder::cuboid(500.0, 5.0, 500.0).friction(0.8).restitution(0.1)).1);
+        }
+        for (k, l) in lumps.iter().enumerate() {
+            w.bodies[l.body].colliders().iter().for_each(|c| drop(hits.who.insert(*c, Ride::Lump(k))));
+        }
+        size.sort_by(f32::total_cmp);
+        let typical = size.get(size.len() / 2).copied().unwrap_or(1.0);
+        w.integration_parameters.length_unit = (typical * 1.2).clamp(0.02, 1.0);
+        Ok(World { w, cast, lumps, blobs, sheets, walls, rides, leads, movers, pieces, bits: Vec::new(), air: Air { wind: num(a, "wind"), gust: args::f(a, "gust", 0.5), ground }, floor_grip: 1.0, hits })
+    }
+}

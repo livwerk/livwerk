@@ -2,7 +2,8 @@ use crate::args;
 use crate::digest::{Hash, Sink};
 use crate::motion::{GONE, Keys};
 use crate::stage::{Stage, stage};
-use engine_api::{ApiError, Registry, json};
+use engine_api::{ApiError, Registry, Value, json};
+use engine_core_mesh::v::*;
 
 pub fn register(reg: &mut Registry) {
     reg.command("sim.run", "物理:掉落、碰撞、碎裂、布料、软的东西(go 的 fall、break、cloth、jelly 和 settle 用的)", |ctx, a| {
@@ -56,5 +57,34 @@ pub fn register(reg: &mut Registry) {
         }
         tell["hash"] = json!(format!("{:032x}", h.end()));
         Ok(tell)
+    }).open().inner();
+    reg.command("sim.at", "刚才那次模拟里某个物体在某些时刻的位置、范围、速度(simulate 的 at 用的)", |ctx, a| {
+        let Some(done) = crate::sim_keep::last() else { return Err(ApiError::bad_args("No simulation has run yet")) };
+        let st: &Stage = ctx.get::<Stage>();
+        let ids = args::strs(a, "ids");
+        let shape = |t: f32| -> Vec<V3> {
+            ids.iter().filter_map(|id| {
+                let rest = || st.objs.get(id).map(|o| o.whole().pos).unwrap_or_default();
+                Some(match done.motions.get(id) {
+                    None => rest(),
+                    Some(m) => match m.at(t) {
+                        Some(x) if x == GONE => return None,
+                        Some(x) => rest().iter().map(|p| x.point(*p)).collect(),
+                        None => m.shape(t)?,
+                    },
+                })
+            }).flatten().collect()
+        };
+        let r = |p: V3| p.map(|x| (x as f64 * 1e5).round() / 1e5);
+        let out: Vec<Value> = args::floats(a, "times").into_iter().map(|t| {
+            let (p, q) = (shape(t), shape(t + 1.0 / 120.0));
+            if p.is_empty() || p.len() != q.len() {
+                return Value::Null;
+            }
+            let (lo, hi) = p.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, *p), vmax(h, *p)));
+            let mean = |l: &[V3]| mul(l.iter().fold([0.0; 3], |s, p| add(s, *p)), 1.0 / l.len() as f32);
+            json!({"center": r(mul(add(lo, hi), 0.5)), "low": r(lo), "high": r(hi), "velocity": r(mul(sub(mean(&q), mean(&p)), 120.0))})
+        }).collect();
+        Ok(json!(out))
     }).open().inner();
 }
