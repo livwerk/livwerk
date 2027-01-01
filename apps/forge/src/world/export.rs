@@ -68,7 +68,7 @@ impl Looks {
 
     fn mark(&self, s: &Spec, kinds: &Kinds) -> String {
         let mut h = Hash::default();
-        h.text(&format!("tile-1 {}", crate::version::line(true)));
+        h.text(&format!("tile-2 {}", crate::version::line(true)));
         s.mark(&mut h);
         for n in std::iter::once(&s.mat).chain(s.ways.iter().map(|w| &w.mat)) {
             h.text(&format!("{:?}", self.own.get(n)));

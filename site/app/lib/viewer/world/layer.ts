@@ -17,10 +17,10 @@ export class Layer {
   private room = 0
   private bytes = 0
 
-  constructor(private live: Live, private library: Library, readonly id: string, readonly file: string, private weight: number, private shadow: boolean) {}
+  constructor(private live: Live, private library: Library, readonly id: string, private name: string, readonly file: string, private weight: number, private shadow: boolean) {}
 
   async load(doc: Doc, anchor: T.Vector3, alive: () => boolean) {
-    const at = doc.meshes.findIndex(m => m.extras?.livwerk?.file === this.file)
+    const at = doc.meshes.findIndex(m => m.name === this.name)
     if (at < 0 || this.state !== 'none') return
     this.state = 'wait'
     let from = performance.now()

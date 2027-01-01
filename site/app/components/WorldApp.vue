@@ -34,6 +34,7 @@ onMounted(async () => {
     const made = await WorldShow.open(host.value, new FileSource(from), fail, { budget: number('budget'), error: number('error') })
     if (gone) return made.dispose()
     show = made
+    made.remember(from)
     ready.value = true
     timer = setInterval(() => {
       if (!show) return

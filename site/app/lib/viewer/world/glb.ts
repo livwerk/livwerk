@@ -1,3 +1,4 @@
+import type { Interact } from '../operate'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
 interface View { buffer: number; byteOffset?: number; byteLength: number; byteStride?: number; extensions?: { EXT_meshopt_compression?: { buffer: number; byteOffset?: number; byteLength: number; byteStride: number; count: number; mode: string; filter?: string } } }
@@ -18,7 +19,6 @@ export interface MaterialDef {
 }
 export interface Primitive { attributes: Record<string, number>; indices: number; material: number }
 interface Mesh { name: string; primitives: Primitive[]; extras?: { livwerk?: { file?: string } } }
-export interface MoveDef { mesh: number; of: string; at: number[]; axis: number[]; range: [number, number]; slide: boolean }
 export interface Lod { mesh: number; err: number }
 interface GltfNode {
   name: string
@@ -27,7 +27,7 @@ interface GltfNode {
   rotation?: number[]
   scale?: number[]
   matrix?: number[]
-  extras?: { livwerk?: { part: string; kind?: string; unit?: number; mid?: number[]; lods?: Lod[]; moves?: MoveDef[] } }
+  extras?: { livwerk?: { part: string; kind?: string; unit?: number; mid?: number[]; lods?: Lod[]; moves?: number[]; interact?: Interact } }
   extensions?: { EXT_mesh_gpu_instancing?: { attributes: Record<string, number> } }
 }
 export interface Doc {

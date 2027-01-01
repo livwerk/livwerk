@@ -1,10 +1,12 @@
 import * as T from 'three/webgpu'
 import type { Live } from '../live/live'
 import type { KindInfo, Node, WorldIndex } from './format'
-import type { Doc, MoveDef } from './glb'
+import type { Interact } from '../operate'
+import type { Doc } from './glb'
 import { Layer } from './layer'
 import type { Library } from './library'
 import { type WorldState, placeOf } from './state'
+import { swing } from './swing'
 
 export interface Batch {
   kind: string
@@ -19,8 +21,8 @@ export interface Batch {
   names?: string[]
 }
 
-interface Kind { name: string; info: KindInfo; lods: Layer[]; moves: Layer[]; defs: MoveDef[]; unit: number; mid: T.Vector3; batches: Set<Batch>; doc?: Doc; own?: Batch }
-export interface Hit { id: string; part: string; kind: string; distance: number }
+interface Kind { name: string; info: KindInfo; lods: Layer[]; moves: Layer[]; interact?: Interact; unit: number; mid: T.Vector3; batches: Set<Batch>; doc?: Doc; own?: Batch }
+export interface Hit { id: string; part: number; kind: string; distance: number }
 
 export const ROW = 17
 const BAND = 0.75, INSIDE = 22, TOUCH = 40, ZERO = new T.Vector3()
@@ -44,29 +46,28 @@ export class Copies {
     let k = this.kinds.get(name)
     if (!k) {
       const info = this.index.file.kinds[name]!
-      const layer = (l: { files: number[] }, i: number | string) => {
+      const layer = (l: { files: number[] }, i: number) => {
         const file = l.files.map(f => this.index.name(f)).find(f => f.endsWith('.bin'))!
-        return new Layer(this.live, this.library, 'world/copy/' + name + '/' + i, file, this.index.files.get(file)?.gpu ?? 0, typeof i === 'string' || i < 3)
+        return new Layer(this.live, this.library, 'world/copy/' + name + '/' + i, name + '~' + (i + 1), file, this.index.files.get(file)?.gpu ?? 0, i < 3 || i >= info.lods.length)
       }
-      k = { name, info, batches: new Set(), defs: [], unit: 1, mid: new T.Vector3(), lods: info.lods.map(layer), moves: (info.moves ?? []).map(m => layer(m, m.of)) }
+      k = { name, info, batches: new Set(), unit: 1, mid: new T.Vector3(), lods: info.lods.map(layer), moves: (info.moves ?? []).map((m, i) => layer(m, info.lods.length + i)) }
       this.kinds.set(name, k)
       this.rearrange(k)
     }
     return k
   }
 
-  learn(name: string, doc: Doc, own: { lods: { mesh: number }[]; moves?: MoveDef[]; unit?: number; mid?: number[] }) {
+  learn(name: string, doc: Doc, own: { lods: { mesh: number }[]; interact?: Interact; unit?: number; mid?: number[] }) {
     const k = this.of(name)
     if (k.doc && own.lods.length < 2) return
     k.doc = doc
-    k.defs = own.moves ?? k.defs
+    k.interact = own.interact ?? k.interact
     k.unit = own.unit ?? 1
     k.mid.fromArray(own.mid ?? [0, 0, 0])
   }
 
   level(name: string, doc: Doc, mesh: number) {
-    const file = doc.meshes[mesh]!.extras!.livwerk!.file!
-    return Math.max(0, this.of(name).lods.findIndex(l => l.file === file))
+    return Math.min(this.of(name).lods.length, Number(doc.meshes[mesh]!.name.split('~').at(-1))) - 1
   }
 
   add(b: Batch) {
@@ -133,24 +134,18 @@ export class Copies {
     return b.names[n]!
   }
 
-  private swing(k: Kind, i: number, row: T.Matrix4, id: string) {
-    const d = k.defs[i]!, p = this.state.at(id, d.of)
-    if (!p) return row
-    const s = p * p * (3 - 2 * p), goal = (Math.abs(d.range[1]) >= Math.abs(d.range[0]) ? d.range[1] : d.range[0]) * s, axis = new T.Vector3().fromArray(d.axis)
-    if (d.slide) return row.multiply(new T.Matrix4().makeTranslation(axis.multiplyScalar(goal / k.unit)))
-    const at = new T.Vector3().fromArray(d.at).sub(k.mid).divideScalar(k.unit)
-    return row.multiply(new T.Matrix4().makeTranslation(at)).multiply(new T.Matrix4().makeRotationAxis(axis, T.MathUtils.degToRad(goal))).multiply(new T.Matrix4().makeTranslation(at.negate()))
+  private row(k: Kind, b: Batch, n: number, i: number) {
+    const m = new T.Matrix4().fromArray(b.rows, n * ROW), by = k.interact && swing(k.interact, i, this.state, this.name(b, n), k.unit, k.mid)
+    return by === 'hidden' ? null : by ? m.multiply(by) : m
   }
 
   private parts(k: Kind, b: Batch, n: number, x: number, y: number, z: number, fade: number, d: number) {
-    const id = this.name(b, n)
     if (d < TOUCH) this.reach.push({ kind: k, batch: b, at: n })
     k.moves.forEach((l, i) => {
       l.asked = true
       this.load(k, l)
-      if (l.state !== 'ready' || !k.defs[i]) return
-      const m = this.swing(k, i, new T.Matrix4().fromArray(b.rows, n * ROW).setPosition(x, y, z), id).elements
-      l.put(m, 0, m[12]!, m[13]!, m[14]!, fade)
+      const m = l.state === 'ready' && this.row(k, b, n, i)?.elements
+      if (m) l.put(m, 0, m[12]! - b.rows[n * ROW + 12]! + x, m[13]! - b.rows[n * ROW + 13]! + y, m[14]! - b.rows[n * ROW + 14]! + z, fade)
     })
   }
 
@@ -221,15 +216,20 @@ export class Copies {
     let best: Hit | null = null
     const inverse = new T.Matrix4(), local = new T.Ray(), at = new T.Vector3()
     for (const { kind, batch, at: n } of this.reach) kind.moves.forEach((l, i) => {
-      if (l.state !== 'ready' || !kind.defs[i]) return
-      const id = this.name(batch, n), row = new T.Matrix4().fromArray(batch.rows, n * ROW)
-      row.setPosition(row.elements[12] + batch.from.x, row.elements[13] + batch.from.y, row.elements[14] + batch.from.z)
-      this.swing(kind, i, row, id)
+      const row = l.state === 'ready' && this.row(kind, batch, n, i)
+      if (!row) return
+      row.premultiply(new T.Matrix4().makeTranslation(batch.from))
       if (!local.copy(ray).applyMatrix4(inverse.copy(row).invert()).intersectBox(l.box, at)) return
       const distance = at.applyMatrix4(row).distanceTo(ray.origin)
-      if (!best || distance < best.distance) best = { id, part: kind.defs[i]!.of, kind: kind.name, distance }
+      if (!best || distance < best.distance) best = { id: this.name(batch, n), part: i, kind: kind.name, distance }
     })
     return best
+  }
+
+  press({ id, kind, part }: Hit) {
+    const data = this.kinds.get(kind)?.interact, control = data?.controls.find(c => c.nodes.includes(part))
+    if (data && control) this.state.press(id, data, control)
+    return control?.name
   }
 
   near(eye: T.Vector3, name: string) {

@@ -14,7 +14,7 @@ pub fn source(core: &Core) -> u128 {
     if let Some(k) = &core.keep {
         k.stamp(&mut h);
     }
-    h.text(&format!("world-4 {} {:x} {:?} {}", crate::version::line(true), core.libs.mark(), core.vars, core.draft));
+    h.text(&format!("world-5 {} {:x} {:?} {}", crate::version::line(true), core.libs.mark(), core.vars, core.draft));
     h.end()
 }
 
@@ -71,8 +71,14 @@ pub fn kinds(core: &mut Core, world: &str, names: &[String], texture: u32) -> Re
     return Err(ApiError::new("world_kinds", format!("These kinds have to be built first: {}", need.iter().map(|n| n.0.as_str()).collect::<Vec<_>>().join(", "))));
     #[cfg(not(target_arch = "wasm32"))]
     {
+        use std::sync::atomic::Ordering::Relaxed;
         let (src, libs, vars, draft, keep) = (core.src.clone(), &core.libs, &core.vars, core.draft, core.keep.is_some());
+        let quick = crate::surface::QUICK.load(Relaxed);
+        if quick == 0 {
+            crate::surface::QUICK.store(texture as _, Relaxed);
+        }
         let done = engine_core_trace::par::rows(need.len() as u32, AT_ONCE, &|i| made(&src, libs, (vars, draft, keep), world, &need[i as usize].0, texture));
+        crate::surface::QUICK.store(quick, Relaxed);
         for ((n, k), x) in need.into_iter().zip(done) {
             let x = Arc::new(x.map_err(|e| ApiError::new("world", e))?);
             store(core, k, &x);

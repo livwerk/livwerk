@@ -24,6 +24,20 @@ export class WorldShow {
     }
   }
 
+  remember(key: string) {
+    const { state } = this.world, name = 'livwerk-world:' + key, wake = state.changed
+    try {
+      const old = localStorage.getItem(name)
+      if (old) state.load(JSON.parse(old))
+    } catch { localStorage.removeItem(name) }
+    let due: ReturnType<typeof setTimeout> | undefined
+    state.changed = () => {
+      wake?.()
+      clearTimeout(due)
+      due = setTimeout(() => { try { localStorage.setItem(name, JSON.stringify(state.save())) } catch { return } }, 400)
+    }
+  }
+
   static async open(host: HTMLElement, source: Source, failed: (cause: unknown) => void, options?: Options) {
     const device = await connect(false)
     const live = new Live(host, device, auto(undefined, 'day', { top: '#ffffff', low: '#ffffff', dark: false }), failed)
@@ -47,8 +61,7 @@ export class WorldShow {
     const { canvas, camera } = this.live, box = canvas.getBoundingClientRect(), ray = new T.Raycaster()
     ray.setFromCamera(new T.Vector2(2 * (x - box.left) / box.width - 1, 1 - 2 * (y - box.top) / box.height), camera)
     const hit = this.world.copies.pick(ray.ray)
-    if (hit) this.world.state.toggle(hit.id, hit.part)
-    return hit
+    return hit && { ...hit, did: this.world.copies.press(hit) }
   }
 
   dispose() {

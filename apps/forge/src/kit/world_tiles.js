@@ -17,7 +17,9 @@
     if (odd) throw new Error(who + " can only avoid covers listed before it" + (names.length ? ": " + names.join(", ") : ""));
     return { name, n, kinds, all: kinds.reduce((s, k) => s + k[1], 0), gap, avoid, where: o.where, slope: pair(o.slope, [0, 40]), height: pair(o.height, [w.sea === undefined ? -Infinity : w.sea + 0.3, Infinity]), clear: o.clear ?? 1, scale: pair(o.scale, [1, 1]), lean: o.lean ?? 0, sink: o.sink ?? 0, follow: o.follow ?? 0, spin: o.spin ?? 360, seed: w.seed * 131 + (o.seed ?? 0) * 17 + n * 1009 };
   });
-  const ROUNDS = 3;
+  const fits = (w, c, p, dice) => !(p.slope < c.slope[0] || p.slope > c.slope[1] || p.y < c.height[0] || p.y > c.height[1] || p.near() < c.clear)
+    && !w.sites.some((s) => s.pad && long(s.x - p.x, s.z - p.z) < s.pad + c.clear) && (!c.where || dice < c.where(p));
+  const ROUNDS = 3, MELT = 3;
   const grown = (w, c, i, j) => {
     w.grown ??= new Map();
     const key = c.n + " " + i + " " + j, had = w.grown.get(key);
@@ -44,9 +46,7 @@
         const r = (m) => chance((u0 + u) * 2 + k, v0 + v, c.seed + m * 7907), x = (u0 + u + r(0)) * b, z = (v0 + v + r(1)) * b;
         if (Math.abs(x) >= half || Math.abs(z) >= half) continue;
         const p = w.land.spot(x, z);
-        if (p.slope < c.slope[0] || p.slope > c.slope[1] || p.y < c.height[0] || p.y > c.height[1] || p.near() < c.clear) continue;
-        if (w.sites.some((s) => s.pad && long(s.x - x, s.z - z) < s.pad + c.clear)) continue;
-        if (c.where && !(r(2) < c.where(p))) continue;
+        if (!fits(w, c, p, r(2))) continue;
         const own = (c.gap[0] + (c.gap[1] - c.gap[0]) * r(3)) / 2;
         if (block.get((u0 + u) + "," + (v0 + v))?.some((q) => long(q.x - x, q.z - z) < q.r + own)) continue;
         const q = { x, z, r: own, u, v, first: hash((u0 + u) * 2 + k, v0 + v, c.seed + 31), state: 0, pick: r };
@@ -70,6 +70,20 @@
       out.push({ kind, x: q.x, z: q.z, r: q.r, row: [fine(q.x), fine(q.z), fine(q.pick(5) * c.spin), fine(c.scale[0] + (c.scale[1] - c.scale[0]) * q.pick(6)), fine(c.lean * q.pick(7)), fine(q.pick(8) * 360), c.sink, c.follow, null] });
     }
     w.grown.set(key, out);
+    return out;
+  };
+
+  const sparse = (w, c, box, l) => {
+    const s = 2 ** (l - 2), b = c.gap[1] * s, out = [], half = w.size / 2;
+    for (let v = Math.floor(box[1] / b); v <= Math.floor(box[3] / b); v++) for (let u = Math.floor(box[0] / b); u <= Math.floor(box[2] / b); u++) {
+      const r = (m) => chance(u * s * 2, v * s, c.seed + m * 7907), x = (u * s + r(0)) * c.gap[1], z = (v * s + r(1)) * c.gap[1];
+      if (x < box[0] || z < box[1] || x >= box[2] || z >= box[3] || Math.abs(x) >= half || Math.abs(z) >= half) continue;
+      const p = w.land.spot(x, z);
+      if (!fits(w, c, p, r(2))) continue;
+      let left = r(4) * c.all;
+      const kind = (c.kinds.find((k) => (left -= k[1]) < 0) ?? c.kinds.at(-1))[0];
+      out.push({ kind, row: [fine(x), fine(z), fine(r(5) * c.spin), fine((c.scale[0] + (c.scale[1] - c.scale[0]) * r(6)) * Math.min(2, s * 0.8)), 0, 0, c.sink, c.follow, null] });
+    }
     return out;
   };
 
@@ -126,8 +140,9 @@
       (puts[kind] ??= []).push(...row);
       if (!l && w.insides[kind]) (puts[kind + " inside"] ??= []).push(...row);
     };
+    if (l >= MELT) for (const o of plan(w)) for (const t of sparse(w, o, box, l)) put(t.kind, t.row);
     for (let b = j * k; b < (j + 1) * k; b++) for (let a = i * k; a < (i + 1) * k; a++) {
-      for (const o of plan(w)) for (const t of grown(w, o, a, b)) put(t.kind, t.row);
+      if (l < MELT) for (const o of plan(w)) for (const t of grown(w, o, a, b)) put(t.kind, t.row);
       if (w.fill) put("cell " + a + " " + b, [w.from[0] + (a + 0.5) * w.cell, w.from[1] + (b + 0.5) * w.cell, 0, 1, 0, 0, 0, 0, 0]);
     }
     for (const s of w.sites) if (s.x >= box[0] && s.x < box[2] && s.z >= box[1] && s.z < box[3]) put(s.kind, [s.x, s.z, s.spin, s.scale, 0, 0, 0, 0, fine(s.y ?? land.height(s.x, s.z))]);
