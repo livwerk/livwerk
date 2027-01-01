@@ -5,6 +5,8 @@ mod edge;
 mod gbuf;
 mod paint;
 pub mod post;
+pub mod reel;
+mod shader;
 mod tone;
 
 use crate::args;
@@ -19,13 +21,24 @@ pub struct View<'a> {
     pub floor: u32,
     pub size: (u32, u32),
     pub seed: u32,
+    pub time: f32,
+    pub at: Option<&'a [Xf]>,
 }
+
+pub use paint::Hand;
 
 pub fn flat(style: &Value) -> bool {
     matches!(args::s(&style["shade"], "model", "trace"), "cel" | "paint")
 }
 
-pub fn draw(v: &View, style: &Value) -> (Vec<V3>, Value) {
+pub struct Drawn {
+    pub rgb: Vec<V3>,
+    pub id: Vec<u32>,
+    pub depth: Vec<f32>,
+    pub told: Value,
+}
+
+pub fn draw(v: &View, style: &Value, hand: &mut Hand) -> Drawn {
     let (w, h) = v.size;
     let paint = args::s(&style["shade"], "model", "cel") == "paint";
     let wide = dist(v.sc.lo, v.sc.hi) * 0.5;
@@ -39,6 +52,7 @@ pub fn draw(v: &View, style: &Value) -> (Vec<V3>, Value) {
         soft: args::f(shadow, "spread", if paint { 0.09 } else { 0.0 }).clamp(0.0, 1.0),
         rays: args::u(shadow, "rays", 16).min(256),
         reach: wide * args::f(shadow, "reach", if paint { 0.3 } else { 0.1 }),
+        glass: args::f(&style["shade"], "glass", 0.75).clamp(0.0, 1.0),
         floor: v.floor,
         seed: v.seed,
     };
@@ -46,21 +60,24 @@ pub fn draw(v: &View, style: &Value) -> (Vec<V3>, Value) {
     crate::voice::lap("style: scene");
     let mid = mul(add(v.sc.lo, v.sc.hi), 0.5);
     let mut c = if paint {
-        paint::draw(&film, style, v.floor, v.seed)
+        paint::draw(&film, style, v.floor, v.seed, v.at, hand)
     } else {
         let fine = cel::draw(&film, style, &back::Back::of(style, &film, (mid, wide), v.seed), v.floor, v.seed);
         shrink(&fine, film.w, film.h, film.aa)
     };
     crate::voice::lap("style: shading");
-    let told = after(&mut c, w as usize, style, v.seed);
-    (c, told)
+    let told = after(&mut c, w as usize, style, (v.seed, v.time), Some(&film));
+    let (id, depth) = (0..film.w * film.h).map(|i| { let d = &film.dots[(i / film.w * film.aa) * film.w * film.aa + i % film.w * film.aa]; (d.id, d.z) }).unzip();
+    Drawn { rgb: c, id, depth, told }
 }
 
-pub fn after(c: &mut [V3], w: usize, style: &Value, seed: u32) -> Value {
+pub fn after(c: &mut [V3], w: usize, style: &Value, (seed, time): (u32, f32), film: Option<&gbuf::Film>) -> Value {
+    let h = c.len() / w.max(1);
+    let mut bench = shader::Bench::new(shader::Sheets { w, h, film, time, seed }, &style["shaders"]);
     for p in style["post"].as_array().into_iter().flatten() {
-        post::run(c, w, p, seed);
+        if p["shader"].is_string() { bench.run(c, p) } else { post::run(c, w, p, seed) }
     }
-    json!([])
+    json!(bench.told)
 }
 
 fn shrink(fine: &[V3], w: usize, h: usize, aa: usize) -> Vec<V3> {

@@ -7,6 +7,7 @@ use crate::args;
 use engine_api::Value;
 use engine_core_base::fm;
 use engine_core_mesh::v::*;
+use std::collections::BTreeMap;
 
 struct Mix {
     cool: V3,
@@ -43,8 +44,9 @@ impl Mix {
         out = [out[0], out[1] + (self.warm[1] - out[1]) * self.unify, out[2] + (self.warm[2] - out[2]) * self.unify];
         let slick = (1.0 - d.rough).max(d.wet * 0.9);
         let half = norm_or(add(f.key, v), d.n);
+        out = { let t = lab(rgb(out).map(|x| x).iter().zip(d.stain).map(|(a, b)| a * b).collect::<Vec<f32>>().try_into().unwrap_or([0.5; 3])); if d.veil > 0 { t } else { out } };
         let s = smooth(fm::cosf(0.1 + 0.3 * d.rough), fm::cosf(0.04 + 0.2 * d.rough), dot(d.n, half)) * smooth(0.4, 0.7, slick) * d.lit;
-        rgb(lerp(out, [0.97, 0.0, 0.015], (s * 0.9).max(d.shine * 0.7).min(1.0)))
+        rgb(lerp(out, [0.97, 0.0, 0.015], (s * 0.9).max(d.shine * 0.95).min(1.0)))
     }
 }
 
@@ -108,7 +110,14 @@ fn ways(f: &Film, w: usize, h: usize) -> Vec<[f32; 2]> {
     }).collect::<Vec<_>>()).concat()
 }
 
-pub fn draw(f: &Film, a: &Value, floor: u32, seed: u32) -> Vec<V3> {
+#[derive(Default)]
+pub struct Hand {
+    mid: Option<([f32; 2], [f32; 2])>,
+    size: Option<f32>,
+    grain: BTreeMap<u32, f32>,
+}
+
+pub fn draw(f: &Film, a: &Value, floor: u32, seed: u32, at: Option<&[Xf]>, hand: &mut Hand) -> Vec<V3> {
     let (w, h, aa) = (f.w, f.h, f.aa);
     let (s, sh, b, line) = (&a["shade"], &a["shadow"], &a["back"], &a["line"]);
     let u = h as f32 / 720.0;
@@ -121,6 +130,11 @@ pub fn draw(f: &Film, a: &Value, floor: u32, seed: u32) -> Vec<V3> {
     let mid = [(lo[0] + hi[0]) * 0.5, lo[1] * 0.45 + hi[1] * 0.55];
     let room = args::f(b, "room", 1.35);
     let half = [((hi[0] - lo[0]) * 0.5 * room).max(h as f32 * 0.3), ((hi[1] - lo[1]) * 0.5 * room).max(h as f32 * 0.26)];
+    let (mid, half) = match hand.mid {
+        Some((m, r)) => ([0, 1].map(|k| m[k] + (mid[k] - m[k]) * 0.08), [0, 1].map(|k| r[k] + (half[k] - r[k]) * 0.08)),
+        None => (mid, half),
+    };
+    hand.mid = Some((mid, half));
     let depth = args::f(b, "strength", 0.62);
     let grain = paper(w, h, args::f(b, "grain", 1.0).max(0.2) * u, seed + 1);
     let under = crate::par::rows(h as u32, &|y| (0..w).map(|x| {
@@ -146,15 +160,15 @@ pub fn draw(f: &Film, a: &Value, floor: u32, seed: u32) -> Vec<V3> {
             let mut own = if d.id == 0 || d.id == floor {
                 let dark = if d.id == floor { ((1.0 - d.lit) * 0.9).max(smooth(0.12, 0.7, shut)) * much } else { 0.0 };
                 let c = under[i].0;
-                [0, 1, 2].map(|k| c[k] * (1.0 - dark * (1.0 - cast[k])))
+                [0, 1, 2].map(|k| c[k] * (1.0 - dark * (1.0 - cast[k])) * d.stain[k])
             } else {
                 mix.shade(f, d, shut, mul(f.ray(x as f32, y as f32), -1.0))
             };
             if d.veil > 0 && (d.id == 0 || d.id == floor) {
-                own = lerp(own, [0.95, 0.96, 0.95], (d.shine * 0.9).min(1.0));
+                own = lerp(own, sheet.map(|x| (x * 1.1).min(0.97)), (d.shine * 0.95).min(1.0));
             }
             sum = add(sum, own);
-            ids[k.min(8)] = if d.id == floor { 0 } else { d.id };
+            ids[k.min(8)] = if d.veil > 0 && (d.id == floor || d.id == 0) { d.veil | 1 << 24 } else if d.id == floor { 0 } else { d.id };
         }
         let n = aa * aa;
         ids[..n.min(9)].sort_unstable();
@@ -165,9 +179,19 @@ pub fn draw(f: &Film, a: &Value, floor: u32, seed: u32) -> Vec<V3> {
     let wide = blur(&goal, &bare, w, h, (5.0 * u).max(1.0) as usize);
     let goal = blur(&goal, &id, w, h, (1.6 * u).max(1.0) as usize);
     let way = ways(f, w, h);
-    let mut c = Canvas { w, h, rgb: (0..w * h).map(|i| if id[i] == 0 { let t = 0.5 + 0.5 * grain[i]; lerp(wide[i], goal[i], t) } else { under[i].0 }).collect(), wet: vec![0.0; w * h] };
-    let guide = Guide { color: &goal, id: &id, way: &way, tooth: &grain };
-    let size = args::f(s, "brush", 1.0).max(0.1) * (hi[1] - lo[1]).max(hi[0] - lo[0]).clamp(h as f32 * 0.2, h as f32) / 620.0;
+    let mut c = Canvas { w, h, rgb: (0..w * h).map(|i| if id[i] == 0 { let t = 0.5 + 0.5 * grain[i]; lerp(wide[i], goal[i], t) } else { under[i].0 }).collect() };
+    let back: Vec<Xf> = at.into_iter().flatten().map(|x| x.inverse().unwrap_or(Xf::ID)).collect();
+    let (place, owner): (Vec<V3>, Vec<(u32, f32)>) = (0..w * h).map(|i| {
+        let d = &f.dots[(i / w * aa) * w * aa + i % w * aa];
+        let own = id[i] & 0xff_ffff;
+        let p = if d.id == 0 { madd(f.cam.pos, f.ray((i % w) as f32, (i / w) as f32), d.z) } else { d.p };
+        (back.get((own as usize).wrapping_sub(1)).map_or(p, |x| x.point(p)), (own, f.px(d.z)))
+    }).unzip();
+    let mut near: BTreeMap<u32, f32> = BTreeMap::new();
+    owner.iter().filter(|x| x.0 > 0).for_each(|(o, px)| { near.entry(*o).and_modify(|v| *v = v.min(*px)).or_insert(*px); });
+    near.into_iter().for_each(|(o, px)| { hand.grain.entry(o).or_insert(px); });
+    let guide = Guide { color: &goal, id: &id, way: &way, tooth: &grain, place: &place, grain: &hand.grain };
+    let size = *hand.size.get_or_insert((hi[1] - lo[1]).max(hi[0] - lo[0]).clamp(h as f32 * 0.2, h as f32) / 620.0) * args::f(s, "brush", 1.0).max(0.1);
     let fine = args::f(s, "detail", 1.0).clamp(0.0, 2.0);
     for (k, (r, long, least, body)) in [(21.0, 8.0, 0.0, 0.9), (11.0, 8.0, 0.02, 0.86), (5.5, 8.0, 0.032 / fine.max(0.2), 0.88), (2.6, 9.0, 0.045 / fine.max(0.2), 0.9)].into_iter().enumerate() {
         if k > 2 && fine < 0.3 {

@@ -24,6 +24,7 @@ pub struct Back {
     wide: f32,
     pool: f32,
     turn: f32,
+    dim_floor: f32,
     seed: u32,
 }
 
@@ -47,7 +48,7 @@ impl Back {
                 Puff { az: x + t * big * 1.9, el: y + hill * big * 0.75 * q(2).max(0.35), r: big * (0.22 + 0.34 * hill) }
             }).collect()
         }).collect();
-        Back { top, rim, floor: color(b, "floor", rim), clouds, bright: color(b, "cloud", [1.0, 1.0, 1.0]), dim: color(b, "cloud_shade", [0.55, 0.72, 0.92]), puffs, mid, wide: wide.max(1e-3), pool: args::f(b, "pool", 0.0), turn: rad(args::f(b, "pool_turn", 24.0)), seed }
+        Back { top, rim, floor: color(b, "floor", rim), clouds, bright: color(b, "cloud", [1.0, 1.0, 1.0]), dim: color(b, "cloud_shade", [0.55, 0.72, 0.92]), puffs, mid, wide: wide.max(1e-3), pool: args::f(b, "pool", 0.0), dim_floor: args::f(b, "pool_shade", 0.4), turn: rad(args::f(b, "pool_turn", 24.0)), seed }
     }
 
     pub fn sky(&self, f: &Film, x: f32, y: f32) -> V3 {
@@ -91,9 +92,10 @@ impl Back {
         let (s, c) = (fm::sinf(self.turn), fm::cosf(self.turn));
         let (x, z) = (v[0] * c + v[2] * s + 0.25 * v[2], v[2] * c - v[0] * s);
         let wob = 0.02 * cloud(x * 3.0, z * 3.0, self.seed + 60);
-        let bar = (x / self.pool).abs();
-        let pane = (z / self.pool + 0.15).abs();
-        let gap = ((x / self.pool + 0.34).abs() - 0.045).min((z / self.pool - 0.32).abs() - 0.045);
-        if bar + wob < 1.25 && pane + wob < 1.05 && gap > 0.0 { 1.0 } else { 0.0 }
+        let soft = 0.05;
+        let band = |d: f32| smooth(-soft, soft, d);
+        let pane = band(1.25 - (x / self.pool).abs() - wob) * band(1.05 - (z / self.pool + 0.15).abs() - wob);
+        let gap = band((x / self.pool + 0.34).abs() - 0.03) * band((z / self.pool - 0.32).abs() - 0.03);
+        1.0 - self.dim_floor * (1.0 - pane * gap)
     }
 }

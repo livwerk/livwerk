@@ -5,10 +5,10 @@
   const N = (lo, hi) => ({ lo, hi }), C = "color", T = "angles";
   const FORM = {
     light: { lamps: "lamps", sky: { top: C, horizon: C, ground: C, strength: N(0, 20) }, floor: { color: C, rough: N(0, 1), shine: N(0, 1) }, back: { top: C, horizon: C }, lens: N(10, 400), blur: N(0, 0.2), glow: N(0, 50), fog: N(0, 10), display: { exposure: N(0, 20), contrast: N(0, 4), white: N(1, 100), saturation: N(0, 4), bloom: N(0, 1), vignette: N(0, 1), grain: N(0, 1), temp: N(-1, 1), lift: N(0, 1) } },
-    shade: { model: ["trace", "cel", "paint"], tones: N(0, 8), simplify: N(0.5, 64), chroma: N(0, 3), light: N(0, 1), gloss: N(0, 1), metal: N(0, 2), rim: N(0, 1), rim_width: N(0, 30), rim_color: C, edge_warmth: N(0, 2), aa: N(1, 4), warm: C, steps: N(1, 12), unify: N(0, 1), brush: N(0.1, 6), detail: N(0, 2), jitter: N(0, 4) },
+    shade: { model: ["trace", "cel", "paint"], tones: N(0, 8), simplify: N(0.5, 64), chroma: N(0, 3), light: N(0, 1), gloss: N(0, 1), metal: N(0, 2), rim: N(0, 1), rim_width: N(0, 30), rim_color: C, edge_warmth: N(0, 2), aa: N(1, 4), warm: C, steps: N(1, 12), unify: N(0, 1), brush: N(0.1, 6), detail: N(0, 2), glass: N(0, 1), jitter: N(0, 4), hold: N(1, 12) },
     shadow: { color: C, tint: N(0, 1), dark: N(0, 1), deep: N(0, 1), edge: N(-1, 1), soft: N(0.001, 1), contact: N(0, 1), reach: N(0, 2), rays: N(0, 256), spread: N(0, 1), strength: N(0, 1) },
     line: { width: N(0, 30), color: C, inner: N(0, 3), crease: N(1, 180), wobble: N(0, 1), light: N(0, 1.5), trace: N(0, 1), strength: N(0, 1), loose: N(0, 8) },
-    back: { top: C, horizon: C, floor: C, clouds: N(0, 1), cloud: C, cloud_shade: C, pool: N(0, 10), pool_turn: N(-360, 360), paper: C, wash: C, wash2: C, room: N(0.5, 10), strength: N(0, 1), grain: N(0.2, 8), tooth: N(0, 4) },
+    back: { top: C, horizon: C, floor: C, clouds: N(0, 1), cloud: C, cloud_shade: C, pool: N(0, 10), pool_shade: N(0, 1), pool_turn: N(-360, 360), paper: C, wash: C, wash2: C, room: N(0.5, 10), strength: N(0, 1), grain: N(0.2, 8), tooth: N(0, 4) },
   };
   const PASS = {
     grade: { contrast: N(0, 4), saturation: N(0, 4), lift: N(0, 1), temp: N(-4, 4), gamma: N(0.1, 4), shadows: C, highlights: C, split: N(0, 2) }, bloom: { amount: N(0, 2), at: N(0, 1), radius: N(0, 200) }, vignette: { amount: N(0, 1), color: C },
@@ -38,7 +38,7 @@
   const inside = (spec, path) => {
     const l = path.split(".");
     if (l[0] === "post") {
-      const p = spec.post?.find((x) => (x.id ?? x.pass) === l[1]);
+      const p = spec.post?.find((x) => (x.id ?? x.pass ?? x.shader) === l[1]);
       return p && [p, l[2], PASS[p.pass]?.[l[2]] ?? shaderForm(spec.shaders?.[p.shader], l[2])];
     }
     if (l[0] === "shaders") { const s = spec.shaders?.[l[1]]; return s && [s.set ??= {}, l[2], shaderForm(s, l[2])]; }
@@ -69,6 +69,7 @@
     if (!K.isPlain(p)) fail(who, at + " must be { pass: \"bloom\", … } or { shader: \"name\" }");
     if (p.shader !== undefined) {
       if (!["surface", "post"].includes(shaders[p.shader]?.stage)) fail(who, at + ": no surface or post shader named " + p.shader + ". Shaders: " + (Object.keys(shaders).join(", ") || "none"));
+      for (const [k, v] of Object.entries(p)) if (k !== "shader" && k !== "id") { const form = shaderForm(shaders[p.shader], k); if (!form) fail(who, at + ": shader " + p.shader + " has no parameter " + k); match(who, at + "." + k, v, form); }
       return;
     }
     if (!PASS[p.pass]) fail(who, at + ".pass must be one of " + Object.keys(PASS).join(", ") + ", or use { shader: \"name\" }");
@@ -132,6 +133,13 @@
     put(name, spec, pack, set, "options");
     const { params, presets, title, note, ...rest } = spec;
     return { name, preset, ...rest };
+  };
+  K.filmed = () => {
+    const s = K.styleNow, l = s?.light?.lamps?.[0];
+    if (!l || K.lamped) return s;
+    const [yaw, pitch] = K.angles(l.from);
+    API.forge.call("film.sky", { yaw, pitch, color: rgb(l.color ?? "#ffffff"), intensity: l.power ?? 2, size: l.size ?? 2 });
+    return s;
   };
   K.styles = packs;
   const rig = (spec) => (s) => {

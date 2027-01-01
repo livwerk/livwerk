@@ -16,6 +16,7 @@ pub struct Dot {
     pub lit: f32,
     pub glow: f32,
     pub shine: f32,
+    pub stain: V3,
     pub rough: f32,
     pub metal: f32,
     pub wet: f32,
@@ -28,6 +29,7 @@ pub struct Want {
     pub soft: f32,
     pub rays: u32,
     pub reach: f32,
+    pub glass: f32,
     pub floor: u32,
     pub seed: u32,
 }
@@ -110,15 +112,44 @@ impl Eye<'_> {
         1.0 - hit / many as f32
     }
 
+    fn glint(&self, n: V3, d: V3) -> f32 {
+        let half = norm(sub(self.key, d));
+        let flat = |v: V3| norm_or([v[0], 0.0, v[2]], Y);
+        let side = |turn: f32| { let (s, c) = (fm::sinf(rad(turn)), fm::cosf(rad(turn))); let h = flat(half); dot(flat(n), [h[0] * c + h[2] * s, 0.0, h[2] * c - h[0] * s]) };
+        let wall = 1.0 - smooth(0.45, 0.6, n[1].abs());
+        let bar = smooth(0.986, 0.989, side(0.0)).max(smooth(0.9975, 0.9982, side(17.0)));
+        smooth(0.985, 0.99, dot(n, half)).max(bar * wall * 0.92)
+    }
+
+    fn touching(&self, s: &Surf, d: V3, past: f32) -> Option<Surf> {
+        let (o, mut from) = (madd(s.p, d, -2.0 * past), 0f32);
+        for _ in 0..4 {
+            let h = self.sc.cast(o, d, from, 4.0 * past, Kind::Seen)?;
+            let q = self.sc.surf(&h);
+            if dot(q.ng, d) < 0.0 && self.sc.mat(&q).transmit < 0.35 {
+                return Some(q);
+            }
+            from = h.t + past * 1e-3;
+        }
+        None
+    }
+
     fn see(&self, mut o: V3, d: V3, far: f32, at: (i32, i32)) -> Dot {
-        let mut out = Dot { z: far, ..Default::default() };
-        let (mut tint, mut gone, mut inside) = ([1f32; 3], 0f32, [0f32; 3]);
-        for _ in 0..12 {
-            let Some(h) = self.sc.cast(o, d, 1e-4, far, Kind::Seen) else { break };
-            let s = self.sc.surf(&h);
+        let mut out = Dot { z: far, stain: [1.0; 3], ..Default::default() };
+        let (mut gone, mut inside) = (0f32, [0f32; 3]);
+        let (start, mut next) = (o, None);
+        for _ in 0..16 {
+            let s = match next.take() {
+                Some(s) => s,
+                None => {
+                    let Some(h) = self.sc.cast(o, d, 1e-4, far, Kind::Seen) else { break };
+                    self.sc.surf(&h)
+                }
+            };
             let m = self.sc.mat(&s);
-            gone += h.t;
-            tint = [0, 1, 2].map(|k| tint[k] * fm::expf(-inside[k] * h.t).max(0.04));
+            let long = dist(s.p, start) - gone;
+            gone += long;
+            out.stain = [0, 1, 2].map(|k| out.stain[k] * fm::expf(-inside[k] * long).max(0.04));
             let n = if dot(s.n, d) > 0.0 { mul(s.n, -1.0) } else { s.n };
             let base = self.sc.base(&s);
             let sheer = if m.transmit > 0.35 { 1.0 } else if m.alpha == Alpha::Blend { 1.0 - base[3] } else { 0.0 };
@@ -127,18 +158,21 @@ impl Eye<'_> {
             if sheer > 0.02 && !(m.alpha == Alpha::Blend && base[3] > 0.9) {
                 let front = dot(s.ng, d) < 0.0;
                 let c = [base[0], base[1], base[2]];
-                tint = [0, 1, 2].map(|k| tint[k] * (1.0 - (1.0 - c[k].min(1.0)) * if front { 0.8 } else { 0.2 } * (1.0 - 0.4 * sheer)));
                 inside = if front { m.absorb } else { [0.0; 3] };
                 if out.veil == 0 {
                     (out.veil, out.z) = (s.obj + 1, gone);
                 }
+                let edge = 1.0 - dot(n, mul(d, -1.0)).max(0.0);
+                let dyed = m.absorb.iter().fold(0f32, |a, b| a.max(*b));
+                let body = self.want.glass * if front { 1.0 } else { 0.35 } * (1.0 - 0.85 * smooth(1.0, 12.0, dyed));
+                let wall = smooth(0.6, 0.78, edge);
+                let hue = lerp([0.8, 0.91, 0.94], [0.42, 0.6, 0.7], wall);
+                out.stain = [0, 1, 2].map(|k| out.stain[k] * (1.0 - body * (1.0 - hue[k])) * (1.0 - 0.7 * (1.0 - c[k].min(1.0))));
                 if front {
-                    let edge = 1.0 - dot(n, mul(d, -1.0)).max(0.0);
-                    let half = norm(sub(self.key, d));
-                    let spark = smooth(0.985, 0.99, dot(n, half));
-                    out.shine = out.shine.max(smooth(0.66, 0.8, edge) * 0.42).max(spark);
+                    out.shine = out.shine.max(self.glint(n, d)).max(smooth(0.86, 0.93, edge) * 0.7);
                 }
                 o = madd(s.p, d, past);
+                next = if front { None } else { self.touching(&s, d, past) };
                 continue;
             }
             let p = madd(s.p, s.ng, side * past);
@@ -146,7 +180,7 @@ impl Eye<'_> {
             let e = self.sc.emit(&s, base);
             let peak = e[0].max(e[1]).max(e[2]);
             let alb = if peak > 0.02 { mul(e, 1.0 / peak) } else { self.paint(&s, gone) };
-            out = Dot { alb: [0, 1, 2].map(|k| alb[k] * tint[k]), n, p: s.p, z: if out.veil > 0 { out.z } else { gone }, id: s.obj + 1, lit: self.open(p, n, at), glow: peak, rough: if coat > 0.3 { rough.min(0.2 + 0.3 * m.coat_rough) } else { rough }, metal, wet: coat, ..out };
+            out = Dot { alb, n, p: s.p, z: if out.veil > 0 { out.z } else { gone }, id: s.obj + 1, lit: self.open(p, n, at), glow: peak, rough: if coat > 0.3 { rough.min(0.2 + 0.3 * m.coat_rough) } else { rough }, metal, wet: coat, ..out };
             break;
         }
         out

@@ -3,11 +3,13 @@ mod clean;
 mod live;
 mod net;
 mod pack;
+mod pass;
 mod pipecache;
 mod run;
 
 pub use clean::{Filter, Near, SLOTS, Whole};
 pub use live::Live;
+pub use pass::{Ask, pass};
 
 use engine_core_mesh::v::*;
 use engine_core_trace::{Frame, Scene, Shot};

@@ -29,6 +29,7 @@ pub struct Ink {
 struct Mark {
     at: u32,
     of: u32,
+    deep: u32,
     kind: f32,
 }
 
@@ -57,7 +58,10 @@ pub fn lines(f: &Film, pen: &Pen, floor: u32) -> Ink {
                 if j == i || bare(a) && bare(b) && a.veil == b.veil {
                     continue;
                 }
-                let near = if bare(a) && a.veil == 0 { j } else if bare(b) && b.veil == 0 || a.z <= b.z { i } else { j };
+                let first = if bare(a) && a.veil == 0 { j } else if bare(b) && b.veil == 0 || a.z <= b.z { i } else { j };
+                let (near, off) = (first, first as i64 - if first == i { j } else { i } as i64);
+                let inner = near as i64 + off * 5 * f.aa as i64;
+                let deep = if inner >= 0 && inner < (w * h) as i64 && f.dots[inner as usize].id == f.dots[near].id { inner as usize } else { near };
                 let kind = if a.veil != b.veil {
                     0.7
                 } else if bare(a) != bare(b) {
@@ -72,7 +76,7 @@ pub fn lines(f: &Film, pen: &Pen, floor: u32) -> Ink {
                     continue;
                 };
                 if best.is_none_or(|m| kind > m.kind) {
-                    best = Some(Mark { at: i as u32, of: near as u32, kind });
+                    best = Some(Mark { at: i as u32, of: near as u32, deep: deep as u32, kind });
                 }
             }
             out.extend(best);
@@ -100,10 +104,10 @@ pub fn lines(f: &Film, pen: &Pen, floor: u32) -> Ink {
     let (small, big) = (f.aa * 2 + 1, (pen.width * 5.0) as usize + f.aa * 4);
     for m in &found {
         let (x, y) = (m.at as usize % w, m.at as usize / w);
-        if (crowd(x, y, small) * ((2 * small + 1) * (2 * small + 1)) as f32).lt(&(small as f32 * 0.6)) {
+        if (crowd(x, y, small) * ((2 * small + 1) * (2 * small + 1)) as f32).lt(&(small as f32 * 0.95)) {
             continue;
         }
-        let d = &f.dots[m.of as usize];
+        let d = &f.dots[m.deep as usize];
         let thick = 1.0 + pen.wobble * wave(x as f32 / (34.0 * f.aa as f32), y as f32 / (34.0 * f.aa as f32), pen.seed + 5);
         let shade = 1.0 - pen.light * 0.5 * (dot(d.n, f.key) * d.lit).clamp(-0.4, 1.0);
         let calm = (1.25 - crowd(x, y, big) * 3.2).clamp(0.3, 1.0);

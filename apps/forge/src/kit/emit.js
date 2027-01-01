@@ -319,7 +319,7 @@
   const FLUSH = /^(film\.(?!sky)|view|file|stage|print|clean|ref|bake\.grime)\b/;
   const swap = (v) => (v instanceof Piece ? v.build() : Array.isArray(v) ? v.flatMap((x) => (x instanceof Piece ? K.flat(x.build()) : [swap(x)])) : v && K.record(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)])) : v);
   K.before = (name, args) => {
-    if (/^(light\.|film\.sky|render\.set)/.test(name)) K.lit = true;
+    if (/^(light\.|film\.sky|render\.set)/.test(name)) K.lit = K.lamped = true;
     if (name === "film.sky") K.photo = null;
     if (K.quiet) return args;
     if (name === "file.save" && args?.live !== undefined) K.live = args.live, args = Object.fromEntries(Object.entries({ ...(args.live ? { bake: false } : {}), ...args }).filter(([k]) => k !== "live"));

@@ -100,7 +100,7 @@ impl Cel {
         if rim > 0.0 {
             out = lerp(out, lerp(self.rim_color, out, 0.25), (rim * self.rim * (0.45 + 0.55 * lit)).min(1.0));
         }
-        lerp(out, [1.0; 3], d.shine.min(1.0))
+        out
     }
 }
 
@@ -155,8 +155,8 @@ pub fn draw(f: &Film, a: &Value, back: &Back, floor: u32, seed: u32) -> Vec<V3> 
         } else {
             cel.shade(f, i, shut, rim[i])
         };
-        if d.id == 0 || d.id == floor {
-            c = lerp(c, [1.0; 3], d.shine.min(1.0));
+        if d.veil > 0 {
+            c = lerp([0, 1, 2].map(|k| c[k] * d.stain[k]), [1.0; 3], d.shine.min(1.0));
         }
         if ink.a[i] > 0.0 {
             let o = lab(f.dots[ink.of[i] as usize].alb);

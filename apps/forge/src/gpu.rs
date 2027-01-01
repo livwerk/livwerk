@@ -118,6 +118,18 @@ pub fn live(shot: &Shot, sc: &RScene, moves: &[bool], w: u32, h: u32) -> Result<
     }
 }
 
+pub fn custom(code: &str, size: (u32, u32), steps: u32, frame: [[f32; 4]; 4], params: &[[f32; 4]], inputs: &[&[[f32; 4]]], again: bool) -> Result<Vec<[f32; 4]>, String> {
+    #[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+    {
+        guard(|| livwerk_gpu::pass(&livwerk_gpu::Ask { code, size, steps, frame, params, inputs, again })).map_err(|e| if e.starts_with("GPU rendering failed") { format!("stopped the graphics card ({e})") } else { e })
+    }
+    #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
+    {
+        let _ = (code, size, steps, frame, params, inputs, again);
+        Err("needs a graphics card, which this build does not use".into())
+    }
+}
+
 static DEAD: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
 pub fn guard<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {

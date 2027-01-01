@@ -111,6 +111,7 @@ struct Out {
     filter: Option<crate::gpu::Filter>,
     scale: Option<f32>,
     wide: u32,
+    style: Value,
 }
 
 type Px = (Vec<u8>, Vec<u8>);
@@ -132,7 +133,8 @@ impl Out {
         let t0 = Instant::now();
         let cam = l[mid].cam;
         let auto = *self.auto.get_or_insert_with(|| display::meter(&fr, set.display.auto));
-        let shown = display::present(&fr, &set.display, &cam, auto);
+        let mut shown = display::present(&fr, &set.display, &cam, auto);
+        crate::style::after(&mut shown, self.size.0 as usize, &self.style, (1, set.time), None);
         self.watch.see(&fr, &shown, &cam, &l[mid].at);
         let px = (bytes(&shown, self.size.0), if self.hdr.is_some() { bright(&fr.rgb, self.size.0, auto * set.display.exposure) } else { Vec::new() });
         self.cost[2] += t0.elapsed().as_secs_f64();
@@ -168,6 +170,9 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     if cast.sc.tris() == 0 {
         return Err(ApiError::new("empty", "The scene is empty"));
     }
+    if crate::style::flat(&a["style"]) {
+        return crate::style::reel::shoot(cast, set, a, &crate::style::reel::Take { size: (w, h), many: n, fps, from, eye: &|q| eyes.at(q) });
+    }
     let mut set = set;
     set.cam = eyes.at(0.0);
     let lamps = set.lamps.len();
@@ -186,7 +191,7 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     let fixed = std::sync::Arc::new(cast.live().iter().map(|x| !x).collect::<Vec<bool>>());
     let still = st.plumes.is_empty() && eyes.still() && !cast.moving() && !(set.fog.on() && set.fog.wind != [0.0; 3]);
     let steps = if !still && shutter > 0.0 { args::u(a, "steps", 4).clamp(1, 16).min(spp) } else { 1 };
-    let mut out = Out { enc: Enc::new(&path, w, h, fps, 12, false)?, hdr: if args::b(a, "hdr", false) { Some(Enc::new(&path.with_extension("hdr.mp4"), w, h, fps, 12, true)?) } else { None }, watch: Watch::new(&cast, &args::strs(a, "subject"), fps), auto: None, strength: args::f(a, "denoise", 0.6), picks: [n / 12, n / 2, n - 1 - n / 12], thumbs: Vec::new(), size: (w, h), cost: [0.0; 4], filter: if matches!(rig, Rig::Fast(_)) { crate::gpu::Filter::new(w, h, args::b(a, "ai", true)).ok() } else { None }, scale: None, wide: args::u(a, "thumb", 384) };
+    let mut out = Out { enc: Enc::new(&path, w, h, fps, 12, false)?, hdr: if args::b(a, "hdr", false) { Some(Enc::new(&path.with_extension("hdr.mp4"), w, h, fps, 12, true)?) } else { None }, watch: Watch::new(&cast, &args::strs(a, "subject"), fps), auto: None, strength: args::f(a, "denoise", 0.6), picks: [n / 12, n / 2, n - 1 - n / 12], thumbs: Vec::new(), size: (w, h), cost: [0.0; 4], filter: if matches!(rig, Rig::Fast(_)) { crate::gpu::Filter::new(w, h, args::b(a, "ai", true)).ok() } else { None }, scale: None, wide: args::u(a, "thumb", 384), style: a["style"].clone() };
     let mut look = Look { set, bounces, cast, rig, size: (w, h), lamps, air: Vec::new(), back: view.is_none(), took: [0.0; 2] };
     if still {
         let cam = eyes.at(0.0);
