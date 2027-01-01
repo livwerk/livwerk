@@ -1,5 +1,6 @@
 use crate::args;
 use crate::clip::{Chan, Clip};
+use crate::goals::{Goal, Span, Spring, settle};
 use crate::q::{self, Q};
 use crate::rig::{Local, Rig};
 use crate::stage::Stage;
@@ -68,13 +69,10 @@ struct Play {
     by: Vec<(f32, f32)>,
     phase: Vec<f32>,
     at: f32,
-    end: f32,
-    last: f32,
+    span: Span,
     speed: f32,
     from: f32,
     round: bool,
-    fade: [f32; 2],
-    ease: String,
     weight: Vec<(f32, f32)>,
     add: bool,
     own: bool,
@@ -83,6 +81,8 @@ struct Play {
 
 pub struct Mixer {
     layers: BTreeMap<i64, Vec<Play>>,
+    goals: Vec<Goal>,
+    springs: Vec<Spring>,
     pub rigs: Vec<String>,
     pub faces: Vec<String>,
 }
@@ -123,35 +123,24 @@ impl Play {
             parts.push(Part { clip: name, at, bones: c.tracks.iter().map(|t| own.and_then(|r| r.find(&t.bone))).collect(), faces: faces(st, c, &ids) });
         }
         let at = args::f(x, "at", 0.0);
-        let end = args::f(x, "end", f32::INFINITY);
-        let fade = args::floats(x, "fade");
         let mut p = Play {
             mask: match st.rigs.get(&rig) {
                 Some(r) if x["bones"].is_array() => { let l = args::strs(x, "bones"); r.bones.iter().map(|b| l.contains(&b.name)).collect() }
                 _ => Vec::new(),
             },
-            rig, parts, by: pairs(&x["by"], 0.0), phase: Vec::new(), at, end,
-            last: end + args::f(x, "hold", 0.0),
+            rig, parts, by: pairs(&x["by"], 0.0), phase: Vec::new(), at, span: Span::read(x),
             speed: args::f(x, "speed", 1.0), from: args::f(x, "from", 0.0), round: args::b(x, "loop", false),
-            fade: [fade.first().copied().unwrap_or(0.0), fade.get(1).copied().unwrap_or(0.0)],
-            ease: args::s(x, "ease", "inout").to_string(), weight: pairs(&x["weight"], 1.0), add: args::b(x, "add", false), own: args::b(x, "own", false),
+            weight: pairs(&x["weight"], 1.0), add: args::b(x, "add", false), own: args::b(x, "own", false),
         };
-        if p.hold_forever(x) {
-            p.last = f32::INFINITY;
-        }
         if p.parts.len() > 1 {
             let n = ((p.by.last().map_or(0.0, |k| k.0) - at).max(0.0) / TICK).ceil() as usize + 1;
             let mut sum = p.from;
             for i in 0..=n.min(1 << 20) {
                 p.phase.push(sum);
-                sum += TICK * p.speed / p.span(st, p.value(at + (i as f32 + 0.5) * TICK))?;
+                sum += TICK * p.speed / p.beat(st, p.value(at + (i as f32 + 0.5) * TICK))?;
             }
         }
         Ok(p)
-    }
-
-    fn hold_forever(&self, x: &Value) -> bool {
-        x["hold"] == true
     }
 
     fn value(&self, t: f32) -> f32 {
@@ -168,7 +157,7 @@ impl Play {
         (i - 1, i, if b > a { (v - a) / (b - a) } else { 1.0 })
     }
 
-    fn span(&self, st: &Stage, v: f32) -> Result<f32, ApiError> {
+    fn beat(&self, st: &Stage, v: f32) -> Result<f32, ApiError> {
         let (i, j, k) = self.near(v);
         let (a, b) = (st.clip(&self.parts[i].clip)?.duration, st.clip(&self.parts[j].clip)?.duration);
         let (a, b) = (if a > 1e-4 { a } else { b }, if b > 1e-4 { b } else { a });
@@ -176,12 +165,7 @@ impl Play {
     }
 
     fn power(&self, t: f32) -> f32 {
-        if t < self.at {
-            return 0.0;
-        }
-        let into = if self.fade[0] > 0.0 { ease(&self.ease, (t - self.at) / self.fade[0]) } else { 1.0 };
-        let out = if t <= self.last { 1.0 } else if self.fade[1] > 0.0 { 1.0 - ease("inout", (t - self.last) / self.fade[1]) } else { 0.0 };
-        into * out * crate::clip::lerp_keys(&self.weight, t)
+        self.span.power(t) * crate::clip::lerp_keys(&self.weight, t)
     }
 
     fn now(&self, st: &Stage, t: f32) -> Result<Vec<(usize, f32, f32)>, ApiError> {
@@ -197,7 +181,7 @@ impl Play {
         let x = q.min(n as f32);
         let c = (x as usize).min(n.saturating_sub(1));
         let head = self.phase[c] + (self.phase[(c + 1).min(n)] - self.phase[c]) * (x - c as f32);
-        let phase = head + (q - x) * TICK * self.speed / self.span(st, self.value(f32::MAX))?;
+        let phase = head + (q - x) * TICK * self.speed / self.beat(st, self.value(f32::MAX))?;
         let at = |p: usize| -> Result<f32, ApiError> { Ok(phase.rem_euclid(1.0) * st.clip(&self.parts[p].clip)?.duration) };
         Ok(if i == j { vec![(i, at(i)?, 1.0)] } else { vec![(i, at(i)?, 1.0 - k), (j, at(j)?, k)] })
     }
@@ -229,22 +213,45 @@ impl Play {
 impl Mixer {
     pub fn new(st: &Stage, a: &Value) -> Result<Mixer, ApiError> {
         let mut layers: BTreeMap<i64, Vec<Play>> = BTreeMap::new();
+        let (mut goals, mut springs) = (Vec::new(), Vec::new());
         for x in a.as_array().into_iter().flatten() {
+            match x["kind"].as_str() {
+                Some("goal" | "look") => { goals.push(Goal::read(st, x)?); continue }
+                Some("spring") => { springs.push(Spring::read(st, x)?); continue }
+                _ => {}
+            }
             layers.entry(x["layer"].as_i64().unwrap_or(0)).or_default().push(Play::read(st, x)?);
         }
         layers.values_mut().for_each(|l| l.sort_by(|a, b| a.at.total_cmp(&b.at)));
         let all = || layers.values().flatten();
-        let mut rigs: Vec<String> = all().map(|p| p.rig.clone()).filter(|r| !r.is_empty()).collect();
+        let mut rigs: Vec<String> = all().map(|p| p.rig.clone()).filter(|r| !r.is_empty()).chain(goals.iter().map(|g: &Goal| g.rig.clone())).chain(springs.iter().map(|g: &Spring| g.rig.clone())).collect();
         let mut faces: Vec<String> = all().flat_map(|p| &p.parts).flat_map(|p| p.faces.iter().flatten().cloned()).collect();
         [&mut rigs, &mut faces].into_iter().for_each(|l| { l.sort(); l.dedup(); });
-        Ok(Mixer { layers, rigs, faces })
+        Ok(Mixer { layers, goals, springs, rigs, faces })
     }
 
     pub fn idle(&self) -> bool {
-        self.layers.is_empty()
+        self.layers.is_empty() && self.goals.is_empty() && self.springs.is_empty()
     }
 
     pub fn pose(&self, st: &Stage, name: &str, t: f32) -> Result<Vec<Local>, ApiError> {
+        let mut out = self.firm(st, name, t)?;
+        for s in self.springs.iter().filter(|s| s.rig == name) {
+            s.sway(st.rig(name)?, &mut out, t, &|t| self.firm(st, name, t))?;
+        }
+        Ok(out)
+    }
+
+    fn firm(&self, st: &Stage, name: &str, t: f32) -> Result<Vec<Local>, ApiError> {
+        let mut out = self.layered(st, name, t)?;
+        let own: Vec<&Goal> = self.goals.iter().filter(|g| g.rig == name).collect();
+        if !own.is_empty() {
+            settle(&own, st.rig(name)?, &mut out, t);
+        }
+        Ok(out)
+    }
+
+    fn layered(&self, st: &Stage, name: &str, t: f32) -> Result<Vec<Local>, ApiError> {
         let rig = st.rig(name)?;
         let rest = rig.rest_local();
         let mut out = rest.clone();

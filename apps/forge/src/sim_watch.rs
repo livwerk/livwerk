@@ -75,11 +75,11 @@ impl Guard {
     }
 }
 
-pub fn review<'a>(l: impl Iterator<Item = (&'a String, &'a Motion)>) -> Vec<Fault> {
+pub fn review<'a>(l: impl Iterator<Item = (&'a String, &'a Motion, V3)>) -> Vec<Fault> {
     let mut g = Guard::default();
-    for (who, m) in l {
+    for (who, m, center) in l {
         match &m.keys {
-            Keys::Rigid(k) => k.iter().enumerate().for_each(|(i, x)| g.rigid(i as f32 / m.fps, who, x)),
+            Keys::Rigid(k) => k.iter().enumerate().filter(|(_, x)| **x != GONE).for_each(|(i, x)| g.rigid(i as f32 / m.fps, who, &Xf::translate(x.point(center)))),
             Keys::Soft(k) => k.iter().enumerate().for_each(|(i, p)| g.soft(i as f32 / m.fps, who, p)),
             Keys::Flex(_) => {}
         }
