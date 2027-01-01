@@ -115,8 +115,13 @@
     if (p.base !== undefined) {
       const from = packs.get(p.base);
       if (!from) fail(name, "base " + p.base + " is unknown. Available: " + [...packs.keys()].join(", "));
-      p = { ...merge(from.pack, p), api: p.api };
+      p = copy({ ...merge(from.pack, p), api: p.api });
       delete p.base;
+      const said = (path) => path.split(".").reduce((at, k, i, l) => (i && l[0] === "post" && i === 1 ? at?.find?.((x) => (x.id ?? x.pass ?? x.shader) === k) : at?.[k]), pack);
+      for (const [k, d] of Object.entries(p.params ?? {})) if (!(k in (pack.params ?? {}))) { const own = [].concat(d.to).map(said).find((x) => x !== undefined); if (own !== undefined) d.value = own; }
+      const lives = (path) => inside(copy(p), path)?.[2];
+      for (const k of Object.keys(from.pack.params ?? {})) if (!(k in (pack.params ?? {})) && ![].concat(p.params[k].to).every(lives)) delete p.params[k];
+      for (const name of Object.keys(from.pack.presets ?? {})) if (!(name in (pack.presets ?? {}))) for (const k of Object.keys(p.presets[name])) if (!p.params?.[k] && !(k.includes(".") && lives(k))) delete p.presets[name][k];
     }
     vet(name, p);
     const made = freeze({ kind: "livwerk.style", name, pack: p });

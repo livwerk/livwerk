@@ -42,6 +42,7 @@ pub struct Film {
     pub shut: Vec<f32>,
     pub cam: Camera,
     pub key: V3,
+    pub floor: u32,
 }
 
 pub fn key(set: &Setup) -> V3 {
@@ -202,7 +203,7 @@ pub fn shoot(sc: &Scene, set: &Setup, w: u32, h: u32, want: &Want) -> Film {
         let (o, d) = ray(x as f32, y as f32, bw, bh);
         eye.see(o, d, far, (x as i32, y as i32))
     }).collect::<Vec<Dot>>()).concat();
-    let mut film = Film { w: w as usize, h: h as usize, aa: want.aa as usize, dots, shut: Vec::new(), cam, key };
+    let mut film = Film { w: w as usize, h: h as usize, aa: want.aa as usize, dots, shut: Vec::new(), cam, key, floor: want.floor };
     film.shut = if want.rays > 0 { occlude(sc, &film, want) } else { vec![0.0; (w * h) as usize] };
     film
 }

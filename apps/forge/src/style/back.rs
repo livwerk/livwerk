@@ -96,6 +96,7 @@ impl Back {
         let band = |d: f32| smooth(-soft, soft, d);
         let pane = band(1.25 - (x / self.pool).abs() - wob) * band(1.05 - (z / self.pool + 0.15).abs() - wob);
         let gap = band((x / self.pool + 0.34).abs() - 0.03) * band((z / self.pool - 0.32).abs() - 0.03);
-        1.0 - self.dim_floor * (1.0 - pane * gap)
+        let far = fm::sqrtf(v[0] * v[0] + v[2] * v[2]);
+        1.0 - self.dim_floor * (1.0 - pane * gap) * (1.0 - smooth(3.5, 10.0, far))
     }
 }

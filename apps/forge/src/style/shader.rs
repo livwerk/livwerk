@@ -126,7 +126,7 @@ impl<'a> Bench<'a> {
         let only = args::s(s, "stage", "post") == "surface";
         match self.go(&name, c, Some(p)) {
             Ok(v) => {
-                let on = |i: usize| !only || self.at.film.is_none_or(|f| { let d = &f.dots[(i / f.w * f.aa + f.aa / 2) * f.w * f.aa + i % f.w * f.aa + f.aa / 2]; d.id > 0 });
+                let on = |i: usize| !only || self.at.film.is_none_or(|f| { let d = &f.dots[(i / f.w * f.aa + f.aa / 2) * f.w * f.aa + i % f.w * f.aa + f.aa / 2]; d.id > 0 && d.id != f.floor });
                 for (i, (o, x)) in c.iter_mut().zip(v).enumerate() {
                     if on(i) {
                         *o = [x[0], x[1], x[2]].map(|k| k.clamp(0.0, 1.0));
