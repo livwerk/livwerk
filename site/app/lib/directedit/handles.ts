@@ -22,6 +22,7 @@ export function handles(view: View, p: Trace, mode: Mode, index: number, events:
   canvas.parentElement!.appendChild(layer)
   const mid = origin(p)
   const ray = new T.Raycaster()
+  ray.layers.enable(1)
   const abort = new AbortController()
   const { signal } = abort
   const part = model.parts.get(p.id)![0]!

@@ -62,6 +62,7 @@
     "expand": "Fullscreen",
     "shrink": "Exit fullscreen",
     "last": "Last good build",
+    "cinema": "Depth of field and motion blur",
     "light": "Lighting",
     "lights": { "auto": "Auto light", "studio": "Studio", "day": "Daylight", "night": "Night" },
     "style": "Style",
