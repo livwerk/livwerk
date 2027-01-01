@@ -31,5 +31,5 @@ livwerk.mesh.tree({
 })
 ```
 
-Bare winter tree: crown clouds at the limb ends, points: 4000, wander: 0.45, no leaf. Airy crown: light: {}. Softer light on leaves: leaf.round: 0.7. Distant trees: thin: 0.02, twigs: {}.
+Bare winter tree: crown clouds at the limb ends, points: 4000, wander: 0.45, no leaf. Airy crown: light: {}. Distant trees: thin: 0.02, twigs: {}.
 Many trees: help repetition crowd. Every option: help mesh.tree.
