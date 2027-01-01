@@ -19,7 +19,7 @@ export class Layer {
   private room = 0
   private bytes = 0
 
-  constructor(private live: Live, private library: Library, private turns: Turns, readonly id: string, private name: string, readonly file: string, private weight: number, private shadow: boolean, private touchable: boolean) {}
+  constructor(private live: Live, private library: Library, private turns: Turns, readonly id: string, private name: string, readonly file: string, private weight: number, private role: 'seen' | 'part' | 'cast', private ready: () => void = () => {}) {}
 
   async load(doc: Doc, anchor: T.Vector3, alive: () => boolean) {
     const at = doc.meshes.findIndex(m => m.name === this.name)
@@ -41,11 +41,11 @@ export class Layer {
         this.state = 'none'
         return
       }
-      this.room ||= this.touchable || made.length > 1 || this.shadow ? START : FAR
+      this.room ||= this.role === 'part' || made.length > 1 ? START : FAR
       this.box.makeEmpty()
       this.meshes = made.map(([g, m]) => {
         const p = g.getAttribute('position')
-        if (this.touchable) for (let i = 0; i < p.count; i++) this.box.expandByPoint(new T.Vector3(p.getX(i), p.getY(i), p.getZ(i)))
+        if (this.role === 'part') for (let i = 0; i < p.count; i++) this.box.expandByPoint(new T.Vector3(p.getX(i), p.getY(i), p.getZ(i)))
         return this.mesh(g, m)
       })
       this.weigh()
@@ -53,6 +53,7 @@ export class Layer {
       lap('compile')
       this.state = 'ready'
       this.cast()
+      this.ready()
       this.live.touch()
     } catch (e) {
       this.state = 'none'
@@ -61,7 +62,7 @@ export class Layer {
   }
 
   private cast() {
-    if (this.shadow) for (const m of this.meshes) void this.turns.alone(() => {
+    if (this.role !== 'seen') for (const m of this.meshes) void this.turns.alone(() => {
       m.castShadow = true
       this.live.shade()
     })
@@ -81,6 +82,7 @@ export class Layer {
     out.frustumCulled = false
     out.castShadow = false
     out.receiveShadow = true
+    if (this.role === 'cast') out.layers.set(2)
     return out
   }
 
@@ -89,7 +91,7 @@ export class Layer {
     root.position.copy(anchor)
     root.add(...meshes)
     root.updateMatrixWorld(true)
-    for (const m of meshes) await this.turns.alone(() => this.live.disposed ? undefined : this.live.compile(m))
+    if (this.role !== 'cast') for (const m of meshes) await this.turns.alone(() => this.live.disposed ? undefined : this.live.compile(m))
     if (this.meshes === meshes) await this.live.blocks.add(this.id, root, { box: new T.Box3(), batch: false })
   }
 

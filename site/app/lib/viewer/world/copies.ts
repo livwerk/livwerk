@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import type { Live } from '../live/live'
+import { type Cast, Casts } from './casts'
 import type { KindInfo, Node, WorldIndex } from './format'
 import type { Interact } from '../operate'
 import type { Doc } from './glb'
@@ -22,7 +23,7 @@ export interface Batch {
   names?: string[]
 }
 
-interface Kind { name: string; info: KindInfo; lods: Layer[]; moves: Layer[]; interact?: Interact; unit: number; mid: T.Vector3; batches: Set<Batch>; doc?: Doc; own?: Batch }
+interface Kind { name: string; casts: Cast[]; info: KindInfo; lods: Layer[]; moves: Layer[]; interact?: Interact; unit: number; mid: T.Vector3; batches: Set<Batch>; doc?: Doc; own?: Batch }
 export interface Hit { id: string; part: number; kind: string; distance: number }
 
 export const ROW = 17
@@ -35,12 +36,17 @@ export class Copies {
   private seen = new T.Matrix4()
   private reach: { kind: Kind; batch: Batch; at: number }[] = []
   private closed = false
+  private casts: Casts
   drawn = 0
   tris = 0
   draws = 0
 
   constructor(private live: Live, private index: WorldIndex, private library: Library, private turns: Turns, private state: WorldState, private budget: () => boolean, private hides: (b: Batch) => boolean) {
-    state.onMove = () => this.rearrange()
+    this.casts = new Casts(live)
+    state.onMove = () => {
+      this.rearrange()
+      this.casts.touch()
+    }
   }
 
   private of(name: string) {
@@ -49,9 +55,15 @@ export class Copies {
       const info = this.index.file.kinds[name]!
       const layer = (l: { files: number[] }, i: number) => {
         const file = l.files.map(f => this.index.name(f)).find(f => f.endsWith('.bin'))!
-        return new Layer(this.live, this.library, this.turns, 'world/copy/' + name + '/' + i, name + '~' + (i + 1), file, this.index.files.get(file)?.gpu ?? 0, i < 3 || i >= info.lods.length, i >= info.lods.length)
+        return new Layer(this.live, this.library, this.turns, 'world/copy/' + name + '/' + i, name + '~' + (i + 1), file, this.index.files.get(file)?.gpu ?? 0, i < info.lods.length ? 'seen' : 'part')
       }
-      k = { name, info, batches: new Set(), unit: 1, mid: new T.Vector3(), lods: info.lods.map(layer), moves: (info.moves ?? []).map((m, i) => layer(m, info.lods.length + i)) }
+      const last = (err: number) => info.lods.reduce((at, l, i) => (l.err <= err ? i : at), 0), near = last(0.07), far = Math.max(near, last(0.8)), least = info.wide < 1.6
+      const cast = (i: number, from: number, to: number) => {
+        const l = layer(info.lods[i]!, i)
+        return { layer: new Layer(this.live, this.library, this.turns, 'world/cast/' + name + '/' + i, name + '~' + (i + 1), l.file, 0, 'cast', () => this.casts.touch()), from, to }
+      }
+      const casts = info.inside || info.wide < 0.8 ? [] : least ? [cast(near, 0, 40)] : near === far ? [cast(near, 0, 420)] : [cast(near, 0, 45), cast(far, 45, 420)]
+      k = { name, info, casts, batches: new Set(), unit: 1, mid: new T.Vector3(), lods: info.lods.map(layer), moves: (info.moves ?? []).map((m, i) => layer(m, info.lods.length + i)) }
       this.kinds.set(name, k)
       this.rearrange(k)
     }
@@ -75,6 +87,7 @@ export class Copies {
     const k = this.of(b.kind)
     k.batches.add(b)
     this.hide(b)
+    if (k.casts.length) this.casts.touch()
   }
 
   remove(b: Batch) {
@@ -83,7 +96,7 @@ export class Copies {
   }
 
   private release(k: Kind) {
-    for (const l of [...k.lods, ...k.moves]) l.free()
+    for (const l of [...k.lods, ...k.moves, ...k.casts.map(c => c.layer)]) l.free()
   }
 
   private hide(b: Batch) {
@@ -149,7 +162,8 @@ export class Copies {
     })
   }
 
-  update(eye: T.Vector3, px: number, tau: number) {
+  update(eye: T.Vector3, px: number, tau: number, dt: number) {
+    const recast = this.casts.due(eye, dt)
     const { camera } = this.live, ball = new T.Sphere()
     this.cone.setFromProjectionMatrix(this.seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth)
     this.anchor.set(Math.round(eye.x / 64) * 64, 0, Math.round(eye.z / 64) * 64)
@@ -211,7 +225,10 @@ export class Copies {
         this.tris += l.drawn * k.info.lods[i]!.tris
       })
       for (const l of k.moves) this.draws += l.flush(this.anchor)
+      if (k.batches.size) for (const c of k.casts) this.load(k, c.layer)
+      if (recast && k.casts.length) this.casts.fill(k.casts, k.batches, wide, ROW, this.anchor)
     }
+    if (recast) this.casts.done()
   }
 
   pick(ray: T.Ray): Hit | null {
@@ -245,6 +262,21 @@ export class Copies {
     return best
   }
 
+  room(eye: T.Vector3, now: string) {
+    let best: { id: string; box: T.Box3 } | null = null, far = Infinity
+    for (const k of this.kinds.values()) if (k.info.inside) for (const b of k.batches) {
+      const { wide } = k.info
+      if (b.box.distanceToPoint(eye) > wide * 2.2) continue
+      for (let n = 0; n < b.count; n++) {
+        const at = new T.Vector3(b.rows[n * ROW + 12]! + b.from.x, b.rows[n * ROW + 13]! + b.from.y, b.rows[n * ROW + 14]! + b.from.z), d = at.distanceTo(eye), id = this.name(b, n)
+        if (d > wide * (id === now ? 2.2 : 1.6) || d * (id === now ? 0.8 : 1) > far) continue
+        far = d
+        best = { id, box: new T.Box3(new T.Vector3(at.x - wide * 0.53, at.y - wide * 0.3, at.z - wide * 0.53), new T.Vector3(at.x + wide * 0.53, at.y + wide * 0.5, at.z + wide * 0.53)) }
+      }
+    }
+    return best
+  }
+
   status() {
     const all = [...this.kinds.values()].flatMap(k => [...k.lods, ...k.moves]), sum = (l: Layer) => Object.values(l.took).reduce((a, b) => a + b, 0)
     const slow = all.filter(l => l.state === 'ready').sort((a, b) => sum(b) - sum(a)).slice(0, 3).map(l => ({ id: l.id.slice(11), ...l.took }))
@@ -252,7 +284,7 @@ export class Copies {
   }
 
   tidy(now: number, tight: boolean) {
-    for (const k of this.kinds.values()) for (const l of [...k.lods, ...k.moves]) {
+    for (const k of this.kinds.values()) for (const l of [...k.lods, ...k.moves, ...k.casts.map(c => c.layer)]) {
       if (k.batches.size && (l.asked || l.count)) l.used = now
       else if (now - l.used > (tight ? 2 : 90)) l.free()
     }

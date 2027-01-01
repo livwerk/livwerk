@@ -43,7 +43,7 @@ export class Meadow {
 
   update(eye: T.Vector3, floor: number, stamp: number) {
     const shown = eye.y - floor < TOP
-    for (const c of this.live.scene.children) if (c.name === 'grass') c.visible = shown
+    if (this.grass && this.grass.visible !== shown) this.grass.visible = shown
     if (shown && (stamp !== this.stamp || !this.shown)) {
       this.grass?.renew()
       this.stamp = stamp

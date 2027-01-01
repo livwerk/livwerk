@@ -5,7 +5,8 @@ import { auto } from '../settings/auto'
 import { Draft } from './draft'
 import type { Sketch } from './format'
 import { Pilot } from './pilot'
-import { type Place, Scenery, outdoor } from './scenery'
+import { Rooms } from './rooms'
+import { type Place, outdoor } from './scenery'
 import type { Source } from './source'
 import { type Options, World } from './stream'
 
@@ -14,7 +15,7 @@ export interface Early { live: Live; pilot: Pilot }
 export class WorldShow {
   private off: () => void
 
-  private constructor(readonly live: Live, readonly world: World, readonly pilot: Pilot, private scenery: Scenery) {
+  private constructor(readonly live: Live, readonly world: World, readonly pilot: Pilot, private rooms: Rooms) {
     let from = { x: 0, y: 0 }
     const down = (e: PointerEvent) => { from = { x: e.clientX, y: e.clientY } }
     const click = (e: MouseEvent) => {
@@ -48,17 +49,15 @@ export class WorldShow {
     try {
       await live.init()
       const sketch = given ?? (await source.index()).world.sketch, pilot = new Pilot(live), draft = sketch && new Draft(sketch)
-      let scenery: Scenery | undefined
       const settle = (place: Place) => {
         const setting = outdoor(place), view = setting.views.start!
         live.set(setting)
         live.look(setting.lens)
-        scenery = new Scenery(live, place)
         pilot.face(view.eye, view.look)
       }
       if (draft) {
         pilot.land = draft
-        settle({ ...sketch, bed: sketch, high: sketch.high.reduce((a, b) => Math.max(a, b), 10) / 10 })
+        settle({ ...sketch, high: sketch.high.reduce((a, b) => Math.max(a, b), 10) / 10 })
         await live.blocks.add('world/draft', draft.mesh, { compile: true, batch: false })
         begun?.({ live, pilot })
       }
@@ -68,16 +67,17 @@ export class WorldShow {
         throw new DOMException('Closed', 'AbortError')
       }
       pilot.land = world
-      if (!scenery) {
+      if (!draft) {
         const { world: info } = world.index.file
         settle({ ...info, high: Math.max(...world.index.roots.map(r => r.info.box[4]), 1) })
       }
+      const rooms = new Rooms(live, world)
       await world.covered()
       if (draft) {
         live.blocks.remove('world/draft')
         draft.dispose()
       }
-      const show = new WorldShow(live, world, pilot, scenery!)
+      const show = new WorldShow(live, world, pilot, rooms)
       Object.assign(live.canvas, { live, world: show })
       return show
     } catch (e) {
@@ -97,7 +97,7 @@ export class WorldShow {
   dispose() {
     this.off()
     this.pilot.dispose()
-    this.scenery.dispose()
+    this.rooms.dispose()
     this.world.dispose()
     this.live.dispose()
   }

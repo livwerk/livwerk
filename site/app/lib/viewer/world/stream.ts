@@ -114,7 +114,7 @@ export class World {
     for (const key of need.keys()) if (!this.held.get(key)?.made) this.left++
     this.balance(dt, need)
     this.turns.step()
-    this.copies.update(this.live.camera.position, look.px, this.tau)
+    this.copies.update(this.live.camera.position, look.px, this.tau, dt)
     this.meadow.update(this.live.camera.position, Math.max(this.ground(this.live.camera.position.x, this.live.camera.position.z), this.index.file.world.sea ?? -1e9), this.stamp)
     this.meter.frame(dt, cut, this, look)
     const moving = this.pace.lengthSq() > 1e-4 || fading || swinging || this.busy > 0 || this.turns.waiting > 0 || this.dirty
