@@ -41,6 +41,8 @@ const occlusion: Step = {
     contact.resolutionScale = level.scale
     contact.samples.value = level.samples
     contact.useTemporalFiltering = true
+    const size = live.renderer.getDrawingBufferSize(new T.Vector2())
+    contact.setSize(Math.max(size.x, 256), Math.max(size.y, 256))
     sync(() => {
       contact.radius.value = live.setting.occlusion.radius
       contact.thickness.value = live.setting.occlusion.thickness
@@ -77,4 +79,4 @@ const crisp: Step = {
   make: (input, { keep }) => keep(sharpen(input, 0.5)) as unknown as Color,
 }
 
-export const builtin: Record<string, Step> = { occlusion, steady, glow, tone, crisp }
+export const basic: Record<string, Step> = { occlusion, steady, glow, tone, crisp }

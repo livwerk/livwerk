@@ -72,7 +72,7 @@ async function draw(bytes: ArrayBuffer | null) {
     if (mine !== generation || !stage) return
     drawn = owner
     animated.value = stage.animated
-    named.value = Object.keys(stage.live.setting.views)
+    named.value = run.villa ? Object.keys(stage.live.setting.views) : []
     shown.value = true
     status.value = 'ready'
     if (run.selected) stage.select(run.selected)
@@ -101,7 +101,7 @@ watch(() => run.selected, id => stage?.select(id))
 watch(() => run.glb, draw)
 watch(playing, on => { if (stage) stage.playing = on })
 watch(() => prefs.saved.quality, q => { if (stage) stage.quality = q as Quality })
-watch(() => [prefs.saved.light, mode.value, scene.value], () => stage?.refresh(), { flush: 'post' })
+watch(() => [prefs.saved.light, prefs.saved.cinema, mode.value, scene.value], () => stage?.refresh(), { flush: 'post' })
 
 onMounted(async () => {
   try {
@@ -112,7 +112,7 @@ onMounted(async () => {
     device = await connect(run.villa)
     if (retired || !host.value) return device.destroy()
     const box = host.value
-    stage = new Make(box, device, bounds => describe(scene.value, prefs.saved.light as typeof choices[number], bounds, box, mode.value === 'dark' || night.value), failed)
+    stage = new Make(box, device, bounds => describe(scene.value, prefs.saved.light as typeof choices[number], bounds, box, mode.value === 'dark' || night.value, prefs.saved.cinema), failed)
     stage.live.onTier = now => { tier.value = now }
     await stage.init()
     if (retired || !stage) return
@@ -158,6 +158,7 @@ defineExpose({ look, focus: () => stage?.focus(run.selected), picture: () => sta
           <button v-for="(icon, v) in icons" :key="v" class="grid cursor-pointer place-items-center rounded-lg bg-black/70 p-2 hover:bg-black" :title="t('stage.view.' + v)" :aria-label="t('stage.view.' + v)" @click="look(v)"><UIcon :name="icon" class="size-4" /></button>
         </template>
         <button v-if="animated" class="grid cursor-pointer place-items-center rounded-lg bg-black/70 p-2 hover:bg-black" :aria-label="t(playing ? 'stage.pause' : 'stage.play')" @click="playing = !playing"><UIcon :name="playing ? 'i-lucide-pause' : 'i-lucide-play'" class="size-4" /></button>
+        <button class="grid cursor-pointer place-items-center rounded-lg p-2" :class="prefs.saved.cinema ? 'bg-(--mark) text-black' : 'bg-black/70 hover:bg-black'" :title="t('live.cinema')" :aria-label="t('live.cinema')" :aria-pressed="prefs.saved.cinema" @click="prefs.saved.cinema = !prefs.saved.cinema"><UIcon name="i-lucide-aperture" class="size-4" /></button>
         <select v-model="prefs.saved.light" :aria-label="t('live.light')" :title="t('live.light')" class="cursor-pointer rounded-lg bg-black/70 px-2 py-2 text-xs">
           <option v-for="c in choices" :key="c" :value="c" class="bg-neutral-900">{{ t('live.lights.' + c) }}</option>
         </select>

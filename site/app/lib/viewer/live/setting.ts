@@ -20,7 +20,7 @@ export interface Sun {
 }
 
 export interface Lamp { at: Triple; color: number; power: number; reach: number }
-export interface View { eye: Triple; look: Triple; lens: number }
+export interface View { eye: Triple; look: Triple; lens: number; aperture?: number }
 
 export interface Surface {
   opacity?: number
@@ -39,8 +39,12 @@ export interface Setting {
   lamps: Lamp[]
   haze: { color: number; density: number }
   floor: { color: number; rough: number; size: number; at: Triple } | null
+  turf: { color: number; dry: number; height: number; density: number } | null
   occlusion: { radius: number; thickness: number; amount: number }
   glow: { power: number; radius: number; from: number }
+  mist: { density: number; reach: number; power: number }
+  mirror: { reach: number; thickness: number; power: number }
+  optics: { aperture: number; shutter: number }
   tone: 'filmic' | 'neutral' | 'agx'
   exposure: number
   surfaces: Record<string, Surface>

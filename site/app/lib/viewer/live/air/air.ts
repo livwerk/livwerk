@@ -17,6 +17,7 @@ export interface Air {
   haze: number
   ozone: number
   ground: number
+  stars: number
   clouds: Clouds
   fog: { density: number; base: number; height: number; patch: number }
   wind: { from: number; speed: number; gust: number }
@@ -28,6 +29,7 @@ export const clear: Air = {
   haze: 1,
   ozone: 1,
   ground: 0.25,
+  stars: 0,
   clouds: { cover: 0.38, base: 900, height: 1100, size: 2400, density: 1, fray: 0.35, veil: 0.35, seed: 0 },
   fog: { density: 0, base: 0, height: 12, patch: 0.5 },
   wind: { from: 250, speed: 4, gust: 0.4 },
@@ -38,6 +40,13 @@ const RAD = Math.PI / 180
 export function toward(azimuth: number, up: number): Triple {
   const c = Math.cos(up * RAD)
   return [Math.sin(azimuth * RAD) * c, Math.sin(up * RAD), Math.cos(azimuth * RAD) * c]
+}
+
+export const moonlit: Air = {
+  ...clear,
+  sun: { azimuth: 40, up: 42, power: 0.5, tint: [0.62, 0.76, 1] },
+  stars: 1,
+  clouds: { ...clear.clouds, cover: 0.22, veil: 0.2 },
 }
 
 export function drift(wind: Air['wind']): [number, number] {

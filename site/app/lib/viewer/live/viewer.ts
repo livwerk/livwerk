@@ -4,6 +4,7 @@ import { activeView, sceneInfo, sceneStage } from '../active'
 import { Display, type DisplayOptions } from '../display'
 import { type Model, boxOf, freeModel, makeLoader, readModel } from '../model'
 import { reuse } from '../reuse'
+import { lawn } from './lawn'
 import { Live, type Quality } from './live'
 import type { Setting } from './setting'
 
@@ -37,7 +38,11 @@ export class LiveStage {
       clearTimeout(this.replan)
       this.replan = setTimeout(() => this.configure({}), 130)
     })
-    this.live.every(dt => this.controls.update(dt), -10)
+    this.live.alive = !matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.live.every(dt => {
+      this.live.focus = this.live.camera.position.distanceTo(this.controls.target)
+      return this.controls.update(dt)
+    }, -10)
     this.live.every(() => {
       const busy = !!this.display?.step(this.live.camera)
       if (busy) this.live.shade()
@@ -71,6 +76,12 @@ export class LiveStage {
   refresh() {
     this.live.set(this.describe(this.model?.box))
     this.range()
+    this.sow()
+  }
+
+  private sow() {
+    const { turf, floor } = this.live.setting
+    this.live.meadow(turf && floor && this.model ? lawn(turf, floor.at[1], this.model.root) : null)
   }
 
   private range() {
@@ -166,6 +177,7 @@ export class LiveStage {
       this.refresh()
     }
     await live.blocks.add('model', model.root, { box: model.box })
+    this.sow()
     if (model.clips[0]) {
       this.mixer = new T.AnimationMixer(model.root)
       this.mixer.clipAction(model.clips[0]).play()

@@ -52,12 +52,12 @@ fn air_star(d: vec3f) -> vec3f {
     return mix(vec3f(1.0, 0.82, 0.66), vec3f(0.72, 0.84, 1.0), r.y) * k;
 }
 
-fn air_seen(d: vec3f, clear_tex: texture_2d<f32>, one: texture_2d<f32>, two: texture_2d<f32>, samp: sampler, flow: vec3f, turn: vec4f, sun: vec3f, disc: vec3f, ground: vec3f) -> vec3f {
+fn air_seen(d: vec3f, clear_tex: texture_2d<f32>, one: texture_2d<f32>, two: texture_2d<f32>, samp: sampler, flow: vec3f, turn: vec4f, sun: vec3f, disc: vec3f, ground: vec3f, stars: f32) -> vec3f {
     let up = normalize(vec3f(d.x, max(d.y, 0.0005), d.z));
     let cloud = air_cloud(up, one, two, samp, flow, turn);
     let c = dot(d, sun);
     let spot = smoothstep(0.999962, 0.999982, c) * step(0.0, d.y);
-    let night = smoothstep(0.02, -0.16, sun.y);
+    let night = max(stars, smoothstep(0.02, -0.16, sun.y));
     let sky = air_clear(up, clear_tex, samp) + disc * spot + air_star(d) * night;
     let seen = sky * cloud.a + cloud.rgb;
     return mix(ground, seen, smoothstep(-0.02, 0.0, d.y));
@@ -86,7 +86,7 @@ fn air_haze(color: vec4f, p: vec3f, eye: vec3f, clear_tex: texture_2d<f32>, samp
         let g = 0.72;
         let phase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * dot(d, sun), 1.5) / 12.566;
         let round = (air_clear(vec3f(0.0, 1.0, 0.0), clear_tex, samp) + low * 2.0) / 3.0;
-        c = mix(round + beam * (phase * 0.55 + 0.03), c, exp(-od));
+        c = mix(round + beam * (phase * 0.55 * (1.0 - fog.w) + 0.03), c, exp(-od));
     }
     return vec4f(mix(color.rgb, c, color.a), color.a);
 }

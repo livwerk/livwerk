@@ -1,10 +1,16 @@
 import * as T from 'three'
-import { clear } from '../live/air/air'
-import type { Setting, Triple } from '../live/setting'
+import { clear, moonlit } from '../live/air/air'
+import type { Setting, Triple, View } from '../live/setting'
 
 export type Mood = 'studio' | 'day' | 'night'
 
 const UNIT = new T.Box3(new T.Vector3(-0.5, 0, -0.5), new T.Vector3(0.5, 1, 0.5))
+
+function low(box: T.Box3) {
+  const mid = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3()), far = Math.max(size.length() * 1.15, 1)
+  const eye: Triple = [mid.x + far * 0.62, box.min.y + Math.max(1.1, size.y * 0.42), mid.z + far * 0.86]
+  return { eye, look: [mid.x, box.min.y + size.y * 0.5, mid.z] as Triple, lens: 34 }
+}
 
 export function auto(given: T.Box3 | undefined, mood: Mood, paper: { top: string; low: string; dark: boolean }): Setting {
   const box = given && !given.isEmpty() ? given : UNIT
@@ -17,9 +23,13 @@ export function auto(given: T.Box3 | undefined, mood: Mood, paper: { top: string
   const common = {
     lamps: [],
     bounce: { from: [1, 1, 1] as Triple, color: 0xffffff, power: 0 },
+    turf: null,
+    mist: { density: 0, reach: span * 8, power: 1 },
+    mirror: { reach: span * 0.6, thickness: span * 0.01, power: 1 },
+    optics: { aperture: 0, shutter: 0 },
     occlusion: { radius: span * 0.09, thickness: span * 0.07, amount: 0.9 },
     surfaces: {},
-    views: {},
+    views: (mood === 'studio' ? {} : { home: low(box) }) as Record<string, View>,
     lens: 48,
     camera: { near: span / 2000, far: span * 80, closest: span * 0.02, farthest: span * 12 },
   }
@@ -39,25 +49,26 @@ export function auto(given: T.Box3 | undefined, mood: Mood, paper: { top: string
   if (mood === 'night') return {
     ...common,
     name: mood,
-    sky: { kind: 'gradient', low: 0x1b2946, high: 0x050a18, ground: 0x0d1322 },
-    environment: 0.9,
-    sun: { ...sun, at: from(1.2, 1.9, 1), color: 0xa9c1ff, power: 1.3 },
-    fill: { sky: 0x42598c, ground: 0x1a2236, power: 1 },
-    haze: { color: 0x131d35, density: 0.02 / span },
-    floor: { color: 0xc9d3e6, rough: 0.8, size: span * 6, at: base },
-    glow: { power: 0.5, radius: 0.6, from: 1 },
+    sky: moonlit,
+    environment: 1.6,
+    sun: { ...sun, at: from(1.2, 1.9, 1), color: 0xa9c1ff, power: 1.3, follow: true, levels: 2, reach: Math.max(reach, 3), depth: 60 },
+    fill: { sky: 0x42598c, ground: 0x1a2236, power: 0.12 },
+    haze: { color: 0xffffff, density: 0 },
+    floor: { color: 0xd5dcea, rough: 0.85, size: 6000, at: base },
+    glow: { power: 0.6, radius: 0.6, from: 0.9 },
     tone: 'filmic',
-    exposure: 1.3,
+    exposure: 2.2,
   }
   return {
     ...common,
     name: mood,
     sky: clear,
     environment: 1,
-    sun: { ...sun, at: from(-1.1, 1.3, 1.25), color: 0xffe9c8, power: 4.2 },
+    sun: { ...sun, at: from(-1.1, 1.3, 1.25), color: 0xffe9c8, power: 4.2, follow: true, levels: 3, reach: Math.max(reach, 8), depth: 200 },
+    turf: { color: 0x6f8a3a, dry: 0xa39a55, height: 0.13, density: 0.95 },
     fill: { sky: 0xffffff, ground: 0xffffff, power: 0 },
     haze: { color: 0xffffff, density: 0 },
-    floor: { color: 0x8d8a78, rough: 0.95, size: 6000, at: base },
+    floor: { color: 0x4d5a2c, rough: 0.95, size: 6000, at: base },
     glow: { power: 0.14, radius: 0.35, from: 1.4 },
     tone: 'filmic',
     exposure: 1,

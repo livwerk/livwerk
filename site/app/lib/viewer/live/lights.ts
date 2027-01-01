@@ -81,8 +81,12 @@ export class Lights {
     this.ground(s, s.sky.kind === 'studio' ? dome.backdrop() : undefined)
   }
 
-  shade() {
-    this.shadow?.renew()
+  shade(box?: T.Box3) {
+    this.shadow?.renew(box)
+  }
+
+  get cover() {
+    return this.shadow
   }
 
   frame(camera: T.Camera) {

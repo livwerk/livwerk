@@ -22,7 +22,8 @@ export class Heaven {
   private flow = uniform(new T.Vector3())
   private turn = uniform(new T.Vector4(-1, 1, 0, 0))
   private thick = uniform(1)
-  private fog = uniform(new T.Vector4())
+  private stars = uniform(0)
+  readonly fog = uniform(new T.Vector4())
   private cover = uniform(0.8)
   private now = new T.Matrix4()
   private spin = new T.Matrix4()
@@ -54,7 +55,7 @@ export class Heaven {
 
   look(direction: T.Node<'vec3'>) {
     const { sky, domes } = this.gpu
-    return seen({ d: direction, clear_tex: texture(sky), one: texture(domes[0]), two: texture(domes[1]), samp: sampler(domes[0]), flow: this.flow, turn: this.turn, sun: this.toward, disc: this.disc, ground: this.ground }) as unknown as T.Node<'vec3'>
+    return seen({ d: direction, clear_tex: texture(sky), one: texture(domes[0]), two: texture(domes[1]), samp: sampler(domes[0]), flow: this.flow, turn: this.turn, sun: this.toward, disc: this.disc, ground: this.ground, stars: this.stars }) as unknown as T.Node<'vec3'>
   }
 
   shadow() {
@@ -77,7 +78,8 @@ export class Heaven {
     this.ground.value.setRGB(...light).multiplyScalar(air.ground * Math.max(0.02, this.toward.value.y) / Math.PI)
     this.flow.value.set(-x, -z, air.clouds.base)
     this.thick.value = air.haze
-    this.fog.value.set(air.fog.density, air.fog.base, Math.max(0.1, air.fog.height), 0)
+    this.stars.value = air.stars * 0.5
+    this.fog.value.set(air.fog.density, air.fog.base, Math.max(0.1, air.fog.height), this.fog.value.w)
     this.cover.value = air.clouds.cover > 0 ? 0.85 : 0
   }
 

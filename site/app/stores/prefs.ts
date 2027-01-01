@@ -15,6 +15,7 @@ export const usePrefs = defineStore('prefs', () => {
     wire: false,
     live: false,
     light: 'auto',
+    cinema: false,
     quality: 'auto',
     wrap: true,
     fontSize: 13,

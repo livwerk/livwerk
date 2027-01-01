@@ -1,9 +1,15 @@
 import * as T from 'three/webgpu'
-import { Fn, context, mrt, normalView, output, pass, roughness, rtt, vec4, velocity } from 'three/tsl'
+import { Fn, context, mrt, normalView, output, pass, positionWorld, roughness, rtt, vec4, velocity } from 'three/tsl'
 import type { Live } from './live'
-import { type Color, type Frame, type Step, builtin } from './steps'
+import { focus, shutter } from './lens'
+import { mirror } from './mirror'
+import { mist } from './mist'
+import { type Color, type Frame, type Step, basic } from './steps'
 
-const clearOf = (node: () => T.Node) => Fn((builder: T.NodeBuilder) => builder.material?.transparent ? vec4(0) : node() as T.Node<'vec4'>)()
+export const builtin: Record<string, Step> = { ...basic, mirror, mist, focus, shutter }
+
+const clearOf = (node: (object: T.Object3D | null) => T.Node) => Fn((builder: T.NodeBuilder) => builder.material?.transparent ? vec4(0) : node(builder.object) as T.Node<'vec4'>)()
+const still = (o: T.Object3D | null) => o instanceof T.InstancedMesh ? !o.userData.moving : !!o?.userData.still
 
 export class Post {
   readonly pipeline: T.RenderPipeline
@@ -42,7 +48,8 @@ export class Post {
     const { live } = this, { scene, camera, grade } = live, steps = this.steps()
     const keep = <X extends { dispose(): void }>(item: X) => { this.trash.push(item); return item }
     const main = this.main = keep(pass(scene, camera)).setResolutionScale(grade.scale)
-    const targets = mrt({ output, normal: clearOf(() => vec4(normalView, roughness)), velocity: clearOf(() => vec4(velocity, 0, 1)) })
+    const a = live.now.mul(vec4(positionWorld, 1)), b = live.before.mul(vec4(positionWorld, 1)), drift = a.xy.div(a.w).sub(b.xy.div(b.w))
+    const targets = mrt({ output, normal: clearOf(() => vec4(normalView, roughness)), velocity: clearOf(o => vec4(still(o) ? drift : velocity, 0, 1)) })
     for (const name of ['normal', 'velocity']) targets.setBlendMode(name, new T.BlendMode(T.MaterialBlending))
     main.setMRT(targets)
     const color = main.getTextureNode(), next: T.Node[] = [], given: object[] = []

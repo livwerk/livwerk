@@ -21,6 +21,8 @@ class Level {
   readonly side = uniform(2048)
   readonly node: T.Node
   placed = false
+  want = false
+  drawn = false
 
   constructor(source: T.DirectionalLightShadow, readonly index: number) {
     const shadow = this.caster.shadow = source.clone() as T.DirectionalLightShadow
@@ -72,8 +74,9 @@ class Level {
     shadow.normalBias = o.normalBias * texel
     shadow.bias = o.bias / depth
     if (shadow.mapSize.x !== size) shadow.mapSize.set(size, size)
+    this.placed = this.drawn = true
+    this.want = false
     shadow.needsUpdate = true
-    this.placed = true
   }
 }
 
@@ -114,8 +117,27 @@ export class SunShadow extends T.ShadowBaseNode {
     for (const l of this.levels) l.placed = false
   }
 
-  renew() {
-    for (const l of this.levels) l.caster.shadow.needsUpdate = true
+  renew(box?: T.Box3) {
+    if (!box) for (const l of this.levels) l.want = true
+    else {
+      const ball = box.getBoundingSphere(new T.Sphere())
+      for (const l of this.levels) {
+        const v = ball.center.clone().sub(l.at.value), far = l.reach.value + ball.radius
+        if (Math.abs(v.dot(this.right.value)) < far && Math.abs(v.dot(this.up.value)) < far) l.want = true
+      }
+    }
+  }
+
+  get busy() {
+    return this.levels.some(l => l.want)
+  }
+
+  get maps() {
+    return this.levels.map(l => ({ map: l.caster.shadow.map?.depthTexture ?? null, at: l.at, reach: l.reach, range: l.range }))
+  }
+
+  get axes() {
+    return { right: this.right, up: this.up }
   }
 
   override setup(builder: T.NodeBuilder) {
@@ -151,16 +173,21 @@ export class SunShadow extends T.ShadowBaseNode {
     this.up.value.setFromMatrixColumn(this.basis, 1)
     const eye = new T.Vector3().setFromMatrixPosition(camera.matrixWorld), ahead = new T.Vector3()
     camera.getWorldDirection(ahead)
+    let budget = this.levels.length > 1 ? 1 : 2
     for (const l of this.levels) {
       if (!l.caster.parent && sun.parent) sun.parent.add(l.caster, l.caster.target)
       const reach = plan.follow ? plan.reach * 4 ** l.index : plan.reach
       const center = plan.follow ? eye.clone().addScaledVector(ahead, reach * 0.55) : new T.Vector3(...plan.target)
-      if (l.placed) {
-        if (!plan.follow) continue
+      let move = !l.placed
+      if (!move && plan.follow) {
         const v = center.clone().sub(l.at.value)
-        if (Math.max(Math.abs(v.dot(this.right.value)), Math.abs(v.dot(this.up.value))) < reach * 0.3) continue
+        move = Math.max(Math.abs(v.dot(this.right.value)), Math.abs(v.dot(this.up.value))) > reach * 0.3
       }
-      l.place(center, toward, this.basis, reach, plan.follow ? Math.max(plan.depth, reach * 4) : plan.depth, this.size, plan)
+      if (!move && !l.want) continue
+      if (l.drawn && l.placed && budget-- <= 0) { l.want = true; continue }
+      if (move) l.place(center, toward, this.basis, reach, plan.follow ? Math.max(plan.depth, reach * 4) : plan.depth, this.size, plan)
+      l.want = false
+      l.caster.shadow.needsUpdate = true
     }
   }
 

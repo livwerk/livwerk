@@ -55,14 +55,14 @@ export class Blocks {
     this.all.set(id, block)
     this.group.add(root)
     if (batches) this.group.add(batches.group)
-    this.changed()
+    this.changed(box)
     return block
   }
 
   remove(id: string) {
     this.wait.delete(id)
-    const root = this.drop(id)
-    if (root) this.changed()
+    const box = this.all.get(id)?.box, root = this.drop(id)
+    if (root) this.changed(box)
     return root
   }
 
@@ -104,8 +104,8 @@ export class Blocks {
     return old.root
   }
 
-  private changed() {
-    this.live.shade()
+  private changed(box?: T.Box3) {
+    this.live.shade(box)
     this.live.touch()
   }
 }

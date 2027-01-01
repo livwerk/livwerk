@@ -8,14 +8,17 @@ export interface Grade {
   shadow: number
   sky: [number, number]
   occlusion: { scale: number; samples: number } | null
+  mirror: { scale: number; quality: number } | null
+  mist: number
+  grass: number
   glow: boolean
   anisotropy: number
 }
 
 export const grades: Record<Tier, Grade> = {
-  low: { ratio: [0.75, 1], scale: 0.67, settle: 12, error: 2.4, shadow: 1024, sky: [2048, 320], occlusion: null, glow: false, anisotropy: 2 },
-  medium: { ratio: [1, 1.25], scale: 0.77, settle: 20, error: 1.4, shadow: 2048, sky: [3072, 512], occlusion: { scale: 0.5, samples: 8 }, glow: true, anisotropy: 4 },
-  high: { ratio: [1.25, 2], scale: 0.8, settle: 28, error: 0.9, shadow: 4096, sky: [4096, 640], occlusion: { scale: 0.5, samples: 16 }, glow: true, anisotropy: 8 },
+  low: { ratio: [0.75, 1], scale: 0.67, settle: 12, error: 2.4, shadow: 1024, sky: [2048, 320], occlusion: null, mirror: null, mist: 0, grass: 0.35, glow: false, anisotropy: 2 },
+  medium: { ratio: [1, 1.25], scale: 0.77, settle: 20, error: 1.4, shadow: 2048, sky: [3072, 512], occlusion: { scale: 0.5, samples: 8 }, mirror: null, mist: 16, grass: 0.65, glow: true, anisotropy: 4 },
+  high: { ratio: [1.25, 2], scale: 0.8, settle: 28, error: 0.9, shadow: 4096, sky: [4096, 640], occlusion: { scale: 0.5, samples: 16 }, mirror: { scale: 0.5, quality: 0.35 }, mist: 24, grass: 1, glow: true, anisotropy: 8 },
 }
 
 const order: Tier[] = ['low', 'medium', 'high']

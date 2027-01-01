@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { Blocks } from './blocks'
+import { type Turf, Meadow } from './grass'
 import { Lights } from './lights'
 import { type Style, Looks } from './looks'
 import { Post } from './post'
@@ -33,10 +34,16 @@ export class Live {
   private last = 0
   private due = 0
   private lens: number
+  readonly now = uniform(new T.Matrix4())
+  readonly before = uniform(new T.Matrix4())
   readonly eye = { position: new T.Vector3(), scale: 1, limit: 1 }
   setting: Setting
   tier: Tier = 'high'
   playing = true
+  alive = true
+  focus = 4
+  private turf: Turf | null = null
+  private grown?: Meadow
   disposed = false
   onTier?: (tier: Tier) => void
 
@@ -45,6 +52,7 @@ export class Live {
   get fps() { return this.governor.fps }
   get time() { return this.clock.value }
   get sun() { return this.lights.sun }
+  get cover() { return this.lights.cover }
   get heaven() { return this.dome.heaven }
 
   constructor(private host: HTMLElement, readonly device: GPUDevice, setting: Setting, private failed: (cause: unknown) => void) {
@@ -114,17 +122,26 @@ export class Live {
     this.governor.reset()
     this.dome.set(this.setting.sky, this.grade.sky)
     this.lights.set(this.setting, this.grade.shadow, this.dome)
+    this.meadow(this.turf)
     this.post.rebuild()
     this.fit()
     this.onTier?.(tier)
+  }
+
+  meadow(turf: Turf | null) {
+    this.grown?.dispose()
+    this.turf = turf
+    this.grown = turf ? new Meadow(this, turf) : undefined
+    this.touch()
+    return this.grown
   }
 
   every(run: Tick, order = 0) {
     return this.ticks.add(run, order)
   }
 
-  shade() {
-    this.lights.shade()
+  shade(box?: T.Box3) {
+    this.lights.shade(box)
   }
 
   compile(root: T.Object3D) {
@@ -171,17 +188,20 @@ export class Live {
         else this.governor.rest()
       } catch (e) { return this.failed(e) }
     }
+    if (this.cover?.busy) this.due = Math.max(this.due, 1)
     if (this.due || this.flying) this.frame ||= requestAnimationFrame(this.loop)
   }
 
   private sky() {
-    return !!this.heaven && this.heaven.frame(this.camera, this.clock.value, this.playing)
+    return !!this.heaven && this.heaven.frame(this.camera, this.clock.value, this.playing && this.alive)
   }
 
   private draw() {
     this.renderer.updateFrame()
     jig.value = (jig.value + 1) % 64
     this.camera.updateMatrixWorld()
+    this.before.value.copy(this.now.value)
+    this.now.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)
     this.eye.position.setFromMatrixPosition(this.camera.matrixWorld)
     this.eye.scale = this.host.clientHeight * this.renderer.getPixelRatio() / (2 * Math.tan(this.camera.fov * Math.PI / 360))
     this.eye.limit = this.grade.error
@@ -223,6 +243,7 @@ export class Live {
     cancelAnimationFrame(this.frame)
     this.watcher.disconnect()
     this.device.removeEventListener('uncapturederror', this.report)
+    this.grown?.dispose()
     this.ticks.clear()
     this.looks.dispose()
     this.blocks.clear()
