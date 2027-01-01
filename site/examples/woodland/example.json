@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 22,
+  "tags": [
+    "nature",
+    "modules",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Woodland",
+      "blurb": "Oak, birch and pine from one package. Another seed grows another tree; a lower detail fills a whole wood."
+    }
+  }
+}
