@@ -24,6 +24,27 @@
     "old": "The last run failed. This is the model from before it.",
     "rough": "Quick preview"
   },
+  "live": {
+    "title": "Realtime view",
+    "enter": "Realtime lighting (WebGPU)",
+    "leave": "Modeling view",
+    "check": "Checking WebGPU…",
+    "prepare": "Preparing materials and lighting…",
+    "loading": "Loading full scene · {n}%",
+    "building": "Building the scene…",
+    "idle": "Ready to run",
+    "noBuild": "Could not build this scene",
+    "noGpu": "Full-detail WebGPU preview unavailable",
+    "noGpuWhy": "Use a high-performance computer with hardware WebGPU and enough graphics memory. You can still edit the code or explore a lighter example here.",
+    "others": "Explore other examples",
+    "expand": "Fullscreen",
+    "shrink": "Exit fullscreen",
+    "last": "Last good build",
+    "light": "Lighting",
+    "lights": { "auto": "Auto light", "studio": "Studio", "day": "Daylight", "night": "Night" },
+    "quality": "Quality",
+    "tiers": { "auto": "Auto", "high": "High", "medium": "Medium", "low": "Low" }
+  },
   "dock": {
     "problems": "Problems",
     "console": "Console",
