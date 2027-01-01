@@ -87,6 +87,10 @@ pub fn dress(st: &Stage, warn: &mut Vec<String>) -> Result<Option<Stage>, ApiErr
     Ok(Some(out))
 }
 
+pub fn lamps(st: &Stage) -> Vec<[f32; 13]> {
+    st.act["lamps"].as_array().into_iter().flatten().map(|r| core::array::from_fn(|k| r[k].as_f64().unwrap_or(0.0) as f32)).collect()
+}
+
 #[derive(Default)]
 struct Anim {
     samplers: Vec<Value>,
@@ -159,6 +163,7 @@ pub struct Rigged<'a> {
     pub base: &'a BTreeMap<&'a str, usize>,
     pub mats: &'a BTreeMap<String, usize>,
     pub materials: &'a mut Vec<Value>,
+    pub first: usize,
 }
 
 pub fn write(st: &Stage, d: &mut Doc, o: &mut Out, r: &mut Rigged, ids: &[String]) -> Result<Option<Value>, ApiError> {
@@ -230,6 +235,14 @@ pub fn write(st: &Stage, d: &mut Doc, o: &mut Out, r: &mut Rigged, ids: &[String
                 }
             }
         }
+    }
+    let bulbs = lamps(st);
+    for x in st.act["lights"].as_array().into_iter().flatten() {
+        let Some(k) = x["slot"].as_u64().map(|k| k as usize) else { continue };
+        let (rows, i) = (Rows::read(x), r.first + k);
+        let full = bulbs[k][6] * core::f32::consts::PI;
+        a.point(o, &rows, "power", 1.0 / full.max(1e-9), &[full], format!("/extensions/KHR_lights_punctual/lights/{i}/intensity"));
+        a.point(o, &rows, "color", 1.0, &[1.0; 3], format!("/extensions/KHR_lights_punctual/lights/{i}/color"));
     }
     if a.channels.len() > plain {
         d.used.insert(POINTER);

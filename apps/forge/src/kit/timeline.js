@@ -200,7 +200,7 @@
 
   const carrier = K.carrier = (p) => (p.base && p.base.parent === p.parent ? p.base : p.parent ?? p.base);
   const busy = K.busy = (q) => acts.has(q) || q.sim || rides.has(q) || K.swimming(q) || lives.has(q) || keyed.has(q) || K.swings(q) || K.drawn(q);
-  const walks = K.walks = (q) => busy(q) || K.posed(q);
+  const walks = K.walks = (q) => busy(q) || K.rigged(q);
   const alone = (q) => q.freed || walks(q);
   const up = function* (p, top) { for (let q = p, i = 0; q && q !== top && i < 64; q = carrier(q), i++) yield q; };
   K.moves = (p) => { for (const q of up(p)) if (alone(q)) return true; return false; };
