@@ -17,7 +17,6 @@ export const villa: Setting = {
   occlusion: { radius: 0.62, thickness: 0.42, amount: 0.86 },
   glow: { power: 0.14, radius: 0.35, from: 1.4 },
   turf: null,
-  sea: null,
   rooms: { low: [-14, -0.4, -9], high: [15, 7.6, 15] },
   mist: { density: 0.01, reach: 60, power: 1 },
   mirror: { reach: 8, thickness: 0.12, power: 1 },

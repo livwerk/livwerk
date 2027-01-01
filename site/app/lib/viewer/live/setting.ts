@@ -41,7 +41,7 @@ export interface Setting {
   haze: { color: number; density: number }
   floor: { color: number; rough: number; size: number; at: Triple } | null
   turf: { color: number; dry: number; height: number; density: number } | null
-  sea: Sea | null
+  sea?: Sea | null
   rooms: { low: Triple; high: Triple } | null
   occlusion: { radius: number; thickness: number; amount: number }
   glow: { power: number; radius: number; from: number }

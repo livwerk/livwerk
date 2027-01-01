@@ -24,7 +24,6 @@ export function auto(given: T.Box3 | undefined, mood: Mood, paper: { top: string
     lamps: [],
     bounce: { from: [1, 1, 1] as Triple, color: 0xffffff, power: 0 },
     turf: null,
-    sea: null,
     rooms: null,
     mist: { density: 0, reach: span * 8, power: 1 },
     mirror: { reach: span * 0.6, thickness: span * 0.01, power: 1 },
