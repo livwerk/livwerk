@@ -17,7 +17,7 @@ livwerk steps <file> | back <file> <n | good>   history; restore the source
 livwerk report <file>                  triangles, draw calls, hidden faces
 livwerk export <file> --target web | mobile | print | blender | unity [--out dir]
 livwerk extract <file> <piece> --name new-name --out parts   turn a piece into a part
-livwerk search | add | registry        find parts and copy their source
+livwerk search | add | update | registry   find parts, copy their source, merge upstream changes, share your own
 livwerk pack <file>  |  lock [package]  |  fit <file> --ref photo
 livwerk call <command> key=value key:=JSON      run one low-level command
 livwerk types --out livwerk.d.ts       full TypeScript declarations, about 75,000 tokens; prefer help <name>

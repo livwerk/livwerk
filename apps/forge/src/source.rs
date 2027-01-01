@@ -3,24 +3,66 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
+#[path = "source_build.rs"] mod build;
+#[path = "source_merge.rs"] mod merge;
 #[path = "source_registry.rs"] mod registry;
+#[path = "source_remote.rs"] mod remote;
+#[path = "source_resolve.rs"] mod resolve;
+#[path = "source_update.rs"] mod update;
 #[path = "source_workspace.rs"] mod workspace;
+pub(crate) use build::publish;
+use remote::{DIRECTORY, Source, Store};
 
 type Result<T> = std::result::Result<T, ApiError>;
-type Catalog = BTreeMap<String, Item>;
+type Catalog = BTreeMap<String, Rc<Item>>;
+type Picks = BTreeMap<String, Pick>;
 const FORMAT: &str = "livwerk.source/1";
-const USAGE: &str = "livwerk search [words] [--provide interface] [--match key=value] [--registry file-or-https-url] [--json]
-livwerk add <name-or-import>... [--registry file-or-https-url] [--dry-run] [--json]
-livwerk registry <card.livwerk.json>... --out registry.json
-Run add at the project root. Review copied code before use. Existing files are never replaced.";
+const INDEX: &str = "livwerk.index/1";
+const OFFICIAL: &str = "livwerk/parts";
+const USAGE: &str = "livwerk search [words] [--provide interface] [--match key=value] [--registry source] [--json]
+livwerk add <part>... [--registry source] [--dry-run] [--json]
+  @ada/lamp               a part listed at livwerk.org/parts
+  ada/my-parts/lamp       a part in any public GitHub repository; append #tag or #commit to choose a version
+livwerk update [part]... [--dry-run] [--diff] [--keep-local | --overwrite] [--json]
+  Merges upstream changes into copied parts. Your edits stay; overlapping edits stop the update.
+livwerk registry [package folder | card.livwerk.json]... [--out registry.json]
+  Writes the file that makes a GitHub repository installable. Commit it at the repository root.
+source: a GitHub owner/repository, an HTTPS URL or a local JSON file.
+Run add and update at the project root. Review copied code before use.";
+
+#[derive(Clone, PartialEq)]
+struct Origin {
+    registry: String,
+    digest: String,
+}
+
+impl Origin {
+    fn official(&self) -> bool {
+        remote::Address::parse(&self.registry).is_some_and(|a| a.repo == OFFICIAL && a.pinned())
+    }
+}
 
 struct Item {
     manifest: Value,
     files: BTreeMap<String, String>,
     cards: Vec<Value>,
     requires: BTreeMap<String, String>,
+    origins: BTreeMap<String, Origin>,
     hash: String,
+}
+
+impl Item {
+    fn version(&self) -> &str { self.manifest["version"].as_str().unwrap() }
+    fn license(&self) -> &str { self.manifest["license"].as_str().unwrap() }
+}
+
+#[derive(Clone)]
+struct Pick {
+    item: Rc<Item>,
+    origin: Origin,
+    from: String,
 }
 
 fn bad(msg: impl Into<String>) -> ApiError { ApiError::bad_args(msg.into()) }
@@ -31,25 +73,55 @@ pub(super) fn early(argv: &[String]) -> Option<Result<String>> {
     let args: Vec<_> = argv.iter().map(String::as_str).filter(|a| !matches!(*a, "--json" | "--quiet")).collect();
     let json = argv.iter().any(|x| x == "--json");
     match args.as_slice() {
-        ["help", "add" | "search" | "registry"] | ["add" | "search" | "registry", "--help" | "-h"] => Some(Ok(USAGE.into())),
-        ["registry", cards @ .., "--out", out] if !cards.is_empty() => Some(registry::build(cards, out)),
-        ["registry", ..] => Some(Err(bad(USAGE))),
-        [cmd @ ("add" | "search"), rest @ ..] => Some(run(cmd, rest, json)),
+        ["help", "add" | "search" | "registry" | "update"] | ["add" | "search" | "registry" | "update", "--help" | "-h"] => Some(Ok(USAGE.into())),
+        ["search", rest @ ..] => Some(search(rest, json)),
+        ["add", rest @ ..] => Some(add(rest, json)),
+        ["update", rest @ ..] => Some(update::run(rest, json)),
         _ => None,
     }
 }
 
-fn run(cmd: &str, args: &[&str], json: bool) -> Result<String> {
+fn value<'a>(args: &mut impl Iterator<Item = &'a str>) -> Result<&'a str> {
+    args.next().filter(|x| clean(x)).ok_or_else(|| bad(USAGE))
+}
+
+fn add(args: &[&str], json: bool) -> Result<String> {
     let mut args = args.iter().copied();
-    let (mut source, mut provide, mut dry) = (None, None, false);
-    let mut required = super::Requirements::new();
-    let mut words = Vec::new();
+    let (mut source, mut dry, mut words) = (None, false, Vec::new());
     while let Some(arg) = args.next() {
         match arg {
-            "--registry" if source.is_none() => source = Some(args.next().filter(|x| clean(x)).ok_or_else(|| bad(USAGE))?),
-            "--dry-run" if cmd == "add" => dry = true,
-            "--provide" if cmd == "search" && provide.is_none() => provide = Some(args.next().filter(|x| super::interface(x)).ok_or_else(|| bad(USAGE))?),
-            "--match" if cmd == "search" && required.len() < 16 => {
+            "--registry" if source.is_none() => source = Some(value(&mut args)?),
+            "--dry-run" => dry = true,
+            word if clean(word) && !word.starts_with('-') => words.push(word),
+            _ => return Err(bad(USAGE)),
+        }
+    }
+    if words.is_empty() { return Err(bad(USAGE)); }
+    let mut store = Store::default();
+    let mut imports = BTreeSet::new();
+    let mut set = resolve::Set::default();
+    for word in words {
+        let (pick, spec) = resolve::target(&mut store, word, source)?;
+        imports.insert(spec);
+        set.put(&mut store, pick)?;
+    }
+    workspace::install(&set.picks, &imports, dry, json)
+}
+
+struct Row<'a> {
+    cards: &'a [Value],
+    origin: &'a Origin,
+}
+
+fn search(args: &[&str], json: bool) -> Result<String> {
+    let mut args = args.iter().copied();
+    let (mut source, mut provide, mut words) = (None, None, Vec::new());
+    let mut required = super::Requirements::new();
+    while let Some(arg) = args.next() {
+        match arg {
+            "--registry" if source.is_none() => source = Some(value(&mut args)?),
+            "--provide" if provide.is_none() => provide = Some(args.next().filter(|x| super::interface(x)).ok_or_else(|| bad(USAGE))?),
+            "--match" if required.len() < 16 => {
                 let (key, number) = args.next().and_then(|s| s.split_once('=')).ok_or_else(|| bad(USAGE))?;
                 let value = number.parse::<f64>().ok().filter(|v| v.is_finite()).ok_or_else(|| bad(USAGE))?;
                 if !super::parameter(key) || required.insert(key, value).is_some() { return Err(bad(USAGE)); }
@@ -58,46 +130,33 @@ fn run(cmd: &str, args: &[&str], json: bool) -> Result<String> {
             _ => return Err(bad(USAGE)),
         }
     }
-    if cmd == "add" && words.is_empty() { return Err(bad(USAGE)); }
-    let catalog = registry::load(source)?;
-    if cmd == "search" {
-        let query = words.join(" ").to_lowercase();
-        let mut hits = Vec::new();
-        let mut lines = Vec::new();
-        for item in catalog.values() {
-            for card in &item.cards {
-                let spec = card["package"]["import"].as_str().unwrap();
-                let title = card["title"].as_str().unwrap_or(spec);
-                let kind = card["provide"].as_str().unwrap_or("");
-                let text = format!("{spec} {title} {kind} {} {}", card["params"], card["slots"]).to_lowercase();
-                if provide.is_some_and(|p| p != kind) || !query.split_whitespace().all(|w| text.contains(w)) { continue; }
-                if required.iter().any(|(k, v)| super::fits(card, k, *v).0 != "compatible") { continue; }
-                lines.push(format!("{spec}  {title}  {kind}  {}", item.manifest["version"].as_str().unwrap()));
-                hits.push(card);
-            }
+    let source = Store::default().open(source.unwrap_or(DIRECTORY))?;
+    let rows: Vec<Row> = match &source {
+        Source::Registry(r) => r.catalog.values().map(|i| Row { cards: &i.cards, origin: &r.origin }).collect(),
+        Source::Index(list) => list.iter().map(|e| Row { cards: &e.cards, origin: &e.origin }).collect(),
+    };
+    let query = words.join(" ").to_lowercase();
+    let (mut hits, mut lines, mut sources) = (Vec::new(), Vec::new(), json!({}));
+    for row in rows {
+        for card in row.cards {
+            let spec = card["package"]["import"].as_str().unwrap();
+            let title = card["title"].as_str().unwrap_or(spec);
+            let kind = card["provide"].as_str().unwrap_or("");
+            let text = format!("{spec} {title} {kind} {} {}", card["params"], card["slots"]).to_lowercase();
+            if provide.is_some_and(|p| p != kind) || !query.split_whitespace().all(|w| text.contains(w)) { continue; }
+            if required.iter().any(|(k, v)| super::fits(card, k, *v).0 != "compatible") { continue; }
+            let place = match remote::Address::parse(&row.origin.registry) {
+                _ if row.origin.official() => "official".into(),
+                Some(a) => format!("github.com/{}", a.repo),
+                None => row.origin.registry.clone(),
+            };
+            let kind = if kind.is_empty() { String::new() } else { format!("  {kind}") };
+            lines.push(format!("{spec}  {title}{kind}  {}  {place}", card["package"]["version"].as_str().unwrap()));
+            sources[card["package"]["name"].as_str().unwrap()] = json!({"registry":row.origin.registry,"digest":row.origin.digest,"official":row.origin.official()});
+            hits.push(card);
         }
-        if json { return Ok(json!({"cards": hits}).to_string()); }
-        if lines.is_empty() { return Ok("No matching parts.".into()); }
-        return Ok(lines.join("\n"));
     }
-    let mut imports = BTreeSet::new();
-    let mut names = BTreeSet::new();
-    for word in words {
-        let mut found = catalog.iter().filter(|(name, item)| {
-            name.as_str() == word || name.rsplit('/').next() == Some(word) || item.cards.iter().any(|c| c["package"]["import"] == word)
-        });
-        let (name, item) = found.next().ok_or_else(|| bad(format!("Unknown part {word}. Try livwerk search")))?;
-        if found.next().is_some() { return Err(bad(format!("Ambiguous name {word}. Use the full package name"))); }
-        let spec = if word.contains('/') { word } else { name };
-        if !item.cards.iter().any(|c| c["package"]["import"] == spec) { return Err(bad(format!("No default export in {name}"))); }
-        imports.insert(spec.to_string());
-        include(&catalog, name, &mut names);
-    }
-    workspace::install(&catalog, &names, &imports, source, dry, json)
-}
-
-fn include<'a>(catalog: &'a Catalog, name: &'a str, names: &mut BTreeSet<&'a str>) {
-    if names.insert(name) {
-        for dep in catalog[name].requires.keys() { include(catalog, dep, names); }
-    }
+    if json { return Ok(json!({"cards": hits, "sources": sources}).to_string()); }
+    if lines.is_empty() { return Ok("No matching parts.".into()); }
+    Ok(lines.join("\n"))
 }

@@ -57,6 +57,10 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
     if let Some(result) = crate::describe::cards::early(&argv) {
         return match result { Ok(s) => { tell!("{s}"); 0 }, Err(e) => fail(&e, as_json) };
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(result) = crate::describe::cards::publish(&argv, extra) {
+        return match result { Ok(s) => { tell!("{s}"); 0 }, Err(e) => fail(&e, as_json) };
+    }
     let attached = match crate::describe::cards::attachment(&argv, extra) {
         Ok(card) => card,
         Err(e) => return fail(&e, as_json),

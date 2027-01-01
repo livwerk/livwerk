@@ -57,7 +57,7 @@ export function readDocs(root: string, locale: string): DocSource[] {
 export function docRoutes(root: string) {
   return siteLocales.flatMap((l) => {
     const head = l.code === defaultLocale ? '' : `/${l.code}`
-    const pages = ['', '/docs', '/showcase', '/playground', '/404'].map((p) => `${head}${p}` || '/')
+    const pages = ['', '/docs', '/parts', '/showcase', '/playground', '/404'].map((p) => `${head}${p}` || '/')
     return [...pages, ...readDocs(root, l.code).map((d) => `${head}/docs/${d.slug}`)]
   })
 }

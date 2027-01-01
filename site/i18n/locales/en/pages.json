@@ -41,5 +41,56 @@
     "next": "Next image",
     "empty": "No projects have been published here yet.",
     "count": "{n} of {total}"
+  },
+  "parts": {
+    "title": "Parts",
+    "description": "Parametric 3D parts you can copy into your project and edit.",
+    "lead": "Copy a part into your project and make it yours. The source is plain JavaScript, and later updates merge with your edits.",
+    "search": "Find a part, parameter or slot",
+    "filter": "Who maintains it",
+    "origin": {
+      "all": "All",
+      "official": "Official",
+      "community": "Community"
+    },
+    "official": "Official",
+    "by": "By {name}",
+    "all": "All parts",
+    "loading": "Loading parts…",
+    "failed": "The parts directory could not be loaded",
+    "retry": "Try again",
+    "missing": "No part named {name}",
+    "none": "No matching parts.",
+    "first": "No community parts yet. Share the first one below.",
+    "triangles": "{n} triangles",
+    "install": "Install",
+    "use": "Use",
+    "source": "View source",
+    "requires": "Also installs",
+    "community": "Community part. Review the code before you run it.",
+    "swap": "Swap the {slot}",
+    "noFit": "Nothing else in the directory provides {type} yet.",
+    "chosen": "The code above now uses {name}.",
+    "hosts": "Fits into",
+    "params": "Parameters",
+    "column": {
+      "name": "Name",
+      "default": "Default",
+      "range": "Range",
+      "about": "What it does"
+    },
+    "submit": {
+      "link": "Share a part",
+      "title": "Share your own part",
+      "body": "Your code stays in your GitHub repository. The directory stores only its address and the exact commit that was reviewed, so a listed part never changes without another review.",
+      "names": "Package names match GitHub accounts: only ada can list {'@'}ada/lamp. Anyone can also install straight from a public repository with livwerk add ada/my-parts/lamp, listed or not.",
+      "create": "Create registry.json, then commit and push it",
+      "repo": "Your public GitHub repository",
+      "check": "Check",
+      "open": "Submit on GitHub",
+      "update": "Update on GitHub",
+      "listed": "Already listed",
+      "replace": "Replace {file} with:"
+    }
   }
 }

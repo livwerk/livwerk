@@ -21,6 +21,7 @@ pub(crate) use bundle::attachment;
 mod package;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "source.rs"] mod source;
+#[cfg(not(target_arch = "wasm32"))] pub(crate) use source::publish;
 
 pub(crate) fn early(argv: &[String]) -> Option<Result<String, ApiError>> {
     #[cfg(not(target_arch = "wasm32"))]

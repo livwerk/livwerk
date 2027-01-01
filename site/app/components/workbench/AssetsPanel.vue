@@ -5,12 +5,14 @@ import { key, mismatch, type Release } from '~/lib/market/card'
 import { instance, type Row } from '~/lib/market/links'
 import { useLibrary } from '~/lib/market/watch'
 import AssetsDetail from './AssetsDetail.vue'
+import AssetsDirectory from './AssetsDirectory.vue'
 import AssetsPublish from './AssetsPublish.vue'
 
 const files = useProject(), run = useRun()
 const { refs, library, publisher, inbox, warn, error, notice, stop, sharing, refresh, update, detach } = useLibrary()
 const { folder, supported, local, busy, fileError, folderError, choose, clear, disconnect, open, scan } = sharing
-const views = ['Browse', 'Linked', 'Publish', 'Exchange'] as const
+const views = ['Browse', 'Directory', 'Linked', 'Publish', 'Exchange'] as const
+const site = 'livwerk.org/parts'
 type View = typeof views[number]
 const page = ref<View>('Browse'), search = ref(''), input = ref<HTMLInputElement>()
 const detail = shallowRef<{ item: Release; from?: string; row?: Row }>()
@@ -41,7 +43,7 @@ watch(refs, ({ rows }) => {
 })
 watch(inbox, list => {
   const selected = detail.value
-  if (selected?.from && !list.some(o => o.release === selected.item)) go('Exchange')
+  if (selected?.from && selected.from !== site && !list.some(o => o.release === selected.item)) go('Exchange')
 })
 function switchTo(row: Row, item: Release | undefined, pinned: boolean) {
   if (!item) return
@@ -98,6 +100,11 @@ function pick(e: Event) {
         <p v-if="!found.length">No matching parts. Try Publish or Exchange.</p>
       </div>
       <p class="text-muted">This browser only. Download source packages for backup or sharing.</p>
+    </template>
+    <template v-else-if="page === 'Directory'">
+      <input v-model="search" type="search" placeholder="Find a part or parameter" aria-label="Search the parts directory" class="w-full rounded-md border border-default px-2 py-1.5">
+      <AssetsDirectory :words="query" @select="detail = { item: $event, from: site }" @fail="warn" />
+      <p class="text-muted">Official and community parts from <NuxtLink to="/parts" target="_blank" class="underline">livwerk.org/parts</NuxtLink>.</p>
     </template>
     <template v-else-if="page === 'Linked'">
       <p class="text-muted">{{ files.project.name }} · Live links follow trusted releases. Choosing a version restores and locks it. Edit the call in the entry to position it.</p>

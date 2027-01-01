@@ -1,6 +1,8 @@
 import { examples, loadExample } from '~/lib/examples'
 import { showcases } from '~/lib/showcase'
 import { type Project, blank } from '~/lib/project'
+import { directory } from '~/lib/parts/directory'
+import { playable } from '~/lib/parts/project'
 import { readLink } from '~/lib/share'
 import { readFiles } from '~/lib/zip'
 import { useProject } from '~/stores/project'
@@ -41,6 +43,19 @@ export function useDoor() {
     return !!p
   }
 
+  async function part(spec: string, slot: string, other: string) {
+    try {
+      const all = await directory()
+      const [main, swap] = [spec, other].map((s) => all.find((p) => p.spec === s))
+      if (!main || (slot && !swap)) throw new Error('Not in the parts directory: ' + (main ? other : spec))
+      enter(await playable(main, slot && swap ? { slot, part: swap } : undefined), main.title)
+      return true
+    } catch (e) {
+      toast.add({ title: t('door.badPart', { name: spec }), description: String((e as Error)?.message ?? e), color: 'error' })
+      return false
+    }
+  }
+
   async function bring(list: File[]) {
     try {
       const { project, skipped } = await readFiles(list)
@@ -54,7 +69,8 @@ export function useDoor() {
 
   async function arrive() {
     const { hash, query } = route
-    const id = typeof query.example === 'string' ? query.example : ''
+    const text = (value: unknown) => typeof value === 'string' ? value : ''
+    const id = text(query.example), spec = text(query.part)
     let link: Project | null = null
     try {
       link = readLink(hash)
@@ -63,9 +79,10 @@ export function useDoor() {
     }
     const had = await files.restore()
     if (had) files.loaded = true
-    if (hash || id) history.replaceState(history.state, '', location.pathname)
+    if (hash || id || spec) history.replaceState(history.state, '', location.pathname)
     if (link) return enter(link, link.name)
     if (id && (await example(id, typeof query.finish === 'string' ? query.finish : undefined))) return
+    if (spec && (await part(spec, text(query.slot), text(query.with)))) return
     if (had) return void run.start()
     if (examples[0]) return void (await example(examples[0].id))
     enter(blank(), 'untitled')

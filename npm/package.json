@@ -1,7 +1,7 @@
 {
   "name": "@livwerk/cli",
   "repository": { "type": "git", "url": "git+https://github.com/livwerk/livwerk.git" },
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "description": "Livwerk CLI and native 3D model runner for trusted projects on Node.js 22.13+ or Bun (Windows x64, Linux x64 glibc)",
   "license": "UNLICENSED",
@@ -39,7 +39,7 @@
     "pack:wasm": "bun ./pack.ts wasm"
   },
   "optionalDependencies": {
-    "@livwerk/win32-x64": "0.11.0",
-    "@livwerk/linux-x64": "0.11.0"
+    "@livwerk/win32-x64": "0.12.0",
+    "@livwerk/linux-x64": "0.12.0"
   }
 }

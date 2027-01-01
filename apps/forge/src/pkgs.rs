@@ -117,7 +117,8 @@ pub fn external_source(file: &Path) -> Result<bool, String> {
         if !meta.is_file() || meta.len() > 65536 { return Ok(true); }
         let data = std::fs::read(record).map_err(|e| e.to_string())?;
         let Ok(info) = serde_json::from_slice::<Value>(&data) else { return Ok(true) };
-        if info["external"] != false || info["registry"] != "builtin" { return Ok(true); }
+        let official = info["registry"].as_str().is_some_and(|s| s == "builtin" || s.starts_with("github:livwerk/parts#"));
+        if info["external"] != false || !official { return Ok(true); }
     }
     Ok(false)
 }

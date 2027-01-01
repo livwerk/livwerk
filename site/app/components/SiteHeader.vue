@@ -8,8 +8,8 @@ const search = useState('search-open', () => false)
 const links = computed(() => [
   { to: localePath('/playground'), label: t('nav.playground') },
   { to: localePath('/docs'), label: t('nav.docs') },
+  { to: localePath('/parts'), label: t('nav.parts') },
   { to: localePath('/showcase'), label: t('nav.showcase') },
-  { to: localePath('/') + '#community', label: t('home.packages.nav') },
   { to: localePath('/') + '#install', label: t('home.install.link') },
 ])
 </script>

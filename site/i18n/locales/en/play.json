@@ -66,6 +66,7 @@
     "noEntry": "No @:{'brand.ext'} file found in there.",
     "badFile": "That file could not be read",
     "badLink": "This share link is damaged or incomplete.",
+    "badPart": "{name} could not be opened",
     "skipped": "Skipped files that aren’t text: {names}",
     "drop": "Drop a ZIP or source files to open them"
   },

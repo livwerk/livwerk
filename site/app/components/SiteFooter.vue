@@ -13,6 +13,7 @@ const localePath = useLocalePath()
       <nav class="flex flex-wrap gap-x-6 gap-y-2" :aria-label="t('footer.nav')">
         <NuxtLink :to="localePath('/playground')" class="hover:text-highlighted">{{ t('nav.playground') }}</NuxtLink>
         <NuxtLink :to="localePath('/docs')" class="hover:text-highlighted">{{ t('nav.docs') }}</NuxtLink>
+        <NuxtLink :to="localePath('/parts')" class="hover:text-highlighted">{{ t('nav.parts') }}</NuxtLink>
         <NuxtLink :to="localePath('/showcase')" class="hover:text-highlighted">{{ t('nav.showcase') }}</NuxtLink>
       </nav>
     </div>
