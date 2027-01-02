@@ -9,7 +9,8 @@ import { type Style, Looks } from './looks'
 import { Post } from './post'
 import type { Setting } from './setting'
 import { merge } from './setting'
-import { Ocean } from './sea'
+import { Ocean } from './ocean/ocean'
+import type { Coast } from './ocean/shore'
 import { jig } from './shadow'
 import { Dome } from './sky'
 import { Governor, type Tier, grades } from './tier'
@@ -50,7 +51,9 @@ export class Live {
   focus = 4
   private turf: Turf | null = null
   private grown?: Meadow
-  private sea?: Ocean
+  ocean?: Ocean
+  private coast: Coast | null = null
+  private tides = 0
   ambient?: Ambient
   disposed = false
   onTier?: (tier: Tier) => void
@@ -114,10 +117,8 @@ export class Live {
     this.camera.near = s.camera.near
     this.camera.far = s.camera.far
     this.dome.set(s.sky, this.grade.sky)
-    this.lights.set(s, this.grade.shadow, this.dome)
+    this.flood()
     this.rooms()
-    this.sea?.dispose()
-    this.sea = s.sea && this.heaven ? new Ocean(this, s.sea) : undefined
     this.looks.use(this.looks.style)
     this.post.rebuild()
     this.look(this.lens)
@@ -140,6 +141,22 @@ export class Live {
     this.touch()
   }
 
+  private flood() {
+    const { sea } = this.setting
+    this.ocean?.dispose()
+    this.ocean = undefined
+    if (!sea || !this.heaven) return this.lights.set(this.setting, this.grade.shadow, this.dome)
+    this.lights.set(this.setting, this.grade.shadow, this.dome, ' sea ' + ++this.tides, builder => builder.material?.name === 'sea' ? undefined : this.ocean?.light())
+    this.ocean = new Ocean(this, sea)
+    if (this.coast) this.ocean.coast(this.coast)
+  }
+
+  shore(coast: Coast | null) {
+    this.coast = coast
+    this.ocean?.coast(coast)
+    return this.ocean
+  }
+
   private rooms() {
     const { rooms } = this.setting
     this.enclose(rooms && new T.Box3(new T.Vector3(...rooms.low), new T.Vector3(...rooms.high)))
@@ -155,7 +172,7 @@ export class Live {
     this.tier = tier
     this.governor.reset()
     this.dome.set(this.setting.sky, this.grade.sky)
-    this.lights.set(this.setting, this.grade.shadow, this.dome)
+    this.flood()
     this.meadow(this.turf)
     this.rooms()
     this.post.rebuild()
@@ -295,7 +312,7 @@ export class Live {
     this.eye.hidden?.dispose()
     this.ambient?.dispose()
     this.grown?.dispose()
-    this.sea?.dispose()
+    this.ocean?.dispose()
     this.ticks.clear()
     this.looks.dispose()
     this.blocks.clear()

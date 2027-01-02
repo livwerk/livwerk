@@ -6,7 +6,7 @@ import code from './heaven.wgsl?raw'
 
 const parts = code.trim().split(/\n(?=fn )/)
 const source = (name: string) => parts.find(p => p.startsWith('fn ' + name + '('))!
-const units = new Map(parts.map(p => [p.slice(3, p.indexOf('(')), wgsl(p)]))
+export const units = new Map(parts.map(p => [p.slice(3, p.indexOf('(')), wgsl(p)]))
 const use = (name: string, ...needs: string[]) => wgslFn(source(name), needs.map(n => units.get(n)!))
 const seen = use('air_seen', 'air_spot', 'air_clear', 'air_moved', 'air_cloud', 'air_star')
 const shade = use('air_shade', 'air_spot', 'air_moved', 'air_cloud')
@@ -17,12 +17,12 @@ export class Heaven {
   readonly mesh: T.Mesh<T.BufferGeometry, T.NodeMaterial>
   readonly toward = uniform(new T.Vector3(0, 1, 0))
   readonly beam = uniform(new T.Color())
-  private disc = uniform(new T.Color())
+  readonly disc = uniform(new T.Color())
   readonly ground = uniform(new T.Color())
-  private flow = uniform(new T.Vector3())
-  private turn = uniform(new T.Vector4(-1, 1, 0, 0))
+  readonly flow = uniform(new T.Vector3())
+  readonly turn = uniform(new T.Vector4(-1, 1, 0, 0))
   private thick = uniform(1)
-  private stars = uniform(0)
+  readonly stars = uniform(0)
   readonly fog = uniform(new T.Vector4())
   private cover = uniform(0.8)
   private now = new T.Matrix4()

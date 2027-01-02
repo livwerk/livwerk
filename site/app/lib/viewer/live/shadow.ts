@@ -99,7 +99,7 @@ export class SunShadow extends T.ShadowBaseNode {
   private basis = new T.Matrix4()
   private plan: ShadowPlan
   private size = 2048
-  veil?: T.Node<'float'>
+  veil?: (builder: T.NodeBuilder) => T.Node<'float'> | undefined
 
   constructor(private sun: T.DirectionalLight, plan: ShadowPlan, size: number) {
     super(sun)
@@ -162,7 +162,8 @@ export class SunShadow extends T.ShadowBaseNode {
           })
         })
       }
-      return vec4(this.veil ? lit.mul(this.veil) : lit)
+      const veil = this.veil?.(builder)
+      return vec4(veil ? lit.mul(veil) : lit)
     })()
   }
 

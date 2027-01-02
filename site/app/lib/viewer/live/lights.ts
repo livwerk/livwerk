@@ -22,9 +22,9 @@ export class Lights {
     scene.add(this.fill, this.bounce)
   }
 
-  private cast(s: Setting, size: number, heaven?: Heaven) {
+  private cast(s: Setting, size: number, heaven?: Heaven, wet = '', light?: (b: T.NodeBuilder) => T.Node<'float'> | undefined) {
     const { reach, target, depth, follow, levels, bias, normalBias } = s.sun
-    const plan = { reach, target, depth, follow, levels: follow ? levels : 1, bias, normalBias }, key = plan.levels + (heaven ? ' air' : '')
+    const plan = { reach, target, depth, follow, levels: follow ? levels : 1, bias, normalBias }, key = plan.levels + (heaven ? ' air' : '') + wet
     if (this.key === key && this.veil === heaven) return this.shadow!.set(plan, size)
     this.drop()
     this.key = key
@@ -33,7 +33,10 @@ export class Lights {
     sun.castShadow = true
     sun.shadow.autoUpdate = false
     this.shadow = new SunShadow(sun, plan, size)
-    if (heaven) this.shadow.veil = heaven.shadow()
+    if (heaven) this.shadow.veil = builder => {
+      const more = light?.(builder), cloud = heaven.shadow()
+      return more ? cloud.mul(more) as unknown as T.Node<'float'> : cloud
+    }
     sun.shadow.shadowNode = this.shadow
     this.scene.add(sun, sun.target)
   }
@@ -45,9 +48,9 @@ export class Lights {
     this.sun.dispose()
   }
 
-  set(s: Setting, size: number, dome: Dome) {
+  set(s: Setting, size: number, dome: Dome, wet?: string, water?: (b: T.NodeBuilder) => T.Node<'float'> | undefined) {
     const { heaven } = dome
-    this.cast(s, size, heaven)
+    this.cast(s, size, heaven, wet, water)
     const { sun, fill, bounce } = this, light = s.sun
     sun.target.position.set(...light.target)
     if (s.sky.kind === 'air') {
