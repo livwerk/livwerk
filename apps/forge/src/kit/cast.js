@@ -31,7 +31,10 @@
       return { name, parent: b.on, head: where(b.at), ...(b.to !== undefined && { tail: where(b.to) }) };
     });
     call("rig.make", { id, bones: rows });
-    for (const [q, bone] of hold) holds.set(q, new K.Bone(who, bone, [0, 0, 0]));
+    for (const [q, bone] of hold) {
+      holds.set(q, new K.Bone(who, bone, [0, 0, 0]));
+      K.leavesOf(q).filter((x) => x.through).forEach((x) => { x.slight = true; });
+    }
     crew.set(who, { id, hold, wear, soft: API.clamp(o.soft ?? 0.5, 0, 1), info: call("clip.find", { ids: [], rig: id }) });
     fresh();
     return who;
