@@ -37,10 +37,11 @@ const beads = wgslFn(`fn pane_beads(p: vec3f, n0: vec3f, time: f32, rain: f32, d
 
 export function pane(live: Live, made: T.MeshStandardNodeMaterial, once: <X extends T.Node>(live: Live, key: string, make: () => X) => X) {
   const rain = live.setting.rain ?? 0, sky = live.setting.sky, damp = Math.min(1, sky.kind === 'air' ? sky.fog.density * 20 : 0)
-  const drops = once(live, 'pane', () => (beads({ p: positionWorld, n0: normalWorldGeometry, time: live.clock, rain, damp, far: cameraPosition.sub(positionWorld).length() }) as unknown as T.Node<'vec4'>).toVar())
-  const haze = once(live, 'pane haze', () => smoothstep(-0.25, 0.75, mx_noise_float(positionWorld.mul(0.9)).add(mx_noise_float(positionWorld.mul(4.3)).mul(0.4))).mul(damp * 0.3).mul(drops.w.oneMinus()))
-  made.normalNode = once(live, 'pane normal', () => transformNormalToView(normalWorldGeometry.add(drops.xyz.mul(0.8)).normalize()))
-  made.opacityNode = once(live, 'pane opacity', () => materialOpacity.add(haze).add(drops.w.mul(0.3)).min(0.85))
-  made.roughnessNode = once(live, 'pane rough', () => mix(materialRoughness.add(haze.mul(1.6)), 0.03, drops.w))
-  made.colorNode = once(live, 'pane color', () => vec4((materialColor as unknown as T.Node<'vec4'>).rgb.mul(mix(1, 0.75, drops.w)), 1))
+  const key = `pane ${rain} ${damp} `, drops = once(live, key, () => (beads({ p: positionWorld, n0: normalWorldGeometry, time: live.clock, rain, damp, far: cameraPosition.sub(positionWorld).length() }) as unknown as T.Node<'vec4'>).toVar())
+  const haze = once(live, key + 'haze', () => smoothstep(-0.25, 0.75, mx_noise_float(positionWorld.mul(0.9)).add(mx_noise_float(positionWorld.mul(4.3)).mul(0.4))).mul(damp * 0.3).mul(drops.w.oneMinus()))
+  made.normalNode = once(live, key + 'normal', () => transformNormalToView(normalWorldGeometry.add(drops.xyz.mul(0.8)).normalize()))
+  made.opacityNode = once(live, key + 'opacity', () => materialOpacity.add(haze).add(drops.w.mul(0.5)).min(0.9))
+  made.emissiveNode = once(live, key + 'light', () => live.heaven!.even.mul(smoothstep(-0.5, 0.9, drops.y.negate()).mul(1.5).add(0.15)).mul(drops.w))
+  made.roughnessNode = once(live, key + 'rough', () => mix(materialRoughness.add(haze.mul(1.6)), 0.03, drops.w))
+  made.colorNode = once(live, key + 'color', () => vec4((materialColor as unknown as T.Node<'vec4'>).rgb.mul(mix(1, 0.75, drops.w)), 1))
 }
