@@ -9,6 +9,8 @@ export const sides: Record<string, THREE.Vector3> = {
   top: new THREE.Vector3(0, 1, 0.0001).normalize(),
 }
 
+export interface First { live?: boolean; light?: 'studio' | 'dark' | 'day' | 'night'; from?: [number, number, number]; eye?: [number, number, number]; look?: [number, number, number]; lens?: number }
+
 export function standing(camera: THREE.PerspectiveCamera, box: THREE.Box3, dir: THREE.Vector3, pad: number, least = 1e-3) {
   const mid = box.getCenter(new THREE.Vector3())
   const size = box.getSize(new THREE.Vector3())

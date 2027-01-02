@@ -6,6 +6,9 @@
     "basics"
   ],
   "cover": "cover.webp",
+  "first": {
+    "from": [0.35, 0.3, 1]
+  },
   "text": {
     "en": {
       "title": "Table radio",

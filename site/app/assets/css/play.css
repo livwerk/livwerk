@@ -3,6 +3,11 @@
   --stage-low: #7281a1;
 }
 
+.stage-host.dim {
+  --stage-top: #34383c;
+  --stage-low: #191b1e;
+}
+
 .dim-label {
   position: absolute;
   top: 0;

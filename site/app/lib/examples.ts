@@ -1,4 +1,5 @@
 import type { Project } from './project'
+import type { First } from './viewer/framing'
 
 export interface ExampleInfo {
   id: string
@@ -8,6 +9,7 @@ export interface ExampleInfo {
   stage?: 'snownight' | 'webgpu'
   cover?: string
   world?: boolean
+  first?: First
   text: Record<string, { title: string; blurb: string }>
 }
 

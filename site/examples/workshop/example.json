@@ -7,6 +7,12 @@
     "modules"
   ],
   "cover": "cover.webp",
+  "first": {
+    "live": true,
+    "eye": [1.5, 1.75, 2.5],
+    "look": [-0.7, 1.05, -1.2],
+    "lens": 26
+  },
   "text": {
     "en": {
       "title": "Clockmaker's workshop",

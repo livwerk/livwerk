@@ -69,7 +69,7 @@ export function useDoor() {
       const scan = list.find(f => /\.(ply|splat)$/i.test(f.name))
       if (scan) {
         run.cloud = await scan.arrayBuffer()
-        prefs.saved.live = true
+        prefs.live = true
         return
       }
       const { project, skipped } = await readFiles(list)

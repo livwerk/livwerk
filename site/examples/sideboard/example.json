@@ -6,6 +6,9 @@
     "joints"
   ],
   "cover": "cover.webp",
+  "first": {
+    "from": [-0.5, 0.38, 1]
+  },
   "text": {
     "en": {
       "title": "Sideboard",

@@ -4,7 +4,7 @@ import { activeView, sceneInfo, sceneStage } from '../active'
 import { Display, type DisplayOptions } from '../display'
 import { thickness } from '../cutout'
 import { type Model, boxOf, freeModel, makeLoader, readModel } from '../model'
-import { picked, sides, standing } from '../framing'
+import { type First, picked, sides, standing } from '../framing'
 import { operable } from '../operate'
 import { Player } from '../player'
 import { reuse } from '../reuse'
@@ -32,6 +32,7 @@ export class LiveStage {
   private epoch = 0
   private air?: string
   private falls?: Falls
+  first?: First
 
   constructor(host: HTMLElement, device: GPUDevice, private describe: (box?: T.Box3, weather?: Weather | null) => Setting, failed: (cause: unknown) => void) {
     this.live = new Live(host, device, describe(), failed)
@@ -134,14 +135,15 @@ export class LiveStage {
   look(name: string) {
     this.view = name
     const { live } = this, { camera } = live, { views, lens } = live.setting
-    const view = views[name], box = live.cloud?.box ?? this.model?.box
+    const box = live.cloud?.box ?? this.model?.box, { eye, look, from, lens: own = 35 } = name === 'home' && !live.cloud && this.first || {}
+    const view = eye && look ? { eye, look, lens: own } : from ? undefined : views[name]
     if (view && !live.cloud) {
       camera.position.set(...view.eye)
       this.controls.target.set(...view.look)
       this.live.look(view.lens)
     } else {
       this.live.look(lens)
-      if (box) this.aim(box, sides[name] ?? sides.home!)
+      if (box) this.aim(box, from ? new T.Vector3(...from).normalize() : sides[name] ?? sides.home!)
     }
     this.controls.update()
     this.live.cut = true
@@ -162,7 +164,7 @@ export class LiveStage {
 
   private aim(box: T.Box3, dir: T.Vector3) {
     if (box.isEmpty()) return
-    const { mid, to } = standing(this.live.camera, box, dir, 1.3, this.controls.minDistance)
+    const { mid, to } = standing(this.live.camera, box, dir, 1.06, this.controls.minDistance)
     this.controls.target.copy(mid)
     this.live.camera.position.copy(to)
   }
