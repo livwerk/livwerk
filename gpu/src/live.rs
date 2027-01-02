@@ -13,7 +13,7 @@ pub(super) static POSE: OnceLock<wgpu::ComputePipeline> = OnceLock::new();
 const POSE_RUN: u32 = 256 * 60_000;
 const BAND_PX: u32 = 1 << 18;
 
-struct Part {
+pub(super) struct Part {
     live: bool,
     blas: wgpu::Blas,
     geos: Vec<(u32, wgpu::BlasTriangleGeometrySizeDescriptor)>,
