@@ -1,5 +1,6 @@
-import { Fn, depthToViewZ, float, getViewPosition, int, ivec2, max, rtt, texture, textureLoad, textureSize, uniform, uv, vec2, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
+import { Fn, getViewPosition, int, ivec2, max, rtt, texture, textureLoad, textureSize, uniform, uv, vec2, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
 import * as T from 'three/webgpu'
+import { joint } from './joint'
 import code from './mist.wgsl?raw'
 import { grain } from './shadow'
 import { AT, type Color, type Step } from './steps'
@@ -9,7 +10,7 @@ const run = wgslFn(march, [wgsl(seen)])
 
 export const mist: Step = {
   order: AT.air,
-  make(input, { live, depth, keep, sync, texture: flat }) {
+  make(input, { live, depth, keep, sync }) {
     const { heaven, cover, setting } = live, steps = live.grade.mist
     const on = !!heaven && !!cover && steps > 0 && (setting.mist.density > 0 || heaven.fog.value.x > 0)
     if (heaven) heaven.fog.value.w = on ? 1 : 0
@@ -35,20 +36,6 @@ export const mist: Step = {
         at0: place(0), at1: place(1), at2: place(2), range: vec3(pick(0).range, pick(1).range, pick(2).range),
       })
     })() as unknown as T.Node, null, null, { resolutionScale: live.post.scale * 0.5 }) as unknown as T.TextureNode)
-    const color = flat(input)
-    return Fn(() => {
-      const size = vec2(textureSize(marched, 0)), at = uv().mul(size).sub(0.5), base = at.floor(), part = at.fract()
-      const d = depthToViewZ(depth.sample(uv()).r, float(live.camera.near), float(live.camera.far), live.camera).negate().min(6e4).toVar()
-      const sum = vec3(0).toVar(), weight = float(0).toVar()
-      for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
-        const s = textureLoad(marched, ivec2(base.add(vec2(x, y)).clamp(vec2(0), size.sub(1))))
-        const near = s.w.sub(d).abs().div(d.mul(0.08).add(0.05)).oneMinus().clamp(0.002, 1)
-        const w = (x ? part.x : part.x.oneMinus()).mul(y ? part.y : part.y.oneMinus()).add(0.001).mul(near)
-        sum.addAssign(s.rgb.mul(w))
-        weight.addAssign(w)
-      }
-      const c = color.sample(uv())
-      return vec4(c.rgb.add(sum.div(weight)), c.a)
-    })() as unknown as Color
+    return vec4(input.rgb.add(joint(marched, live).rgb), input.a) as unknown as Color
   },
 }

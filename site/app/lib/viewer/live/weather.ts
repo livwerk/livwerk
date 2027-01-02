@@ -75,7 +75,7 @@ export class Weather {
     material.positionNode = drop({ i: float(instanceIndex), eye: cameraPosition, corner, time: live.clock, wind: live.wind, much: this.much }) as unknown as T.Node<'vec3'>
     const near = smoothstep(0.7, 3.5, varying(material.positionNode as unknown as T.Node<'vec3'>).sub(cameraPosition).length())
     const q = varying(corner)
-    material.colorNode = vec4(heaven.even.mul(1.3).add(vec3(heaven.beam as unknown as T.Node<'vec3'>).mul(0.12)), smoothstep(1, 0.2, q.x.abs()).mul(smoothstep(0, 0.3, q.y)).mul(smoothstep(1, 0.6, q.y)).mul(near).mul(0.2))
+    material.colorNode = vec4(heaven.even.mul(1.3).add(vec3(heaven.beam as unknown as T.Node<'vec3'>).mul(0.12)), smoothstep(1, 0.2, q.x.abs()).mul(smoothstep(0, 0.3, q.y)).mul(smoothstep(1, 0.6, q.y)).mul(near).mul(0.34))
     this.mesh = new T.Mesh(g, material)
     Object.assign(this.mesh, { name: 'rain', frustumCulled: false, renderOrder: 30, raycast: () => {} })
     live.scene.add(this.mesh)
