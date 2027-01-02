@@ -119,7 +119,7 @@ const settled = async (work: Promise<unknown>, begun: () => boolean): Promise<vo
 async function script(ask: Work, lap: (name: string) => void): Promise<void> {
   tell({ type: 'stage', stage: 'link' })
   const entry = ROOT + ask.entry
-  const first = kernel.start({ entry, render: ask.render, vars: ask.vars, texture: ask.texture, check: ask.check, sketch: ask.sketch, preview: ask.preview, isolate: ask.isolate, reuse: ask.preview && !ask.check ? ask.reuse.filter(key => key.startsWith('batch:')) : undefined })
+  const first = kernel.start({ entry, render: ask.render, vars: ask.vars, check: ask.check, sketch: ask.sketch, preview: ask.preview, isolate: ask.isolate, reuse: ask.preview && !ask.check ? ask.reuse.filter(key => key.startsWith('batch:')) : undefined })
   if (first.err !== undefined) throw new Fault('raw', { text: first.err }, { file: ask.entry })
   if (ask.render === 'image') realm.initialize()
   graph = new Graph(kernel, entry, ask.invalid, undefined, ask.cold ? undefined : ask.scans)

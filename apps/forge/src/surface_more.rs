@@ -88,8 +88,3 @@ impl Patch {
         (0.0, h, 0.5)
     }
 }
-
-pub fn capped(st: &crate::stage::Stage) -> bool {
-    let most = crate::surface::QUICK.load(std::sync::atomic::Ordering::Relaxed);
-    most > 0 && st.texs.iter().any(|(_, t)| t.w as usize == most)
-}

@@ -80,8 +80,6 @@ impl Run {
         if ask["world"].is_object() {
             core.asked["world"] = ask["world"].clone();
             crate::surface::QUICK.store(512, Relaxed);
-        } else {
-            crate::surface::QUICK.store(ask["texture"].as_u64().unwrap_or(if core.draft { 512 } else { 0 }) as usize, Relaxed);
         }
         crate::glb_bake::LIVE.store(ask["preview"].as_bool() == Some(true), Relaxed);
         self.src = ask["entry"].as_str().map(str::to_owned).unwrap_or_else(|| crate::pkg::main_of(Path::new("/model")).unwrap_or_else(|_| PathBuf::from("/model/main.livwerk.js")).display().to_string());
@@ -231,7 +229,6 @@ fn preview(core: &Core, dir: &Path, src: &str, reuse: &[String]) -> Option<()> {
     if st.style.is_object() {
         report["style"] = st.style.clone();
     }
-    report["capped"] = json!(crate::surface_more::capped(st));
     if let Some(k) = &core.keep {
         report["reused"] = json!({"commands": k.hits, "saved_ms": k.saved_ms.round()});
         k.tidy(core.started);

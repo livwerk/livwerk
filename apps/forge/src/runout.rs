@@ -221,8 +221,8 @@ fn write_all(core: &mut Core, dir: &Path, o: &Opts, report: &mut Value) -> Resul
     if st.style.is_object() {
         report["style"] = st.style.clone();
     }
-    if crate::surface_more::capped(st) {
-        report["capped"] = json!(true);
+    if o.pack {
+        report["lines"] = json!(core.lines);
     }
     let used: std::collections::BTreeSet<String> = st.objs.values().flat_map(|o| o.mesh.mats.iter().cloned()).collect();
     (report["objects"], report["tris"], report["size"], report["mats"]) = (json!(objs), json!(tris), size, json!(used));

@@ -32,18 +32,18 @@ export function held(id: string): Json | null {
   }
 }
 
-function linesOf(id: string, view: Json, objects: Json[]) {
+function linesOf(id: string, view: Json, known: Record<string, string>, objects: Json[]) {
   const files = sources(id), lines: Json = {}
-  const spot = (site: unknown) => {
-    const m = typeof site === 'string' ? /^(.*):(\d+):\d+$/.exec(site) : null
-    const file = m && files.filter((f) => `${id}/${f}` === m[1] || `/${m[1]}`.endsWith('/' + f)).sort((a, b) => b.length - a.length)[0]
-    return file ? { file, line: Number(m![2]) } : undefined
+  const spot = (site?: string) => {
+    const m = /^(.*):(\d+)$/.exec(site ?? '')
+    const found = m ? files.filter((f) => `/${id}/${f}`.endsWith('/' + m[1])) : []
+    return found.length === 1 ? { file: found[0]!, line: Number(m![2]) } : undefined
   }
   const named = new Map<string, string>((view.pick ?? []).map(([name, object]: string[]) => [object, name]))
   for (const { id: object } of objects) {
     let name = named.get(object) ?? object
     while (name) {
-      const at = spot(view.info?.[name]?.site)
+      const at = spot(known[name])
       if (at) {
         lines[object] = at
         break
@@ -51,7 +51,6 @@ function linesOf(id: string, view: Json, objects: Json[]) {
       name = name.slice(0, Math.max(0, name.lastIndexOf('.')))
     }
   }
-  for (const [name, item] of Object.entries<Json>(view.info ?? {})) lines[name] ??= spot(item.site)
   return lines
 }
 
@@ -66,7 +65,7 @@ export function make(id: string, cli: string, kernel: string, from?: string) {
   const view = JSON.parse(model.toString('utf8', 20, 20 + model.readUInt32LE(12))).asset.extras?.livwerk?.view ?? {}
   const report: Json = Object.fromEntries(KEEP.filter((key) => raw[key] !== undefined).map((key) => [key, raw[key]]))
   report.objects = raw.objects.map(({ id, size, tris, instances, problems }: Json) => ({ id, size, tris, instances, problems: problems?.length ? problems : undefined }))
-  report.lines = linesOf(id, view, raw.objects)
+  report.lines = linesOf(id, view, raw.lines ?? {}, raw.objects)
   const base = place(id)
   for (const name of existsSync(base) ? readdirSync(base) : []) rmSync(join(base, name))
   mkdirSync(base, { recursive: true })

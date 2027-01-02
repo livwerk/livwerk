@@ -1,4 +1,3 @@
-import { sharedMemory } from './fetch'
 import { mostWarm } from './limits'
 import type { Pool } from './pool'
 import { Frame } from './transfer'
@@ -23,10 +22,8 @@ export class Lanes {
     this.all.set(key, lane)
   }
 
-  donor(lane: Lane): Lane | undefined {
-    const all = [...this.all.values()]
-    if (size(lane) || !all.includes(lane)) return
-    return this.latest && size(this.latest) ? this.latest : all.find(size)
+  donor(): Lane | undefined {
+    return this.latest && size(this.latest) ? this.latest : undefined
   }
 
   fit(keep: Lane) {
@@ -51,5 +48,3 @@ export class Lanes {
     lane.memory = null
   }
 }
-
-export const roomFor = (seed?: WebAssembly.Memory) => sharedMemory(seed && seed.buffer.byteLength / 65536)

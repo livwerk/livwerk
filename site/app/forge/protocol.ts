@@ -11,7 +11,6 @@ export interface Mood { draft: boolean; detail: number | string | null; off: str
 export interface Ask extends Mood {
   id: number
   render?: RenderMode
-  texture?: number
   preview: boolean
   cold: boolean
   isolate?: string

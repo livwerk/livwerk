@@ -18,10 +18,8 @@ export interface LogLine extends ForgeLog {
 
 const LOG_LIMIT = 1000
 const SETTLE = 320
-const REST = 2500
-const LIVE_TEXTURE = 1024
 
-type Preview = 'sketch' | 'run' | 'fine'
+type Preview = 'sketch' | 'run'
 type Mode = Preview | 'export' | RenderMode
 export type Target = { part: string } | { file: string } | { section: string }
 
@@ -158,7 +156,7 @@ export const useRun = defineStore('run', () => {
     if (!scope && !render && (!formal || villa.value)) {
       const controller = download = new AbortController()
       const { sampleOf } = await import('~/lib/viewer/sample')
-      const sample = await sampleOf(project, villa.value ? 'villa' : '', language, controller.signal, p => { if (mine === turn) progress.value = p }).catch((e) => {
+      const sample = await sampleOf(project, villa.value, language, controller.signal, p => { if (mine === turn) progress.value = p }).catch((e) => {
         if (villa.value || controller.signal.aborted) throw e
         return null
       })
@@ -171,8 +169,7 @@ export const useRun = defineStore('run', () => {
       entry: module || project.entry,
       vars: module ? {} : vars,
       sketch: mode === 'sketch',
-      check: protectedBuild || (mode !== 'sketch' && !scope && prefs.saved.check),
-      texture: mode === 'run' && !formal ? LIVE_TEXTURE : undefined,
+      check: protectedBuild || (mode === 'run' && !scope && prefs.saved.check),
       preview: !formal,
       cold: formal,
       render,
@@ -218,10 +215,9 @@ export const useRun = defineStore('run', () => {
       ms.value = result.ms
       checked.value = rough.value ? null : result.report
       owner.value = epoch
-      if (!rough.value && selected.value && !result.report.objects.some(o => o.id === selected.value)) selected.value = ''
+      if (mode === 'run' && selected.value && !result.report.objects.some(o => o.id === selected.value)) selected.value = ''
       glb.value = result.glb
       if (result.ms.sample) void rehearse().catch(() => undefined)
-      if (mode === 'run' && result.report.capped) timer = setTimeout(() => { if (mine === turn) void build('fine') }, REST)
       return result
     } catch (e) {
       if (mine !== turn) return null

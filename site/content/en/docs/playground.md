@@ -15,7 +15,7 @@ Drag to orbit, right-drag to pan, scroll to zoom. Click a part of the model to j
 
 The examples of the gallery open as finished models, so you can look around and play their motion while the engine loads in the background. Your first change builds the model in your browser.
 
-After a change you see a draft first, then the full model with its checks. Generated textures are limited to 1024 pixels while you work, and sharpened when you pause for a few seconds. **Export** always uses their full size.
+After a change you see a draft first, with coarser textures and without soft shading in the corners. The full model and its checks follow.
 
 ## Parameters
 

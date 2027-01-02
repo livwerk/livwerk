@@ -11,7 +11,6 @@ export interface RunRequest {
   sketch?: boolean
   check?: boolean
   detail?: number | string
-  texture?: number
   render?: RenderMode
   preview?: boolean
   cold?: boolean

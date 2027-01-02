@@ -51,16 +51,15 @@ pub fn rows<T: Send>(h: u32, threads: usize, f: &(dyn Fn(u32) -> T + Sync)) -> V
     if threads <= 1 {
         return (0..h).map(f).collect();
     }
-    let step = if cfg!(target_arch = "wasm32") { (h / (threads as u32 * 16)).max(1) } else { 1 };
     let next = AtomicU32::new(0);
     let work = || {
         let mut out = Vec::new();
         loop {
-            let y = next.fetch_add(step, Relaxed);
+            let y = next.fetch_add(1, Relaxed);
             if y >= h {
                 break;
             }
-            out.extend((y..(y + step).min(h)).map(|y| (y, f(y))));
+            out.push((y, f(y)));
         }
         out
     };

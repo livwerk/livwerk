@@ -1,6 +1,6 @@
 import { explain } from './explain'
-import { DownloadError, declarations, download } from './fetch'
-import { type Lane, Lanes, fresh, roomFor } from './lanes'
+import { DownloadError, declarations, download, sharedMemory } from './fetch'
+import { type Lane, Lanes, fresh } from './lanes'
 import type { Ask, FromWorker, Mood, ToWorker } from './protocol'
 import { reported } from './report'
 import { type Key, Voice } from './say'
@@ -33,7 +33,6 @@ class Runtime implements ForgeRuntime {
   private encoding: Job | null = null
   private busy = false
   private count = 0
-  private slips = 0
   private broken: string | null = null
   private closed = false
   private up: (value: { version: string }) => void = () => undefined
@@ -110,14 +109,14 @@ class Runtime implements ForgeRuntime {
     slot.mood = { draft, detail, off }
     slot.lane = this.waiting?.lane
     const shared = slot.lane?.shared
-    const seed = slot.lane && !shared ? this.lanes.donor(slot.lane) : undefined
+    const seed = shared || slot.lane?.memory || !this.waiting?.key ? undefined : this.lanes.donor()
     const memory = slot.lane?.memory ?? seed?.memory ?? null
     if (slot.lane) slot.lane.memory = null
     slot.warm = !!(memory || shared || seed)
     const threads = this.engine!.threads
     try {
       if (threads > 1) {
-        slot.shared = shared?.memory ?? roomFor(seed?.shared?.memory)
+        slot.shared = shared?.memory ?? sharedMemory(seed?.shared && seed.shared.memory.buffer.byteLength / 65536)
         slot.pool = shared?.pool ?? new Pool(this.engine!.module, slot.shared, threads)
         slot.pool.failed = (why) => this.fallback(slot, why)
         if (slot.lane) slot.lane.shared = undefined
@@ -223,10 +222,9 @@ class Runtime implements ForgeRuntime {
     if (slot !== this.slots[0]) return
     if (this.engine?.threads === 1) return this.hear(slot, { type: 'broken', text: reason })
     console.warn('Forge thread stopped', reason)
-    const again = ++this.slips < 3
     for (const s of this.slots) this.close(s)
     this.slots = []
-    if (!again) this.engine = null
+    this.engine = null
     this.busy = false
     this.lanes.clear()
     if (this.current) {
@@ -238,8 +236,7 @@ class Runtime implements ForgeRuntime {
       if (job.key) this.lanes.set(job.key, job.lane)
       this.waiting = job
     }
-    if (again) this.prepare()
-    else void this.load(false)
+    void this.load(false)
   }
 
   private next(): void {
@@ -291,7 +288,7 @@ class Runtime implements ForgeRuntime {
 
   async run(request: RunRequest): Promise<RunResult> {
     this.stop()
-    const { entry, vars = {}, sketch = false, check = false, detail = null, texture } = request
+    const { entry, vars = {}, sketch = false, check = false, detail = null } = request
     const draft = request.draft ?? sketch
     const id = ++this.count
     const early = (message: string, file: string) => Promise.resolve<RunResult>({ id, ok: false, cancelled: false, glb: null, report: null, error: { message, file }, ms: { total: 0, script: 0 } })
@@ -311,10 +308,10 @@ class Runtime implements ForgeRuntime {
     if (this.broken) return early(this.broken, entry)
     const { files, invalid, sources, changed, scans } = got
     const off = values.off === undefined ? null : String(values.off)
-    const key = [preview, sketch, draft, texture].join('/')
+    const key = [preview, sketch, draft].join('/')
     const lane = cold ? fresh() : this.lanes.at(key)
     return new Promise((resolve) => {
-      const ask = { id, render, texture, files, scans, invalid, entry, vars: values, draft, sketch, check, detail, off, preview, cold, isolate: preview ? isolate : undefined }
+      const ask = { id, render, files, scans, invalid, entry, vars: values, draft, sketch, check, detail, off, preview, cold, isolate: preview ? isolate : undefined }
       this.waiting = { ask, lane, key: cold ? undefined : key, sources, from, sent: from, ms: { changed }, resolve }
       this.next()
     })
