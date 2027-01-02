@@ -1,14 +1,21 @@
 #![cfg(not(target_arch = "wasm32"))]
-mod clean;
 mod coat;
+mod film;
+mod film_kit;
+mod hair;
 mod live;
+mod live_feed;
 mod net;
 mod pack;
 mod pass;
 mod pipecache;
 mod run;
+mod scan;
+mod skin;
 
-pub use clean::{Filter, Near, SLOTS, Whole};
+pub use engine_core_trace::reel::{Hair, Tri};
+pub use film::Film;
+pub use net::{Still, still};
 pub use coat::bytes as coat_bytes;
 pub use live::Live;
 pub use pipecache::{notify, spent};
@@ -44,15 +51,10 @@ pub struct Soup<'a> {
     pub kinds: Vec<Kind<'a>>,
     pub copies: Vec<Copied>,
     pub coats: &'a [std::sync::Arc<Coat>],
+    pub hair: &'a [Hair],
+    pub parts: &'a [engine_core_trace::reel::Part],
     pub lo: V3,
     pub hi: V3,
-}
-
-#[derive(Clone, Copy)]
-pub struct Tri {
-    pub at: u32,
-    pub p: [[f32; 4]; 3],
-    pub n: [[f32; 4]; 3],
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -65,7 +67,7 @@ pub struct Needs {
 
 impl Needs {
     pub fn of(shot: &Shot, soup: &Soup, sc: &Scene) -> Needs {
-        Needs { fur: !soup.coats.is_empty(), sea: sc.mats.iter().any(|m| m.pool.is_some()), fog: shot.setup.fog.on(), floor: shot.catcher.is_some() }
+        Needs { fur: !soup.coats.is_empty() || !soup.hair.is_empty(), sea: sc.mats.iter().any(|m| m.pool.is_some()), fog: shot.setup.fog.on(), floor: shot.catcher.is_some() }
     }
 
     pub fn at(&self) -> usize {
@@ -106,6 +108,10 @@ pub fn keep(dir: std::path::PathBuf) {
     run::keep(dir);
 }
 
+pub fn software() {
+    run::software();
+}
+
 pub fn describe() -> Result<String, String> {
     run::describe()
 }
@@ -114,26 +120,29 @@ struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
     info: wgpu::AdapterInfo,
+    rays: bool,
 }
 
 impl Gpu {
-    async fn headless() -> Result<Self,String> {
-        let mut desc=wgpu::InstanceDescriptor::new_without_display_handle();
-        desc.backends=wgpu::Backends::VULKAN;
-        let instance=wgpu::Instance::new(desc);
-        let adapter=instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference:wgpu::PowerPreference::HighPerformance, ..Default::default() }).await.map_err(|e|e.to_string())?;
-        let info=adapter.get_info();
-        let required_features=wgpu::Features::EXPERIMENTAL_RAY_QUERY;
-        if !adapter.features().contains(required_features) || info.device_type==wgpu::DeviceType::Cpu {
-            return Err(format!("Vulkan ray queries unavailable on {}",info.name));
+    async fn open(soft: bool) -> Result<Self, String> {
+        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+        desc.backends = wgpu::Backends::VULKAN;
+        let instance = wgpu::Instance::new(desc);
+        let adapter = instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, force_fallback_adapter: soft, ..Default::default() }).await.map_err(|e| e.to_string())?;
+        let info = adapter.get_info();
+        if (info.device_type == wgpu::DeviceType::Cpu) != soft {
+            return Err(format!("{} is not the kind of device asked for", info.name));
         }
-        let descriptor=wgpu::DeviceDescriptor {
-            label:Some("Livwerk"),required_features:required_features | adapter.features() & wgpu::Features::PIPELINE_CACHE,required_limits:adapter.limits(),
-            experimental_features:unsafe { wgpu::ExperimentalFeatures::enabled() },
-            memory_hints:wgpu::MemoryHints::Manual { suballocated_device_memory_block_size:8 << 20..16 << 20 },
+        let rays = adapter.features().contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY);
+        let wanted = wgpu::Features::EXPERIMENTAL_RAY_QUERY | wgpu::Features::PIPELINE_CACHE;
+        let (device, queue) = adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("Livwerk"),
+            required_features: adapter.features() & wanted,
+            required_limits: adapter.limits(),
+            experimental_features: unsafe { wgpu::ExperimentalFeatures::enabled() },
+            memory_hints: wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: 8 << 20..16 << 20 },
             ..Default::default()
-        };
-        let (device,queue)=adapter.request_device(&descriptor).await.map_err(|e|e.to_string())?;
-        Ok(Self {device,queue,info})
+        }).await.map_err(|e| e.to_string())?;
+        Ok(Self { device, queue, info, rays })
     }
 }

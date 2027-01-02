@@ -9,6 +9,9 @@ fn ready() {
     if let Some(d) = crate::keep::dir_default() {
         livwerk_gpu::keep(d.join("pipes"));
     }
+    if crate::setting("DEVICE").is_some_and(|v| v == "soft") {
+        livwerk_gpu::software();
+    }
     livwerk_gpu::notify(|s| crate::voice::err(s));
 }
 
@@ -18,7 +21,7 @@ pub fn render(shot: &Shot, sc: &RScene, w: u32, h: u32, spp: u32) -> Result<(Fra
         ready();
         let s = &sc.soup;
         let (kinds, copies) = crowds(sc);
-        let soup = livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: &[], kinds, copies, coats: &sc.coats, lo: sc.lo, hi: sc.hi };
+        let soup = livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: &[], kinds, copies, coats: &sc.coats, hair: &[], parts: &[], lo: sc.lo, hi: sc.hi };
         livwerk_gpu::render(shot, &soup, &sc.sc, w, h, spp)
     }
     #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
@@ -35,65 +38,57 @@ fn crowds(sc: &RScene) -> (Vec<livwerk_gpu::Kind<'_>>, Vec<livwerk_gpu::Copied>)
 }
 
 #[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
-pub use livwerk_gpu::{Filter, Live, Near, Tri, Whole};
-
-#[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
-#[derive(Clone, Copy)]
-pub struct Tri {
-    pub at: u32,
-    pub p: [[f32; 4]; 3],
-    pub n: [[f32; 4]; 3],
-}
+pub use livwerk_gpu::{Film, Live};
 
 #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
 pub struct Live;
 
 #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
-pub struct Filter;
+pub struct Film;
 
 #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
-pub struct Near<'a> {
-    pub slot: usize,
-    pub cam: &'a engine_core_trace::Camera,
-    pub weight: f32,
-    pub rel: Vec<Option<engine_core_mesh::v::Xf>>,
-    pub aim: Option<Vec<[f32; 4]>>,
-}
-
-#[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
-pub struct Whole<'a> {
-    pub albedo: &'a [engine_core_mesh::v::V3],
-    pub behind: &'a [engine_core_mesh::v::V3],
-    pub cover: &'a [f32],
-    pub whole: &'a [bool],
-    pub scale: f32,
-}
-
-#[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
-impl Filter {
+impl Film {
     pub fn smart(&self) -> bool {
         false
     }
-    pub fn new(_: u32, _: u32, _: bool) -> Result<Filter, String> {
+    pub fn new(_: u32, _: u32, _: bool) -> Result<Film, String> {
         Err(NOT_BUILT.into())
     }
-    pub fn put(&self, _: usize, _: &[engine_core_mesh::v::V3], _: &[f32], _: &[engine_core_mesh::v::V3], _: &[u32], _: &[engine_core_mesh::v::V3], _: &[bool]) -> Result<(), String> {
+    pub fn mark(&mut self, _: &Live, _: usize) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
-    pub fn run(&self, _: usize, _: &engine_core_trace::Camera, _: &[Near], _: f32, _: Option<Whole>) -> Result<Vec<engine_core_mesh::v::V3>, String> {
+    pub fn take(&mut self, _: &Live, _: usize, _: &engine_core_trace::Setup, _: engine_core_trace::reel::Step, _: Option<&[engine_core_mesh::v::V3]>) -> Result<(), String> {
+        Err(NOT_BUILT.into())
+    }
+    pub fn clean(&mut self, _: usize, _: &[(usize, f32)], _: f32, _: f32, _: bool) -> Result<(), String> {
+        Err(NOT_BUILT.into())
+    }
+    pub fn frame(&self, _: usize) -> Result<Frame, String> {
+        Err(NOT_BUILT.into())
+    }
+    pub fn show(&self, _: usize, _: &engine_core_trace::Display, _: &engine_core_trace::Camera, _: f32) -> Result<engine_core_trace::reel::Shown, String> {
         Err(NOT_BUILT.into())
     }
 }
 
 #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
 impl Live {
-    pub fn moved(&self, _: &[engine_core_mesh::v::Xf], _: &[crate::reel_cast::Tri], _: &[std::sync::Arc<engine_core_trace::Coat>]) -> Result<(), String> {
+    pub fn moved(&self, _: &[engine_core_mesh::v::Xf], _: &[engine_core_trace::reel::Tri], _: engine_core_trace::reel::Blend) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
     pub fn aim(&self, _: &Shot) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
     pub fn repaint(&self, _: &[engine_core_trace::Mat]) -> Result<(), String> {
+        Err(NOT_BUILT.into())
+    }
+    pub fn keys(&mut self, _: &engine_core_trace::reel::Keys) -> Result<(), String> {
+        Err(NOT_BUILT.into())
+    }
+    pub fn pour(&mut self, _: u32, _: u32, _: engine_core_mesh::v::V3, _: &engine_core_trace::reel::Fluid) -> Result<(), String> {
+        Err(NOT_BUILT.into())
+    }
+    pub fn light(&self) -> Result<Vec<[f32; 4]>, String> {
         Err(NOT_BUILT.into())
     }
     pub fn clear(&mut self) -> Result<(), String> {
@@ -107,18 +102,30 @@ impl Live {
     }
 }
 
-pub fn live(shot: &Shot, sc: &RScene, moves: &[bool], w: u32, h: u32) -> Result<Live, String> {
+pub fn live(shot: &Shot, sc: &RScene, hair: &[engine_core_trace::reel::Hair], parts: &[engine_core_trace::reel::Part], moves: &[bool], w: u32, h: u32) -> Result<Live, String> {
     #[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
     {
         let own = if sc.bvh.list.iter().any(|x| moves.get(x.obj as usize) == Some(&true)) { sc.flat(shot.setup.cam.pos) } else { None };
         let (kinds, copies) = if own.is_some() { Default::default() } else { crowds(sc) };
         let s = own.as_ref().unwrap_or(&sc.soup);
         ready();
-        Live::new(shot, &livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: moves, kinds, copies, coats: &sc.coats, lo: sc.lo, hi: sc.hi }, &sc.sc, w, h)
+        Live::new(shot, &livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: moves, kinds, copies, coats: &[], hair, parts, lo: sc.lo, hi: sc.hi }, &sc.sc, w, h)
     }
     #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
     {
-        let _ = (shot, sc, moves, w, h);
+        let _ = (shot, sc, hair, parts, moves, w, h);
+        Err(NOT_BUILT.into())
+    }
+}
+
+pub fn still(size: (u32, u32), irr: &[engine_core_mesh::v::V3], normal: &[engine_core_mesh::v::V3], albedo: &[engine_core_mesh::v::V3], behind: &[engine_core_mesh::v::V3], scale: f32) -> Result<Vec<engine_core_mesh::v::V3>, String> {
+    #[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+    {
+        guard(|| livwerk_gpu::still(&livwerk_gpu::Still { size, irr, normal, albedo, behind, scale }))
+    }
+    #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
+    {
+        let _ = (size, irr, normal, albedo, behind, scale);
         Err(NOT_BUILT.into())
     }
 }

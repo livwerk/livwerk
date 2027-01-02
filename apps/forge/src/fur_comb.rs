@@ -34,7 +34,7 @@ struct Comb<'a> {
     wet: Vec<f32>,
 }
 
-fn many<T: Send>(n: usize, f: &(dyn Fn(usize) -> T + Sync)) -> Vec<T> {
+pub fn many<T: Send>(n: usize, f: &(dyn Fn(usize) -> T + Sync)) -> Vec<T> {
     crate::par::rows_if(n > RUN, n.div_ceil(RUN) as u32, &|k| (k as usize * RUN..((k as usize + 1) * RUN).min(n)).map(f).collect::<Vec<T>>()).into_iter().flatten().collect()
 }
 
