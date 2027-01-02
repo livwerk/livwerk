@@ -1256,8 +1256,9 @@ interface LivwerkCommands {
       tint?: {base?: [number, number, number], mottle?: number, layers?: {y: [number, number], color: [number, number, number], thick?: number, wave?: [number, number]}[]};
       claws?: {many?: number, long?: number, thick?: number};
       stubs?: {high: number, dir: [number, number, number], r?: number, long?: number}[];
-      leaf?: {cells?: object[], cover?: number, mat?: string, many?: number, scale?: [number, number], under?: number, spread?: number, up?: number, cross?: boolean, rows?: number, fold?: number, droop?: number, lift?: [number, number, number], dark?: [number, number], warm?: number, dim?: number, deep?: number, lump?: number, size?: number, colors?: [number, number, number][], share?: number};
+      leaf?: {cells?: object[], cover?: number, mat?: string, many?: number, scale?: [number, number], under?: number, spread?: number, up?: number, cross?: boolean, rows?: number, fold?: number, droop?: number, lift?: [number, number, number], dark?: [number, number], warm?: number, dim?: number, deep?: number, lump?: number, round?: number, size?: number, colors?: [number, number, number][], share?: number};
       twigs?: {mat?: string, under?: number, wide?: number, most?: number, shortest?: number, least?: number, step?: number, tint?: [number, number, number], all?: boolean};
+      grow?: number;
       wind?: boolean;
       at?: [number, number, number];
       rot?: [number, number, number];
@@ -1429,6 +1430,7 @@ interface LivwerkCommands {
       exclude?: string[];
       mats?: {[mat: string]: string[]};
       max_influences?: number;
+      thick?: boolean;
     };
     ret: {id: string, verts: number, inside_cells: number, unreached: number, owned: [string, number][], bones_without_verts: string[]};
   };
@@ -1813,7 +1815,9 @@ interface LivwerkCommands {
       tile?: number;
       size?: number;
       seamless?: boolean;
-      band?: number;
+      grow?: number | [number, number];
+      patch?: number;
+      seed?: number;
       flatten?: number;
       relief?: number;
       detail?: number;
@@ -2349,7 +2353,7 @@ interface Around { height: number | `${number}%`; azimuth?: number; offset?: num
 interface Put { sink?: number | boolean | `${number}%`; gap?: number; lean?: Words; spin?: number; follow?: boolean; float?: boolean; through?: boolean; by?: Grip | Where }
 type Grip = "origin" | "center" | "bottom" | "top" | "left" | "right" | "front" | "back" | "tip" | "root" | (string & {});
 type At = Put & Offs & { u?: number | `${number}%`; v?: number | `${number}%` };
-interface SocketHow { at: Where; facing?: Side | V3; size?: number | [min: number, max: number]; depth?: number; turn?: [min: number, max: number]; gap?: number; by?: string; note?: string }
+interface SocketHow { at?: Where; facing?: Side | V3; size?: number | [min: number, max: number]; depth?: number; turn?: [min: number, max: number]; gap?: number; by?: string; note?: string }
 interface Socket extends Spot { readonly name: string }
 interface Spot { slide(o: Offs & { u?: number | `${number}%`; v?: number | `${number}%` }): Spot; turn(o: Words): Spot }
 interface Line extends Spot { readonly radius: number }
@@ -2455,7 +2459,7 @@ interface Piece {
   named(name: string): this;
   build(): string | string[];
 }
-type Shape<O> = { (name: string, o: O): Piece; (o: O): Piece };
+type Shape<O> = { (name: string, o: O): Piece; (o: O): Piece; define(defaults: Partial<O>): Defined<O, Piece> };
 interface Choose { name?: string; tag?: string; key?: string; material?: string | Look; kind?: string; part?: string; provide?: string; deep?: boolean }
 interface Selection extends Omit<Piece[], "shift"> { look(m: Look): this; adjust(patch: Skin): this; grow(k: number): this; shift(o: Words): this; tag(...tags: string[]): this; guide(): this; lock(...what: string[]): this; select(q: string | Choose): Selection; each(fn: (p: Piece, i: number) => void): this; readonly names: string[]; readonly bounds: { min: V3; max: V3; size: V3; center: V3 } | null }
 interface Modifier { set(...args: unknown[]): Piece; disable(): Piece; enable(): Piece; remove(): Piece; readonly on: boolean }
@@ -2482,13 +2486,13 @@ var pipe: typeof tube;
 var mesh: typeof solid;
 var plate: Shape<{ outline: Dot[]; depth?: number; holes?: Dot[][] } & Make>;
 var slab: Shape<{ outline: Dot[]; depth?: number; holes?: Dot[][] } & Make>;
-var limb: Shape<{ path: (V3 | Where)[]; radius?: number | number[] } & Long>;
-var tube: Shape<{ path: (V3 | Where)[]; radius?: number | number[]; loop?: boolean; section?: Ring; scale?: number | (number | [number, number])[]; twist?: number; to?: Ring } & Long>;
+var limb: Shape<{ path: (V3 | Where)[] | Path; radius?: number | number[] } & Long>;
+var tube: Shape<{ path: (V3 | Where)[] | Path; radius?: number | number[]; loop?: boolean; section?: Ring; scale?: number | (number | [number, number])[]; twist?: number; to?: Ring } & Long>;
 interface Wave { count: number; radius?: number; height?: number; phase?: number; twist?: number }
 var surface: Shape<{ fn: (u: number, v: number) => V3; u?: number; v?: number; closeU?: boolean; closeV?: boolean; cap?: boolean; thick?: number } & Make>;
 type ProfileName = "ogee" | "bead" | "cove" | "chamfer" | "bullnose" | "ovolo" | "astragal" | "step" | "fillet" | "scotia";
 function profile(name: ProfileName, size?: number | [width: number, height: number]): Dot[];
-var sweep: Shape<{ path: (V3 | Where)[] | Contour3 | Rim3 | (() => Contour3); profile?: Dot[] | ProfileName; size?: number | [number, number]; loop?: boolean; up?: V3 } & Make>;
+var sweep: Shape<{ path: (V3 | Where)[] | Path | Contour3 | Rim3 | (() => Contour3); profile?: Dot[] | ProfileName; size?: number | [number, number]; loop?: boolean; up?: V3 } & Make>;
 type Ring = Dot[] | number | [number, number];
 interface Rim3 { readonly points: V3[]; readonly mid: V3; offset(distance: number, lift?: number): Contour3 }
 interface Contour3 {
@@ -2505,7 +2509,7 @@ interface Trace { from: Flank; line: ([number, number] | { at: [number, number];
 var panel: Shape<{ base: Piece; inside?: Trace | Trace[]; outside?: Trace | Trace[]; gap?: number; hem?: number; round?: number; lip?: number; thick?: number; skin?: Look; rim?: true | { hem?: number; round?: number } } & Make>;
 var dent: Shape<{ base: Piece; from: Flank; edges: { line: [number, number][]; join?: 0 | 1 | 2 | "open" }[]; depth?: number | [number, number, number][]; both?: boolean } & Make>;
 var fill: Shape<{ edges: (Rim3 | Contour3 | Line | (V3 | Where)[])[]; smooth?: 0 | 1 | 2; thick?: number; face?: Flank | V3 } & Make>;
-var ribbon: Shape<{ path: (V3 | Where)[]; width?: number | number[]; thick?: number; side?: V3 } & Long>;
+var ribbon: Shape<{ path: (V3 | Where)[] | Path; width?: number | number[]; thick?: number; side?: V3 } & Long>;
 interface Raw { pos: V3[]; tris: V3[] | number[]; uv?: [number, number][]; color?: (Hex | V3)[]; nrm?: V3[] }
 var solid: Shape<Raw & Make>;
 var words: Shape<{ text: string; size?: number; depth?: number; font?: string } & Make>;
@@ -2540,12 +2544,7 @@ interface Room {
   avoid(o: { along: Side; obstacles: Many<Piece>; gap?: number }): Room[];
   readonly width: number; readonly height: number; readonly depth: number;
   readonly size: V3; readonly center: V3;
-  split(o: { along: Side; names?: readonly string[] } & (
-    | { count: number; gap?: number; tracks?: never; item?: never }
-    | { tracks: readonly RoomTrack[]; gap?: number; count?: never; item?: never }
-    | { item: number; count: "auto"; gap?: number; tracks?: never }
-    | { item: number; count: number; gap?: number | "auto"; tracks?: never }
-  )): Cells;
+  split(o: { along: Side; names?: readonly string[]; gap?: number | "auto"; divider?: PanelInput; count?: number | "auto"; item?: number; tracks?: readonly RoomTrack[] }): Cells;
   fit<P extends Piece>(target: P | ((size: RoomSize) => P), o?: { gap?: RoomGap }): P;
 }
 type DescribeScalar = string | number | boolean | null;
@@ -2592,14 +2591,19 @@ function proportional(base: number, ratio: number, o?: { min?: number; max?: num
 function fitInside<P extends Piece>(object: P, container: Piece | Room, o?: { padding?: number; preserveRatio?: boolean; align?: Offs }): P;
 function distribute<T extends Piece>(objects: T[], o: { between: [Spot | V3, Spot | V3]; mode?: "equalGap" | "equalCenter" | "ends"; margin?: number }): T[];
 var gem: Shape<{ radius: number; cut?: "brilliant" | "emerald" | "princess" | "rose"; color?: Hex } & Make>;
-var mat: { [k in "gold" | "silver" | "brass" | "copper" | "steel" | "chrome" | "satin" | "silk" | "velvet" | "glass" | "frostedGlass" | "ceramic" | "pearl" | "gem" | "emissive" | "plastic" | "rubber"]: (o?: MatHow) => Look };
-interface MatHow { color?: Hex; finish?: "polished" | "satin" | "brushed" | "aged"; glaze?: number; rough?: number; temperature?: number; power?: number; alpha?: number; weave?: number }
+interface MatHow { color?: Hex; finish?: "polished" | "satin" | "brushed" | "aged"; glaze?: number; rough?: number; temperature?: number; power?: number; alpha?: number; weave?: number; deep?: number }
 interface LocalEdit { path: string; kind?: string; part?: string; set?: Record<string, unknown>; color?: Hex; look?: Skin; shift?: Words; spin?: number; scale?: number }
-var scene: {
+var scene: StyleScene & {
   design(who?: Who): { parts: DesignPart[] };
   dependents(who: Who, options?: { deep?: boolean }): string[];
-  checkDesign(who?: Who): { ok: boolean; checked: number; issues: { path: string; kind: string; error: number }[] };
-  edit(edits: LocalEdit[]): void;
+  checkDesign(who?: Who, options?: { tolerance?: number; contact?: boolean; limit?: number }): DesignCheck;
+  revise(edits: Many<DesignEdit | TargetEdit>): Revised;
+  require<T extends Many<Piece> | string>(who: T, what: Requirement): T;
+  graph(options?: { only?: Many<DesignNode["kind"]> }): DesignGraph;
+  snapshot(): DesignData;
+  restore(data: DesignData | object): { roots: Piece[]; parts: Record<string, Piece>; notes: { part: string; reason: string }[] };
+  sync(data: DesignData | object): { updated: string[]; missing: string[] };
+  edit(edits: LocalEdit[] | DesignEdit[]): void;
   select(q: string | Choose): Selection;
   nearest(who: Who | V3, o?: { n?: number; within?: number }): Near[];
   above(who: Who, o?: { within?: number }): Near[]; below(who: Who, o?: { within?: number }): Near[];
@@ -2607,8 +2611,8 @@ var scene: {
   facing(to: View | Who | V3, o?: { of?: Who; within?: number }): { who: string; off: number }[];
   freeSpace(on: Who, o?: FreeAsk): Free[]; emptySpace(on: Who, o?: FreeAsk): Free[];
   report(): any;
-  describe(factory: PartFactory, filter?: { param?: string; slot?: string }): PieceDescription & { kind: "factory"; derived: boolean };
-  describe(piece: Piece, filter?: { param?: string; slot?: string; source?: boolean; joints?: boolean }): PieceDescription;
+  describe(factory: PartFactory, filter?: { param?: string; slot?: string; contract?: boolean }): PieceDescription & { kind: "factory"; derived: boolean };
+  describe(piece: Piece, filter?: { param?: string; slot?: string; source?: boolean; joints?: boolean; contract?: boolean }): PieceDescription;
   contour(points: V3[]): Contour3;
   between(a: Spot, b: Spot, o?: { gap?: RoomGap }): Room; between(a: Piece | string, b: Piece | string): string[];
   manual(): void;
@@ -2637,7 +2641,7 @@ type Size = number | `${number}${"KB" | "MB" | "GB"}`;
 function budget(want: "mobile-web" | "web" | "pc" | { target?: "mobile-web" | "web" | "pc"; tris?: number; draws?: number; tex?: Size; file?: Size; side?: number; near?: number }): void;
 function detail(how: "fine" | "normal" | "low" | "poly" | number): void;
 function look(skin: Skin): Worn;
-interface WoodSpec { ring?: number; contrast?: number; color?: Hex; wave?: number; pore?: number; seed?: number; log?: number; vary?: number; streak?: number; red?: number }
+interface WoodSpec { ring?: number; contrast?: number; color?: Hex; wave?: number; pore?: number; seed?: number; log?: number; vary?: number; streak?: number; red?: number; ray?: number }
 interface VeinSpec { vein?: number; gap?: number; color?: Hex; dye?: Hex; contrast?: number; flow?: number; seed?: number; thread?: number; strands?: number; twigs?: number; hairs?: number; fan?: number; rust?: Hex; dark?: Hex; pale?: Hex; grit?: number; block?: V3; net?: number; shard?: number; fill?: number }
 interface PoreSpec { band?: number; contrast?: number; color?: Hex; pore?: number; holes?: number; flow?: number; seed?: number; wave?: number; dark?: Hex; pale?: Hex; grit?: number; block?: V3 }
 interface CutSpec { w?: number; h?: number; d?: number; grain?: "w" | "h" | "d" | "around"; turn?: number; depth?: number; leaf?: number; match?: "mix" | "slip" | "book"; off?: [number, number]; log?: number; fold?: boolean; tile?: [number, number]; mm?: number; tie?: [number, number]; many?: [number, number]; from?: number; wrap?: boolean }
@@ -2676,13 +2680,12 @@ var ground: { toString(): string };
 var f: Omit<typeof import("livwerk"), "f">;
 interface View { look?: Many<Piece | string> | Spot | V3; from?: "front" | "left" | "right" | "back" | "top" | Words; eye?: V3; frame?: "wide" | "full" | "medium" | "close" | "detail" | number; lens?: number; side?: "left" | "right" | "up" | "down" | Words; roll?: number; focus?: Piece | Spot | V3; f?: number }
 type Ease = "linear" | "in" | "out" | "inout" | "back" | "step";
-function render(look: "studio" | "snownight" | "miniature" | "clay" | "isometric" | "cinematic" | "architecture" | "toon" | "blueprint", o?: View & { name?: string; size?: [number, number]; spp?: number; key?: Words; light?: number; glow?: number; fog?: number; snow?: number; back?: Hex; exposure?: number; sky?: () => void }): void;
+function render(look: "studio" | "snownight" | "miniature" | "clay" | "isometric" | "cinematic" | "architecture" | "toon" | "blueprint" | StyleName | (string & {}), o?: View & { name?: string; size?: [number, number]; spp?: number; key?: Words; light?: number; glow?: number; fog?: number; snow?: number; back?: Hex; exposure?: number; sky?: () => void }): void;
 function moss(on: Many<Piece | Crowd>, o?: { depth?: number; cover?: number; patch?: number; steep?: number; seed?: number; mat?: Look; name?: string }): Piece;
 function snow(on: Many<Piece | Crowd>, o?: Snow): Piece;
 type Snow = { depth?: number; cover?: number; patch?: number; melt?: number; press?: Many<Piece>; against?: Many<Piece>; bank?: number; lip?: number; lumps?: number; steep?: number; least?: number; cell?: number; seed?: number; mat?: Look; name?: string };
 function film(o: { size?: [number, number]; fps?: number; spp?: number; shutter?: number; sound?: string | { path: string; from?: number; gain?: number }; hdr?: boolean }): void;
-function shot(secs: number, o?: View & { to?: Many<View>; follow?: boolean; ease?: Ease; shake?: boolean | number; fade?: number; sky?: object | (() => void) }): { secs: number; start: number; end: number; at(k: number): number };
-function go<T extends Many<Piece> | string>(who: T, o: { at?: number; for?: number; ease?: Ease; [what: string]: unknown }): T;
+function shot(secs: number, o?: View & { to?: Many<View>; follow?: boolean; ease?: Ease; shake?: boolean | number; fade?: number; skip?: boolean; sky?: object | (() => void) }): { secs: number; start: number; end: number; at(k: number): number };
 function settle(secs?: number): { calm: boolean };
 function wind(o: Words, gust?: number): void;
 function fire(where: Where, o?: { size?: number; at?: number; for?: number; smoke?: number; heat?: number; glow?: number; color?: string; seed?: number }): void;
@@ -2693,37 +2696,85 @@ type PairSize = [number, number];
 interface LengthConvert { (n: number): number; (v: PairSize): PairSize; (v: V3): V3; (v: number[]): number[] }
 var mm: LengthConvert;
 var cm: LengthConvert;
+type Concept = "piece" | "region" | "face" | "anchor" | "path" | "pattern" | "port" | "recipe";
+function kindOf(x: unknown): Concept | undefined;
 interface DesignRule { kind: string; sources: string[]; [key: string]: unknown }
-interface DesignPart { path: string; parent?: string; kind: string; size?: V3; relations: DesignRule[] }
+interface DesignPart { path: string; parent?: string; kind: string; size?: V3; key?: string; revision: number; editable: Record<string, Record<string, unknown>>; relations: DesignRule[] }
 interface PieceDescription { relations?: DesignRule[] }
-interface Cells extends Array<Room> { readonly gaps: Room[]; readonly dividers: Piece[]; get(name: string): Room }
+interface DesignEdit { path: string; relation?: string; change: Record<string, unknown>; revision?: number }
+interface TargetEdit { target: Piece | Room | Path | Pattern<any> | Spot; relation?: string; change: Record<string, unknown>; revision?: number }
+interface Revised { updated: string[]; revision: number }
+interface DesignIssue { path: string; relation: string; kind: string; status: "violated" | "unresolved"; what?: string; expected?: number; actual?: number; error?: number; tolerance?: number; unit?: string; reason?: string; message?: string; sources: string[]; editable?: Record<string, Record<string, unknown>> }
+interface DesignCheck { ok: boolean; checked: number; satisfied: number; violated: number; unchecked: number; unresolved: number; issues: DesignIssue[]; pending: { path: string; relation: string; reason: string; sources: string[] }[] }
+interface DesignData { format: "livwerk.design"; version: number; roots: number[]; parts: object[]; cells: object[]; notes: { part: string; reason: string }[] }
+interface DesignNode { id: string; kind: "piece" | "region" | "pattern" | "path" | "position" | "relation" | "joint" | "port"; type?: string; of?: string; data?: Record<string, unknown>; editable?: Record<string, unknown>; [key: string]: unknown }
+interface DesignGraph { version: number; nodes: DesignNode[]; edges: { from: string; to: string; kind: string; [key: string]: unknown }[] }
+type Within = number | [min: number | null, max: number | null];
+interface Requirement { name?: string; tolerance?: number; clearance?: { to: Many<Piece>; min?: number; max?: number }; contact?: Many<Piece>; size?: { width?: Within; height?: Within; depth?: Within }; level?: true | number; flush?: [Spot, Spot]; inside?: Piece | Room; test?: (part: Piece) => boolean | { expected?: number; actual?: number; error?: number; what?: string } }
+interface Pattern<T> extends Array<T> {
+  readonly kind: string; readonly closed: boolean; readonly first: T; readonly last: T;
+  map<R>(fn: (value: T, index: number, array: T[]) => R, self?: unknown): Pattern<R>;
+  filter(fn: (value: T, index: number, array: T[]) => unknown, self?: unknown): Pattern<T>;
+  slice(start?: number, end?: number): Pattern<T>;
+  reverse(): Pattern<T>;
+  rotate(steps?: number): Pattern<T>;
+  alternate(every: number): Pattern<T>[];
+  alternate<R>(...turns: ((value: T, index: number, array: T[]) => R)[]): Pattern<R>;
+  edges<R>(fn: (a: T, b: T, i: number, side?: Flank) => R): Pattern<R>;
+  edges<R>(options: { except: Many<Flank | number> }, fn: (a: T, b: T, i: number, side?: Flank) => R): Pattern<R>;
+  pairs<R>(fn: (a: T, b: T, i: number) => R): Pattern<R>;
+  loop<R>(fn: (a: T, b: T, i: number) => R): Pattern<R>;
+  loop<R>(options: { along: number }, fn: (a: Spot, b: Spot, i: number) => R): Pattern<R>;
+  neighbors(index: number): T[];
+  opposite(index: number): T;
+  cross<U>(other: U[]): Pattern<T>;
+  cross<U, R>(other: U[], fn: (a: T, b: U, row: number, column: number) => R): Pattern<R>;
+  mirror(across?: Flank): Pattern<T>;
+  transform(options: { shift?: Words; spin?: number; scale?: number }): Pattern<T>;
+  project(target: Piece | Spot, along?: Side | V3): Pattern<Spot>;
+  set(change: Record<string, unknown>): this;
+  readonly rows: Pattern<T>[]; readonly columns: Pattern<T>[]; readonly boundary: Pattern<T>; readonly twins: [T, T][];
+}
+interface Corners<T> extends Pattern<T> {
+  map<R>(fn: (value: T, index: number, array: T[]) => R, self?: unknown): Corners<R>;
+  readonly front: [T, T]; readonly back: [T, T]; readonly left: [T, T]; readonly right: [T, T];
+}
+interface Cells extends Pattern<Room> { readonly gaps: Room[]; readonly dividers: Pattern<Piece>; get(name: string): Room }
 interface GridOptions { rows: number; columns: number; gap?: number }
-interface RoomGrid { cells: Room[]; boundary: Room[]; horizontal: Room[]; vertical: Room[]; rows: Room[][]; columns: Room[][] }
+interface RoomGrid { cells: Pattern<Room>; boundary: Pattern<Room>; horizontal: Pattern<Room>; vertical: Pattern<Room>; rows: Pattern<Room>[]; columns: Pattern<Room>[] }
 interface Room {
-  readonly border: Contour3;
+  readonly border: Path; readonly mouth: Spot;
+  readonly top: Spot; readonly bottom: Spot; readonly left: Spot; readonly right: Spot; readonly front: Spot; readonly back: Spot;
   readonly name?: string;
   named(name: string): Room;
   at(side: Flank | "center", offsets?: Offs): Spot;
   grid(options: GridOptions): RoomGrid;
-  split(options: { along: Side; names?: readonly string[]; divider: PanelInput; gap?: never } & ({ count: number; item?: number; tracks?: never } | { count: "auto"; item: number; tracks?: never } | { tracks: readonly RoomTrack[]; count?: never; item?: never })): Cells;
-  fit(target: BoardRecipe | BoardType, options?: { gap?: RoomGap }): Piece;
-  fill(target: Piece | BoardRecipe | BoardType | ((size: RoomSize) => Piece), options?: { gap?: RoomGap }): Piece;
+  fit(target: BoardRecipe | BoardType | SpaceRecipe, options?: { gap?: RoomGap }): Piece;
+  fill(target: Piece | BoardRecipe | BoardType | SpaceRecipe | ((size: RoomSize) => Piece), options?: { gap?: RoomGap }): Piece;
+  slice(along: Side, at: number, thick: number): Room;
+  rib(name: string, options: Make & { along?: Side; at?: number; thick: number }): Piece;
+  rim(name: string, options: Make & ({ section: PairSize; radius?: never } | { radius: number; section?: never })): Piece;
+  set(change: Record<string, unknown>): this;
 }
 interface RegionOptions { size: V3; center?: V3; up?: V3; front?: V3 }
+function region(piece: Piece): Room;
 function region(name: string, options: RegionOptions): Room;
 function region(options: RegionOptions): Room;
 interface Recipe<O, T> { (options?: Partial<O>): T; derive(options: Partial<O>): Recipe<O, T> }
+type SpaceRecipe = Recipe<any, Piece> | Defined<any, Piece>;
 function recipe<O, T>(make: (options: O) => T, defaults?: Partial<O>): Recipe<O, T>;
 interface NamedFactory<O, T> { (name: string, options: O): T; (options: O): T }
 interface Defined<O, T> extends NamedFactory<Partial<O>, T> { (name?: string): T; derive(options: Partial<O>): Defined<O, T> }
 interface Definable<O, T> extends NamedFactory<O, T> { define(options: Partial<O>): Defined<O, T> }
 type CornerBox = NamedFactory<Make & { from: V3; to: V3; size?: never }, Piece>;
 interface SpanOptions { trim?: number | PairSize; front?: V3; spin?: number; below?: Piece; align?: Flank; offset?: Offs; gap?: number }
-interface SupportOptions { to?: typeof ground | Spot | number; splay?: number; outward?: V3; sink?: number }
+interface SupportOptions { to?: typeof ground | Spot | Piece | number; splay?: number; outward?: V3; sink?: number; along?: Side | "normal" | V3 }
 interface SpanRecipe {
   between(a: Where, b: Where, options?: SpanOptions): Piece;
   support(anchor: Where, options?: SupportOptions): Piece;
+  along(path: PathInput, options?: { loop?: boolean }): Piece;
   from(a: Where): { to(b: Where, options?: SpanOptions | SupportOptions): Piece };
+  derive(options: Record<string, unknown>): SpanRecipe;
 }
 type RodSpan = Definable<Make & { radius: number; top?: number; height?: never }, SpanRecipe>;
 var beam: Definable<Make & { section: PairSize }, SpanRecipe>;
@@ -2752,7 +2803,9 @@ interface BoardFactory {
 }
 var board: BoardFactory;
 type PanelInput = BoardType | BoardRecipe | BoardOptions | number | (() => BoardRecipe);
-interface Framed extends Piece { wall(side: Flank): Piece; readonly inside: Room & ((x: Piece, o?: At) => this); readonly walls: Readonly<Partial<Record<Flank, Piece>>>; region(name: string): Room }
+interface Spaced { readonly inside: Room; region(name: string): Room }
+interface Hosted extends Piece { readonly inside: Room & ((x: never) => never); region(name: string): Room }
+interface Framed extends Hosted { wall(side: Flank): Piece; readonly walls: Readonly<Partial<Record<Flank, Piece>>> }
 type CaseOptions = Pick<Make, "mat" | "key" | "tags" | "float" | "through">;
 type FrameOptions = CaseOptions & Partial<Record<Flank, PanelInput | false>> & ({ size: V3 } | { between: Piece[]; below: Piece; height: number; depth: number; gap?: number });
 var frame: Definable<FrameOptions, Framed>;
@@ -2763,55 +2816,310 @@ interface TrayFactory extends Definable<TrayOptions, (size: RoomSize) => Framed>
   (options: TrayOptions & { size: V3 }): Framed;
 }
 var tray: TrayFactory;
-interface Arrangement<T> extends Array<T> {
-  map<R>(fn: (value: T, index: number, array: T[]) => R, self?: unknown): Arrangement<R>;
-  edges<R>(fn: (a: T, b: T, i: number, side?: Flank) => R): R[];
-  edges<R>(options: { except: Many<Flank | number> }, fn: (a: T, b: T, i: number, side?: Flank) => R): R[];
-  pairs<R>(fn: (a: T, b: T, i: number) => R): R[];
-  loop<R>(fn: (a: T, b: T, i: number) => R): R[];
-  loop<R>(options: { along: number }, fn: (a: Spot, b: Spot, i: number) => R): R[];
-}
-interface Corners<T> extends Arrangement<T> {
-  map<R>(fn: (value: T, index: number, array: T[]) => R, self?: unknown): Corners<R>;
-  readonly front: [T, T]; readonly back: [T, T]; readonly left: [T, T]; readonly right: [T, T];
-}
 interface RingOptions { count: number; radius?: number | string; span?: number; from?: number }
-function ring(face: Spot, options: RingOptions): Arrangement<Spot>;
-function around<T>(face: Spot, options: RingOptions, fn: (at: Spot, index: number) => T): Arrangement<T>;
+function ring(face: Spot, options: RingOptions): Pattern<Spot>;
+function around<T>(face: Spot, options: RingOptions, fn: (at: Spot, index: number) => T): Pattern<T>;
 function corners(face: Spot, options?: { inset?: number | PairSize }): Corners<Spot>;
-function gridOn(face: Spot, options: GridOptions & { depth?: number }): RoomGrid & { anchors: Arrangement<Spot> };
-function pairs<T, R>(list: T[], fn: (a: T, b: T, index: number) => R): R[];
-function cycle<T, R>(list: T[], fn: (a: T, b: T, index: number) => R): R[];
-function loop<R>(list: Piece[], options: { along: number }, fn: (a: Spot, b: Spot, index: number) => R): R[];
-function loop<T, R>(list: T[], fn: (a: T, b: T, index: number) => R): R[];
-interface PivotPort { readonly axis: Line; readonly seat: Spot }
-interface Piece { port(name: string, port: PivotPort): this; port(name: string): PivotPort }
+function gridOn(face: Spot, options: GridOptions & { depth?: number }): RoomGrid & { anchors: Pattern<Spot> };
+type LineOptions = { ends?: boolean } & ({ count: number; spacing?: never } | { spacing: number; count?: never });
+function line(face: Spot, options: LineOptions & { along?: Side; inset?: number }): Pattern<Spot>;
+function line(a: Where, b: Where, options: LineOptions): Pattern<Spot>;
+function pairs<T, R>(list: T[], fn: (a: T, b: T, index: number) => R): Pattern<R>;
+function cycle<T, R>(list: T[], fn: (a: T, b: T, index: number) => R): Pattern<R>;
+function loop<R>(list: Piece[], options: { along: number }, fn: (a: Spot, b: Spot, index: number) => R): Pattern<R>;
+function loop<T, R>(list: T[], fn: (a: T, b: T, index: number) => R): Pattern<R>;
+interface PivotPort { readonly name?: string; readonly axis: Line; readonly seat: Spot }
+interface Piece { port(name: string, port: PivotPort): this; port(name: string): PivotPort; within(x: Piece, o?: At): this }
 type Pivot = Piece | Line | PivotPort;
 function hinge(name: string, still: Pivot, moving: Pivot, options?: { range?: PairSize; value?: number; gap?: number; seat?: [End, End] }): Bond;
+function slide(name: string, still: Pivot, moving: Pivot, options?: { range?: PairSize; value?: number }): Bond;
 interface SectionSpec { readonly sectionPlan: unique symbol }
-type SectionItem = PanelInput | SectionSpec;
+type SectionItem = PanelInput | SectionSpec | SpaceRecipe | ((size: RoomSize) => Piece);
 function across(...sections: SectionItem[]): SectionSpec;
 function down(...sections: SectionItem[]): SectionSpec;
 function stack(...sections: SectionItem[]): SectionSpec;
 function layers(...sections: SectionItem[]): SectionSpec;
 function space(name: string, track?: RoomTrack, content?: SectionItem): SectionSpec;
 function repeat(name: string, options: { along: Side; count: number; between?: PanelInput; content?: SectionItem }): SectionSpec;
-function layout(name: string, options: CaseOptions & { size: V3 }, tree: SectionSpec): Piece & { region(name: string): Room; readonly inside: Room & Piece["inside"] };
-interface OpeningOptions { size: PairSize; at?: PairSize; depth?: number; round?: number }
-var strip: NamedFactory<Make & { section: PairSize }, { along(path: Contour3 | V3[]): Piece }>;
+function layout(name: string, options: CaseOptions & { size: V3 }, tree: SectionSpec): Hosted;
+type FeatureShape = { at?: PairSize | Spot; free?: boolean } & ({ size: PairSize; round?: number } | { radius: number } | { slot: PairSize } | { outline: Dot[] });
+type CutoutOptions = FeatureShape & CaseOptions & { depth?: number };
+type BossOptions = FeatureShape & CaseOptions & { height: number; sink?: number };
+interface BarOptions extends CaseOptions { along?: Side; width: number; length?: number; inset?: number; at?: number }
+var strip: Definable<Make & { section: PairSize }, { along(path: PathInput | V3[], options?: { loop?: boolean }): Piece }>;
 interface Spot {
-  readonly border: Contour3;
-  cutout(name: string, options: OpeningOptions): Room;
-  vents(options: Omit<OpeningOptions, "at"> & { name?: string; count: number; gap: number }): Room[];
-  feet(options: Make & { name?: string; inset: number | PairSize; radius: number; height: number }): Piece[];
-  lip(options: CaseOptions & { name?: string; thick: number; height: number }): Framed;
+  readonly border: Path; readonly normal: V3; readonly position: V3; readonly size: [number, number];
+  region(depth: number, options?: { inset?: number }): Room;
+  cutout(name: string, options: CutoutOptions): Room;
+  recess(name: string, options: CutoutOptions & { depth: number }): Room;
+  boss(name: string, options: BossOptions): Room;
+  rib(name: string, options: BarOptions & { height: number }): Room;
+  groove(name: string, options: BarOptions & { depth: number }): Room;
+  groove(name: string, options: { along: Path | Contour3; width: number; depth: number }): Piece;
+  drill(at: Many<Spot> | PairSize | PairSize[], options: { name?: string; radius: number; depth?: number; counterbore?: { radius: number; depth: number }; countersink?: number }): Pattern<Room>;
+  vents(options: { name?: string; count: number; size: PairSize; gap: number; round?: number; depth?: number }): Pattern<Room>;
+  feet(options: Make & { name?: string; inset: number | PairSize; radius: number; height: number }): Pattern<Piece>;
+  lip(options: CaseOptions & { name?: string; thick: number; height: number; inset?: number }): Piece;
 }
-interface Piece { opening(name: string): Room }
-interface ElevationPath { readonly span: number; at(t: number): V3; tangent(t: number): V3; sample(options?: { count?: number }): V3[] }
-function parabola(a: Where, b: Where, options?: { sag?: number; rise?: number }): ElevationPath;
-function arc(a: Where, b: Where, options: { rise: number }): ElevationPath;
-function planks(path: ElevationPath, options: Make & { name?: string; count: number; width: number; thick?: number; gap?: string | number; follow?: "tangent" | "level" }): Piece[];
-function row<T>(options: { between: [ElevationPath | [Where, Where], ElevationPath | [Where, Where]]; ends?: boolean; match: "vertical" } & ({ count: number; spacing?: never } | { count?: never; spacing: number }), fn: (a: V3, i: number, b: V3) => T): T[];
+interface Line { chamfer(width: number): Piece; round(radius: number): Piece }
+interface Rim3 { chamfer(width: number): Piece; round(radius: number): Piece }
+interface Piece { opening(name: string): Room; shell(options: { wall: number; open?: Many<Flank> | false }): this & Spaced }
+function gusset(name: string, a: Spot, b: Spot, options: Make & { size: number | PairSize; thick: number; at?: number; hollow?: number }): Piece;
+function gusset(a: Spot, b: Spot, options: Make & { size: number | PairSize; thick: number; at?: number; hollow?: number }): Piece;
+type Play = number | "press" | "snug" | "sliding" | "loose";
+function mortise(end: Spot, into: Spot, options: { name?: string; depth: number; size?: PairSize; radius?: number; round?: number; at?: PairSize; play?: Play; room?: number }): { tenon: Room; mortise: Room };
+interface Path {
+  readonly closed: boolean; readonly length: number; readonly span: number; readonly points: V3[]; readonly normal: V3; readonly rim: V3[];
+  at(t: number): V3;
+  tangent(t: number): V3;
+  sample(options?: { count?: number; spacing?: number; start?: number }): V3[];
+  anchors(options: { start?: number; ends?: boolean; normal?: "up" | "out" | "in" } & ({ count: number; spacing?: never } | { spacing: number; count?: never })): Pattern<Spot>;
+  offset(distance: number, lift?: number): Path;
+  round(radius: number, options?: { segs?: number }): Path;
+  segment(from: number, to: number): Path;
+  reverse(): Path;
+  set(change: Record<string, unknown>): this;
+}
+type PathInput = Path | Contour3 | Rim3;
+function path(from: Piece | Spot | Room | Path | Contour3 | Rim3 | Line | Where[], options?: { closed?: boolean; smooth?: boolean }): Path;
+function parabola(a: Where, b: Where, options?: { sag?: number; rise?: number }): Path;
+function arc(a: Where, b: Where, options: { rise: number }): Path;
+function planks(path: Path, options: Make & { name?: string; count: number; width: number; thick?: number; gap?: string | number; follow?: "tangent" | "level" }): Pattern<Piece>;
+function row<T>(options: { between: [Path | Piece | [Where, Where], Path | Piece | [Where, Where]]; ends?: boolean; match: "vertical" | "across" | "fraction" | "nearest" } & ({ count: number; spacing?: never } | { count?: never; spacing: number }), fn: (a: Spot, i: number, b: Spot) => T): Pattern<T>;
+type Handle = "knob" | "pull" | false | (() => Piece);
+interface PullOptions { length?: number; section?: PairSize; reach?: number; mat?: Look }
+interface CabinetOptions { size: V3; panel?: number | BoardOptions; back?: number; plinth?: number; overhang?: number; columns?: number | RoomTrack[]; rows?: number | RoomTrack[] | ((column: number) => number | RoomTrack[] | undefined); mat?: Look; fill?: (cell: Room, column: number, row: number) => SpaceRecipe | Piece | null | undefined | void }
+interface TableOptions { size: V3; thick?: number; leg?: number | PairSize; inset?: number; splay?: number; apron?: PairSize | false; round?: number; mat?: Look }
+var furniture: {
+  cabinet(name: string, options: CabinetOptions): Piece; cabinet(options: CabinetOptions): Piece;
+  table(name: string, options: TableOptions): Piece; table(options: TableOptions): Piece;
+  stool(name: string, options?: { height?: number; radius?: number; thick?: number; legs?: number; splay?: number; rung?: number | false; mat?: Look }): Piece; stool(options?: { height?: number; radius?: number; thick?: number; legs?: number; splay?: number; rung?: number | false; mat?: Look }): Piece;
+  drawer(options?: { wall?: number; bottom?: number; front?: number; mat?: Look; metal?: Look; handle?: Handle; travel?: number; open?: number; play?: number }): SpaceRecipe;
+  door(options?: { thick?: number; side?: "left" | "right"; mat?: Look; metal?: Look; panel?: boolean | { rail?: number; inset?: number; glass?: Look }; handle?: Handle; open?: number; limit?: number; play?: number }): SpaceRecipe;
+  panelled(name: string, options: { size: V3; rail?: number; inset?: number; mat?: Look; glass?: Look }): Piece;
+  shelves(room: Room, options?: { count?: number; thick?: number; mat?: Look }): Cells;
+  pull(options?: PullOptions): Piece; pull(name: string, options?: PullOptions): Piece;
+  knob(options?: { radius?: number; height?: number; mat?: Look }): Piece; knob(name: string, options?: { radius?: number; height?: number; mat?: Look }): Piece;
+};
+interface WallOpening { size: PairSize; sill?: number; at?: number }
+interface RailingOptions { height?: number; spacing?: number; post?: number; rail?: number; lines?: number; mat?: Look }
+interface TrussOptions { bays?: number; chord?: number; web?: number; mat?: Look }
+var building: {
+  wall(name: string, options: { length: number; height?: number; thick?: number; mat?: Look; openings?: Record<string, WallOpening> }): Piece;
+  window(options?: { frame?: number; depth?: number; rows?: number; columns?: number; bar?: number; glass?: number; sill?: number; mat?: Look; pane?: Look }): SpaceRecipe;
+  door(options?: { frame?: number; depth?: number; thick?: number; side?: "left" | "right"; open?: number; limit?: number; play?: number; mat?: Look; leaf?: Look; metal?: Look; handle?: false | (() => Piece) }): SpaceRecipe;
+  fill(wall: Piece, recipes: Record<string, SpaceRecipe>): Piece[];
+  railing(name: string, along: PathInput | Where[], options?: RailingOptions): Piece; railing(along: PathInput | Where[], options?: RailingOptions): Piece;
+  truss(name: string, lower: PathInput | Where[], upper: PathInput | Where[], options?: TrussOptions): Piece; truss(lower: PathInput | Where[], upper: PathInput | Where[], options?: TrussOptions): Piece;
+};
+type Thread = "M2" | "M2.5" | "M3" | "M4" | "M5" | "M6" | "M8" | "M10" | "M12" | "M16" | "M20";
+var machine: {
+  metric(size: Thread): { radius: number; clearance: number; tapped: number; flats: number; head: number; nut: number; cap: number; capHeight: number };
+  bolt(size: Thread, options?: { length?: number; head?: "hex" | "socket"; mat?: Look }): Piece;
+  nut(size: Thread, options?: { mat?: Look }): Piece;
+  washer(size: Thread, options?: { mat?: Look }): Piece;
+  fasten(face: Spot, at: Many<Spot> | PairSize | PairSize[], size: Thread, options?: { length?: number; head?: "hex" | "socket"; washer?: boolean; depth?: number; hole?: string; mat?: Look }): Pattern<Piece>;
+  standoff(size: Thread, options?: { height?: number; radius?: number; mat?: Look }): Piece;
+  bearing(options?: { bore?: number; outer?: number; width?: number; balls?: number; mat?: Look }): Piece;
+  shaft(options: { radius: number; length: number; chamfer?: number; mat?: Look }): Piece;
+  flange(options: { radius: number; thick?: number; bore?: number; bolts?: number; size?: Thread; hub?: { radius: number; height: number }; mat?: Look }): Piece;
+  bracket(options: { size: V3; thick?: number; holes?: number; thread?: Thread; gusset?: boolean; mat?: Look }): Piece;
+};
+interface EnclosureOptions { size: V3; wall?: number; lid?: number; lip?: number; round?: number; play?: number; mat?: Look; lidMat?: Look; screws?: { thread?: Thread; inset?: number }; vents?: { side?: Flank; count?: number; size?: PairSize; gap?: number }; feet?: true | { inset?: number; radius?: number; height?: number; mat?: Look }; board?: { size: PairSize; rise?: number; thick?: number; mat?: Look } }
+var casing: {
+  enclosure(name: string, options: EnclosureOptions): Piece & { readonly space: Room }; enclosure(options: EnclosureOptions): Piece & { readonly space: Room };
+  standoffs(floor: Spot, at: (Spot | PairSize)[], options?: { name?: string; height?: number; radius?: number; thread?: Thread }): Room[];
+};
+interface WorldPoint { x: number; z: number; y: number; slope: number; near(way?: string): number }
+interface WorldNoise { size?: number; seed?: number; octaves?: number; gain?: number }
+interface WorldGround { height?: (x: number, z: number) => number; color?: (p: WorldPoint) => Hex | [number, number, number]; look?: Look }
+interface WorldWay { path: ([x: number, z: number] | V3)[]; type?: "road" | "river" | "line"; width?: number; shoulder?: number; depth?: number; level?: boolean; look?: Look; kind?: string; every?: number; side?: number | number[]; turn?: number; rough?: number }
+interface WorldCover { kinds: string | (string | [name: string, share: number])[]; gap?: number | [number, number]; where?: (p: WorldPoint) => number; slope?: [number, number]; height?: [number, number]; clear?: number; avoid?: string | string[]; scale?: number | [number, number]; spin?: number; lean?: number; sink?: number; follow?: number; seed?: number }
+type WorldSite = { at: [x: number, z: number]; spin?: number; scale?: number; pad?: number; rim?: number; y?: number; name?: string } & ({ kind: string; make?: never } | { make: () => Many<Piece> | void; kind?: never });
+interface WorldCell { i: number; j: number; x: number; z: number; size: number; seed: number; rand(n: number): number; height(x: number, z: number): number; near(x: number, z: number, way?: string): number }
+interface WorldRecipe { size?: number; cell?: number; step?: number; seed?: number; sea?: number; deep?: number; ground?: WorldGround; ways?: Record<string, WorldWay | WorldWay[]>; kinds?: Record<string, Piece | PartFactory | (() => Many<Piece> | void) | { make: () => Many<Piece> | void; inside?: () => Many<Piece> | void }>; cover?: Record<string, WorldCover>; sites?: WorldSite[]; fill?: (cell: WorldCell) => Many<Piece> | void; start?: { eye?: V3; look?: V3 }; texture?: number }
+interface World { readonly name: string; readonly size: number; height(x: number, z: number): number; spot(x: number, z: number): WorldPoint; tour(path: [x: number, z: number][], options?: { above?: number; ahead?: number; tilt?: number; keys?: number; lens?: number }): object }
+var world: { (name: string, recipe: WorldRecipe): World; noise(x: number, z: number, seed?: number): number; fbm(x: number, z: number, options?: WorldNoise): number; ridge(x: number, z: number, options?: WorldNoise): number };
+type Time = number;
+interface Impact { time: Time; a: string; b: string; at: V3; normal: V3; velocity: V3; speed: number; impulse: number }
+interface Moment { center: V3; low: V3; high: V3; velocity: V3 }
+interface Simulated {
+  calm: boolean; cached: boolean; ms: number; fault: string | null; breaks: [string, Time][];
+  hits(a?: Many<Piece> | string, b?: Many<Piece> | string): Impact[];
+  landed(who: Many<Piece> | string): Time | null;
+  at(who: Many<Piece> | string, time: Time): Moment; at(who: Many<Piece> | string, times: Time[]): Moment[];
+  inside(liquid: Liquid, who: Many<Piece>, time?: Time): number;
+  of(who: Piece | Liquid | string): { kind: "cloth" | "jelly" | "rope" | "liquid"; liters?: number; landed?: Time | null; still?: Time | null; stretch?: number; deep?: number; crossings?: number; volume?: [low: number, high: number]; pull?: number; pieces?: number } | null;
+}
+function simulate(secs?: number): Simulated;
+type Cut = { at: Time; where?: number };
+interface Cord { from: Where; to?: Where; length?: number; slack?: number; stiff?: number; damp?: number; grip?: number; mat?: Look; cut?: Cut | Cut[]; tags?: string | string[]; key?: string | number }
+function rope(name: string, o: Cord & { radius?: number; twist?: boolean | number }): Piece;
+function chain(name: string, o: Cord & { link?: number; wire?: number }): Piece;
+interface Liquid { readonly name: string; toString(): string }
+type Brew = "water" | "tea" | "wine" | "juice" | "milk" | "oil" | "honey" | "chocolate" | "paint";
+type LiquidSpec = Brew | { kind?: Brew; color?: Hex; clarity?: number; viscosity?: number; tension?: number; density?: number; cling?: number; mat?: Look };
+function pour(from: Where, o?: { of?: Of; liters?: number; at?: Begin; for?: Time; rate?: number; radius?: number; speed?: number; dir?: Words; rough?: number; liquid?: LiquidSpec; into?: Liquid; fine?: number; name?: string; seed?: number }): Liquid;
+function fluid(container: Many<Piece> | string, o?: { of?: Of; fill?: number; liquid?: LiquidSpec; into?: Liquid; fine?: number; name?: string; seed?: number }): Liquid;
+function splash(at: Where, o?: { of?: Of; liters?: number; at?: Begin; volume?: number; speed?: number; spread?: number; dir?: Words; liquid?: LiquidSpec; into?: Liquid; fine?: number; name?: string; seed?: number }): Liquid;
+function wet<T extends Many<Piece> | string>(who: T, o?: { at?: Time; until?: Time; amount?: number; dry?: Time; soak?: Time }): T;
+function water(name: string, size: number | [number, number], o?: { depth?: number; flow?: Words; rough?: number; foam?: number; spray?: number; color?: Hex; clear?: number; seed?: number; [more: string]: unknown }): Piece;
+interface SocketHow { holes?: Where[]; pitch?: number; along?: "left" | "up"; bore?: number; play?: number }
+interface SwapOptions { map?: Record<string, string | null> }
+interface PartChanges { part: string; params: Record<string, unknown>; changes: ({ path: string } & Record<string, unknown>)[]; opened: Record<string, number> }
+interface Piece {
+  opened(): Record<string, number>;
+  opened(share: number): this;
+  opened(joint: string, share: number): this;
+  opened(shares: Record<string, number>): this;
+  replace(part: PartFactory, options?: SwapOptions & { with?: PartOptions }): this;
+  update(params: PartOptions, options?: SwapOptions): this;
+  changes(): PartChanges;
+}
+interface Selection {
+  replace(part: PartFactory, options?: SwapOptions & { with?: PartOptions }): this;
+  update(params: PartOptions, options?: SwapOptions): this;
+}
+interface PhysicsSpec { mass?: number; density?: number; friction?: number; bounce?: number }
+interface PhysicsNow { mass: number; density: number | null; friction: number; bounce: number; from: "mass" | "density" | "material" | "mixed" }
+type GoalWish = number | { min?: number; max?: number };
+interface PartDef { physics?: PhysicsSpec; goals?: Record<string, string | string[] | { by: string | string[]; note?: string; unit?: string }> }
+interface PartFactory { solve(goals: Record<string, GoalWish>, given?: PartOptions): { params: Record<string, number>; reached: Record<string, { was: number; now: number; by: string[] }> } }
+interface PartContract { version: 1; sockets: Record<string, Record<string, unknown>>; joints: Record<string, { kind: "hinge" | "rail"; range: [number, number]; unit: string }>; parts: string[]; partCount?: number; anchors?: string[]; goals?: Record<string, { by: string[]; unit: string; note?: string; value: number }>; physics?: PhysicsSpec }
+interface PieceDescription { goals?: Record<string, { by: string[]; unit: string; note?: string }>; contract?: PartContract }
+interface Piece { measure(name: string): number; measure(name: string, from: Spot, to: Spot): this; measure(name: string, value: number): this; hinge(side: "axis", degrees?: [number, number], opts?: { value: number }): this; drives(other: Piece, ratio: number): this; button(travel?: number, direction?: "left" | "right" | "up" | "down" | "front" | "back"): this }
+interface Piece { physics(spec: PhysicsSpec): this; physics(): PhysicsNow }
+interface Selection { physics(spec: PhysicsSpec): this }
+function upgrade(parts: Many<Piece>, next: PartFactory, options?: SwapOptions & { with?: PartOptions }): { part: string; upgraded: number; changes: number; opened: number };
+interface Bone extends Spot { readonly bone: string }
+interface Piece {
+  bone(name: string, along?: number): Bone;
+  lookAt(to: Where | string, how?: When & Kept & { most?: number }): this;
+  reach(to: Where | "here", how?: When & Kept & { hand?: Many<string>; pull?: number; pole?: Words }): this;
+  grab(what: Piece | Spot, how?: { at?: number; for?: number; hand?: string; back?: number; pull?: number; carry?: boolean }): this;
+  release(what: Piece, how?: { at?: number; fall?: boolean; coast?: number; bounce?: number; grip?: number; heavy?: number }): this;
+  wave(how?: { at?: number; for?: number; hand?: string; times?: number; wide?: number }): this;
+  blink(how?: { at?: number; times?: number; every?: number; until?: number }): this;
+  smile(how?: When & { hold?: boolean | number; amount?: number; fade?: number }): this;
+  jump(how?: { at?: number; height?: number; to?: Words | Where; spin?: number; squash?: number }): this;
+  tilt(how?: { at?: number; for?: number; to?: "left" | "right"; deg?: number; hold?: boolean | number; back?: number }): this;
+  shake(how?: { at?: number; for?: number; deg?: number; beat?: number }): this;
+  peck(what: Where, how?: { at?: number; times?: number; beat?: number; hand?: string }): this;
+  sway(bones: Many<string>, how?: { beat?: number; damp?: number; most?: number; amount?: number }): this;
+}
+interface Kept { hold?: boolean | number; back?: number }
+type Moments<T> = [seconds: number, value: T][];
+type Grow = number | V3;
+interface When { at?: Begin; for?: number; ease?: Ease }
+interface GoHow extends When { to?: Words | Where; hop?: number; hops?: number; spin?: number; lean?: Words; grow?: Grow; roll?: boolean; pop?: boolean; hide?: boolean; path?: Piece | Where[]; face?: boolean; orbit?: number; joint?: number | Record<string, number>; open?: number | Record<string, number>; every?: number; stagger?: number; about?: Where | "center" | "foot" | "top" }
+interface GoPhysics { at?: number; fall?: boolean; break?: boolean | number; cloth?: boolean; jelly?: boolean; push?: Words; turn?: Words; spin?: number; bounce?: number; heavy?: number; grip?: number; tough?: number; pin?: unknown; stiff?: number; inner?: Look; seed?: number }
+function go<T extends Many<Piece> | string>(who: T, how: GoHow | GoPhysics | { swim: Words | Where[]; [what: string]: unknown }): T;
+interface Keyed { to?: Moments<Words | Where>; spin?: Moments<number>; lean?: Moments<Words>; grow?: Moments<Grow>; stretch?: Moments<number>; hide?: Moments<boolean | number>; color?: Moments<Hex>; rough?: Moments<number>; metal?: Moments<number>; glow?: Moments<Hex | 0 | { color?: Hex; temperature?: number; power?: number }>; joint?: Moments<number> | Record<string, Moments<number>>; face?: Record<string, Moments<number>> }
+interface KeyedLight { power?: Moments<number>; color?: Moments<Hex>; yaw?: Moments<number>; pitch?: Moments<number>; at?: Moments<V3> }
+function keys<T extends Many<Piece> | string>(who: T, values: Keyed | KeyedLight, how?: { ease?: Ease | "spline"; about?: Where | "center" | "foot" | "top" }): T;
+type Moved = { [k in keyof Keyed]?: Keyed[k] extends Moments<infer V> | undefined ? V : never };
+function animate<T extends Many<Piece>>(who: T, at: (seconds: number, index: number) => Moved & { about?: Where | "center" | "foot" | "top" }): T;
+function attach<T extends Many<Piece> | Spot>(who: T, to: Piece | Spot | Bone, how?: { at?: number; since?: Begin; until?: Begin; snap?: boolean | number; ease?: Ease }): T;
+function become<T extends Piece>(from: Piece, into: T, how?: When & { fine?: number }): T;
+function release<T extends Many<Piece>>(who: T, how?: { at?: Begin; push?: Words; turn?: Words; fall?: boolean; coast?: number; bounce?: number; grip?: number; heavy?: number }): T;
+function follow<T extends Many<Piece>>(who: T, to: Piece | Spot | Bone | Where[], how?: { at?: number; lag?: number; face?: boolean } | GoHow): T;
+type BoneHow = Where | { at: Where; on?: string; to?: Where; hold?: Many<Piece> };
+function rig<T extends Piece>(who: T, bones: Record<string, BoneHow>, how?: { soft?: number; wear?: Many<Piece> }): T;
+interface PlayHow { at?: number; for?: number; hold?: boolean | number; fade?: number; layer?: string; ease?: Ease; weight?: number | Moments<number> }
+function play<T extends Many<Piece>>(who: T, clip: string | Record<number, string>, how?: PlayHow & { loop?: boolean | number; speed?: number; from?: number; bones?: Many<string>; add?: boolean; by?: number | Moments<number> }): T;
+interface BonePose extends Words { spin?: number; shift?: Words; grow?: Grow }
+function pose<T extends Many<Piece>>(who: T, bones: Record<string, BonePose>, how?: PlayHow): T;
+function face<T extends Many<Piece>>(who: T, shapes: Record<string, number>, how?: PlayHow): T;
+type Instrument = "bell" | "pluck" | "mallet" | "pad" | "bass" | "pipe";
+type Effect = "tick" | "clunk" | "clink" | "splash" | "drip" | "whoosh" | "rustle" | "flap" | "boing" | "thud" | "chirp" | "ring" | "lamp" | "hum";
+function sound(kind: Effect, how?: { at?: number; for?: number; gain?: number; pan?: number; pitch?: number; times?: number; every?: number }): void;
+function melody(instrument: Instrument, notes: string, how?: { at?: number; beat?: number; gain?: number; pan?: number; hold?: number; shift?: number }): number;
+interface Title { at?: number; for?: number; size?: number; place?: "center" | "left" | "right" | "top" | "bottom" | [across: number, down: number]; align?: "left" | "center" | "right"; color?: string; fade?: number; bold?: number; spacing?: number; leading?: number; shadow?: number; font?: string }
+function title(text: string, how?: Title): void;
+function caption(text: string, how?: Title): void;
+type Tone = number | [red: number, green: number, blue: number];
+function grade(look: { exposure?: number; contrast?: number; saturation?: number; warmth?: number; tint?: number; shadows?: Tone; highlights?: Tone; lift?: Tone; gamma?: Tone; gain?: Tone; vignette?: number; grain?: number }): void;
+function clip(path: string, how?: { from?: number; to?: number; for?: number; fade?: number }): { secs: number; start: number; end: number; at(k: number): number };
+interface WoodLook { color?: Hex; ring?: number; contrast?: number; finish?: "raw" | "satin" | "oiled" | "lacquered"; seed?: number; grain?: "w" | "h" | "d" }
+type MatOf<O> = (o?: O) => Look;
+interface MatSet extends Record<"gold" | "silver" | "brass" | "copper" | "steel" | "chrome" | "satin" | "silk" | "velvet" | "glass" | "frostedGlass" | "ceramic" | "pearl" | "gem" | "emissive" | "plastic" | "rubber", MatOf<MatHow>>, Record<"oak" | "walnut" | "maple" | "pine" | "cherry" | "mahogany" | "teak" | "ash" | "birch" | "ebony", MatOf<WoodLook>> {
+  leather: MatOf<{ color?: Hex; grain?: number; polish?: number; age?: number }>;
+  suede: MatOf<{ color?: Hex }>;
+  concrete: MatOf<{ color?: Hex; finish?: "smooth" | "polished" | "formed"; pores?: number; seed?: number }>;
+  terrazzo: MatOf<{ color?: Hex; chips?: Hex[]; size?: number; seed?: number }>;
+  marble: MatOf<{ color?: Hex; vein?: Hex; contrast?: number; polish?: number; seed?: number }>;
+  granite: MatOf<{ color?: Hex; grain?: number; polish?: number; seed?: number }>;
+  stone: MatOf<{ color?: Hex; seed?: number }>;
+  terracotta: MatOf<{ color?: Hex; seed?: number }>;
+  linen: MatOf<{ color?: Hex; thread?: number }>;
+  denim: MatOf<{ color?: Hex; thread?: number }>;
+  wool: MatOf<{ color?: Hex; thread?: number }>;
+  paper: MatOf<{ color?: Hex }>;
+  carPaint: MatOf<{ color?: Hex; flake?: number }>;
+  water: MatOf<{ tint?: Hex; clarity?: number; ripple?: number; size?: number; seed?: number }>;
+  jelly: MatOf<{ color?: Hex; clarity?: number; rough?: number }>;
+  ice: MatOf<{ tint?: Hex; frost?: number; cracks?: number; seed?: number }>;
+}
+var mat: Readonly<MatSet>;
+type Tint = Hex | [number, number, number];
+type StyleName = "realistic" | "anime" | "illustration";
+interface StyleKnob { value?: number | Tint; min?: number; max?: number; note?: string; to: Many<string> }
+interface StyleLight {
+  lamps?: { from: Words; color?: Tint; power?: number; size?: number; focus?: number; aspect?: number }[];
+  sky?: { top?: Tint; horizon?: Tint; ground?: Tint; strength?: number }; floor?: { color?: Tint; rough?: number; shine?: number }; back?: { top?: Tint; horizon?: Tint };
+  lens?: number; blur?: number; glow?: number; fog?: number;
+  display?: { exposure?: number; contrast?: number; white?: number; saturation?: number; bloom?: number; vignette?: number; grain?: number; temp?: number; lift?: number };
+}
+interface StyleShade { model?: "trace" | "cel" | "paint"; tones?: number; simplify?: number; chroma?: number; light?: number; gloss?: number; metal?: number; rim?: number; rim_width?: number; rim_color?: Tint; edge_warmth?: number; aa?: number; warm?: Tint; steps?: number; unify?: number; brush?: number; detail?: number; glass?: number; jitter?: number; hold?: number }
+interface StyleShadow { color?: Tint; tint?: number; dark?: number; deep?: number; edge?: number; soft?: number; contact?: number; reach?: number; rays?: number; spread?: number; strength?: number }
+interface StyleLine { width?: number; color?: Tint; inner?: number; crease?: number; wobble?: number; light?: number; trace?: number; strength?: number; loose?: number }
+interface StyleBack { top?: Tint; horizon?: Tint; floor?: Tint; clouds?: number; cloud?: Tint; cloud_shade?: Tint; pool?: number; pool_shade?: number; pool_turn?: number; paper?: Tint; wash?: Tint; wash2?: Tint; room?: number; strength?: number; grain?: number; tooth?: number }
+type StylePass = { id?: string } & ({ pass: "grade"; contrast?: number; saturation?: number; lift?: number; temp?: number; gamma?: number; shadows?: Tint; highlights?: Tint; split?: number } | { pass: "bloom"; amount?: number; at?: number; radius?: number } | { pass: "vignette"; amount?: number; color?: Tint } | { pass: "grain"; amount?: number } | { pass: "paper"; amount?: number; size?: number } | { pass: "halftone"; size?: number; amount?: number; turn?: number; color?: Tint });
+interface StyleShader { stage: "surface" | "post" | "compute"; code: string; fallback: "skip" | StylePass; inputs?: string[]; params?: Record<string, { value: number | Tint; min?: number; max?: number; note?: string }>; size?: [number, number]; steps?: number; note?: string }
+interface StyleSpec {
+  api: 1; title?: string; note?: string; base?: StyleName | string;
+  light?: StyleLight; shade?: StyleShade; shadow?: StyleShadow; line?: StyleLine; back?: StyleBack;
+  post?: (StylePass | ({ shader: string; id?: string } & Record<string, unknown>))[]; shaders?: Record<string, StyleShader>;
+  params?: Record<string, StyleKnob>; presets?: Record<string, Record<string, unknown>>;
+}
+interface StylePack { readonly kind: "livwerk.style"; readonly name: string; readonly pack: Readonly<StyleSpec> }
+function style(name: string, pack: StyleSpec): StylePack;
+type Fate = "full" | "baked" | "still" | "close" | "none";
+interface MaterialSupport { material: string; pieces: number; on: string[]; cpu: Fate; gpu: Fate; web: Fate; glb: Fate; changes: { what: string; why: string; cpu?: Fate; gpu?: Fate; web?: Fate; glb?: Fate }[] }
+interface StyleScene {
+  style(which?: StyleName | StylePack | null, options?: { preset?: string; [param: string]: unknown }): object | null;
+  styles(): { name: string; title?: string; note?: string; model: string; params: Record<string, StyleKnob>; presets: string[]; shaders: { name: string; stage: string; fallback: unknown }[] }[];
+  materials(who?: Many<Piece | string>): MaterialSupport[];
+}
+interface FurPoint { at: V3; to: V3 }
+interface FurOptions {
+  length?: number; width?: number; thick?: number; density?: number; vary?: number;
+  fluff?: number; frizz?: number; curl?: number; clump?: number; wisps?: number; ruffle?: number; lean?: number; comb?: string | V3 | Offs; droop?: number; taper?: number;
+  color?: string; tip?: string; shade?: number; rough?: number; soft?: number; gloss?: number;
+  clear?: Many<Piece>; gap?: number; mask?: (p: FurPoint) => number; long?: (p: FurPoint) => number; paint?: (p: FurPoint) => string | [string, string] | undefined;
+  wet?: number | [number, number][]; sway?: boolean; stiff?: number; drag?: number;
+  seed?: number; name?: string; key?: string | number; tags?: string[];
+}
+function fur(on: Many<Piece>, options?: FurOptions): Piece;
+type AirSun = Words & { power?: number; tint?: Hex };
+interface AirClouds { cover?: number; base?: number; height?: number; size?: number; density?: number; fray?: number; veil?: number; seed?: number }
+interface AirFog { density?: number; base?: number; height?: number; patch?: number }
+interface AirSea { level?: number; height?: number; length?: number; chop?: number; foam?: number; tint?: Hex; clarity?: number; seed?: number; fish?: number; mantas?: number }
+interface AirOptions { sun?: AirSun; haze?: number; ozone?: number; ground?: number; stars?: number; night?: boolean; hour?: number; day?: number; rain?: number; thunder?: boolean; clouds?: number | AirClouds; fog?: number | AirFog; wind?: Words; sea?: boolean | number | AirSea; inside?: { at: V3; size: V3 } }
+interface AirSky { (show?: boolean): void; readonly settings: object }
+function air(options?: AirOptions): AirSky;
+interface LandHold { at: [x: number, z: number]; radius: number; y?: number; blend?: number }
+interface LandOptions { size?: number; cells?: number; seed?: number; height?: number; shape?: "hills" | "island" | "valley" | "cliffs"; rough?: number; erode?: number; sea?: number; snow?: number; hold?: LandHold[]; grass?: Hex; rock?: Hex; sand?: Hex; key?: string | number; tags?: string[] }
+interface Land extends Piece { level(x: number, z: number): number; slope(x: number, z: number): number }
+function land(name: string, options?: LandOptions): Land;
+function waterfall(name: string, options: { from: V3; to: V3; width?: number; spread?: number; seed?: number }): Piece;
+function sprout<T extends Piece | Piece[] | string>(tree: T, options?: { at?: number; for?: number }): T;
+interface Stuff { like: string; density?: number; soft?: number; grip?: number; bounce?: number; breaks?: number; soak?: number; thin?: number; viscosity?: number; tension?: number; color?: Hex; clarity?: number; [look: string]: unknown }
+type Of = string | Stuff;
+type Begin = Time | { hit: [Piece | string, Piece | string]; from?: number; nth?: number };
+interface Make { of?: Of; wet?: number }
+interface Cord { of?: Of }
+interface Spot { along(share: number): Spot }
 }
 declare module "forge" { export * from "livwerk"; }
 declare module "part:*" {

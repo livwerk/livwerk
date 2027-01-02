@@ -2,16 +2,19 @@
 import { brand } from '~/brand'
 const { t } = useI18n()
 const localePath = useLocalePath()
-const methods = ['browser', 'cli', 'npm', 'bun', 'wasm'] as const
+const methods = ['browser', 'cli', 'mac', 'npm', 'bun', 'wasm'] as const
 type Method = typeof methods[number]
 const current = ref<Method>('browser')
-const released = ref({ cli: false, npm: false, wasm: false, source: false })
+const released = ref({ cli: false, mac: false, npm: false, wasm: false, source: false })
 const ready = computed(() => current.value === 'browser' || released.value[current.value === 'bun' ? 'npm' : current.value])
 const prefix = computed(() => 'home.install.' + current.value + '.')
 const run = 'run main.livwerk.js --var peaks=5 --out out'
+const mac = 'livwerk-' + brand.version + '-macos-arm64'
+const release = brand.repo + '/releases/tag/v' + brand.version
 const commands = {
   browser: '',
   cli: '.\\livwerk.exe version\n.\\livwerk.exe ' + run,
+  mac: 'curl -LO ' + release.replace('/tag/', '/download/') + '/' + mac + '.tar.gz\ntar -xzf ' + mac + '.tar.gz\n./' + mac + '/livwerk ' + run,
   npm: 'npm install @livwerk/cli@' + brand.version + '\nnpx livwerk ' + run,
   bun: 'bun add @livwerk/cli@' + brand.version + '\nbun --bun run livwerk ' + run,
   wasm: 'npm install @livwerk/wasm@' + brand.version,
@@ -62,7 +65,7 @@ onMounted(async () => {
         <p v-else-if="current !== 'browser'" class="mt-4 text-sm text-muted">{{ t('home.install.local') }}</p>
         <div class="mt-6 flex flex-wrap items-center gap-6">
           <UButton v-if="current === 'browser'" :to="localePath({ path: '/playground', query: { example: 'ripple-lamp' } })" size="lg" trailing-icon="i-lucide-arrow-up-right">{{ t(prefix + 'action') }}</UButton>
-          <UButton v-if="current === 'cli' && ready" :to="`https://github.com/livwerk/livwerk/releases/tag/v${brand.version}`" external size="lg">{{ t(prefix + 'action') }}</UButton>
+          <UButton v-if="(current === 'cli' || current === 'mac') && ready" :to="release" external size="lg">{{ t(prefix + 'action') }}</UButton>
           <NuxtLink :to="localePath(current === 'browser' ? '/docs/first-model' : '/docs/command-line')" class="text-sm font-semibold hover:underline">{{ t(current === 'browser' ? 'docs.start' : 'home.install.docs') }}</NuxtLink>
         </div>
       </div>
@@ -70,7 +73,7 @@ onMounted(async () => {
     <div class="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm text-muted">
       <a href="/license.txt" class="hover:underline">{{ t('home.install.license') }}</a>
       <a href="/third-party.txt" class="hover:underline">{{ t('home.install.notices') }}</a>
-      <a v-if="released.source" href="https://github.com/livwerk/livwerk" class="hover:underline">{{ t('home.install.source') }}</a>
+      <a v-if="released.source" :href="brand.repo" class="hover:underline">{{ t('home.install.source') }}</a>
       <a href="mailto:livwerk@proton.me" class="hover:underline">livwerk@proton.me</a>
     </div>
   </section>

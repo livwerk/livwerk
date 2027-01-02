@@ -47,6 +47,18 @@ function rememberImages(parser: Awaited<ReturnType<GLTFLoader['parseAsync']>>['p
   }
 }
 
+function thicken(material: THREE.Material) {
+  const { map, alphaTest } = material as THREE.MeshStandardMaterial
+  if (!map || !alphaTest || (map as THREE.CompressedTexture).isCompressedTexture) return
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', `{
+  vec2 at = vMapUv * vec2(textureSize(map, 0)), x = dFdx(at), y = dFdy(at);
+  diffuseColor.a *= 1.0 + log2(max(max(dot(x, x), dot(y, y)), 1.0)) * 0.125;
+}
+#include <alphatest_fragment>`)
+  }
+}
+
 export async function readModel(loader: GLTFLoader, data: ArrayBuffer, cache = false): Promise<Model> {
   const gltf = await loader.parseAsync(data, '')
   if (cache) rememberImages(gltf.parser, data)
@@ -68,6 +80,7 @@ export async function readModel(loader: GLTFLoader, data: ArrayBuffer, cache = f
       else parts.set(name, [o])
     }
     if (o instanceof THREE.Mesh) {
+      materials(o).forEach(thicken)
       const glass = [o.material].flat().some((m) => m.transparent || m.transmission > 0)
       o.castShadow = !glass
       o.receiveShadow = true

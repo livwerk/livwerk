@@ -10,8 +10,19 @@ use engine_core_mesh::{Mesh, topo};
 use engine_core_sim::cloth::{Air, Cloth, Fabric};
 use engine_core_sim::jelly::{Jelly, Recipe};
 use engine_core_sim::wall::Wall;
+use rapier3d::parry::transformation::vhacd::{VHACD, VHACDParameters};
 use rapier3d::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
+
+fn hull(l: &[Vector]) -> Option<SharedShape> {
+    SharedShape::convex_hull(l).filter(|s| s.as_convex_polyhedron().is_some_and(|h| !h.faces().is_empty()))
+}
+
+fn slab(l: &[Vector]) -> (Pose, SharedShape) {
+    let (at, b) = rapier3d::parry::utils::obb(l);
+    let h = b.half_extents.max(Vector::splat(2e-4));
+    (at, SharedShape::cuboid(h.x, h.y, h.z))
+}
 
 pub fn hulls(m: &[Mesh], centre: V3) -> Vec<(Pose, SharedShape)> {
     let mut out = Vec::new();
@@ -21,7 +32,11 @@ pub fn hulls(m: &[Mesh], centre: V3) -> Vec<(Pose, SharedShape)> {
             let flat: Vec<V3> = tris.iter().flatten().map(|p| sub(*p, centre)).collect();
             let w = topo::weld(&flat, 1e-6);
             let mut pos: Vec<V3> = w.rep.iter().map(|r| flat[*r as usize]).collect();
-            let Some(hull) = SharedShape::convex_hull(&pos.iter().map(|p| vc(*p)).collect::<Vec<_>>()) else { continue };
+            let pts: Vec<Vector> = pos.iter().map(|p| vc(*p)).collect();
+            let Some(hull) = hull(&pts) else {
+                out.push(slab(&pts));
+                continue;
+            };
             let own: f32 = tris.iter().map(|t| dot(sub(t[0], centre), cross(sub(t[1], centre), sub(t[2], centre))) / 6.0).sum::<f32>().abs();
             let full = hull.mass_properties(1.0).mass();
             if closed && own > 0.0 && full > own * 1.25 && tris.len() > 12 {
@@ -30,8 +45,8 @@ pub fn hulls(m: &[Mesh], centre: V3) -> Vec<(Pose, SharedShape)> {
                     crate::decim::decimate(&mut pos, &mut idx, 1600, f32::MAX, &|_| false);
                 }
                 let pts: Vec<Vector> = pos.iter().map(|p| vc(*p)).collect();
-                let c = ColliderBuilder::convex_decomposition(&pts, &idx).build();
-                out.push((Pose::identity(), c.shared_shape().clone()));
+                let parts = VHACD::decompose(&VHACDParameters::default(), &pts, &idx, true).compute_exact_convex_hulls(&pts, &idx);
+                out.extend(parts.into_iter().filter(|p| !p.0.is_empty()).map(|(l, tri)| match SharedShape::convex_mesh(l.clone(), &tri) { Some(s) => (Pose::identity(), s), None => slab(&l) }));
             } else {
                 out.push((Pose::identity(), hull));
             }
@@ -40,8 +55,12 @@ pub fn hulls(m: &[Mesh], centre: V3) -> Vec<(Pose, SharedShape)> {
     out
 }
 
-fn footed(s: SharedShape) -> SharedShape {
-    let Some(h) = s.as_convex_polyhedron() else { return s };
+fn footed((at, s): (Pose, SharedShape)) -> (Pose, SharedShape) {
+    let Some(h) = s.as_convex_polyhedron() else { return (at, s) };
+    if h.faces().is_empty() {
+        let (own, b) = slab(h.points());
+        return (at * own, b);
+    }
     let mut pos = h.points().to_vec();
     for f in h.faces().iter().filter(|f| f.num_vertices_or_edges > 4) {
         let ring: Vec<Vector> = h.vertices_adj_to_face()[f.first_vertex_or_edge as usize..][..f.num_vertices_or_edges as usize].iter().map(|i| h.points()[*i as usize]).collect();
@@ -57,22 +76,22 @@ fn footed(s: SharedShape) -> SharedShape {
             *p -= n * ((*p - mid).dot(n) + out * 0.035).max(0.0) * (out > 1e-6) as u8 as f32;
         }
     }
-    SharedShape::convex_hull(&pos).unwrap_or(s)
+    (at, hull(&pos).unwrap_or(s))
 }
 
 fn convex(m: &Mesh) -> Option<SharedShape> {
     let all = crate::solid::solids(m, &[]);
     let [s] = all.iter().flatten().collect::<Vec<_>>()[..] else { return None };
     let own = s.tris.iter().map(|t| dot(t[0], cross(t[1], t[2])) / 6.0).sum::<f32>();
-    let hull = SharedShape::convex_hull(&s.tris.iter().flatten().map(|p| vc(*p)).collect::<Vec<_>>())?;
-    (s.closed && hull.mass_properties(1.0).mass() < own * 1.02).then(|| footed(hull))
+    let hull = hull(&s.tris.iter().flatten().map(|p| vc(*p)).collect::<Vec<_>>())?;
+    (s.closed && hull.mass_properties(1.0).mass() < own * 1.02).then(|| footed((Pose::identity(), hull)).1)
 }
 
 pub fn body_shape(l: Vec<(Pose, SharedShape)>, bounce: f32, grip: f32, heavy: f32) -> ColliderBuilder {
-    let flat: Vec<(Pose, SharedShape)> = l.into_iter().flat_map(|(p, s)| match s.as_compound() {
-        Some(c) => c.shapes().to_vec(),
-        None => vec![(p, s)],
-    }).map(|(p, s)| (p, footed(s))).collect();
+    let mut flat: Vec<(Pose, SharedShape)> = l.into_iter().map(footed).collect();
+    if flat.is_empty() {
+        flat.push((Pose::identity(), SharedShape::ball(1e-3)));
+    }
     ColliderBuilder::compound(flat).restitution(bounce).friction(grip).density(400.0 * heavy)
 }
 
