@@ -94,7 +94,8 @@ impl<'a> World<'a> {
         let cast = Cast::new(st, a)?;
         let mut w = PhysicsWorld::new();
         w.integration_parameters.set_dt(DT);
-        w.integration_parameters.num_solver_iterations = 6;
+        w.integration_parameters.num_solver_iterations = 12;
+        w.integration_parameters.contact_softness.natural_frequency = 120.0;
         let mut taken: Vec<String> = args::strs(a, "skip");
         let (mut lumps, mut pieces) = (Vec::new(), BTreeMap::new());
         let mut size = Vec::new();
@@ -108,7 +109,7 @@ impl<'a> World<'a> {
             let centre = mul(add(lo, hi), 0.5);
             size.push(dist(lo, hi));
             let (bounce, grip, heavy) = (args::f(b, "bounce", 0.25).clamp(0.0, 0.98), args::f(b, "grip", 0.6).max(0.0), args::f(b, "heavy", 1.0).max(0.01));
-            let heavy = match b["mass"].as_f64() {
+            let heavy = match b["mass"].as_f64().filter(|m| *m > 0.0) {
                 Some(m) => (m as f32 / body_shape(hulls(&meshes, centre), 0.0, 0.0, 1.0 / 400.0).build().mass().max(1e-9) / 400.0).max(1e-5),
                 None => heavy,
             };
@@ -181,7 +182,9 @@ impl<'a> World<'a> {
                 let jelly = Jelly::new(&pos, &tris, &hold.iter().map(|p| p.0).collect::<Vec<_>>(), Recipe { stiff, density: 1000.0 * heavy, grip, damp: args::f(c, "damp", 2.5).max(0.0), kick: c["spring"].as_f64().map(|x| x as f32), cells: args::u(c, "cells", 500).clamp(8, 6000) as usize });
                 if seen {
                     of.wall = Some(ring.walls.len() as u32);
-                    ring.add(Wall::bent(soup(&m), grip), Ride::Still, vec![(0, id.clone())]);
+                    let mut wall = Wall::bent(soup(&m), grip);
+                    wall.yields = true;
+                    ring.add(wall, Ride::Still, vec![(0, id.clone())]);
                 }
                 blobs.push(Blob { of, jelly });
             } else {
@@ -191,6 +194,7 @@ impl<'a> World<'a> {
                     of.wall = Some(ring.walls.len() as u32);
                     let mut wall = Wall::bent(soup(&m), grip);
                     wall.limp = true;
+                    wall.yields = true;
                     ring.add(wall, Ride::Still, vec![(0, id.clone())]);
                 }
                 let dry = Fabric { stiff, weight: 0.22 * heavy, thick: args::f(c, "thick", 0.0), grip };

@@ -50,8 +50,8 @@ pub fn shoot(mut cast: Cast, mut set: Setup, a: &Value, t: &Take) -> Result<Valu
                     told.push(x.into());
                 }
             }
-            let fr = Frame { w, h, rgb: Vec::new(), alpha: Vec::new(), albedo: Vec::new(), normal: Vec::new(), depth: d.depth, id: d.id, pure: Vec::new(), spot: Vec::new() };
-            watch.see(&fr, &d.rgb, &set.cam, &at);
+            let fr = Frame { w, h, rgb: Vec::new(), alpha: Vec::new(), albedo: Vec::new(), normal: Vec::new(), depth: d.depth, id: d.id };
+            watch.see(&crate::reel_watch::Sight::of(&fr), d.rgb.iter().copied(), &set.cam, &at);
             last = Some(bytes(&d.rgb, w));
         }
         let px = last.as_ref().expect("a drawn frame");

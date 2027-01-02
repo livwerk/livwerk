@@ -1,0 +1,6 @@
+{
+  "name": "north-isle",
+  "private": true,
+  "workspaces": ["../woodland/packages/trees", "../workshop/packages/workshop"],
+  "livwerk": { "entry": "./main.livwerk.js" }
+}

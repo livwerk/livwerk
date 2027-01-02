@@ -4,7 +4,7 @@ import { Dimensions } from './dims'
 import { ContactShadow, fitGrid, makeGrid } from './floor'
 import { type Model, boxOf, freeModel, ghost, makeLoader, readModel } from './model'
 import { Display, type DisplayInfo, type DisplayOptions } from './display'
-import { backdrop, standing } from './framing'
+import { backdrop, picked, sides, standing } from './framing'
 import { operable } from './operate'
 import { Player } from './player'
 import { reuse } from './reuse'
@@ -18,14 +18,6 @@ export interface StageOptions {
   onPick?: (id: string, twice: boolean) => void
   embed?: boolean
   onDisplay?: (info: DisplayInfo) => void
-}
-
-const HOME = new THREE.Vector3(0.62, 0.42, 1).normalize()
-const DIRS: Record<View, THREE.Vector3> = {
-  home: HOME,
-  front: new THREE.Vector3(0, 0, 1),
-  side: new THREE.Vector3(1, 0, 0),
-  top: new THREE.Vector3(0, 1, 0.0001).normalize(),
 }
 
 export class Stage {
@@ -246,7 +238,7 @@ export class Stage {
 
   look(view: View, now = false) {
     if (!this.model) return
-    this.aim(this.model.box, DIRS[view], now)
+    this.aim(this.model.box, sides[view]!, now)
   }
 
   orient(direction: [number, number, number]) {
@@ -331,19 +323,7 @@ export class Stage {
   }
 
   private pick(e: MouseEvent) {
-    if (!this.model) return ''
-    const r = this.renderer.domElement.getBoundingClientRect()
-    const ray = new THREE.Raycaster()
-    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.camera)
-    const hit = ray.intersectObject(this.model.root, true)[0]
-    let first = ''
-    for (let o: THREE.Object3D | null | undefined = hit?.object ?? this.display?.pick(ray.ray); o; o = o.parent) {
-      const name = this.model.names.get(o)
-      if (!name) continue
-      first ||= name
-      if (this.options.known(name)) return name
-    }
-    return first
+    return picked(this.model, this.display, this.camera, this.renderer.domElement, e.clientX, e.clientY, this.options.known)
   }
 
   private resize() {

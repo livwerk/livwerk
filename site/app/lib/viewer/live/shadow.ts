@@ -1,10 +1,11 @@
 import * as T from 'three/webgpu'
-import { Fn, If, float, int, interleavedGradientNoise, ivec2, max, min, normalWorld, positionWorld, screenCoordinate, shadow as shadowOf, step, texture, textureLoad, uniform, vec2, vec4, vogelDiskSample } from 'three/tsl'
+import { Fn, If, float, int, interleavedGradientNoise, ivec2, max, min, normalWorld, positionWorld, property, screenCoordinate, shadow as shadowOf, step, texture, textureLoad, uniform, vec2, vec4, vogelDiskSample } from 'three/tsl'
 
 type Num = T.Node<'float'>
 interface Sample { depthTexture: T.DepthTexture; shadowCoord: T.Node<'vec3'> }
 
 export const jig = uniform(0)
+export const sunlit = property('float', 'sunlit')
 export const grain = () => interleavedGradientNoise(screenCoordinate.xy.add(jig.mul(5.588238))) as unknown as Num
 
 class Caster extends T.Object3D {
@@ -163,7 +164,8 @@ export class SunShadow extends T.ShadowBaseNode {
         })
       }
       const veil = this.veil?.(builder)
-      return vec4(veil ? lit.mul(veil) : lit)
+      sunlit.assign(veil ? lit.mul(veil) : lit)
+      return vec4(sunlit)
     })()
   }
 

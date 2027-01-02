@@ -1,4 +1,6 @@
 import { ball, box, cyl, group, lathe, look, plate, rod } from "livwerk"
+import House from "@livwerk/workshop/house"
+import Window from "@livwerk/workshop/window"
 
 const PAINT = { red: "#8e2f25", white: "#d9d6cc", ochre: "#b98a3c" }
 const trim = look({ color: "#e4e1d8", rough: 0.6 }), slate = look({ color: "#3d4246", rough: 0.75, on: { grid: [300, 220], shift: 0.5, gap: 8, color: "#2a2e31", bump: 5 } })
@@ -19,34 +21,20 @@ const window = (name, w, h, glass = pane) => group(name, [
   box("cross", { size: [w, 0.045, 0.07], round: 0, mat: trim }).center([0, h * 0.12, 0.02]),
 ])
 
-const W = 7.2, D = 5.6, H = 2.9, FLOOR = 0.5, T = 0.18
+const W = 7.2, D = 5.6, FLOOR = 0.5, H = 2.9, T = 0.2
 export const house = (tint) => {
-  const clad = boards(PAINT[tint])
-  const base = box("base", { size: [W + 0.1, FLOOR + 0.6, D + 0.1], round: 0, mat: stone }).at([0, -0.6, 0])
-  const shell = box("shell", { size: [W, H, D], round: 0, mat: clad }).at([0, FLOOR, 0]).subtract(
-    box("room", { size: [W - T * 2, H - 0.02, D - T * 2], round: 0 }).at([0, FLOOR + 0.02, 0]),
-    box("way in", { size: [0.98, 2.06, 1], round: 0 }).at([-0.6, FLOOR + 0.02, D / 2]),
-    ...[1.9, -2.5].map((x) => box("front light", { size: [1.05, 1.2, 1], round: 0 }).center([x, FLOOR + 1.55, D / 2])),
-    ...[-1.9, 1.9].map((x) => box("back light", { size: [1.05, 1.2, 1], round: 0 }).center([x, FLOOR + 1.55, -D / 2])),
-  )
-  const clear = look({ color: "#a9bcc4", rough: 0.05, alpha: 0.25 })
-  const lights = [[1.9, D / 2 - 0.06, 0], [-2.5, D / 2 - 0.06, 0], [-1.9, -D / 2 + 0.06, 180], [1.9, -D / 2 + 0.06, 180]].map(([x, z, spin], i) => window("window " + i, 1.05, 1.2, clear).center([x, FLOOR + 1.55, z], { spin }))
-  const door = box("door", { size: [0.94, 2.02, 0.06], round: 0, mat: { color: "#2e4a45", rough: 0.5 } }).at([-0.6, FLOOR + 0.03, D / 2 - 0.05]).hinge("left", [0, 100])
-  const knob = ball("knob", { radius: 0.035, mat: iron }).on(door.front.slide({ right: "78%" }))
-  const top = FLOOR + H, high = 2.9
-  return [
-    base, shell, ...lights, door, knob,
-    gable(W, high, D - 0.02, clad).at([0, top, 0]),
-    roof(W, high, D + 0.9, slate).pin([0, top, 0], { by: "origin" }),
-    box("ceiling", { size: [W - T * 2, 0.05, D - T * 2], round: 0, mat: oak }).at([0, top - 0.06, 0]),
-    box("chimney", { size: [0.7, 1.9, 0.7], round: 0, mat: stone }).at([1.3, top + high - 1.1, -0.5]),
-    box("step", { size: [1.7, 0.22, 0.8], round: 0.02, mat: stone }).at([-0.6, 0.1, D / 2 + 0.42]),
-    box("sill", { size: [1.9, 0.35, 1.3], round: 0.02, mat: stone }).at([-0.6, -0.24, D / 2 + 0.7]),
-  ]
+  let made = 0
+  const shut = ({ width, height, color }) => group("window", [
+    box("glass", { size: [width - 0.09, height - 0.09, 0.02], round: 0, mat: look({ color: "#a9bcc4", rough: 0.05, alpha: 0.25 }) }).center([0, height / 2, 0.01]),
+    ...[-1, 1].flatMap((s) => [box("jamb", { size: [0.06, height, 0.09], round: 0, mat: color }).center([s * (width / 2 - 0.03), height / 2, 0]), box("head", { size: [width, 0.06, 0.09], round: 0, mat: color }).center([0, height / 2 + s * (height / 2 - 0.03), 0])]),
+    box("stile", { size: [0.085, height, 0.05], round: 0, mat: color }).center([0, height / 2, 0.02]),
+    ...[-1, 1].flatMap((s) => [0.34, 0.66].map((y) => box("bar", { size: [width / 2, 0.02, 0.03], round: 0, mat: color }).center([s * width / 4, height * y, 0.02]))),
+  ])
+  return House({ width: W, depth: D, eaves: H, base: FLOOR, pitch: 40, walls: PAINT[tint], roof: tint === "white" ? "#4d5357" : "#6b5a4a" }, { window: (p) => (made++ < 2 ? Window(p) : shut(p)) })
 }
 
 export const furniture = (tint) => {
-  const at = (x, z) => [x, FLOOR + 0.06, z], cloth = look({ color: { red: "#3f5f78", white: "#a5432f", ochre: "#54683f" }[tint], rough: 0.95 })
+  const at = (x, z) => [x, FLOOR + 0.07, z], cloth = look({ color: { red: "#3f5f78", white: "#a5432f", ochre: "#54683f" }[tint], rough: 0.95 })
   const legs = (w, d, h, r) => [-1, 1].flatMap((a) => [-1, 1].map((b) => rod("leg", { radius: r, height: h, mat: oak }).at([a * (w / 2 - 0.06), 0, b * (d / 2 - 0.06)])))
   const table = group("table", [...legs(1.5, 0.85, 0.72, 0.035), box("top", { size: [1.5, 0.045, 0.85], round: 0.01, mat: oak }).at([0, 0.72, 0])])
   const chair = (n) => group("chair " + n, [...legs(0.44, 0.44, 0.45, 0.02), box("seat", { size: [0.44, 0.035, 0.44], round: 0.01, mat: oak }).at([0, 0.45, 0]), box("back", { size: [0.42, 0.5, 0.03], round: 0.01, mat: oak }).at([0, 0.5, -0.2])])
@@ -54,10 +42,10 @@ export const furniture = (tint) => {
   const stove = group("stove", [box("body", { size: [0.62, 0.72, 0.5], round: 0.02, mat: iron }).at([0, 0.14, 0]), box("fire", { size: [0.34, 0.24, 0.02], round: 0, mat: lamplit }).center([0, 0.5, 0.255]), ...legs(0.6, 0.48, 0.15, 0.025), cyl("pipe", { radius: 0.07, height: 2.0, mat: iron }).at([0, 0.85, -0.05])])
   const shelf = group("shelf", [box("case", { size: [1.3, 1.7, 0.3], round: 0, mat: oak }).at([0, 0, 0]).subtract(...[0.08, 0.62, 1.16].map((y) => box("bay", { size: [1.2, 0.46, 0.3], round: 0 }).at([0, y, 0.05]))), ...[0, 1, 2, 3, 4, 5].map((i) => box("book", { size: [0.06, 0.26 + (i % 3) * 0.03, 0.18], round: 0, mat: { color: ["#7a2e26", "#2f4a5c", "#b08a3e"][i % 3], rough: 0.8 } }).at([-0.5 + i * 0.075, 0.62, 0.02]))])
   return [
-    box("floor", { size: [W - T * 2, 0.05, D - T * 2], round: 0, mat: oak }).at([0, FLOOR + 0.01, 0]),
+    box("floor", { size: [W - T * 2, 0.05, D - T * 2], round: 0, mat: oak }).at([0, FLOOR + 0.02, 0]),
     box("rug", { size: [2.3, 0.015, 1.5], round: 0, mat: cloth }).at(at(1.5, 0.4)),
     table.at(at(1.9, 1.5)), chair(1).at(at(1.9, 0.75), { spin: 0 }), chair(2).at(at(1.1, 1.5), { spin: 90 }),
-    bed.at(at(-2.8, -1.4)), stove.at(at(1.3, -2.2)), shelf.at(at(-0.6, -2.4)),
+    bed.at(at(-2.75, -1.3)), stove.at(at(0.95, -2.15)), shelf.at(at(-0.55, -2.22)),
     group("lamp", [cyl("cord", { radius: 0.008, height: 0.7, mat: iron }).at([0, 0, 0]), lathe("shade", { profile: [[0.02, 0], [0.19, -0.16], [0.17, -0.16], [0.02, -0.02]], mat: iron }).pin([0, 0.02, 0], { by: "origin" }), ball("bulb", { radius: 0.055, mat: lamplit }).center([0, -0.1, 0])]).pin([1.7, FLOOR + H - 0.75, 0.9], { by: "origin" }),
   ]
 }

@@ -47,9 +47,9 @@ fn spray_tone(base: vec4f, k: f32, corner: vec2f, time: f32, form: vec4f, light:
     let life = mix(1.5, 2.9, mist) * (0.7 + 0.3 * sqrt(max(hit.y, 0.05) * clamp(base.w, 0.7, 2.2)));
     let q = clamp(t / life, 0.0, 1.0);
     let r = length(corner);
-    let n = spray_noise(corner * 2.6 + k * 7.0) * 0.55 + spray_noise(corner * 7.0 - k * 3.0) * 0.45;
+    let n = spray_noise(corner * 2.6 + k * 7.0) * 0.45 + spray_noise(corner * 7.0 - k * 3.0) * 0.33 + spray_noise(corner * 19.0 + k) * 0.22;
     let drops = smoothstep(0.42 + q * 0.3, 0.75 + q * 0.2, n + (1.0 - r) * 0.42);
-    let soft = smoothstep(1.0, 0.1, r) * (0.55 + 0.45 * n);
-    let alpha = mix(drops * 0.85, soft * 0.2, mist) * smoothstep(0.0, 0.06, q) * smoothstep(1.0, 0.45, q) * smoothstep(1.0, 0.8, r);
-    return vec4f(light, alpha);
+    let soft = smoothstep(1.0, 0.1, r) * smoothstep(0.2, 0.75, n);
+    let alpha = mix(drops * 0.62, soft * soft * 0.1, mist) * smoothstep(0.0, 0.06, q) * smoothstep(1.0, 0.45, q) * smoothstep(1.0, 0.8, r);
+    return vec4f(light * mix(0.5 + 0.35 * (corner.y * 0.5 + 0.5) + 0.4 * (n - 0.3), 0.9, mist), alpha);
 }

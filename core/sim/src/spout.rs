@@ -1,16 +1,11 @@
+use crate::jet::Jet;
 use crate::liquid::Liquid;
 use engine_core_base::fm;
 use engine_core_mesh::noise::Rng;
 use engine_core_mesh::v::*;
 
 pub struct Spout {
-    pub path: Vec<[V3; 2]>,
-    pub fps: f32,
-    pub from: f32,
-    pub to: f32,
-    pub radius: f32,
-    pub speed: f32,
-    pub rough: f32,
+    pub jet: Jet,
     pub rng: Rng,
     pub owed: f32,
     pub own: u32,
@@ -18,23 +13,13 @@ pub struct Spout {
 }
 
 impl Spout {
-    fn spot(&self, t: f32) -> [V3; 2] {
-        let q = (t * self.fps).clamp(0.0, (self.path.len() - 1) as f32);
-        let i = (q as usize).min(self.path.len() - 1);
-        let j = (i + 1).min(self.path.len() - 1);
-        [lerp(self.path[i][0], self.path[j][0], q - i as f32), norm_or(lerp(self.path[i][1], self.path[j][1], q - i as f32), [0.0, -1.0, 0.0])]
-    }
-
     pub fn run(&mut self, l: &mut Liquid, t: f32, dt: f32) {
-        if t < self.from || t >= self.to {
+        if t < self.jet.from || t >= self.jet.to {
             return;
         }
         let d = l.of.grain;
-        let ease = |u: f32| { let u = u.clamp(0.0, 1.0); u * (2.0 - u) };
-        let open = ease((t - self.from) / 0.18).min(ease((self.to - t) / 0.3)).max(0.02);
-        let (r, [p, way], before) = (self.radius * fm::sqrtf(open), self.spot(t + dt), self.spot(t));
-        let ride = mul(sub(p, before[0]), 1.0 / dt);
-        let speed = self.speed * (0.55 + 0.45 * open);
+        let (p, way, v, r) = self.jet.flow(t);
+        let speed = len(v);
         self.owed += speed * dt;
         while self.owed >= d {
             self.owed -= d;
@@ -42,6 +27,7 @@ impl Spout {
             let (turn, off) = (self.rng.f32() * std::f32::consts::TAU, [self.rng.f32() - 0.5, self.rng.f32() - 0.5]);
             let (c, s) = (fm::cosf(turn), fm::sinf(turn));
             let n = (r / d).ceil() as i32 + 1;
+            let late = self.owed / speed.max(1e-3);
             let mut all = Vec::new();
             for i in -n..=n {
                 for j in -n..=n {
@@ -50,9 +36,7 @@ impl Spout {
                         continue;
                     }
                     let (u, w) = (q[0] * c - q[1] * s, q[0] * s + q[1] * c);
-                    let noise = self.rng.dir();
-                    let at = add(madd(madd(p, a, u), b, w), madd(mul(way, self.owed), noise, d * 0.06));
-                    all.push((at, add(ride, madd(mul(way, speed), noise, speed * self.rough * 0.06))));
+                    all.push((madd(madd(madd(p, a, u), b, w), v, late), madd(v, self.rng.dir(), speed * self.jet.rough * 0.03)));
                 }
             }
             let tag = self.own << 20 | self.laid & 0xf_ffff;

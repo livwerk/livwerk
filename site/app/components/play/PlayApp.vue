@@ -35,6 +35,7 @@ const dragging = ref(false)
 const typing = ref(false)
 const tall = ref('')
 
+const worldly = computed(() => run.report ? !!run.report.worlds : !run.error && /\bworld\s*\(\s*["'`]/.test(files.project.files[files.project.entry] ?? ''))
 const badCount = computed(() => (run.error ? 1 : 0) + run.issues.length + run.warnings.length)
 const outTabs = computed(() => [
   { id: 'problems' as const, label: t('dock.problems'), count: badCount.value, bad: !!run.error },
@@ -162,7 +163,7 @@ onBeforeUnmount(() => {
       </div>
       <PlaySplit v-model="prefs.saved.split" axis="x" :min="25" :max="72" :label="t('dock.resize')" />
       <div class="flex min-w-0 flex-1 flex-col">
-        <PlayWorld v-if="arrived && run.report?.worlds" ref="stage" class="min-h-0 flex-1" />
+        <PlayWorld v-if="arrived && worldly" ref="stage" class="min-h-0 flex-1" />
         <PlayLive v-else-if="run.villa || (arrived && prefs.saved.live)" :key="String(run.villa)" ref="stage" class="min-h-0 flex-1" @examples="showExamples = true" @leave="prefs.saved.live = false" />
         <PlayStage v-else-if="arrived" ref="stage" class="min-h-0 flex-1" />
         <PlaySplit v-model="prefs.saved.dockSize" axis="y" from="end" :min="12" :max="70" :label="t('dock.resize')" />
@@ -175,7 +176,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-else class="flex min-h-0 flex-1 flex-col" @focusin="focusIn" @focusout="typing = false">
-      <PlayWorld v-if="arrived && run.report?.worlds" v-show="!typing" ref="stage" class="min-h-0 shrink-0" :style="{ height: `${100 - prefs.saved.phone}%` }" />
+      <PlayWorld v-if="arrived && worldly" v-show="!typing" ref="stage" class="min-h-0 shrink-0" :style="{ height: `${100 - prefs.saved.phone}%` }" />
       <PlayLive v-else-if="run.villa || (arrived && prefs.saved.live)" v-show="!typing" :key="String(run.villa)" ref="stage" class="min-h-0 shrink-0" :style="{ height: `${100 - prefs.saved.phone}%` }" @examples="showExamples = true" @leave="prefs.saved.live = false" />
       <PlayStage v-else-if="arrived" v-show="!typing" ref="stage" class="min-h-0 shrink-0" :style="{ height: `${100 - prefs.saved.phone}%` }" />
       <PlaySplit v-show="!typing" v-model="prefs.saved.phone" axis="y" from="end" :min="20" :max="80" :label="t('dock.resize')" />

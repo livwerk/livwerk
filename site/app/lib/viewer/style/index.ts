@@ -31,7 +31,7 @@ function rig(spec: StyleSpec, live: Live): Patch<Setting> {
   const back = spec.back ?? {}, bloom = spec.post?.find(p => p.pass === 'bloom')
   return {
     sky: { kind: 'gradient', low: hex(back.horizon ?? back.paper, '#cfeefa'), high: hex(back.top ?? back.paper, '#3f8fe0'), ground: hex(back.horizon ?? back.paper, '#cfeefa') },
-    environment: 0, sun: { at, color: 0xffffff, power: 1 }, fill: { power: 0 }, bounce: { power: 0 }, lamps: [], haze: { density: 0 }, floor: null, turf: null, rooms: null, adapt: null, sea: null,
+    environment: 0, sun: { at, color: 0xffffff, power: 1 }, fill: { power: 0 }, lamps: [], floor: null, turf: null, rooms: null, adapt: null, sea: null,
     occlusion: { amount: 0 }, glow: { power: bloom ? num(bloom.amount, 0.2) * 0.25 : 0, radius: 0.35, from: 0.5 + num(bloom?.at, 0.75) / 2 }, exposure: 1,
   }
 }

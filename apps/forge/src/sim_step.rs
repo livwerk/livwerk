@@ -23,12 +23,12 @@ impl World<'_> {
     }
 
     pub fn wobble(&mut self, t: f32, now: &[Xf], next: &[Xf]) {
-        if self.blobs.is_empty() && self.ropes.is_empty() {
+        if self.blobs.is_empty() && self.ropes.is_empty() && self.tanks.is_empty() {
             return;
         }
         let (mut bodies, who, whose) = self.bodies();
         let first: Vec<Xf> = bodies.iter().map(|b| b.pose).collect();
-        let at: Vec<Place> = if self.blobs.is_empty() { Vec::new() } else { self.rides.iter().zip(&whose).map(|(r, k)| match k {
+        let at: Vec<Place> = if self.blobs.is_empty() && self.tanks.is_empty() { Vec::new() } else { self.rides.iter().zip(&whose).map(|(r, k)| match k {
             Some(k) => {
                 let mut b = bodies[*k].clone();
                 b.drift(DT);
@@ -71,6 +71,9 @@ impl World<'_> {
             b.of.calm = if quiet && b.of.live { b.of.calm.or(Some(t)) } else { None };
             let v = b.jelly.volume();
             b.of.worst = [b.of.worst[0].min(v), b.of.worst[1].max(v), 0.0];
+        }
+        if !self.tanks.is_empty() {
+            self.flow(t, &at, &whose, &mut bodies, &first);
         }
         bodies.iter_mut().for_each(|b| b.drift(DT));
         self.tug(&mut bodies, &whose, next);

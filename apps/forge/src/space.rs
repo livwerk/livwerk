@@ -106,7 +106,7 @@ impl World {
     }
 
     fn build(st: &Stage) -> World {
-        let ids: Vec<String> = st.objs.keys().cloned().collect();
+        let ids: Vec<String> = st.objs.keys().filter(|id| !id.starts_with('~')).cloned().collect();
         let none = Vec::new();
         let objs: Vec<_> = ids.iter().map(|i| (&st.objs[i], st.spans.get(i).unwrap_or(&none))).collect();
         crate::voice::lap("space 开始");
