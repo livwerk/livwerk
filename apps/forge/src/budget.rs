@@ -82,7 +82,7 @@ impl Want {
         let names = TARGETS.map(|t| t.0).join(", ");
         let odd = |why: String| ApiError::bad_args(why).with("got", v.clone()).hint(format!("Use budget(\"mobile-web\"), budget({{ tris: 50000, draws: 60, tex: \"64MB\", file: \"8MB\" }}) or combine them: {{ target: \"web\", file: \"20MB\" }}. Targets: {names}"));
         let mut w = Want { target: String::new(), most: [f64::INFINITY; 4], detail: 1.0, side: 0, near: 0.0 };
-        let mut aim = |w: &mut Want, n: &str| -> bool {
+        let aim = |w: &mut Want, n: &str| -> bool {
             let t = TARGETS.iter().find(|t| t.0 == n);
             t.map(|t| (w.target, w.most, w.detail) = (t.0.into(), t.1, t.2)).is_some()
         };

@@ -4,7 +4,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 pub struct Piece {
     pub tris: Vec<[u32; 3]>,
     pub cuts: Vec<[u32; 2]>,
-    pub dangling: usize,
 }
 
 fn ekey(a: u32, b: u32) -> (u32, u32) {
@@ -77,7 +76,7 @@ fn point_in(p: &[[f64; 2]], ring: &[u32], q: [f64; 2]) -> bool {
 pub fn split(pts: &mut Points, c: [u32; 3], n: P3, segs: &[[u32; 2]], edge_pts: &HashMap<(u32, u32), Vec<u32>>) -> Piece {
     let on_edges: Vec<&Vec<u32>> = (0..3).filter_map(|k| edge_pts.get(&ekey(c[k], c[(k + 1) % 3]))).collect();
     if segs.is_empty() && on_edges.is_empty() {
-        return Piece { tris: vec![c], cuts: Vec::new(), dangling: 0 };
+        return Piece { tris: vec![c], cuts: Vec::new() };
     }
     let ax = axis(n);
     let flip = n[ax] < 0.0;
@@ -143,14 +142,12 @@ pub fn split(pts: &mut Points, c: [u32; 3], n: P3, segs: &[[u32; 2]], edge_pts: 
         *deg.entry(a).or_default() += 1;
         *deg.entry(b).or_default() += 1;
     }
-    let mut removed = 0;
     loop {
         let dangling: Vec<(u32, u32)> = edges.iter().copied().filter(|(a, b)| deg[a] < 2 || deg[b] < 2).collect();
         if dangling.is_empty() {
             break;
         }
         for e in dangling {
-            removed += 1;
             edges.remove(&e);
             *deg.get_mut(&e.0).unwrap() -= 1;
             *deg.get_mut(&e.1).unwrap() -= 1;
@@ -200,7 +197,7 @@ pub fn split(pts: &mut Points, c: [u32; 3], n: P3, segs: &[[u32; 2]], edge_pts: 
             a[0] * b[1] - b[0] * a[1]
         }).sum()
     };
-    let Some(&c0) = local.get(&c[0]) else { return Piece { tris: vec![c], cuts: Vec::new(), dangling: removed } };
+    let Some(&c0) = local.get(&c[0]) else { return Piece { tris: vec![c], cuts: Vec::new() } };
     let (faces, holes): (Vec<(Vec<u32>, f64)>, Vec<(Vec<u32>, f64)>) = cycles.into_iter().map(|r| {
         let a = area(&r);
         (r, a)
@@ -225,7 +222,7 @@ pub fn split(pts: &mut Points, c: [u32; 3], n: P3, segs: &[[u32; 2]], edge_pts: 
             tris.push(t.map(|x| ids[x as usize]));
         }
     }
-    Piece { tris, cuts: cuts.into_iter().map(|(a, b)| [a, b]).collect(), dangling: removed }
+    Piece { tris, cuts: cuts.into_iter().map(|(a, b)| [a, b]).collect() }
 }
 
 fn sub2(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {

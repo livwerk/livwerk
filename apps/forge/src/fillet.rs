@@ -288,7 +288,7 @@ fn tool(l: &[Stop], shut: bool, cut: bool, tile: [f32; 2], mat: &str) -> Mesh {
             m.push(*p, *n0, [wide / tile[0], far / tile[1]], [255; 4])
         }).collect());
     }
-    let mut put = |m: &mut Mesh, a: u32, b: u32, c: u32| {
+    let put = |m: &mut Mesh, a: u32, b: u32, c: u32| {
         let q = [a, b, c].map(|i| m.pos[i as usize]);
         if q[0] != q[1] && q[1] != q[2] && q[2] != q[0] {
             m.push_tri(a, b, c, mat);

@@ -278,7 +278,7 @@ pub fn gather(st: &Stage, ids: &[String], w: &Want) -> (Vec<Lump>, Vec<String>) 
         if m.nt() >= 24 {
             for a in Axis::guess(&m, &d) {
                 if let Some((n, off)) = a.folds(&tree, &some, tol) {
-                    let x = Wedge::fold(&m, &a, n, w.off);
+                    let x = Wedge::fold(&m, &a, n);
                     if x.build(w.off * 0.06, None).mesh.nt() * n * 10 > m.nt() * 9 {
                         break;
                     }
@@ -286,7 +286,7 @@ pub fn gather(st: &Stage, ids: &[String], w: &Want) -> (Vec<Lump>, Vec<String>) 
                 }
             }
             if let Some((at, n, off)) = mirrors(&d, &tree, &some, tol) {
-                let x = Wedge::halves(&m, at, n, w.off);
+                let x = Wedge::halves(&m, at, n);
                 if x.build(w.off * 0.06, None).mesh.nt() * 20 > m.nt() * 9 {
                     return Some((Shape::Plain(melt::core(&m)), told(String::new()), true, (Truth::of(&m, w.off, w.texel), most, loss)));
                 }

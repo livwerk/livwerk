@@ -26,7 +26,6 @@ struct Body {
     flat: Vec<f32>,
     attrs: Vec<f32>,
     same: Vec<u32>,
-    scale: f32,
     rim: HashSet<u32>,
     span: f32,
 }
@@ -64,7 +63,7 @@ impl Body {
             map += (v - u).perp_dot(w - u).abs() as f64;
         }
         let span = if map > 0.0 { (skin / map).sqrt() as f32 / scale.max(1e-9) } else { 0.0 };
-        Some(Body { flat, attrs, same, scale, rim, span })
+        Some(Body { flat, attrs, same, rim, span })
     }
 
     fn pinned(&self, l: &[Tri]) -> bool {

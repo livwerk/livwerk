@@ -12,27 +12,11 @@ pub struct Arr {
 }
 
 impl Arr {
-    pub fn len(&self) -> usize {
-        match &self.data {
-            Data::F(v) => v.len(),
-            Data::I(v) => v.len(),
-            Data::S(v) => v.len(),
-        }
-    }
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
     pub fn f32s(&self) -> Option<Vec<f32>> {
         match &self.data {
             Data::F(v) => Some(v.iter().map(|x| *x as f32).collect()),
             Data::I(v) => Some(v.iter().map(|x| *x as f32).collect()),
             Data::S(_) => None,
-        }
-    }
-    pub fn ints(&self) -> Option<&[i64]> {
-        match &self.data {
-            Data::I(v) => Some(v),
-            _ => None,
         }
     }
     pub fn strs(&self) -> Option<&[String]> {

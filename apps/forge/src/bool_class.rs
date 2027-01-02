@@ -45,7 +45,7 @@ fn area(pts: &Points, v: [u32; 3]) -> f64 {
     dot(n, n).sqrt()
 }
 
-pub fn select(pts: &Points, a: &Soup, b: &Soup, cuts: &Cuts, frags: &[Frag], cut_edges: &[(u32, u32)], op: Op) -> (Vec<(usize, bool)>, usize) {
+pub fn select(pts: &Points, a: &Soup, b: &Soup, cuts: &Cuts, frags: &[Frag], cut_edges: &[(u32, u32)], op: Op) -> Vec<(usize, bool)> {
     let na = a.tri.len() as u32;
     let soup = |t: u32| if t < na { (a, t as usize) } else { (b, (t - na) as usize) };
     let mut cut: Vec<(u32, u32)> = cut_edges.to_vec();
@@ -180,5 +180,5 @@ pub fn select(pts: &Points, a: &Soup, b: &Soup, cuts: &Cuts, frags: &[Frag], cut
             keep.push((i, op == Op::Subtract && !from_a));
         }
     }
-    (keep, roots.len())
+    keep
 }

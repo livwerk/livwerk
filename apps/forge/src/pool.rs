@@ -274,11 +274,6 @@ impl Pool {
         swell + out * self.chop * 0.055 * wild
     }
 
-    pub fn top(&self, t: f32, x: f32, z: f32) -> f32 {
-        let w = self.wet(t, x, z);
-        w.y + self.chop_at(t, x, z, &w, 0.02)
-    }
-
     fn spots(&self, cam: Option<(&Camera, f32)>) -> Vec<([f32; 2], f32)> {
         let [gx, gz] = self.grid;
         let hi = [self.lo[0] + self.cell * (self.n[0] - 1) as f32, self.lo[1] + self.cell * (self.n[1] - 1) as f32];

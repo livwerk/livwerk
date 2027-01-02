@@ -85,27 +85,16 @@ fn run_value(scope: &mut v8::PinScope, code: &str, name: &str) -> Result<Option<
     }
 }
 
-fn invoke_text(scope: &mut v8::PinScope, f: &v8::Global<v8::Function>, args: &[Arg], want: bool) -> Result<String, String> {
+fn invoke_text(scope: &mut v8::PinScope, f: &v8::Global<v8::Function>, args: &[&str], want: bool) -> Result<String, String> {
     v8::tc_scope!(let tc, scope);
     let f = v8::Local::new(tc, f);
-    let args: Vec<v8::Local<v8::Value>> = args
-        .iter()
-        .map(|a| match a {
-            Arg::Text(t) => string(tc, t).into(),
-            Arg::Value(v) => v8::Local::new(tc, v),
-        })
-        .collect();
+    let args: Vec<v8::Local<v8::Value>> = args.iter().map(|t| string(tc, t).into()).collect();
     let this = v8::undefined(tc).into();
     match f.call(tc, this, &args) {
         Some(v) if want => Ok(v.to_rust_string_lossy(tc)),
         Some(_) => Ok(String::new()),
         None => Err(failure(tc)),
     }
-}
-
-enum Arg<'a> {
-    Text(&'a str),
-    Value(v8::Global<v8::Value>),
 }
 
 impl Js {

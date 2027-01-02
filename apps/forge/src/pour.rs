@@ -127,14 +127,14 @@ impl Pour {
         let k = m.mat(mat);
         if let Some(t) = still {
             let s = self.sheet(t);
-            s.pos.iter().zip(&s.nrm).for_each(|(p, n)| drop(m.push(*p, *n, [0.0; 2], [255; 4])));
+            s.pos.iter().zip(&s.nrm).for_each(|(p, n)| { m.push(*p, *n, [0.0; 2], [255; 4]); });
             m.idx = s.tris.iter().flatten().copied().collect();
             m.tri_mat = vec![k; s.tris.len()];
             return m;
         }
         for _ in 0..self.slots {
             let b = m.pos.len() as u32;
-            (0..3).for_each(|_| drop(m.push(sink, Y, [0.0; 2], [255; 4])));
+            (0..3).for_each(|_| { m.push(sink, Y, [0.0; 2], [255; 4]); });
             m.idx.extend([b, b + 1, b + 2]);
             m.tri_mat.push(k);
         }

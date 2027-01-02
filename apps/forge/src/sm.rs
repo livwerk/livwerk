@@ -127,7 +127,7 @@ impl Sm {
             if n == 0 {
                 continue;
             }
-            let mut put = |s: &mut Sm, first: bool, x: [u32; 3]| {
+            let put = |s: &mut Sm, first: bool, x: [u32; 3]| {
                 if first { s.tris[t] = x } else {
                     s.tris.push(x);
                     let mt = s.mat[t];

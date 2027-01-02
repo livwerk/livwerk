@@ -1,4 +1,4 @@
-use crate::{Arg, Js, invoke_text, run_value, string, failure};
+use crate::{Js, invoke_text, run_value, string, failure};
 
 pub(crate) struct Runtime {
     pub bindings: v8::Global<v8::Value>,
@@ -46,7 +46,7 @@ impl Js {
     pub fn action(&mut self, command: &str, data: &str) -> Result<String, String> {
         self.enter(|scope| {
             let f = scope.get_slot::<Runtime>().ok_or("Not a model runtime")?.dispatch.clone();
-            invoke_text(scope, &f, &[Arg::Text(command), Arg::Text(data)], true)
+            invoke_text(scope, &f, &[command, data], true)
         })
     }
 }
