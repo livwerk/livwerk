@@ -25,13 +25,14 @@ export const reveal = {
   play(t) {
     Scene({ glass: false, secs: 6, drape: false, crate: false })
     const bird = Bird({ at: [cx - 0.085, 0, cz + 0.005], spin: 74, wet: 1 }), cord = Cord({ from: top, to: PLACE.cord })
-    const sheet = Sheet([0, 0.7, -0.02], 0.44), hand = box("runner", { size: 0.004, mat: velvet }).center([-0.2, 0.7, 0.18], { float: true, through: true })
-    go(sheet, { cloth: true, pin: { spot: [-0.2, 0.7, 0.18], by: hand, from: t + 0.3, until: t + 1.12 } })
-    keys(hand, { to: [[0, { up: 0 }], [t, { down: 0.16, left: 0.03, back: 0.03 }], [t + 0.3, { down: 0.16, left: 0.03, back: 0.03 }], [t + 0.55, { up: 0.1, right: 0.04, front: 0.04 }], [t + 0.85, { up: 0.1, right: 0.2, front: 0.06 }], [t + 1.1, { down: 0.16, right: 0.3, front: 0.08 }]] })
+    lathe("slip", { profile: [[0, 0.668], [0.05, 0.655], [0.105, 0.6], [0.11, 0.48], [0.07, 0.47], [0, 0.47]], curve: true, mat: { color: "#ffffff", rough: 0, clear: 1, ior: 1 } }).at([0, 0.47, -0.02], { float: true, through: true })
+    const sheet = Sheet([0, 0.7, -0.02], 0.5), hand = box("runner", { size: 0.004, mat: velvet }).center([-0.2, 0.7, 0.18], { float: true, through: true })
+    go(sheet, { cloth: true, pin: { spot: [-0.2, 0.7, 0.18], by: hand, from: t + 0.3, until: t + 1.2 } })
+    keys(hand, { to: [[0, { up: 0 }], [t, { down: 0.16, left: 0.03, back: 0.03 }], [t + 0.3, { down: 0.16, left: 0.03, back: 0.03 }], [t + 0.55, { up: 0.1, right: 0.04, front: 0.04 }], [t + 0.9, { up: 0.1, right: 0.26, front: 0.06 }], [t + 1.18, { down: 0.3, right: 0.36, front: 0.1 }]] })
     keys(cord, { to: [[t, { down: 0.02 }], [t + 0.25, { down: 0.01 }], [t + 0.45, { down: 0.1 }], [t + 0.8, { down: 0.09 }]] })
     pose(bird, { chest: { back: 30 } }, { at: t + 0.2, for: 0.2, hold: 0.3 })
     bird.lookAt([-0.25, 0.7, 0.2], { at: t + 0.6, for: 0.15 })
-    return { look: [-0.1, 0.36, 0], eye: [-0.42, 0.24, 1.3], lens: 36, to: { look: [-0.16, 0.34, 0.02], eye: [-0.44, 0.26, 1.24] }, sky: MORNING }
+    return { look: [-0.16, 0.38, 0], eye: [-0.5, 0.2, 0.98], lens: 34, to: { look: [-0.24, 0.32, 0.05], eye: [-0.5, 0.2, 0.9] }, sky: MORNING }
   },
 }
 

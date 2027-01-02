@@ -1,4 +1,4 @@
-import { attach, keys, pose, release } from "livwerk"
+import { attach, keys, livwerk, pose, release } from "livwerk"
 import { fit as push, run } from "../../astronomical-clock/packages/clockwork/run.js"
 import { Bird, brass, Gear, GearBox, Ring } from "../cast.js"
 import { Drape, MORNING, PLACE, Props, Room, Works } from "../set.js"
@@ -40,9 +40,11 @@ export const hole = {
     Props()
     Works()
     Drape()
-    const bird = Bird({ at: [bx + 0.01, 0.03, bz], spin: 72 })
+    const bird = Bird({ at: [-0.33, 0.1, 0.17], spin: 125 })
+    livwerk.light.set({ name: "glint", position: [-0.02, 0.5, 0.35], radius: 0.01, range: 1.5, color: [1, 0.86, 0.6], intensity: 0.5, cone: 9, target: [-0.075, 0.257, 0.01] })
+    keys("glint", { power: [[0, 0.2], [0.5, 0.2], [0.8, 1.6], [1.5, 1.1]] })
     bird.tilt({ at: 0.55, to: "right", hold: 1.2 })
-    return { look: [-0.2, 0.25, 0.02], eye: [bx - 0.2, 0.3, bz + 0.5], lens: 40, to: { look: [-0.16, 0.262, 0.01], eye: [bx - 0.13, 0.285, bz + 0.44] }, ease: "inout", sky: MORNING }
+    return { look: [-0.115, 0.24, 0], eye: [-0.3, 0.33, 0.72], lens: 50, to: { look: [-0.1, 0.247, 0], eye: [-0.27, 0.32, 0.64] }, ease: "inout", sky: MORNING }
   },
 }
 
@@ -69,10 +71,10 @@ export const climb = {
     Props()
     Works()
     Drape()
-    const [x, , z] = PLACE.books, place = { at: [x - 0.29, 0.05, z + 0.02], spin: 90 }, bird = Bird(place)
+    const [x, , z] = PLACE.books, place = { at: [x - 0.29, 0.05, z + 0.1], spin: 90 }, bird = Bird(place)
     carry(bird, place, held)
     bird.jump({ at: -0.35, height: 0.12, to: { left: 0.155, down: 0.05 }, squash: 0.16 })
-    bird.jump({ at: 0.58, height: 0.09, to: { left: 0.135, up: 0.19, back: 0.02 }, squash: 0.24 })
+    bird.jump({ at: 0.58, height: 0.09, to: { left: 0.135, up: 0.19, back: 0.1 }, squash: 0.24 })
     bird.flap(0.12, 2)
     bird.flap(1, 2)
     bird.flap(1.52, 3, 48)

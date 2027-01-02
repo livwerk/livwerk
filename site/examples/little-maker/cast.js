@@ -35,7 +35,8 @@ export function Bird({ at = [0, 0, 0], spin = 0, wet = 0 } = {}) {
   keys(bird, { spin: [[0, spin]] }, { about: at })
   const flap = (t, times = 3, wide = 62) => Array.from({ length: times }, (_, i) => pose(bird, { wingL: { left: wide }, wingR: { right: wide } }, { at: t + i * 0.17, for: 0.07, hold: 0.02 }))
   const chirp = (t, times = 2) => Array.from({ length: times }, (_, i) => pose(bird, { jaw: { down: 24 }, head: { back: 7 } }, { at: t + i * 0.24, for: 0.08, hold: 0.04 }))
-  return Object.assign(bird, { flap, chirp })
+  const lids = (rows) => eyes.forEach((eye) => keys(eye, { grow: rows.map(([t, open]) => [t, [1.04, open, 1]]) }, { about: "center" }))
+  return Object.assign(bird, { flap, chirp, lids })
 }
 
 export function Books({ at = [0, 0, 0], tints = ["#7c2f2a", "#2f5d62", "#c9a05a", "#4a3b5c", "#8a5f3f"] } = {}) {
@@ -73,7 +74,12 @@ export function Arm({ at = [0.2, 0, 0.03], reach = 0.178, high = 0.205 } = {}) {
   return { body: group("arm stand", [post, foot]), sweep, hub: [at[0], high, at[2]] }
 }
 
-export const Pad = ({ at = [0, 0, 0] } = {}) => cyl("cushion", { radius: 0.085, height: 0.06, round: 0.022, mat: { color: "#cf4257", rough: 0.35, coat: 0.5 } }).center([at[0], at[1] + 0.03, at[2]])
+export function Pad({ at = [0, 0, 0] } = {}) {
+  const pillow = ball("pillow", { radius: [0.1, 0.034, 0.1], mat: velvet }).center([at[0], at[1] + 0.034, at[2]], loose)
+  const seam = torus("piping", { radius: 0.098, tube: 0.0035, mat: { color: "#c9a05a", rough: 0.6 } }).center([at[0], at[1] + 0.034, at[2]], loose)
+  const button = ball("button", { radius: [0.008, 0.004, 0.008], mat: { color: "#c9a05a", rough: 0.5 } }).center([at[0], at[1] + 0.067, at[2]], loose)
+  return group("cushion", [pillow, seam, button])
+}
 
 export const Sheet = (at, size = 0.42) => cloth("velvet", { size: [size, size], cell: 0.014, mat: velvet }).center(at, loose)
 

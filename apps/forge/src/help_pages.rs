@@ -24,6 +24,7 @@ pub const PAGES: &[(&str, &str, u32)] = &[
     ("motion", include_str!("pages/motion.md"), PAGE),
     ("character", include_str!("pages/character.md"), PAGE),
     ("film", include_str!("pages/film.md"), PAGE),
+    ("edit", include_str!("pages/edit.md"), PAGE),
     ("styles", include_str!("pages/styles.md"), PAGE),
     ("fur", include_str!("pages/fur.md"), PAGE),
     ("sky", include_str!("pages/sky.md"), PAGE),
@@ -44,7 +45,7 @@ pub const ALIAS: &[(&str, &str)] = &[
     ("part", "parts"), ("parameters", "parts parameters"), ("vary", "parts parameters"), ("project", "parts files"), ("script", "parts files"), ("derive", "parts derive"), ("slots", "parts slots"), ("goals", "parts goals"), ("release", "packages release"), ("gears", "machines"), ("wheel", "machines"), ("axle", "machines"), ("drives", "machines"), ("button", "interact"), ("interface", "interfaces"), ("mount", "interfaces mount"), ("sockets", "interfaces mount"), ("replace", "interfaces replace"), ("upgrade", "interfaces replace"), ("package", "packages"), ("npm", "packages"), ("lock", "packages use"), ("pack", "packages zip"),
     ("budgets", "export budget"), ("report", "export budget"), ("rendering", "export render"), ("printing", "export print"),
     ("inspect", "checking inspect"), ("steps", "checking inspect"), ("ask", "checking"), ("check", "checking"), ("finish", "checking"), ("errors", "checking errors"), ("error", "checking errors"), ("troubleshooting", "checking errors"),
-    ("air", "sky"), ("clouds", "sky"), ("sun", "sky"), ("sea", "sky sea"), ("ocean", "sky sea"), ("fog", "sky"), ("tree", "trees"), ("style", "styles"), ("anime", "styles"), ("illustration", "styles"), ("shader", "styles shader"), ("shaders", "styles shader"), ("hair", "fur"), ("plush", "fur"), ("feathers", "fur"), ("building", "buildings"), ("terrain", "buildings ground"), ("world", "worlds"), ("tiles", "worlds tiles"), ("streaming", "worlds tiles"), ("organic", "sculpt"), ("sculpting", "sculpt"), ("fit", "photo"), ("asset", "assets"), ("state", "interact"), ("animation", "motion"), ("animate", "motion"), ("timeline", "motion check"), ("characters", "character"), ("bones", "character"), ("skeleton", "character"),
+    ("air", "sky"), ("clouds", "sky"), ("sun", "sky"), ("sea", "sky sea"), ("ocean", "sky sea"), ("fog", "sky"), ("tree", "trees"), ("style", "styles"), ("anime", "styles"), ("illustration", "styles"), ("shader", "styles shader"), ("shaders", "styles shader"), ("hair", "fur"), ("plush", "fur"), ("feathers", "fur"), ("building", "buildings"), ("terrain", "buildings ground"), ("world", "worlds"), ("tiles", "worlds tiles"), ("streaming", "worlds tiles"), ("organic", "sculpt"), ("sculpting", "sculpt"), ("fit", "photo"), ("asset", "assets"), ("state", "interact"), ("sound", "edit sound"), ("music", "edit sound"), ("title", "edit titles"), ("subtitles", "edit titles"), ("grade", "edit titles"), ("animation", "motion"), ("animate", "motion"), ("timeline", "motion check"), ("characters", "character"), ("bones", "character"), ("skeleton", "character"),
     ("import", "cli"), ("run", "cli run"), ("flags", "cli"), ("trace", "cli output"), ("commands", "groups"), ("all", "groups"), ("topic", "topics"),
 ];
 

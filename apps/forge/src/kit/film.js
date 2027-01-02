@@ -36,6 +36,14 @@
     return s;
   };
 
+  K.addClip = ({ path, from, secs, fade: f = 0 }) => {
+    const last = shots.at(-1), fade = last ? f : 0;
+    if (fade && !(fade > 0 && fade < Math.min(secs, last.secs))) throw new Error("fade is the crossfade duration in seconds and must be shorter than both clips");
+    const start = last ? last.end - fade : 0, s = { secs, start, end: start + secs, fade, clip: { path, from }, o: {}, to: [], light: {}, at: (k) => start + secs * k };
+    shots.push(s);
+    return s;
+  };
+
   const roots = K.roots;
   const subject = (x) => {
     if (x === undefined) return { all: roots(), spot: null };
@@ -144,13 +152,14 @@
 
   K.eyeAt = (t, aspect) => {
     const i = shots.findIndex((s) => t < s.end), no = i < 0 ? shots.length - 1 : i, s = shots[no];
-    if (!s) return null;
+    if (!s || s.clip) return null;
     const n = Math.max(1, Math.round(s.secs * 24)), { cam } = eyesOf(s, no + 1, n, 24, aspect);
     return cam[API.clamp(Math.round((t - s.start) * 24), 0, n)];
   };
   K.shotEyes = () => {
     const [w, h] = cfg.size ?? [1280, 720];
     return engine.call("__bare", null) ? [] : shots.flatMap((s, i) => {
+      if (s.clip) return [];
       try {
         return eyesOf(s, i + 1, 4, 4 / Math.max(s.secs, 0.1), w / h).cam.map((c) => K.sight(c, [w, h]));
       } catch {
@@ -172,6 +181,7 @@
   const shoot = () => {
     const asked = engine.call("__asked", null), web = asked.web;
     if (engine.call("__bare", null)) return;
+    if (shots.length && shots.every((s) => s.clip)) return void (web || engine.call("__out", null) !== null && cut((engine.call("__out", null) ?? ".").replace(/\\/g, "/"), cfg.size ?? [1280, 720], cfg.fps ?? 24, shots.map((s) => ({ path: s.clip.path, from: s.clip.from, secs: s.secs, fade: s.fade })), {}));
     if (!shots.length) {
       K.span = K.lasts();
       if (K.hitsLeft()) K.unfold(K.span);
@@ -179,7 +189,7 @@
     }
     K.pace = cfg.fps ?? 24;
     if (web && web !== "video") return void K.unfold(K.span = shots.at(-1).end);
-    if (web && (cfg.hdr || cfg.sound || shots.some(s => s.fade))) throw new Error("Browser video supports SDR shots with hard cuts and no soundtrack. Remove hdr, sound and fade for this export.");
+    if (web && (cfg.hdr || cfg.sound || Object.keys(K.posted()).length || shots.some(s => s.fade || s.clip))) throw new Error("Browser video supports SDR shots with hard cuts and no soundtrack. Remove hdr, sound, tune, title, grade, clip and fade for this export.");
     K.season();
     const draft = engine.call("__draft", null), dir = (engine.call("__out", null) ?? ".").replace(/\\/g, "/");
     const [w, h] = cfg.size ?? [1280, 720], k = draft ? Math.min(1, 640 / Math.max(w, h)) : 1;
@@ -192,15 +202,17 @@
     if (sim && !draft && !sim.breaks.length && K.wantsBreak) issues.push("No fracture occurred. Impact was too weak; decrease tough");
     if (sim) issues.push(...engine.call("clip.faults", {}).map((x) => x.text));
     if (K.acting()) issues.push(...K.shortfalls(), ...K.clashes(total).issues);
-    const tone = K.tone(shots, size, (s, i) => eyesOf(s, i + 1, 1, fps, size[0] / size[1]).cam);
+    const tone = K.tone(shots.filter((s) => !s.clip), size, (s, i) => eyesOf(s, i + 1, 1, fps, size[0] / size[1]).cam);
     let device = "";
     shots.forEach((s, i) => {
       if (s.o.skip || only && !only.includes(i + 1)) return;
+      if (s.clip) return void done.push({ path: s.clip.path, from: s.clip.from, secs: s.secs, fade: only ? 0 : s.fade });
       const n = Math.max(1, Math.round(s.secs * fps)), { cam, sub } = eyesOf(s, i + 1, n, fps, size[0] / size[1]);
       const meter = ["cel", "paint"].includes(K.styleNow?.shade?.model) ? undefined : tone(s, i, cam);
       K.staged?.(cam, size);
       const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, ...K.sampled(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: 3 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, ...(K.styleNow ? { style: K.styleNow } : {}), meter, fur: K.furMark() || undefined, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
       device = r.device;
+      if (r.resumed) API.forge.echo("Shot " + (i + 1) + ": went on after frame " + r.resumed + " of " + r.frames + " from the run that was stopped");
       if (r.device === "cpu" && K.rivers()) issues.push("Flowing water shows its color and foam only on a graphics card. On the CPU it stays dark");
       issues.push(...r.issues.map((x) => "Shot " + (i + 1) + ": " + x));
       done.push({ path: r.path, secs: r.secs, fade: only ? 0 : s.fade });
@@ -210,6 +222,7 @@
       if (drop.length) API.forge.call("mesh.delete", { ids: drop });
       return;
     }
-    API.forge.call("film.cut", { path: dir + "/film.mp4", fps, shots: done, issues, device, hdr: !draft && !!cfg.hdr, drop: [...(sim?.shards ?? []), ...wet.drop], sound: typeof cfg.sound === "string" ? { path: cfg.sound } : cfg.sound });
+    cut(dir, size, fps, done, { issues, device, hdr: !draft && !!cfg.hdr, drop: [...(sim?.shards ?? []), ...wet.drop] });
   };
+  const cut = (dir, size, fps, done, more) => API.forge.call("film.cut", { path: dir + "/film.mp4", size, fps, shots: done, issues: [], ...more, sound: typeof cfg.sound === "string" ? { path: cfg.sound } : cfg.sound, ...K.posted() });
 })();
