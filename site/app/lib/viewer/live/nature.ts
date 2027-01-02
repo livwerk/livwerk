@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { Fn, attribute, cameraPosition, float, materialColor, materialRoughness, max, mix, mx_noise_float, normalWorld, output, positionGeometry, positionLocal, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
 import type { Live } from './live'
+import { sunlit } from './shadow'
 
 type Num = T.Node<'float'>
 type Tri = T.Node<'vec3'>
@@ -41,9 +42,9 @@ export function natural(source: T.Material, mesh: T.Mesh, live: Live): T.Materia
   if (leaf && heaven) {
     const color = new T.Color(...(leaf.diffuseTransmissionColorFactor ?? [1, 1, 1])), amount = (leaf.diffuseTransmissionFactor ?? 0.4) * 2
     made.outputNode = once(live, ['leaf', amount, ...color.toArray()].join(), () => {
-      const view = cameraPosition.sub(positionWorld).normalize(), sun = heaven.toward as unknown as Tri, shade = (live.cover as unknown as T.Node<'vec4'>).x
+      const view = cameraPosition.sub(positionWorld).normalize(), sun = heaven.toward as unknown as Tri
       const back = normalWorld.dot(sun).negate().max(0).mul(0.6).add(max(view.dot(sun.negate()), 0).pow(4).mul(0.9)).add(0.06)
-      const glow = (materialColor as unknown as T.Node<'vec4'>).rgb.mul(uniform(color) as unknown as Tri).mul(heaven.beam as unknown as Tri).mul(back).mul(shade).mul(amount * 0.5)
+      const glow = (materialColor as unknown as T.Node<'vec4'>).rgb.mul(uniform(color) as unknown as Tri).mul(heaven.beam as unknown as Tri).mul(back).mul(sunlit).mul(amount * 0.5)
       return vec4(output.rgb.add(glow), output.a)
     })
   }
