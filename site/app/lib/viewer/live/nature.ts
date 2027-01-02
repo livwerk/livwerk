@@ -43,7 +43,7 @@ export function natural(source: T.Material, mesh: T.Mesh, live: Live): T.Materia
     made.outputNode = once(live, ['leaf', amount, ...color.toArray()].join(), () => {
       const view = cameraPosition.sub(positionWorld).normalize(), sun = heaven.toward as unknown as Tri, shade = (live.cover as unknown as T.Node<'vec4'>).x
       const back = normalWorld.dot(sun).negate().max(0).mul(0.6).add(max(view.dot(sun.negate()), 0).pow(4).mul(0.9)).add(0.06)
-      const glow = materialColor.mul(uniform(color) as unknown as Tri).mul(heaven.beam as unknown as Tri).mul(back).mul(shade).mul(amount * 0.5)
+      const glow = (materialColor as unknown as T.Node<'vec4'>).rgb.mul(uniform(color) as unknown as Tri).mul(heaven.beam as unknown as Tri).mul(back).mul(shade).mul(amount * 0.5)
       return vec4(output.rgb.add(glow), output.a)
     })
   }
@@ -51,7 +51,7 @@ export function natural(source: T.Material, mesh: T.Mesh, live: Live): T.Materia
     const wet = live.wet as unknown as Num, up = smoothstep(0.1, 0.9, normalWorld.y), pool = smoothstep(0.05, 0.4, mx_noise_float(positionWorld.xz.mul(0.35))).mul(up)
     const much = wet.mul(up.mul(0.6).add(0.4))
     made.roughnessNode = once(live, 'wet rough', () => mix(materialRoughness, mix(float(0.22), float(0.04), pool), much.mul(0.85)) as unknown as Num)
-    made.colorNode = once(live, 'wet color', () => vec4(materialColor.mul(mix(float(1), float(0.58), much)), 1))
+    made.colorNode = once(live, 'wet color', () => vec4((materialColor as unknown as T.Node<'vec4'>).rgb.mul(mix(float(1), float(0.58), much)), 1))
   }
   return made
 }
