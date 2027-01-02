@@ -28,6 +28,7 @@ livwerk run <file> [--out dir] [--var name=value]
 --preview        one quick picture, no check
 --live           keep the process warm; livwerk stop ends it
 --render none | <style>   --no-sheet   --no-check   --no-cache
+--pack           smaller model.glb: quantized, meshopt (Blender cannot read it)
 --views iso,front   --cell 512
 --budget web | tris=50000,file=8MB   --detail low   --fmesh
 --parts dir   --assets dir   more search folders

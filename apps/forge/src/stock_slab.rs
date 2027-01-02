@@ -198,7 +198,7 @@ pub fn cut(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
         let ([cw, ch], mm) = (c.size(mm), c.step(mm));
         let (i, j) = ((c.axis + 1) % 3, (c.axis + 2) % 3);
         let face = way.to[c.axis];
-        let rows = engine_core_trace::par::rows(ch as u32, std::thread::available_parallelism().map_or(1, |n| n.get().min(96)), &|y| {
+        let rows = engine_core_trace::par::rows(ch as u32, if cfg!(target_arch = "wasm32") { 0 } else { std::thread::available_parallelism().map_or(1, |n| n.get().min(96)) }, &|y| {
             let mut px = Vec::with_capacity(cw * 4);
             let mut more = Vec::new();
             let mut sum = [0f64; 3];

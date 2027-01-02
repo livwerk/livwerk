@@ -9,6 +9,7 @@ use engine_core_trace::Feel;
 use std::sync::Arc;
 
 const SHOWN: f32 = 9000.0;
+const FULL: f32 = 700_000.0;
 
 fn whole(st: &Stage, ids: &[String]) -> Result<Vec<Mesh>, ApiError> {
     ids.iter().map(|i| Ok(st.obj(i)?.whole())).collect()
@@ -25,7 +26,7 @@ fn part(a: &Value, key: &str, d: f32) -> f32 {
 
 fn want(a: &Value, size: f32) -> Result<Want, ApiError> {
     let length = args::pos(a, "length", size * 0.07)?;
-    let width = args::pos(a, "width", (length / 75.0).clamp(2e-5, 0.01))?;
+    let width = args::pos(a, "width", (length / 220.0).clamp(2e-5, 0.01))?;
     let root = rgb(a, "color", [0.5, 0.3, 0.14])?;
     let density = match a["density"].as_f64() {
         Some(d) => d as f32 * 1e4,
@@ -44,6 +45,8 @@ fn want(a: &Value, size: f32) -> Result<Want, ApiError> {
         frizz: args::f(a, "frizz", 0.4).clamp(0.0, 3.0),
         curl: args::f(a, "curl", 0.0).clamp(0.0, 3.0),
         clump: part(a, "clump", 0.35),
+        wisps: part(a, "wisps", 0.3),
+        ruffle: part(a, "ruffle", 0.35),
         lean: part(a, "lean", 0.35),
         droop: args::f(a, "droop", 0.15).clamp(0.0, 3.0),
         comb: norm_or(args::v3(a, "comb", [0.0, -1.0, 0.0])?, [0.0, -1.0, 0.0]),
@@ -104,7 +107,11 @@ pub fn register(reg: &mut Registry) {
         let mut rest = Mesh::new();
         l.iter().for_each(|x| rest.append(x, Xf::ID));
         let (lo, hi) = rest.bounds();
-        let w = want(a, len(sub(hi, lo)) / 1.732)?;
+        let mut w = want(a, len(sub(hi, lo)) / 1.732)?;
+        let over = (Spread::new(&rest).area as f32 * w.density / FULL).max(1.0);
+        if a["density"].is_null() {
+            (w.width, w.density) = (w.width * over, w.density / over);
+        }
         let marks = a["marks"]["list"].as_array().map(|l| {
             let x = args::floats(&a["marks"], "at");
             let at: Vec<V3> = x.chunks_exact(3).map(|p| [p[0], p[1], p[2]]).collect();
@@ -118,7 +125,7 @@ pub fn register(reg: &mut Registry) {
         let g = Ground { on: on.iter().cloned().zip(l.iter().map(Mesh::nv)).collect(), marks, clear: Shy::new(&whole(st, &args::strs(a, "clear"))?), own: &own, rest };
         let f = grow(g, w, &mat).map_err(|e| ApiError::new("fur", e))?;
         let wide = (f.roots.len() as f32 / SHOWN).max(1.0);
-        let c = f.coat(&f.rest.pos, 0.0, &Level { count: (f.roots.len() as f32 / wide) as usize, wide: wide.min(9.0), segs: 3 }, (0, 0), &[]);
+        let c = f.coat(&f.rest.pos, 0.0, &Level { count: (f.roots.len() as f32 / wide) as usize, wide: wide.min(26.0), segs: 3 }, (0, 0), &[]);
         let m = ribbons(&c, &mat);
         let mut look = st.mat(&mat);
         (look.kind, look.two_sided, look.base) = ("hair".into(), true, [1.0; 4]);

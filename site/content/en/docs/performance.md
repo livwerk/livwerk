@@ -7,7 +7,7 @@ order: 7
 
 A model of a few dozen pieces should rebuild in well under a second on a desktop. The Playground runs in WebAssembly and is slower. When a model feels heavy, look here.
 
-The Playground uses up to eight threads where the browser allows shared memory, and one thread elsewhere. Threads help most with renders, generated materials and large models, and little with simple ones. After a change it reuses the files and pieces that stayed the same, so going back to an earlier value is almost immediate.
+The Playground uses up to eight threads where the browser allows shared memory, and one thread elsewhere. Threads help most with renders, generated materials and large models, and little with simple ones. After a change it reuses the files, pieces and materials that stayed the same, also between the draft and the full model, so going back to an earlier value is almost immediate.
 
 ## What costs time
 

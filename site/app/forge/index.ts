@@ -1,16 +1,16 @@
 import { explain } from './explain'
 import { DownloadError, declarations, download, sharedMemory } from './fetch'
+import { type Lane, Lanes, fresh } from './lanes'
 import type { Ask, FromWorker, Mood, ToWorker } from './protocol'
 import { reported } from './report'
 import { type Key, Voice } from './say'
 import { Sources } from './sources'
 import { Movie } from './movie'
-import { Frame } from './transfer'
+import { Pool } from './pool'
 import type { CreateForge, ForgeLog, ForgeRuntime, ForgeStatus, RunRequest, RunResult } from './types'
 
-interface Slot { worker: Worker; pool: Worker[]; shared?: WebAssembly.Memory; timeout?: ReturnType<typeof setTimeout>; lane?: Lane; warm?: boolean; opened: boolean; woken: boolean; awake: boolean; mood: Mood; ms: Record<string, number> }
-interface Lane { shared?: { memory: WebAssembly.Memory; tls: number }; memory: ArrayBuffer | null; frame: Frame }
-interface Job { ask: Ask; movie?: Movie; lane?: Lane; sources: [string, Blob][]; from: number; sent: number; ms: Record<string, number>; resolve: (result: RunResult) => void }
+interface Slot { worker: Worker; pool?: Pool; shared?: WebAssembly.Memory; timeout?: ReturnType<typeof setTimeout>; lane?: Lane; warm?: boolean; opened: boolean; woken: boolean; awake: boolean; mood: Mood; ms: Record<string, number> }
+interface Job { ask: Ask; movie?: Movie; lane?: Lane; key?: string; sources: [string, Blob][]; from: number; sent: number; ms: Record<string, number>; resolve: (result: RunResult) => void }
 
 const same = (a: Mood, b: Mood) => a.draft === b.draft && a.detail === b.detail && a.off === b.off
 const legal = (name: string) => name !== '' && !/^\/|\\|[\0-\x1f]/.test(name) && name.split('/').every((p) => p !== '' && p !== '.' && p !== '..')
@@ -25,7 +25,7 @@ class Runtime implements ForgeRuntime {
   private engine: { threads: number; module: WebAssembly.Module; kit: string } | null = null
   private status: ForgeStatus = { stage: 'download', progress: 0 }
   private sources = new Sources()
-  private lanes = new Map<string, Lane>()
+  private lanes = new Lanes()
   private slots: Slot[] = []
   private mood: Mood = { draft: false, detail: null, off: null }
   private waiting: Job | null = null
@@ -85,7 +85,7 @@ class Runtime implements ForgeRuntime {
     if (this.closed || this.broken || !this.engine) return
     while (this.slots.length < 2) {
       const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-      const slot: Slot = { worker, pool: [], opened: false, woken: false, awake: false, mood: this.mood, ms: {} }
+      const slot: Slot = { worker, opened: false, woken: false, awake: false, mood: this.mood, ms: {} }
       worker.addEventListener('message', ({ data }: MessageEvent<FromWorker>) => this.hear(slot, data))
       worker.addEventListener('error', (event) => {
         event.preventDefault()
@@ -108,17 +108,20 @@ class Runtime implements ForgeRuntime {
     const { draft, detail, off } = this.waiting?.ask ?? this.mood
     slot.mood = { draft, detail, off }
     slot.lane = this.waiting?.lane
-    const memory = slot.lane?.memory ?? null
     const shared = slot.lane?.shared
+    const seed = shared || slot.lane?.memory || !this.waiting?.key ? undefined : this.lanes.donor()
+    const memory = slot.lane?.memory ?? seed?.memory ?? null
     if (slot.lane) slot.lane.memory = null
-    slot.warm = !!(memory || shared)
+    slot.warm = !!(memory || shared || seed)
     const threads = this.engine!.threads
     try {
       if (threads > 1) {
-        slot.shared = shared?.memory ?? sharedMemory()
+        slot.shared = shared?.memory ?? sharedMemory(seed?.shared && seed.shared.memory.buffer.byteLength / 65536)
+        slot.pool = shared?.pool ?? new Pool(this.engine!.module, slot.shared, threads)
+        slot.pool.failed = (why) => this.fallback(slot, why)
         if (slot.lane) slot.lane.shared = undefined
       }
-      this.send(slot, { type: 'wake', memory, mood: slot.mood, threads, tls: shared?.tls, shared: slot.shared }, memory ? [memory] : [])
+      this.send(slot, { type: 'wake', memory, mood: slot.mood, threads, tls: (shared ?? seed?.shared)?.tls, shared: slot.shared, seed: seed?.shared?.memory }, memory && !seed ? [memory] : [])
     } catch (error) {
       this.hear(slot, { type: 'broken', text: String(error) })
     }
@@ -127,7 +130,7 @@ class Runtime implements ForgeRuntime {
   private close(slot: Slot) {
     clearTimeout(slot.timeout)
     slot.worker.terminate()
-    for (const member of slot.pool) member.terminate()
+    slot.pool?.close()
   }
 
   private retire(slot: Slot): void {
@@ -146,26 +149,13 @@ class Runtime implements ForgeRuntime {
           this.set({ stage: 'export', frames: (this.status.frames ?? 0) + message.data.count })
         }
         return
-      case 'spawn': {
-        if (!slot.shared || !this.engine) return
-        const index = (message.id - 3) % this.engine.threads
+      case 'spawn':
         try {
-          let worker = slot.pool[index]
-          if (!worker) {
-            worker = new Worker(new URL('./thread.ts', import.meta.url), { type: 'module' })
-            slot.pool.push(worker)
-            worker.onerror = event => {
-              event.preventDefault()
-              this.fallback(slot, event.message)
-            }
-            worker.postMessage({ module: this.engine.module, memory: slot.shared })
-          }
-          worker.postMessage(message)
+          slot.pool?.run(message)
         } catch (error) {
           this.fallback(slot, String(error))
         }
         return
-      }
       case 'opened':
         slot.opened = true
         return this.wake()
@@ -197,16 +187,11 @@ class Runtime implements ForgeRuntime {
       case 'kept':
         if (slot.lane && (message.memory || message.tls !== undefined)) {
           slot.lane.memory = message.memory
-          slot.lane.shared = message.tls === undefined ? undefined : { memory: slot.shared!, tls: message.tls }
-          let used = slot.lane.shared?.memory.buffer.byteLength ?? message.memory!.byteLength
-          for (const lane of this.lanes.values()) {
-            if (lane === slot.lane) continue
-            const length = lane.shared?.memory.buffer.byteLength ?? lane.memory?.byteLength ?? 0
-            if (length + used > 512 * 1024 * 1024) {
-              lane.shared = undefined
-              lane.memory = null
-            } else used += length
+          if (message.tls !== undefined) {
+            slot.lane.shared = { memory: slot.shared!, tls: message.tls, pool: slot.pool! }
+            slot.pool = undefined
           }
+          this.lanes.fit(slot.lane)
         }
         return this.retire(slot)
       case 'broken': {
@@ -236,6 +221,7 @@ class Runtime implements ForgeRuntime {
   private fallback(slot: Slot, reason: string) {
     if (slot !== this.slots[0]) return
     if (this.engine?.threads === 1) return this.hear(slot, { type: 'broken', text: reason })
+    console.warn('Forge thread stopped', reason)
     for (const s of this.slots) this.close(s)
     this.slots = []
     this.engine = null
@@ -246,7 +232,8 @@ class Runtime implements ForgeRuntime {
       this.current = null
       job.movie?.close()
       job.movie = undefined
-      job.lane = { memory: null, frame: new Frame() }
+      job.lane = fresh()
+      if (job.key) this.lanes.set(job.key, job.lane)
       this.waiting = job
     }
     void this.load(false)
@@ -322,11 +309,10 @@ class Runtime implements ForgeRuntime {
     const { files, invalid, sources, changed, scans } = got
     const off = values.off === undefined ? null : String(values.off)
     const key = [preview, sketch, draft].join('/')
-    const lane = (cold ? undefined : this.lanes.get(key)) ?? { memory: null, frame: new Frame() }
-    if (!cold) this.lanes.set(key, lane)
+    const lane = cold ? fresh() : this.lanes.at(key)
     return new Promise((resolve) => {
       const ask = { id, render, files, scans, invalid, entry, vars: values, draft, sketch, bare, check, detail, off, preview, cold, isolate: preview ? isolate : undefined }
-      this.waiting = { ask, lane, sources, from, sent: from, ms: { changed }, resolve }
+      this.waiting = { ask, lane, key: cold ? undefined : key, sources, from, sent: from, ms: { changed }, resolve }
       this.next()
     })
   }

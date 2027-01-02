@@ -15,6 +15,7 @@ pub struct Level {
 
 pub type Curve = [V3; KNOTS];
 const RUN: usize = 1024;
+const SEEN: f32 = 0.4;
 
 fn blend(segs: u32) -> Vec<([usize; 4], [f32; 4])> {
     (0..=segs).map(|j| {
@@ -103,9 +104,9 @@ impl Comb<'_> {
 }
 
 impl Fur {
-    pub fn level(&self, px: f32, fine: f32) -> Level {
+    pub fn level(&self, px: f32) -> Level {
         let w = &self.want;
-        let wide = (fine * px / w.width).clamp(1.0, 14.0);
+        let wide = (SEEN * px / w.width).clamp(1.0, 40.0);
         let reach = w.length / px.max(1e-9);
         let bend = 1.0 + 1.2 * w.curl + 0.4 * w.frizz;
         Level { count: ((self.roots.len() as f32 / wide) as usize).max(64).min(self.roots.len()), wide, segs: ((reach / 14.0 * bend) as u32).clamp(4, 12) }
@@ -161,7 +162,7 @@ impl Fur {
             l
         }).concat();
         let half = 0.5 * w.width * lv.wide;
-        let thick: Vec<f32> = (0..n).map(|j| half * (1.0 - w.taper * fm::powf(j as f32 / (n - 1) as f32, 1.6))).collect();
+        let thin: Vec<f32> = (0..n).map(|j| w.taper * fm::powf(j as f32 / (n - 1) as f32, 1.6)).collect();
         let pts = crate::par::rows_if(lv.count > RUN, lv.count.div_ceil(RUN) as u32, &|q| {
             let (mut l, mut out) = (Vec::with_capacity(n), Vec::with_capacity(RUN * n));
             for k in q as usize * RUN..((q as usize + 1) * RUN).min(lv.count) {
@@ -171,8 +172,8 @@ impl Fur {
                 let (h, wet) = (r.clump as usize, c.wet[k]);
                 let own = (w.clump * (0.45 + 1.1 * rnd(w.seed ^ 0xa3, r.clump))).min(0.97);
                 let free = if rnd(w.seed ^ 0xa4, k as u32) > 0.95 { 0.15 } else { 1.0 };
-                c.gather(&mut l, r, (&lead[h * n..(h + 1) * n], &self.roots[h]), (own * free, 1.15), (0.97 * (wet * 2.2).min(1.0) * (free + (1.0 - free) * wet), 2.6 - 2.25 * wet));
-                out.extend(l.iter().zip(&thick).map(|(p, r)| [p[0], p[1], p[2], *r]));
+                c.gather(&mut l, r, (&lead[h * n..(h + 1) * n], &self.roots[h]), (own * free, 1.15), (0.88 * (wet * 2.2).min(1.0) * (free + (1.0 - free) * wet), 2.6 - 2.25 * wet));
+                out.extend(l.iter().zip(&thin).map(|(p, s)| [p[0], p[1], p[2], half * (1.4 / (r.long * r.long)).min(1.0) * (1.0 - s * (1.0 - 0.7 * wet))]));
             }
             out
         }).concat();

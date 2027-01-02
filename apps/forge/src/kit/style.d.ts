@@ -7,6 +7,7 @@ interface MatSet extends Record<"gold" | "silver" | "brass" | "copper" | "steel"
   terrazzo: MatOf<{ color?: Hex; chips?: Hex[]; size?: number; seed?: number }>;
   marble: MatOf<{ color?: Hex; vein?: Hex; contrast?: number; polish?: number; seed?: number }>;
   granite: MatOf<{ color?: Hex; grain?: number; polish?: number; seed?: number }>;
+  stone: MatOf<{ color?: Hex; seed?: number }>;
   terracotta: MatOf<{ color?: Hex; seed?: number }>;
   linen: MatOf<{ color?: Hex; thread?: number }>;
   denim: MatOf<{ color?: Hex; thread?: number }>;
