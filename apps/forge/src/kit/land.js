@@ -22,6 +22,7 @@
     for (const p of K.cast(who, "sprout expects a tree: sprout(tree, { for: 6 })")) {
       const ages = K.facesOf(p).filter((n) => /^grow\d+$/.test(n)).sort((a, b) => a.slice(4) - b.slice(4)), when = (k) => at + secs * k / ages.length;
       if (!ages.length) throw new Error(K.say(p) + " has no ages to grow through. Build the tree with livwerk.mesh.tree({ …, grow: 8 })");
+      p.through = true;
       API.keys(p, { face: Object.fromEntries(ages.map((n, k) => [n, [...(k ? [[when(k - 1), 0]] : []), [when(k), 1], [when(k + 1), 0]]])) });
     }
     return who;

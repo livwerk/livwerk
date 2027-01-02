@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { renderOutput, screenUV, texture, vec2, velocity } from 'three/tsl'
+import { renderOutput, screenUV, texture, vec2, vec3, vec4, velocity } from 'three/tsl'
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js'
 import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js'
 import { sharpen } from 'three/examples/jsm/tsl/display/SharpenNode.js'
@@ -30,6 +30,10 @@ export const AT = { light: 100, air: 200, steady: 300, lens: 400, tone: 500, ink
 
 const tones = { filmic: T.ACESFilmicToneMapping, neutral: T.NeutralToneMapping, agx: T.AgXToneMapping }
 
+export const swept = (live: Live, spot: T.Node, moved: T.Node = vec3(0)) => {
+  const clip = (m: T.Node, p: T.Node) => { const at = (m as T.Node<'mat4'>).mul(vec4(p as T.Node<'vec3'>, 1)); return at.xy.div(at.w) }
+  return vec4(clip(live.now, spot).sub(clip(live.before, (spot as T.Node<'vec3'>).sub(moved as T.Node<'vec3'>))), 0, 1)
+}
 export const before = () => screenUV.sub(velocity.xy.mul(vec2(0.5, -0.5)))
 
 const occlusion: Step = {
