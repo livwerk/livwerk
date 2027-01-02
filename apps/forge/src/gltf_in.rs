@@ -18,7 +18,7 @@ pub(crate) fn base64(s: &str) -> Result<Vec<u8>, ApiError> {
     };
     let (mut out, mut acc, mut n) = (Vec::with_capacity(s.len() * 3 / 4), 0u32, 0u32);
     for c in s.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=') {
-        acc = (acc << 6) | val(c).ok_or_else(|| bad("data: URI 里的 base64 有不认得的字"))?;
+        acc = (acc << 6) | val(c).ok_or_else(|| bad("data: URI with invalid base64 characters"))?;
         n += 6;
         if n >= 8 {
             n -= 8;
@@ -48,9 +48,9 @@ fn unescape(s: &str) -> String {
 
 fn load(uri: &str, dir: &Path) -> Result<Vec<u8>, ApiError> {
     if let Some(rest) = uri.strip_prefix("data:") {
-        let (head, body) = rest.split_once(',').ok_or_else(|| bad("data: URI 没有逗号"))?;
+        let (head, body) = rest.split_once(',').ok_or_else(|| bad("data: URI without a comma"))?;
         if !head.ends_with(";base64") {
-            return Err(bad("data: URI 只认 base64 的"));
+            return Err(bad("Only base64 data: URIs are supported"));
         }
         return base64(body);
     }
@@ -58,10 +58,10 @@ fn load(uri: &str, dir: &Path) -> Result<Vec<u8>, ApiError> {
     let p = Path::new(&rel);
     let escapes = p.components().any(|c| !matches!(c, std::path::Component::Normal(_) | std::path::Component::CurDir));
     if rel.contains(':') || escapes {
-        return Err(bad(format!("外部文件只认 .gltf 旁边的相对路径:{uri}")));
+        return Err(bad(format!("External files must be paths relative to the .gltf: {uri}")));
     }
     let full = dir.join(p);
-    std::fs::read(&full).map_err(|e| bad(format!("读 {} 失败:{e}", full.display())))
+    std::fs::read(&full).map_err(|e| bad(format!("Cannot read {}: {e}", full.display())))
 }
 
 fn mime(uri: &str) -> &'static str {
@@ -70,7 +70,7 @@ fn mime(uri: &str) -> &'static str {
 }
 
 fn moved(v: &mut Value, base: &[u64]) -> Result<(), ApiError> {
-    let b0 = base.get(v["buffer"].as_u64().unwrap_or(0) as usize).copied().filter(|b| *b != u64::MAX).ok_or_else(|| bad("bufferView 指的 buffer 不存在,或者没有 uri"))?;
+    let b0 = base.get(v["buffer"].as_u64().unwrap_or(0) as usize).copied().filter(|b| *b != u64::MAX).ok_or_else(|| bad("A bufferView points to a buffer that does not exist or has no uri"))?;
     v["byteOffset"] = json!(b0 + v["byteOffset"].as_u64().unwrap_or(0));
     v["buffer"] = json!(0);
     Ok(())
@@ -83,7 +83,7 @@ fn pad4(v: &mut Vec<u8>, fill: u8) {
 }
 
 pub fn to_glb(json_bytes: &[u8], dir: &Path) -> Result<Vec<u8>, ApiError> {
-    let mut doc: Value = serde_json::from_slice(json_bytes).map_err(|e| bad(format!(".gltf 不是合法 JSON:{e}")))?;
+    let mut doc: Value = serde_json::from_slice(json_bytes).map_err(|e| bad(format!("The .gltf is not valid JSON: {e}")))?;
     let mut bin: Vec<u8> = Vec::new();
     let mut base = Vec::new();
     for b in doc["buffers"].as_array().cloned().unwrap_or_default() {
@@ -94,7 +94,7 @@ pub fn to_glb(json_bytes: &[u8], dir: &Path) -> Result<Vec<u8>, ApiError> {
         let bytes = load(uri, dir)?;
         let want = b["byteLength"].as_u64().unwrap_or(bytes.len() as u64) as usize;
         if bytes.len() < want {
-            return Err(bad(format!("buffer {uri} 比 byteLength 短")));
+            return Err(bad(format!("Buffer {uri} is shorter than its byteLength")));
         }
         pad4(&mut bin, 0);
         base.push(bin.len() as u64);
@@ -121,7 +121,7 @@ pub fn to_glb(json_bytes: &[u8], dir: &Path) -> Result<Vec<u8>, ApiError> {
         new_views.push(json!({"buffer": 0, "byteOffset": bin.len(), "byteLength": bytes.len()}));
         bin.extend_from_slice(&bytes);
         let m = if uri.starts_with("data:") { uri[5..].split([';', ',']).next().unwrap_or("image/png").to_string() } else { mime(&uri).to_string() };
-        let obj = im.as_object_mut().ok_or_else(|| bad("images 里有不是对象的项"))?;
+        let obj = im.as_object_mut().ok_or_else(|| bad("images holds an entry that is not an object"))?;
         obj.remove("uri");
         obj.insert("bufferView".into(), json!(nviews + new_views.len() - 1));
         obj.insert("mimeType".into(), json!(m));

@@ -40,7 +40,7 @@ pub(crate) fn png_fast(w: u32, h: u32, data: &[u8]) -> Result<Vec<u8>, String> {
     use image::ImageEncoder;
     use image::codecs::png::{CompressionType, FilterType, PngEncoder};
     let mut out = Vec::new();
-    PngEncoder::new_with_quality(&mut out, CompressionType::Fast, FilterType::NoFilter).write_image(data, w, h, image::ExtendedColorType::Rgba8).map_err(|e| format!("PNG 编码失败:{e}"))?;
+    PngEncoder::new_with_quality(&mut out, CompressionType::Fast, FilterType::NoFilter).write_image(data, w, h, image::ExtendedColorType::Rgba8).map_err(|e| format!("Cannot encode PNG: {e}"))?;
     Ok(out)
 }
 
@@ -69,7 +69,7 @@ struct Ctx<'a> {
 
 impl Ctx<'_> {
     fn note(&mut self, what: String) {
-        self.notes.push(format!("材质 {}:{what}", self.name));
+        self.notes.push(format!("Material {}: {what}", self.name));
     }
 
     fn has_uv1(&self) -> bool {
@@ -81,10 +81,10 @@ impl Ctx<'_> {
         let tt = &info["extensions"]["KHR_texture_transform"];
         let mut set = tt["texCoord"].as_u64().or(info["texCoord"].as_u64()).unwrap_or(0) as u32;
         if set >= 2 {
-            self.note(format!("{what}用的是第 {} 套 UV,引擎只认前两套:按第 1 套铺", set + 1));
+            self.note(format!("{what} uses UV set {}. Only the first two are supported: set 1 is used", set + 1));
             set = 0;
         } else if set == 1 && !self.has_uv1() {
-            self.note(format!("{what}用第 2 套 UV,网格却没有 TEXCOORD_1:按第 1 套铺"));
+            self.note(format!("{what} uses UV set 2, but the mesh has no TEXCOORD_1: set 1 is used"));
             set = 0;
         }
         let xf = if tt.is_object() { lt::khr(f32s(&tt["offset"], [0.0; 2]), num(&tt["rotation"], 0.0), f32s(&tt["scale"], [1.0; 2])) } else { lt::IDENTITY };
@@ -92,7 +92,7 @@ impl Ctx<'_> {
         let ok = |s: Option<u64>, images: &Vec<Image>| s.map(|s| s as usize).filter(|s| *s < images.len() && decodable(&images[*s].bytes));
         let image = ok(t.and_then(|t| t["source"].as_u64()), self.images).or_else(|| ok(t.and_then(|t| t["extensions"]["KHR_texture_basisu"]["source"].as_u64()), self.images));
         let Some(image) = image else {
-            self.note(format!("{what}指的贴图 {tex} 没有能用的图(PNG / JPG / WebP / 能解的 KTX2):没接"));
+            self.note(format!("{what} points to texture {tex}, which has no usable image (PNG / JPG / WebP / readable KTX2). Ignored"));
             return None;
         };
         Some(Tex { image, set, xf })
@@ -100,7 +100,7 @@ impl Ctx<'_> {
 
     fn decode(&mut self, i: usize) -> Option<Rc<Rgba>> {
         if !self.decoded.contains_key(&i) {
-            let d = img::decode(&self.images[i].bytes).map_err(|e| self.notes.push(format!("材质 {}:图 {} 解不开({e})", self.name, self.images[i].name))).ok().map(Rc::new);
+            let d = img::decode(&self.images[i].bytes).map_err(|e| self.notes.push(format!("Material {}: cannot read image {} ({e})", self.name, self.images[i].name))).ok().map(Rc::new);
             self.decoded.insert(i, d);
         }
         self.decoded[&i].clone()

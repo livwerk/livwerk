@@ -25,7 +25,7 @@ pub fn register(reg: &mut Registry) {
             "cells" => Box::new(move |u, v| noise::cells([u * n, v * n, 0.5], seed).2),
             "gradient" => Box::new(|_, v| v),
             "flat" => Box::new(|_, _| 0.0),
-            _ => return Err(args::bad("kind", format!("不认识;可用的:{KINDS}"), &a["kind"])),
+            _ => return Err(args::bad("kind", format!("is unknown. Available: {KINDS}"), &a["kind"])),
         };
         let mut t = Tex::new(size, size, srgb);
         for y in 0..size {

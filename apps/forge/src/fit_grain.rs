@@ -48,13 +48,13 @@ pub fn flat(t: &Tex, corner: [V2; 4], size: V2, most: usize) -> Result<Patch, St
         m[i * 2] = [u, v, 1.0, 0.0, 0.0, 0.0, -u * x, -v * x, x];
         m[i * 2 + 1] = [0.0, 0.0, 0.0, u, v, 1.0, -u * y, -v * y, y];
     }
-    let k = solve(m).ok_or("--patch 的四个角连不成一块")?;
+    let k = solve(m).ok_or("The four corners of --patch do not form an area")?;
     let side = |a: usize, b: usize| dist([corner[a][0], corner[a][1], 0.0], [corner[b][0], corner[b][1], 0.0]);
     let fine = (side(0, 1).min(side(3, 2)) / size[0]).min(side(0, 3).min(side(1, 2)) / size[1]).max(1.0);
     let cell = (1.0 / fine).max(size[0].max(size[1]) / most as f32);
     let (w, h) = ((size[0] / cell) as usize, (size[1] / cell) as usize);
     if w.min(h) < 48 {
-        return Err(format!("这块在照片里只有 {w} × {h} 点,太小:换一张近的,或者框大一点"));
+        return Err(format!("This patch covers only {w} × {h} pixels of the photo: use a closer photo or a larger patch"));
     }
     let read = |x: f64, y: f64| {
         let (x, y) = (x.clamp(0.0, t.w as f64 - 1.001), y.clamp(0.0, t.h as f64 - 1.001));
@@ -81,7 +81,7 @@ pub fn made(st: &Stage, like: &Patch) -> Result<Vec<Patch>, String> {
     let size = [like.w as f32 * like.cell, like.h as f32 * like.cell];
     let many = [0, 1].map(|k| ((hi[k] - lo[k]) / size[k] + 0.01).floor() as usize);
     if many[0] * many[1] == 0 {
-        return Err(format!("样板 {:.2} × {:.2} 米,比 --size 小:脚本里做一块更大的立着的板", hi[0] - lo[0], hi[1] - lo[1]));
+        return Err(format!("The sample is {:.2} × {:.2} m, smaller than --size: make a larger upright panel in the script", hi[0] - lo[0], hi[1] - lo[1]));
     }
     Ok((0..(many[0] * many[1]).min(4)).map(|n| {
         let from = [lo[0] + (n % many[0]) as f32 * size[0], lo[1] + (n / many[0]) as f32 * size[1]];
@@ -216,11 +216,11 @@ pub fn parts(a: &Trait, b: &Trait) -> [(&'static str, f32); 5] {
     let wide = (b.tails[4] - b.tails[0]).max(0.02);
     let light: f32 = b.power.iter().sum::<f32>().max(1e-4);
     [
-        ("反差", (0..BANDS).map(|k| soft(ratio(a.power[k], b.power[k], 0.004) / 0.35)).sum::<f32>() / BANDS as f32),
-        ("走向", (0..BANDS).map(|k| { let d = [0, 1].map(|j| a.way[k][j] - b.way[k][j]); fm::sqrtf(d[0] * d[0] + d[1] * d[1]) / 0.25 * b.power[k] / light }).sum::<f32>()),
-        ("深浅", (0..5).map(|k| (a.tails[k] - b.tails[k]).abs() / (0.12 * wide)).sum::<f32>() / 5.0),
-        ("斑点", (0..2).map(|s| { let (p, q) = (&a.spots[s], &b.spots[s]); soft(ratio(p[0], q[0], 0.004) / 0.5) + 0.6 * soft(ratio(p[1], q[1], 20.0) / 0.6) + soft(ratio(p[2], q[2], 0.001) / 0.35) + soft(ratio(p[3], q[3], 0.002) / 0.4) + soft(ratio(p[4], q[4], 0.2) / 0.3) + soft(ratio(p[5], q[5], 0.1) / 0.3) }).sum::<f32>() / 11.0),
-        ("颜色", (0..3).map(|k| (a.hue[k] - b.hue[k]).abs() / [0.03, 0.006, 0.01][k]).sum::<f32>() / 3.0 * 0.6 + (0..2).map(|k| (a.tint[k] - b.tint[k]).abs() / 0.08).sum::<f32>() * 0.2),
+        ("contrast", (0..BANDS).map(|k| soft(ratio(a.power[k], b.power[k], 0.004) / 0.35)).sum::<f32>() / BANDS as f32),
+        ("direction", (0..BANDS).map(|k| { let d = [0, 1].map(|j| a.way[k][j] - b.way[k][j]); fm::sqrtf(d[0] * d[0] + d[1] * d[1]) / 0.25 * b.power[k] / light }).sum::<f32>()),
+        ("brightness", (0..5).map(|k| (a.tails[k] - b.tails[k]).abs() / (0.12 * wide)).sum::<f32>() / 5.0),
+        ("spots", (0..2).map(|s| { let (p, q) = (&a.spots[s], &b.spots[s]); soft(ratio(p[0], q[0], 0.004) / 0.5) + 0.6 * soft(ratio(p[1], q[1], 20.0) / 0.6) + soft(ratio(p[2], q[2], 0.001) / 0.35) + soft(ratio(p[3], q[3], 0.002) / 0.4) + soft(ratio(p[4], q[4], 0.2) / 0.3) + soft(ratio(p[5], q[5], 0.1) / 0.3) }).sum::<f32>() / 11.0),
+        ("color", (0..3).map(|k| (a.hue[k] - b.hue[k]).abs() / [0.03, 0.006, 0.01][k]).sum::<f32>() / 3.0 * 0.6 + (0..2).map(|k| (a.tint[k] - b.tint[k]).abs() / 0.08).sum::<f32>() * 0.2),
     ]
 }
 

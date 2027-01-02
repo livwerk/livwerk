@@ -36,6 +36,8 @@ export class Copies {
   private seen = new T.Matrix4()
   private reach: { kind: Kind; batch: Batch; at: number }[] = []
   private closed = false
+  private homes = new WeakMap<Batch, Kind>()
+  private turn = 0
   private casts: Casts
   drawn = 0
   tris = 0
@@ -50,17 +52,22 @@ export class Copies {
   }
 
   private of(name: string) {
+    const info = this.index.file.kinds[name]!
     let k = this.kinds.get(name)
+    if (k && k.info !== info) {
+      this.kinds.set(name + '~' + ++this.turn, k)
+      k = undefined
+    }
     if (!k) {
-      const info = this.index.file.kinds[name]!
+      const mark = name + (this.turn ? '~' + this.turn : '')
       const layer = (l: { files: number[] }, i: number) => {
         const file = l.files.map(f => this.index.name(f)).find(f => f.endsWith('.bin'))!
-        return new Layer(this.live, this.library, this.turns, 'world/copy/' + name + '/' + i, name + '~' + (i + 1), file, this.index.files.get(file)?.gpu ?? 0, i < info.lods.length ? 'seen' : 'part', info.sway ? info.high : 0)
+        return new Layer(this.live, this.library, this.turns, 'world/copy/' + mark + '/' + i, name + '~' + (i + 1), file, this.index.files.get(file)?.gpu ?? 0, i < info.lods.length ? 'seen' : 'part', info.sway ? info.high : 0)
       }
       const last = (err: number) => info.lods.reduce((at, l, i) => (l.err <= err ? i : at), 0), bands = info.wide < 1.6 ? [[0.015, 0, 40]] as const : [[0.015, 0, 45], [0.1, 45, 160], [0.35, 160, 420]] as const
       const cast = (i: number, from: number, to: number) => {
         const l = layer(info.lods[i]!, i)
-        return { layer: new Layer(this.live, this.library, this.turns, 'world/cast/' + name + '/' + i + '/' + from, name + '~' + (i + 1), l.file, 0, 'cast', 0, () => this.casts.touch()), from, to }
+        return { layer: new Layer(this.live, this.library, this.turns, 'world/cast/' + mark + '/' + i + '/' + from, name + '~' + (i + 1), l.file, 0, 'cast', 0, () => this.casts.touch()), from, to }
       }
       const casts = info.inside || info.wide < 0.8 || info.high < 0.3 ? [] : bands.map(([err, from, to]) => cast(last(err), from, to))
       k = { name, info, casts, batches: new Set(), unit: 1, mid: new T.Vector3(), lods: info.lods.map(layer), moves: (info.moves ?? []).map((m, i) => layer(m, info.lods.length + i)) }
@@ -86,13 +93,13 @@ export class Copies {
   add(b: Batch) {
     const k = this.of(b.kind)
     k.batches.add(b)
+    this.homes.set(b, k)
     this.hide(b)
     if (k.casts.length) this.casts.touch()
   }
 
   remove(b: Batch) {
-    const k = this.of(b.kind)
-    k.batches.delete(b)
+    this.homes.get(b)?.batches.delete(b)
   }
 
   private release(k: Kind) {
@@ -204,7 +211,7 @@ export class Copies {
           }
           let i = b.fixed
           if (i >= 0) {
-            if (k.lods[i]!.state !== 'ready') i = this.best(k, k.info.lods[i]!.err, false)
+            if (k.lods[i]!.state !== 'ready') i = this.best(k, k.info.lods[i]!.err, away < 80)
             if (i >= 0) k.lods[i]!.put(rows, o, x, y, z, show, big)
             continue
           }
@@ -287,6 +294,10 @@ export class Copies {
   }
 
   tidy(now: number, tight: boolean) {
+    for (const [key, k] of this.kinds) if (key !== k.name && !k.batches.size) {
+      this.release(k)
+      this.kinds.delete(key)
+    }
     for (const k of this.kinds.values()) for (const l of [...k.lods, ...k.moves, ...k.casts.map(c => c.layer)]) {
       if (k.batches.size && (l.asked || l.count)) l.used = now
       else if (now - l.used > (tight ? 2 : 90)) l.free()

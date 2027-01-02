@@ -51,9 +51,9 @@ fn list(v: &Value) -> Vec<Value> {
 
 fn layer(v: &Value, i: usize, seed: u32) -> Result<Layer, ApiError> {
     let name = args::s(v, "shape", "");
-    let kind = SHAPES.iter().position(|s| *s == name).ok_or_else(|| args::bad("layers", format!("里的 shape 要是 {}", SHAPES.join("、")), v))?;
+    let kind = SHAPES.iter().position(|s| *s == name).ok_or_else(|| args::bad("layers", format!("shape must be {}", SHAPES.join("、")), v))?;
     let size = args::floats(v, "size");
-    let a = size.first().copied().filter(|x| *x > 0.0).ok_or_else(|| args::bad("layers", format!("第 {} 层 {name} 要给多大(毫米)", i + 1), v))?;
+    let a = size.first().copied().filter(|x| *x > 0.0).ok_or_else(|| args::bad("layers", format!("layer {}: {name} needs a size in millimeters", i + 1), v))?;
     let b = size.get(1).copied().filter(|x| *x > 0.0).unwrap_or(if name == "fiber" { a * 60.0 } else { a });
     let cols = list(&v["color"]).iter().map(|c| args::color(&json!({"c": c}), "c", [0.0; 4]).map(|c| [c[0], c[1], c[2]])).collect::<Result<Vec<V3>, _>>()?;
     let deg = args::f(v, "turn", 0.0);

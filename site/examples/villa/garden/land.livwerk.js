@@ -12,14 +12,19 @@ export const groundAt = (x, z) => {
 }
 const covered = (x, z) => x > -13.05 && x < 14.05 && z > -9 && z < 20.85
 
+const xs = [], zs = []
+for (let x = -90; x < 90; x += abs(x) < 30 ? 0.5 : 2.5) xs.push(x)
+for (let z = -30; z < 60; z += z > 14 && z < 34 ? 0.45 : 1.5) zs.push(z)
+const turfAt = (x, z) => {
+  const i = xs.findLastIndex((v) => v <= x), j = zs.findLastIndex((v) => v <= z), [a, b, c, d] = [xs[i], xs[i + 1], zs[j], zs[j + 1]], u = (x - a) / (b - a), v = (d - z) / (d - c), p = groundAt(a, d), q = groundAt(b, c)
+  return u > v ? p + (groundAt(b, d) - p) * (u - v) + (q - p) * v : p + (groundAt(a, c) - p) * (v - u) + (q - p) * u
+}
+
 export const lawn = () => {
-  const xs = [], zs = []
-  for (let x = -90; x < 90; x += abs(x) < 30 ? 0.5 : 2.5) xs.push(x)
-  for (let z = -30; z < 60; z += z > 14 && z < 34 ? 0.45 : 1.5) zs.push(z)
   const m = { pos: [], uv: [], color: null, tris: [] }, rocks = { pos: [], uv: [], color: null, tris: [] }
   const cell = (into, a, b, c, d) => { const n = into.pos.length; for (const [x, z] of [[a, d], [b, d], [b, c], [a, c]]) { into.pos.push([x, groundAt(x, z), z]); into.uv.push([x, z]) } into.tris.push(n, n + 1, n + 2, n, n + 2, n + 3) }
   for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) { const x = (xs[i] + xs[i + 1]) / 2, z = (zs[j] + zs[j + 1]) / 2; if (!covered(x, z)) cell(z - shoreAt(x) > 0.4 ? rocks : m, xs[i], xs[i + 1], zs[j], zs[j + 1]) }
-  const turf = look({ name: "turf", color: "#3a4622", rough: 0.98, tile: 9, on: [{ noise: 900, color: "#4d5328", mix: 0.7 }, { noise: 220, color: "#2c3819", mix: 0.6 }, { noise: 34, color: "#525c2c", mix: 0.5, bump: 8 }] })
+  const turf = look({ name: "turf", color: "#3a4622", rough: 0.98, tile: 9, size: 2048, on: [{ noise: 900, color: "#4d5328", mix: 0.7 }, { noise: 220, color: "#2c3819", mix: 0.6 }, { noise: 35, color: "#525c2c", mix: 0.5, bump: 8 }] })
   skin("cliffside", rocks, look({ name: "cliff", color: "#7d6a55", rough: 0.95, tile: 8, on: [{ noise: [900, 240], color: "#5d4d3d", mix: 0.6, bump: 40 }] }), 60)
   return skin("lawn", m, turf, 80)
 }
@@ -36,8 +41,8 @@ const tuft = (seed) => {
 }
 export const grass = (area, count) => {
   const [x0, x1, z0, z1] = area, r = dice(77), list = []
-  for (let i = 0; i < count; i++) { const x = x0 + (x1 - x0) * r(), z = z0 + (z1 - z0) * r(); if (!covered(x, z) && z < shoreAt(x) + 0.5) list.push({ at: [x, groundAt(x, z) - 0.004, z], spin: 360 * r(), scale: 0.8 + 0.7 * r(), kind: Math.floor(4 * r()) }) }
-  return crowd("grass", [1, 2, 3, 4].map(tuft), list)
+  for (let i = 0; i < count; i++) { const x = x0 + (x1 - x0) * r(), z = z0 + (z1 - z0) * r(); if (!covered(x, z) && z < shoreAt(x) + 0.5) list.push({ at: [x, turfAt(x, z) - 0.004, z], spin: 360 * r(), scale: 0.8 + 0.7 * r(), kind: Math.floor(4 * r()) }) }
+  return crowd("grass", [1, 2, 3, 4].map(tuft), list.filter(({ at: [x, , z] }) => z < shoreAt(x) - 0.1 && !(x > -13.2 && x < 14.2 && z < 21.1)))
 }
 
 const isle = (cx, cz, r, tall, seed, turn) => {

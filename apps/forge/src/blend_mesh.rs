@@ -122,7 +122,7 @@ pub fn world(ob: &View) -> Result<M4, ApiError> {
     let mut chain = vec![*ob];
     while let Some(p) = chain.last().unwrap().deref("parent", "Object")? {
         if chain.len() > 64 {
-            return Err(bad("父物体套了超过 64 层(或者成了环)"));
+            return Err(bad("More than 64 levels of parents (or a loop)"));
         }
         chain.push(p);
     }
@@ -131,7 +131,7 @@ pub fn world(ob: &View) -> Result<M4, ApiError> {
         if i + 1 < chain.len() {
             let pt = o.int("partype")?;
             if pt != 0 {
-                return Err(bad(format!("物体 {} 挂在父物体的骨头 / 顶点上(partype {pt}),还不会算", crate::cmd_blend::id_name(o)?)));
+                return Err(bad(format!("Object {} hangs on a bone or vertex of its parent (partype {pt}), which is not supported", crate::cmd_blend::id_name(o)?)));
             }
             let pi = o.f32n("parentinv", 16)?;
             let pinv: M4 = [[pi[0], pi[1], pi[2], pi[3]], [pi[4], pi[5], pi[6], pi[7]], [pi[8], pi[9], pi[10], pi[11]], [pi[12], pi[13], pi[14], pi[15]]];
@@ -166,28 +166,28 @@ pub fn read_mesh(me: &View) -> Result<BMesh, ApiError> {
     let [nv, _, nf, nl] = attr::counts(me)?;
     let attrs = attr::all(me)?;
     let Some(pa) = attr::find(&attrs, attr::POINT, "position", attr::FLOAT3) else {
-        return Err(bad("网格没有 position 层:3.5 以前的存档(顶点还在 MVert 里),这条读法不认").hint("file.load 加 scene: true 能读老布局;或在 Blender 4.x 里打开再存一遍"));
+        return Err(bad("The mesh has no position layer: files before 3.5 keep vertices in MVert, which this reader does not support").hint("file.load with scene: true reads the old layout; or open and save it again in Blender 4.x"));
     };
     let mut pos: Vec<[f32; 3]> = (0..nv).map(|i| pa.f32s::<3>(i)).collect();
-    let offs_name = me.pick(&["poly_offset_indices", "face_offset_indices"]).ok_or_else(|| bad("网格没有面的起点表(布局还不认)"))?;
-    let offs = if nf == 0 { vec![0] } else { i32s(b.bytes_at(me.ptr(offs_name)?).ok_or_else(|| bad("面的起点表没有数据"))?, b.le) };
+    let offs_name = me.pick(&["poly_offset_indices", "face_offset_indices"]).ok_or_else(|| bad("The mesh has no face offsets (layout not supported yet)"))?;
+    let offs = if nf == 0 { vec![0] } else { i32s(b.bytes_at(me.ptr(offs_name)?).ok_or_else(|| bad("The face offsets have no data"))?, b.le) };
     let cv: Vec<i32> = match attr::find(&attrs, attr::CORNER, ".corner_vert", attr::INT32) {
         Some(a) => (0..nl).map(|i| a.u32(i) as i32).collect(),
         None if nl == 0 => Vec::new(),
-        None => return Err(bad("网格没有 .corner_vert 层(3.6 以前的布局,这条读法不认)").hint("file.load 加 scene: true 能读老布局")),
+        None => return Err(bad("The mesh has no .corner_vert layer (layout before 3.6, not supported by this reader)").hint("file.load with scene: true reads the old layout")),
     };
     if offs.len() < nf + 1 || cv.len() < nl {
-        return Err(bad("面的起点表或角的顶点表比计数短"));
+        return Err(bad("The face offsets or corner vertices are shorter than their counts"));
     }
     let mut faces = Vec::with_capacity(nf);
     for f in 0..nf {
         let (s, e) = (offs[f], offs[f + 1]);
         if s < 0 || e < s || e as usize > nl {
-            return Err(bad(format!("第 {f} 个面的起点表越界")));
+            return Err(bad(format!("Face {f}: offset out of range")));
         }
         let vs: Vec<u32> = cv[s as usize..e as usize].iter().map(|v| *v as u32).collect();
         if vs.iter().any(|v| *v as usize >= nv) {
-            return Err(bad(format!("第 {f} 个面的顶点号越界")));
+            return Err(bad(format!("Face {f}: vertex out of range")));
         }
         faces.push(vs);
     }
@@ -213,7 +213,7 @@ pub fn read_mesh(me: &View) -> Result<BMesh, ApiError> {
                     continue;
                 }
                 if !k.text("vgroup")?.is_empty() {
-                    notes.push(format!("形态键 {} 按顶点组限制,没混进去", k.text("name")?));
+                    notes.push(format!("Shape key {} is limited to a vertex group and was not applied", k.text("name")?));
                     continue;
                 }
                 let rel = kbs.get(k.int("relative")?.max(0) as usize).unwrap_or(r);
@@ -224,7 +224,7 @@ pub fn read_mesh(me: &View) -> Result<BMesh, ApiError> {
                             p[c] += w * (kd[3 * i + c] - rd[3 * i + c]);
                         }
                     }
-                    notes.push(format!("形态键 {} 权重 {w} 已混进去", k.text("name")?));
+                    notes.push(format!("Shape key {} was applied with weight {w}", k.text("name")?));
                 }
             }
         }

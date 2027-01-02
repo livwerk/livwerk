@@ -17,12 +17,12 @@ pub struct Sealed {
 
 #[cfg(target_arch = "wasm32")]
 pub fn seal(_: &[u8], path: &Path) -> Result<Sealed, ApiError> {
-    Err(ApiError::new("fmesh", format!("网页版写不了 {}", path.display())).hint("存 .glb,或者用命令行的 livwerk"))
+    Err(ApiError::new("fmesh", format!("The web version cannot write {}", path.display())).hint("Save a .glb, or use the livwerk command line"))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn seal(glb: &[u8], path: &Path) -> Result<Sealed, ApiError> {
-    let bad = |e: String| ApiError::new("fmesh", format!("存不成 {}:{e}", path.display())).with("path", path.display().to_string()).hint(".fmesh 只装不会动的场景模型;带骨架、动作、形态键的存 .glb");
+    let bad = |e: String| ApiError::new("fmesh", format!("Cannot save {}: {e}", path.display())).with("path", path.display().to_string()).hint(".fmesh holds only still scene models. Save skeletons, animation and shape keys as .glb");
     let name = path.file_stem().and_then(|n| n.to_str()).unwrap_or("model");
     let room = std::env::temp_dir().join(format!("livwerk-fmesh-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&room);
@@ -32,9 +32,9 @@ pub fn seal(glb: &[u8], path: &Path) -> Result<Sealed, ApiError> {
     let made = engine_fmesh::bake::bake(&[&from], &out, &opt);
     let pictures: Vec<(String, Vec<u8>)> = std::fs::read_dir(out.join("tex")).into_iter().flatten().flatten().filter_map(|f| Some((f.file_name().into_string().ok()?, std::fs::read(f.path()).ok()?))).collect();
     let _ = std::fs::remove_dir_all(&room);
-    let (doc, lines) = made.map_err(bad)?.pop().ok_or_else(|| bad("里面没有网格".into()))?;
+    let (doc, lines) = made.map_err(bad)?.pop().ok_or_else(|| bad("it has no mesh".into()))?;
     let bytes = doc.bytes();
-    let back = Doc::read(&bytes).map_err(|e| bad(format!("刚写的读不回来:{e}")))?;
+    let back = Doc::read(&bytes).map_err(|e| bad(format!("what was written cannot be read back: {e}")))?;
     let heavy: usize = pictures.iter().map(|p| p.1.len()).sum();
     let error = lines.iter().map(|l| l.off.pos).fold(0f32, f32::max) * 1000.0;
     let told = json!({"mesh_bytes": bytes.len(), "picture_bytes": heavy, "pictures": pictures.len(), "protos": back.protos.len(), "placed": back.placed.len(), "error_mm": error});

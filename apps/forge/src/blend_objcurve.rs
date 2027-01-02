@@ -46,7 +46,7 @@ impl Scene<'_> {
                 continue;
             }
             if st != "HookModifierData" {
-                self.odd.borrow_mut().insert(format!("{}(曲线上的 {} 修改器没算)", crate::cmd_blend::id_name(&o)?, st.strip_suffix("ModifierData").unwrap_or(st)));
+                self.odd.borrow_mut().insert(format!("{} (the {} modifier on the curve was not applied)", crate::cmd_blend::id_name(&o)?, st.strip_suffix("ModifierData").unwrap_or(st)));
                 continue;
             }
             let Some(h) = b.view_as(b.addr_at(md.at), "HookModifierData")? else { continue };

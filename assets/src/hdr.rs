@@ -19,7 +19,7 @@ fn rgbe(p: [u8; 4]) -> [f32; 3] {
 
 pub fn parse_hdr(bytes: &[u8]) -> Result<HdrImage, String> {
     if !is_hdr(bytes) {
-        return Err("不是 Radiance 的 .hdr(开头不是 #?RADIANCE)".to_string());
+        return Err("Not a Radiance .hdr file (it does not start with #?RADIANCE)".to_string());
     }
     let mut at = 0;
     let mut line = || -> Option<&[u8]> {
@@ -30,28 +30,28 @@ pub fn parse_hdr(bytes: &[u8]) -> Result<HdrImage, String> {
     };
     let mut format_ok = false;
     loop {
-        let l = line().ok_or("文件头没完就断了")?;
+        let l = line().ok_or("The file ends inside the header")?;
         if l.is_empty() {
             break;
         }
         format_ok |= l == b"FORMAT=32-bit_rle_rgbe";
     }
     if !format_ok {
-        return Err("只认 FORMAT=32-bit_rle_rgbe 的 .hdr".to_string());
+        return Err("Only .hdr with FORMAT=32-bit_rle_rgbe is supported".to_string());
     }
-    let res = String::from_utf8_lossy(line().ok_or("缺分辨率那一行")?).to_string();
+    let res = String::from_utf8_lossy(line().ok_or("The line with the resolution is missing")?).to_string();
     let w: Vec<&str> = res.split_whitespace().collect();
     let (height, width) = match w[..] {
-        ["-Y", h, "+X", x] => (h.parse::<usize>().map_err(|_| format!("分辨率不对:{res}"))?, x.parse::<usize>().map_err(|_| format!("分辨率不对:{res}"))?),
-        _ => return Err(format!("只认 \"-Y 高 +X 宽\" 这种行序(从上到下、从左到右),文件里是 {res:?}")),
+        ["-Y", h, "+X", x] => (h.parse::<usize>().map_err(|_| format!("Invalid resolution: {res}"))?, x.parse::<usize>().map_err(|_| format!("Invalid resolution: {res}"))?),
+        _ => return Err(format!("Only the order \"-Y height +X width\" is supported (top to bottom, left to right), the file has {res:?}")),
     };
     if width == 0 || height == 0 || width > 1 << 15 || height > 1 << 15 {
-        return Err(format!("图的尺寸不对:{width} × {height}"));
+        return Err(format!("Invalid image size: {width} × {height}"));
     }
     let data = &bytes[at..];
     let mut rgb = Vec::with_capacity(width * height);
     let mut p = 0;
-    let short = || "像素数据不够".to_string();
+    let short = || "Too little pixel data".to_string();
     let mut row = vec![[0u8; 4]; width];
     for _ in 0..height {
         let head = data.get(p..p + 4).ok_or_else(short)?;
@@ -67,13 +67,13 @@ pub fn parse_hdr(bytes: &[u8]) -> Result<HdrImage, String> {
                         p += 1;
                         let end = x + (n - 128);
                         if end > width {
-                            return Err("游程超出一行".to_string());
+                            return Err("A run goes past the end of a row".to_string());
                         }
                         row[x..end].iter_mut().for_each(|px| px[c] = v);
                         x = end;
                     } else {
                         if n == 0 || x + n > width {
-                            return Err("游程超出一行".to_string());
+                            return Err("A run goes past the end of a row".to_string());
                         }
                         let src = data.get(p..p + n).ok_or_else(short)?;
                         row[x..x + n].iter_mut().zip(src).for_each(|(px, v)| px[c] = *v);

@@ -11,7 +11,7 @@ pub fn is_ktx2(b: &[u8]) -> bool {
 }
 
 fn u32_at(b: &[u8], o: usize) -> Result<u32, String> {
-    b.get(o..o + 4).map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]])).ok_or_else(|| "文件太短(头不全)".to_string())
+    b.get(o..o + 4).map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]])).ok_or_else(|| "The file is too short (incomplete header)".to_string())
 }
 
 fn u64_at(b: &[u8], o: usize) -> Result<u64, String> {
@@ -46,11 +46,11 @@ struct Head {
 
 fn head(b: &[u8]) -> Result<Head, String> {
     if !is_ktx2(b) {
-        return Err("不是 KTX2".into());
+        return Err("Not a KTX2 file".into());
     }
     let (vk, w, h, depth, layers, faces, levels, scheme) = (u32_at(b, 12)?, u32_at(b, 20)?, u32_at(b, 24)?, u32_at(b, 28)?, u32_at(b, 32)?.max(1), u32_at(b, 36)?, u32_at(b, 40)?.max(1), u32_at(b, 44)?);
     if w == 0 || h == 0 || depth > 1 || faces > 1 {
-        return Err(format!("只认平面贴图(宽 {w}、高 {h}、深 {depth}、面 {faces})"));
+        return Err(format!("Only flat textures are supported (width {w}, height {h}, depth {depth}, faces {faces})"));
     }
     Ok(Head { vk, w, h, layers, levels, scheme })
 }
@@ -62,19 +62,19 @@ pub fn size(b: &[u8]) -> Result<(u32, u32), String> {
 fn level(b: &[u8], hd: &Head, i: u32) -> Result<Vec<u8>, String> {
     let at = 80 + 24 * i as usize;
     let (off, len) = (u64_at(b, at)? as usize, u64_at(b, at + 8)? as usize);
-    let raw = b.get(off..off.checked_add(len).ok_or("某一级越界")?).ok_or_else(|| format!("第 {i} 级越界"))?;
+    let raw = b.get(off..off.checked_add(len).ok_or("A level is out of range")?).ok_or_else(|| format!("Level {i} is out of range"))?;
     Ok(match hd.scheme {
         0 => raw.to_vec(),
         2 => {
             use std::io::Read;
             let mut src = raw;
-            let mut d = ruzstd::decoding::StreamingDecoder::new(&mut src).map_err(|e| format!("zstd 解不开:{e}"))?;
+            let mut d = ruzstd::decoding::StreamingDecoder::new(&mut src).map_err(|e| format!("Cannot decompress zstd: {e}"))?;
             let mut out = Vec::new();
-            d.read_to_end(&mut out).map_err(|e| format!("zstd 解不开:{e}"))?;
+            d.read_to_end(&mut out).map_err(|e| format!("Cannot decompress zstd: {e}"))?;
             out
         }
-        3 => miniz_oxide::inflate::decompress_to_vec_zlib(raw).map_err(|e| format!("zlib 解不开:{e:?}"))?,
-        s => return Err(format!("超压缩方式 {s} 不认")),
+        3 => miniz_oxide::inflate::decompress_to_vec_zlib(raw).map_err(|e| format!("Cannot decompress zlib: {e:?}"))?,
+        s => return Err(format!("Supercompression {s} is not supported")),
     })
 }
 
@@ -108,7 +108,7 @@ pub fn check(b: &[u8]) -> Result<(), String> {
     }
     let hd = head(b)?;
     if block_format(hd.vk).is_none() && !matches!(hd.vk, 9 | 15 | 16 | 22 | 23 | 29 | 37 | 43 | 44 | 50) {
-        return Err(format!("像素格式 vkFormat {} 不认(认 Basis Universal、RGBA8 / BGRA8 / RGB8 / RG8 / R8、BC1–5、BC7)", hd.vk));
+        return Err(format!("Pixel format vkFormat {} is not supported. Supported: Basis Universal, RGBA8 / BGRA8 / RGB8 / RG8 / R8, BC1–5, BC7", hd.vk));
     }
     level(b, &hd, hd.levels - 1).map(|_| ())
 }
@@ -141,7 +141,7 @@ pub fn blocks(b: &[u8]) -> Result<Option<Blocks>, String> {
         let want = (w.div_ceil(4) * h.div_ceil(4) * 16) as usize;
         let mut d = level(b, &hd, i)?;
         if d.len() < want {
-            return Err(format!("第 {i} 级数据不够({} 字节,要 {want})", d.len()));
+            return Err(format!("Level {i} has too little data ({} bytes, needs {want})", d.len()));
         }
         d.truncate(want);
         levels.push(d);
@@ -153,14 +153,14 @@ pub fn blocks(b: &[u8]) -> Result<Option<Blocks>, String> {
 }
 
 pub fn decode_blocks(vk: u32, w: u32, h: u32, data: &[u8]) -> Result<Rgba, String> {
-    let (bs, f) = block_format(vk).ok_or_else(|| format!("压缩格式 vkFormat {vk} 不认(认 BC1–5、BC7)"))?;
+    let (bs, f) = block_format(vk).ok_or_else(|| format!("Compressed format vkFormat {vk} is not supported. Supported: BC1–5, BC7"))?;
     let (wu, hu) = (w as usize, h as usize);
     let need = wu.div_ceil(4) * hu.div_ceil(4) * bs;
     if data.len() < need {
-        return Err(format!("压缩块的数据不够({} 字节,要 {need})", data.len()));
+        return Err(format!("Too little block data ({} bytes, needs {need})", data.len()));
     }
     let mut px = vec![0u32; wu * hu];
-    f(&data[..need], wu, hu, &mut px).map_err(|e| format!("解块失败:{e}"))?;
+    f(&data[..need], wu, hu, &mut px).map_err(|e| format!("Cannot decode blocks: {e}"))?;
     let mut out = Vec::with_capacity(wu * hu * 4);
     for p in px {
         let [bb, g, r, a] = p.to_le_bytes();
@@ -182,10 +182,10 @@ pub fn decode(b: &[u8]) -> Result<Rgba, String> {
     if let Some((bs, f)) = block_format(vk) {
         let per_layer = wu.div_ceil(4) * hu.div_ceil(4) * bs;
         if level.len() < per_layer * layers as usize {
-            return Err(format!("第 0 级数据不够({} 字节,要 {})", level.len(), per_layer * layers as usize));
+            return Err(format!("Level 0 has too little data ({} bytes, needs {})", level.len(), per_layer * layers as usize));
         }
         let mut px = vec![0u32; n];
-        f(&level[..per_layer], wu, hu, &mut px).map_err(|e| format!("解块失败:{e}"))?;
+        f(&level[..per_layer], wu, hu, &mut px).map_err(|e| format!("Cannot decode blocks: {e}"))?;
         for p in px {
             let [bb, g, r, a] = p.to_le_bytes();
             out.extend([r, g, bb, a]);
@@ -197,10 +197,10 @@ pub fn decode(b: &[u8]) -> Result<Rgba, String> {
         23 | 29 => 3,
         16 | 22 => 2,
         9 | 15 => 1,
-        _ => return Err(format!("像素格式 vkFormat {vk} 不认(认 RGBA8 / BGRA8 / RGB8 / RG8 / R8、BC1–5、BC7)")),
+        _ => return Err(format!("Pixel format vkFormat {vk} is not supported. Supported: RGBA8 / BGRA8 / RGB8 / RG8 / R8, BC1–5, BC7")),
     };
     if level.len() < n * per {
-        return Err(format!("第 0 级数据不够({} 字节,要 {})", level.len(), n * per));
+        return Err(format!("Level 0 has too little data ({} bytes, needs {})", level.len(), n * per));
     }
     for p in level[..n * per].chunks_exact(per) {
         out.extend(match (vk, per) {

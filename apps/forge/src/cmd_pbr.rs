@@ -93,7 +93,7 @@ fn from_image(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     let t = crate::imgfile::shrink(t, args::u(a, "size", 2048).clamp(64, 8192));
     let (n, m) = (t.w as usize, t.h as usize);
     if n < 32 || m < 32 {
-        return Err(ApiError::bad_args(format!("图太小:{n} × {m}")));
+        return Err(ApiError::bad_args(format!("The image is too small: {n} × {m}")));
     }
     let lut = lut();
     let mut c: Vec<V3> = t.px.chunks_exact(4).map(|p| [lut[p[0] as usize], lut[p[1] as usize], lut[p[2] as usize]]).collect();

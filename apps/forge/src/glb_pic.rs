@@ -27,7 +27,7 @@ fn jpeg(t: &Tex, quality: u8) -> Result<Vec<u8>, ApiError> {
     let rgb: Vec<u8> = t.px.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
     let mut out = Vec::new();
     let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality);
-    image::ImageEncoder::write_image(enc, &rgb, t.w, t.h, image::ExtendedColorType::Rgb8).map_err(|e| bad(format!("JPEG 编码失败:{e}")))?;
+    image::ImageEncoder::write_image(enc, &rgb, t.w, t.h, image::ExtendedColorType::Rgb8).map_err(|e| bad(format!("Cannot encode JPEG: {e}")))?;
     Ok(out)
 }
 

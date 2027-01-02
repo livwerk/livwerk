@@ -31,10 +31,10 @@ impl Bad {
 impl std::fmt::Display for Bad {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Bad::New(v) => write!(f, "文件版本太新(主版本 {v},这个程序最多认 {}):更新程序", frame::MAJOR),
-            Bad::Old(v) => write!(f, "文件版本太旧(主版本 {v},这个程序从 {} 认起):先用 Forge 转换", frame::OLDEST),
-            Bad::Unknown(t, v) => write!(f, "文件里有必须认识的段 {t}(第 {v} 版),这个程序不认识:更新程序"),
-            Bad::Broken(s) => write!(f, "文件坏了:{s}"),
+            Bad::New(v) => write!(f, "The file is too new (major version {v}, this program reads up to {}). Update the program", frame::MAJOR),
+            Bad::Old(v) => write!(f, "The file is too old (major version {v}, this program reads from {} on). Convert it with Forge first", frame::OLDEST),
+            Bad::Unknown(t, v) => write!(f, "The file needs section {t} (version {v}), which this program does not know. Update the program"),
+            Bad::Broken(s) => write!(f, "The file is damaged: {s}"),
         }
     }
 }
@@ -61,7 +61,7 @@ pub fn beside(glb: &Path) -> Option<PathBuf> {
 }
 
 fn say(glb: &Path, why: &str) {
-    let then = if glb.is_file() { ";改读 GLB" } else { ",旁边也没有 GLB 可退" };
+    let then = if glb.is_file() { "; reading the GLB instead" } else { ", and there is no GLB beside it" };
     eprintln!("FMESH {}:{why}{then}", glb.file_name().unwrap_or_default().to_string_lossy());
 }
 
@@ -81,7 +81,7 @@ fn paired(glb: &Path) -> Option<Vec<u8>> {
         m => Some(m.ok()),
     };
     if now.is_some_and(|m| told.iter().find(|x| x.0 == "mark").map(|x| x.1.clone()) != m) {
-        say(glb, "GLB 改过,.fmesh 是旧的,该重烘");
+        say(glb, "the GLB has changed and the .fmesh is outdated; bake it again");
         return None;
     }
     Some(signed(b, glb))
@@ -130,7 +130,7 @@ pub fn opened(h: &packed::Held) {
 
 pub fn raw_model(b: &[u8]) -> Result<Model, String> {
     match origin(b).filter(|g| !baked(g) && g.is_file()) {
-        Some(glb) => crate::load_glb(&std::fs::read(&glb).map_err(|e| format!("读不了 {}:{e}", glb.display()))?),
+        Some(glb) => crate::load_glb(&std::fs::read(&glb).map_err(|e| format!("Cannot read {}: {e}", glb.display()))?),
         None => plain::plain(&still_model(b)?),
     }
 }

@@ -60,15 +60,15 @@ impl Doubt {
             }
         };
         for (ty, n) in &s.unsupported {
-            put(format!("不求值的约束「{}」", con_name(*ty)), *n);
+            put(format!("constraint type “{}” is not evaluated", con_name(*ty)), *n);
         }
-        put("柔性骨的形状当目标、但算不了的(那根骨在别的骨架上 / 形状参数的驱动器没算成;按直的骨算)".into(), s.bbone_targets);
-        put("骨架约束用双四元数(按线性算)".into(), s.dq_armature);
-        put("取不到的目标(骨架外面读不了的物体 / 顶点组)".into(), s.missing);
-        put("没算成的驱动器".into(), s.drivers_failed);
-        put("要 Python 才能算的驱动器管着的骨".into(), s.python_bones);
-        put("约束对着的别的骨架 / 物体那边有算不准的成分".into(), s.outside_doubt);
-        put("依赖成环".into(), s.cycles);
+        put("a bendy bone shape as target that cannot be computed (the bone is in another armature, or a driver of its shape failed); treated as straight".into(), s.bbone_targets);
+        put("armature constraint with dual quaternions (computed linearly)".into(), s.dq_armature);
+        put("missing target (an unreadable object or vertex group outside the armature)".into(), s.missing);
+        put("a driver that failed".into(), s.drivers_failed);
+        put("a bone driven by a driver that needs Python".into(), s.python_bones);
+        put("a constraint target in another armature or object that is inexact itself".into(), s.outside_doubt);
+        put("a dependency loop".into(), s.cycles);
     }
 
     fn deform_hit(&self, a: &Arm) -> usize {
@@ -89,13 +89,13 @@ fn pick_slot(a: &Arm, act: &Act) -> Option<i64> {
 fn curve_note(bound: &Bound, moves: bool) -> String {
     let mut s = String::new();
     if bound.strangers + bound.other_props > 0 {
-        s += &format!(";{} 条曲线的骨不在这副骨架里、{} 条管的是用不上的属性(自定义形状、柔性骨 …)", bound.strangers, bound.other_props);
+        s += &format!("; {} curves name bones this armature lacks, {} drive properties that are not used (custom shapes, bendy bones …)", bound.strangers, bound.other_props);
     }
     if bound.non_bone > 0 {
-        s += &format!(";{} 条曲线管的不是骨{}", bound.non_bone, if moves { "(其中骨架物体自己的移动 / 旋转 / 缩放记进了骨架物体那一节的轨道)" } else { "" });
+        s += &format!("; {} curves do not drive bones{}", bound.non_bone, if moves { " (the location, rotation and scale of the armature object itself went to the track of its node)" } else { "" });
     }
     if bound.with_mods + bound.eased > 0 {
-        s += &format!(";{} 条曲线带这里不认的修改器(噪声、包络 …)没算、{} 条有缓动型的键按直线算", bound.with_mods, bound.eased);
+        s += &format!("; {} curves have modifiers that are not supported (noise, envelope …) and were ignored, {} have easing keys treated as linear", bound.with_mods, bound.eased);
     }
     s
 }
@@ -115,7 +115,7 @@ fn baked_jobs(a: &Arm, z: &Baked, notes: &mut Vec<String>) -> Option<Vec<Job>> {
         let (Some(p), Some(w), Some(fr)) = (z.get(&format!("pose/{r}/{c}")), z.get(&format!("world/{r}/{c}")), z.get(&format!("frames/{r}/{c}")).and_then(|x| x.f32s())) else { continue };
         let nf = fr.len();
         let (Some(pm), Some(wm)) = (mats(p, nf * names.len()), mats(w, nf)) else {
-            notes.push(format!("烘好的姿势里片段 {cname} 的数组大小对不上,没用"));
+            notes.push(format!("Baked pose {cname} has arrays of the wrong size and was not used"));
             continue;
         };
         let frames: Vec<Vec<M4>> = (0..nf).map(|f| {
@@ -128,12 +128,12 @@ fn baked_jobs(a: &Arm, z: &Baked, notes: &mut Vec<String>) -> Option<Vec<Job>> {
             pose
         }).collect();
         let moves = wm.windows(2).any(|x| x[0].iter().flatten().zip(x[1].iter().flatten()).any(|(u, v)| (u - v).abs() > 1e-6));
-        let note = format!("动作 {cname} → 片段:第 {} … {} 帧,用的是 Blender 逐帧烘好的姿势(约束 / IK / 驱动器的结果都在里面)", fr.first().copied().unwrap_or(0.0), fr.last().copied().unwrap_or(0.0));
+        let note = format!("Action {cname} → clip: frames {} … {}, using the poses Blender baked frame by frame (constraints, IK and drivers included)", fr.first().copied().unwrap_or(0.0), fr.last().copied().unwrap_or(0.0));
         out.push(Job { name: cname.clone(), frames, worlds: moves.then_some(wm), times: fr.iter().map(|f| (f - fr[0]) / fps).collect(), note, f0: fr.first().copied().unwrap_or(0.0), assigned: false, morph: Vec::new() });
     }
     let missing = slot.iter().filter(|s| s.is_none()).count();
     if missing > 0 {
-        notes.push(format!("骨架 {}:烘好的姿势里有 {missing} 根骨在这份文件的骨架里找不到(文件和烘的时候不是同一份?)", a.ob_name));
+        notes.push(format!("Armature {}: {missing} baked bones are not in this file (was it baked from another version?)", a.ob_name));
     }
     Some(out)
 }
@@ -157,7 +157,7 @@ pub fn build<'a>(b: &'a Blend, id: &str, arms: &'a [Arm], acts: &'a [Act], used:
         let mut doubt = Doubt::default();
         let poses: Vec<M4> = a.chans.iter().zip(&a.bones).map(|(c, x)| c.as_ref().map_or(x.arm, |c| c.pose)).collect();
         if poses.iter().any(|m| !m.iter().flatten().all(|v| v.is_finite()) || m[3][3] == 0.0) {
-            notes.push(format!("骨架 {}:存档里的姿势矩阵是空的(这份存档没算过姿势),没有 .saved 片段", a.ob_name));
+            notes.push(format!("Armature {}: the file stores no pose matrices, so there is no .saved clip", a.ob_name));
         } else {
             jobs.push(Job { name: "saved".into(), frames: vec![poses], worlds: None, times: vec![0.0], note: String::new(), f0: 0.0, assigned: false, morph: Vec::new() });
         }
@@ -165,7 +165,7 @@ pub fn build<'a>(b: &'a Blend, id: &str, arms: &'a [Arm], acts: &'a [Act], used:
         let has_bake = from_bake.is_some();
         jobs.extend(from_bake.into_iter().flatten());
         if baked.is_some() && !has_bake {
-            notes.push(format!("骨架 {}:烘好的姿势里没有它,动作照常由 livwerk 自己求值", a.ob_name));
+            notes.push(format!("Armature {}: not among the baked poses. livwerk evaluates its actions itself", a.ob_name));
         }
         for act in acts.iter().filter(|_| !has_bake) {
             let assigned = a.action.is_some_and(|x| x.0 == act.addr);
@@ -181,7 +181,7 @@ pub fn build<'a>(b: &'a Blend, id: &str, arms: &'a [Arm], acts: &'a [Act], used:
             let (f0, f1) = (s.floor(), e.ceil());
             let n = (f1 - f0) as usize + 1;
             if n > MAX_FRAMES {
-                notes.push(format!("动作 {}:{n} 帧,超过 {MAX_FRAMES} 帧,没读", act.name));
+                notes.push(format!("Action {}: {n} frames, more than {MAX_FRAMES}. Not read", act.name));
                 continue;
             }
             let base = if assigned { blend_pose::stored(a) } else { vec![REST; a.bones.len()] };
@@ -206,9 +206,9 @@ pub fn build<'a>(b: &'a Blend, id: &str, arms: &'a [Arm], acts: &'a [Act], used:
                 frames.extend((0..n).map(|i| blend_pose::pose(a, &probe.vals(&base, f0 + i as f32))));
             }
             let moves = worlds.windows(2).any(|w| w[0].iter().flatten().zip(w[1].iter().flatten()).any(|(x, y)| (x - y).abs() > 1e-6));
-            let mut note = format!("动作 {} → 片段 {rn}.{}:第 {f0} … {f1} 帧、{} 条曲线", act.name, act.name, probe.used);
+            let mut note = format!("Action {} → clip {rn}.{}: frames {f0} … {f1}, {} curves", act.name, act.name, probe.used);
             if unkeyed > 0 {
-                note += &format!(";{unkeyed} 根骨在这个动作里没有键,按静止姿势放(它不是物体上挂着的动作)");
+                note += &format!("; {unkeyed} bones have no keys in this action and stay at rest (it is not the action assigned to the object)");
             }
             note += &curve_note(&probe, moves);
             let mut tracks: Vec<Cols> = Vec::new();
@@ -233,7 +233,7 @@ pub fn build<'a>(b: &'a Blend, id: &str, arms: &'a [Arm], acts: &'a [Act], used:
                     f.extend(extra);
                 }
             }
-            notes.push(format!("骨架 {}:{} 根参与变形的柔性骨(B-Bone)按接缝拆成了 {} 个关节(名字 = 骨名#序号),顶点对它的权重按在骨上的位置分给相邻两个接缝 —— 同 Blender 的算法(弯的映射方式按直的算)", a.ob_name, segs.len(), extra_bones.len()));
+            notes.push(format!("Armature {}: {} deforming bendy bones were split at their seams into {} joints (named bone#index). Vertex weights go to the two nearest seams, as in Blender (curved mapping is treated as straight)", a.ob_name, segs.len(), extra_bones.len()));
             export = Arm { ob: a.ob, ob_name: a.ob_name.clone(), data_name: a.data_name.clone(), world: a.world, bones: a.bones.iter().cloned().chain(extra_bones).collect(), chans: (0..n).map(|_| None).collect(), action: None, drivers: 0, driven: vec![false; n], nla: 0, chan_order: Vec::new(), drv: Default::default() };
             &export
         };
@@ -241,7 +241,7 @@ pub fn build<'a>(b: &'a Blend, id: &str, arms: &'a [Arm], acts: &'a [Act], used:
         let (parents, moved, _) = blend_pose::export_parents(ea, &sets);
         out.rigs.push((rn.clone(), blend_pose::rig(ea, &parents, &mut notes)));
         if moved > 0 {
-            notes.push(format!("骨架 {}:{moved} 根骨相对父骨带切变(父骨拉伸得不均匀、它又不照常继承缩放),每根骨一组平移旋转缩放表示不了:导出时改挂到骨架物体那一节上、记骨架坐标里的值,姿势不变", a.ob_name));
+            notes.push(format!("Armature {}: {moved} bones are sheared against their parent (the parent stretches unevenly and they do not inherit scale the usual way), which one set of translation, rotation and scale cannot hold. They are exported under the armature node in armature space; the pose is unchanged", a.ob_name));
         }
         for j in jobs {
             let (mut c, sheared) = blend_pose::clip(ea, &parents, &rn, &j.frames, &j.times, j.worlds.as_deref());
@@ -262,15 +262,15 @@ pub fn build<'a>(b: &'a Blend, id: &str, arms: &'a [Arm], acts: &'a [Act], used:
             }
             let mut note = j.note;
             if sheared > 0 {
-                let what = format!("{sheared} 根骨有的帧在骨架坐标里也带切变,表示不了,取了近似");
-                note = if note.is_empty() { format!("片段 {rn}.{}:{what}", j.name) } else { format!("{note};{what}") };
+                let what = format!("{sheared} bones are sheared in armature space too on some frames. Those are approximated");
+                note = if note.is_empty() { format!("Clip {rn}.{}: {what}", j.name) } else { format!("{note};{what}") };
             }
             if j.name == "saved" && c.tracks.is_empty() {
-                notes.push(format!("骨架 {}:存档那一刻就是静止姿势,没有 .saved 片段", a.ob_name));
+                notes.push(format!("Armature {}: the saved state is the rest pose, so there is no .saved clip", a.ob_name));
                 continue;
             }
             if !note.is_empty() {
-                notes.push(if j.name == "saved" { note } else { format!("{note}、{} 条轨道", c.tracks.len()) });
+                notes.push(if j.name == "saved" { note } else { format!("{note}, {} tracks", c.tracks.len()) });
             }
             out.clips.push((format!("{rn}.{}", j.name), c));
         }
@@ -281,7 +281,7 @@ pub fn build<'a>(b: &'a Blend, id: &str, arms: &'a [Arm], acts: &'a [Act], used:
     }
     let odd = sc.odd.borrow();
     if !odd.is_empty() {
-        out.notes.push(format!("约束对着的这些物体的摆放没算全:{}", odd.iter().cloned().collect::<Vec<_>>().join("、")));
+        out.notes.push(format!("The placement of these constraint targets is incomplete: {}", odd.iter().cloned().collect::<Vec<_>>().join("、")));
     }
 }
 
@@ -291,19 +291,19 @@ fn rig_notes(a: &Arm, solve: bool, doubt: &Doubt, sc: &Scene, k: usize, notes: &
     let fk = a.fk_ok();
     let by_keys_bad = a.bones.iter().zip(&fk).filter(|(x, ok)| x.deform() && !**ok).count();
     if solve && (ncon > 0 || !a.drv.list.is_empty()) {
-        let mut s = format!("骨架 {}:动作片段里约束 / IK / 驱动器照 Blender 的算法求了值({ncon} 条开着的约束、{} 棵 IK 树、{} 个驱动器)", a.ob_name, sc.plans[k].trees.len(), a.drv.list.len());
+        let mut s = format!("Armature {}: constraints, IK and drivers were evaluated as in Blender ({ncon} active constraints, {} IK trees, {} drivers)", a.ob_name, sc.plans[k].trees.len(), a.drv.list.len());
         let hit = doubt.deform_hit(a);
         if hit > 0 || !doubt.why.is_empty() {
-            s += &format!(";{deform} 根参与变形的骨里 {hit} 根(自己或它依赖的骨)有算不准的成分:{}", doubt.why.iter().map(|(w, n)| format!("{w} × {n}")).collect::<Vec<_>>().join("、"));
+            s += &format!("; of {deform} deforming bones, {hit} (or bones they depend on) have inexact parts: {}", doubt.why.iter().map(|(w, n)| format!("{w} × {n}")).collect::<Vec<_>>().join("、"));
         }
         if a.drv.python > 0 {
-            s += &format!(";{} 个驱动器的表达式要 Python 才能算,没求值(它们管的属性用存档里的值)", a.drv.python);
+            s += &format!("; {} drivers need Python and were not evaluated (their properties keep the saved values)", a.drv.python);
         }
         notes.push(s);
     } else if by_keys_bad > 0 {
-        notes.push(format!("骨架 {}:{deform} 根参与变形的骨里 {by_keys_bad} 根(或它们的上级)靠约束 / IK / 驱动器动 —— 这次没求值(constraints: false),动作片段放出来这些骨不对;.saved 是存档里存着的那一刻的姿势(Blender 存档时算好的,约束的结果在里面)", a.ob_name));
+        notes.push(format!("Armature {}: of {deform} deforming bones, {by_keys_bad} (or their parents) move by constraints, IK or drivers, which were not evaluated (constraints: false). These bones are wrong in the clips; .saved holds the pose Blender stored in the file, constraints included", a.ob_name));
     }
     if a.nla > 0 {
-        notes.push(format!("骨架 {}:有 {} 条 NLA 轨道(几段动作排在时间线上混着放),这里不混:每个动作各出各的片段", a.ob_name, a.nla));
+        notes.push(format!("Armature {} has {} NLA tracks (actions blended on a timeline). They are not blended here: each action gives its own clip", a.ob_name, a.nla));
     }
 }

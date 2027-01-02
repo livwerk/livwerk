@@ -83,7 +83,7 @@ impl StaticTexture {
     }
 
     fn fetched(&self) -> Result<Arc<Vec<u8>>, String> {
-        let Some(f) = &self.far else { return self.src.clone().ok_or_else(|| "没有原文件".to_string()) };
+        let Some(f) = &self.far else { return self.src.clone().ok_or_else(|| "no original file".to_string()) };
         let mut got = f.got.lock().unwrap();
         if let Some(b) = got.as_ref() {
             return Ok(b.clone());
@@ -97,9 +97,9 @@ impl StaticTexture {
             return p.clone();
         }
         let (w, h) = self.sizes[0];
-        let sized = |im: Rgba| if self.far.is_some() && (im.width, im.height) != (w, h) { Err("大小和记的不一样".to_string()) } else { Ok(im) };
+        let sized = |im: Rgba| if self.far.is_some() && (im.width, im.height) != (w, h) { Err("the size differs from the recorded one".to_string()) } else { Ok(im) };
         let base = self.fetched().and_then(|b| img::decode(&b)).and_then(sized).unwrap_or_else(|e| {
-            eprintln!("贴图 {}:{e}", self.name);
+            eprintln!("Texture {}: {e}", self.name);
             Rgba { width: w, height: h, data: [255, 0, 255, 255].repeat(w as usize * h as usize) }
         });
         held.insert(Arc::new(img::mip_chain(base))).clone()

@@ -27,15 +27,15 @@ pub fn is_splat(prim: &Value) -> bool {
 pub fn read(g: &Glb, prim: &Value) -> Result<Cloud, String> {
     let (e, at) = (&prim["extensions"][KEY], &prim["attributes"]);
     if let Some(k) = e["kernel"].as_str().filter(|k| *k != "ellipse") {
-        return Err(format!("高斯的核 {k} 不认(认 ellipse)"));
+        return Err(format!("Splat kernel {k} is not supported (use ellipse)"));
     }
     let get = |k: &str, n: usize| -> Result<Option<Vec<f32>>, String> {
         let v = at.get(format!("{KEY}:{k}")).or_else(|| at.get(k)).and_then(Value::as_u64);
         let Some(i) = v else { return Ok(None) };
         let (nc, d) = g.floats(i as usize)?;
-        if nc == n { Ok(Some(d)) } else { Err(format!("高斯的 {k} 有 {nc} 个分量,要 {n} 个")) }
+        if nc == n { Ok(Some(d)) } else { Err(format!("Splat attribute {k} has {nc} components, needs {n}")) }
     };
-    let must = |k: &str, n: usize| get(k, n)?.ok_or_else(|| format!("高斯缺属性 {k}"));
+    let must = |k: &str, n: usize| get(k, n)?.ok_or_else(|| format!("Splats lack attribute {k}"));
     let v3 = |d: Vec<f32>| -> Vec<[f32; 3]> { d.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect() };
     let (pos, scale, opacity) = (v3(must("POSITION", 3)?), v3(must("SCALE", 3)?), must("OPACITY", 1)?);
     let rot: Vec<[f32; 4]> = must("ROTATION", 4)?.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect();
@@ -52,7 +52,7 @@ pub fn read(g: &Glb, prim: &Value) -> Result<Cloud, String> {
     }
     let n = pos.len();
     if n == 0 || scale.len() != n || opacity.len() != n || rot.len() != n || sh.iter().any(|s| s.len() != n) {
-        return Err("高斯各属性的个数不一样(或者一个都没有)".into());
+        return Err("Splat attributes differ in number (or there are none)".into());
     }
     Ok(Cloud { pos, rot, scale, opacity, sh, linear: e["colorSpace"].as_str().is_some_and(|s| s.starts_with("lin_")) })
 }

@@ -175,9 +175,9 @@ pub fn sheet(a: &Value, sc: &RScene, set: &Setup, w: u32, h: u32) -> Tex {
     size(&mut img, [x0 - 24.0 * u, y0 + tall], [x0 - 24.0 * u, y0], [x0 - 3.0 * u, y0], &say(e[1]), &p);
     size(&mut img, [x0 - 24.0 * u, y1 + deep], [x0 - 24.0 * u, y1], [x0 - 3.0 * u, y1], &say(e[2]), &p);
     let name = |img: &mut Tex, x: f32, y: f32, t: &str| { let f = 14.0 * u; text(img, x - wide(t, f) * 0.5, y, f, p.ink, t); };
-    name(&mut img, x0 + wide_ * 0.5, y0 + tall + 20.0 * u, "正视图");
-    name(&mut img, x1 + deep * 0.5, y0 + tall + 20.0 * u, "左视图");
-    name(&mut img, x0 + wide_ * 0.5, y1 + deep + 20.0 * u, "俯视图");
+    name(&mut img, x0 + wide_ * 0.5, y0 + tall + 20.0 * u, "Front view");
+    name(&mut img, x1 + deep * 0.5, y0 + tall + 20.0 * u, "Left view");
+    name(&mut img, x0 + wide_ * 0.5, y1 + deep + 20.0 * u, "Top view");
     let (bx, by) = (fw - m - 470.0 * u, fh - m - 66.0 * u);
     let area = [(x1 + deep + gap).max(fw * 0.62), m + 30.0 * u, fw - m - 24.0 * u, by - 34.0 * u];
     let d = norm_or([fm::sinf(rad(45.0)) * fm::cosf(rad(35.264)), fm::sinf(rad(35.264)), fm::cosf(rad(45.0)) * fm::cosf(rad(35.264))], Y);
@@ -194,9 +194,9 @@ pub fn sheet(a: &Value, sc: &RScene, set: &Setup, w: u32, h: u32) -> Tex {
     let k = grow(&area);
     let c = [(area[0] + area[2]) * 0.5, (area[1] + area[3]) * 0.5];
     take(&mut img, fwd, up, half, c[0] - half[0] * k, c[1] - half[1] * k, k);
-    name(&mut img, c[0], c[1] + half[1] * k + 24.0 * u, "轴测图");
+    name(&mut img, c[0], c[1] + half[1] * k + 24.0 * u, "Isometric view");
     frame(&mut img, bx, by, fw - m, fh - m, 1.6 * u);
-    let rows = [("名称", b["title"].as_str().unwrap_or("未命名").to_string()), ("外形", format!("{} × {} × {}", say(e[0]), say(e[2]), say(e[1]))), ("单位", "毫米".to_string()), ("件数", args::u(b, "parts", 1).to_string())];
+    let rows = [("Name", b["title"].as_str().unwrap_or("Untitled").to_string()), ("Size", format!("{} × {} × {}", say(e[0]), say(e[2]), say(e[1]))), ("Units", "mm".to_string()), ("Count", args::u(b, "parts", 1).to_string())];
     line(&mut img, [bx, by + 33.0 * u], [fw - m, by + 33.0 * u], u, p.faint);
     [58.0, 290.0, 348.0].iter().for_each(|x| line(&mut img, [bx + x * u, by], [bx + x * u, fh - m], u, p.faint));
     for (i, (n, v)) in rows.iter().enumerate() {

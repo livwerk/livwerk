@@ -54,7 +54,7 @@ pub fn build(g: &Node, mats: &[String], weld: bool) -> Result<(Mesh, Vec<u32>, b
     for &raw in &pvi {
         let (cp, end) = if raw < 0 { ((-raw - 1) as usize, true) } else { (raw as usize, false) };
         if cp >= ncp {
-            return Err(format!("FBX 的多边形引用了不存在的控制点 {cp}"));
+            return Err(format!("An FBX polygon uses control point {cp}, which does not exist"));
         }
         let ni = nl.as_ref().and_then(|l| l.at(corner, cp, poly)).filter(|i| nl.as_ref().is_some_and(|l| l.data.len() >= i * 3 + 3));
         let ui = ul.as_ref().and_then(|l| l.at(corner, cp, poly)).filter(|i| ul.as_ref().is_some_and(|l| l.data.len() >= i * 2 + 2));

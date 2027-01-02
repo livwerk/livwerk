@@ -80,7 +80,7 @@ pub fn absorb(list: &mut Vec<Lump>, off: f32) -> Vec<String> {
                 let mut m = l.hi.clone();
                 m.keep_tris(on);
                 home.skin.append(&m, Xf::ID);
-                home.note = [home.note.as_str(), &format!("{} 贴在上面,只进贴图", tail(&l.name))].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(";");
+                home.note = [home.note.as_str(), &format!("{} lies on the surface, kept only in the texture", tail(&l.name))].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(";");
                 home.rough = home.rough.max(near * 1.6);
             }
             continue;
@@ -96,7 +96,7 @@ pub fn absorb(list: &mut Vec<Lump>, off: f32) -> Vec<String> {
             home.skin.append(&l.skin, *x);
         }
         home.glimpse.extend(l.glimpse);
-        home.note = [home.note.as_str(), &format!("{} 贴在上面,只进贴图", tail(&l.name))].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(";");
+        home.note = [home.note.as_str(), &format!("{} lies on the surface, kept only in the texture", tail(&l.name))].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(";");
         home.rough = home.rough.max(near);
     }
     *list = kept.into_iter().flatten().collect();

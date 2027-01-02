@@ -14,15 +14,15 @@ const VGROUP: i64 = 1 << 6;
 pub fn apply_mirror(mesh: &mut BMesh, ob: &View, md: &View) -> Result<(), ApiError> {
     let flag = md.int("flag")?;
     if flag & BISECT != 0 {
-        return Err(ApiError::new("bad_file", "镜像修改器开了只切不留(bisect),还不会").hint("在 Blender 里应用掉这个修改器再存"));
+        return Err(ApiError::new("bad_file", "The mirror modifier bisects the mesh, which is not supported yet").hint("Apply this modifier in Blender and save again"));
     }
     let tol = md.f32("tolerance")?;
     let legacy = !md.has("use_correct_order_on_merge") || md.int("use_correct_order_on_merge")? == 0;
     let (uvo, uvc) = (md.f32n("uv_offset", 2)?, md.f32n("uv_offset_copy", 2)?);
     let rel: Option<(M4, M4)> = match md.deref("mirror_ob", "Object")? {
         Some(mo) => {
-            let tmp = mul(&invert(&world(&mo)?).ok_or_else(|| ApiError::new("bad_file", "镜像物体的矩阵不可逆"))?, &world(ob)?);
-            Some((tmp, invert(&tmp).ok_or_else(|| ApiError::new("bad_file", "镜像用的相对矩阵不可逆"))?))
+            let tmp = mul(&invert(&world(&mo)?).ok_or_else(|| ApiError::new("bad_file", "The matrix of the mirror object cannot be inverted"))?, &world(ob)?);
+            Some((tmp, invert(&tmp).ok_or_else(|| ApiError::new("bad_file", "The relative mirror matrix cannot be inverted"))?))
         }
         None => None,
     };
@@ -135,15 +135,15 @@ pub fn vgroup_mix(a: u8, b: u8) -> u8 {
 pub fn mirror_smesh(sm: &SMesh, ob: &View, md: &View) -> Result<(SMesh, Vec<(u32, u8)>), ApiError> {
     let flag = md.int("flag")?;
     if flag & BISECT != 0 {
-        return Err(ApiError::new("bad_file", "镜像修改器开了只切不留(bisect),还不会"));
+        return Err(ApiError::new("bad_file", "The mirror modifier bisects the mesh, which is not supported yet"));
     }
     let tol = md.f32("tolerance")?;
     let legacy = !md.has("use_correct_order_on_merge") || md.int("use_correct_order_on_merge")? == 0;
     let (uvo, uvc) = (md.f32n("uv_offset", 2)?, md.f32n("uv_offset_copy", 2)?);
     let rel: Option<(M4, M4)> = match md.deref("mirror_ob", "Object")? {
         Some(mo) => {
-            let tmp = mul(&invert(&world(&mo)?).ok_or_else(|| ApiError::new("bad_file", "镜像物体的矩阵不可逆"))?, &world(ob)?);
-            Some((tmp, invert(&tmp).ok_or_else(|| ApiError::new("bad_file", "镜像用的相对矩阵不可逆"))?))
+            let tmp = mul(&invert(&world(&mo)?).ok_or_else(|| ApiError::new("bad_file", "The matrix of the mirror object cannot be inverted"))?, &world(ob)?);
+            Some((tmp, invert(&tmp).ok_or_else(|| ApiError::new("bad_file", "The relative mirror matrix cannot be inverted"))?))
         }
         None => None,
     };

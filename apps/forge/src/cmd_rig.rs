@@ -15,7 +15,7 @@ pub fn bone_set(rig: &Rig, a: &Value, only: &str, exclude: &str) -> Result<Vec<b
     }
     for p in inc.iter().chain(&exc) {
         if !rig.bones.iter().any(|b| hit(p, &b.name)) {
-            return Err(ApiError::not_found(format!("骨架里没有骨 {p}")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()));
+            return Err(ApiError::not_found(format!("The skeleton has no bone {p}")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()));
         }
     }
     Ok(rig.bones.iter().map(|b| (inc.is_empty() || inc.iter().any(|p| hit(p, &b.name))) && !exc.iter().any(|p| hit(p, &b.name))).collect())
@@ -24,19 +24,19 @@ pub fn bone_set(rig: &Rig, a: &Value, only: &str, exclude: &str) -> Result<Vec<b
 pub fn register(reg: &mut Registry) {
     reg.command("rig.make", "用文本摆一副骨架:每根骨给名字、父骨、头(关节所在的位置)、尾(骨头另一端;不给 = 朝第一个子骨,没有子骨就顺着父骨的方向)。父骨要写在子骨前面", |ctx, a| {
         let id = args::s(a, "id", "");
-        let list = a["bones"].as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("bones", "要是至少一根骨的列表", &a["bones"]))?;
+        let list = a["bones"].as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("bones", "must be a list with at least one bone", &a["bones"]))?;
         let mut heads: Vec<V3> = Vec::new();
         let mut rig = Rig::default();
         for (i, b) in list.iter().enumerate() {
-            let name = b["name"].as_str().filter(|n| !n.is_empty()).ok_or_else(|| args::bad("bones", format!("的第 {} 根骨没有 name", i + 1), b))?;
+            let name = b["name"].as_str().filter(|n| !n.is_empty()).ok_or_else(|| args::bad("bones", format!("entry {} has no name", i + 1), b))?;
             if rig.find(name).is_some() {
-                return Err(args::bad("bones", format!("里骨名 {name} 重复了"), b));
+                return Err(args::bad("bones", format!("has two bones named {name}"), b));
             }
             let parent = match b["parent"].as_str() {
                 None | Some("") => -1,
-                Some(p) => rig.find(p).ok_or_else(|| args::bad("bones", format!("里 {name} 的父骨 {p} 还没出现(父骨要写在前面)"), b))? as i32,
+                Some(p) => rig.find(p).ok_or_else(|| args::bad("bones", format!("{name} comes before its parent {p}: list parents first"), b))? as i32,
             };
-            let head = args::v3(b, "head", [0.0; 3]).map_err(|_| args::bad("bones", format!("里 {name} 的 head 要是 [x, y, z]"), b))?;
+            let head = args::v3(b, "head", [0.0; 3]).map_err(|_| args::bad("bones", format!("{name} needs head as [x, y, z]"), b))?;
             let tail = if b["tail"].is_array() { args::v3(b, "tail", head)? } else { [f32::NAN; 3] };
             let t = if parent >= 0 { sub(head, heads[parent as usize]) } else { head };
             heads.push(head);
@@ -72,7 +72,7 @@ pub fn register(reg: &mut Registry) {
         let mut mat_allow = Vec::new();
         for (mname, v) in a["mats"].as_object().into_iter().flatten() {
             let Some(mi) = ob.mesh.mats.iter().position(|x| x == mname) else {
-                return Err(ApiError::not_found(format!("物体 {id} 没有材质 {mname}")).with("mats", ob.mesh.mats.clone()));
+                return Err(ApiError::not_found(format!("Object {id} has no material {mname}")).with("mats", ob.mesh.mats.clone()));
             };
             mat_allow.push((mi as u16, bone_set(&rig, &json!({"only": v}), "only", "")?));
         }
@@ -102,7 +102,7 @@ pub fn register(reg: &mut Registry) {
         let (id, rn, bone) = (args::s(a, "id", ""), args::s(a, "rig", "").to_string(), args::s(a, "bone", "").to_string());
         let rig = st.rig(&rn)?;
         if rig.find(&bone).is_none() {
-            return Err(ApiError::not_found(format!("骨架 {rn} 里没有骨 {bone}")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()));
+            return Err(ApiError::not_found(format!("Skeleton {rn} has no bone {bone}")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()));
         }
         let ob = st.obj_mut(id)?;
         ob.follow = Some((rn.clone(), bone.clone()));
@@ -120,7 +120,7 @@ pub fn register(reg: &mut Registry) {
         let (from, id) = (args::s(a, "from", ""), args::s(a, "id", ""));
         let src = st.obj(from)?.clone();
         let Some(rn) = src.rig.clone().filter(|_| src.mesh.skinned()) else {
-            return Err(ApiError::bad_args(format!("物体 {from} 还没蒙皮")).hint("先对它做 rig.skin,或者用 file.load 读一个带蒙皮的模型"));
+            return Err(ApiError::bad_args(format!("Object {from} is not skinned yet")).hint("Run rig.skin on it first, or load a skinned model with file.load"));
         };
         let mut body = src.mesh.clone();
         body.transform(src.xf);
@@ -158,7 +158,7 @@ pub fn register(reg: &mut Registry) {
         let id = args::s(a, "id", "");
         let ob = st.obj(id)?;
         let Some(rig) = ob.rig.as_ref().filter(|_| ob.mesh.skinned()).and_then(|r| st.rigs.get(r)) else {
-            return Err(ApiError::bad_args(format!("物体 {id} 还没蒙皮")).hint("先做 rig.skin"));
+            return Err(ApiError::bad_args(format!("Object {id} is not skinned yet")).hint("Run rig.skin first"));
         };
         let mut m = ob.mesh.clone();
         m.transform(ob.xf);

@@ -15,7 +15,7 @@ pub fn stored(dir: &Path, t: &TexRef) -> PathBuf {
 fn found(t: &TexRef, dir: Option<&Path>) -> Result<PathBuf, Bad> {
     let ok = |p: &PathBuf| std::fs::metadata(p).is_ok_and(|m| m.len() == t.len);
     let named = (!t.file.is_empty()).then(|| shared::path(&t.file)).flatten();
-    named.into_iter().chain(dir.map(|d| stored(d, t))).find(ok).ok_or_else(|| Bad::broken(format!("找不到贴图 {}(或大小不对)", if t.file.is_empty() { &t.name } else { &t.file })))
+    named.into_iter().chain(dir.map(|d| stored(d, t))).find(ok).ok_or_else(|| Bad::broken(format!("texture {} is missing (or has the wrong size)", if t.file.is_empty() { &t.name } else { &t.file })))
 }
 
 fn mixed(mix: &Mix, size: [u32; 2], files: &[Option<PathBuf>; 3]) -> Result<Bytes, String> {

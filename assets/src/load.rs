@@ -50,7 +50,7 @@ fn nodes(g: &Glb) -> Result<(Vec<Node>, Vec<usize>), String> {
         .collect();
     for (i, n) in src.iter().enumerate() {
         for c in n["children"].as_array().map(|v| v.as_slice()).unwrap_or(&[]) {
-            let c = idx(c).filter(|c| *c < out.len()).ok_or("节点的 children 越界")?;
+            let c = idx(c).filter(|c| *c < out.len()).ok_or("Node children out of range")?;
             out[c].parent = i as i32;
         }
     }
@@ -60,10 +60,10 @@ fn nodes(g: &Glb) -> Result<(Vec<Node>, Vec<usize>), String> {
 
 fn part(g: &Glb, mesh: &Value, prim: &Value, node: usize, skin: i32, name: String) -> Result<(MeshPart, Vec<[f32; 2]>, Vec<u16>), String> {
     if prim["mode"].as_u64().unwrap_or(4) != 4 {
-        return Err(format!("网格 {name}:只支持三角形列表"));
+        return Err(format!("Mesh {name}: only triangle lists are supported"));
     }
     let at = &prim["attributes"];
-    let (_, pos) = g.floats(idx(&at["POSITION"]).ok_or_else(|| format!("网格 {name} 没有 POSITION"))?)?;
+    let (_, pos) = g.floats(idx(&at["POSITION"]).ok_or_else(|| format!("Mesh {name} has no POSITION"))?)?;
     let n = pos.len() / 3;
     let v3 = |d: &[f32]| -> Vec<[f32; 3]> { d.chunks_exact(3).map(|c| [-c[0], c[1], c[2]]).collect() };
     let positions = v3(&pos);
@@ -75,7 +75,7 @@ fn part(g: &Glb, mesh: &Value, prim: &Value, node: usize, skin: i32, name: Strin
         t.swap(1, 2);
     }
     if indices.iter().any(|i| *i as usize >= n) {
-        return Err(format!("网格 {name}:索引越界"));
+        return Err(format!("Mesh {name}: index out of range"));
     }
     let normals = match idx(&at["NORMAL"]) {
         Some(i) => mend(v3(&g.floats(i)?.1), &positions, &indices),
@@ -90,7 +90,7 @@ fn part(g: &Glb, mesh: &Value, prim: &Value, node: usize, skin: i32, name: Strin
         None => Vec::new(),
     };
     if !uv1.is_empty() && uv1.len() != n {
-        return Err(format!("网格 {name}:TEXCOORD_1 的个数和顶点数不一致"));
+        return Err(format!("Mesh {name}: TEXCOORD_1 and the vertices differ in number"));
     }
     let (mut joints, mut weights) = (vec![[0u16; 4]; n], vec![[1.0, 0.0, 0.0, 0.0]; n]);
     if let (Some(j), Some(w)) = (idx(&at["JOINTS_0"]), idx(&at["WEIGHTS_0"])) {
@@ -101,7 +101,7 @@ fn part(g: &Glb, mesh: &Value, prim: &Value, node: usize, skin: i32, name: Strin
         }).collect();
     }
     if normals.len() != n || uvs.len() != n || joints.len() != n || weights.len() != n {
-        return Err(format!("网格 {name}:各顶点属性的个数不一致"));
+        return Err(format!("Mesh {name}: vertex attributes differ in number"));
     }
     let names = mesh["extras"]["targetNames"].as_array();
     let mut morphs = Vec::new();
@@ -111,7 +111,7 @@ fn part(g: &Glb, mesh: &Value, prim: &Value, node: usize, skin: i32, name: Strin
             let Some(i) = idx(&t[key]) else { return Ok(None) };
             let (_, d) = g.floats(i)?;
             if d.len() != n * 3 {
-                return Err(format!("网格 {name}:形态键 {} 的 {key} 顶点数不对", m.name));
+                return Err(format!("Mesh {name}: shape key {} has the wrong number of vertices in {key}", m.name));
             }
             Ok(Some(d))
         };
@@ -153,7 +153,7 @@ fn part(g: &Glb, mesh: &Value, prim: &Value, node: usize, skin: i32, name: Strin
         Some(i) => {
             let (k, d) = g.floats(i)?;
             if k != 3 || d.len() != n * 3 || d.iter().any(|x| !x.is_finite()) {
-                return Err(format!("网格 {name}:_SWAY 要每个顶点三个有限的数(枝、叶、相位)"));
+                return Err(format!("Mesh {name}: _SWAY needs three finite numbers per vertex (branch, leaf, phase)"));
             }
             d.chunks_exact(3).map(|c| crate::scenery_sway::bits(c[0], c[1], c[2])).collect()
         }
@@ -200,14 +200,14 @@ pub fn load_glb(bytes: &[u8]) -> Result<Model, String> {
     for s in g.arr("skins") {
         let joints: Vec<usize> = s["joints"].as_array().map(|v| v.iter().filter_map(idx).collect()).unwrap_or_default();
         if joints.iter().any(|j| *j >= nodes.len()) {
-            return Err("skin 的 joints 越界".into());
+            return Err("Skin joints out of range".into());
         }
         let inverse_bind = match idx(&s["inverseBindMatrices"]) {
             Some(i) => g.floats(i)?.1.chunks_exact(16).map(flip_mat).collect(),
             None => vec![Mat4::IDENTITY; joints.len()],
         };
         if inverse_bind.len() != joints.len() {
-            return Err("skin 的绑定逆矩阵个数和骨骼数不一致".into());
+            return Err("The skin has a different number of inverse bind matrices than joints".into());
         }
         skins.push(Skin { joints, inverse_bind });
     }
@@ -233,7 +233,7 @@ pub fn load_glb(bytes: &[u8]) -> Result<Model, String> {
     let mut jobs = Vec::new();
     for (ni, n) in g.arr("nodes").iter().enumerate() {
         let Some(mi) = idx(&n["mesh"]) else { continue };
-        let mesh = meshes.get(mi).ok_or("节点的 mesh 越界")?;
+        let mesh = meshes.get(mi).ok_or("Node mesh out of range")?;
         let skin = idx(&n["skin"]).filter(|s| *s < skins.len()).map(|s| s as i32).unwrap_or(-1);
         let prims = mesh["primitives"].as_array().map(|v| v.as_slice()).unwrap_or(&[]);
         let copies = if skin < 0 { crate::inst::read(&g, n)? } else { Vec::new() };
@@ -246,7 +246,7 @@ pub fn load_glb(bytes: &[u8]) -> Result<Model, String> {
         let (ni, mesh, prim, skin, name, _) = &jobs[k];
         let (p, u1, bend) = part(&g, mesh, prim, *ni, *skin, name.clone())?;
         if *skin >= 0 && p.joints.iter().flatten().any(|j| *j as usize >= skins[*skin as usize].joints.len()) {
-            return Err(format!("网格 {}:骨骼号越界", p.name));
+            return Err(format!("Mesh {}: bone index out of range", p.name));
         }
         let levels = part_lods(&g, prim, p.positions.len())?;
         Ok((p, u1, levels, bend))
@@ -264,14 +264,14 @@ pub fn load_glb(bytes: &[u8]) -> Result<Model, String> {
         let im = &pictures[i];
         let bytes = match (idx(&im["bufferView"]), im["uri"].as_str()) {
             (Some(bv), _) => crate::shared::intern(g.view(bv)?.0.to_vec()),
-            (None, Some(uri)) => crate::shared::get(uri).ok_or_else(|| format!("图片 {uri} 不在 GLB 里,也没用 scenery.share 交进来"))?,
-            _ => return Err("图片要么内嵌在 GLB 里(bufferView),要么写 uri、先用 scenery.share 交进来".into()),
+            (None, Some(uri)) => crate::shared::get(uri).ok_or_else(|| format!("Image {uri} is not in the GLB and was not provided with scenery.share"))?,
+            _ => return Err("Images must be embedded in the GLB (bufferView), or have a uri provided with scenery.share first".into()),
         };
         let (name, mut mime) = (name_of(im, format!("image{i}")), im["mimeType"].as_str().unwrap_or("").to_string());
         let mut note = None;
         if crate::ktx2::is_ktx2(&bytes) {
             mime = "image/ktx2".into();
-            note = crate::ktx2::check(&bytes).err().map(|e| format!("图 {name}(KTX2)解不开:{e}"));
+            note = crate::ktx2::check(&bytes).err().map(|e| format!("Cannot read image {name} (KTX2): {e}"));
         }
         Ok((Image { name, mime, bytes }, note))
     });
@@ -294,7 +294,7 @@ fn part_lods(g: &Glb, prim: &Value, n: usize) -> Result<Vec<(Vec<u32>, f32)>, St
         let Some(i) = idx(&l["indices"]) else { continue };
         let mut ix = g.uints(i)?.1;
         if ix.len() % 3 != 0 || ix.iter().any(|x| *x as usize >= n) {
-            return Err("primitive 的 extras.lods 里有一级的索引越界".into());
+            return Err("extras.lods of a primitive has a level with indices out of range".into());
         }
         for t in ix.chunks_exact_mut(3) {
             t.swap(1, 2);

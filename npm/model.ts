@@ -2,7 +2,6 @@ import { init } from 'es-module-lexer'
 import { Graph, Fault } from '../site/app/forge/graph'
 import { Kernel } from '../site/app/forge/kernel'
 import { Realm } from '../site/app/forge/realm'
-import { translator } from '../site/app/forge/translate'
 import messages from '../site/app/forge/messages/en.json'
 import * as kit from './kit.js'
 
@@ -15,7 +14,6 @@ export interface Result {
   logs: { level: string; text: string }[]
 }
 
-const translate = translator()
 const encode = new TextEncoder()
 const decode = new TextDecoder()
 const ROOT = '/model/'
@@ -64,6 +62,6 @@ export async function generate(input: Project, bytes: Uint8Array, emit?: (s: str
     return { glb: glb.slice(), report, logs }
   } catch (e) {
     const text = graph.named(kernel.panic || describe(e)).replaceAll(ROOT, '')
-    throw Error(translate(text))
+    throw Error(text)
   }
 }

@@ -230,7 +230,7 @@ pub fn write_opts(st: &Stage, ids: &[String], save: &Save, warn: &mut Vec<String
             node["skin"] = json!(skin);
         } else if let Some((rn, bone)) = &ob.follow {
             let rig = st.rig(rn)?;
-            let b = rig.find(bone).ok_or_else(|| ApiError::not_found(format!("物体 {id} 跟着的骨 {bone} 不在骨架 {rn} 里")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()))?;
+            let b = rig.find(bone).ok_or_else(|| ApiError::not_found(format!("Object {id} follows bone {bone}, which skeleton {rn} lacks")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()))?;
             place(&mut node, rig.rest_world()[b].inverse().unwrap_or(Xf::ID).mul(ob.xf));
             parent = Some(rig_base[rn.as_str()] + b);
         } else if at.len() == 1 {

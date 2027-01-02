@@ -8,12 +8,12 @@ import pachira from "../plants/pachira.livwerk.js"
 import { paint, walnut } from "../stock.livwerk.js"
 
 export const upperDrapes = () => {
-  const hang = (name, a, b, seed) => drape(name, { a: [a, 7.62], b: [b, 7.62], y0: storey + 0.006, y1: storey + ceiling - 0.03, open: 0.7, mat: linenDrape, seed })
+  const hang = (name, a, b, seed) => drape(name, { a: [a, 7.62], b: [b, 7.62], y0: storey + 0.006, y1: storey + ceiling, open: 0.7, mat: linenDrape, seed })
   hang("bedroomWest", -11.62, -8.5, 31); hang("bedroomEast", -5.38, -8.5, 32); hang("studioWest", 6.42, 9.5, 33); hang("studioEast", 12.6, 9.5, 34)
 }
 
 export default () => {
-  const put = (p, at, spin = 0) => p.pin(at, { by: [0, 0, 0], spin }), hang = (name, a, b, seed) => drape(name, { a, b, y0: 0.006, y1: ceiling - 0.03, open: 0.6, mat: linenDrape, seed })
+  const put = (p, at, spin = 0) => p.pin(at, { by: [0, 0, 0], spin }), hang = (name, a, b, seed) => drape(name, { a, b, y0: 0.006, y1: ceiling, open: 0.6, mat: linenDrape, seed })
   hang("musicWest", [-11.62, 7.62], [-8.5, 7.62], 41)
   hang("musicEast", [-5.38, 7.62], [-8.5, 7.62], 42)
   put(rug("musicRug", 3.6, 2.6, { color: "#a8795c", edge: "#85563c" }), [-8.7, 0.001, 4.4])

@@ -15,7 +15,7 @@ const { light, bloom } = params({
   bloom: { value: 1, min: 0, max: 1.5, note: "Blossoms of the cherry tree" },
 })
 const size = 3.6, seed = 2, edge = Array.from({ length: 72 }, (_, i) => { const a = (i / 72) * 2 * Math.PI, k = 1 + 0.03 * Math.sin(3 * a) + 0.02 * Math.sin(5 * a + 1); return [4.9 * k * Math.sin(a), -3.9 * k * Math.cos(a)] })
-const moss = look({ name: "moss", color: "#5d7336", rough: 1, tile: 1.2, size: 1024, on: [{ noise: [320, 420], color: "#7d8d48", mix: 0.5, bump: 8 }, { noise: [12, 18], color: "#46592a", mix: 0.5, bump: 1.6 }, { noise: [3, 5], color: "#8a9a55", mix: 0.35, bump: 0.5 }] })
+const moss = look({ name: "moss", color: "#5d7336", rough: 1, tile: 1.2, size: 2048, on: [{ noise: [320, 420], color: "#7d8d48", mix: 0.5, bump: 8 }, { noise: [12, 18], color: "#46592a", mix: 0.5, bump: 1.6 }, { noise: [3.9, 6], color: "#8a9a55", mix: 0.35, bump: 0.5 }] })
 const px = 0.55, pz = 0.7
 export const lawn = flat("moss", edge, 0, { depth: 0.5, round: 0.09, holes: [shore({ size, seed, grow: 0.03 }).map(([x, z]) => [x + px, z + pz])], mat: moss })
 Pond({ size, seed }).pin([px, -0.06, pz], { by: [0, 0, 0] })

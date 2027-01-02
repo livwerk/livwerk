@@ -52,10 +52,10 @@ fn layer(st: &Stage, a: &Value) -> Result<Layer, ApiError> {
     let name = args::s(a, "mat", "");
     let mut m = st.mat(name);
     if !st.mats.contains_key(name) && !name.is_empty() {
-        return Err(args::bad("layers", format!("里的材质 {name} 还没定(look / mat.set)"), a));
+        return Err(args::bad("layers", format!("names material {name}, which is not defined yet (look / mat.set)"), a));
     }
     if name.is_empty() && a["color"].is_null() {
-        return Err(args::bad("layers", "每一层要给 mat(材质名)或 color", a));
+        return Err(args::bad("layers", "needs mat (a material name) or color in every layer", a));
     }
     if !a["color"].is_null() {
         let c = args::color(a, "color", m.base)?;
@@ -160,7 +160,7 @@ pub fn run(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
 
 pub fn run_with(st: &mut Stage, a: &Value, trails: &[(usize, f32, crate::drip::Trails)]) -> Result<Value, ApiError> {
     let id = args::s(a, "id", "").to_string();
-    let list = a["layers"].as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("layers", "要是一串层", &a["layers"]))?;
+    let list = a["layers"].as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("layers", "must be a list of layers", &a["layers"]))?;
     let mut layers = list.iter().enumerate().map(|(i, l)| layer(st, l).map_err(|e| e.with("layer", i))).collect::<Result<Vec<_>, _>>()?;
     let size = args::u(a, "size", 2048).clamp(64, 8192);
     let place = st.obj(&id)?.places()[0];

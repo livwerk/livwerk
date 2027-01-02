@@ -24,7 +24,7 @@ const lay = ({ x0, x1, z0, z1, y0, y1, wide = 0.12, gap = 0.008, long = 3, dir =
       const s = Math.max(a0, a + 0.001), e = Math.min(a1, a + long - 0.001), dip = 0.001 * r(), du = 9 * r(), dv = 9 * r()
       if (e - s < 0.03) continue
       const m = facing(dir === "x" ? bar([s, y0 + (side < 0 ? dip : 0), p], [e, y1 - (side > 0 ? dip : 0), q]) : bar([p, y0 + (side < 0 ? dip : 0), s], [q, y1 - (side > 0 ? dip : 0), e]), 1, side)
-      m.uv = m.pos.map(([x, , z]) => (dir === "x" ? [z + du, x + dv] : [x + du, z + dv]))
+      m.uv = m.pos.map(([x, y, z]) => (dir === "x" ? [z + du + y, x + dv + y] : [x + du + y, z + dv + y]))
       m.color = m.pos.map(() => { const k = 0.9 + 0.1 * ((du * 7) % 1); return [k, k * (0.97 + 0.03 * ((dv * 5) % 1)), k * (0.95 + 0.05 * ((dv * 3) % 1))] })
       list.push(m)
     }

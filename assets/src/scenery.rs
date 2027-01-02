@@ -27,13 +27,13 @@ impl StaticMesh {
     pub fn new(positions: &[[f32; 3]], normals: &[[f32; 3]], uvs: &[[f32; 2]], colors: &[[u8; 4]], indices: Vec<u32>) -> Result<StaticMesh, String> {
         let n = positions.len();
         if normals.len() != n || uvs.len() != n || !(colors.is_empty() || colors.len() == n) {
-            return Err(format!("静态网格:各表长度对不上(位置 {n}、法线 {}、UV {}、顶点色 {};顶点色可以空着)", normals.len(), uvs.len(), colors.len()));
+            return Err(format!("Static mesh: arrays differ in length (positions {n}, normals {}, UVs {}, vertex colors {}; colors may be empty)", normals.len(), uvs.len(), colors.len()));
         }
         if indices.len() % 3 != 0 {
-            return Err(format!("静态网格:索引有 {} 个,不是 3 的倍数", indices.len()));
+            return Err(format!("Static mesh: {} indices, not a multiple of 3", indices.len()));
         }
         if let Some(k) = indices.iter().position(|i| *i as usize >= n) {
-            return Err(format!("静态网格:第 {k} 个索引 {} 越界(共 {n} 个顶点)", indices[k]));
+            return Err(format!("Static mesh: index {k} is {}, out of range ({n} vertices)", indices[k]));
         }
         let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
         let mut vertices = vec![0u8; n * VERTEX_BYTES];
@@ -41,7 +41,7 @@ impl StaticMesh {
         for (k, out) in vertices.chunks_exact_mut(VERTEX_BYTES).enumerate() {
             let p = Vec3::from(positions[k]);
             if !p.is_finite() {
-                return Err(format!("静态网格:第 {k} 个顶点的位置不是有限的数 {p:?}"));
+                return Err(format!("Static mesh: vertex {k} has a position that is not finite: {p:?}"));
             }
             (lo, hi) = (lo.min(p), hi.max(p));
             for j in 0..3 {
@@ -95,10 +95,10 @@ impl StaticMesh {
 
     pub fn with_uv2(mut self, uv2: &[[f32; 2]]) -> Result<StaticMesh, String> {
         if uv2.len() != self.vertex_count() {
-            return Err(format!("静态网格:第 2 套 UV 有 {} 个,顶点有 {} 个", uv2.len(), self.vertex_count()));
+            return Err(format!("Static mesh: second UV set has {} entries, but there are {} vertices", uv2.len(), self.vertex_count()));
         }
         if let Some(k) = uv2.iter().position(|u| !u[0].is_finite() || !u[1].is_finite()) {
-            return Err(format!("静态网格:第 2 套 UV 的第 {k} 个不是有限的数"));
+            return Err(format!("Static mesh: entry {k} of the second UV set is not finite"));
         }
         self.own().uv2 = uv2.iter().flat_map(|u| [u[0].to_le_bytes(), u[1].to_le_bytes()]).flatten().collect();
         self.own_uv2 = true;
@@ -118,7 +118,7 @@ impl StaticMesh {
         let mut worst = 0.0f32;
         for (k, (idx, err)) in levels.into_iter().enumerate() {
             if idx.is_empty() || idx.len() % 3 != 0 || idx.iter().any(|i| *i as usize >= n) {
-                return Err(format!("静态网格:第 {} 级减面的索引不能用({} 个;要是 3 的倍数、不越界(共 {n} 个顶点))", k + 1, idx.len()));
+                return Err(format!("Static mesh: the indices of reduced level {} are invalid ({} of them; must be a multiple of 3 and in range of {n} vertices)", k + 1, idx.len()));
             }
             worst = worst.max(err);
             let all = &mut self.own().indices;
@@ -217,20 +217,20 @@ pub struct Scenery {
 impl Scenery {
     pub(crate) fn check(&self, materials: usize) -> Result<(), String> {
         if self.textures.len() != materials {
-            return Err(format!("场景块:贴图表有 {} 项,材质表有 {materials} 项(要一样长,没有贴图的材质给 None)", self.textures.len()));
+            return Err(format!("Scene block: {} textures but {materials} materials (same length needed, None for a material without texture)", self.textures.len()));
         }
         for (i, p) in self.protos.iter().enumerate() {
             if let Some(piece) = p.pieces.iter().find(|x| x.material as usize >= materials) {
-                return Err(format!("场景块:第 {i} 个原型 {} 用了第 {} 个材质(材质表只有 {materials} 个)", p.name, piece.material));
+                return Err(format!("Scene block: prototype {i} ({}) uses material {}, but there are only {materials}", p.name, piece.material));
             }
         }
         for (k, p) in self.placed.iter().enumerate() {
             if p.proto as usize >= self.protos.len() {
-                return Err(format!("场景块:实例表第 {k} 行用了第 {} 个原型(只有 {} 个)", p.proto, self.protos.len()));
+                return Err(format!("Scene block: instance {k} uses prototype {}, but there are only {}", p.proto, self.protos.len()));
             }
             let det = p.det();
             if !p.xf.iter().flatten().all(|x| x.is_finite()) || det.is_nan() || det <= 0.0 {
-                return Err(format!("场景块:实例表第 {k} 行(原型 {})的矩阵不能用:行列式 {det}(要是有限的正数;镜像的摆法不支持,另做一份镜像过的网格)", self.protos[p.proto as usize].name));
+                return Err(format!("Scene block: instance {k} (prototype {}) has an unusable matrix: determinant {det} (must be finite and positive; mirrored placement is not supported, use a mirrored mesh instead)", self.protos[p.proto as usize].name));
             }
         }
         Ok(())

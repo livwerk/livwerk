@@ -114,7 +114,7 @@ pub(crate) fn read_prim(g: &Glb, mesh: &Value, prim: &Value, part: &mut Mesh, ba
     if let Some(i) = at["TEXCOORD_1"].as_u64() {
         let (_, u) = fl(i)?;
         if u.len() != nv * 2 {
-            return Err(bad("TEXCOORD_1 的个数和顶点数不一致"));
+            return Err(bad("TEXCOORD_1 and the vertices differ in number"));
         }
         part.uv2.resize(base, [0.0; 2]);
         part.uv2.extend(u.chunks_exact(2).map(|c| [c[0], c[1]]));
@@ -125,7 +125,7 @@ pub(crate) fn read_prim(g: &Glb, mesh: &Value, prim: &Value, part: &mut Mesh, ba
         let Some(i) = acc.as_u64() else { continue };
         let (nc, d) = fl(i)?;
         if nc == 0 || nc > 4 || d.len() != nv * nc {
-            return Err(bad(format!("属性 {key} 的个数和顶点数不一致")));
+            return Err(bad(format!("Attribute {key} and the vertices differ in number")));
         }
         let ai = match part.attr(key) {
             Some(ai) => ai,
@@ -160,7 +160,7 @@ pub(crate) fn read_prim(g: &Glb, mesh: &Value, prim: &Value, part: &mut Mesh, ba
         if let Some(i) = t["POSITION"].as_u64() {
             let (_, d) = fl(i)?;
             if d.len() != nv * 3 {
-                return Err(bad(format!("形态键 {name} 的顶点数不对")));
+                return Err(bad(format!("Shape key {name} has the wrong number of vertices")));
             }
             for v in 0..nv {
                 part.morphs[mi].dpos[base + v] = fx(lin[v].dir([d[v * 3], d[v * 3 + 1], d[v * 3 + 2]]));
@@ -169,7 +169,7 @@ pub(crate) fn read_prim(g: &Glb, mesh: &Value, prim: &Value, part: &mut Mesh, ba
         if let Some(i) = t["NORMAL"].as_u64() {
             let (_, d) = fl(i)?;
             if d.len() != nv * 3 {
-                return Err(bad(format!("形态键 {name} 的法线增量个数不对")));
+                return Err(bad(format!("Shape key {name} has the wrong number of normal offsets")));
             }
             let total = part.nv();
             let m = &mut part.morphs[mi];

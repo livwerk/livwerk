@@ -268,10 +268,14 @@
     }
     return out;
   };
+  const nearby = (w) => {
+    const [x, , z] = w.start?.eye ?? [0, 0, 0], far = (s) => Math.hypot(s.x - x, s.z - z);
+    return [...new Set(w.sites.filter((s) => far(s) < 400).sort((a, b) => (b.pad > 0) - (a.pad > 0) || far(a) - far(b)).map((s) => s.kind))].slice(0, 4);
+  };
   K.worldAsk = ({ op, world, tiles, boxes: all }) => {
     const w = world == null ? K.worlds[0] : K.worlds.find((x) => x.name === world);
     if (!w) throw new Error("No world named " + world + ". Available: " + K.worlds.map((x) => x.name).join(", "));
-    if (op === "plan") return { name: w.name, size: w.size, cell: w.cell, step: w.step, top: w.top, seed: w.seed, sea: w.sea, start: w.start && { eye: w.start.eye, look: w.start.look }, kinds: Object.keys(w.kinds), sites: w.sites.filter((s) => s.make).map((s) => s.kind), fill: !!w.fill, texture: w.texture, sketch: w.sketch(), ...(all && { boxes: boxes(w) }) };
+    if (op === "plan") return { name: w.name, size: w.size, cell: w.cell, step: w.step, top: w.top, seed: w.seed, sea: w.sea, start: w.start && { eye: w.start.eye, look: w.start.look }, near: nearby(w), kinds: Object.keys(w.kinds), sites: w.sites.filter((s) => s.make).map((s) => s.kind), fill: !!w.fill, texture: w.texture, sketch: w.sketch(), ...(all && { boxes: boxes(w) }) };
     tell("tiles", tiles.map((t) => tile(w, ...t)), { world: w.name });
     return null;
   };

@@ -84,7 +84,7 @@ export const makeDeck = (car, cabin, fit = 0.003) => {
     const l = pts(30, START, b, (s) => [x(s), i < 8 ? back(s, x(s)) : i === 8 ? mid(s, x(s)) : topY(s, x(s))])
 
     return {
-      fit: i < end ? 0.002 : fit,
+      fit: i < end ? 0.0012 : fit,
       path: onto(cabin, l, (p) => (i < end ? 1 - ease(1.84, 1.98, 1.35 - p[2]) : 0)),
       fold: i === end ? fold(START, b, START, 2.32, [0.003, 0.005, 0.02]) : undefined,
     }
@@ -108,7 +108,7 @@ export const makeDeck = (car, cabin, fit = 0.003) => {
   ].map((x) => {
     const end = tailAt(x) + 0.07
     return {
-      fit: 0.002,
+      fit: 0.0012,
       path: steps(START, end, 30).map((s) => {
         const q = x(s)
         const lim = tailPlan(q) - 0.035

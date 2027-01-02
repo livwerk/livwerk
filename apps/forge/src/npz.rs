@@ -34,27 +34,27 @@ fn field<'a>(h: &'a str, key: &str) -> Option<&'a str> {
 
 pub fn npy(raw: &[u8]) -> Result<Arr, String> {
     if raw.len() < 10 || &raw[..6] != b"\x93NUMPY" {
-        return Err("不是 .npy(开头不对)".into());
+        return Err("Not a .npy file (wrong start)".into());
     }
     let (hl, start) = if raw[6] == 1 { (u16::from_le_bytes([raw[8], raw[9]]) as usize, 10) } else { (u32::from_le_bytes([raw[8], raw[9], raw[10], raw[11]]) as usize, 12) };
-    let h = std::str::from_utf8(raw.get(start..start + hl).ok_or("头被截断了")?).map_err(|_| "头不是 UTF-8")?;
-    let descr = field(h, "descr").and_then(|s| s.strip_prefix('\'')).and_then(|s| s.split('\'').next()).ok_or("头里没有 descr")?;
+    let h = std::str::from_utf8(raw.get(start..start + hl).ok_or("The header is cut off")?).map_err(|_| "The header is not UTF-8")?;
+    let descr = field(h, "descr").and_then(|s| s.strip_prefix('\'')).and_then(|s| s.split('\'').next()).ok_or("The header has no descr")?;
     if field(h, "fortran_order").is_some_and(|s| s.starts_with("True")) {
-        return Err("Fortran 次序的数组不认".into());
+        return Err("Fortran-ordered arrays are not supported".into());
     }
-    let sh = field(h, "shape").and_then(|s| s.strip_prefix('(')).and_then(|s| s.split(')').next()).ok_or("头里没有 shape")?;
-    let shape: Vec<usize> = sh.split(',').map(str::trim).filter(|s| !s.is_empty()).map(|s| s.parse::<usize>()).collect::<Result<_, _>>().map_err(|_| format!("shape 认不得:{sh}"))?;
+    let sh = field(h, "shape").and_then(|s| s.strip_prefix('(')).and_then(|s| s.split(')').next()).ok_or("The header has no shape")?;
+    let shape: Vec<usize> = sh.split(',').map(str::trim).filter(|s| !s.is_empty()).map(|s| s.parse::<usize>()).collect::<Result<_, _>>().map_err(|_| format!("Invalid shape: {sh}"))?;
     let n: usize = shape.iter().product();
     let body = &raw[start + hl..];
     if descr.starts_with('>') {
-        return Err(format!("大端的数组不认:{descr}"));
+        return Err(format!("Big-endian arrays are not supported: {descr}"));
     }
     let kind = descr.trim_start_matches(['<', '|', '=']);
     let (t, w) = kind.split_at(1);
-    let w: usize = w.parse().map_err(|_| format!("类型认不得:{descr}"))?;
+    let w: usize = w.parse().map_err(|_| format!("Unknown type: {descr}"))?;
     let need = if t == "U" { n * w * 4 } else { n * w };
     if body.len() < need {
-        return Err(format!("数据不够:要 {need} 字节,只有 {}", body.len()));
+        return Err(format!("Too little data: needs {need} bytes, has {}", body.len()));
     }
     let le = |k: usize| -> u64 { (0..w).fold(0u64, |acc, b| acc | (body[k * w + b] as u64) << (8 * b)) };
     let data = match (t, w) {
@@ -65,7 +65,7 @@ pub fn npy(raw: &[u8]) -> Result<Arr, String> {
         ("U", _) => Data::S((0..n).map(|k| {
             (0..w).map(|c| { let o = (k * w + c) * 4; u32::from_le_bytes([body[o], body[o + 1], body[o + 2], body[o + 3]]) }).take_while(|c| *c != 0).filter_map(char::from_u32).collect()
         }).collect()),
-        _ => return Err(format!("类型不认:{descr}(object / pickle 的数组读不了)")),
+        _ => return Err(format!("Type {descr} is not supported (object / pickle arrays cannot be read)")),
     };
     Ok(Arr { shape, data })
 }

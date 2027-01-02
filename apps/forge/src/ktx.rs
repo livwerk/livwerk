@@ -192,7 +192,7 @@ pub fn write(t: &Tex, f: Format, mips: bool, zlib: bool) -> Result<Vec<u8>, Stri
 
 #[cfg(target_arch = "wasm32")]
 fn uastc(_: &[Tex]) -> Result<Vec<(Vec<u8>, usize)>, String> {
-    Err("网页版压不了 UASTC 贴图".into())
+    Err("The web version cannot compress UASTC textures".into())
 }
 
 #[cfg(not(target_arch = "wasm32"))]

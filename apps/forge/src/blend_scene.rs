@@ -88,26 +88,26 @@ pub fn read(b: &Blend, id: &str, o: &Opts) -> Result<Loaded, ApiError> {
         let off = match &hidden {
             Some(h) => h.get(&k.old).cloned(),
             None if o.hidden => None,
-            None => ob.pick(&["visibility_flag", "restrictflag"]).map(|f| ob.int(f)).transpose()?.is_some_and(|f| f & 4 != 0).then(|| "物体自己关了渲染".to_string()),
+            None => ob.pick(&["visibility_flag", "restrictflag"]).map(|f| ob.int(f)).transpose()?.is_some_and(|f| f & 4 != 0).then(|| "the object is off for renders".to_string()),
         };
         if let Some(why) = off {
-            *skipped.entry(format!("渲染里看不见({why})")).or_default() += 1;
+            *skipped.entry(format!("hidden in renders ({why})")).or_default() += 1;
             continue;
         }
         let Some(me) = b.view_as(data, "Mesh")? else { continue };
         let sm = meshes.entry(data).or_insert_with(|| match crate::blend_smesh::read(&me) {
             Ok(m) => Some(Rc::new(m)),
             Err(e) => {
-                *skipped.entry(format!("网格读不了:{}", e.msg)).or_default() += 1;
+                *skipped.entry(format!("cannot read its mesh: {}", e.msg)).or_default() += 1;
                 None
             }
         });
         let Some(sm) = sm.clone() else {
-            *skipped.entry("它的网格读不了(见上)".into()).or_default() += 1;
+            *skipped.entry("its mesh cannot be read (see above)".into()).or_default() += 1;
             continue;
         };
         if sm.faces.is_empty() {
-            *skipped.entry("没有面".into()).or_default() += 1;
+            *skipped.entry("no faces".into()).or_default() += 1;
             continue;
         }
         let mut sm = sm;
@@ -134,7 +134,7 @@ pub fn read(b: &Blend, id: &str, o: &Opts) -> Result<Loaded, ApiError> {
                         sm = Rc::new(m2);
                         mirrors += 1;
                     }
-                    Err(e) => out.notes.push(format!("物体 {name} 的镜像修改器没应用:{}", e.msg)),
+                    Err(e) => out.notes.push(format!("Object {name}: mirror modifier not applied: {}", e.msg)),
                 }
             }
         }
@@ -178,7 +178,7 @@ pub fn read(b: &Blend, id: &str, o: &Opts) -> Result<Loaded, ApiError> {
         let drop: Vec<bool> = slot_names.iter().map(|n| mats.volume(n)).collect();
         let (mut mesh, src, crease) = build(&sm, &m, &slot_names, &drop, &fallback, auto_deg);
         if mesh.nt() == 0 {
-            *skipped.entry(if drop.iter().any(|d| *d) { "只有体积材质(雾),没有表面" } else { "没有三角形(面都不到三个角)" }.into()).or_default() += 1;
+            *skipped.entry(if drop.iter().any(|d| *d) { "only a volume material (fog), no surface" } else { "no triangles (every face has fewer than three corners)" }.into()).or_default() += 1;
             continue;
         }
         let skin = match bones.as_mut() {
@@ -226,35 +226,35 @@ pub fn read(b: &Blend, id: &str, o: &Opts) -> Result<Loaded, ApiError> {
         bz.sticks(&mut out);
     }
     if out.objs.is_empty() {
-        return Err(ApiError::new("bad_file", ".blend 里没有读得出来的网格物体(或者 objects 筛掉了全部)").with("skipped", format!("{skipped:?}")));
+        return Err(ApiError::new("bad_file", "No readable mesh object in the .blend file (or objects filtered out all of them)").with("skipped", format!("{skipped:?}")));
     }
     for (why, n) in skipped {
-        out.notes.push(format!("跳过 {n} 个物体:{why}"));
+        out.notes.push(format!("Skipped {n} objects: {why}"));
     }
     if key_stats.0 + key_stats.2 > 0 {
-        let mut s = format!("形态键:{} 个物体、共 {} 个键(缺省权重 = 存档里的值)", key_stats.0, key_stats.1);
+        let mut s = format!("Shape keys: {} objects, {} keys (default weight = the saved value)", key_stats.0, key_stats.1);
         if key_stats.4 > 0 {
-            s += &format!(";{} 个键的值由驱动器管着、驱动器看的是骨架:出动作片段时跟着骨架逐帧求值(记在各片段的形态键轨道里)", key_stats.4);
+            s += &format!("; {} keys are driven by the skeleton: in clips they follow it frame by frame (kept in the shape key tracks of each clip)", key_stats.4);
         }
         if key_stats.3 > 0 {
-            s += &format!(";{} 个驱动器没求值(看的不是骨架、要 Python、或者管的键没用上),那些键用存档里的值", key_stats.3);
+            s += &format!("; {} drivers were not evaluated (they do not read the skeleton, need Python, or drive unused keys). Those keys keep the saved values", key_stats.3);
         }
         if key_stats.2 > 0 {
-            s += &format!(";另有 {} 个物体用的是按时间排的形态键(绝对形态键),没读", key_stats.2);
+            s += &format!("; {} more objects use absolute shape keys (arranged in time), which were not read", key_stats.2);
         }
         out.notes.push(s);
     }
     if !mods.is_empty() {
-        out.notes.push(format!("修改器没应用:{}", mods.iter().map(|(k, n)| format!("{k} × {n}")).collect::<Vec<_>>().join("、")));
+        out.notes.push(format!("Modifiers not applied: {}", mods.iter().map(|(k, n)| format!("{k} × {n}")).collect::<Vec<_>>().join("、")));
     }
     if auto_mods > 0 {
-        out.notes.push(format!("{auto_mods} 个物体的自动平滑是几何节点修改器(Auto Smooth / Smooth by Angle):折角认了"));
+        out.notes.push(format!("{auto_mods} objects get auto smooth from a geometry nodes modifier (Auto Smooth / Smooth by Angle): the angle was used"));
     }
     if mixed > 0 {
-        out.notes.push(format!("{mixed} 个物体的面有平有平滑,法线按多数算(分不了这么细)"));
+        out.notes.push(format!("{mixed} objects mix flat and smooth faces. Normals follow the majority"));
     }
     if custom > 0 {
-        out.notes.push(format!("{custom} 个物体带自定义法线,没认(按平滑 / 折角重算)"));
+        out.notes.push(format!("{custom} objects have custom normals, which were ignored (recomputed from smoothing and angle)"));
     }
     out.notes.extend(mats.notes());
     if let Some(bz) = bones {

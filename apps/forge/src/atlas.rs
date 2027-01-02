@@ -49,7 +49,7 @@ pub fn pack(st: &Stage, ids: &[String], id: &str, size: u32) -> Result<Packed, A
     for i in ids {
         let o = st.obj(i)?;
         if o.rig.is_some() || o.follow.is_some() {
-            return Err(ApiError::bad_args(format!("物体 {i} 绑着骨架,合批只管静态物体")));
+            return Err(ApiError::bad_args(format!("Object {i} has a skeleton. Only still objects can be batched")));
         }
         draws_before += (0..o.mesh.mats.len()).filter(|mi| o.mesh.tri_mat.iter().any(|t| *t as usize == *mi)).count();
         all.append(&o.mesh, o.xf);

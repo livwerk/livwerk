@@ -157,7 +157,7 @@ const failed = (error: unknown): Failure => {
   return { ...base, key: 'raw', vars: { text: rows }, at: where(rows) }
 }
 
-const clean = (message: string) => message.replaceAll(ROOT, '').replace(/\((?:在|库里) [^()]*? 第 \d+ 行[^()]*\)/g, '').replace(/^Error: /, '')
+const clean = (message: string) => message.replaceAll(ROOT, '').replace(/ ?\((?:at|in library) [^()]*? line \d+[^()]*\)/g, '').replace(/^Error: /, '')
 
 async function go(ask: Work): Promise<void> {
   run = ask.id
