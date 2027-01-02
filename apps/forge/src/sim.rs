@@ -270,6 +270,7 @@ impl World<'_> {
             let m = Arc::new(Motion { fps, keys: Keys::Rigid(keys.remove(&l.ids[0]).unwrap_or_default()) });
             l.ids.iter().for_each(|i| drop(motions.insert(i.clone(), m.clone())));
         }
+        let moved = json!(self.lumps.iter().flat_map(|l| &l.ids).chain(soft.keys()).collect::<Vec<_>>());
         let shards = self.bits.iter().filter_map(|(n, _, _)| Some((n.clone(), Obj::new(self.pieces.remove(n)?.0)))).collect();
         motions.extend(keys.into_iter().map(|(k, l)| (k, Arc::new(Motion { fps, keys: Keys::Rigid(l) }))));
         motions.extend(soft.into_iter().map(|(k, l)| (k, Arc::new(Motion { fps, keys: Keys::Soft(l) }))));
@@ -291,6 +292,6 @@ impl World<'_> {
         for s in &self.sheets {
             told.insert(s.of.id.clone(), json!({"kind": "cloth", "landed": time(s.of.landed), "still": time(s.of.calm), "stretch": r(s.of.worst[0]), "deep": r(s.of.worst[1]), "crossings": engine_core_sim::cloth_feel::crossings(&s.cloth)}));
         }
-        Done { motions, shards, breaks: self.lumps.iter().filter_map(|l| Some((l.ids[0].clone(), l.broke?))).collect(), calm, lost, told: json!({"cost": cost.map(|x| (x * 100.0).round() / 100.0), "soft": told, "hits": self.hits.out, "fault": guard.faults.first().map(|f| f.say())}), pours, wets }
+        Done { motions, shards, breaks: self.lumps.iter().filter_map(|l| Some((l.ids[0].clone(), l.broke?))).collect(), calm, lost, told: json!({"moved": moved, "cost": cost.map(|x| (x * 100.0).round() / 100.0), "soft": told, "hits": self.hits.out, "fault": guard.faults.first().map(|f| f.say())}), pours, wets }
     }
 }
