@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const { V } = K;
-  const TOP = ["sun", "haze", "ozone", "ground", "stars", "night", "clouds", "fog", "wind", "sea", "rain", "thunder", "hour", "day"];
+  const TOP = ["sun", "haze", "ozone", "ground", "stars", "night", "clouds", "fog", "wind", "sea", "rain", "thunder", "hour", "day", "inside"];
   const SUN = ["left", "right", "up", "down", "front", "back", "power", "tint"], CLOUDS = ["cover", "base", "height", "size", "density", "fray", "veil", "seed"], FOG = ["density", "base", "height", "patch"];
   const SEA = ["level", "height", "length", "chop", "foam", "tint", "clarity", "seed", "fish", "mantas"];
   const CLEAR = { cover: 0.38, base: 900, height: 1100, size: 2400, density: 1, fray: 0.35, veil: 0.35, seed: 0 }, MIST = { density: 0, base: 0, height: 12, patch: 0.5 };
@@ -51,8 +51,10 @@
     const blow = K.air?.wind ?? [-3.8, 0, -1.4], speed = Math.hypot(blow[0], blow[2]);
     const sea = o.sea === undefined || o.sea === false ? null : typeof o.sea === "number" ? { level: o.sea } : o.sea === true ? {} : o.sea;
     if (sea) say(sea, SEA, "air sea");
+    const room = o.inside;
+    if (room !== undefined && ![room?.at, room?.size].every((v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))) throw new Error("air inside is the box of a building: { at: [x, y, z] of the middle of its floor, size: [width, height, depth] }");
     return {
-      version: 1, sun, rain, thunder: !!o.thunder, hour, day: num(o.day, undefined, 5, 86400, "air day"), haze: num(o.haze, 1, 0, 50, "air haze"), ozone: num(o.ozone, 1, 0, 10, "air ozone"), ground: num(o.ground, 0.25, 0, 1, "air ground"), stars: num(o.stars, night ? 1 : 0, 0, 4, "air stars"),
+      version: 1, inside: room && { low: [room.at[0] - room.size[0] / 2, room.at[1], room.at[2] - room.size[2] / 2], high: [room.at[0] + room.size[0] / 2, room.at[1] + room.size[1], room.at[2] + room.size[2] / 2] }, sun, rain, thunder: !!o.thunder, hour, day: num(o.day, undefined, 5, 86400, "air day"), haze: num(o.haze, 1, 0, 50, "air haze"), ozone: num(o.ozone, 1, 0, 10, "air ozone"), ground: num(o.ground, 0.25, 0, 1, "air ground"), stars: num(o.stars, night ? 1 : 0, 0, 4, "air stars"),
       clouds: group(o.clouds, "cover", rain > 0 ? { ...CLEAR, cover: 0.8 + 0.2 * rain, density: 2.6, base: 600, height: 1500 } : night ? { ...CLEAR, cover: 0.22, veil: 0.2 } : CLEAR, CLOUDS, "air clouds", { cover: [0, 1], veil: [0, 1], fray: [0, 2], density: [0, 10] }),
       fog: group(o.fog, "density", rain > 0 ? { ...MIST, density: Math.round(rain * 15) / 1e4, height: 60 } : MIST, FOG, "air fog", { base: [-1e5, 1e5], density: [0, 5], patch: [0, 1] }),
       wind: { from: Math.round(Math.atan2(-blow[0], -blow[2]) * 180 / Math.PI * 100) / 100, speed: Math.round(speed * 100) / 100, gust: K.air?.gust ?? 0.4 },
@@ -60,7 +62,7 @@
     };
   };
   const dome = (now) => {
-    const { sea, wind, fog, rain, thunder, hour, day, ...seen } = now, text = JSON.stringify(seen);
+    const { sea, wind, fog, rain, thunder, hour, day, inside, ...seen } = now, text = JSON.stringify(seen);
     let h = 0x811c9dc5, g = 0x1b873593;
     for (let i = 0; i < text.length; i++) { h = Math.imul(h ^ text.charCodeAt(i), 0x01000193); g = Math.imul(g ^ text.charCodeAt(i), 0x5bd1e995); }
     const dir = (engine.call("__out", null) ?? ".").replace(/\\/g, "/");

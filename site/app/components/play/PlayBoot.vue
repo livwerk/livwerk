@@ -9,7 +9,8 @@ const run = useRun()
 const files = useProject()
 const cover = computed(() => examples.find((e) => files.project.from === 'example:' + e.id)?.cover)
 const spent = useElapsed()
-const pct = computed(() => (run.status.stage === 'download' ? (run.status.progress ?? 0) : 1))
+const loading = computed(() => run.progress !== null)
+const pct = computed(() => run.progress ?? (run.status.stage === 'download' ? (run.status.progress ?? 0) : 1))
 </script>
 
 <template>
@@ -20,13 +21,13 @@ const pct = computed(() => (run.status.stage === 'download' ? (run.status.progre
       <p class="mt-1 text-muted">{{ run.status.message }}</p>
     </div>
     <p v-else-if="files.empty && !run.error" class="max-w-xs text-center text-sm text-toned">{{ t('boot.empty') }}</p>
-    <div v-else-if="run.booting" class="relative w-64 self-end rounded-xl bg-default/95 p-4 text-sm shadow-sm" role="status">
+    <div v-else-if="loading || run.booting" class="relative w-64 self-end rounded-xl bg-default/95 p-4 text-sm shadow-sm" role="status">
       <p class="flex justify-between font-medium text-highlighted">
-        <span>{{ t(run.status.stage === 'download' ? 'boot.download' : 'boot.start') }}</span>
-        <span v-if="run.status.stage === 'download'" class="figure">{{ f.percent(pct) }}</span>
+        <span>{{ t(loading ? 'boot.model' : run.status.stage === 'download' ? 'boot.download' : 'boot.start') }}</span>
+        <span v-if="loading || run.status.stage === 'download'" class="figure">{{ f.percent(pct) }}</span>
       </p>
       <div class="mt-2 h-1.5 bg-accented"><span class="block h-full bg-inverted transition-[width]" :style="{ width: `${pct * 100}%` }" /></div>
-      <p class="mt-2 text-muted">{{ t('boot.once') }}</p>
+      <p v-if="!loading" class="mt-2 text-muted">{{ t('boot.once') }}</p>
     </div>
     <p v-else-if="run.running" class="relative self-end rounded-lg bg-default/95 px-4 py-2 text-sm text-toned" role="status">{{ t('boot.first') }}<span v-if="spent > 1" class="figure ms-2">{{ f.seconds(spent) }}</span></p>
     <p v-else-if="run.error" class="max-w-sm bg-default p-4 text-sm text-muted">{{ t('boot.noModel') }}</p>

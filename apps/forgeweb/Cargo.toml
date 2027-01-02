@@ -9,6 +9,7 @@ publish.workspace = true
 crate-type = ["cdylib"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+engine-core-trace = { workspace = true }
 engine-forge = { workspace = true }
 engine-jsweb = { workspace = true }
 serde_json = { workspace = true }

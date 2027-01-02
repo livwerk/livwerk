@@ -17,11 +17,12 @@ pub struct Opts {
     pub cell: u32,
     pub fmesh: bool,
     pub plan_tune: bool,
+    pub pack: bool,
 }
 
 impl Default for Opts {
     fn default() -> Opts {
-        Opts { sheet: true, check: true, views: Vec::new(), cell: 0, fmesh: false, plan_tune: false }
+        Opts { sheet: true, check: true, views: Vec::new(), cell: 0, fmesh: false, plan_tune: false, pack: false }
     }
 }
 
@@ -220,6 +221,9 @@ fn write_all(core: &mut Core, dir: &Path, o: &Opts, report: &mut Value) -> Resul
     if st.style.is_object() {
         report["style"] = st.style.clone();
     }
+    if o.pack {
+        report["lines"] = json!(core.lines);
+    }
     let used: std::collections::BTreeSet<String> = st.objs.values().flat_map(|o| o.mesh.mats.iter().cloned()).collect();
     (report["objects"], report["tris"], report["size"], report["mats"]) = (json!(objs), json!(tris), size, json!(used));
     if tris == 0 {
@@ -237,7 +241,7 @@ fn write_all(core: &mut Core, dir: &Path, o: &Opts, report: &mut Value) -> Resul
     let (glb, name) = if o.fmesh { (dir.join(OWN[4]), OWN[4]) } else { (dir.join(OWN[0]), OWN[0]) };
     let mut told = report["mark"].clone();
     if !o.fmesh { told["view"] = crate::hand_off::viewer(core); }
-    let save = || core.reg.call(&mut core.ctx, "file.save", &json!({"path": glb.display().to_string(), "compare": dir.join(OWN[3]).display().to_string()}));
+    let save = || core.reg.call(&mut core.ctx, "file.save", &json!({"path": glb.display().to_string(), "compare": dir.join(OWN[3]).display().to_string(), "pack": o.pack, "textures": if o.pack { json!("jpg") } else { Value::Null }}));
     let (done, stats) = output::capture(&glb, told.clone(), save);
     let done = done?;
     if let Some(t) = stats {
