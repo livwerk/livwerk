@@ -118,8 +118,7 @@ const KIT: &[(&str, &str)] = &[
 ];
 
 pub fn env(core: Rc<RefCell<Core>>) -> Result<Js, String> {
-    let shared = include_str!("../../../ts/engine/step.js").replace("export ", "");
-    let mut source = format!("(function() {{\n\"use strict\";\n{shared}\nreturn ");
+    let mut source = String::from("(function() {\n\"use strict\";\nreturn ");
     let (start, end) = include_str!("runtime.js").split_once("LIVWERK_KIT();").unwrap();
     source.push_str(start);
     source.push_str(include_str!("kit/fast.js"));

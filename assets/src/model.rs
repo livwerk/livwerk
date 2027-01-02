@@ -196,20 +196,8 @@ impl Model {
         Ok(model)
     }
 
-    pub fn node_index(&self, name: &str) -> Option<usize> {
-        self.nodes.iter().position(|n| n.name == name)
-    }
-
-    pub fn clip_index(&self, name: &str) -> Option<usize> {
-        self.clips.iter().position(|c| c.name == name)
-    }
-
     pub fn vertex_count(&self) -> usize {
         self.parts.iter().map(|p| p.positions.len()).sum::<usize>() + self.scenery.as_ref().map_or(0, |s| s.unique().1)
-    }
-
-    pub fn triangle_count(&self) -> usize {
-        self.parts.iter().map(|p| p.indices.len() / 3).sum::<usize>() + self.scenery.as_ref().map_or(0, |s| s.triangle_count())
     }
 
     pub fn bounds(&self) -> (Vec3, Vec3) {

@@ -1,23 +1,23 @@
-mod bulk;
 mod guard;
 mod library;
-mod local;
 mod modules;
 mod model;
 mod natives;
-mod systems;
-
-pub use systems::{MATH, Runner, Step};
 
 pub use guard::Stuck;
 pub use library::{Book, Form};
 pub use modules::tidy;
 use modules::{Modules, load_module};
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Once;
 use std::time::{Duration, Instant};
+
+pub const MATH: &[&str] = &[
+    "sin", "cos", "tan", "asin", "acos", "atan", "exp", "log", "tanh", "cbrt", "atan2", "pow", "sinf", "cosf", "tanf", "asinf", "acosf", "atanf", "expf", "logf", "tanhf", "cbrtf", "atan2f", "powf",
+    "std_sinf", "std_cosf", "std_atan2f", "std_asinf",
+];
 
 pub trait Bridge {
     fn call(&mut self, name: &str, args_json: &str) -> String;
@@ -26,22 +26,6 @@ pub trait Bridge {
     fn read_file(&mut self, path: &str) -> Result<Vec<u8>, String>;
     fn info(&mut self) -> String;
     fn log(&mut self, text: &str);
-    fn system_add(&mut self, _phase: &str, _order: i32, _name: &str, _replace: bool) -> Result<(), String> {
-        Err("This host does not support script systems".into())
-    }
-    fn system_gate(&mut self, _name: &str, _events: &str) -> Result<(), String> {
-        Ok(())
-    }
-    fn command_add(&mut self, _spec_json: &str) -> Result<(), String> {
-        Err("This host does not support script command registration".into())
-    }
-    fn state_add(&mut self, _spec_json: &str) -> Result<(), String> {
-        Err("This host does not support script world state declarations".into())
-    }
-    fn view_add(&mut self, _spec_json: &str) -> Result<(), String> {
-        Err("This host does not support script view registration".into())
-    }
-    fn systems_clear(&mut self) {}
     fn module(&mut self, _spec: &str, _from: &Path) -> Option<Result<(PathBuf, String), String>> {
         None
     }
@@ -63,17 +47,9 @@ type Shared = Rc<RefCell<Box<dyn Bridge>>>;
 
 struct Started(Instant);
 
-
 pub struct Js {
     context: v8::Global<v8::Context>,
-    alive: Rc<Cell<bool>>,
     isolate: v8::OwnedIsolate,
-}
-
-impl Drop for Js {
-    fn drop(&mut self) {
-        self.alive.set(false);
-    }
 }
 
 fn string<'s>(scope: &mut v8::PinScope<'s, '_>, text: &str) -> v8::Local<'s, v8::String> {
@@ -146,7 +122,6 @@ fn invoke_text(scope: &mut v8::PinScope, f: &v8::Global<v8::Function>, args: &[A
     let args: Vec<v8::Local<v8::Value>> = args
         .iter()
         .map(|a| match a {
-            Arg::Num(x) => v8::Number::new(tc, *x).into(),
             Arg::Text(t) => string(tc, t).into(),
             Arg::Value(v) => v8::Local::new(tc, v),
         })
@@ -160,13 +135,12 @@ fn invoke_text(scope: &mut v8::PinScope, f: &v8::Global<v8::Function>, args: &[A
 }
 
 enum Arg<'a> {
-    Num(f64),
     Text(&'a str),
     Value(v8::Global<v8::Value>),
 }
 
 impl Js {
-    fn create(bridge: Box<dyn Bridge>, math: &str, code: &str) -> Result<Js, String> {
+    fn create(bridge: Box<dyn Bridge>, code: &str) -> Result<Js, String> {
         static INIT: Once = Once::new();
         INIT.call_once(|| {
             v8::V8::initialize_platform(v8::new_default_platform(0, false).make_shared());
@@ -177,9 +151,6 @@ impl Js {
         isolate.set_slot(shared.clone());
         isolate.set_slot(Modules::default());
         isolate.set_slot(Started(Instant::now()));
-        isolate.set_slot(systems::Stepping(None));
-        isolate.set_slot(local::Owner::next());
-        isolate.set_slot(systems::MathNames(math.to_string()));
         isolate.set_promise_reject_callback(on_reject);
         isolate.set_host_initialize_import_meta_object_callback(modules::meta);
         let context = {
@@ -193,15 +164,11 @@ impl Js {
             scope.set_slot(home);
             v8::Global::new(scope, context)
         };
-        Ok(Js { context, alive: Rc::new(Cell::new(true)), isolate })
+        Ok(Js { context, isolate })
     }
 
     pub fn guard(&mut self, limit: Duration, room: usize, tell: fn(&Stuck) -> String) {
         guard::guard(&mut self.isolate, limit, room, tell);
-    }
-
-    pub fn runner(&self) -> Runner {
-        Runner { raw: unsafe { self.isolate.as_raw_isolate_ptr() }, alive: self.alive.clone() }
     }
 
     fn enter<R>(&mut self, f: impl FnOnce(&mut v8::PinScope) -> R) -> R {

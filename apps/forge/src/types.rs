@@ -52,14 +52,13 @@ fn entry(out: &mut Vec<String>, c: &Command) {
 }
 
 pub fn dts(reg: &Registry) -> String {
-    let secs = crate::sections::sections(reg);
-    let cmds: Vec<&Command> = crate::studio::commands(reg).filter(|c| !c.inner).collect();
+    let rank = |c: &Command| match c.plugin { "forge" => 0usize, "core" => 2, _ => 1 };
+    let mut cmds: Vec<&Command> = crate::studio::commands(reg).filter(|c| !c.inner).collect();
+    cmds.sort_by_key(|c| rank(c));
     let mut out = Vec::new();
-    for s in &secs {
+    for s in cmds.chunk_by(|a, b| rank(a) == rank(b)) {
         out.push("interface LivwerkCommands {".to_string());
-        for c in s.cmds.iter().filter(|c| !c.inner) {
-            entry(&mut out, c);
-        }
+        s.iter().for_each(|c| entry(&mut out, c));
         out.push("}".into());
         out.push(String::new());
     }
@@ -88,7 +87,7 @@ pub fn dts(reg: &Registry) -> String {
         if let Some((g, rest)) = c.name.split_once('.')
             && !rest.contains('.')
         {
-            groups.entry(g).or_default().push((crate::sections::rank(&secs, c.name), *c));
+            groups.entry(g).or_default().push((rank(c), *c));
         }
     }
     let mut order: Vec<(usize, &str)> = groups.iter().map(|(g, list)| (list.iter().map(|x| x.0).min().unwrap_or(0), *g)).collect();

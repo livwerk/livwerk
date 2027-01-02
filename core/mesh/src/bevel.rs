@@ -70,14 +70,6 @@ fn tip(m: &mut Mesh, row: &[u32], c: u32, class: &[u32], idx0: &[u32], sector: &
     }
 }
 
-pub fn bevel(m: &mut Mesh, width: f32, segments: u32, angle_deg: f32, crease_deg: f32) -> usize {
-    bevel_sel(m, width, segments, angle_deg, crease_deg, None)
-}
-
-pub fn bevel_sel(m: &mut Mesh, width: f32, segments: u32, angle_deg: f32, crease_deg: f32, pick: Option<&[bool]>) -> usize {
-    bevel_some(m, width, segments, angle_deg, crease_deg, pick, None)
-}
-
 pub type Wanted<'a> = &'a dyn Fn([V3; 2], V3) -> bool;
 
 pub fn bevel_some(m: &mut Mesh, width: f32, segments: u32, angle_deg: f32, crease_deg: f32, pick: Option<&[bool]>, want: Option<Wanted>) -> usize {

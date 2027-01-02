@@ -1,4 +1,4 @@
-use crate::{Arg, Js, invoke_text, run_value, string, failure, MATH};
+use crate::{Arg, Js, invoke_text, run_value, string, failure};
 
 pub(crate) struct Runtime {
     pub bindings: v8::Global<v8::Value>,
@@ -40,7 +40,7 @@ pub(crate) fn install<'s>(scope: &mut v8::PinScope<'s, '_>, native: v8::Local<'s
 
 impl Js {
     pub fn model(bridge: Box<dyn crate::Bridge>, code: &str) -> Result<Self, String> {
-        Self::create(bridge, &MATH.join(","), code)
+        Self::create(bridge, code)
     }
 
     pub fn action(&mut self, command: &str, data: &str) -> Result<String, String> {

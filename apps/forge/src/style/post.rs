@@ -4,8 +4,6 @@ use engine_api::Value;
 use engine_core_base::fm;
 use engine_core_mesh::v::*;
 
-pub const PASSES: [&str; 6] = ["grade", "bloom", "vignette", "grain", "paper", "halftone"];
-
 fn luma(c: V3) -> f32 {
     0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 }

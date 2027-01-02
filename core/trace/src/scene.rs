@@ -150,10 +150,6 @@ impl Scene {
         }
     }
 
-    pub fn tri_count(&self) -> usize {
-        self.inst.iter().map(|i| self.blas[i.blas as usize].geo.tris()).sum()
-    }
-
     pub fn mat_of(&self, inst: &Inst, k: usize) -> &Mat {
         &self.mats[(inst.mat + self.blas[inst.blas as usize].geo.mat(k)) as usize]
     }

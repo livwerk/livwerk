@@ -133,7 +133,6 @@ mesh.quality Measure the quality of a quad mesh
 mesh.rails Surface between polylines with equal point counts
 mesh.raw Mesh from vertices and triangles
 mesh.realize Turn instances into separate geometry
-mesh.recipe Build from a list of [step, options]
 mesh.relax Smooth by moving vertices toward their neighbors
 mesh.retopo Rebuild the topology as quads
 mesh.select Select part of an object and show it
