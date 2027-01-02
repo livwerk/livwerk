@@ -19,6 +19,7 @@ settle(seconds) works too: the model keeps the liquid as it lies.
 ## pour: a stream
 
 pour(from, { at, for, rate, radius, … }) returns the liquid. from is a spot on a piece (the stream follows it) or a point.
+  of           the liquid, same as liquid: of: "tea"; liters: 0.1 is the whole amount, instead of rate
   rate 0.08    liters per second       radius 0.006  of the opening, meters
   speed        m/s, otherwise it follows from rate and radius
   dir          { down: 1 } or { left: 1, up: 0.2 }; otherwise away from the spot

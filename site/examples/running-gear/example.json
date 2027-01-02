@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 26,
+  "tags": [
+    "mechanical",
+    "modules",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Running gear",
+      "blurb": "One corner of a car from a package: tire by its sidewall numbers, rim, brake and a double wishbone that moves as the real linkage does."
+    }
+  }
+}

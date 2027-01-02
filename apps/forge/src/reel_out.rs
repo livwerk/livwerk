@@ -101,51 +101,106 @@ impl Enc {
     }
 }
 
+#[derive(Clone)]
 pub struct Bit {
     pub path: String,
     pub secs: f32,
     pub fade: f32,
+    pub from: Option<f32>,
 }
 
-pub fn join(l: &[Bit], out: &Path, fps: f32, sound: Option<(&str, f32, f32)>, hdr: bool) -> Result<(), ApiError> {
+pub fn join(l: &[Bit], out: &Path, fps: f32, sound: Option<(&str, f32, f32)>, hdr: bool, post: &crate::reel_post::Post) -> Result<(), ApiError> {
     let total: f32 = l.iter().map(|b| b.secs).sum::<f32>() - l.iter().skip(1).map(|b| b.fade).sum::<f32>();
+    let full = |p: &str| std::path::absolute(p).map_or_else(|_| p.to_string(), |p| p.display().to_string());
     let mut c = Command::new(tool());
+    c.current_dir(out.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new(".")));
     c.args(["-y", "-loglevel", "error"]);
-    l.iter().for_each(|b| drop(c.args(["-i", &b.path])));
-    if let Some((s, from, _)) = sound {
-        c.args(["-ss", &from.to_string(), "-i", s]);
+    for b in l {
+        c.args(["-i", &full(&b.path)]);
     }
-    let same = format!("fps={fps},settb=AVTB,format={}", if hdr { "yuv420p10le" } else { "yuv420p" });
-    let mut g: String = if l.len() > 1 { (0..l.len()).map(|i| format!("[{i}:v]{same}[c{i}];")).collect() } else { String::new() };
-    let mut last = if l.len() > 1 { "c0".to_string() } else { "0:v".to_string() };
+    let mut many = l.len();
+    let first = many;
+    for t in &post.titles {
+        c.args(["-loop", "1", "-t", &(t.secs + 1.0).to_string(), "-i", &t.path]);
+        many += 1;
+    }
+    let mut heard = Vec::new();
+    if let Some((s, from, gain)) = sound {
+        c.args(["-ss", &from.to_string(), "-i", &full(s)]);
+        heard.push((many, gain));
+        many += 1;
+    }
+    if let Some(s) = &post.score {
+        c.args(["-i", s]);
+        heard.push((many, 1.0));
+    }
+    let deep = if hdr { "yuv420p10le" } else { "yuv420p" };
+    let (mut g, mut last) = if l.len() == 1 && l[0].from.is_none() && !post.paints() { (String::new(), "0:v".to_string()) } else { (String::new(), "c0".to_string()) };
+    let plain = last == "0:v";
+    let scale = post.size.map_or(String::new(), |(w, h)| format!("scale={w}:{h}:flags=lanczos,setsar=1,"));
+    for (i, b) in l.iter().enumerate().filter(|_| !plain) {
+        let from = (b.from.unwrap_or(0.0) * fps).round();
+        g += &format!("[{i}:v]fps={fps},trim=start_frame={from}:end_frame={},{scale}setpts=N/({fps}*TB),settb=AVTB,format={deep}[c{i}];", from + (b.secs * fps).round());
+    }
     let mut t = l[0].secs;
     for (i, b) in l.iter().enumerate().skip(1) {
-        let name = format!("v{i}");
         if b.fade > 0.0 {
-            g += &format!("[{last}][c{i}]xfade=transition=fade:duration={}:offset={:.4},{same}[{name}];", b.fade, t - b.fade);
+            g += &format!("[{last}]fps={fps}[a{i}];[c{i}]fps={fps}[b{i}];[a{i}][b{i}]xfade=transition=fade:duration={}:offset={:.4}[v{i}];", b.fade, t - b.fade);
         } else {
-            g += &format!("[{last}][c{i}]concat=n=2:v=1:a=0,setpts=N/({fps}*TB),{same}[{name}];");
+            g += &format!("[{last}][c{i}]concat=n=2:v=1:a=0,setpts=N/({fps}*TB)[v{i}];");
         }
         t += b.secs - b.fade;
+        last = format!("v{i}");
+    }
+    if post.paints() && !hdr {
+        let (more, name) = post.chain(&last, first, total, fps);
+        g += &more;
         last = name;
     }
-    if let Some((_, _, gain)) = sound {
-        g += &format!("[{}:a]volume={gain},afade=t=in:d=0.3,afade=t=out:st={:.3}:d=1.2[snd];", l.len(), (total - 1.2).max(0.0));
+    if !heard.is_empty() {
+        let names: String = heard.iter().map(|(k, gain)| { g += &format!("[{k}:a]volume={gain},aresample=48000[a{k}];"); format!("[a{k}]") }).collect();
+        g += &format!("{names}amix=inputs={}:normalize=0:duration=longest,apad,atrim=duration={total:.3},afade=t=in:d=0.02,afade=t=out:st={:.3}:d=0.9[snd];", heard.len(), (total - 0.9).max(0.0));
     }
     if !g.is_empty() {
         c.args(["-filter_complex", g.trim_end_matches(';')]);
     }
-    c.args(["-map", &if l.len() > 1 { format!("[{last}]") } else { last }]);
-    if sound.is_some() {
-        c.args(["-map", "[snd]", "-c:a", "aac", "-b:a", "192k", "-t", &format!("{total:.3}")]);
+    c.args(["-map", &if plain { last } else { format!("[{last}]") }]);
+    if !heard.is_empty() {
+        c.args(["-map", "[snd]", "-c:a", "aac", "-b:a", "256k", "-t", &format!("{total:.3}")]);
     }
     if hdr {
         c.args(HDR);
     } else {
         c.args(["-c:v", "libx264", "-pix_fmt", "yuv420p"]);
     }
-    let o = c.args(["-preset", "medium", "-crf", "17", "-movflags", "+faststart"]).arg(out).stdin(Stdio::null()).output().map_err(no_tool)?;
+    let o = c.args(["-preset", "medium", "-crf", "17", "-movflags", "+faststart"]).arg(full(&out.display().to_string())).stdin(Stdio::null()).output().map_err(no_tool)?;
     if o.status.success() { Ok(()) } else { Err(ApiError::new("io", format!("ffmpeg failed to join the clips: {}", String::from_utf8_lossy(&o.stderr).chars().take(600).collect::<String>()))) }
+}
+
+#[derive(Clone, Copy)]
+pub struct Shape {
+    pub secs: f32,
+    pub size: (u32, u32),
+}
+
+pub fn measure(path: &str) -> Result<Shape, ApiError> {
+    let bad = |why: &str| ApiError::new("bad_file", format!("Cannot use {path} as a clip: {why}"));
+    let o = Command::new(tool()).args(["-hide_banner", "-i", path]).stdin(Stdio::null()).output().map_err(no_tool)?;
+    let s = String::from_utf8_lossy(&o.stderr).to_string();
+    let time = s.split("Duration: ").nth(1).and_then(|x| x.split(',').next()).ok_or_else(|| bad("it is missing or not a video"))?;
+    let secs = time.split(':').filter_map(|x| x.trim().parse::<f32>().ok()).fold(0.0, |a, b| a * 60.0 + b);
+    let size = s.lines().find(|l| l.contains("Video:")).and_then(|l| l.split([' ', ',']).find_map(|x| { let (w, h) = x.split_once('x')?; Some((w.parse().ok().filter(|w| *w > 15)?, h.parse().ok()?)) })).ok_or_else(|| bad("it has no pictures"))?;
+    Ok(Shape { secs, size })
+}
+
+pub fn peek(path: &str, at: f32, size: (u32, u32)) -> Result<Tex, ApiError> {
+    let (w, h) = size;
+    let o = Command::new(tool()).args(["-loglevel", "error", "-ss", &at.to_string(), "-i", path, "-frames:v", "1", "-vf", &format!("scale={w}:{h}"), "-f", "rawvideo", "-pix_fmt", "rgba", "-"]).stdin(Stdio::null()).output().map_err(no_tool)?;
+    let mut t = Tex::new(w, h, true);
+    if o.stdout.len() == t.px.len() {
+        t.px = o.stdout;
+    }
+    Ok(t)
 }
 
 pub fn bytes(px: &[V3], w: u32) -> Vec<u8> {

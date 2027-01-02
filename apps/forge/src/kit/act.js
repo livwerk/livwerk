@@ -25,6 +25,8 @@
   };
 
   API.go = (who, o = {}) => {
+    if (K.physical(o) && K.softOnly(who)) return API.release(who, { at: o.at, push: o.push, turn: o.turn });
+    if (K.isPlain(o.at)) return API.event(o.at, () => API.go(who, { ...o, at: 0 })), who;
     const list = K.cast(who, "go expects a part, parts or object name first: go(hat, { at: 1, for: 0.5, to: { up: 0.3 } })");
     list.forEach((p) => K.touch(p.parent));
     K.turnover();

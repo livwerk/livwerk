@@ -9,10 +9,12 @@ pub const KIT: &str = concat!(
     include_str!("kit/sim.d.ts"),
     include_str!("kit/contract.d.ts"),
     include_str!("kit/motion.d.ts"),
+    include_str!("kit/post.d.ts"),
     include_str!("kit/style.d.ts"),
     include_str!("kit/fur.d.ts"),
     include_str!("kit/air.d.ts"),
     include_str!("kit/land.d.ts"),
+    include_str!("kit/of.d.ts"),
 );
 const DEEP: usize = 7;
 

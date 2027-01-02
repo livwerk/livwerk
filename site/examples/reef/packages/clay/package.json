@@ -1,0 +1,11 @@
+{
+  "name": "@livwerk/clay",
+  "version": "1.0.0",
+  "license": "MIT",
+  "files": [
+    "*.js",
+    "LICENSE",
+    "SOURCES.md"
+  ],
+  "exports": "./clay.js"
+}

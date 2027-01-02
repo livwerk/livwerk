@@ -23,6 +23,7 @@ ground  how much light the ground returns, 0 to 1
 night   true: moon, stars and few clouds. sun then moves the moon
 hour    time of day, 0 to 24: sets the sun for you. day: 240 lets a whole day pass in that many seconds in the realtime view
 rain    0 to 1: heavy clouds, haze and a weaker sun; the realtime view adds falling rain and wet surfaces. thunder: true adds lightning
+inside  the box of a building, { at: [x, y, z] in the middle of its floor, size: [width, height, depth] }: no rain falls there, and light bounces between its walls in the realtime view
 stars, ozone  fine tuning
 
 A low sun turns warm by itself: up: 6 is a sunset.

@@ -116,21 +116,31 @@
   };
   const among = (p, x) => { for (let q = x.piece ?? x; q; q = q.parent) if (q === p) throw new Error(K.say(p) + " cannot be attached to itself or to a part inside it"); };
   API.attach = (who, to, o = {}) => {
-    K.known(o, ["at", "snap", "ease"], "attach");
+    K.known(o, ["at", "since", "until", "snap", "ease"], "attach");
+    if (K.isPlain(o.since)) return API.event(o.since, () => API.attach(who, to, { ...o, since: 0 })), who;
     const grip = who instanceof Spot || who?.piece instanceof Piece ? who : null, list = K.cast(grip ? grip.piece : who, "attach expects a part, then what carries it: attach(cup, hero.bone(\"handR\"), { at: 1 })"), ref = target(to, "attach");
+    const since = when({ at: o.since ?? o.at }, "attach"), tie = grip && K.fasten(grip, ref, since);
+    if (tie) return K.onset(o.until, (t) => { tie.until = t; }), who;
     for (const p of list) {
       among(p, ref);
       if (K.stirsWith(ref, p)) throw new Error("attach would make " + K.say(p) + " carry itself: what it is attached to already rides on it");
-      ride(p, { kind: "attach", at: when(o, "attach"), ref, grip, snap: o.snap === true ? 0.2 : o.snap ?? 0, ease: K.ease(o.ease, "attach") });
+      ride(p, { kind: "attach", at: since, ref, grip, snap: o.snap === true ? 0.2 : o.snap ?? 0, ease: K.ease(o.ease, "attach") });
     }
+    if (o.until !== undefined) API.release(list, { at: o.until });
     return who;
   };
   API.release = (who, o = {}) => {
-    K.known(o, ["at", "fall", "coast", "bounce", "grip", "heavy"], "release");
-    const at = when(o, "release"), { fall = true, coast = 0.3, bounce, grip, heavy } = o;
+    o = Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+    K.known(o, ["at", "fall", "coast", "push", "turn", "bounce", "grip", "heavy"], "release");
+    if (K.isPlain(o.at)) {
+      K.cast(who, "release expects a part: release(cup, { at: 3 })").forEach((p) => { p.afloat = true; K.letGo(p, { at: 1e9 }); });
+      return API.event(o.at, () => API.release(who, { ...o, at: 0 })), who;
+    }
+    const at = when(o, "release"), { fall = true, coast = 0.3, ...more } = o;
     for (const p of K.cast(who, "release expects a part: release(cup, { at: 3 })")) {
+      if (K.letGo(p, { ...more, at })) continue;
       ride(p, { kind: "release", at, coast: fall ? 0 : coast });
-      if (fall) K.drop([p], { fall: true, at, ...Object.fromEntries(Object.entries({ bounce, grip, heavy }).filter(([, v]) => v !== undefined)) });
+      if (fall) K.drop([p], { ...more, fall: true, at });
     }
     return who;
   };
@@ -194,6 +204,14 @@
     return out;
   };
   K.rideOf = (p) => rides.has(p);
+  K.heldUntil = (p) => {
+    let end = 0;
+    for (let q = p; q; q = q.parent) {
+      const last = rides.get(q)?.at(-1);
+      end = Math.max(end, ...(acts.get(q) ?? []).map((a) => a.at + a.len), ...(keyed.get(q) ?? []).filter((k) => k.moves).map((k) => k.to), lives.has(q) || last && last.kind !== "release" ? Infinity : last?.at ?? 0);
+    }
+    return end;
+  };
   const based = (p, t) => {
     const l = rides.get(p);
     if (!l) return carried(p, t);

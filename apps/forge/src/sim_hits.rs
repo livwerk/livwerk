@@ -61,6 +61,10 @@ impl Hits {
         }
     }
 
+    pub fn rests(&self, h: RigidBodyHandle, v: V3) -> bool {
+        self.was.get(&h).is_none_or(|w| v[1] - w.0[1] > -4.9 * crate::sim::DT)
+    }
+
     pub fn after(&mut self, t: f32, w: &PhysicsWorld, cast: &Cast, lumps: &[Lump]) {
         let mut found = Vec::new();
         for p in w.contact_pairs().filter(|p| p.has_any_active_contact()) {
@@ -68,7 +72,7 @@ impl Hits {
             if push <= 0.0 {
                 continue;
             }
-            let Some((m, s)) = p.manifolds().iter().find_map(|m| Some((m, m.data.solver_contacts.first()?))) else { continue };
+            let Some((m, s)) = p.solver_manifolds().iter().find_map(|m| Some((m, m.data.solver_contacts.first()?))) else { continue };
             let (q1, q2) = m.data.solver_contact_world_points(s, &w.bodies);
             let (at, n) = (v3((q1 + q2) * 0.5), v3(m.data.normal));
             let speed = |h: Option<RigidBodyHandle>| h.and_then(|h| self.was.get(&h)).map_or([0.0; 3], |(v, s, c)| add(*v, cross(*s, sub(at, *c))));

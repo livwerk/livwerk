@@ -6,7 +6,7 @@ export type Mood = 'studio' | 'day' | 'night'
 
 const UNIT = new T.Box3(new T.Vector3(-0.5, 0, -0.5), new T.Vector3(0.5, 1, 0.5))
 
-function low(box: T.Box3) {
+export function low(box: T.Box3) {
   const mid = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3()), far = Math.max(size.length() * 1.15, 1)
   const eye: Triple = [mid.x + far * 0.62, box.min.y + Math.max(1.1, size.y * 0.42), mid.z + far * 0.86]
   return { eye, look: [mid.x, box.min.y + size.y * 0.5, mid.z] as Triple, lens: 34 }

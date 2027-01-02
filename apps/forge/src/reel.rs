@@ -265,7 +265,7 @@ pub fn probe(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     Ok(json!({"meter": display::meter(&fr, o.look.set.display.auto)}))
 }
 
-pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Value, ApiError> {
+pub fn shoot(st: &Stage, set: Setup, view: Option<View>, mark: &str, a: &Value) -> Result<Value, ApiError> {
     let (t0, was) = (Instant::now(), crate::gpu::spent());
     let path = args::path(a, "path")?;
     let size = args::floats(a, "size");
@@ -286,6 +286,7 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     let still = st.plumes.is_empty() && eyes.still() && !cast.moving() && look.lit.idle() && !(look.set.fog.on() && look.set.fog.wind != [0.0; 3]);
     let steps = if !still && shutter > 0.0 { args::u(a, "steps", 4).clamp(1, 16).min(spp) } else { 1 };
     let mut out = Out { enc: Enc::new(&path, w, h, fps, 12, false)?, hdr: if args::b(a, "hdr", false) { Some(Enc::new(&path.with_extension("hdr.mp4"), w, h, fps, 12, true)?) } else { None }, watch: Watch::new(cast, &args::strs(a, "subject"), fps), auto: a["meter"].as_f64().map(|x| x as f32), strength: args::f(a, "denoise", 0.6), picks: [n / 12, n / 2, n - 1 - n / 12], thumbs: Vec::new(), size: (w, h), cost: [0.0; 4], wide: args::u(a, "thumb", 384), style: a["style"].clone() };
+    let (mut resumed, mut ended) = (0usize, None);
     let fur = crate::fur_cast::tell(&cast.worn, &cast.ids);
     if still {
         let cam = eyes.at(0.0);
@@ -301,8 +302,19 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
         }
     } else {
         let reach = if out.strength > 0.0 { 2usize } else { 0 };
+        let roll = crate::reel_keep::Roll::open(st, mark, a, (w, h));
         let (mut ring, mut next): (VecDeque<Kept>, usize) = (VecDeque::new(), 0);
-        for f in 0..n {
+        for i in 0..roll.as_ref().map_or(0, |r| r.have(n)) {
+            let Some(px) = roll.as_ref().and_then(|r| r.get(i)) else { break };
+            out.put(i, &(px, Vec::new()))?;
+            next = i + 1;
+        }
+        resumed = next;
+        if let Some([s, m]) = roll.as_ref().filter(|_| next > 0).and_then(|r| r.state()) {
+            out.auto = Some(m);
+            if let Rig::Fast(r) = &mut look.rig { r.scale = Some(s) }
+        }
+        for f in next.saturating_sub(reach)..if next >= n { 0 } else { n } {
             let steps = if steps > 1 { look.cast.travel((from + f as f32 / fps, &eyes.at(f as f32)), (from + (f as f32 + shutter) / fps, &eyes.at(f as f32 + shutter)), w, h).div_ceil(3).clamp(steps, spp.min(24).max(steps)) } else { 1 };
             look.cast.open = shutter / fps / steps as f32;
             let list: Vec<(f32, Camera)> = (0..steps).map(|k| {
@@ -321,13 +333,16 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
                 let l: Vec<&Kept> = ring.iter().skip((next - first).saturating_sub(reach)).take(reach + 1 + (next - first).min(reach)).collect();
                 let px = out.paint(&l, (next - first).min(reach), &mut look)?;
                 out.put(next, &px)?;
+                if let Some(r) = &roll { r.put(next, &px.0, [if let Rig::Fast(r) = &look.rig { r.scale.unwrap_or(1.0) } else { 1.0 }, out.auto.unwrap_or(1.0)]) }
                 next += 1;
             }
             (first..next.saturating_sub(reach)).for_each(|_| drop(ring.pop_front()));
         }
+        ended = roll;
     }
     let issues = out.watch.tell(&names);
     out.enc.end()?;
+    if let Some(r) = ended { r.done() }
     if let Some(h) = out.hdr {
         h.end()?;
     }
@@ -343,6 +358,9 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     }
     if args::b(a, "hdr", false) {
         v["passes"] = json!([pic.display().to_string(), path.with_extension("hdr.mp4").display().to_string()]);
+    }
+    if resumed > 0 {
+        v["resumed"] = json!(resumed);
     }
     if let Some(f) = fallback {
         v["fallback"] = json!(f);

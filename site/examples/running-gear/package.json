@@ -1,0 +1,6 @@
+{
+  "name": "running-gear",
+  "private": true,
+  "workspaces": ["../supercar/packages/*"],
+  "livwerk": { "entry": "./main.livwerk.js" }
+}

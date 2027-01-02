@@ -23,12 +23,16 @@
   };
 
   const raise = (p, key) => {
-    const l = [p, ...p.kids.flatMap(deep)], was = l.map((q) => SAVED.map((k) => q[k])), copy = l.some((q) => q.kind === "mesh" && !q.own);
+    const l = [p, ...p.kids.flatMap(deep)], was = l.map((q) => SAVED.map((k) => q[k])), copy = l.some((q) => q.kind === "mesh" && !q.own), put = l.filter((q) => q.kind === "mesh" && !q.own && q.ids).map((q) => [q, K.glance(() => q.world())]);
     const [quiet, shade, links, loaded, temps] = [K.quiet, K.shading, [...K.links], new Map(K.loaded), [...K.temps]];
     l.forEach((q) => SAVED.forEach((k) => { q[k] = undefined; }));
     if (copy) engine.call("__hold", "keep");
     [K.quiet, K.shading, K.feeling] = [true, false, true];
     try {
+      for (const [q, f] of put) {
+        const { id } = q.spec, turned = [0, 1, 2].map((i) => f.m.map((c) => c[i]));
+        for (const step of [{ at: V.mul(f.t, -1) }, { rot: Fr.euler(turned) }, { scale: Fr.placed(f, q.stretch).scale.map((k) => 1 / k) }]) engine.call("mesh.move", { id, ...step });
+      }
       K.raise(p, ({ ids, tags }) => engine.call("__feel", { op: "take", key, ids, names: tags.map(([r, rel]) => [r[0] + "|" + r[1] + "|" + r[2] + "#" + r[3], rel]), copy }));
     } finally {
       if (copy) {
@@ -221,11 +225,6 @@
     return out;
   };
   K.bodyOf = bodyOf;
-  K.boundsIn = (p, space) => {
-    const { key, frame } = bodyOf(p);
-    const local = Fr.then(Fr.inv(space), frame);
-    local.t = Fr.pointBack(space, frame.t);
-    return K.tellOff("__feel", { op: "bounds", key, frame: local });
-  };
+  K.boundsAt = (p, frame) => K.tellOff("__feel", { op: "bounds", key: bodyOf(p).key, frame });
   K.ways = ways(() => whole);
 })();

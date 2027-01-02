@@ -1,7 +1,7 @@
 import { both, box, cosd, cyl, group, loft, plate, sind, torus, tube } from "livwerk"
 import { icon } from "./screens.js"
 import { WHEEL } from "./layout.js"
-import { steps } from "../body/skins.js"
+import { steps } from "@livwerk/bodywork/body/skins"
 import { stitches } from "./stitching.js"
 
 const o = { float: true, through: true }
