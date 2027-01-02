@@ -73,6 +73,11 @@ export class LiveStage {
     return !!this.player
   }
 
+  at(hour: number) {
+    this.live.hour = hour
+    this.live.touch()
+  }
+
   get moment() {
     return { time: this.player?.time ?? 0, secs: this.player?.secs ?? 0 }
   }
@@ -99,6 +104,7 @@ export class LiveStage {
 
   private sow() {
     for (const o of this.model?.parts.get('sea') ?? []) o.visible = !this.live.setting.sea
+    if (this.model) this.live.ocean?.settle(this.model.box)
     const { turf, floor } = this.live.setting
     this.live.meadow(turf && floor && this.model ? lawn(turf, floor.at[1], this.model.root) : null)
   }

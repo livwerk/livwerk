@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import { mix, mx_noise_float, output, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
-import { sunlight, toward } from './air/air'
+import { type Air, sunlight, toward } from './air/air'
 import type { Heaven } from './air/heaven'
 import type { Setting } from './setting'
 import { SunShadow } from './shadow'
@@ -22,9 +22,9 @@ export class Lights {
     scene.add(this.fill, this.bounce)
   }
 
-  private cast(s: Setting, size: number, heaven?: Heaven) {
+  private cast(s: Setting, size: number, heaven?: Heaven, wet = '', light?: (b: T.NodeBuilder) => T.Node<'float'> | undefined) {
     const { reach, target, depth, follow, levels, bias, normalBias } = s.sun
-    const plan = { reach, target, depth, follow, levels: follow ? levels : 1, bias, normalBias }, key = plan.levels + (heaven ? ' air' : '')
+    const plan = { reach, target, depth, follow, levels: follow ? levels : 1, bias, normalBias }, key = plan.levels + (heaven ? ' air' : '') + wet
     if (this.key === key && this.veil === heaven) return this.shadow!.set(plan, size)
     this.drop()
     this.key = key
@@ -33,7 +33,10 @@ export class Lights {
     sun.castShadow = true
     sun.shadow.autoUpdate = false
     this.shadow = new SunShadow(sun, plan, size)
-    if (heaven) this.shadow.veil = heaven.shadow()
+    if (heaven) this.shadow.veil = builder => {
+      const more = light?.(builder), cloud = heaven.shadow()
+      return more ? cloud.mul(more) as unknown as T.Node<'float'> : cloud
+    }
     sun.shadow.shadowNode = this.shadow
     this.scene.add(sun, sun.target)
   }
@@ -45,17 +48,13 @@ export class Lights {
     this.sun.dispose()
   }
 
-  set(s: Setting, size: number, dome: Dome) {
+  set(s: Setting, size: number, dome: Dome, wet?: string, water?: (b: T.NodeBuilder) => T.Node<'float'> | undefined) {
     const { heaven } = dome
-    this.cast(s, size, heaven)
+    this.cast(s, size, heaven, wet, water)
     const { sun, fill, bounce } = this, light = s.sun
     sun.target.position.set(...light.target)
-    if (s.sky.kind === 'air') {
-      const d = toward(s.sky.sun.azimuth, s.sky.sun.up), beam = sunlight(s.sky)
-      sun.color.setRGB(...beam)
-      sun.intensity = 1
-      sun.position.set(...d).multiplyScalar(light.depth / 2).add(sun.target.position)
-    } else {
+    if (s.sky.kind === 'air') this.aim(s.sky, light.depth)
+    else {
       sun.color.set(light.color)
       sun.intensity = light.power
       sun.position.set(...light.at)
@@ -81,6 +80,13 @@ export class Lights {
       lamp.position.set(...l.at)
     })
     this.ground(s, s.sky.kind === 'studio' ? dome.backdrop() : undefined)
+  }
+
+  aim(sky: Air, depth: number) {
+    const { sun } = this
+    sun.color.setRGB(...sunlight(sky))
+    sun.intensity = 1
+    sun.position.set(...toward(sky.sun.azimuth, sky.sun.up)).multiplyScalar(depth / 2).add(sun.target.position)
   }
 
   shade(box?: T.Box3) {

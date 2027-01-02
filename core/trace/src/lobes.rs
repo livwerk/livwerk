@@ -62,6 +62,7 @@ pub struct Lobes {
     pub ks: f32,
     pub env: f32,
     pub thin: f32,
+    pub tone: V3,
     pub back: V3,
     pub side: V3,
     pub wide: f32,
@@ -95,7 +96,7 @@ pub fn schlick3(f0: V3, c: f32) -> V3 {
 
 impl Lobes {
     pub fn diffuse(n: V3, diff: V3) -> Lobes {
-        Lobes { n, ng: n, v: n, nv: 1.0, a: 1.0, f0: [0.0; 3], p_spec: 0.0, diff, p_diff: 1.0, sheen: [0.0; 3], sr: 0.3, ks: 1.0, env: 1.0, thin: 0.0, back: [0.0; 3], side: [0.0; 3], wide: 0.0, fur: None }
+        Lobes { n, ng: n, v: n, nv: 1.0, a: 1.0, f0: [0.0; 3], p_spec: 0.0, diff, p_diff: 1.0, sheen: [0.0; 3], sr: 0.3, ks: 1.0, env: 1.0, thin: 0.0, tone: [1.0; 3], back: [0.0; 3], side: [0.0; 3], wide: 0.0, fur: None }
     }
 
     fn spread(&self, h: V3) -> f32 {
@@ -153,7 +154,7 @@ impl Lobes {
         let (fs, ps) = self.spec(l);
         let cl = dot(self.n, l);
         let c = (1.0 - self.thin) * cl.max(0.0) + self.thin * (-cl).max(0.0);
-        let mut f = add(fs, mul(self.diff, c / fm::PIF));
+        let mut f = add(fs, mul(if cl < 0.0 { vmul3(self.diff, self.tone) } else { self.diff }, c / fm::PIF));
         if crate::sheen::on(self.sheen) {
             f = add(f, mul(self.sheen, crate::sheen::fcos(self.n, self.v, l, self.sr)));
         }

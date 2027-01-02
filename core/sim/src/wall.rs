@@ -13,6 +13,8 @@ pub struct Wall {
     lo: V3,
     hi: V3,
     pub grip: f32,
+    pub pad: f32,
+    pub limp: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -35,6 +37,7 @@ impl Place {
 #[derive(Clone, Copy, Debug)]
 pub struct Touch {
     pub wall: u32,
+    pub tri: u32,
     pub from: V3,
     pub to: V3,
     pub n: V3,
@@ -82,7 +85,7 @@ impl Wall {
         }
         let open = part.iter().map(|k| free[*k as usize] * 50 > all[*k as usize]).collect();
         let (lo, hi) = bounds(&tris);
-        let mut o = Wall { bvh: TriBvh::build(&tris), tris, was: None, idx, next, soft: vec![[0.0; 3]; w.n], open, lo, hi, grip };
+        let mut o = Wall { bvh: TriBvh::build(&tris), tris, was: None, idx, next, soft: vec![[0.0; 3]; w.n], open, lo, hi, grip, pad: 0.0, limp: false };
         o.bend();
         o
     }
@@ -111,10 +114,19 @@ impl Wall {
         if new.len() != self.tris.len() {
             return;
         }
+        let same = new.iter().flatten().zip(self.tris.iter().flatten()).all(|(a, b)| { let d = sub(*a, *b); dot(d, d) < 4e-8 });
+        if same && self.lo[0] <= self.hi[0] {
+            self.was = None;
+            return;
+        }
         self.was = Some(std::mem::replace(&mut self.tris, new));
         self.bvh = TriBvh::build(&self.tris);
         (self.lo, self.hi) = bounds(&self.tris);
         self.bend();
+    }
+
+    pub fn park(&mut self) {
+        (self.lo, self.hi) = ([f32::MAX; 3], [f32::MIN; 3]);
     }
 
     pub fn bends(&self) -> bool {
@@ -122,7 +134,7 @@ impl Wall {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.tris.is_empty()
+        self.tris.is_empty() || self.lo[0] > self.hi[0]
     }
 
     pub fn bounds(&self) -> (V3, V3) {
@@ -132,11 +144,11 @@ impl Wall {
     fn normal(&self, t: usize, at: V3) -> V3 {
         let b = bary(at, &self.tris[t]);
         const E: f32 = 1e-3;
-        let zero: Vec<usize> = (0..3).filter(|k| b[*k] < E).collect();
         let n = face(&self.tris[t]);
-        match zero[..] {
-            [] => n,
-            [k] => match self.next[t][(k + 1) % 3] {
+        let (many, edge) = (0..3).fold((0, 0), |(m, e), k| if b[k] < E { (m + 1, k) } else { (m, e) });
+        match many {
+            0 => n,
+            1 => match self.next[t][(edge + 1) % 3] {
                 u32::MAX => n,
                 o => norm_or(add(n, face(&self.tris[o as usize])), n),
             },
@@ -175,7 +187,7 @@ impl Wall {
         }
         let way = sub(b, a);
         let far = len(way);
-        let crossed = if far > thick * 0.5 && self.was.is_none() {
+        let crossed = if far > thick && self.was.is_none() {
             let d = mul(way, 1.0 / far);
             let o = madd(a, d, -thick);
             self.bvh.hit(o, d, 0.0, far + thick * 2.0).and_then(|h| {
@@ -210,7 +222,7 @@ impl Wall {
             }
             None => c,
         };
-        Some(Touch { wall: own, from: at.now.point(old), to: at.next.point(c), n: norm_or(at.next.normal(n), Y), gap })
+        Some(Touch { wall: own, tri: t as u32, from: at.now.point(old), to: at.next.point(c), n: norm_or(at.next.normal(n), Y), gap })
     }
 
     pub fn closest(&self, p: V3, reach: f32) -> Option<(usize, V3)> {

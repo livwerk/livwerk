@@ -30,7 +30,8 @@ export function describe(id: string, choice: Choice, box: Box3 | undefined, host
     const base = auto(box, weather.sky.stars > 0.5 ? 'night' : 'day', { top: '', low: '', dark }), wide = !!box && Math.max(box.max.x - box.min.x, box.max.z - box.min.z) > 80
     const near = base.views.home
     if (weather.sea && near) near.eye = near.eye.map((v, i) => i === 1 ? weather.sea!.level + Math.max(2.2, v) : near.look[i]! + (v - near.look[i]!) * 2.2) as typeof near.eye
-    return shot({ ...base, sky: weather.sky, sea: weather.sea, ...(weather.sea || wide ? { floor: null, turf: null } : {}) })
+    const camera = { ...base.camera, far: Math.max(base.camera.far, 60000), farthest: Math.max(base.camera.farthest, 400) }
+    return shot({ ...base, camera, sky: weather.sky, sea: weather.sea, rain: weather.rain, thunder: weather.thunder, hour: weather.hour, day: weather.day, ...(weather.sea || wide ? { floor: null, turf: null } : {}) })
   }
   const setting = auto(box, mood, { top: ink('--stage-top'), low: ink('--stage-low'), dark })
   return shot(own[id] ? { ...setting, views: own[id].views, camera: own[id].camera, surfaces: own[id].surfaces, floor: null, turf: null } : setting)

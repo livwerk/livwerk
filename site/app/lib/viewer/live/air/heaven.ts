@@ -1,12 +1,12 @@
 import * as T from 'three/webgpu'
-import { cameraPosition, cameraProjectionMatrixInverse, cameraWorldMatrix, mrt, output, positionGeometry, positionWorld, sampler, screenUV, texture, uniform, vec4, wgsl, wgslFn } from 'three/tsl'
+import { cameraPosition, cameraProjectionMatrixInverse, cameraWorldMatrix, mrt, output, positionGeometry, positionWorld, sampler, screenUV, texture, uniform, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
 import { type Air, drift, sunlight, toward } from './air'
 import { AirGPU } from './gpu'
 import code from './heaven.wgsl?raw'
 
 const parts = code.trim().split(/\n(?=fn )/)
 const source = (name: string) => parts.find(p => p.startsWith('fn ' + name + '('))!
-const units = new Map(parts.map(p => [p.slice(3, p.indexOf('(')), wgsl(p)]))
+export const units = new Map(parts.map(p => [p.slice(3, p.indexOf('(')), wgsl(p)]))
 const use = (name: string, ...needs: string[]) => wgslFn(source(name), needs.map(n => units.get(n)!))
 const seen = use('air_seen', 'air_spot', 'air_clear', 'air_moved', 'air_cloud', 'air_star')
 const shade = use('air_shade', 'air_spot', 'air_moved', 'air_cloud')
@@ -17,12 +17,12 @@ export class Heaven {
   readonly mesh: T.Mesh<T.BufferGeometry, T.NodeMaterial>
   readonly toward = uniform(new T.Vector3(0, 1, 0))
   readonly beam = uniform(new T.Color())
-  private disc = uniform(new T.Color())
+  readonly disc = uniform(new T.Color())
   readonly ground = uniform(new T.Color())
-  private flow = uniform(new T.Vector3())
-  private turn = uniform(new T.Vector4(-1, 1, 0, 0))
+  readonly flow = uniform(new T.Vector3())
+  readonly turn = uniform(new T.Vector4(-1, 1, 0, 0))
   private thick = uniform(1)
-  private stars = uniform(0)
+  readonly stars = uniform(0)
   readonly fog = uniform(new T.Vector4())
   private cover = uniform(0.8)
   private now = new T.Matrix4()
@@ -31,7 +31,7 @@ export class Heaven {
   private previous = uniform(new T.Matrix4())
   private air: Air
 
-  constructor(device: GPUDevice, air: Air, size: [number, number]) {
+  constructor(device: GPUDevice, air: Air, size: [number, number], bolt: T.Node<'float'>) {
     this.gpu = new AirGPU(device, size)
     this.air = air
     const material = new T.NodeMaterial()
@@ -40,7 +40,7 @@ export class Heaven {
     const ndc = vec4(screenUV.x.mul(2).sub(1), screenUV.y.mul(-2).add(1), 0.5, 1)
     const ray = cameraProjectionMatrixInverse.mul(ndc)
     const direction = cameraWorldMatrix.mul(vec4(ray.xyz.div(ray.w), 0)).xyz.normalize().toVar()
-    material.colorNode = vec4(this.look(direction), 1)
+    material.colorNode = vec4((this.look(direction) as T.Node<'vec3'>).add(vec3(0.75, 0.82, 1).mul(bolt).mul(direction.y.max(0).mul(3).add(0.4))), 1)
     const a = this.current.mul(vec4(direction, 0)), b = this.previous.mul(vec4(direction, 0))
     material.mrtNode = mrt({ velocity: vec4(a.xy.div(a.w).sub(b.xy.div(b.w)), 0, 1) })
     const shape = new T.BufferGeometry()

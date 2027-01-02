@@ -41,7 +41,7 @@ shot(3, { look: sheet, frame: "medium" })
 ```
 
 pin: "top" | "corners" | a spot, or a list of them. { spot, from, until, by } holds from one second to another; by: another piece that carries it.
-Cloth slides over moving pieces, characters and jelly, pushes back on falling ones, and keeps its layers apart. Two separate cloths pass through each other.
+Cloth slides over moving pieces, characters and jelly, pushes back on falling ones, and keeps its layers apart.
 cloth(name, { size, cell }): cell is the mesh step in meters. Layers stay about one cell apart, so a smaller cell folds thinner and costs more.
 
 ## jelly: soft solids that keep their volume

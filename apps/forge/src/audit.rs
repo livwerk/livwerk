@@ -194,12 +194,14 @@ impl<'a> Rule<'a> {
     pub fn floats(&self) -> Vec<Issue> {
         let (w, n) = (self.w, self.w.nodes.len());
         let mut left: BTreeSet<usize> = (0..n).filter(|i| !self.held[*i]).collect();
+        let rooted: HashSet<(u32, u32)> = w.nodes.iter().zip(&self.held).filter(|x| *x.1).map(|(n, _)| (n.id, n.nth)).collect();
         let mut groups = Vec::new();
         while let Some(i) = left.first().copied() {
             let on = flood(&self.next, [i].into_iter());
             let mine: Vec<u32> = left.iter().filter(|k| on[**k]).map(|k| *k as u32).collect();
             mine.iter().for_each(|k| drop(left.remove(&(*k as usize))));
-            if !mine.iter().any(|k| self.afloat.contains(k)) {
+            let sprig = |k: &u32| { let n = &w.nodes[*k as usize]; self.herd[n.id as usize] && rooted.contains(&(n.id, n.nth)) };
+            if !mine.iter().any(|k| self.afloat.contains(k)) && !mine.iter().all(sprig) {
                 groups.push(mine);
             }
         }

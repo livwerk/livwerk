@@ -24,6 +24,8 @@ const playing = ref(true)
 const tier = ref<Tier>('high')
 const named = ref<string[]>([])
 const side = ref('home')
+const open = ref(false)
+const hour = ref(13)
 const status = ref<'check' | 'prepare' | 'drawing' | 'ready' | 'unsupported'>('check')
 const scene = computed(() => run.villa ? 'villa' : examples.find(e => files.project.from === 'example:' + e.id)?.stage ?? '')
 const card = computed(() => cards[scene.value])
@@ -96,6 +98,8 @@ async function draw(bytes: ArrayBuffer | null) {
     await dress()
     animated.value = stage.animated
     named.value = run.villa ? Object.keys(stage.live.setting.views) : []
+    open.value = stage.live.setting.sky.kind === 'air'
+    hour.value = stage.live.hour ?? 13
     shown.value = true
     status.value = 'ready'
     if (run.selected) stage.select(run.selected)
@@ -196,6 +200,7 @@ defineExpose({ look, focus: () => stage?.focus(run.selected), picture: () => sta
         <select v-model="prefs.saved.style" :aria-label="t('live.style')" :title="t('live.style')" class="cursor-pointer rounded-lg bg-black/70 px-2 py-2 text-xs">
           <option v-for="s in looks" :key="s" :value="s" class="bg-neutral-900">{{ t('live.styles.' + s) }}</option>
         </select>
+        <label v-if="open" class="flex items-center gap-1.5 rounded-lg bg-black/70 px-2 py-2 text-xs" :title="t('live.hour')"><UIcon name="i-lucide-clock" class="size-4" /><input v-model.number="hour" type="range" min="0" max="24" step="0.1" :aria-label="t('live.hour')" class="h-1 w-20 cursor-pointer accent-(--mark)" @input="stage?.at(hour)"></label>
         <select v-model="prefs.saved.quality" :aria-label="t('live.quality')" :title="t('live.quality')" class="cursor-pointer rounded-lg bg-black/70 px-2 py-2 text-xs">
           <option v-for="q in qualities" :key="q" :value="q" class="bg-neutral-900">{{ t('live.tiers.' + q) }}{{ q === 'auto' && prefs.saved.quality === 'auto' ? ' · ' + t('live.tiers.' + tier) : '' }}</option>
         </select>

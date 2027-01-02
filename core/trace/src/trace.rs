@@ -87,7 +87,7 @@ impl<'a> Shot<'a> {
         let mut first: Option<f32> = None;
         let mut inside: Option<V3> = None;
         let mut met = false;
-        let (mut spare, mut veil) = (0, 0);
+        let (mut spare, mut veil, mut seek) = (0, 0, false);
         while bounce <= self.bounces + spare {
             let hit = self.sc.cast(o, d, 1e-4, far, Kind::Seen);
             if let (Some(a), Some(h)) = (inside, hit.as_ref()) {
@@ -111,6 +111,8 @@ impl<'a> Shot<'a> {
                     if self.backdrop {
                         rgb = add(rgb, vmul3(thr, self.setup.backdrop.at(&self.setup.sky, d, (1.0 - sy) * 0.5)));
                     }
+                } else if seek && self.backdrop {
+                    rgb = add(rgb, vmul3(thr, self.setup.backdrop.at(&self.setup.sky, d, (1.0 - sy) * 0.5)));
                 } else {
                     let wenv = match &self.setup.sky.map {
                         Some(_) if veil == 2 => 0.0,
@@ -145,6 +147,8 @@ impl<'a> Shot<'a> {
                 let fur = crate::fur::Fur::new(f, d, [base[0], base[1], base[2]], bounce > 0);
                 if bounce == 0 {
                     out = Sample { alpha: 1.0, albedo: [base[0], base[1], base[2]], normal: norm_or(madd(fur.w, f.off, 0.5 / f.r.max(1e-9)), fur.w), depth: h.t, id: s.obj + 1, ..out };
+                } else if seek {
+                    (out.albedo, seek) = (vmul3(out.albedo, [base[0], base[1], base[2]]), false);
                 }
                 let lo = fur.lobes(m.env_gain);
                 rgb = add(rgb, vmul3(thr, self.nee(s.p, &lo, true, r)));
@@ -178,6 +182,8 @@ impl<'a> Shot<'a> {
                 out.normal = seen;
                 out.depth = h.t;
                 out.id = s.obj + 1;
+            } else if seek && m.transmit < 0.5 {
+                (out.albedo, seek) = (vmul3(out.albedo, albedo), false);
             }
             if self.glow || pm <= 0.0 {
                 rgb = add(rgb, vmul3(thr, self.sc.emit(&s, base)));
@@ -186,8 +192,10 @@ impl<'a> Shot<'a> {
             let cos_in = (-dot(n, d)).clamp(0.0, 1.0);
             gain = m.env_gain;
             let top = if coat > 0.0 { self.sc.coat_normal(&s, n, ng, d) } else { n };
-            let take = if coat > 0.0 { coat * schlick(0.04, (-dot(top, d)).clamp(0.0, 1.0)) } else { 0.0 };
-            let (slick, mis) = (m.coat_rough.max(0.02), self.direct == Direct::Mis);
+            let (edge, clear) = ((1.0 - m.ior) / (1.0 + m.ior), m.transmit * (1.0 - metal));
+            let glassy = front && coat <= 0.0 && clear > 0.5 && self.direct == Direct::Mis;
+            let take = if coat > 0.0 || glassy { (if glassy { clear } else { coat }) * schlick(if glassy { edge * edge } else { 0.04 }, (-dot(top, d)).clamp(0.0, 1.0)) } else { 0.0 };
+            let (slick, mis) = (if glassy { rough.min(0.5) } else { m.coat_rough }.max(0.02), self.direct == Direct::Mis);
             if take > 0.0 {
                 let (v, away) = (mul(d, -1.0), crate::lobes::coat_away(top, d, slick, r));
                 if mis {
@@ -208,12 +216,12 @@ impl<'a> Shot<'a> {
                 let hn = ggx_normal(n, rough.min(0.5), r);
                 let c = (-dot(hn, d)).clamp(0.0, 1.0);
                 let k = 1.0 - eta * eta * (1.0 - c * c);
-                let f0 = ((1.0 - m.ior) / (1.0 + m.ior)) * ((1.0 - m.ior) / (1.0 + m.ior));
-                if k < 0.0 || r.f32() < schlick(f0, c) {
+                if k < 0.0 || !glassy && r.f32() < schlick(edge * edge, c) {
                     (d, veil) = (reflect(d, hn), 0);
                     o = madd(s.p, ng, lift);
                 } else {
                     veil = (veil * 2).min(2);
+                    seek |= bounce == 0;
                     d = norm(add(mul(d, eta), mul(hn, eta * c - fm::sqrtf(k))));
                     o = madd(s.p, ng, -lift);
                     thr = vmul3(thr, albedo);
@@ -242,7 +250,7 @@ impl<'a> Shot<'a> {
             let p_spec = if se + de > 0.0 { (se / (se + de)).clamp(0.04, 1.0) } else { 1.0 };
             let ss = if m.sss > 0.0 { m.sss.min(1.0) } else { 0.0 };
             let at = madd(s.p, ng, lift);
-            let lo = Lobes { n, ng, v: mul(d, -1.0), nv: cos_in.max(1e-4), a: fine, side, wide, f0, p_spec, diff: mul(kd, 1.0 - ss), p_diff: (1.0 - p_spec) * (1.0 - ss), sheen: m.sheen, sr: m.sheen_rough, ks, env: m.env_gain, thin: m.thin, back: madd(s.p, ng, -lift), fur: None };
+            let lo = Lobes { n, ng, v: mul(d, -1.0), nv: cos_in.max(1e-4), a: fine, side, wide, f0, p_spec, diff: mul(kd, 1.0 - ss), p_diff: (1.0 - p_spec) * (1.0 - ss), sheen: m.sheen, sr: m.sheen_rough, ks, env: m.env_gain, thin: m.thin, tone: m.tone, back: madd(s.p, ng, -lift), fur: None };
             rgb = add(rgb, vmul3(thr, self.nee(at, &lo, true, r)));
             inside = None;
             if r.f32() < p_spec {
@@ -272,7 +280,7 @@ impl<'a> Shot<'a> {
                         let w = crate::sheen::fcos(n, lo.v, d, m.sheen_rough) * fm::PIF / (c * (1.0 - p_spec).max(1e-3) * (1.0 - ss).max(1e-3));
                         diffuse = add(diffuse, mul(m.sheen, w));
                     }
-                    thr = vmul3(thr, diffuse);
+                    thr = vmul3(thr, if back { vmul3(diffuse, m.tone) } else { diffuse });
                     o = if back { madd(s.p, ng, -lift) } else { at };
                     pm = lo.pdf(d);
                 }

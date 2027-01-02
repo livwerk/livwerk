@@ -21,6 +21,8 @@ fog     thickness per meter at the ground, 0.02 is a light mist, or { density, b
 wind    { right: 5 } in meters per second. Clouds, grass, smoke and waves follow it; wind() sets the same value
 ground  how much light the ground returns, 0 to 1
 night   true: moon, stars and few clouds. sun then moves the moon
+hour    time of day, 0 to 24: sets the sun for you. day: 240 lets a whole day pass in that many seconds in the realtime view
+rain    0 to 1: heavy clouds, haze and a weaker sun; the realtime view adds falling rain and wet surfaces. thunder: true adds lightning
 stars, ozone  fine tuning
 
 A low sun turns warm by itself: up: 6 is a sunset.
@@ -32,4 +34,6 @@ Pictures and films use sun, haze, clouds, ground and stars. Fog and moving cloud
 air({ sea: true }) puts water at height 0 and returns waves that fit the wind. Settings: sea: { level: -2, height: 0.8, length: 30, chop, foam, tint, clarity, seed }.
 height   from trough to crest in meters, default from the wind
 length   longest wave in meters
-The model holds a still surface named "sea". The realtime view replaces it with moving water of the same waves.
+clarity  how many meters you can see into the water: 0.5 murky, 6 a clear coast, 25 a tropical reef
+fish, mantas  how many swim between the seabed and the surface, in the realtime view
+The model holds a still surface named "sea". The realtime view replaces it with moving water of the same height, length and direction, with foam, light patterns on the seabed and an underwater view when the camera dives.

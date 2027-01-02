@@ -214,7 +214,7 @@ pub fn register(reg: &mut Registry) {
         let (pool, spray, mut info) = water(ctx.get::<Stage>(), a)?;
         let st = stage(ctx);
         let id = args::s(a, "id", "").to_string();
-        let mat = args::s(a, "mat", "水").to_string();
+        let mat = args::s(a, "mat", "river water").to_string();
         let mut h = Hash::default();
         h.text(&a.to_string());
         pool.frames.iter().for_each(|f| h.bytes(&f.bytes()));
@@ -222,7 +222,7 @@ pub fn register(reg: &mut Registry) {
         let floor = [pool.lo[0], pool.level - 30.0, pool.lo[1]];
         let own = format!("{id}~spray");
         let mut m = engine_core_mesh::Mesh::new();
-        let k = m.mat(&format!("{mat}珠"));
+        let k = m.mat(&format!("{mat} drops"));
         for _ in 0..spray.tris() {
             let b = m.pos.len() as u32;
             (0..3).for_each(|_| drop(m.push(floor, Y, [0.0; 2], [255; 4])));

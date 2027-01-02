@@ -77,13 +77,18 @@ pub fn register(reg: &mut Registry) {
     reg.command("fur.sway", "绒毛动起来:引导毛跟着身体的运动、风和碰到的东西摆,出片前先算一遍(kit 的 fur 用的)", |ctx, a| {
         let st = stage(ctx);
         let (wind, gust) = (args::v3(a, "wind", [0.0; 3])?, args::f(a, "gust", 0.5).clamp(0.0, 2.0));
+        let secs = args::f(a, "secs", 0.0).clamp(0.0, 600.0);
         let list = a["list"].as_array().into_iter().flatten().map(|x| {
             let id = args::s(x, "id", "").to_string();
             let f = st.furs.get(&id).cloned().ok_or_else(|| ApiError::not_found(format!("No fur named {id}")))?;
+            let f = match crate::fur_soak::Soak::run(st, &f, secs) {
+                Some(s) => Arc::new(crate::fur::Fur { soak: Some(Arc::new(s)), ..(*f).clone() }),
+                None => f,
+            };
             Ok((id, f, crate::fur_sway::Air { wind, gust, stiff: part(x, "stiff", 0.5), drag: part(x, "drag", 0.3) }))
         }).collect::<Result<Vec<_>, ApiError>>()?;
         let c = crate::reel_cast::Cast::of(st, a, st.objs.keys().cloned().collect(), false)?;
-        let made = crate::fur_sway::run(&list.iter().map(|(_, f, air)| (&**f, *air)).collect::<Vec<_>>(), &c, args::f(a, "secs", 0.0).clamp(0.0, 600.0))?;
+        let made = crate::fur_sway::run(&list.iter().map(|(_, f, air)| (&**f, *air)).collect::<Vec<_>>(), &c, secs)?;
         drop(c);
         let told: Vec<Value> = list.iter().zip(&made).map(|((id, f, _), s)| json!({"id": id, "guides": f.guides.len(), "bent": (s.most * 100.0).round() / 100.0})).collect();
         for ((id, f, _), s) in list.into_iter().zip(made) {
@@ -113,7 +118,7 @@ pub fn register(reg: &mut Registry) {
         let g = Ground { on: on.iter().cloned().zip(l.iter().map(Mesh::nv)).collect(), marks, clear: Shy::new(&whole(st, &args::strs(a, "clear"))?), own: &own, rest };
         let f = grow(g, w, &mat).map_err(|e| ApiError::new("fur", e))?;
         let wide = (f.roots.len() as f32 / SHOWN).max(1.0);
-        let c = f.coat(&f.rest.pos, 0.0, &Level { count: (f.roots.len() as f32 / wide) as usize, wide: wide.min(9.0), segs: 3 }, (0, 0));
+        let c = f.coat(&f.rest.pos, 0.0, &Level { count: (f.roots.len() as f32 / wide) as usize, wide: wide.min(9.0), segs: 3 }, (0, 0), &[]);
         let m = ribbons(&c, &mat);
         let mut look = st.mat(&mat);
         (look.kind, look.two_sided, look.base) = ("hair".into(), true, [1.0; 4]);
