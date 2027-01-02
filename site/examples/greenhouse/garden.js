@@ -1,13 +1,13 @@
-import { box, cosd, crowd, cyl, group, lathe, limb, livwerk, look, rand, sind, solid, tube } from "livwerk"
+import { box, cosd, cyl, furniture, group, lathe, limb, livwerk, look, rand, sind, solid, tube } from "livwerk"
 import Fern from "@livwerk/garden/fern"
 import { flat } from "@livwerk/garden/flat"
 import Monstera from "@livwerk/garden/monstera"
 import Palm from "@livwerk/garden/palm"
+import PaperLantern from "@livwerk/garden/paper-lantern"
 import Rock from "@livwerk/garden/rock"
 import Jar from "@livwerk/workshop/jar"
 import Lantern from "@livwerk/workshop/lantern"
 import Shelf from "@livwerk/workshop/shelf"
-import Stool from "@livwerk/workshop/stool"
 import Workbench from "@livwerk/workshop/workbench"
 import { bars, EAVES, HALF, LONG, RIDGE } from "./frame.js"
 
@@ -48,7 +48,7 @@ export const pond = () => {
 const pot = (r, h) => lathe("pot", { profile: [[0, 0], [r * 0.68, 0], [r * 0.94, h * 0.84], [r * 1.06, h * 0.84], [r * 1.06, h], [r * 0.92, h], [r * 0.9, h * 0.88], [0, h * 0.88]], segs: 36, mat: clay })
 const vine = (k, stem) => {
   const id = "vine " + k, crown = stem.slice(1).flatMap((p, i) => [0.25, 0.75].map((t) => ({ at: p.map((v, d) => v + (stem[i][d] - v) * t), size: [0.34, 0.26, 0.34], hollow: 0 })))
-  livwerk.mesh.tree({ id, height: 5, seed: 30 + k, wind: true, stems: [{ path: stem }], crown, points: 1300, kill: 0.07, reach: 0.5, step: 0.07, base: 0.028, tip: 0.004, bark: look({ color: "#5b4a38", rough: 0.95 }).mat, leaf: { many: 2600, size: 0.075, under: 0.03, deep: 0.4, colors: [[0.05, 0.13, 0.03], [0.16, 0.26, 0.06]] } })
+  livwerk.mesh.tree({ id, height: 5, seed: 30 + k, wind: true, stems: [{ path: stem }], crown, points: 1300, kill: 0.07, reach: 0.5, step: 0.07, base: 0.028, tip: 0.004, bark: look({ color: "#5b4a38", rough: 0.95 }).mat, leaf: { many: 4200, size: 0.05, under: 0.03, deep: 0.4, colors: [[0.05, 0.13, 0.03], [0.16, 0.26, 0.06]] } })
   return solid(id)
 }
 const on = (x, z, y = 0.2) => [x, y, z]
@@ -89,9 +89,10 @@ export const corner = (lit) => {
     pot(0.09, 0.16).at([bx + 0.3, top, bz - 0.1]), Fern({ size: 0.4, fronds: 12, detail: 0.6, seed: 44 }).at([bx + 0.3, top + 0.14, bz - 0.1]), ...[0.52, 0.66].map((x, i) => Jar({ radius: 0.05, height: 0.14 + 0.03 * i, fill: 0.6 - 0.25 * i, goods: i ? "pins" : "balls" }).at([bx + x, top, bz + 0.05 - 0.14 * i])),
     cyl("table top", { radius: 0.42, height: 0.03, round: 0.008, mat: wood }).at([table[0], 0.69, table[1]]), cyl("table stem", { radius: 0.03, height: 0.66, mat: wood }).at([table[0], 0.03, table[1]]), cyl("table foot", { radius: 0.24, top: 0.05, height: 0.05, mat: wood }).at([table[0], 0, table[1]]),
     ...book(0.72), lathe("cup", { profile: [[0, 0], [0.026, 0], [0.03, 0.006], [0.043, 0.05], [0.04, 0.05], [0.027, 0.01], [0, 0.01]], segs: 36, mat: look({ name: "porcelain", color: "#eef0ea", rough: 0.15, coat: 0.6 }) }).at([table[0] + 0.22, 0.728, table[1] + 0.1]), cyl("saucer", { radius: 0.065, height: 0.008, round: 0.003, mat: look({ name: "porcelain", color: "#eef0ea", rough: 0.15, coat: 0.6 }) }).at([table[0] + 0.22, 0.72, table[1] + 0.1]), cyl("tea", { radius: 0.037, height: 0.002, mat: look({ name: "tea", color: "#6b3212", rough: 0.05 }) }).at([table[0] + 0.22, 0.765, table[1] + 0.1], { float: true }),
-    Stool({ height: 0.46 }).at([table[0] - 0.15, 0, table[1] + 0.72]), Stool({ height: 0.46, radius: 0.19 }).at([table[0] + 0.75, 0, table[1] - 0.15]),
+    furniture.stool({ height: 0.46 }).at([table[0] - 0.15, 0, table[1] + 0.72]), furniture.stool({ height: 0.46, radius: 0.19 }).at([table[0] + 0.75, 0, table[1] - 0.15]),
     can.at([-0.55, 0.02, 3.3], { spin: 215 }), ...shelfPots, ...[[1.15, 5.6, 0.2], [-1.2, 5.75, 0.24]].map(([x, z, r], i) => group("door pot", [pot(r, r * 1.5), Monstera({ size: 0.75, leaves: 8, detail: 0.6, seed: 21 + i }).at([0, r * 1.3, 0])]).at([x + (i ? -0.35 : 0.35), 0, z])),
     hanging(-1.9, 2.6, 1.25, 51), hanging(1.9, -2.2, 1.35, 52), hanging(-1.7, -3.2, 1.1, 53), hanging(2.1, 4.9, 1.2, 54),
-    ...[[-2.4, 1.3], [2.4, 1.3], [-2.4, -3.9], [2.4, -3.9]].map(([x, z]) => Lantern({ power: lit, size: 0.2, reach: 0.2 }).pin([x, 3.35, z], { by: "origin", spin: x < 0 ? 90 : -90, float: true })),
+    ...[[0.7, 3.6, 1.3, 0.2], [-0.75, 1.9, 1.8, 0.16], [0.9, -1.2, 1.5, 0.18], [-0.95, -2.6, 1.9, 0.15], [0.55, -4.9, 2, 0.2]].map(([x, z, drop, radius]) => PaperLantern({ drop, radius, height: radius * 1.9, power: lit }).pin([x, RIDGE - (RIDGE - EAVES) * Math.abs(x) / HALF - 0.06, z], { by: "origin", float: true })),
+    ...[[-2.4, 1.3], [2.4, 1.3], [-2.4, -3.9], [2.4, -3.9]].map(([x, z]) => Lantern({ power: lit * 3, size: 0.2, reach: 0.2 }).pin([x, 3.35, z], { by: "origin", spin: x < 0 ? 90 : -90, float: true })),
   ]
 }

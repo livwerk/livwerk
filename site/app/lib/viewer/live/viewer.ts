@@ -10,6 +10,7 @@ import { reuse } from '../reuse'
 import { type Weather, weatherIn } from './air/read'
 import { Ground } from './land'
 import { Footing } from './footing'
+import { lampsIn } from './glow'
 import { lawn } from './lawn'
 import { Live, type Quality } from './live'
 import { Pilot } from './pilot'
@@ -97,7 +98,8 @@ export class LiveStage {
   }
 
   refresh() {
-    this.live.set(this.describe(this.model?.box, weatherIn(this.model?.root)))
+    const setting = this.describe(this.model?.box, weatherIn(this.model?.root))
+    this.live.set(setting.lamps.length || !this.model ? setting : { ...setting, lamps: lampsIn(this.model.root) })
     this.range()
   }
 
