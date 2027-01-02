@@ -1,14 +1,15 @@
 import { clip, film, grade, melody, params, sound, title } from "livwerk"
 import { SHOTS } from "./shots/index.js"
 
-const { takes, width, fps } = params({
+const { fonts, takes, width, fps } = params({
+  fonts: { value: "site/examples/little-maker/fonts", note: "Folder with the two typefaces" },
   takes: { value: "takes", note: "Folder with the finished shots 01.mp4, 02.mp4 …" },
   width: { value: 640, min: 320, max: 3840, step: 320, unit: "px" },
   fps: { value: 12, min: 12, max: 60, step: 12 },
 })
-const melt = { workshop: 0.4 }, start = {}
+const start = {}
 film({ size: [width, (width * 9) / 16], fps })
-SHOTS.forEach(({ name }, i) => { start[name] = clip(`${takes}/${String(i + 1).padStart(2, "0")}.mp4`, { fade: melt[name] }).start })
+SHOTS.forEach(({ name }, i) => { start[name] = clip(`${takes}/${String(i + 1).padStart(2, "0")}.mp4`).start })
 const on = (name, t = 0) => start[name] + t
 const hear = (kind, name, t, o) => sound(kind, { at: on(name, t), ...o })
 
@@ -34,8 +35,8 @@ clock("towel", 0, 1.7, 0.3, 0.16)
 clock("reveal", 0.1, 2.1, 0.3, 0.14)
 clock("idea", 0, 1.2, 0.3, 0.2)
 clock("bloom", 0, 2.5, 0.25, 0.24)
-clock("alive", 0, 1.6, 0.25, 0.34)
-clock("workshop", 0.1, 4, 0.5, 0.16)
+clock("dusk", 0, 3, 0.125, 0.2)
+clock("dusk", 3.1, 6, 0.5, 0.16)
 clock("title", 0.1, 4.2, 0.5, 0.12)
 
 for (const [t, g] of [[0.45, 0.25], [1.5, 0.4], [2.45, 0.55]]) hear("whoosh", "proud", t, { for: 0.32, gain: g, pan: -0.4, pitch: 0.7 })
@@ -68,8 +69,8 @@ hear("clunk", "bloom", 0.1, { gain: 0.5, pitch: 1.2 })
 hear("whoosh", "bloom", 0.35, { for: 1.3, gain: 0.4, pitch: 0.9 })
 ;[0.5, 0.68, 0.84, 1].forEach((t, i) => hear("ring", "bloom", t + 0.5, { gain: 0.14, pitch: 0.8 + i * 0.15, pan: i / 2 - 0.75 }))
 hear("chirp", "bloom", 1.95, { gain: 0.35, times: 2, every: 0.24 })
-;[0.9, 1.4, 1.9].forEach((t, i) => hear("lamp", "workshop", t, { gain: 0.6, pan: 0.5 - i * 0.5 }))
-hear("flap", "workshop", 2.9, { gain: 0.16, times: 3, every: 0.17 })
+;[3.1, 3.6, 4.1].forEach((t, i) => hear("lamp", "dusk", t, { gain: 0.6, pan: 0.5 - i * 0.5 }))
+hear("flap", "dusk", 4.9, { gain: 0.16, times: 3, every: 0.17 })
 hear("ring", "title", 2.6, { gain: 0.7, pitch: 1.05 })
 hear("chirp", "title", 3.15, { gain: 0.4 })
 
@@ -94,15 +95,17 @@ play("pad", "bloom", 0, "[F3 A3 C4]:5 [D3 F3 A3]:5 [Bb2 D3 F3]:4 [C3 E3 G3]:4", 
 play("bass", "bloom", 0, "F2:2 C3:2 F2 D2:2 A2:2 D2 Bb2:2 F2:2 C2:2 C3:2", { beat: 0.25, gain: 0.55 })
 play("bell", "bloom", 0, "C5 F5 G5 A5:2 G5 F5 D5 F5:2 D5 F5 G5 A5 C6:2 Bb5 G5", { beat: 0.25, gain: 0.6 })
 play("pluck", "bloom", 0, "F3 C4 A4 C4 F3 D3 A3 F4 A3 D3 Bb2 F3 D4 F3 C3 G3 E4 G3", { beat: 0.25, gain: 0.34 })
-play("pad", "workshop", 0.1, "[F3 C4 A4]:2 [A3 C4 E4]:2 [Bb3 D4 F4]:2 [C4 E4 G4]:2", { beat: 0.5, gain: 0.55 })
-play("bass", "workshop", 0.1, "F2:2 A2:2 Bb2:2 C3:2", { beat: 0.5, gain: 0.5 })
-play("bell", "workshop", 0.9, "C5 F5 A5 C6 D6 C6 A5", { beat: 0.5, gain: 0.42 })
+play("pad", "dusk", 0, "[F3 A3 C4]:2 [D3 F3 A3]:2 [Bb2 D3 F3]:2 [C4 E4 G4]:6", { beat: 0.5, gain: 0.5 })
+play("bass", "dusk", 0, "F2 C3 D2 A2 Bb2 F2 C2:2 . F2:2 Bb2:1 C3:1", { beat: 0.5, gain: 0.5 })
+play("pluck", "dusk", 0, "F3 C4 A4 C4 D3 A3 F4 A3 Bb2 F3 D4 F3", { beat: 0.25, gain: 0.4 })
+play("bell", "dusk", 3.1, "C5 F5 A5 C6 D6 C6", { beat: 0.5, gain: 0.45 })
 play("pad", "title", 0, "[F3 C4 A4 C5]:9", { beat: 0.5, gain: 0.5 })
 play("bass", "title", 0, "F2:5 C2:1 F1:4", { beat: 0.5, gain: 0.45 })
 play("bell", "title", 0.3, "A5 G5 F5:2", { beat: 0.3, gain: 0.5 })
 play("pluck", "title", 3.55, "C4 F4", { beat: 0.16, gain: 0.6 })
 
-title("Livwerk", { at: on("title", 0.5), for: 3.7, size: 0.12, place: [0.06, 0.4], align: "left", spacing: 0.02, bold: 0.6, fade: 0.5, shadow: 0.5 })
-title("Build worlds with code.", { at: on("title", 1.1), for: 3.1, size: 0.044, place: [0.065, 0.53], align: "left", fade: 0.5, shadow: 0.6 })
-title("Bring them to life.", { at: on("title", 1.7), for: 2.5, size: 0.044, place: [0.065, 0.6], align: "left", fade: 0.5, shadow: 0.6 })
+const serif = { font: fonts + "/YoungSerif-Regular.ttf", color: "#fff3dc" }, plain = { font: fonts + "/Marcellus-Regular.ttf", color: "#f6e6c8", size: 0.047, spacing: 0.02, align: "left", fade: 0.5, shadow: 0.35 }
+title("Livwerk", { ...serif, at: on("title", 0.5), for: 3.7, size: 0.15, place: [0.075, 0.42], align: "left", spacing: 0.01, fade: 0.5, shadow: 0.35 })
+title("Build worlds with code.", { ...plain, at: on("title", 1.1), for: 3.1, place: [0.08, 0.56] })
+title("Bring them to life.", { ...plain, at: on("title", 1.7), for: 2.5, place: [0.08, 0.63] })
 grade({ contrast: 1.1, saturation: 1.06, warmth: 0.06, shadows: [-0.005, 0, 0.016], vignette: 0.28, grain: 0.12 })

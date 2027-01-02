@@ -7,7 +7,7 @@
     at: (v) => K.spot(v, "mid0").find(null).p,
   };
   const names = () => engine.call("clip.lamps", {}).lamps;
-  K.lampNamed = (n) => n === "sky" || n === "sun" || !K.all.some((p) => p.name === n) && names().includes(n);
+  K.lampNamed = (n, o) => n === "sky" || n === "sun" || names().includes(n) && (o?.power !== undefined || !K.all.some((p) => p.name === n));
   K.lampKeys = (who, o, ease) => {
     const say = "keys " + who;
     if (!K.isPlain(o)) throw new Error(say + " expects { power: [[0, 0], [1, 1]] }");

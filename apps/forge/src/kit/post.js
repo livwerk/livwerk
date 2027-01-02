@@ -30,11 +30,11 @@
   };
   const PLACE = { center: [0.5, 0.5, "center"], left: [0.07, 0.5, "left"], right: [0.93, 0.5, "right"], top: [0.5, 0.12, "center"], bottom: [0.5, 0.88, "center"] };
   API.title = (text, o = {}) => {
-    K.known(o, ["at", "for", "size", "place", "align", "color", "fade", "bold", "spacing", "leading", "shadow"], "title");
+    K.known(o, ["at", "for", "size", "place", "align", "color", "fade", "bold", "spacing", "leading", "shadow", "font"], "title");
     if (typeof text !== "string" || !text.trim()) throw new Error("title expects text first: title(\"Livwerk\", { at: 2, for: 3, place: \"left\" })");
     const named = typeof o.place === "string" || o.place === undefined ? PLACE[o.place ?? "center"] : null;
     if (!named && !(Array.isArray(o.place) && o.place.length === 2 && o.place.every(Number.isFinite))) throw new Error("title place must be " + Object.keys(PLACE).join(", ") + " or [across, down] as shares of the picture, got " + JSON.stringify(o.place));
-    titles.push({ text, at: num(o.at, 0, "title at", 0) + K.since, for: num(o.for, 2, "title for", 0.05), size: num(o.size, 0.06, "title size", 0.005), place: named ? named.slice(0, 2) : o.place, align: o.align ?? named?.[2] ?? "center", color: K.linear(o.color ?? "#ffffff", "title"), fade: num(o.fade, 0.4, "title fade", 0), bold: num(o.bold, 0, "title bold", 0), spacing: num(o.spacing, 0, "title spacing"), leading: num(o.leading, 1.3, "title leading", 0), shadow: num(o.shadow, 0, "title shadow", 0) });
+    titles.push({ text, font: o.font, at: num(o.at, 0, "title at", 0) + K.since, for: num(o.for, 2, "title for", 0.05), size: num(o.size, 0.06, "title size", 0.005), place: named ? named.slice(0, 2) : o.place, align: o.align ?? named?.[2] ?? "center", color: K.linear(o.color ?? "#ffffff", "title"), fade: num(o.fade, 0.4, "title fade", 0), bold: num(o.bold, 0, "title bold", 0), spacing: num(o.spacing, 0, "title spacing"), leading: num(o.leading, 1.3, "title leading", 0), shadow: num(o.shadow, 0, "title shadow", 0) });
   };
   API.caption = (text, o = {}) => API.title(text, { place: "bottom", size: 0.045, shadow: 0.9, fade: 0.12, ...o });
   const GRADE = ["exposure", "contrast", "saturation", "warmth", "tint", "shadows", "highlights", "lift", "gamma", "gain", "vignette", "grain"];

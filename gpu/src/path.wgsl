@@ -50,6 +50,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
     var veil = 0u;
     var spare = 0u;
     var seek = false;
+    var spread = false;
     loop {
         if bounce > P.dims.w + cross + spare {
             break;
@@ -184,7 +185,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
             }
             let albedo = base.xyz;
             let r3 = rmc(s);
-            let rough = r3.x;
+            let rough = select(r3.x, max(r3.x, BLUNT), spread);
             let metal = r3.y;
             let coat = r3.z;
             if bounce == 0u {
@@ -332,6 +333,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
                         break;
                     }
                     thr = thr * (diffuse * w.k);
+                    spread = true;
                     tint = thr;
                     lo = lobes_diffuse(w.n, vec3f(1.0));
                     lo.env = m.g.w;
@@ -340,6 +342,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
                     continue;
                 }
             }
+            spread = true;
             var back = false;
             if m.f.w > 0.0 {
                 back = rnd() < m.f.w;
