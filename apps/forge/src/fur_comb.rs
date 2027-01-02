@@ -45,7 +45,7 @@ impl Comb<'_> {
         let (w, wet) = (&f.want, self.wet[k]);
         let dry = 1.0 - wet;
         let lock = |i: u32| rnd(w.seed ^ 0xb7, r.clump * 4 + i);
-        let short = 1.0 - 0.38 * wet * lock(0);
+        let short = 1.0 + wet * (1.3 - 1.0 * lock(0));
         let far = w.length * r.long * short;
         let whole = |j: usize| -> V3 {
             let (at, by) = &self.knots[j];
@@ -158,7 +158,7 @@ impl Fur {
             let mut l = Vec::with_capacity(n);
             c.base(k, &mut l);
             let (h, wet) = (self.roots[k].herd as usize, c.wet[k]);
-            c.gather(&mut l, &self.roots[k], (&heads[h * n..(h + 1) * n], &self.roots[h]), (0.25 * w.clump * (1.0 - wet), 1.3), (if rnd(w.seed ^ 0xd1, k as u32) > 0.5 { 0.9 } else { 0.25 } * wet, 2.0 - 1.5 * wet));
+            c.gather(&mut l, &self.roots[k], (&heads[h * n..(h + 1) * n], &self.roots[h]), (0.25 * w.clump * (1.0 - wet), 1.3), (if rnd(w.seed ^ 0xd1, k as u32) > 0.3 { 0.95 } else { 0.6 } * wet, 2.0 - 1.5 * wet));
             l
         }).concat();
         let half = 0.5 * w.width * lv.wide;
