@@ -1,4 +1,4 @@
-use crate::bool_class::Op;
+use crate::boolean::Op;
 use crate::bool_isect::{P3, cross, dot, norm};
 use crate::bool_kernel::Solid;
 use crate::bool_net::{Net, area, next};

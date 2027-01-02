@@ -1,5 +1,5 @@
 use crate::args;
-use crate::bool_class::Op;
+use crate::boolean::Op;
 use crate::boolean::{at, broken, torn};
 use crate::cmd_mesh::{brief, solid};
 use crate::csg::{Ask, Fail, run};
@@ -79,14 +79,9 @@ pub fn register(reg: &mut Registry) {
         let tile = st.tiles.get(&skin).copied().unwrap_or([1.0; 2]);
         let ask = Ask { op, round: args::f(a, "round", 0.0).max(0.0), chamfer: args::f(a, "chamfer", 0.0).max(0.0), arcs: args::u(a, "segs", 4).clamp(1, 24) as usize, skin, tile, crease: a["crease"].as_f64().map(|x| x as f32) };
         let who = |i: usize| if i == 0 { id.as_str() } else { names[i - 1].as_str() };
-        let mut open = Value::Null;
         let (mut out, told) = match run(&ob.mesh, &with, &ask) {
             Ok(r) => r,
-            Err(Fail::Open(0, p)) if ask.round + ask.chamfer == 0.0 => {
-                open = json!({"id": id, "at": p});
-                (with.iter().fold(ob.mesh.clone(), |m, b| crate::boolean::sheets(&m, b, op, ask.crease.unwrap_or(40.0))), Default::default())
-            }
-            Err(Fail::Open(i, p)) => return Err(ApiError::new("open", format!("{} is not closed, so boolean operations fail: open edges near {}", who(i), at(p))).with("who", json!(i)).with("at", json!(p)).hint("Make it solid first: thicken sheets with mesh.solidify and close the outline")),
+            Err(Fail::Open(i, p)) => return Err(ApiError::new("open", format!("{} is not a closed solid: it has an open edge near {}", who(i), at(p))).with("who", json!(i)).with("at", json!(p)).hint("Give a thin sheet a thickness first, or close the opening")),
             Err(Fail::Rim(p)) => {
                 let fits = [0.7, 0.5, 0.35, 0.25, 0.15, 0.1, 0.05].into_iter().find(|k| run(&ob.mesh, &with, &Ask { round: ask.round * k, chamfer: ask.chamfer * k, ..ask.clone() }).is_ok());
                 let size = ask.round.max(ask.chamfer);
@@ -99,7 +94,7 @@ pub fn register(reg: &mut Registry) {
             crate::carry::carry(&both, &mut out, &crate::carry::What::default());
         }
         let shape = solid(&out);
-        if open.is_null() && !out.idx.is_empty() && shape["closed"] != true {
+        if !out.idx.is_empty() && shape["closed"] != true {
             return Err(broken(&format!("{id} with {}", names.join(", ")), &out, "Move or scale one of them by more than 1 mm so they clearly intersect"));
         }
         let ob = st.obj_mut(&id)?;
@@ -108,9 +103,6 @@ pub fn register(reg: &mut Registry) {
         (r["cut_tris"], r["touch"], r["rims"], r["solid"]) = (json!(told.cut), json!(told.touch), json!(told.rims), shape);
         if !told.missed.is_empty() {
             r["missed"] = json!(told.missed.iter().map(|i| &names[*i]).collect::<Vec<_>>());
-        }
-        if !open.is_null() {
-            r["open"] = open;
         }
         Ok(r)
     })
@@ -122,6 +114,6 @@ pub fn register(reg: &mut Registry) {
     .opt("segs", "number", "4", "倒圆分几段")
     .opt("mat", "string", "拿来裁的那件的材质", "倒圆、倒角那条边用什么材质")
     .opt("crease", "number", "用原来的法线", "给了就重算法线:折角超过它的留硬边")
-    .ret("{id: string, verts: number, tris: number, size: [number, number, number], cut_tris: number, touch: number, rims: number, missed?: string[], open?: {id: string, at: [number, number, number]}, solid: {closed: boolean, open_edges: number, nonmanifold_edges: number, degenerate: number, volume: number | null}}")
+    .ret("{id: string, verts: number, tris: number, size: [number, number, number], cut_tris: number, touch: number, rims: number, missed?: string[], solid: {closed: boolean, open_edges: number, nonmanifold_edges: number, degenerate: number, volume: number | null}}")
     .example(r#"{"id": "wall", "with": ["window", "door"], "op": "subtract", "chamfer": 0.01}"#);
 }

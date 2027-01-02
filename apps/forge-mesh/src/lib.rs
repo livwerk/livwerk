@@ -1,12 +1,10 @@
 pub mod arap;
 pub mod bite;
-pub mod bool_class;
 pub mod bool_ears;
 pub mod bool_isect;
 pub mod bool_kernel;
 pub mod bool_net;
 pub mod bool_solid;
-pub mod bool_split;
 pub mod bool_sure;
 pub mod bool_tri;
 pub mod bool_trim;

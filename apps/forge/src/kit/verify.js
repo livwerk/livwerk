@@ -122,8 +122,8 @@
     for (let k = 1; k < l.length && k <= all.length / 2; k++) {
       const r = rest[k], whole = wide(r), big = l.slice(0, k), mid = V.mul(V.add(r.lo, r.hi), 0.5);
       if (!(l[k - 1].size > whole * 12) || !big.every(({ p, b }) => !p.afloat && !p.through && [0, 1, 2].every((i) => b.lo[i] < r.hi[i] && b.hi[i] > r.lo[i]) && swallows(p, mid))) continue;
-      const { p, size } = big[0], e = new Error(K.say(p) + " is " + +size.toPrecision(3) + " m across, but the other " + (all.length - k) + " pieces together only " + +whole.toPrecision(3) + " m. Check its numbers, they are in meters");
-      throw Object.assign(e, { sited: true, stack: e + p.site.stack.slice(p.site.stack.indexOf("\n")) });
+      const { p, size } = big[0];
+      throw K.sited(new Error(K.say(p) + " is " + +size.toPrecision(3) + " m across, but the other " + (all.length - k) + " pieces together only " + +whole.toPrecision(3) + " m. Check its numbers, they are in meters"), p);
     }
   };
   K.tellNeeds = () => {

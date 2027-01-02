@@ -126,7 +126,6 @@
       const at = /\[[-\d., ]+\]/, said = [...whose].reverse().reduce((s, [n, k]) => s.replace(new RegExp(n + "(?!\\d)", "g"), K.say(k)), e.detail);
       fail(said.replace(at, (m) => where(JSON.parse(m))) + (more.round || more.chamfer ? " (cutter: " + many(rest.map((x) => whose.get(x))) + ")" : "") + (e.hint ? ". " + e.hint : ""));
     }
-    if (r.open) fail(K.say(whose.get(id)) + " is an open sheet with a boundary near " + where(r.open.at) + ". Give it thickness first");
     if (!r.tris) throw new Error(K.say(p) + " after " + SAY[more.op] + " has nothing left. Check the placement of " + many(rest.map((x) => whose.get(x))) + " in the scene");
     if (r.missed && !K.baring) engine.call("__warn", K.say(p) + " " + SAY[more.op] + ": " + many(r.missed.map((x) => whose.get(x))) + " did not intersect it; " + (more.op === "union" ? "the union still has separate pieces" : "nothing was removed"));
     call("mesh.delete", { ids: rest });
@@ -165,6 +164,8 @@
       }
       const map = { tris: r.tris, volume: r.solid.volume, closed: r.solid.closed, touch: r.touch, box: bare ? engine.call("sculpt.probe", { ids: [id] }).bounds : undefined };
       return engine.call("__unit", { op: "keep", key, ids: [id], names: ["@"], map: JSON.stringify(map) });
+    } catch (e) {
+      throw K.sited(e, p);
     } finally {
       [K.baring, K.quiet] = was;
     }

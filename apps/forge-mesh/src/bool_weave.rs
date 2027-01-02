@@ -1,4 +1,4 @@
-use crate::bool_class::Op;
+use crate::boolean::Op;
 use crate::bool_ears::{Out, Rim};
 use crate::bool_isect::{P3, dot, sub};
 use crate::bool_kernel::{Cuts, Half, Kernel, Solid, cuts};
