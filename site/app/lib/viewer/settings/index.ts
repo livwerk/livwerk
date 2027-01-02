@@ -30,7 +30,8 @@ export function describe(id: string, choice: Choice, box: Box3 | undefined, host
     const base = auto(box, weather.sky.stars > 0.5 ? 'night' : 'day', { top: '', low: '', dark }), wide = !!box && Math.max(box.max.x - box.min.x, box.max.z - box.min.z) > 80
     const near = base.views.home
     const sunk = weather.sea && box && box.max.y < weather.sea.level + 1
-    if (sunk) {
+    if (weather.start) base.views.home = weather.start
+    else if (sunk) {
       const mid = box.getCenter(box.min.clone()), y = box.min.y + (weather.sea!.level - box.min.y) * 0.27, back = Math.min(13, (box.max.z - box.min.z) / 3)
       base.views.home = { eye: [mid.x + 2, y, mid.z + back], look: [mid.x - 1, y, mid.z], lens: 24 }
     } else if (weather.sea && near) near.eye = near.eye.map((v, i) => i === 1 ? weather.sea!.level + Math.max(2.2, v) : near.look[i]! + (v - near.look[i]!) * 2.2) as typeof near.eye

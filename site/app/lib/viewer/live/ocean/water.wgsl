@@ -182,7 +182,7 @@ fn sea_shade(spot: vec3f, p: vec2f, dx: vec2f, dy: vec2f, eye: vec3f, uv: vec2f,
     let edge = smoothstep(0.55, 0.0, drop) * smoothstep(-0.02, 0.04, drop) * select(0.0, 1.0, coast.y < form.y * 1.5);
     let much = clamp(max(sea.foam * foamy, max(h0.y * min(foamy * 2.0, 1.2), edge * 0.85)), 0.0, 1.0);
     let foam = smoothstep(1.0 - much * 0.86, 1.46 - much * 0.86, lace + much * 0.14) * smoothstep(0.0, 0.1, much);
-    let white = vec3f(0.84, 0.88, 0.9) * (even * (0.5 + 0.55 * lace) + beam * lit * (0.1 + 0.9 * max(dot(n, sun), 0.0)) * 0.3);
+    let white = vec3f(0.72, 0.76, 0.78) * (even * (0.5 + 0.55 * lace) + beam * lit * (0.1 + 0.9 * max(dot(n, sun), 0.0)) * 0.3);
     c = mix(c, white, clamp(foam, 0.0, 0.96));
     let rim = smoothstep(0.0, 0.07, max(drop, foam * 0.05));
     return vec4f(c, rim);

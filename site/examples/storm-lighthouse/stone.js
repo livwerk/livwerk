@@ -43,5 +43,5 @@ export function brook(isle, turn, width) {
   const [x, z, r] = shore(isle, turn), way = [Math.sin(turn), Math.cos(turn)]
   let back = r
   while (back > r - 30 && (isle.slope(way[0] * back, way[1] * back) > 0.8 || isle.level(way[0] * back, way[1] * back) < 8)) back -= 0.5
-  return waterfall("brook", { from: [way[0] * back, isle.level(way[0] * back, way[1] * back) + 0.15, way[1] * back], to: [x + way[0] * 2.5, 0, z + way[1] * 2.5], width })
+  return waterfall("brook", { from: [way[0] * back, isle.level(way[0] * back, way[1] * back) + 0.15, way[1] * back], to: [x + way[0] * 5, 0, z + way[1] * 5], width })
 }

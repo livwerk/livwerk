@@ -1,5 +1,5 @@
 import { air, land, params, rand, render } from "livwerk"
-import { keepers, lighthouse } from "./buildings.js"
+import { beam, keepers, lighthouse } from "./buildings.js"
 import { brook, rocks, skerries } from "./stone.js"
 
 const P = params({
@@ -25,9 +25,10 @@ const sky = air({
 
 const floor = isle.level(...at)
 lighthouse(P.tower).at([at[0], floor - 0.1, at[1]])
+beam().center([at[0], floor + P.tower - 2.5, at[1]])
 keepers().at([home[0], isle.level(...home) - 0.1, home[1]], { spin: 40 })
 rocks(isle, P.seed)
 skerries(isle, P.seed)
 brook(isle, 1.3, 2 + 3 * storm)
 
-render("architecture", { sky, name: "lighthouse", look: [at[0] - 6, floor + 3, at[1]], eye: [at[0] + 105, 9, at[1] + 78], lens: 34, size: [1600, 900], spp: 48, exposure: 1.7 })
+render("architecture", { sky, name: "lighthouse", look: [at[0] - 6, floor + 3, at[1]], eye: [at[0] + 105, 9, at[1] + 78], lens: 34, size: [1600, 900], spp: 192, exposure: 1.7 })

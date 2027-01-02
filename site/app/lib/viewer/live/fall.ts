@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { Fn, mix, mx_noise_float, smoothstep, uv, vec3, vec4 } from 'three/tsl'
+import { Fn, mix, mx_noise_float, normalView, positionViewDirection, smoothstep, uv, vec3, vec4 } from 'three/tsl'
 import type { Live } from './live'
 import { Plume } from './plume'
 
@@ -13,6 +13,13 @@ export function falling(made: T.MeshStandardNodeMaterial, live: Live) {
     const foam = smoothstep(-0.35, 0.3, body.add(age.mul(0.6)))
     return vec4(mix(vec3(0.34, 0.47, 0.48), vec3(0.86, 0.9, 0.91), foam), edge.mul(smoothstep(-0.75, 0.05, body.add(age.oneMinus().mul(0.7)))).mul(0.92))
   })()
+}
+
+export function shining(made: T.MeshStandardNodeMaterial, live: Live) {
+  Object.assign(made, { transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })
+  const core = normalView.dot(positionViewDirection).abs().pow(2.5), fade = uv().y.oneMinus().pow(1.7).mul(smoothstep(0, 0.03, uv().y))
+  const air = (live.setting.rain ?? 0) * 0.07 + 0.02
+  made.outputNode = vec4(vec3(1, 0.9, 0.66).mul(core).mul(fade).mul(air), 1)
 }
 
 export class Falls {
