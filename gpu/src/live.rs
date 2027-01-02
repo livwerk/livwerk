@@ -154,7 +154,7 @@ impl Live {
             dev.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: Some("gpu_trace.pose"), layout: None, module: &module, entry_point: Some("main"), compilation_options: Default::default(), cache: crate::pipecache::get() })
         });
         let verts = p.cuts.iter().sum::<u32>() * 3;
-        let pose = (0..(verts - still).div_ceil(POSE_RUN)).map(|k| {
+        let pose = (0..if stirs { (verts - still).div_ceil(POSE_RUN) } else { 0 }).map(|k| {
             let q = dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("gpu_trace.poseq"), contents: &u32s(&[verts, still + k * POSE_RUN, still, 0]), usage: wgpu::BufferUsages::UNIFORM });
             let l = [&q, &xf, &rest[0], &rest[1], &bufs[2], &pos, &nrm, &corner, &skin, &mix];
             let entries: Vec<wgpu::BindGroupEntry> = l.iter().enumerate().map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect();

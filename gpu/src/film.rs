@@ -20,7 +20,7 @@ fn net(w: u32, h: u32) -> Option<Arc<Net>> {
 }
 
 const STILL: f32 = 128.0;
-const QUICK: f32 = 8.0;
+const QUICK: f32 = 6.0;
 
 struct Slot {
     a: wgpu::Buffer,
