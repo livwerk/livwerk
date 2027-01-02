@@ -21,6 +21,8 @@ fog     thickness per meter at the ground, 0.02 is a light mist, or { density, b
 wind    { right: 5 } in meters per second. Clouds, grass, smoke and waves follow it; wind() sets the same value
 ground  how much light the ground returns, 0 to 1
 night   true: moon, stars and few clouds. sun then moves the moon
+hour    time of day, 0 to 24: sets the sun for you. day: 240 lets a whole day pass in that many seconds in the realtime view
+rain    0 to 1: heavy clouds, haze and a weaker sun; the realtime view adds falling rain and wet surfaces. thunder: true adds lightning
 stars, ozone  fine tuning
 
 A low sun turns warm by itself: up: 6 is a sunset.
