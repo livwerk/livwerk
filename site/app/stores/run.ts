@@ -35,7 +35,6 @@ export const useRun = defineStore('run', () => {
   const phase = ref<Mode | null>(null)
   const draftMs = shallowRef<RunResult['ms'] | null>(null)
   let session = 0
-  let language = 'en'
   let practice: Promise<unknown> | undefined
   const status = ref<ForgeStatus>({ stage: 'download', progress: 0 })
   const version = ref('')
@@ -79,7 +78,6 @@ export const useRun = defineStore('run', () => {
   async function boot(locale: string, warm?: ForgeRuntime | null) {
     if (runtime) return
     const mine = ++session
-    language = locale
     const host = warm ?? (await import('~/forge')).createForge({ locale })
     if (mine !== session) return host.dispose()
     runtime = host
