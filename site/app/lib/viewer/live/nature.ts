@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import { Fn, attribute, bumpMap, cameraPosition, float, materialColor, materialRoughness, max, mix, mx_noise_float, normalWorld, normalWorldGeometry, output, positionGeometry, positionLocal, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
+import { falling, shining } from './fall'
 import type { Live } from './live'
 import { sunlit } from './shadow'
 
@@ -21,14 +22,18 @@ function once<X extends T.Node>(live: Live, key: string, make: () => X): X {
 }
 
 export function natural(source: T.Material, mesh: T.Mesh, live: Live): T.Material | undefined {
-  const sway = !!mesh.geometry.attributes._sway, leaf = through(source), { heaven } = live, rain = !!live.setting.rain && !source.transparent, soil = source.name === 'terrain'
-  if (!sway && !(leaf && heaven) && !rain && !soil) return undefined
+  const sway = !!mesh.geometry.attributes._sway, leaf = through(source), { heaven } = live, rain = !!live.setting.rain && !source.transparent, soil = source.name === 'terrain', water = ({ waterfall: falling, 'light beam': shining } as Record<string, typeof falling>)[source.name]
+  if (!sway && !(leaf && heaven) && !rain && !soil && !water) return undefined
   const library = live.renderer.library as unknown as { fromMaterial(m: T.Material): T.MeshStandardNodeMaterial | null }
   const made = library.fromMaterial(source)
   if (!made) return undefined
   made.name = source.name
+  if (water) {
+    water(made, live)
+    return made
+  }
   if (sway) {
-    const wind = live.wind, t = live.clock as unknown as Num, way = vec3(wind.x, 0, wind.y)
+    const wind = live.wind, t = live.clock.mul(wind.w) as unknown as Num, way = vec3(wind.x, 0, wind.y)
     made.positionNode = once(live, 'sway', () => Fn(() => {
       const s = attribute<'vec3'>('_sway', 'vec3'), at = positionLocal.toVar(), tall = positionGeometry.y.max(0).mul(0.1)
       const wide = at.x.mul(wind.x).add(at.z.mul(wind.y)), phase = s.z.mul(6.2831853)
@@ -52,7 +57,7 @@ export function natural(source: T.Material, mesh: T.Mesh, live: Live): T.Materia
     const p = positionWorld, far = smoothstep(260, 20, cameraPosition.sub(p).length()), steep = smoothstep(0.82, 0.62, normalWorldGeometry.y)
     const layer = p.y.mul(2.3).add(mx_noise_float(p.mul(0.23)).mul(3)).sin().mul(0.5).add(0.5)
     const coarse = mx_noise_float(p.mul(vec3(0.9, 1.7, 0.9))), fine = mx_noise_float(p.mul(5.3)), dust = mx_noise_float(p.mul(21))
-    const rock = coarse.mul(0.5).add(layer.mul(0.35)).add(fine.mul(0.28)), dirt = fine.mul(0.3).add(dust.mul(0.25))
+    const rock = coarse.mul(0.5).add(layer.mul(0.35)).add(fine.mul(0.28)), ripple = live.setting.sea ? p.z.mul(8.5).add(mx_noise_float(p.mul(0.7)).mul(5)).sin().mul(smoothstep(live.setting.sea.level, live.setting.sea.level - 2, p.y)) : float(0), dirt = fine.mul(0.3).add(dust.mul(0.25)).add(ripple.mul(0.6))
     const shade = mix(dirt, rock, steep).mul(far.mul(0.75).add(0.25))
     made.colorNode = once(live, 'soil', () => vec4((materialColor as unknown as T.Node<'vec4'>).rgb.mul(shade.mul(0.75).add(1)), 1))
     made.normalNode = once(live, 'soil normal', () => bumpMap(mix(dirt.mul(0.035), rock.mul(0.32), steep).mul(far), float(1)) as unknown as Tri)

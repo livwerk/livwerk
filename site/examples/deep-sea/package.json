@@ -1,0 +1,6 @@
+{
+  "name": "deep-sea",
+  "private": true,
+  "workspaces": ["../reef/packages/*"],
+  "livwerk": { "entry": "./main.livwerk.js" }
+}
