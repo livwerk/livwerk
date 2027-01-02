@@ -59,15 +59,14 @@ impl Points {
 
 pub struct Soup {
     pub tri: Vec<[u32; 3]>,
-    pub src: Vec<u32>,
     pub n: Vec<P3>,
     pub d: Vec<f64>,
 }
 
 impl Soup {
     pub fn new(pts: &mut Points, pos: &[[f32; 3]], tris: impl Iterator<Item = [usize; 3]>) -> Soup {
-        let mut s = Soup { tri: Vec::new(), src: Vec::new(), n: Vec::new(), d: Vec::new() };
-        for (t, c) in tris.enumerate() {
+        let mut s = Soup { tri: Vec::new(), n: Vec::new(), d: Vec::new() };
+        for c in tris {
             let ids = c.map(|i| pts.add(pos[i].map(|x| x as f64)));
             if ids[0] == ids[1] || ids[1] == ids[2] || ids[0] == ids[2] {
                 continue;
@@ -79,7 +78,6 @@ impl Soup {
             }
             let n = norm(n);
             s.tri.push(ids);
-            s.src.push(t as u32);
             s.d.push(dot(n, a));
             s.n.push(n);
         }
@@ -96,11 +94,6 @@ pub fn bbox(pts: &Points, t: [u32; 3]) -> (P3, P3) {
 
 pub fn tree(pts: &Points, tris: &[[u32; 3]]) -> Tree {
     Tree::new(&tris.iter().map(|t| bbox(pts, *t)).collect::<Vec<_>>())
-}
-
-pub struct Cuts {
-    pub segs: Vec<Vec<[u32; 2]>>,
-    pub copl: Vec<Vec<u32>>,
 }
 
 fn side(x: f64, eps: f64) -> i8 {
@@ -172,81 +165,4 @@ pub fn to2(p: P3, ax: usize, flip: bool) -> [f64; 2] {
         _ => (p[0], p[1]),
     };
     if flip { [v, u] } else { [u, v] }
-}
-fn cr2(o: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
-    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-}
-
-fn clip_edges(pts: &mut Points, a: &Soup, ia: usize, b: &Soup, ib: usize, out: &mut Vec<[u32; 2]>) {
-    let n = a.n[ia];
-    let ax = axis(n);
-    let flip = n[ax] < 0.0;
-    let ta = a.tri[ia];
-    let pa = ta.map(|i| to2(pts.p[i as usize], ax, flip));
-    let inside = |q: [f64; 2]| (0..3).all(|k| cr2(pa[k], pa[(k + 1) % 3], q) >= 0.0);
-    let tb = b.tri[ib];
-    for k in 0..3 {
-        let (u, v) = (tb[k], tb[(k + 1) % 3]);
-        let (pu, pv) = (pts.p[u as usize], pts.p[v as usize]);
-        let (qu, qv) = (to2(pu, ax, flip), to2(pv, ax, flip));
-        let mut ts: Vec<(f64, u32)> = vec![(0.0, u), (1.0, v)];
-        for e in 0..3 {
-            let (c, d) = (pa[e], pa[(e + 1) % 3]);
-            let den = cr2([0.0, 0.0], [qv[0] - qu[0], qv[1] - qu[1]], [d[0] - c[0], d[1] - c[1]]);
-            if den == 0.0 {
-                continue;
-            }
-            let t = cr2([0.0, 0.0], [c[0] - qu[0], c[1] - qu[1]], [d[0] - c[0], d[1] - c[1]]) / den;
-            let s = cr2([0.0, 0.0], [c[0] - qu[0], c[1] - qu[1]], [qv[0] - qu[0], qv[1] - qu[1]]) / den;
-            if t > 0.0 && t < 1.0 && (0.0..=1.0).contains(&s) {
-                let (e0, e1) = (ta[e], ta[(e + 1) % 3]);
-                let (lo, hi, s) = if e0 < e1 { (e0, e1, s) } else { (e1, e0, 1.0 - s) };
-                ts.push((t, pts.add(lerp(pts.p[lo as usize], pts.p[hi as usize], s))));
-            }
-        }
-        ts.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
-        for w in ts.windows(2) {
-            if w[0].1 == w[1].1 {
-                continue;
-            }
-            let m = lerp(pu, pv, (w[0].0 + w[1].0) * 0.5);
-            if inside(to2(m, ax, flip)) {
-                out.push([w[0].1, w[1].1]);
-            }
-        }
-    }
-}
-
-pub fn cuts(pts: &mut Points, a: &Soup, b: &Soup) -> Cuts {
-    let (na, nb) = (a.tri.len(), b.tri.len());
-    let mut c = Cuts { segs: vec![Vec::new(); na + nb], copl: vec![Vec::new(); na + nb] };
-    let tree = tree(pts, &b.tri);
-    let mut hits = Vec::new();
-    let pad = pts.eps;
-    for ia in 0..na {
-        let (lo, hi) = bbox(pts, a.tri[ia]);
-        tree.query(lo.map(|x| x - pad), hi.map(|x| x + pad), &mut hits);
-        hits.sort_unstable();
-        for &ib in &hits {
-            let ib = ib as usize;
-            match cut_pair(pts, a, ia, b, ib) {
-                None => {}
-                Some(Ok(s)) => {
-                    c.segs[ia].push(s);
-                    c.segs[na + ib].push(s);
-                }
-                Some(Err(())) => {
-                    c.copl[ia].push((na + ib) as u32);
-                    c.copl[na + ib].push(ia as u32);
-                    let mut s = Vec::new();
-                    clip_edges(pts, a, ia, b, ib, &mut s);
-                    c.segs[ia].extend(s);
-                    let mut s = Vec::new();
-                    clip_edges(pts, b, ib, a, ia, &mut s);
-                    c.segs[na + ib].extend(s);
-                }
-            }
-        }
-    }
-    c
 }

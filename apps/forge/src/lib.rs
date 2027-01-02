@@ -33,7 +33,7 @@ mod disk; mod team; mod world;
 mod style; mod support; mod surface_more;
 mod digest;
 pub mod kit;
-use forge_mesh::{bite, bool_class, boolean, carry, charts, csg, decim, decim_wide, dent, drape, facet_uv, fair, fastuv, fill, fillet, flex, flip, frac, fuse, gap, grid, grow, hem, kd, laid, loft, lscm, manifold, par, patch, q, qstats, quad, ray, remesh, retopo, rig, rim, rims, rmesh, sdf, selfhit, sew, sew_panel, sheet, shell, simplify, simplify_uv, sm, solid, stone, text3d, thin, thread, tnoise, touch, tree, tree_age, tree_light, tree_mesh, trim, ttf, turned, unwrap, visible, vox, warp, weights, wtransfer};
+use forge_mesh::{bite, boolean, carry, charts, csg, decim, decim_wide, dent, drape, facet_uv, fair, fastuv, fill, fillet, flex, flip, frac, fuse, gap, grid, grow, hem, kd, laid, loft, lscm, manifold, par, patch, q, qstats, quad, ray, remesh, retopo, rig, rim, rims, rmesh, sdf, selfhit, sew, sew_panel, sheet, shell, simplify, simplify_uv, sm, solid, stone, text3d, thin, thread, tnoise, touch, tree, tree_age, tree_light, tree_mesh, trim, ttf, turned, unwrap, visible, vox, warp, weights, wtransfer};
 #[cfg(any(target_arch = "wasm32", feature = "node"))]
 extern crate engine_jsweb as engine_jshost;
 #[cfg(target_arch = "wasm32")]

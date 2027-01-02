@@ -186,8 +186,7 @@
       try {
         run(c);
       } catch (e) {
-        if (!e.sited) Object.assign(e, { sited: true, stack: e + c.site.stack.slice(c.site.stack.indexOf("\n")) });
-        throw e;
+        throw K.sited(e, c);
       }
     }
     const gone = [];

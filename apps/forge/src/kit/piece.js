@@ -7,6 +7,7 @@
   const links = [];
   let used = new Map();
   const say = (p) => "“" + p.name + "”";
+  K.sited = (e, { site }) => (e.sited ? e : Object.assign(e, { sited: true, stack: e + site.stack.slice(site.stack.indexOf("\n")) }));
 
   class Piece {
     constructor(name, kind, spec, opts = {}) {
@@ -64,8 +65,7 @@
         if (!K.sealed(this) && this.opts.over) K.drape(this, f);
         return f;
       } catch (e) {
-        if (!e.sited) Object.assign(e, { sited: true, stack: e + this.site.stack.slice(this.site.stack.indexOf("\n")) });
-        throw e;
+        throw K.sited(e, this);
       } finally {
         this.busy = false;
         if (host) [host.fixed, this.parent] = [was, host];

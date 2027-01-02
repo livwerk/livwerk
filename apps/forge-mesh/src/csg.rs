@@ -1,4 +1,4 @@
-use crate::bool_class::Op;
+use crate::boolean::Op;
 use crate::bool_sure::{Seam, sure};
 use crate::csg_rim::{Rim, Tool, tools};
 use crate::fillet::{Ground, along, chains};
