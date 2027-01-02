@@ -46,6 +46,7 @@
       return this;
     }
     local() {
+      if (this.due) K.settle(this);
       if (this.fixed) return this.fixed;
       if (this.busy) throw new Error(say(this) + " has a circular placement dependency");
       this.busy = true;
@@ -83,9 +84,10 @@
       };
       const [f, top] = up(this, (q) => over.has(q));
       if (top === space) return f;
-      return Fr.then(Fr.inv(top ? up(space, (q) => q === top)[0] : space.world()), f);
+      return Fr.then(Fr.inv(up(space, (q) => q === top)[0]), f);
     }
     sup(d) {
+      if (this.due) K.settle(this);
       return K.tab(this, K.guess ? "g" : "s", d, (p) => p.wide(d));
     }
     wide(d) {
@@ -113,7 +115,7 @@
     }
     adopt(list, who) {
       for (const k of K.flat(list)) {
-        if (!(k instanceof Piece)) throw new Error(who + " accepts only parts");
+        if (!(k instanceof Piece)) throw new Error(who + " accepts only parts" + (K.recipeOf(k) ? ", but this is a " + K.recipeOf(k).title + " recipe. Place it first: recipe.between(a, b), recipe.support(at), or region.fit(recipe)" : ""));
         if (k.parent) throw new Error(say(k) + " already belongs to " + say(k.parent) + ". A part can belong to only one group");
         if (k.fixed && !k.parent) k.fixed = null;
         k.parent = this;
@@ -135,7 +137,7 @@
       if (this.ids) throw new Error(say(this) + " is already built. Set the material before building");
       K.touch(this);
       K.wear(this, mat);
-      if (this.shell || this.spec.chain) this.kids[0].look(K.stockOf(mat) ? this.opts.mat : mat);
+      if (this.husk || this.spec.chain) this.kids[0].look(K.stockOf(mat) ? this.opts.mat : mat);
       return this;
     }
     noise(o) {
@@ -150,7 +152,7 @@
         this.opts.round = r;
         return this;
       }
-      const core = this.shell ? this.kids[0] : this, back = (d) => (this.shell ? Fr.dirBack(core.local(), d) : d);
+      const core = this.husk ? this.kids[0] : this, back = (d) => (this.husk ? Fr.dirBack(core.local(), d) : d);
       if (!["box", "extrude", "cylinder"].includes(core.kind)) throw new Error(say(this) + " cannot select edges: only box, cyl, cone, plate and slab accept a second round argument");
       const all = [].concat(where), odd = all.find((w) => w !== "upright" && !WORDS[w]);
       if (odd) throw new Error(say(this) + " round does not recognize " + odd + ". Use \"top\", \"bottom\", \"front\", \"back\", \"left\" or \"right\" for edges around a face, \"upright\" for vertical edges, or a list like [\"top\", \"upright\"]");
@@ -228,6 +230,7 @@
           d.how = () => f;
           d.nudges = [];
           d.size = 1;
+          d.rest = f.s;
           d.flip = false;
           map.set(k, d);
           d.parent = c;
@@ -258,6 +261,7 @@
     find(space) {
       const p = this.piece;
       if (this.end !== undefined) return this.onPath(space);
+      if (!this.sky && !this.turns.length && !Object.keys(this.off).length && K.shaped(p)) return K.onPlane(this, space);
       const f = p.seen(space);
       let d = this.sky ? Fr.dirBack(f, Y) : this.d;
       for (const [a, deg] of this.turns) {
@@ -272,9 +276,9 @@
     }
     onPath(space) {
       let p = this.piece;
-      while (p.shell) p = p.kids[0];
+      while (p.husk) p = p.kids[0];
       p = K.core(p);
-      if (K.warped(this.piece)) throw new Error(say(this.piece) + ": tip, root and along are unreliable after bending or wrapping. Use surface or closestPoint");
+      if (K.bent(this.piece)) throw new Error(say(this.piece) + ": tip, root and along are unreliable after bending or wrapping. Use surface or closestPoint");
       const f = p.seen(space), { at, along, r } = K.walk(p, this.end);
       const dir = V.norm(Fr.dir(f, along));
       return { p: Fr.point(f, at), n: this.end >= 1 ? dir : this.end <= 0 ? neg(dir) : Y, m: [Fr.dir(f, X), Fr.dir(f, Y), Fr.dir(f, Z)], who: p, r: r * f.s, line: true };

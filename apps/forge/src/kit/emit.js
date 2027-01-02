@@ -16,6 +16,7 @@
     });
   };
 
+  const spared = (p) => (p.opts.keep ? [...(p.snug ?? []), ...p.opts.keep] : p.snug);
   const CRISP = {
     ball(p, id, s, call) {
       const [segs, tall] = rings.ball(p, Math.max(...p.spec.r));
@@ -24,11 +25,11 @@
     box(p, id, s, call) {
       const e = bevel(p);
       call("mesh.box", { id, mat: s.mat, size: p.spec.size });
-      if (e > 1e-6) call("mesh.bevel", { id, width: e, segments: rings.edge(p, e), ...p.opts.edge, skip: p.snug });
+      if (e > 1e-6) call("mesh.bevel", { id, width: e, segments: rings.edge(p, e), ...p.opts.edge, skip: spared(p) });
     },
     cylinder(p, id, s, call) {
       const { r, r_top: t, h } = p.spec, e = bevel(p), n = p.opts.segs ?? rings.ring(p, Math.max(r, t));
-      const at = (d) => (!p.snug?.some((s) => s[1] === d) && (!p.opts.edge || p.opts.edge.face.some((f) => f[1] * d > 0.5)) ? e : 0);
+      const at = (d) => (!spared(p)?.some((s) => s[1] === d) && (!p.opts.edge || p.opts.edge.face.some((f) => f[1] * d > 0.5)) ? e : 0);
       const a = Math.min(at(-1), r * 0.9), b = Math.min(at(1), t * 0.9), y = h / 2;
       const profile = [[0, -y], ...(a > 1e-6 ? arc(r - a, -y + a, a, -90, 0, rings.edge(p, a)) : [[r, -y]]), ...(b > 1e-6 ? arc(t - b, y - b, b, 0, 90, rings.edge(p, b)) : [[t, y]]), ...(t > 1e-6 ? [[0, y]] : [])];
       call("mesh.lathe", { id, mat: s.mat, profile, segs: n, crease: p.opts.crease ?? (n > 16 ? 50 : 20) });
@@ -37,11 +38,11 @@
     lathe: (p, id, s, call) => call("mesh.lathe", { id, mat: s.mat, profile: p.opts.curve ? rings.run(p, p.spec.profile).map((i) => p.spec.profile[i]) : p.spec.profile, caps: K.ringed(p.spec.profile) ? false : undefined, segs: rings.lathe(p, p.sup([1, 0, 0])), crease: p.opts.crease ?? 35 }),
     extrude(p, id, s, call) {
       const { outline, holes, depth } = p.spec;
-      const e = bevel(p, depth * 0.3), segs = rings.edge(p, e), some = p.opts.edge ?? (p.snug && { face: [[0, 0, 1], [0, 0, -1]] });
+      const e = bevel(p, depth * 0.3), segs = rings.edge(p, e), some = p.opts.edge ?? (spared(p) && { face: [[0, 0, 1], [0, 0, -1]] });
       call("mesh.extrude", { id, mat: s.mat, outline, holes, depth, ...(e > 1e-6 && !some ? { bevel: e, segs } : {}) });
       call("mesh.move", { id, rot: [-90, 0, 0] });
       call("mesh.move", { id, at: [0, 0, depth / 2] });
-      if (e > 1e-6 && some) call("mesh.bevel", { id, width: e, segments: segs, ...some, skip: p.snug });
+      if (e > 1e-6 && some) call("mesh.bevel", { id, width: e, segments: segs, ...some, skip: spared(p) });
     },
     limb(p, id, s, call) {
       let path = p.path();
@@ -102,7 +103,7 @@
     const l = [];
     for (let q = p; q; q = q.parent) {
       const top = q === K.home?.top;
-      if (top ? !q.shell || q === p : q.name !== "pair" && !q.shell) l.unshift(top ? "@" : q.key === undefined ? q.name : q.name.replace(/[.#|]/g, "_") + "#" + q.key);
+      if (top ? !q.husk || q === p : q.name !== "pair" && !q.husk) l.unshift(top ? "@" : q.key === undefined ? q.name : q.name.replace(/[.#|]/g, "_") + "#" + q.key);
       if (top) return K.home.tag + l.join(".");
     }
     return l.join(".");
@@ -188,7 +189,7 @@
         return;
       }
       bypass(p, id, mat, f, "external-mesh", bare);
-      if (f !== Fr.ID && (V.len(f.t) > 0 || f.s !== 1 || f.flip || p.how)) call("mesh.move", { id: p.spec.id, ...Fr.placed(f, p.stretch) });
+      if (p.stretch.some((k) => k !== 1) || f !== Fr.ID && (V.len(f.t) > 0 || f.s !== 1 || f.flip || p.how)) call("mesh.move", { id: p.spec.id, ...Fr.placed(f, p.stretch) });
       if (!bare && p.opts.mat !== undefined) call("mat.assign", { id: p.spec.id, mat, sel: {} });
       return;
     }
@@ -340,6 +341,7 @@
   K.end = () => {
     const edits = engine.call("__unit", { op: "edits" });
     if (edits !== null) K.editScene(typeof edits === "string" ? JSON.parse(edits) : edits);
+    K.tellNeeds();
     K.quiet = true;
     K.flush();
     if (engine.call("__out", null) || engine.call("__asked", null).render === false) K.season();
@@ -347,6 +349,7 @@
     K.tidy();
     K.sweepUp();
     if (!engine.call("__bare", null)) K.record0();
+    K.clear();
     K.film();
     if (K.waiting()) API.settle();
     K.quiet = true;

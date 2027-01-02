@@ -1,9 +1,9 @@
 "use strict";
 (() => {
   const { Piece, Spot } = K;
-  const LIVE = Symbol("live"), OUTER = ["parent", "key", "name", "hidden", "held", "guest", "first", "hung", "base", "placement", "placementData", "wiring", "locked", "added", "site", "laid", "frozen", "sim", "freed"];
+  const LIVE = Symbol("live"), OUTER = ["parent", "key", "name", "hidden", "held", "guest", "first", "hung", "base", "placement", "placementData", "wiring", "locked", "added", "site", "laid", "placing", "frozen", "sim", "freed"];
   const keyed = K.keyed ??= [];
-  const live = (x) => x?.[LIVE] ?? x;
+  const live = K.alive = (x) => x?.[LIVE] ?? x;
   const loaded = (p) => !Object.getOwnPropertyDescriptor(p, "kids")?.get;
   const own = (o) => Object.getOwnPropertyDescriptors(o);
   const strip = (o) => { for (const k of Reflect.ownKeys(o)) if (Object.getOwnPropertyDescriptor(o, k).configurable) delete o[k]; };
@@ -102,11 +102,13 @@
     const was = keep(host, undo), value = (k) => was[k]?.value;
     for (const [a] of pairs.slice(1)) keep(a, undo);
     for (const p of lost) keep(p, undo);
+    K.graftRelations(pairs, { old, lost, twin, host, home, moved: value("how") !== home.how, undo, forward });
     for (const [a, b] of pairs) {
-      const desc = own(b), lazy = !loaded(b), marks = keyed.map((m) => [m, m.has(b), m.get?.(b)]);
+      const seen = a.watched, desc = own(b), lazy = !loaded(b), marks = keyed.map((m) => [m, m.has(b), m.get?.(b)]);
       strip(a);
       if (lazy) K.dress(b, a);
       else fill(a, desc);
+      if (seen) a.watched = true;
       a.stamp = (was.stamp?.value ?? 0) + (b.stamp ?? 0) + 1;
       for (const [m, had, v] of marks) {
         m.delete(b);
