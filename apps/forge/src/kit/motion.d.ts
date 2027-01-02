@@ -17,7 +17,7 @@ interface Piece {
 interface Kept { hold?: boolean | number; back?: number }
 type Moments<T> = [seconds: number, value: T][];
 type Grow = number | V3;
-interface When { at?: number; for?: number; ease?: Ease }
+interface When { at?: Begin; for?: number; ease?: Ease }
 interface GoHow extends When { to?: Words | Where; hop?: number; hops?: number; spin?: number; lean?: Words; grow?: Grow; roll?: boolean; pop?: boolean; hide?: boolean; path?: Piece | Where[]; face?: boolean; orbit?: number; joint?: number | Record<string, number>; open?: number | Record<string, number>; every?: number; stagger?: number; about?: Where | "center" | "foot" | "top" }
 interface GoPhysics { at?: number; fall?: boolean; break?: boolean | number; cloth?: boolean; jelly?: boolean; push?: Words; turn?: Words; spin?: number; bounce?: number; heavy?: number; grip?: number; tough?: number; pin?: unknown; stiff?: number; inner?: Look; seed?: number }
 declare function go<T extends Many<Piece> | string>(who: T, how: GoHow | GoPhysics | { swim: Words | Where[]; [what: string]: unknown }): T;
@@ -26,9 +26,9 @@ interface KeyedLight { power?: Moments<number>; color?: Moments<Hex>; yaw?: Mome
 declare function keys<T extends Many<Piece> | string>(who: T, values: Keyed | KeyedLight, how?: { ease?: Ease | "spline"; about?: Where | "center" | "foot" | "top" }): T;
 type Moved = { [k in keyof Keyed]?: Keyed[k] extends Moments<infer V> | undefined ? V : never };
 declare function animate<T extends Many<Piece>>(who: T, at: (seconds: number, index: number) => Moved & { about?: Where | "center" | "foot" | "top" }): T;
-declare function attach<T extends Many<Piece> | Spot>(who: T, to: Piece | Spot | Bone, how?: { at?: number; snap?: boolean | number; ease?: Ease }): T;
+declare function attach<T extends Many<Piece> | Spot>(who: T, to: Piece | Spot | Bone, how?: { at?: number; since?: Begin; until?: Begin; snap?: boolean | number; ease?: Ease }): T;
 declare function become<T extends Piece>(from: Piece, into: T, how?: When & { fine?: number }): T;
-declare function release<T extends Many<Piece>>(who: T, how?: { at?: number; fall?: boolean; coast?: number; bounce?: number; grip?: number; heavy?: number }): T;
+declare function release<T extends Many<Piece>>(who: T, how?: { at?: Begin; push?: Words; turn?: Words; fall?: boolean; coast?: number; bounce?: number; grip?: number; heavy?: number }): T;
 declare function follow<T extends Many<Piece>>(who: T, to: Piece | Spot | Bone | Where[], how?: { at?: number; lag?: number; face?: boolean } | GoHow): T;
 type BoneHow = Where | { at: Where; on?: string; to?: Where; hold?: Many<Piece> };
 declare function rig<T extends Piece>(who: T, bones: Record<string, BoneHow>, how?: { soft?: number; wear?: Many<Piece> }): T;

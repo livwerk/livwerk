@@ -37,6 +37,11 @@
       run(w.fn, hit.time, hit);
     }
   };
+  K.onset = (at, set) => {
+    if (!K.isPlain(at)) return set(at);
+    set(1e9);
+    API.event(at, ({ time }) => { set(time); K.turnover(); });
+  };
   K.hitsLeft = () => waiting.length > 0;
   K.unfold = (total) => {
     if (!waiting.length) return K.simulate(total);
