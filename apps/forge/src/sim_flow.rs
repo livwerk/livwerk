@@ -97,7 +97,7 @@ impl World<'_> {
             let spins = k.liquid.step(DT, &self.walls, at, self.air.ground, &mut Guests { whose, bodies });
             for (b, x) in bodies.iter_mut().zip(first) {
                 b.pose = *x;
-                b.v[1] += if spins { 9.81 * DT } else { 0.0 };
+                b.v[1] += if spins && !b.held { 9.81 * DT } else { 0.0 };
             }
             kicks.append(&mut k.liquid.kicks);
             if k.landed.is_none() && (!k.liquid.marks.is_empty() || self.air.ground.is_some_and(|g| k.liquid.x.iter().any(|p| p[1] < g + k.liquid.of.grain))) {
