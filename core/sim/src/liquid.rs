@@ -49,8 +49,6 @@ pub struct Liquid {
     pub time: f32,
     quiet: f32,
     crew: Crew,
-    pub cost: [f64; 6],
-    pub links: u64,
 }
 
 fn pace_zero(at: &[Place], walls: &[Wall]) -> bool {
@@ -82,7 +80,7 @@ impl Liquid {
                 full += (1.0 - q) * (1.0 - q) * (1.0 - q);
             }
         }
-        Liquid { of, x: Vec::new(), v: Vec::new(), id: Vec::new(), made: 0, marks: Vec::new(), kicks: Vec::new(), near, full, free: Vec::new(), hold: Vec::new(), set: Vec::new(), layer: Vec::new(), hit: Vec::new(), time: 0.0, quiet: 0.0, crew: Crew::default(), cost: [0.0; 6], links: 0 }
+        Liquid { of, x: Vec::new(), v: Vec::new(), id: Vec::new(), made: 0, marks: Vec::new(), kicks: Vec::new(), near, full, free: Vec::new(), hold: Vec::new(), set: Vec::new(), layer: Vec::new(), hit: Vec::new(), time: 0.0, quiet: 0.0, crew: Crew::default() }
     }
 
     pub fn rest(&mut self) {
@@ -185,11 +183,8 @@ impl Liquid {
     }
 
     fn sub(&mut self, h: f32, walls: &[Wall], at: &[Place], ground: Option<f32>, guests: &mut Guests, wide: bool) {
-        let mut lap = std::time::Instant::now();
-        let mut tick = |c: &mut f64| { *c += lap.elapsed().as_secs_f64(); lap = std::time::Instant::now(); };
         self.v.iter_mut().for_each(|v| v[1] -= 9.81 * h);
         self.sort();
-        tick(&mut self.cost[0]);
         let (n, near, d) = (self.x.len(), self.near, self.of.grain);
         let prev = self.x.clone();
         let mut fly: Vec<bool> = self.id.iter().map(|i| self.layer[*i as usize] != u32::MAX && self.hit[*i as usize] == f32::MAX).collect();
@@ -227,10 +222,7 @@ impl Liquid {
             }
         }
         fly = still;
-        self.links += list.list.len() as u64;
-        tick(&mut self.cost[1]);
         let mut bumps = self.touch(h, walls, at, guests.whose, &prev, &x, wide);
-        tick(&mut self.cost[2]);
         let (back, inch) = (1.0 / (near * near), 1.0 / near);
         let slope = -3.0 * inch / self.full;
         for _ in 0..PASS {
@@ -275,7 +267,6 @@ impl Liquid {
             }
             self.keep(&mut x, &mut bumps, guests.bodies, ground, h);
         }
-        tick(&mut self.cost[3]);
         let mut v: Vec<V3> = x.iter().zip(&prev).map(|(a, b)| mul(sub(*a, *b), 1.0 / h)).collect();
         for i in 0..n {
             let (own, was) = (len(v[i]), len(self.v[i]) + 0.25);
@@ -314,7 +305,6 @@ impl Liquid {
                 madd(madd(own, drag, thick / (sum + 0.3)), tug, draw * (0.22 + 1.0 * alone[i]))
             });
         }
-        tick(&mut self.cost[4]);
         let drag = 3.0 * self.of.viscosity / self.of.density / (d * d * 0.25) + 1.2;
         let slows: Vec<f32> = (0..n).map(|i| {
             fm::expf(-h * (drag + 20.0 * alone[i]))
@@ -323,7 +313,6 @@ impl Liquid {
         for i in 0..n {
             self.free[i] -= dist(x[i], prev[i]);
         }
-        tick(&mut self.cost[5]);
         (self.x, self.v) = (x, v);
         if let Some(low) = ground.map(|g| g - 0.5) {
             let keep: Vec<bool> = self.x.iter().map(|p| p[1] >= low).collect();

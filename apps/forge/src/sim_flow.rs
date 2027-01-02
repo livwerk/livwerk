@@ -39,7 +39,7 @@ pub fn tank(a: &Value) -> Tank {
     let spouts = list("spouts").iter().enumerate().map(|(i, s)| {
         let radius = args::f(s, "radius", 0.006).max(1e-4);
         let ooze = of.viscosity / (of.density * of.tension.max(1e-4) * radius).sqrt();
-        let grow = 0.27 * (of.tension / (of.density * radius * radius * radius)).sqrt() / (1.0 + 3.0 * ooze);
+        let grow = 0.4 * (of.tension / (of.density * radius * radius * radius)).sqrt() / (1.0 + 3.0 * ooze);
         let path = s["path"].as_array().into_iter().flatten().map(|p| { let v = |k: usize| p[k].as_f64().unwrap_or(0.0) as f32; [[v(0), v(1), v(2)], [v(3), v(4), v(5)]] }).collect();
         let jet = Jet { path, fps: args::f(s, "fps", 60.0), from: args::f(s, "from", 0.0), to: args::f(s, "to", f32::MAX), radius, speed: args::f(s, "speed", 0.5).max(0.02), rough: args::f(s, "rough", 0.3), grow, seed: (seed % 97) as f32 * 1.7 + i as f32 * 5.3 };
         Spout { jet, rng: Rng::new(seed * 97 + i as u64), owed: 0.0, own: i as u32, laid: 0 }
@@ -79,7 +79,7 @@ impl Tank {
     pub fn tell(&self) -> Value {
         let each = (self.liquid.of.grain as f64).powi(3) * 1000.0;
         let r = |x: f64| (x * 1e5).round() / 1e5;
-        json!({"kind": "liquid", "grains": self.liquid.made, "grain": r(self.liquid.of.grain as f64), "left": self.liquid.x.len(), "liters": r(self.liquid.made as f64 * each), "cost": self.liquid.cost.map(|x| r(x)), "links": self.liquid.links, "landed": self.landed, "speed": r(self.liquid.v.iter().map(|v| len(*v)).fold(0.0, f32::max) as f64)})
+        json!({"kind": "liquid", "grains": self.liquid.made, "grain": r(self.liquid.of.grain as f64), "left": self.liquid.x.len(), "liters": r(self.liquid.made as f64 * each), "landed": self.landed, "speed": r(self.liquid.v.iter().map(|v| len(*v)).fold(0.0, f32::max) as f64)})
     }
 }
 

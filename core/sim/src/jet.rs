@@ -107,11 +107,11 @@ impl Jet {
         }
         for (at, way, up, r, vel, born, age) in &rows {
             let side = cross(*way, *up);
-            let (oval, turn) = (0.10 * fm::expf(-age * 5.0) + 0.05, 7.0 * perlin([born * 4.0, self.seed + 9.0, 0.1], 24));
+            let (oval, turn) = (0.13 * fm::expf(-age * 4.0) + 0.09, 7.0 * perlin([born * 4.0, self.seed + 9.0, 0.1], 24));
             for k in 0..SIDES {
                 let a = std::f32::consts::TAU * k as f32 / SIDES as f32;
                 let (c, s) = (fm::cosf(a), fm::sinf(a));
-                let rip = perlin([c * 1.1 + 7.0, s * 1.1 + self.seed, born * self.speed / (self.radius * 2.2)], 25) * (0.05 + 0.25 * age).min(0.16);
+                let rip = perlin([c * 1.1 + 7.0, s * 1.1 + self.seed, born * self.speed / (self.radius * 2.2)], 25) * (0.09 + 0.45 * age).min(0.26);
                 let r = r * (1.0 + oval * fm::cosf(2.0 * a + turn) + rip);
                 out.pos.push(madd(madd(*at, *up, c * r), side, s * r));
                 out.vel.push(*vel);

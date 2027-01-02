@@ -1,4 +1,4 @@
-use crate::cloth_feel::{Layer, Press, layers, touches, untangle};
+use crate::cloth_feel::{Layer, Press, layers, touches};
 use crate::wall::{Place, Wall};
 use engine_core_base::fm;
 use engine_core_mesh::noise;
@@ -43,8 +43,6 @@ pub struct Cloth {
     pub back: Vec<(V3, V3)>,
     quiet: f32,
     press: Vec<V3>,
-    beat: u32,
-    knots: Vec<Layer>,
 }
 
 pub struct Air {
@@ -111,7 +109,7 @@ impl Cloth {
         let area: f32 = tris.iter().map(|t| len(cross(sub(rest[t[1] as usize], rest[t[0] as usize]), sub(rest[t[2] as usize], rest[t[0] as usize]))) * 0.5).sum();
         of.thick = of.thick.max(edge * 0.12).max(0.0015);
         let n = rest.len();
-        Cloth { x: rest.clone(), v: vec![[0.0; 3]; n], fixed: vec![false; n], leash: Vec::new(), pins, mass: of.weight * area / n.max(1) as f32, of, edge, landed: false, stretch: 1.0, back: Vec::new(), quiet: 0.0, press: Vec::new(), beat: 0, knots: Vec::new(), pull, fold, rest, tris }
+        Cloth { x: rest.clone(), v: vec![[0.0; 3]; n], fixed: vec![false; n], leash: Vec::new(), pins, mass: of.weight * area / n.max(1) as f32, of, edge, landed: false, stretch: 1.0, back: Vec::new(), quiet: 0.0, press: Vec::new(), pull, fold, rest, tris }
     }
 
     pub fn carry(&mut self, now: &Xf, next: &Xf, dt: f32) {
@@ -174,7 +172,7 @@ impl Cloth {
         any
     }
 
-    fn press(x: &mut [V3], prev: &[V3], fixed: &[bool], c: &Press, grip: f32, thick: f32, (u, step): (f32, f32)) -> Option<(V3, V3)> {
+    fn press(x: &mut [V3], prev: &[V3], fixed: &[bool], c: &Press, grip: f32, thick: f32, u: f32) -> Option<(V3, V3)> {
         let who = || c.who.iter().zip(c.share).filter(|(i, s)| *s > 0.0 && !fixed[**i as usize]).map(|(i, s)| (*i as usize, s));
         let give: f32 = who().map(|(_, s)| s * s).sum();
         if give < 1e-6 {
@@ -187,7 +185,7 @@ impl Cloth {
         if deep <= 0.0 {
             return None;
         }
-        let ride = mul(sub(c.to, c.from), step);
+        let ride = mul(sub(c.to, c.from), 1.0 / SUB as f32);
         let slip = sub(sub(madd(p, c.n, deep), at(prev)), ride);
         let side = sub(slip, mul(c.n, dot(slip, c.n)));
         let l = len(side);
@@ -229,30 +227,19 @@ impl Cloth {
             self.back.iter_mut().for_each(|b| *b = ([0.0; 3], [0.0; 3]));
             return true;
         }
-        let mut near = layers(self, dt);
-        self.beat += 1;
-        if !near.is_empty() && self.beat % if self.knots.is_empty() { 8 } else { 3 } == 0 {
-            self.knots = untangle(self);
-            near = layers(self, dt);
-        }
-        if !self.knots.is_empty() {
-            near.retain(|p| self.knots.binary_search(p).is_err());
-        }
-        let calm = near.is_empty() && self.leash.is_empty() && self.speed() < 4.0;
-        let subs = if calm { SUB / 2 } else { SUB };
-        let h = dt / subs as f32;
+        let near = layers(self, dt);
+        let h = dt / SUB as f32;
         let hits = touches(self, walls, at, skip, dt);
         let push = gusts(&self.x, &self.v, &self.tris, air, t, h / self.mass);
         let pace = fm::sqrtf(self.v.iter().map(|v| dot(*v, *v)).sum::<f32>() / self.x.len().max(1) as f32);
-        let keep = (1.0 - 0.6 * h) * if self.landed && pace < 0.06 && air.wind == [0.0; 3] { if calm { 0.94 } else { 0.97 } } else { 1.0 };
-        let bend = (0.002 + 0.25 * self.of.stiff * self.of.stiff) * (SUB / subs) as f32;
-        let bend = bend.min(0.5);
+        let keep = (1.0 - 0.6 * h) * if self.landed && pace < 0.06 && air.wind == [0.0; 3] { 0.97 } else { 1.0 };
+        let bend = 0.002 + 0.25 * self.of.stiff * self.of.stiff;
         let n = self.x.len();
         let mut touched = false;
         self.back.clear();
         self.back.resize(walls.len(), ([0.0; 3], [0.0; 3]));
-        for s in 0..subs {
-            let u = (s + 1) as f32 / subs as f32;
+        for s in 0..SUB {
+            let u = (s + 1) as f32 / SUB as f32;
             let prev = self.x.clone();
             for i in (0..n).filter(|i| !self.fixed[*i]) {
                 let mut v = add(self.v[i], push[i]);
@@ -265,7 +252,7 @@ impl Cloth {
             }
             for p in self.pins.iter().filter(|p| p.on) {
                 let to = p.lead.map_or(own.1, |k| &leads[k as usize].next);
-                p.who.iter().for_each(|(i, q)| self.x[*i as usize] = lerp(self.x[*i as usize], to.point(*q), 1.0 / (subs - s) as f32));
+                p.who.iter().for_each(|(i, q)| self.x[*i as usize] = lerp(self.x[*i as usize], to.point(*q), 1.0 / (SUB - s) as f32));
             }
             Self::links(&mut self.x, &self.fixed, &self.pull, 1.0);
             Self::links(&mut self.x, &self.fixed, &self.fold, bend);
@@ -278,7 +265,7 @@ impl Cloth {
             }
             self.apart(&prev, &near);
             for c in &hits {
-                if let Some((q, by)) = Self::press(&mut self.x, &prev, &self.fixed, c, self.of.grip * walls[c.wall as usize].grip * 1.4, self.of.thick, (u, 1.0 / subs as f32)) {
+                if let Some((q, by)) = Self::press(&mut self.x, &prev, &self.fixed, c, self.of.grip * walls[c.wall as usize].grip * 1.4, self.of.thick, u) {
                     let p = &mut self.back[c.wall as usize];
                     let j = mul(by, -self.mass / h);
                     (p.0, p.1) = (add(p.0, j), add(p.1, cross(q, j)));

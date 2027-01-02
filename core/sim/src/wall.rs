@@ -160,10 +160,6 @@ impl Wall {
         }
     }
 
-    pub fn near(&self, lo: V3, hi: V3) -> bool {
-        (0..3).all(|a| lo[a] <= self.hi[a] && hi[a] >= self.lo[a])
-    }
-
     pub fn ray(&self, p: V3, d: V3, most: f32) -> Option<f32> {
         self.bvh.hit(p, d, 0.0, most).map(|h| h.t)
     }

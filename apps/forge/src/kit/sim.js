@@ -46,7 +46,7 @@
   }));
   const weight = (p, o) => {
     const own = K.physicsSet(p);
-    return { bounce: o.bounce ?? own?.bounce, grip: o.grip ?? own?.friction, heavy: o.heavy, mass: K.weighed(p) || K.wetting() ? K.physicsOf(p).mass * (o.heavy ?? 1) : undefined };
+    return { bounce: o.bounce ?? own?.bounce, grip: o.grip ?? own?.friction, heavy: o.heavy, mass: K.physicsOf(p).mass * (o.heavy ?? 1) };
   };
   const run = (secs, bake, probe) => {
     K.comb?.();

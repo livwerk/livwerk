@@ -108,7 +108,7 @@ impl<'a> World<'a> {
             let centre = mul(add(lo, hi), 0.5);
             size.push(dist(lo, hi));
             let (bounce, grip, heavy) = (args::f(b, "bounce", 0.25).clamp(0.0, 0.98), args::f(b, "grip", 0.6).max(0.0), args::f(b, "heavy", 1.0).max(0.01));
-            let heavy = match b["mass"].as_f64() {
+            let heavy = match b["mass"].as_f64().filter(|m| *m > 0.0) {
                 Some(m) => (m as f32 / body_shape(hulls(&meshes, centre), 0.0, 0.0, 1.0 / 400.0).build().mass().max(1e-9) / 400.0).max(1e-5),
                 None => heavy,
             };
