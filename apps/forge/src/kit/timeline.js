@@ -119,7 +119,7 @@
     K.known(o, ["at", "since", "until", "snap", "ease"], "attach");
     if (K.isPlain(o.since)) return API.event(o.since, () => API.attach(who, to, { ...o, since: 0 })), who;
     const grip = who instanceof Spot || who?.piece instanceof Piece ? who : null, list = K.cast(grip ? grip.piece : who, "attach expects a part, then what carries it: attach(cup, hero.bone(\"handR\"), { at: 1 })"), ref = target(to, "attach");
-    const since = when({ at: o.since ?? o.at }, "attach"), tie = grip && K.tie(grip, ref, since);
+    const since = when({ at: o.since ?? o.at }, "attach"), tie = grip && K.fasten(grip, ref, since);
     if (tie) return K.onset(o.until, (t) => { tie.until = t; }), who;
     for (const p of list) {
       among(p, ref);

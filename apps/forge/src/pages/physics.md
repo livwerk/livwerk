@@ -1,7 +1,6 @@
 # Physics: falling, breaking, cloth, jelly
 
-Mark what moves with go, then settle(seconds); the model keeps the final state. Or write shot(…) and the film shows it move. Pieces without go are fixed obstacles. Same source, same result.
-Shorter: give a part a material with of and cloth, jelly, weight and breaking follow from it. help matter.
+Mark what moves with go, then settle(seconds); the model keeps the final state. Or write shot(…) and the film shows it move. Pieces without go are fixed obstacles. Shorter: of, help matter.
 
 ```js
 import { box, go, rand, settle } from "livwerk"

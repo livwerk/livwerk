@@ -1,6 +1,6 @@
 # Matter: say what a part is made of
 
-mat is only a look. of is the real thing: look, weight, softness, grip, soaking and breaking in one word.
+mat is only a look. of is the real thing: look, weight, softness, grip and breaking.
 
 ```js
 import { attach, ball, box, cloth, cyl, film, fluid, go, lathe, limb, mat, release, shot } from "livwerk"
@@ -8,7 +8,7 @@ import { attach, ball, box, cloth, cyl, film, fluid, go, lathe, limb, mat, relea
 const table = box("table", { size: [1.1, 0.03, 0.6], of: "walnut" }).at([0, -0.03, 0])
 const glass = lathe("glass", { profile: [[0, 0], [0.027, 0], [0.033, 0.1], [0.0312, 0.1], [0.0255, 0.006], [0, 0.006]], of: "glass" }).on(table)
 const arm = limb("arm", { path: [[0.3, 0.085, 0], [0.05, 0.085, 0]], radius: 0.006, of: "brass" })
-cyl("pad", { radius: 0.07, height: 0.05, round: 0.01, of: { like: "jelly", color: "#e0432f" } }).center([-0.16, 0.025, 0])
+cyl("pad", { radius: 0.07, height: 0.05, of: { like: "jelly", color: "#e0432f" } }).center([-0.16, 0.025, 0])
 const duck = ball("duck", { radius: 0.03, of: "steel", mat: mat.gold() }).center([-0.16, 0.25, 0])
 const flag = cloth("flag", { size: [0.3, 0.2], of: "silk" }).lay("front").center([0.3, 0.3, -0.2])
 attach(flag.left, cyl("pole", { radius: 0.006, height: 0.42, of: "steel" }).center([0.456, 0.21, -0.2]))
@@ -22,7 +22,7 @@ shot(1.6, { look: [0, 0.1, 0], eye: [0.15, 0.3, 1], lens: 42 })
 
 ## moves: what moves by itself
 
-Cloth, ropes, soft parts and liquids follow physics from second 0. Hard parts stay where they are, block others, get wet, and move only after release.
+Cloth, ropes, soft parts and liquids follow physics from second 0. Hard parts stay, block others, and move only after release.
 1. While go or keys runs, the animation holds the part. Afterwards a hard part stays, a soft one is free.
 2. release(part, { at, push: { left: 1 }, turn: { left: 90 } }) lets go of the animation and of what the part was attached to. m/s; degrees per second, the top tips left. Joints stay.
 3. attach(cup, hand, { since: 1, until: 3 }): until works like release.

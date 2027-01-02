@@ -16,7 +16,7 @@
   };
   const gather = () => {
     for (let i = list.length; i--;) if (list[i].live) list.splice(i, 1);
-    for (const e of K.live()) {
+    for (const e of K.softs()) {
       e.p.sim = e.p.afloat = true;
       list.push({ ...e, live: true });
     }

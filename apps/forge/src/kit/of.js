@@ -30,7 +30,7 @@
   const soft = (p) => p.of && (p.woven || p.of.soft >= SOFT);
   const mine = (p) => K.flat(p).flatMap(K.leavesOf).filter(soft);
   const shown = () => K.all.filter((p) => p.of && !p.hidden && p.ids && K.leaf(p));
-  K.live = () => shown().filter((p) => soft(p) && !p.spent && !K.rigged(p)).map((p) => {
+  K.softs = () => shown().filter((p) => soft(p) && !p.spent && !K.rigged(p)).map((p) => {
     const m = p.of, held = K.heldUntil(p), pin = ties.filter((t) => t.p === p).map(({ spot, by, since, until }) => ({ spot, by, from: since, until }));
     const o = { at: held, ...lets.get(p), pin, stiff: 1 - m.soft, grip: m.grip };
     return { p, o: p.woven ? { ...o, cloth: true, heavy: m.density * m.thin / 0.22 } : { ...o, jelly: true, heavy: m.density / 1000 } };
@@ -43,7 +43,7 @@
     l.forEach((q) => { lets.set(q, { at, push, turn }); ties.forEach((t) => { if (t.p === q) t.until = Math.min(t.until ?? at, at); }); });
     return l.length > 0 && l.length === K.leavesOf(p).length;
   };
-  K.tie = (spot, by, since, until) => {
+  K.fasten = (spot, by, since, until) => {
     const [p] = K.leavesOf(spot.piece);
     if (!soft(p)) return null;
     const t = { p, spot, by: by.piece ?? by, since, until };
