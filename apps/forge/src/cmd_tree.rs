@@ -86,6 +86,7 @@ fn build(a: &Value) -> Result<(Mesh, Value), ApiError> {
     let stubs = rows(&a["stubs"]).iter().map(|s| Stub { high: n(s, "high", 0.2 * h), dir: list(&s["dir"], [1.0, 0.2, 0.0]), r: n(s, "r", 0.005 * h), long: n(s, "long", 0.06 * h) }).collect();
     let w = Wood { seed, fine: n(a, "fine", 1.0).clamp(0.05, 4.0), thin: n(a, "thin", 0.0), tile: n(a, "tile", 0.8).max(0.01), flare: n(a, "flare", 0.5), roots: n(a, "roots", 5.0), lobes: n(a, "lobes", 0.07), tint: tint(&a["tint"]), claws, stubs };
     let mut out = wood(&w, &nodes, args::s(a, "bark", "bark")).done(80.0, wind);
+    let trunk = out.nv();
     let (l, t) = (&a["leaf"], &a["twigs"]);
     let many = n(l, "many", 3000.0).clamp(0.0, 200000.0);
     let spots = if l.is_object() { sites(&nodes, many as usize, seed, n(l, "under", 0.002 * h), n(l, "spread", 1.1), n(l, "up", 0.0), &clear) } else { Vec::new() };
@@ -114,6 +115,10 @@ fn build(a: &Value) -> Result<(Mesh, Value), ApiError> {
         let m = twigs(&o, &nodes, only.as_ref(), args::s(t, "mat", args::s(a, "bark", "bark"))).done(60.0, wind);
         count["twigs"] = json!(m.nt());
         out.append(&m, Xf::ID);
+    }
+    let many = args::u(a, "grow", 0).min(24);
+    if many > 0 {
+        crate::tree_age::ages(&nodes, &mut out, trunk, h, many);
     }
     Ok((out, count))
 }
@@ -169,6 +174,7 @@ pub fn register(reg: &mut Registry) {
     .opt("stubs", "{high: number, dir: [number, number, number], r?: number, long?: number}[]", "没有", "断枝茬")
     .opt("leaf", "{cells?: object[], cover?: number, mat?: string, many?: number, scale?: [number, number], under?: number, spread?: number, up?: number, cross?: boolean, rows?: number, fold?: number, droop?: number, lift?: [number, number, number], dark?: [number, number], warm?: number, dim?: number, deep?: number, lump?: number, round?: number, size?: number, colors?: [number, number, number][], share?: number}", "没有", "叶子,共 many 处。cells 给 bake.card 交回的格子就贴带镂空的叶片;不给就撒 size 大小、colors 颜色的小片(给了 share 就按叶片总面积的几成来撒,cover 填 bake.card 的 covered)。dark 是从暗到亮的高度,deep 按遮挡压暗里层,round 把叶片法线往树冠中心的外侧转几成(0.7 受光更柔和)")
     .opt("twigs", "{mat?: string, under?: number, wide?: number, most?: number, shortest?: number, least?: number, step?: number, tint?: [number, number, number], all?: boolean}", "没有", "比 under 细的枝换成薄片;缺省只留通到叶子的,all 全留")
+    .opt("grow", "number", "0", "带上几个年纪的形状(形态键 grow0 … 从树苗到将近长成,最多 24);脚本里用 sprout(tree) 让它长出来")
     .opt("wind", "boolean", "false", "每个顶点带上 _SWAY(枝、叶、相位),给引擎的风用")
     .opt("at", "[number, number, number]", "[0, 0, 0]", "摆在哪")
     .opt("rot", "[number, number, number]", "[0, 0, 0]", "欧拉角(度)")
