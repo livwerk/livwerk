@@ -5,6 +5,7 @@ export const part = {
   name: "Enamel pendant lamp",
   provide: "lighting.pendant",
   note: "Hangs from the origin",
+  error: 0.3,
   params: {
     drop: { value: 0.8, min: 0.15, max: 3, unit: "m", note: "From the ceiling to the rim of the shade" },
     radius: { value: 0.19, min: 0.1, max: 0.4, unit: "m" },
@@ -16,7 +17,7 @@ export const part = {
 
 export default ({ drop, radius: r, power, color }) => {
   const enamel = look({ color, rough: 0.16, coat: 0.6 }), white = { name: "white enamel", color: "#f4f0e6", rough: 0.25, coat: 0.5 }, h = r * 0.72, rim = -drop, w = mm(2)
-  const shade = (name, out, mat) => lathe(name, { profile: [[mm(26), h], [mm(34), h * 0.86], [r * 0.42, h * 0.66], [r * 0.82, h * 0.27], [r, mm(3)], [r, 0]].map(([x, y]) => [x - (out ? 0 : w), y]).concat([[r, 0], [r * 0.82, h * 0.27], [r * 0.42, h * 0.66], [mm(34), h * 0.86], [mm(26), h]].map(([x, y]) => [x - (out ? w : w * 2), y])).concat([[mm(26) - (out ? 0 : w), h]]), mat }).at([0, rim, 0], { float: true, by: "origin" })
+  const shade = (name, out, mat) => lathe(name, { segs: 40, profile: [[mm(26), h], [mm(34), h * 0.86], [r * 0.42, h * 0.66], [r * 0.82, h * 0.27], [r, mm(3)], [r, 0]].map(([x, y]) => [x - (out ? 0 : w), y]).concat([[r, 0], [r * 0.82, h * 0.27], [r * 0.42, h * 0.66], [mm(34), h * 0.86], [mm(26), h]].map(([x, y]) => [x - (out ? w : w * 2), y])).concat([[mm(26) - (out ? 0 : w), h]]), mat }).at([0, rim, 0], { float: true, by: "origin" })
   const neck = rim + h
   return group("pendant", [
     cyl("canopy", { radius: mm(48), top: mm(40), height: mm(26), round: mm(5), mat: enamel }).center([0, -mm(13), 0]),

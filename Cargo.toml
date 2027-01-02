@@ -26,7 +26,6 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 miniz_oxide = "0.8"
 engine-fmesh = { path = "apps/fmesh" }
 engine-uastc = { path = "tools/crates/uastc" }
-fontdue = { version = "0.9", default-features = false, features = ["std", "hashbrown"] }
 libm = "0.2.16"
 glam = { version = "0.34", default-features = false, features = ["std", "scalar-math", "libm"] }
 rapier3d = { version = "0.36", default-features = false, features = ["std", "dim3", "f32", "enhanced-determinism"] }

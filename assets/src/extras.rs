@@ -32,7 +32,6 @@ pub struct Extras {
     pub baked: bool,
 }
 
-pub const SPOT_AXIS: Vec3 = Vec3::NEG_Z;
 
 pub(crate) fn lights(g: &Glb) -> Vec<AssetLight> {
     const KEY: &str = "KHR_lights_punctual";

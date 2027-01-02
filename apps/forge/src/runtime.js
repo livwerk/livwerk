@@ -1,5 +1,37 @@
 (native, standardMath = Math) => {
   const Math = Object.create(Object.getPrototypeOf(standardMath), Object.getOwnPropertyDescriptors(standardMath));
+  class EngineError extends Error {
+    constructor(code, message, command, err) {
+      super(`${command}:${message}`);
+      this.code = code;
+      this.command = command;
+      this.detail = message;
+      this.err = err ?? null;
+      this.ctx = err?.ctx;
+      this.hint = err?.hint;
+    }
+  }
+
+  const NEG0 = "\u0000-0\u0000";
+  const NEG0_TEXT = JSON.stringify(NEG0);
+  const keepNeg0 = (_, v) => (v === 0 && 1 / v < 0 ? NEG0 : v);
+  const hasNeg0 = (v) => {
+    if (typeof v === "number") return v === 0 && 1 / v < 0;
+    if (v === null || typeof v !== "object") return false;
+    if (typeof v.toJSON === "function") return true;
+    if (Array.isArray(v)) {
+      for (let i = 0; i < v.length; i++) if (hasNeg0(v[i])) return true;
+      return false;
+    }
+    for (const k in v) if (hasNeg0(v[k])) return true;
+    return false;
+  };
+  const toArgs = (args) => {
+    if (args === undefined) return "null";
+    if (!hasNeg0(args)) return JSON.stringify(args);
+    const s = JSON.stringify(args, keepNeg0);
+    return s.includes(NEG0_TEXT) ? s.replaceAll(NEG0_TEXT, "-0.0") : s;
+  };
   const engine = {
     call(name, args) {
       if (name === "__vars" && native.vars) return native.vars;

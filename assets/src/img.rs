@@ -32,17 +32,6 @@ pub fn encode_png(im: &Rgba) -> Result<Vec<u8>, String> {
     Ok(out.into_inner())
 }
 
-pub fn encode_for(path: &str, im: &Rgba) -> Result<Vec<u8>, String> {
-    let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-    if ext != "jpg" && ext != "jpeg" {
-        return encode_png(im);
-    }
-    let rgb: Vec<u8> = im.data.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
-    let mut out = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 92).encode(&rgb, im.width, im.height, image::ExtendedColorType::Rgb8).map_err(|e| format!("JPG 编码失败:{e}"))?;
-    Ok(out)
-}
-
 pub fn mip_chain(base: Rgba) -> Vec<Rgba> {
     let mut out = vec![base];
     loop {

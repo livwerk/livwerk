@@ -214,7 +214,6 @@
   K.rigged = (q) => { for (let p = q; p && crew.size + list.length; p = p.parent) if (crew.has(p) || list.some((x) => x.p === p)) return true; return false; };
   K.playEnd = () => list.reduce((m, x) => Math.max(m, x.end ?? x.to ?? x.at + (x.o.for ?? 1)), 0);
   K.walking = (p, a, b) => list.some((x) => x.kind === "play" && x.p === p && x.o.layer === undefined && x.at < b && (x.o.for === undefined || x.at + x.o.for > a));
-  K.castOf = (p) => { const q = owner(p), c = crew.get(q); return c && { who: q, ...c }; };
   const stamp = (t) => t.toFixed(5), thrown = new Map();
   K.simAt = (p, t) => {
     if (!thrown.has(p) || thrown.turn !== K.simmed) { if (thrown.turn !== K.simmed) thrown.clear(); thrown.turn = K.simmed; thrown.set(p, new Map()); }

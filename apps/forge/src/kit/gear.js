@@ -73,7 +73,6 @@
     return false;
   };
   const has = (p) => !!p.game || (K.sealed(p) ? p.seal.game : K.hinged(p) || p.kind === "group" && p.kids.some(has));
-  K.games = has;
   K.gaming = () => K.all.some((p) => p.game || p.unit?.game || (K.sealed(p) ? p.seal.game : K.hinged(p)));
 
   K.bindNote = (note, unit) => {

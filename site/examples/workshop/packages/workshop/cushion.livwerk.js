@@ -1,5 +1,6 @@
 import { attach, ball, cosd, go, group, look, mat, mm, sind, solid, tube } from "livwerk"
 import { noise, smooth } from "@livwerk/clay"
+import { DETAIL } from "./skins.js"
 import { tassel } from "./tassel.js"
 
 export const part = {
@@ -11,6 +12,7 @@ export const part = {
     height: { value: 0.062, min: 0.03, max: 0.25, unit: "m" },
     tuft: { value: 0.42, min: 0, max: 0.8, note: "How deep the button sits" },
     tassel: { value: 0.036, min: 0, max: 0.15, unit: "m", note: "Length of the tassels, 0 leaves them out" },
+    detail: DETAIL,
     color: { value: "#6d1626", role: "velvet" },
     gold: { value: "#c0903f", role: "thread" },
   },
@@ -24,8 +26,8 @@ export function soften(cushion, { at = 0, stiff = 0.16, pin = "bottom" } = {}) {
   return pillow
 }
 
-export default ({ size, height, tuft, tassel: fringe, color, gold }) => {
-  const n = 76, half = size / 2 - mm(3), seam = height * 0.42, plan = (u, v) => [half * u * (1 - 0.07 * (1 - v * v) * Math.abs(u) ** 3), half * v * (1 - 0.07 * (1 - u * u) * Math.abs(v) ** 3)]
+export default ({ size, height, tuft, tassel: fringe, detail, color, gold }) => {
+  const near = detail >= 0.7, n = near ? 76 : 34, half = size / 2 - mm(3), seam = height * 0.42, plan = (u, v) => [half * u * (1 - 0.07 * (1 - v * v) * Math.abs(u) ** 3), half * v * (1 - 0.07 * (1 - u * u) * Math.abs(v) ** 3)]
   const puff = (u, v, up) => {
     const full = ((1 - u ** 4) * (1 - v ** 4)) ** 0.44, r = Math.hypot(u, v), a = Math.atan2(v, u), edge = Math.max(Math.abs(u), Math.abs(v)), along = Math.abs(u) > Math.abs(v) ? v : u
     const pull = up ? 1 - tuft * Math.exp(-((r / 0.2) ** 2)) : 1, crease = up ? 0.11 * smooth(0.02, 0.14, r) * (1 - smooth(0.2, 0.95, r)) * Math.max(0, Math.cos(4 * a + 0.7 * Math.sin(a * 3))) ** 7 : 0
@@ -45,9 +47,9 @@ export default ({ size, height, tuft, tassel: fringe, color, gold }) => {
   }
   const pillow = solid("pillow", { pos, tris, crease: 80, mat: mat.velvet({ color }) }), thread = look({ name: "gold thread " + gold, color: gold, rough: 0.6, sheen: 0.1 })
   const loop = (t) => { const q = ((t % 4) + 4) % 4, k = (q % 1) * 2 - 1, [u, v] = [[k, -1], [1, k], [-k, 1], [-1, -k]][Math.floor(q)], trim = 1 - 0.04 * Math.abs(k) ** 24, [x, z] = plan(u * trim, v * trim); return [x * 1.012, seam, z * 1.012] }
-  const pieces = 48, lobes = Array.from({ length: 24 }, (_, i) => { const r = mm(2.3) * (1 + 0.24 * cosd(i * 45)); return [r * cosd(i * 15), r * sind(i * 15)] })
-  const welt = Array.from({ length: pieces }, (_, i) => tube("welt", { key: i + 1, path: Array.from({ length: 7 }, (_, k) => loop(((i + k / 6) * 4) / pieces)), up: [0, 1, 0], section: lobes, twist: 180, curve: false, mat: thread }))
+  const pieces = near ? 48 : 24, sides = near ? 24 : 6, lobes = Array.from({ length: sides }, (_, i) => { const a = (i * 360) / sides, r = mm(2.3) * (1 + (near ? 0.24 : 0.16) * cosd(a * 3)); return [r * cosd(a), r * sind(a)] })
+  const welt = Array.from({ length: pieces }, (_, i) => tube("welt", { key: i + 1, path: Array.from({ length: near ? 7 : 4 }, (_, k, last = near ? 6 : 3) => loop(((i + k / last) * 4) / pieces)), up: [0, 1, 0], section: lobes, twist: 120, curve: false, mat: thread }))
   const button = ball("button", { radius: [mm(7), mm(3.4), mm(7)], mat: thread }).center([0, seam + (height - seam) * 1.04 * (1 - tuft) + mm(1.2), 0], { through: true })
-  const corners = fringe ? [45, 135, 225, 315].map((a, i) => tassel({ length: fringe, width: fringe * 0.5, color: gold, seed: i + 1, threads: 60 }).named("tassel").frame({ at: [half * 0.985 * Math.SQRT2 * cosd(a), seam, half * 0.985 * Math.SQRT2 * sind(a)], up: [-cosd(a) * cosd(34), sind(34), -sind(a) * cosd(34)], front: [cosd(a) * sind(34), cosd(34), sind(a) * sind(34)] })) : []
+  const corners = fringe ? [45, 135, 225, 315].map((a, i) => tassel({ length: fringe, width: fringe * 0.5, color: gold, seed: i + 1, threads: 60, detail }).named("tassel").frame({ at: [half * 0.985 * Math.SQRT2 * cosd(a), seam, half * 0.985 * Math.SQRT2 * sind(a)], up: [-cosd(a) * cosd(34), sind(34), -sind(a) * cosd(34)], front: [cosd(a) * sind(34), cosd(34), sind(a) * sind(34)] })) : []
   return group("cushion", [pillow, ...welt, button, ...corners], { through: true })
 }

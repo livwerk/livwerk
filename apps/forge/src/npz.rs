@@ -29,13 +29,6 @@ impl Arr {
             Data::S(_) => None,
         }
     }
-    pub fn f64s(&self) -> Option<Vec<f64>> {
-        match &self.data {
-            Data::F(v) => Some(v.clone()),
-            Data::I(v) => Some(v.iter().map(|x| *x as f64).collect()),
-            Data::S(_) => None,
-        }
-    }
     pub fn ints(&self) -> Option<&[i64]> {
         match &self.data {
             Data::I(v) => Some(v),

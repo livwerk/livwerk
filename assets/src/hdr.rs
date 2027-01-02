@@ -91,17 +91,3 @@ pub fn parse_hdr(bytes: &[u8]) -> Result<HdrImage, String> {
     Ok(HdrImage { width, height, rgb })
 }
 
-pub fn write_hdr(img: &HdrImage) -> Vec<u8> {
-    let mut out = format!("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {} +X {}\n", img.height, img.width).into_bytes();
-    for c in &img.rgb {
-        let m = c[0].max(c[1]).max(c[2]);
-        if m < 1e-32 {
-            out.extend_from_slice(&[0; 4]);
-            continue;
-        }
-        let e = m.log2().floor() as i32 + 1;
-        let f = 2f32.powi(8 - e);
-        out.extend_from_slice(&[(c[0] * f).min(255.0) as u8, (c[1] * f).min(255.0) as u8, (c[2] * f).min(255.0) as u8, (e + 128) as u8]);
-    }
-    out
-}

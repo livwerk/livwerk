@@ -12,12 +12,11 @@ use std::time::SystemTime;
 mod hold;
 use hold::reads;
 
-const LIMIT: u64 = 2_000_000_000;
 const FILES: usize = 20_000;
 const TRACES: usize = 12;
 const LEAST_MS: f64 = 40.0;
 
-const NEVER: &[&str] = &["clean.low", "figure.", "hair.", "fur.", "rig.", "clip.", "shapekey.", "head.", "shape.", "file.", "ref.", "img.", "mat.", "stage.list", "stage.shade", "stage.contact", "stage.note", "stage.gear", "stage.links", "stage.names", "stage.wear", "stage.spot", "film.frames", "film.video", "film.sky", "film.mark", "film.clash", "film.cut", "tex.save", "sculpt.probe", "mesh.box", "mesh.cylinder", "mesh.sphere", "mesh.torus", "mesh.capsule", "mesh.plane", "mesh.raw", "mesh.delete", "mesh.move", "mesh.copy", "mesh.place", "mesh.array", "mesh.lathe", "mesh.extrude", "mesh.sweep", "mesh.check", "view.pick", "sim."];
+const NEVER: &[&str] = &["clean.low", "figure.", "hair.", "fur.", "clip.", "shapekey.", "head.", "shape.", "file.", "ref.", "img.", "mat.", "stage.list", "stage.shade", "stage.contact", "stage.note", "stage.gear", "stage.links", "stage.names", "stage.wear", "stage.spot", "film.frames", "film.video", "film.sky", "film.mark", "film.clash", "film.cut", "tex.save", "sculpt.probe", "stock.plan", "mesh.box", "mesh.cylinder", "mesh.sphere", "mesh.torus", "mesh.capsule", "mesh.plane", "mesh.raw", "mesh.delete", "mesh.move", "mesh.copy", "mesh.place", "mesh.array", "mesh.lathe", "mesh.extrude", "mesh.sweep", "mesh.check", "view.pick", "sim."];
 const SEEN: &[&str] = &["film.", "view."];
 
 pub fn alpha_out(a: Alpha) -> f32 {
@@ -324,14 +323,15 @@ impl Keep {
             let m = e.metadata().ok()?;
             m.is_file().then(|| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len(), e.path()))
         }).collect();
+        let limit = crate::setting("CACHE_GB").and_then(|v| v.to_str()?.parse().ok()).map_or(2e9, |g: f64| g * 1e9) as u64;
         let mut sum: u64 = all.iter().map(|x| x.1).sum();
-        if sum <= LIMIT && all.len() <= FILES {
+        if sum <= limit && all.len() <= FILES {
             return;
         }
         all.sort();
         let mut n = all.len();
         for (when, size, p) in all {
-            if when >= since || sum <= LIMIT / 4 * 3 && n <= FILES / 4 * 3 {
+            if when >= since || sum <= limit / 4 * 3 && n <= FILES / 4 * 3 {
                 break;
             }
             if std::fs::remove_file(p).is_ok() {

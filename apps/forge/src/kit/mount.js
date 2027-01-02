@@ -83,5 +83,4 @@
     return { angle: good.angle, from: c, to: d };
   };
   K.mountSay = (pts, scale = 1) => ({ holes: pts.length, ...(pts.length > 1 && { spacing: spans(pts).slice(0, 28).map(([, , x]) => +(x * scale).toFixed(6)) }) });
-  K.isMount = (x) => x instanceof Spot && many(x.how);
 })();

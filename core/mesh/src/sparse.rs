@@ -29,10 +29,6 @@ impl Csr {
         Csr { n, ptr, col, val }
     }
 
-    pub fn nnz(&self) -> usize {
-        self.val.len()
-    }
-
     pub fn mul(&self, x: &[f64], y: &mut [f64]) {
         for (r, yr) in y.iter_mut().enumerate().take(self.n) {
             let mut s = 0.0;
