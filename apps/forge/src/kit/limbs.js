@@ -133,8 +133,8 @@
   K.lastGoal = () => goals.at(-1);
   K.freezeLast = (t, prey) => { Object.assign(goals.at(-1), { freeze: t, prey }); K.renew(); };
   K.shortfalls = () => goals.filter((g) => g.prey).flatMap((g) => {
-    const t = g.freeze, far = V.len(V.sub(K.nowAt(g.p.bone(g.limb.bone), t), K.nowAt(g.x, t))), { lo, hi } = K.box(g.prey), near = Math.min(...V.sub(hi, lo)) * 0.5 + 0.005;
-    return far > near ? [t.toFixed(2) + " s: " + g.limb.bone + " of " + g.p.name + " stops " + (far * 100).toFixed(1) + " cm short of " + g.prey.name + ". Bring them closer together, or raise pull toward 1 so the body leans in"] : [];
+    const t = g.freeze, far = K.meet(g.p, g.prey, t).gap;
+    return far > 0.01 ? [t.toFixed(2) + " s: " + g.limb.bone + " of " + g.p.name + " stops " + (far * 100).toFixed(1) + " cm short of " + g.prey.name + ". Bring them closer together, or raise pull toward 1 so the body leans in"] : [];
   });
   Object.assign(K, { bodyBones: bones, handOf, limbOf: limb, whenOf: time });
 })();

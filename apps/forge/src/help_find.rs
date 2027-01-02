@@ -1,4 +1,4 @@
-use super::pages::{ALIAS, PAGES, parts};
+use super::pages::{PAGES, parts, wanted};
 use super::shown;
 use engine_api::{ApiError, Registry};
 
@@ -59,7 +59,6 @@ pub fn block(name: &str) -> Option<String> {
         .filter(|(_, _, b)| b.starts_with("import ") && !b.contains('…') && !b.contains("\"@") && called(b, name) > 0)
         .min_by_key(|x| (x.0, x.1))
         .map(|x| x.2.trim_end().to_string())
-        .or_else(|| super::written("guide").filter(|b| called(b, name) > 0).map(String::from))
 }
 
 fn mentioned(word: &str) -> Vec<String> {
@@ -72,7 +71,7 @@ fn mentioned(word: &str) -> Vec<String> {
 }
 
 pub fn missing(reg: &Registry, name: &str, why: Option<&str>) -> ApiError {
-    let more = shown(reg).map(|c| c.name.to_string()).chain(PAGES.iter().map(|p| p.0.to_string())).chain(ALIAS.iter().filter(|a| !a.0.contains(' ')).map(|a| a.0.to_string()));
+    let more = shown(reg).map(|c| c.name.to_string()).chain(PAGES.iter().map(|p| p.0.to_string())).chain(wanted().filter(|a| !a.contains(' ')).map(String::from));
     let near: Vec<String> = crate::types::closest(name, more).into_iter().filter(|n| n != name).collect();
     let pages = mentioned(&name.trim_start_matches('.').to_lowercase());
     let mut hint = Vec::new();

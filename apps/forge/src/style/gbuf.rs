@@ -1,38 +1,16 @@
-use super::tone::{Flat, smooth, unit};
+use super::tone::{flat_at, flatten, smooth, unit};
 use engine_core_base::fm;
 use engine_core_mesh::v::*;
 use engine_core_trace::mat::Alpha;
 use engine_core_trace::scene::{Kind, Scene, Surf};
+use engine_core_trace::reel::{Flat, Look};
 use engine_core_trace::{Camera, Lamp, Setup};
 
-#[derive(Clone, Copy, Default)]
-pub struct Dot {
-    pub alb: V3,
-    pub n: V3,
-    pub p: V3,
-    pub z: f32,
-    pub id: u32,
-    pub veil: u32,
-    pub lit: f32,
-    pub glow: f32,
-    pub shine: f32,
-    pub stain: V3,
-    pub rough: f32,
-    pub metal: f32,
-    pub wet: f32,
-    pub hair: bool,
-}
+pub use engine_core_trace::reel::Dot;
 
 pub struct Want {
-    pub aa: u32,
-    pub tones: usize,
-    pub wide: f32,
-    pub soft: f32,
-    pub rays: u32,
-    pub reach: f32,
-    pub glass: f32,
+    pub look: Look,
     pub floor: u32,
-    pub seed: u32,
 }
 
 pub struct Film {
@@ -54,9 +32,8 @@ pub fn key(set: &Setup) -> V3 {
 struct Eye<'a> {
     sc: &'a Scene,
     flats: &'a [Option<Flat>],
-    want: &'a Want,
+    want: &'a Look,
     key: V3,
-    grain: f32,
     ortho: bool,
     clear: bool,
 }
@@ -73,8 +50,8 @@ impl Eye<'_> {
         let Some(f) = m.base_tex.and_then(|t| self.flats[t as usize].as_ref()) else { return [full[0], full[1], full[2]] };
         let area = len(cross(sub(s.tp[1], s.tp[0]), sub(s.tp[2], s.tp[0])));
         let flat = ((s.tuv[1][0] - s.tuv[0][0]) * (s.tuv[2][1] - s.tuv[0][1]) - (s.tuv[1][1] - s.tuv[0][1]) * (s.tuv[2][0] - s.tuv[0][0])).abs();
-        let dense = fm::sqrtf(flat / area.max(1e-16)) * f.size();
-        let t = f.at(s.uv, dense * if self.ortho { 1.0 } else { z } * self.grain * self.want.wide);
+        let dense = fm::sqrtf(flat / area.max(1e-16)) * f.full;
+        let t = flat_at(f, s.uv, dense * if self.ortho { 1.0 } else { z } * self.want.grain * self.want.wide);
         let mut c = [0, 1, 2].map(|k| t[k] * m.base[k] * s.col[k] * s.tint[k] * m.tint[k]);
         for l in &m.layers {
             c = lerp(c, l.color, l.at_n(s.p, s.n) * l.mix);
@@ -136,6 +113,19 @@ impl Eye<'_> {
         None
     }
 
+    fn shut(&self, q: &Dot, (x, y): (i32, i32)) -> f32 {
+        let (t, b) = basis(q.n);
+        let o = madd(q.p, q.n, 2e-4 * (1.0 + len(q.p)));
+        let (own, off) = (unit(x, y, self.want.seed + 11), unit(x, y, self.want.seed + 12));
+        let hit: f32 = (0..self.want.rays).map(|k| {
+            let (a, r2) = ((k as f32 * 0.618_034 + own).fract() * std::f32::consts::TAU, (k as f32 + off) / self.want.rays as f32);
+            let r = fm::sqrtf(r2);
+            let d = add(add(mul(t, r * fm::cosf(a)), mul(b, r * fm::sinf(a))), mul(q.n, fm::sqrtf(1.0 - r2)));
+            self.sc.cast(o, d, 1e-4, self.want.reach, Kind::Shadow).map_or(0.0, |h| if self.sc.mat(&self.sc.surf(&h)).transmit > 0.35 { 0.0 } else { 1.0 })
+        }).sum();
+        hit / self.want.rays as f32
+    }
+
     fn see(&self, mut o: V3, d: V3, far: f32, at: (i32, i32)) -> Dot {
         let mut out = Dot { z: far, stain: [1.0; 3], ..Default::default() };
         let (mut gone, mut inside) = (0f32, [0f32; 3]);
@@ -194,45 +184,42 @@ impl Eye<'_> {
     }
 }
 
-pub fn shoot(sc: &Scene, set: &Setup, w: u32, h: u32, want: &Want) -> Film {
-    let key = key(set);
-    let used: Vec<bool> = (0..sc.texs.len()).map(|t| sc.mats.iter().any(|m| m.base_tex == Some(t as u32) && matches!(m.alpha, Alpha::Opaque))).collect();
-    let flats: Vec<Option<Flat>> = sc.texs.iter().zip(used).map(|(t, on)| on.then(|| Flat::of(t.as_ref(), want.tones))).collect();
-    let cam = set.cam;
-    let grain = 2.0 * cam.ortho.unwrap_or(cam.tan_half) / h as f32;
-    let eye = Eye { sc, flats: &flats, want, key, grain, ortho: cam.ortho.is_some(), clear: sc.mats.iter().any(|m| m.transmit >= 0.35) };
-    let (bw, bh) = (w * want.aa, h * want.aa);
-    let aspect = w as f32 / h as f32;
-    let far = len(sub(sc.hi, sc.lo)) * 50.0 + 1e4;
-    let ray = |x: f32, y: f32, tw: u32, th: u32| cam.ray((x + 0.5) / tw as f32 * 2.0 - 1.0, 1.0 - (y + 0.5) / th as f32 * 2.0, aspect);
-    let dots = crate::par::rows(bh, &|y| (0..bw).map(|x| {
-        let (o, d) = ray(x as f32, y as f32, bw, bh);
-        eye.see(o, d, far, (x as i32, y as i32))
-    }).collect::<Vec<Dot>>()).concat();
-    let mut film = Film { w: w as usize, h: h as usize, aa: want.aa as usize, dots, shut: Vec::new(), cam, key, floor: want.floor };
-    film.shut = if want.rays > 0 { occlude(sc, &film, want) } else { vec![0.0; (w * h) as usize] };
+pub fn flats(sc: &Scene, tones: usize) -> Vec<Option<Flat>> {
+    let used = |t: usize| sc.mats.iter().any(|m| m.base_tex == Some(t as u32) && matches!(m.alpha, Alpha::Opaque));
+    sc.texs.iter().enumerate().map(|(i, t)| used(i).then(|| flatten(t.as_ref(), tones))).collect()
+}
+
+pub fn shoot(v: &super::View, want: &Want, flats: &[Option<Flat>], mut dots: Vec<Dot>) -> Film {
+    let ((w, h), look, cam) = (v.size, &want.look, v.set.cam);
+    dots.resize((w * h * look.aa * look.aa) as usize, Dot::default());
+    if v.card.is_none_or(|l| l.sight(look, &v.set.cam, flats, &mut dots).is_err()) {
+        trace(v, look, flats, &mut dots);
+    }
+    let (w, h, aa) = (w as usize, h as usize, look.aa as usize);
+    let mut film = Film { w, h, aa, dots, shut: Vec::new(), cam, key: look.key, floor: want.floor };
+    film.shut = soften(&film);
     film
 }
 
-fn occlude(sc: &Scene, f: &Film, want: &Want) -> Vec<f32> {
+fn trace(v: &super::View, look: &Look, flats: &[Option<Flat>], dots: &mut [Dot]) {
+    let (sc, cam, (w, h), aa) = (v.sc, v.set.cam, v.size, look.aa);
+    let eye = Eye { sc, flats, want: look, key: look.key, ortho: cam.ortho.is_some(), clear: sc.mats.iter().any(|m| m.transmit >= 0.35) };
+    let (bw, bh) = (w * aa, h * aa);
+    let far = len(sub(sc.hi, sc.lo)) * 50.0 + 1e4;
+    engine_core_trace::par::fill(dots, bw as usize, &|y, line| for (x, to) in (0..bw).zip(line) {
+        let (o, d) = cam.ray((x as f32 + 0.5) / bw as f32 * 2.0 - 1.0, 1.0 - (y as f32 + 0.5) / bh as f32 * 2.0, w as f32 / h as f32);
+        let mut dot = eye.see(o, d, far, (x as i32, y as i32));
+        if x % aa == aa / 2 && y % aa == aa / 2 && dot.id != 0 && !dot.hair && look.rays > 0 {
+            dot.shut = eye.shut(&dot, ((x / aa) as i32, (y / aa) as i32));
+        }
+        *to = dot;
+    });
+}
+
+fn soften(f: &Film) -> Vec<f32> {
     let (w, h, aa) = (f.w, f.h, f.aa);
     let at = |x: usize, y: usize| &f.dots[(y * aa + aa / 2) * w * aa + x * aa + aa / 2];
-    let raw = crate::par::rows(h as u32, &|y| (0..w).map(|x| {
-        let q = at(x, y as usize);
-        if q.id == 0 || q.hair {
-            return 0.0;
-        }
-        let (t, b) = basis(q.n);
-        let o = madd(q.p, q.n, 2e-4 * (1.0 + len(q.p)));
-        let (own, off) = (unit(x as i32, y as i32, want.seed + 11), unit(x as i32, y as i32, want.seed + 12));
-        let hit: f32 = (0..want.rays).map(|k| {
-            let (a, r2) = ((k as f32 * 0.618_034 + own).fract() * std::f32::consts::TAU, (k as f32 + off) / want.rays as f32);
-            let r = fm::sqrtf(r2);
-            let d = add(add(mul(t, r * fm::cosf(a)), mul(b, r * fm::sinf(a))), mul(q.n, fm::sqrtf(1.0 - r2)));
-            sc.cast(o, d, 1e-4, want.reach, Kind::Shadow).map_or(0.0, |h| if sc.mat(&sc.surf(&h)).transmit > 0.35 { 0.0 } else { 1.0 })
-        }).sum();
-        hit / want.rays as f32
-    }).collect::<Vec<f32>>()).concat();
+    let raw: Vec<f32> = (0..w * h).map(|i| at(i % w, i / w).shut).collect();
     let pass = |src: &[f32], dx: usize, dy: usize| crate::par::rows(h as u32, &|y| (0..w).map(|x| {
         let (q, mut s, mut n) = (at(x, y as usize), 0f32, 0f32);
         for k in -5i64..=5 {

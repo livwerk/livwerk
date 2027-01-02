@@ -15,8 +15,8 @@
     return l;
   }))];
   API.lowpoly = (what, o = {}) => {
-    const list = K.flat(typeof what === "string" ? API.solid(what) : what), odd = Object.keys(o).find((k) => !KEYS.includes(k));
-    if (odd) throw new Error("Unknown lowpoly option " + odd + ". Options: " + KEYS.join(", "));
+    const list = K.flat(typeof what === "string" ? API.solid(what) : what);
+    K.known(o, KEYS, "lowpoly");
     if (!list.length) throw new Error("lowpoly expects a part or part name first");
     if (o.bake === false) K.live = true;
     else K.fine = 0.0005;

@@ -1,3 +1,4 @@
+<!-- fit; match a photo; rebuild from a picture; reference image -->
 # Photos: fit a model to a photo, match a camera
 
 Fit parameters to an outline (standalone CLI only):

@@ -16,30 +16,35 @@ const source = (name: string) => parts.find(p => p.startsWith('fn ' + name + '('
 const use = (name: string, own: string[], air: string[] = []) => wgslFn(source(name), [...air.map(n => units.get(n)!), ...own.map(n => nodes.get(n)!)])
 const place = use('sea_place', ['sea_noise', 'sea_coast', 'sea_roll', 'sea_calm'])
 const shade = use('sea_shade', ['sea_noise', 'sea_coast', 'sea_roll', 'sea_calm', 'sea_line', 'sea_depth', 'sea_trace', 'SeaLook', 'sea_look'], ['air_spot', 'air_clear', 'air_moved', 'air_cloud', 'air_star', 'air_seen'])
+const carried = use('sea_drift', ['sea_noise', 'sea_coast', 'sea_roll'])
 const caustic = use('sea_caustic', [])
 export const dive = use('sea_dive', ['sea_noise'])
 const mote = use('sea_mote', [])
 const MOTES = 1400
 
-function sheet(many = 192) {
-  const rings: number[] = [], at: number[] = [0, 0, 0], index: number[] = []
-  for (let r = 0.3; r < 26000; r *= r < 120 ? 1.026 : 1.05) rings.push(r)
+function sheet(many: number) {
+  const rings: number[] = [], at: number[] = []
+  for (let r = 0.3; r < 26000; r *= r < 160 ? 1.02 : 1.06) rings.push(r)
   rings.forEach((r, j) => {
     for (let i = 0; i < many; i++) {
       const t = (i + (j % 2) / 2) / many * 2 * Math.PI
       at.push(Math.sin(t) * r, 0, Math.cos(t) * r)
     }
   })
-  const id = (j: number, i: number) => 1 + j * many + i % many
-  for (let i = 0; i < many; i++) index.push(0, id(0, i), id(0, i + 1))
-  for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < many; i++) {
-    const [a, b, c, d] = [id(j, i), id(j, i + 1), id(j + 1, i), id(j + 1, i + 1)]
-    index.push(...(j % 2 ? [a, d, b, a, c, d] : [a, c, b, c, d, b]))
+  const column = (rings.length - 1) * 6, index = new Uint32Array(column * many * 1.5)
+  for (let i = 0, k = 0; i < many * 1.5; i++) for (let j = 0; j + 1 < rings.length; j++) {
+    const [a, b, c, d] = [[j, i], [j, i + 1], [j + 1, i], [j + 1, i + 1]].map(([j, i]) => j! * many + i! % many) as [number, number, number, number]
+    for (const v of j % 2 ? [a, d, b, a, c, d] : [a, c, b, c, d, b]) index[k++] = v
   }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(at, 3))
-  g.setIndex(index)
-  return g
+  g.setIndex(new T.BufferAttribute(index, 1))
+  return { g, face: (camera: T.PerspectiveCamera) => {
+    const way = camera.getWorldDirection(new T.Vector3()), half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + Math.abs(way.y) + 0.25, wide = Math.ceil(half / Math.PI * many)
+    if (wide > many / 2) return g.setDrawRange(0, column * many)
+    const from = (Math.round(Math.atan2(way.x, way.z) / (2 * Math.PI) * many) - (wide >> 1) + many) % many
+    g.setDrawRange(column * from, column * wide)
+  } }
 }
 
 export class Ocean {
@@ -57,6 +62,9 @@ export class Ocean {
   private area = uniform(new T.Vector4())
   private form = uniform(new T.Vector4())
   private motes: T.Mesh<T.InstancedBufferGeometry, T.NodeMaterial>
+  readonly face: (camera: T.PerspectiveCamera) => void
+  private beat = uniform(0)
+  private last = 0
   private life: { dispose(): void }[] = []
   private stop: () => void
 
@@ -88,9 +96,11 @@ export class Ocean {
       view: live.now, lens, under, depth, sun: heaven.toward, beam: heaven.beam, lit: (live.cover as unknown as T.Node<'vec4'>).x, absorb: this.absorb, tint: this.tint, foamy: float(sea.foam),
       clear_tex: texture(clear), one: texture(domes[0]), two: texture(domes[1]), dome: sampler(domes[0]), flow: heaven.flow, turn: heaven.turn, ground: heaven.ground, stars: heaven.stars, even: heaven.even,
     }))() as unknown as T.Node<'vec4'>
-    const a = live.now.mul(vec4(positionWorld, 1)), b = live.before.mul(vec4(positionWorld, 1))
+    const a = live.now.mul(vec4(positionWorld, 1)), b = live.before.mul(vec4(positionWorld.sub(carried({ p, shore: coastLow, samp: holdLow, area: this.area, time: live.clock, form: this.form, beat: this.beat }) as unknown as T.Node<'vec3'>), 1))
     material.mrtNode = mrt({ normal: vec4(normalView, 0.1), velocity: vec4(a.xy.div(a.w).sub(b.xy.div(b.w)), 0, 1) })
-    this.mesh = new T.Mesh(sheet(live.grade.grass < 0.5 ? 120 : 192), material)
+    const { g, face } = sheet(live.grade.grass < 0.5 ? 256 : live.grade.grass < 1 ? 512 : 768)
+    this.face = face
+    this.mesh = new T.Mesh(g, material)
     Object.assign(this.mesh, { name: 'sea', frustumCulled: false, renderOrder: 10, raycast: () => {} })
     live.scene.add(this.mesh)
     this.motes = this.drift()
@@ -98,8 +108,11 @@ export class Ocean {
     this.stop = live.every(() => {
       const { x, z } = live.camera.position
       this.middle.value.set(Math.round(x), Math.round(z))
+      this.beat.value = Math.min(0.1, Math.max(0, live.time - this.last))
+      this.last = live.time
       this.tide.run(live.time)
       this.motes.visible = live.camera.position.y < sea.level
+      live.soft.visible = !this.motes.visible
       if (this.shore?.move(x, z)) {
         for (const t of this.coastMap) t.value = this.shore.map
         this.area.value.copy(this.shore.area.value)

@@ -21,6 +21,7 @@
       case "has": return Object.hasOwn(API, args[0]) ? "1" : "";
       case "missed": return String(K.missed?.() ?? "");
       case "end": K.end(); break;
+      case "gathered": return JSON.stringify(K.gathered());
       case "lined": K.lined(); break;
       case "season": K.season(); break;
       case "extract": return JSON.stringify(K.extractCode(...args));

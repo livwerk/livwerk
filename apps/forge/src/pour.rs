@@ -98,7 +98,7 @@ impl Pour {
             let (near, age) = (((n - 1.0) / 7.0).clamp(0.0, 1.0), t - self.born[*id as usize]);
             let odd = engine_core_mesh::noise::hash3(*id as i32, 5, 7, 3) as f32 / u32::MAX as f32;
             let fresh = if self.layers[*id as usize] == u32::MAX { (1.0 - age * 6.0).clamp(0.0, 1.0) * 0.42 } else { 0.0 };
-            d * ((0.24 + 0.34 * odd * odd + fresh) * (1.0 - near) + 0.64 * near)
+            d * ((0.24 + 0.34 * odd * odd + fresh) * (1.0 - near) + 0.9 * near)
         }).collect();
         (x, v, size, from)
     }

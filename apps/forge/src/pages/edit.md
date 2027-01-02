@@ -1,3 +1,4 @@
+<!-- join clips; fade; crossfade; finish a film -->
 # Edit: join clips, sound, titles, color
 
 These calls work in any film with shot, and in a file that only joins finished clips.
@@ -19,6 +20,7 @@ clip("takes/01.mp4", { from: 0.5, to: 3, fade: 0.4 }) puts a finished video in p
 A stopped run goes on where it was: start the same command again. Shots that did not change are not rendered again.
 
 ## sound: effects, melodies, music
+<!-- sound; music; melody; noise -->
 
 Everything is synthesized, nothing is recorded, so films carry no one else's rights.
 
@@ -35,10 +37,12 @@ film({ sound: "music.mp3" })   a file of your own, mixed with the rest
 
 Inside event(2, () => { … }) at counts from 2 s, as for motion.
 
-## titles and color
+## titles: text on screen, color
+<!-- title; subtitles; grade; text on screen; color grading -->
 
 ```
-title(text, { at, for, size: 0.06, place: "center" | "left" | "right" | "top" | "bottom" | [0.1, 0.4], align, color, fade, bold, spacing, leading, shadow })
+title(text, { at, for, size: 0.06, place: "center" | "left" | "right" | "top" | "bottom" | [0.1, 0.4], align, color, fade, bold, spacing, leading, shadow,
+  font: "fonts/YoungSerif-Regular.ttf" })   any TrueType file, path from the working folder
 caption(text, { at, for })     at the bottom with a soft shadow
 grade({ exposure, contrast: 1, saturation: 1, warmth: 0, tint: 0, shadows: [0, 0.01, 0.03], highlights, lift, gamma, gain, vignette, grain })
 ```

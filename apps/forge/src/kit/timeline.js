@@ -48,7 +48,7 @@
   const pivot = (p, about) => (about === undefined ? (p.hung ? K.restOf(p).top : K.restOf(p).foot) : typeof about === "string" && K.restOf(p)[about] ? K.restOf(p)[about] : home(about));
 
   API.keys = (who, o, { ease, about } = {}) => {
-    if (typeof who === "string" && K.lampNamed(who)) {
+    if (typeof who === "string" && K.lampNamed(who, o)) {
       K.lampKeys(who, o, ease);
       return who;
     }
@@ -120,7 +120,7 @@
     if (K.isPlain(o.since)) return API.event(o.since, () => API.attach(who, to, { ...o, since: 0 })), who;
     const grip = who instanceof Spot || who?.piece instanceof Piece ? who : null, list = K.cast(grip ? grip.piece : who, "attach expects a part, then what carries it: attach(cup, hero.bone(\"handR\"), { at: 1 })"), ref = target(to, "attach");
     const since = when({ at: o.since ?? o.at }, "attach"), tie = grip && K.fasten(grip, ref, since);
-    if (tie) return K.onset(o.until, (t) => { tie.until = t; }), who;
+    if (tie) return K.onset(o.until, (t) => { tie.until = t; }, grip.piece), who;
     for (const p of list) {
       among(p, ref);
       if (K.stirsWith(ref, p)) throw new Error("attach would make " + K.say(p) + " carry itself: what it is attached to already rides on it");
@@ -134,7 +134,7 @@
     K.known(o, ["at", "fall", "coast", "push", "turn", "bounce", "grip", "heavy"], "release");
     if (K.isPlain(o.at)) {
       K.cast(who, "release expects a part: release(cup, { at: 3 })").forEach((p) => { p.afloat = true; K.letGo(p, { at: 1e9 }); });
-      return API.event(o.at, () => API.release(who, { ...o, at: 0 })), who;
+      return K.freeing(o.at, () => API.release(who, { ...o, at: 0 }), K.cast(who)), who;
     }
     const at = when(o, "release"), { fall = true, coast = 0.3, ...more } = o;
     for (const p of K.cast(who, "release expects a part: release(cup, { at: 3 })")) {

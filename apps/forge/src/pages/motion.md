@@ -1,3 +1,4 @@
+<!-- animation; animate; move; moving -->
 # Motion: animate anything on one timeline
 
 ```js
@@ -15,6 +16,7 @@ Times are seconds from the start of the film. Any moment can be computed on its 
 Order at every moment: joint, keys, go, animate; then whatever carries the piece (attach, follow); physics takes over from its start.
 
 ## go: move, follow a path, circle, take turns
+<!-- jump; hop; turn around; orbit; follow a path; drive a car -->
 
 ```
 go(piece, { at, for, ease, to: { up: 0.3 } | a spot, spin: 90, lean: { left: 10 }, hop: 0.2, grow: 1.2, pop: true, hide: true })
@@ -26,6 +28,7 @@ go(chest, { open: { drawer: 1 }, for: 0.5 })                0 closed, 1 fully op
 ```
 
 ## keys: values at moments, for one property each
+<!-- blink a light; change color over time; melt into something else; grow along -->
 
 ```
 keys(piece, { to, spin, lean, grow: [[0, 1], [0.2, [1.2, 0.8, 1.2]]], hide, color, rough, metal, glow: [[0, 0], [1, { color: "#ffc27a", power: 4 }]] })
@@ -39,6 +42,7 @@ become(pot, tree, { at: 1, for: 0.8 })   pot melts like clay into tree, shape an
 Passes smoothly through the values; ease: "linear" or "step" changes that.
 
 ## carry: pick up, let go, trail behind, react
+<!-- hold in a hand; fly after; when two things touch -->
 
 ```
 attach(cup, hand.front, { at: 1, snap: 0.2 })    from then on it moves with the hand; attach(cup.back, …) grips by a spot; also hero.bone("handR"), its tip
@@ -52,6 +56,7 @@ event({ hit: [ball, floor], nth: 1 }, ({ time, point }) => go(dust, { at: 0, pop
 Characters with bones and faces: help character.
 
 ## check: numbers, strips, first failure
+<!-- timeline; nothing moves; when does it happen -->
 
 ```sh
 livwerk ask film.livwerk.js timeline                       # what happens when

@@ -17,8 +17,7 @@
       const nums = raw.slice(1).filter(num), o = { value: raw[0], min: nums[0], max: nums[1], step: nums[2], of: raw.slice(1).find(Array.isArray), note: raw.slice(1).find((x) => typeof x === "string"), ...raw.slice(1).find(plain) };
       throw new Error(who + " now uses named arguments. Use: " + who.split(" ").pop() + ": " + K.lit(o));
     } else d.value = raw;
-    const odd = Object.keys(d).find((k) => !FIELDS.includes(k));
-    if (odd) throw new Error(who + " definition has unknown key " + odd + ". Options: " + FIELDS.join(", "));
+    K.known(d, FIELDS, who + " definition");
     d.unit ??= UNIT.exec(d.note ?? "")?.[1];
     if (d.unit) d.note = (d.note ?? "").replace(UNIT, "").trim();
     const v = d.value;
@@ -278,6 +277,6 @@
   K.leftover = () => {
     if (K.allVars) return;
     const odd = Object.keys(cli).filter((k) => k !== "$edits" && !asked.has(k) && !(k === "off" && K.offs.size));
-    if (odd.length) engine.call("__warn", "--var " + odd.join(", ") + " unused: " + (known.size ? "available script parameters: " + [...known].join(", ") : "no params(…), tune(…) or livwerk.var(…) declaration in the script"));
+    if (odd.length) engine.call("__warn", "--var " + odd.map((k) => k + K.like(k, [...known])).join(", ") + " unused: " + (known.size ? "available script parameters: " + [...known].join(", ") : "no params(…), tune(…) or livwerk.var(…) declaration in the script"));
   };
 })();

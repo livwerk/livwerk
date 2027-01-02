@@ -15,8 +15,7 @@
   };
   const known = (title, name, o, own) => {
     if (K.defs?.[title]) return;
-    const odd = Object.keys(o).find((k) => !COMMON.includes(k) && !own.includes(k));
-    if (odd) throw new Error(title + (name ? " " + name : "") + " does not recognize " + odd + ". Options: " + [...own, ...COMMON].join(", "));
+    K.known(o, [...own, ...COMMON], title + (name ? " " + name : ""));
   };
   const positive = (v, who) => {
     if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;

@@ -26,7 +26,7 @@
 
   API.go = (who, o = {}) => {
     if (K.physical(o) && K.softOnly(who)) return API.release(who, { at: o.at, push: o.push, turn: o.turn });
-    if (K.isPlain(o.at)) return API.event(o.at, () => API.go(who, { ...o, at: 0 })), who;
+    if (K.isPlain(o.at)) return K.freeing(o.at, () => API.go(who, { ...o, at: 0 }), K.physical(o) && K.cast(who)), who;
     const list = K.cast(who, "go expects a part, parts or object name first: go(hat, { at: 1, for: 0.5, to: { up: 0.3 } })");
     list.forEach((p) => K.touch(p.parent));
     K.turnover();
@@ -39,8 +39,7 @@
       K.drop(list, later);
       return who;
     }
-    const odd = Object.keys(o).find((k) => !KEYS.includes(k));
-    if (odd) K.known(o, KEYS, "go");
+    K.known(o, KEYS, "go");
     list.forEach((p, i) => {
       const at = (o.at ?? 0) + K.since + i * (o.stagger ?? 0), len = o.for ?? (o.pop || o.hide ? 0.45 : o.every ? Infinity : 1), say = K.say(p) + " go";
       if (!Number.isFinite(at) || !(len > 0)) throw new Error("go at, for and stagger must be seconds (for must be positive)");

@@ -1,3 +1,4 @@
+<!-- save for another program; download; blender; unity -->
 # Export
 
 ```sh
@@ -8,6 +9,7 @@ livwerk export model.livwerk.js --target web --out export
 Targets: `web mobile` smaller meshes and textures; `print` STL and 3MF; `blender` separate objects with names and origins; `unity` axes, collision shapes.
 
 ## files: glb, obj, stl, 3mf from the script
+<!-- obj; stl; glb; fbx -->
 
 Save after building everything. The extension decides: `.glb .obj .stl .3mf`.
 
@@ -19,6 +21,7 @@ livwerk.file.save({ path: "out/block.stl", units: "mm" })
 ```
 
 ## budget: triangle, texture and file limits
+<!-- budgets; report; too many triangles; file too big; mobile -->
 
 `budget("mobile-web")` in the script or `--budget web` simplifies meshes and shrinks textures until the model fits.
 
@@ -33,6 +36,7 @@ livwerk.file.save({ path: "out/block.stl", units: "mm" })
 - Repeated pieces: `crowd` or `.instance()` before cutting detail.
 
 ## render: finished pictures
+<!-- rendering; picture; photo of the model; screenshot; image -->
 
 ```js
 import { lathe, render } from "livwerk"
@@ -53,6 +57,7 @@ name    call again with another name for a second picture
 The PNG lands next to the GLB. `--render none` skips it, `--render clay` tries another style.
 
 ## print: 3D printing
+<!-- printing; 3d print -->
 
 Overlapping pieces confuse slicers: join them into one solid.
 

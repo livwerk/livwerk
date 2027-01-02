@@ -18,8 +18,8 @@
   });
   const make = (kind, known) => (name, o = {}) => {
     if (typeof name !== "string") return make(kind, known)(kind, name);
-    const who = kind + " “" + name + "”", odd = Object.keys(o).find((k) => !known.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + known.join(", "));
+    const who = kind + " “" + name + "”";
+    K.known(o, known, who);
     if (o.from === undefined) throw new Error(who + " needs from: a part location or a point, and to unless the other end hangs free: " + kind + "(\"" + name + "\", { from: branch.bottom, to: seat.left, length: 0.8 })");
     const from = end(o.from, who), to = end(o.to, who), gap = to ? V.len(V.sub(to.at, from.at)) : undefined;
     if (o.length !== undefined && o.slack !== undefined) throw new Error(who + " takes length in meters or slack as a factor of the distance, not both");

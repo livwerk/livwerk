@@ -24,6 +24,10 @@ fn fur_lobes(d: vec3f, tone: vec3f, env: f32, bounce: u32) -> Lobes {
     return Lobes();
 }
 
+fn fur_way() -> vec3f {
+    return Y3;
+}
+
 fn fur_face() -> vec3f {
     return Y3;
 }

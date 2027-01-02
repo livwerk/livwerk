@@ -21,6 +21,7 @@ pub struct Core {
     pub capture: Option<Vec<String>>,
     pub terse: bool,
     pub last_err: Option<ApiError>,
+    pub told: Option<ApiError>,
     pub files: BTreeSet<PathBuf>,
     pub warnings: Vec<String>,
     pub keep: Option<crate::keep::Keep>,
@@ -73,7 +74,7 @@ pub fn inline(v: &Value, max: usize) -> String {
 
 impl Core {
     pub fn new(reg: Registry, ctx: Ctx) -> Core {
-        Core { reg, ctx, json: false, quiet: false, loud: true, trace: Default::default(), checks: Vec::new(), vars: serde_json::Map::new(), failed_checks: 0, count: 0, capture: None, terse: false, last_err: None, files: BTreeSet::new(), warnings: Vec::new(), keep: None, draft: false, only: None, out: None, film: None, bare: false, libs: Default::default(), inputs: None, tunes: Vec::new(), tuned: Default::default(), units: Default::default(), params: Vec::new(), asked: json!({}), lines: Default::default(), placed: None, manifest: Value::Null, pics: Vec::new(), preview: false, accept: false, project: Value::Null, held: Vec::new(), started: std::time::SystemTime::now(), src: String::new() }
+        Core { reg, ctx, json: false, quiet: false, loud: true, trace: Default::default(), checks: Vec::new(), vars: serde_json::Map::new(), failed_checks: 0, count: 0, capture: None, terse: false, last_err: None, told: None, files: BTreeSet::new(), warnings: Vec::new(), keep: None, draft: false, only: None, out: None, film: None, bare: false, libs: Default::default(), inputs: None, tunes: Vec::new(), tuned: Default::default(), units: Default::default(), params: Vec::new(), asked: json!({}), lines: Default::default(), placed: None, manifest: Value::Null, pics: Vec::new(), preview: false, accept: false, project: Value::Null, held: Vec::new(), started: std::time::SystemTime::now(), src: String::new() }
     }
 
     pub fn say(&mut self, line: String) {

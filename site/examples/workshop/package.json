@@ -1,6 +1,6 @@
 {
   "name": "workshop",
   "private": true,
-  "workspaces": ["packages/*", "../astronomical-clock/packages/clockwork"],
+  "workspaces": ["packages/*", "../astronomical-clock/packages/clockwork", "../reef/packages/clay"],
   "livwerk": { "entry": "./main.livwerk.js" }
 }

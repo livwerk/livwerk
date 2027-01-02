@@ -5,7 +5,7 @@ use crate::reel_out::{Enc, bytes, paste, thumb};
 use crate::reel_watch::Watch;
 use crate::stage::Tex;
 use engine_api::{ApiError, Value, json};
-use engine_core_trace::{Camera, Frame, Setup};
+use engine_core_trace::{Camera, Frame, Setup, Shot};
 use std::time::Instant;
 
 pub struct Take<'a> {
@@ -25,6 +25,14 @@ pub fn shoot(mut cast: Cast, mut set: Setup, a: &Value, t: &Take) -> Result<Valu
     let wide = args::u(a, "thumb", 384);
     let names = cast.ids.clone();
     let mut watch = Watch::new(&cast, &args::strs(a, "subject"), t.fps);
+    let mut card = None;
+    let mut device = "cpu".to_string();
+    if args::s(a, "device", "auto") != "cpu" {
+        let (hair, parts) = (cast.hair(t.from)?, cast.parts());
+        if let Ok(x) = crate::gpu::guard(|| Ok((crate::gpu::live(&Shot::new(&cast.sc.sc, &set), &cast.sc, &hair, &parts, &cast.live(), w, h)?, crate::gpu::describe()?))) {
+            (card, device) = (Some(x.0), x.1);
+        }
+    }
     let mut slow = Slow::new(&cast);
     let mut hand = super::Hand::default();
     let lit = crate::reel_skin::Lit::new(&set, &a["lights"]);
@@ -38,13 +46,24 @@ pub fn shoot(mut cast: Cast, mut set: Setup, a: &Value, t: &Take) -> Result<Valu
             set.cam.aperture = 0.0;
             set.time = now;
             lit.shine(&mut set, now);
-            cast.paint(now);
-            let (at, _, tris) = cast.step(now, true, Some((&set.cam, w as f32 / h as f32)))?;
-            let mut sc = slow.scene(&cast, &tris);
-            if !cast.worn.is_empty() {
-                sc.dress(&cast.coats(now)?);
-            }
-            let d = draw(&View { sc: &sc, set: &set, floor: u32::MAX, size: (w, h), seed: 1, time: now, at: Some(&at) }, style, &mut hand);
+            let (eye, oops) = ((&set.cam, w as f32 / h as f32), |e: String| ApiError::new("gpu", e));
+            let (at, own) = match &mut card {
+                Some(l) => {
+                    let keys = cast.keys(&[now])?;
+                    l.keys(&keys).map_err(oops)?;
+                    let at = crate::reel_fast::place(l, &mut cast, &keys, now, eye)?;
+                    l.aim(&Shot::new(&cast.sc.sc, &set)).map_err(oops)?;
+                    (at, None)
+                }
+                None => {
+                    cast.paint(now);
+                    let (at, _, tris) = cast.step(now, true, Some(eye))?;
+                    let mut sc = slow.scene(&cast, &tris);
+                    sc.dress(&cast.coats(now)?);
+                    (at, Some(sc))
+                }
+            };
+            let d = draw(&View { sc: own.as_ref().unwrap_or(&cast.sc.sc), set: &set, floor: u32::MAX, size: (w, h), seed: 1, time: now, at: Some(&at), card: card.as_ref() }, style, &mut hand);
             for x in d.told.as_array().into_iter().flatten().filter_map(Value::as_str) {
                 if !told.iter().any(|y| y == x) {
                     told.push(x.into());
@@ -72,5 +91,5 @@ pub fn shoot(mut cast: Cast, mut set: Setup, a: &Value, t: &Take) -> Result<Valu
     if !cast.st.plumes.is_empty() {
         issues.push("Smoke and fire are left out: drawn styles do not show them yet. Use the realistic style for this shot".into());
     }
-    Ok(json!({"path": path.display().to_string(), "passes": [pic.display().to_string()], "device": "cpu", "frames": t.many, "secs": t.many as f32 / t.fps, "issues": issues, "style": style["name"], "ms": t0.elapsed().as_millis() as u64}))
+    Ok(json!({"path": path.display().to_string(), "passes": [pic.display().to_string()], "device": device, "frames": t.many, "secs": t.many as f32 / t.fps, "issues": issues, "style": style["name"], "ms": t0.elapsed().as_millis() as u64}))
 }

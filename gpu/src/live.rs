@@ -39,7 +39,8 @@ pub struct Live {
     pub(super) many: u32,
     pub(super) way: Option<wgpu::Buffer>,
     pub(super) pose: Vec<(u32, wgpu::BindGroup)>,
-    pub(super) accs: [wgpu::Buffer; 4],
+    pub(super) accs: Vec<wgpu::Buffer>,
+    pub(super) named: Vec<(u32, wgpu::Buffer)>,
     pub(super) parts: Vec<Part>,
     pub(super) tlas: wgpu::Tlas,
     pub(super) binds: Vec<(u32, wgpu::BindGroup)>,
@@ -47,7 +48,7 @@ pub struct Live {
     pub(super) done: u32,
     pub(super) sea: Option<pack::Sea>,
     pub(super) pelt: Option<Pelt>,
-    pub(super) kind: usize,
+    pub(super) needs: Needs,
 }
 
 pub fn u32s(v: &[u32]) -> Vec<u8> {
@@ -109,14 +110,6 @@ impl Live {
             storage("gpu_trace.fogv", &f32s(&p.fogv), none),
         ];
         let params = dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("gpu_trace.params"), contents: &u32s(&p.params), usage: wgpu::BufferUsages::UNIFORM | dst });
-        let px = (w * h) as u64;
-        let lim = dev.limits();
-        let need = px * 80;
-        if px * 16 > lim.max_storage_buffer_binding_size as u64 || px * 16 > lim.max_buffer_size || need > (1u64 << 31) {
-            return Err(format!("The image is too large: {w} × {h} needs about {} MB of GPU memory for samples (the limit is 2 GB or the largest buffer of this GPU, {} MB). Use a smaller size", need >> 20, lim.max_buffer_size.min(lim.max_storage_buffer_binding_size as u64) >> 20));
-        }
-        let acc = |label: &str, per: u64| dev.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: px * per, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | dst, mapped_at_creation: false });
-        let accs = [acc("gpu_trace.acc_rgb", 16), acc("gpu_trace.acc_alb", 16), acc("gpu_trace.acc_nrm", 16), acc("gpu_trace.acc_dep", 16)];
         let fast = wgpu::AccelerationStructureFlags::PREFER_FAST_TRACE;
         let build = wgpu::AccelerationStructureUpdateMode::Build;
         let first = [0, p.cuts[0], p.cuts[0] + p.cuts[1], p.cuts[0] + p.cuts[1] + p.cuts[2]];
@@ -155,38 +148,19 @@ impl Live {
             f.place(&mut tlas, flat + soup.copies.len());
         }
         let needs = Needs::of(shot, soup, sc);
-        let pipe = PIPES[needs.at()].get_or_init(|| crate::pipecache::kernel(dev, shader_source(needs)));
-        let mut entries = vec![wgpu::BindGroupEntry { binding: 0, resource: tlas.as_binding() }];
-        let named = [(1, &params), (2, &pos), (3, &nrm), (12, &lamps)].into_iter().chain(bufs.iter().enumerate().map(|(i, b)| (4 + i as u32, b))).chain(accs.iter().enumerate().map(|(i, b)| (13 + i as u32, b))).chain(envs.iter().enumerate().map(|(i, b)| (18 + i as u32, b)).filter(|(i, _)| *i != 21 || needs.fog)).chain([(22, &insts)]).chain(pelt.iter().flat_map(|f| f.buffers()).enumerate().map(|(i, b)| (23 + i as u32, b)));
-        entries.extend(named.map(|(binding, b)| wgpu::BindGroupEntry { binding, resource: b.as_entire_binding() }));
-        let rows = ((BAND_PX / w.max(1)).max(8) / 8 * 8).min(h.div_ceil(8) * 8);
-        let bands: Vec<(u32, wgpu::Buffer)> = (0..h.div_ceil(rows))
-            .map(|b| {
-                let (y0, n) = (b * rows, rows.min(h - b * rows));
-                (n, dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("gpu_trace.band"), contents: &u32s(&[y0, n, 0, 0]), usage: wgpu::BufferUsages::UNIFORM }))
-            })
-            .collect();
-        let binds: Vec<(u32, wgpu::BindGroup)> = bands
-            .iter()
-            .map(|(n, buf)| {
-                let mut e = entries.clone();
-                e.push(wgpu::BindGroupEntry { binding: 17, resource: buf.as_entire_binding() });
-                (*n, dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("gpu_trace"), layout: &pipe.get_bind_group_layout(0), entries: &e }))
-            })
-            .collect();
-        drop(entries);
+        let named: Vec<(u32, wgpu::Buffer)> = [(1, &params), (2, &pos), (3, &nrm), (12, &lamps)].into_iter().chain(bufs.iter().enumerate().map(|(i, b)| (4 + i as u32, b))).chain(envs.iter().enumerate().map(|(i, b)| (18 + i as u32, b)).filter(|(i, _)| *i != 21 || needs.fog)).chain([(22, &insts)]).chain(pelt.iter().flat_map(|f| f.buffers()).enumerate().map(|(i, b)| (23 + i as u32, b))).map(|(i, b)| (i, b.clone())).collect();
         let mover = POSE.get_or_init(|| {
             let module = dev.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("gpu_trace.pose"), source: wgpu::ShaderSource::Wgsl(include_str!("pose.wgsl").into()) });
             dev.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: Some("gpu_trace.pose"), layout: None, module: &module, entry_point: Some("main"), compilation_options: Default::default(), cache: crate::pipecache::get() })
         });
         let verts = p.cuts.iter().sum::<u32>() * 3;
-        let pose = (0..(verts - still).div_ceil(POSE_RUN)).map(|k| {
+        let pose = (0..if stirs { (verts - still).div_ceil(POSE_RUN) } else { 0 }).map(|k| {
             let q = dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("gpu_trace.poseq"), contents: &u32s(&[verts, still + k * POSE_RUN, still, 0]), usage: wgpu::BufferUsages::UNIFORM });
             let l = [&q, &xf, &rest[0], &rest[1], &bufs[2], &pos, &nrm, &corner, &skin, &mix];
             let entries: Vec<wgpu::BindGroupEntry> = l.iter().enumerate().map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect();
             ((verts - still - k * POSE_RUN).min(POSE_RUN).div_ceil(256), dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("gpu_trace.pose"), layout: &mover.get_bind_group_layout(0), entries: &entries }))
         }).collect();
-        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, slot: p.slot, params, lamps, mats: bufs[3].clone(), pos, env: envs[0].clone(), rest, xf, skin, mix, many, way: None, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc), pelt, kind: needs.at() };
+        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, slot: p.slot, params, lamps, mats: bufs[3].clone(), pos, env: envs[0].clone(), rest, xf, skin, mix, many, way: None, pose, accs: Vec::new(), parts, tlas, named, binds: Vec::new(), pace: (1, 1), done: 0, sea: pack::sea(shot, sc), pelt, needs };
         live.build(gpu, false);
         crate::pipecache::flush();
         if let Some(e) = pollster::block_on(scope.pop()) {
@@ -208,7 +182,45 @@ impl Live {
         gpu.queue.submit([enc.finish()]);
     }
 
+    fn unfold(&mut self) -> Result<(), String> {
+        if !self.binds.is_empty() {
+            return Ok(());
+        }
+        let (gpu, w, h) = (device()?, self.w, self.h);
+        let (dev, dst) = (&gpu.device, wgpu::BufferUsages::COPY_DST);
+        let px = (w * h) as u64;
+        let lim = dev.limits();
+        let need = px * 80;
+        if px * 16 > lim.max_storage_buffer_binding_size as u64 || px * 16 > lim.max_buffer_size || need > (1u64 << 31) {
+            return Err(format!("The image is too large: {w} × {h} needs about {} MB of GPU memory for samples (the limit is 2 GB or the largest buffer of this GPU, {} MB). Use a smaller size", need >> 20, lim.max_buffer_size.min(lim.max_storage_buffer_binding_size as u64) >> 20));
+        }
+        let acc = |label: &str, per: u64| dev.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: px * per, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | dst, mapped_at_creation: false });
+        self.accs = vec![acc("gpu_trace.acc_rgb", 16), acc("gpu_trace.acc_alb", 16), acc("gpu_trace.acc_nrm", 16), acc("gpu_trace.acc_dep", 16)];
+        let needs = self.needs;
+        let pipe = PIPES[needs.at()].get_or_init(|| crate::pipecache::kernel(dev, shader_source(needs)));
+        let named = self.named.iter().map(|(i, b)| (*i, b)).chain(self.accs.iter().enumerate().map(|(i, b)| (13 + i as u32, b)));
+        let entries: Vec<wgpu::BindGroupEntry> = std::iter::once(wgpu::BindGroupEntry { binding: 0, resource: self.tlas.as_binding() }).chain(named.map(|(binding, b)| wgpu::BindGroupEntry { binding, resource: b.as_entire_binding() })).collect();
+        let rows = ((BAND_PX / w.max(1)).max(8) / 8 * 8).min(h.div_ceil(8) * 8);
+        let bands: Vec<(u32, wgpu::Buffer)> = (0..h.div_ceil(rows))
+            .map(|b| {
+                let (y0, n) = (b * rows, rows.min(h - b * rows));
+                (n, dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("gpu_trace.band"), contents: &u32s(&[y0, n, 0, 0]), usage: wgpu::BufferUsages::UNIFORM }))
+            })
+            .collect();
+        self.binds = bands
+            .iter()
+            .map(|(n, buf)| {
+                let mut e = entries.clone();
+                e.push(wgpu::BindGroupEntry { binding: 17, resource: buf.as_entire_binding() });
+                (*n, dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("gpu_trace"), layout: &pipe.get_bind_group_layout(0), entries: &e }))
+            })
+            .collect();
+        crate::pipecache::flush();
+        Ok(())
+    }
+
     pub fn clear(&mut self) -> Result<(), String> {
+        self.unfold()?;
         let gpu = device()?;
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         self.accs.iter().for_each(|b| enc.clear_buffer(b, 0, None));
@@ -219,8 +231,9 @@ impl Live {
 
     pub fn gather(&mut self, spp: u32) -> Result<(), String> {
         let gpu = device()?;
+        self.unfold()?;
         let (dev, queue) = (&gpu.device, &gpu.queue);
-        let pipe = PIPES[self.kind].get().ok_or("GPU rendering is not set up")?;
+        let pipe = PIPES[self.needs.at()].get().ok_or("GPU rendering is not set up")?;
         for i in 0..spp {
             let (k, t0) = (self.done, std::time::Instant::now());
             queue.write_buffer(&self.params, (pack::SAMPLE_WORD * 4) as u64, &k.to_le_bytes());
@@ -251,7 +264,7 @@ impl Live {
     }
 
     pub fn finish(&self) -> Result<Frame, String> {
-        let l = crate::film_kit::fetch(device()?, &self.accs.each_ref())?;
+        let l = crate::film_kit::fetch(device()?, &self.accs.iter().collect::<Vec<_>>())?;
         let (at, k) = (|b: &[u8], i: usize| f32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]]), 1.0 / self.done.max(1) as f32);
         let v3 = |b: &[u8], i: usize| [at(b, i * 4), at(b, i * 4 + 1), at(b, i * 4 + 2)];
         let n = (self.w * self.h) as usize;
