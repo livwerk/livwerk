@@ -28,7 +28,7 @@ impl Kink {
         let (id, b, d) = basis(self.coef.len(), false, t);
         let sum = |w: &[f32; 4]| (0..4).fold([0f32; 3], |s, k| madd(s, self.coef[id[k]], w[k]));
         let (f, g) = (sum(&b), mul(sum(&d), 1.0 / (self.to - self.from)));
-        let at = |t: f32| crate::cmd_curvy::along_list(&self.soft, t).max(1e-4);
+        let at = |t: f32| along_list(&self.soft, t).max(1e-4);
         let (e, h) = (at(t), 0.01);
         let de = (at((t + h).min(1.0)) - at((t - h).max(0.0))) / (2.0 * h * (self.to - self.from));
         let r = (x * x + e * e).sqrt();
@@ -278,4 +278,22 @@ pub fn shell(pts: &[Vec<(V3, V3)>], shut: [bool; 2], thick: f32) -> Mesh {
         wall(pts.iter().map(|r| r[nu - 1]).collect(), true);
     }
     m
+}
+
+pub fn along_list(l: &[f32], t: f32) -> f32 {
+    glide(&l.iter().map(|x| [*x; 2]).collect::<Vec<_>>(), t)[0]
+}
+
+pub fn glide(l: &[V2], t: f32) -> V2 {
+    if l.len() < 2 {
+        return l.first().copied().unwrap_or([1.0; 2]);
+    }
+    let x = t.clamp(0.0, 1.0) * (l.len() - 1) as f32;
+    let i = (x as usize).min(l.len() - 2);
+    let at = |k: i64| l[k.clamp(0, l.len() as i64 - 1) as usize];
+    let (p, q, r, s, u) = (at(i as i64 - 1), at(i as i64), at(i as i64 + 1), at(i as i64 + 2), x - i as f32);
+    if l.len() == 2 {
+        return [0, 1].map(|k| q[k] + (r[k] - q[k]) * u);
+    }
+    [0, 1].map(|k| (q[k] + 0.5 * u * (r[k] - p[k] + u * (2.0 * p[k] - 5.0 * q[k] + 4.0 * r[k] - s[k] + u * (3.0 * (q[k] - r[k]) + s[k] - p[k])))).max(0.0))
 }

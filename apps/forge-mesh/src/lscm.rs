@@ -30,7 +30,7 @@ fn reach(pos: &[V3], uv: &[[f32; 2]]) -> f32 {
     if pos.is_empty() { 1.0 } else { (b[0] - a[0]).hypot(b[1] - a[1]) / dist(lo, hi).max(1e-9) }
 }
 
-pub(crate) fn local(p: [V3; 3]) -> [[f64; 2]; 3] {
+pub fn local(p: [V3; 3]) -> [[f64; 2]; 3] {
     let (e1, e2) = (sub(p[1], p[0]), sub(p[2], p[0]));
     let l = len(e1) as f64;
     if l < 1e-20 {

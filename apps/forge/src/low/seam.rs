@@ -26,7 +26,7 @@ impl Truth {
     fn at(&self, p: V3, side: V3) -> Option<V3> {
         let h = self.tree.closest(madd(p, side, self.reach), mul(side, -1.0), 0.0, self.reach * 2.0, &mut |t, _, _, _| dot(self.tris[t as usize].2, side) > 0.25)?;
         let (q, n, face) = &self.tris[h.tri as usize];
-        let w = super::steps::weigh(madd(p, side, self.reach - h.t), *q);
+        let w = crate::simplify_uv::weigh(madd(p, side, self.reach - h.t), *q);
         let n = norm_or((0..3).fold([0.0; 3], |s, k| madd(s, n[k], w[k])), *face);
         (dot(n, side) > 0.1).then_some(n)
     }

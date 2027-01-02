@@ -1,12 +1,16 @@
 use super::kind::Kind;
 use crate::digest::{Hash, Sink};
 use crate::script::Core;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::stage::Stage;
-use engine_api::{ApiError, Value, json};
+use engine_api::ApiError;
+#[cfg(not(target_arch = "wasm32"))]
+use engine_api::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 static MADE: Mutex<BTreeMap<u128, Arc<Kind>>> = Mutex::new(BTreeMap::new());
+#[cfg(not(target_arch = "wasm32"))]
 const AT_ONCE: usize = 4;
 
 pub fn source(core: &Core) -> u128 {
@@ -68,6 +72,8 @@ pub fn kinds(core: &mut Core, world: &str, names: &[String], texture: u32) -> Re
         return Ok(out);
     }
     #[cfg(target_arch = "wasm32")]
+    let _ = texture;
+    #[cfg(target_arch = "wasm32")]
     return Err(ApiError::new("world_kinds", format!("These kinds have to be built first: {}", need.iter().map(|n| n.0.as_str()).collect::<Vec<_>>().join(", "))));
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -88,6 +94,7 @@ pub fn kinds(core: &mut Core, world: &str, names: &[String], texture: u32) -> Re
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn store(core: &Core, key: u128, x: &Arc<Kind>) {
     if let Some(k) = &core.keep {
         k.save(key, "wk", &x.bytes());

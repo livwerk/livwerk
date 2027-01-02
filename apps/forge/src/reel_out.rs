@@ -1,9 +1,12 @@
 use crate::stage::Tex;
 use engine_api::ApiError;
 use engine_core_mesh::v::V3;
+#[cfg(not(target_arch = "wasm32"))]
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+#[cfg(not(target_arch = "wasm32"))]
+use std::process::Child;
+use std::process::{Command, Stdio};
 
 pub fn tool() -> PathBuf {
     crate::setting("FFMPEG").map(PathBuf::from).unwrap_or_else(|| "ffmpeg".into())

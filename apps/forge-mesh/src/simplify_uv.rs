@@ -1,6 +1,5 @@
 use crate::suv::{self, WQ0};
 use crate::suv_work::{Chart, uv_area};
-use crate::low::steps::weigh;
 use crate::ray::Bvh;
 use engine_core_mesh::v::*;
 use engine_core_mesh::collapse::{Net, d3, qadd};
@@ -157,4 +156,12 @@ pub fn simplify(m: &Mesh, o: &Opts, crease: f32) -> (Mesh, Stats) {
     }
     normals::auto(&mut out, crease);
     (out, stats)
+}
+
+pub fn weigh(p: V3, t: [V3; 3]) -> [f32; 3] {
+    let (a, b, c) = (sub(t[1], t[0]), sub(t[2], t[0]), sub(p, t[0]));
+    let (d0, d1, d2, d3, d4) = (dot(a, a), dot(a, b), dot(b, b), dot(c, a), dot(c, b));
+    let det = (d0 * d2 - d1 * d1).max(1e-30);
+    let (u, v) = (((d2 * d3 - d1 * d4) / det).clamp(0.0, 1.0), ((d0 * d4 - d1 * d3) / det).clamp(0.0, 1.0));
+    [(1.0 - u - v).max(0.0), u, v]
 }

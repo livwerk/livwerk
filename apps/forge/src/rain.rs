@@ -226,7 +226,7 @@ pub fn run(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
             }
         }
         let all: Vec<u32> = (0..o.mesh.nt() as u32).collect();
-        o.mesh = crate::cmd_uv::rebuild(&o.mesh, &all, &corner, true);
+        o.mesh = crate::unwrap::rebuild(&o.mesh, &all, &corner, true);
     }
     st.texs.insert(format!("{mat}.rain"), Arc::new(out));
     let mut m = st.mat(&mat);

@@ -154,14 +154,6 @@ pub fn near(list: &[Lump], aim: usize, most: f32, (off, reach): (f32, f32), long
     crate::par::rows(all.len() as u32, &|i| one(&list[i as usize], all[i as usize].e, longest, shade, (off, reach), false))
 }
 
-pub fn weigh(p: V3, t: [V3; 3]) -> [f32; 3] {
-    let (a, b, c) = (sub(t[1], t[0]), sub(t[2], t[0]), sub(p, t[0]));
-    let (d0, d1, d2, d3, d4) = (dot(a, a), dot(a, b), dot(b, b), dot(c, a), dot(c, b));
-    let det = (d0 * d2 - d1 * d1).max(1e-30);
-    let (u, v) = (((d2 * d3 - d1 * d4) / det).clamp(0.0, 1.0), ((d0 * d4 - d1 * d3) / det).clamp(0.0, 1.0));
-    [(1.0 - u - v).max(0.0), u, v]
-}
-
 pub fn outline(hi: &[(&Mesh, Vec<Xf>)], low: &[(&Mesh, Vec<Xf>)], size: f32, fill: f32) -> (f32, f32) {
     const PX: usize = 1000;
     let (mut lo, mut up) = ([f32::MAX; 3], [f32::MIN; 3]);

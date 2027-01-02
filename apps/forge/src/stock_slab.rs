@@ -249,7 +249,7 @@ pub fn cut(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
             }
         }
         let all: Vec<u32> = (0..o.mesh.nt() as u32).collect();
-        o.mesh = crate::cmd_uv::rebuild(&o.mesh, &all, &corner, false);
+        o.mesh = crate::unwrap::rebuild(&o.mesh, &all, &corner, false);
         o.mesh.mats = vec![id.clone()];
         o.mesh.tri_mat.iter_mut().for_each(|x| *x = 0);
     }

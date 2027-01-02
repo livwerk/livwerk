@@ -1,6 +1,5 @@
-use crate::mass::Body;
 use crate::sheet::Sheet;
-use crate::solid::{Solid, joined};
+use crate::solid::{Put, Solid, joined};
 use engine_core_mesh::v::*;
 use std::collections::HashMap;
 
@@ -182,12 +181,12 @@ fn chains(s: &Solid, x: &Xf) -> Vec<Chain> {
     out
 }
 
-pub fn of_body(b: &Body, x: &Xf) -> Vec<Rim> {
-    let size = b.puts.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, p.lo), vmax(h, p.hi)));
+pub fn of_body(puts: &[Put], near: &dyn Fn(V3, f32) -> Option<V3>, x: &Xf) -> Vec<Rim> {
+    let size = puts.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, p.lo), vmax(h, p.hi)));
     let step = dist(size.0, size.1) * len(x.x) * 0.004;
     let back = x.inverse().unwrap_or(Xf::ID);
     let k = len(x.x);
-    b.puts.iter().flat_map(|q| {
+    puts.iter().flat_map(|q| {
         let whole = x.mul(q.x);
         chains(&q.s, &whole).into_iter().filter(|c| reach(&c.pts) > step * 4.0).map(|c| {
             let sides = [0, 1].iter().filter(|s| c.faces.iter().all(|f| f[**s].is_some())).map(|s| {
@@ -200,7 +199,7 @@ pub fn of_body(b: &Body, x: &Xf) -> Vec<Rim> {
                 let out: Vec<V3> = (0..p.len()).map(|i| mul(sideways(&p, i, n[i]), if turn > 0.0 { -1.0 } else { 1.0 })).collect();
                 let raw: Vec<f32> = (0..p.len()).map(|i| {
                     let seek = back.point(madd(p[i], out[i], -step));
-                    let Some((_, at, _, _)) = b.nearest(seek, step / k * 2.0) else { return 0.0 };
+                    let Some(at) = near(seek, step / k * 2.0) else { return 0.0 };
                     let d = sub(x.point(at), p[i]);
                     let run = dot(d, out[i]);
                     2.0 * dot(d, n[i]) / (run * run).max(step * step * 0.1)
