@@ -224,7 +224,9 @@ impl<'a> Shot<'a> {
                     d = norm(add(mul(d, eta), mul(hn, eta * c - fm::sqrtf(k))));
                     o = madd(s.p, ng, -lift);
                     thr = vmul3(thr, albedo);
-                    inside = if front && m.absorb.iter().any(|x| *x > 0.0) { Some(m.absorb) } else { None };
+                    let was = inside.unwrap_or([0.0; 3]);
+                    let all = vmax(if front { add(was, m.absorb) } else { sub(was, m.absorb) }, [0.0; 3]);
+                    inside = all.iter().any(|x| *x > 0.0).then_some(all);
                 }
                 (pm, gain) = (0.0, m.env_gain * m.env_spec);
                 bounce += 1;

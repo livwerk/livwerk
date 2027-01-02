@@ -3,21 +3,21 @@
 mat is a look. of is the real thing, with weight, softness and grip.
 
 ```js
-import { attach, ball, box, cloth, cyl, film, fluid, go, lathe, limb, mat, release, shot } from "livwerk"
+import { attach, box, cloth, cyl, film, fluid, go, lathe, limb, mat, release, shot } from "livwerk"
 
 const table = box("table", { size: [1.1, 0.03, 0.6], of: "walnut" }).at([0, -0.03, 0])
 const glass = lathe("glass", { profile: [[0, 0], [0.027, 0], [0.033, 0.1], [0.0312, 0.1], [0.0255, 0.006], [0, 0.006]], of: "glass" }).on(table)
 const arm = limb("arm", { path: [[0.3, 0.085, 0], [0.05, 0.085, 0]], radius: 0.006, of: "brass" })
-cyl("pad", { radius: 0.07, height: 0.05, of: { like: "jelly", color: "#e0432f" } }).center([-0.16, 0.025, 0])
-const duck = ball("duck", { radius: 0.03, of: "steel", mat: mat.gold() }).center([-0.16, 0.25, 0])
+cyl("pad", { radius: 0.09, height: 0.06, of: { like: "jelly", color: "#e0432f" } }).center([-0.3, 0.03, 0])
+const ingot = box("ingot", { size: 0.05, of: "steel", mat: mat.gold() }).center([-0.3, 0.25, 0])
 const flag = cloth("flag", { size: [0.3, 0.2], of: "silk" }).lay("front").center([0.3, 0.3, -0.2])
 attach(flag.left, cyl("pole", { radius: 0.006, height: 0.42, of: "steel" }).center([0.456, 0.21, -0.2]))
 fluid(glass, { of: "tea", fill: 0.8 })
 release(glass)
-go(arm, { at: 0.3, for: 0.25, to: { right: 0.08 } })
-release(duck, { at: { hit: [arm, glass] } })
+go(arm, { at: 0.3, for: 0.25, to: { right: 0.16 } })
+release(ingot, { at: { hit: [arm, glass] } })
 film({ size: [640, 360] })
-shot(1.6, { look: [0, 0.1, 0], eye: [0.15, 0.3, 1], lens: 42 })
+shot(1.5, { look: [-0.05, 0.11, 0], eye: [-0.1, 0.32, 1], lens: 46 })
 ```
 
 ## moves: what moves by itself
@@ -37,7 +37,7 @@ Soft: rubber foam jelly flesh. Cloth: cotton linen denim wool silk satin velvet 
 Liquid, for pour, splash and fluid: water tea wine juice milk soap oil honey chocolate paint ink glue
 
   density    kg/m³: cork 240, water 1000, steel 7850
-  soft       stone 0, eraser 0.3, jelly 0.7; cloth: canvas 0.2, silk 0.9. From 0.2 a solid wobbles
+  soft       stone 0, eraser 0.3, jelly 0.7; cloth: canvas 0.2, silk 0.9. From 0.2 a solid is soft; bounce says how much of a fall it gives back. Balls roll off jelly, flat things stay
   grip       ice 0.03, wood 0.4, rubber 0.9          bounce   clay 0, a bouncy ball 0.9
   breaks     m/s of the hit that shatters it: glass 2. Released closed solids only
   soak       water it holds, times its weight: glass 0, towel 4. Above 0 it gets dark and wet where liquid lands
