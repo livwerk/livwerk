@@ -50,11 +50,11 @@ impl Well {
         let u = [0, 1].map(|k| (p[k] - self.lo[k]) / self.size);
         let ((i, a), (j, b)) = (ders(N, u[0]), ders(N, u[1]));
         let k = self.size.powi(-((dx + dy) as i32));
-        (0..4).flat_map(|r| (0..4).map(move |s| ((i + r) * N + j + s, a[dx][r] * b[dy][s] * k))).collect()
+        (0..4).flat_map(|r| (0..4).map(move |s| ((i + r) * N + j + s, [a[dx][r] * b[dy][s] * k]))).collect()
     }
 
     fn raw(&self, p: P2) -> f64 {
-        self.row(p, 0, 0).iter().map(|(i, w)| self.x[*i][0] * w).sum()
+        self.row(p, 0, 0).iter().map(|(i, w)| self.x[*i][0] * w[0]).sum()
     }
 
     pub fn deep(&self, p: P2) -> f64 {
@@ -83,20 +83,20 @@ fn dig(ring: &[P2], sides: &[Side], depth: &[[f64; 3]]) -> Well {
             let p = [w.lo[0] + size * (i as f64 + 0.5) / cells as f64, w.lo[1] + size * (j as f64 + 0.5) / cells as f64];
             let own = if within(std::slice::from_ref(&ring.to_vec()), p) { 1.0 } else { 1e-3 };
             for (dx, dy, k) in [(3, 0, 1.0), (2, 1, 3.0), (1, 2, 3.0), (0, 3, 1.0)] {
-                m.add(&w.row(p, dx, dy), own * k * scale / (cells * cells) as f64);
+                m.add(&w.row(p, dx, dy), [own * k * scale / (cells * cells) as f64]);
             }
         }
     }
-    (0..N * N).for_each(|i| m.add(&vec![(i, 1.0)], 1e-9));
+    (0..N * N).for_each(|i| m.add(&vec![(i, [1.0])], [1e-9]));
     let (step, hold) = (size / 90.0, 1e7 / size / size);
     for s in sides.iter().filter(|s| s.join >= 0) {
         for p in every(&s.line, step) {
-            m.add(&w.row(p, 0, 0), hold);
+            m.add(&w.row(p, 0, 0), [hold]);
             if s.join >= 1 {
-                [(1, 0), (0, 1)].iter().for_each(|(a, b)| m.add(&w.row(p, *a, *b), hold * size * size * 0.1));
+                [(1, 0), (0, 1)].iter().for_each(|(a, b)| m.add(&w.row(p, *a, *b), [hold * size * size * 0.1]));
             }
             if s.join >= 2 {
-                [(2, 0), (1, 1), (0, 2)].iter().for_each(|(a, b)| m.add(&w.row(p, *a, *b), hold * size.powi(4) * 0.01));
+                [(2, 0), (1, 1), (0, 2)].iter().for_each(|(a, b)| m.add(&w.row(p, *a, *b), [hold * size.powi(4) * 0.01]));
             }
         }
     }
@@ -104,8 +104,8 @@ fn dig(ring: &[P2], sides: &[Side], depth: &[[f64; 3]]) -> Well {
     let mut b = vec![[0f64; 3]; N * N];
     for d in depth {
         let r = w.row([d[0], d[1]], 0, 0);
-        r.iter().for_each(|(i, k)| b[*i][0] += k * d[2] * loose);
-        m.add(&r, loose);
+        r.iter().for_each(|(i, k)| b[*i][0] += k[0] * d[2] * loose);
+        m.add(&r, [loose]);
     }
     m.solve(&mut b);
     w.x = b;

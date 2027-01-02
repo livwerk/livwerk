@@ -44,7 +44,7 @@ pub(crate) fn look(st: &Stage, all: &mut [Job], eyes: &[Eye], fine: f32) {
                 let l = len(d).max(0.05);
                 let (way, pair) = (mul(d, 1.0 / l), (l / e[3] * 0.75, l));
                 far = if pair.0 < far.0 { pair } else { far };
-                if pair.0 >= best.0 || dot(way, n) < 0.02 || dot(way, [-e[4], -e[5], -e[6]]) < (e[7] + 0.03).cos() || whole.bvh.hit(madd(p, n, 2e-3), way, 1e-4, l).is_some() {
+                if pair.0 >= best.0 || dot(way, n) < 0.02 || dot(way, [-e[4], -e[5], -e[6]]) < (e[7] + 0.03).cos() || whole.bvh().hit(madd(p, n, 2e-3), way, 1e-4, l).is_some() {
                     continue;
                 }
                 best = pair;

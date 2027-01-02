@@ -96,7 +96,7 @@ impl Body {
                 let j = self.tree.items[k as usize];
                 let q = &self.puts[j as usize];
                 let most = best.map_or(most, |b| b.0);
-                if let Some((t, at, _)) = q.s.bvh.nearest(q.inv.point(p), most / q.k * 1.000_01) {
+                if let Some((t, at, _)) = q.s.bvh().nearest(q.inv.point(p), most / q.k * 1.000_01) {
                     let at = q.x.point(at);
                     let d = dist(at, p);
                     if best.is_none_or(|b| d < b.0) {
@@ -161,7 +161,7 @@ impl Body {
                         continue;
                     }
                     let (q, r, s) = (p.inv.point(o), p.inv.dir(d), p.s.vol.signum());
-                    p.s.bvh.closest(q, r, 0.0, f32::INFINITY, &mut |t, _, _, far| {
+                    p.s.bvh().closest(q, r, 0.0, f32::INFINITY, &mut |t, _, _, far| {
                         let [a, b, c] = p.s.tris[t as usize];
                         hits.push((far, if dot(cross(sub(b, a), sub(c, a)), r) * s < 0.0 { 1 } else { -1 }));
                         false
@@ -188,7 +188,7 @@ impl Body {
 fn wraps(s: &Solid, p: V3) -> i32 {
     let d = [0.577_35, 0.577_36, 0.577_34];
     let (mut n, sign) = (0, s.vol.signum());
-    s.bvh.closest(p, d, 0.0, f32::INFINITY, &mut |t, _, _, _| {
+    s.bvh().closest(p, d, 0.0, f32::INFINITY, &mut |t, _, _, _| {
         let [a, b, c] = s.tris[t as usize];
         n += if dot(cross(sub(b, a), sub(c, a)), d) * sign > 0.0 { 1 } else { -1 };
         false

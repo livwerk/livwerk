@@ -2,8 +2,6 @@ use crate::rig::Rig;
 use engine_core_mesh::mesh::mix_skin;
 use engine_core_mesh::v::*;
 use engine_core_mesh::{Mesh, topo};
-use std::cmp::Ordering;
-use std::collections::BinaryHeap;
 
 pub struct Opts {
     pub grid: u32,
@@ -28,22 +26,12 @@ pub struct Stats {
     pub unreached: usize,
 }
 
-struct Item(f32, u32);
-impl PartialEq for Item {
-    fn eq(&self, o: &Self) -> bool {
-        self.cmp(o) == Ordering::Equal
-    }
-}
-impl Eq for Item {}
-impl PartialOrd for Item {
-    fn partial_cmp(&self, o: &Self) -> Option<Ordering> {
-        Some(self.cmp(o))
-    }
-}
-impl Ord for Item {
-    fn cmp(&self, o: &Self) -> Ordering {
-        o.0.total_cmp(&self.0).then(o.1.cmp(&self.1))
-    }
+type Tied = ([u16; 4], [f32; 4]);
+
+const BLOCK: usize = 4096;
+
+fn spread<T: Send>(many: usize, each: &(dyn Fn(usize) -> T + Sync)) -> Vec<T> {
+    crate::par::rows(many.div_ceil(BLOCK) as u32, &|c| (c as usize * BLOCK..(c as usize * BLOCK + BLOCK).min(many)).map(each).collect::<Vec<T>>()).into_iter().flatten().collect()
 }
 
 fn seg_dist(p: V3, a: V3, b: V3) -> f32 {
@@ -87,11 +75,8 @@ pub fn auto(m: &mut Mesh, rig: &Rig, o: &Opts) -> Stats {
         for k in a[2]..=b[2] {
             for j in a[1]..=b[1] {
                 for i in a[0]..=b[0] {
-                    let c = add(org, [i as f32 * h, j as f32 * h, k as f32 * h]);
-                    let q = crate::ray::closest_on_tri(c, &p);
-                    if dist(c, q) <= h * 0.87 {
-                        wall[at([i, j, k])] = true;
-                    }
+                    let (c, id) = (add(org, [i as f32 * h, j as f32 * h, k as f32 * h]), at([i, j, k]));
+                    wall[id] = wall[id] || dist(c, crate::ray::closest_on_tri(c, &p)) <= h * 0.87;
                 }
             }
         }
@@ -118,50 +103,46 @@ pub fn auto(m: &mut Mesh, rig: &Rig, o: &Opts) -> Stats {
     }
     let inside: Vec<bool> = outside.iter().map(|x| !*x).collect();
     let cells = inside.iter().filter(|x| **x).count();
-    let mut field: Vec<Vec<f32>> = Vec::with_capacity(nb);
-    for (bi, (a, b)) in segs.iter().enumerate() {
-        let mut d = vec![f32::INFINITY; total];
-        if o.allow.get(bi) == Some(&false) {
-            field.push(d);
-            continue;
+    let ids: Vec<u32> = (0..total as u32).filter(|c| inside[*c as usize]).collect();
+    let mut slot = vec![u32::MAX; total];
+    ids.iter().enumerate().for_each(|(k, c)| slot[*c as usize] = k as u32);
+    let hops: Vec<(i64, f32)> = (0..27i64).filter(|k| *k != 13).map(|k| {
+        let d = [k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1];
+        ((d[2] * n[1] as i64 + d[1]) * n[0] as i64 + d[0], [0.0, 1.0, 1.414_213_5, 1.732_050_8][d.iter().map(|x| x.unsigned_abs() as usize).sum::<usize>()] * h)
+    }).collect();
+    let field = crate::par::rows(nb as u32, &|bi| {
+        let (a, b) = segs[bi as usize];
+        let mut d = vec![f32::INFINITY; ids.len()];
+        if o.allow.get(bi as usize) == Some(&false) {
+            return d;
         }
-        let mut heap = BinaryHeap::new();
-        let steps = ((dist(*a, *b) / h) * 2.0).ceil() as usize + 1;
+        let mut ring: [Vec<(f32, u32)>; 4] = Default::default();
+        let steps = ((dist(a, b) / h) * 2.0).ceil() as usize + 1;
         for s in 0..=steps {
-            let c = cell_of(lerp(*a, *b, s as f32 / steps as f32));
-            let id = at(c);
-            if inside[id] && d[id] > 0.0 {
-                d[id] = 0.0;
-                heap.push(Item(0.0, id as u32));
+            let k = slot[at(cell_of(lerp(a, b, s as f32 / steps as f32)))];
+            if k != u32::MAX && d[k as usize] > 0.0 {
+                d[k as usize] = 0.0;
+                ring[0].push((0.0, k));
             }
         }
-        while let Some(Item(dd, id)) = heap.pop() {
-            if dd > d[id as usize] {
-                continue;
-            }
-            let (i, j, k) = (id as usize % n[0], (id as usize / n[0]) % n[1], id as usize / (n[0] * n[1]));
-            for dz in -1i64..=1 {
-                for dy in -1i64..=1 {
-                    for dx in -1i64..=1 {
-                        let (x, y, z) = (i as i64 + dx, j as i64 + dy, k as i64 + dz);
-                        if (dx == 0 && dy == 0 && dz == 0) || x < 0 || y < 0 || z < 0 || x >= n[0] as i64 || y >= n[1] as i64 || z >= n[2] as i64 {
-                            continue;
-                        }
-                        let q = at([x as usize, y as usize, z as usize]);
-                        if !inside[q] {
-                            continue;
-                        }
-                        let step = [0.0, 1.0, 1.414_213_5, 1.732_050_8][(dx.abs() + dy.abs() + dz.abs()) as usize] * h;
-                        if dd + step < d[q] {
-                            d[q] = dd + step;
-                            heap.push(Item(dd + step, q as u32));
-                        }
+        let mut turn = 0;
+        while ring.iter().any(|l| !l.is_empty()) {
+            while let Some((dd, k)) = ring[turn % 4].pop() {
+                if dd > d[k as usize] {
+                    continue;
+                }
+                for (hop, step) in &hops {
+                    let q = slot[(ids[k as usize] as i64 + hop) as usize];
+                    if q != u32::MAX && dd + step < d[q as usize] {
+                        d[q as usize] = dd + step;
+                        ring[((dd + step) / h) as usize % 4].push((dd + step, q));
                     }
                 }
             }
+            turn += 1;
         }
-        field.push(d);
-    }
+        d
+    });
     let wide: Vec<f32> = if o.thick {
         let mut deep: Vec<u32> = outside.iter().map(|x| if *x { 0 } else { u32::MAX }).collect();
         let mut line: std::collections::VecDeque<u32> = (0..total as u32).filter(|c| outside[*c as usize]).collect();
@@ -184,61 +165,37 @@ pub fn auto(m: &mut Mesh, rig: &Rig, o: &Opts) -> Stats {
     } else {
         vec![1.0; nb]
     };
-    let ids: Vec<u32> = (0..total as u32).filter(|c| inside[*c as usize]).collect();
-    let mut slot = vec![u32::MAX; total];
-    for (k, c) in ids.iter().enumerate() {
-        slot[*c as usize] = k as u32;
-    }
-    let mut w: Vec<f32> = vec![0.0; ids.len() * nb];
-    for (k, c) in ids.iter().enumerate() {
-        let near = (0..nb).map(|b| (field[b][*c as usize] + 0.5 * h) / wide[b]).fold(f32::INFINITY, f32::min);
+    let cells_of = |each: &(dyn Fn(usize, &mut [f32]) + Sync)| crate::par::rows(ids.len().div_ceil(BLOCK) as u32, &|c| {
+        let from = c as usize * BLOCK;
+        let mut l = vec![0f32; (ids.len() - from).min(BLOCK) * nb];
+        l.chunks_exact_mut(nb).enumerate().for_each(|(k, r)| each(from + k, r));
+        l
+    }).concat();
+    let mut w = cells_of(&|k, r| {
+        let near = (0..nb).map(|b| (field[b][k] + 0.5 * h) / wide[b]).fold(f32::INFINITY, f32::min);
         if !near.is_finite() {
-            continue;
+            return;
         }
-        let mut sum = 0.0;
-        for b in 0..nb {
-            let d = field[b][*c as usize];
-            if d.is_finite() {
-                let x = engine_core_base::fm::powf((d + 0.5 * h) / wide[b] / near, -o.falloff);
-                w[k * nb + b] = x;
-                sum += x;
-            }
+        for (b, x) in r.iter_mut().enumerate().filter(|(b, _)| field[*b][k].is_finite()) {
+            *x = engine_core_base::fm::powf((field[b][k] + 0.5 * h) / wide[b] / near, -o.falloff);
         }
-        for b in 0..nb {
-            w[k * nb + b] /= sum;
-        }
-    }
+        let sum: f32 = r.iter().sum();
+        r.iter_mut().for_each(|x| *x /= sum);
+    });
+    let faces = [1, n[0], n[0] * n[1]];
     for _ in 0..o.diffuse {
-        let mut next = w.clone();
-        for (k, c) in ids.iter().enumerate() {
-            let c = *c as usize;
-            let (i, j, kk) = (c % n[0], (c / n[0]) % n[1], c / (n[0] * n[1]));
-            let mut cnt = 1.0f32;
-            let mut add_from = |q: usize, next: &mut [f32]| {
-                let s = slot[q];
-                if s != u32::MAX {
-                    for b in 0..nb {
-                        next[k * nb + b] += w[s as usize * nb + b];
-                    }
-                    cnt += 1.0;
-                }
-            };
-            if i > 0 { add_from(c - 1, &mut next) }
-            if i + 1 < n[0] { add_from(c + 1, &mut next) }
-            if j > 0 { add_from(c - n[0], &mut next) }
-            if j + 1 < n[1] { add_from(c + n[0], &mut next) }
-            if kk > 0 { add_from(c - n[0] * n[1], &mut next) }
-            if kk + 1 < n[2] { add_from(c + n[0] * n[1], &mut next) }
-            for b in 0..nb {
-                next[k * nb + b] /= cnt;
+        w = cells_of(&|k, r| {
+            r.copy_from_slice(&w[k * nb..][..nb]);
+            let (c, mut cnt) = (ids[k] as usize, 1.0f32);
+            for s in faces.iter().flat_map(|f| [slot[c - f], slot[c + f]]).filter(|s| *s != u32::MAX) {
+                r.iter_mut().zip(&w[s as usize * nb..][..nb]).for_each(|(x, y)| *x += y);
+                cnt += 1.0;
             }
-        }
-        w = next;
+            r.iter_mut().for_each(|x| *x /= cnt);
+        });
     }
-    let mut unreached = 0;
-    let mut raw: Vec<([u16; 4], [f32; 4])> = Vec::with_capacity(m.nv());
     let ok = mask(m, nb, o);
-    for v in 0..m.nv() {
+    let pick = |v: usize| -> (Tied, bool) {
         let p = m.pos[v];
         let g = [0, 1, 2].map(|a| ((p[a] - org[a]) / h).max(0.0));
         let base = [0, 1, 2].map(|a| (g[a].floor() as usize).min(n[a] - 2));
@@ -259,11 +216,9 @@ pub fn auto(m: &mut Mesh, rig: &Rig, o: &Opts) -> Stats {
         }
         let mut cand: Vec<(f32, u16)> = (0..nb).map(|b| (acc[b], b as u16)).filter(|c| c.0 > 0.0 && ok(v, c.1 as usize)).collect();
         if got <= 1e-6 || cand.is_empty() {
-            unreached += 1;
             let mut by: Vec<(f32, u16)> = (0..nb).filter(|b| ok(v, *b) || (0..nb).all(|x| !ok(v, x))).map(|b| (seg_dist(p, segs[b].0, segs[b].1), b as u16)).collect();
             by.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
-            raw.push(([by[0].1, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]));
-            continue;
+            return (([by[0].1, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]), true);
         }
         cand.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
         cand.truncate(o.max_influences.clamp(1, 4));
@@ -277,11 +232,13 @@ pub fn auto(m: &mut Mesh, rig: &Rig, o: &Opts) -> Stats {
                 sum += c.0;
             }
         }
-        raw.push((j, wt.map(|x| x / sum)));
-    }
+        ((j, wt.map(|x| x / sum)), false)
+    };
+    let raw = spread(m.nv(), &pick);
+    let unreached = raw.iter().filter(|r| r.1).count();
     let weld = topo::weld(&m.pos, 0.0);
     let hs = topo::halves(&m.idx, &weld.class);
-    let mut cls: Vec<([u16; 4], [f32; 4])> = weld.rep.iter().map(|r| raw[*r as usize]).collect();
+    let mut cls: Vec<Tied> = weld.rep.iter().map(|r| raw[*r as usize].0).collect();
     let mut edges: Vec<(u32, u32)> = hs.iter().map(|e| (e.lo, e.hi)).collect();
     edges.dedup();
     let near = |a: u32, b: u32| {
@@ -289,19 +246,24 @@ pub fn auto(m: &mut Mesh, rig: &Rig, o: &Opts) -> Stats {
         engine_core_base::fm::expf(-l * l)
     };
     let pull: Vec<f32> = edges.iter().map(|(a, b)| near(*a, *b)).collect();
+    let mut total = vec![0f32; cls.len()];
+    let mut start = vec![0u32; cls.len() + 1];
+    for ((a, b), k) in edges.iter().zip(&pull) {
+        for v in [*a as usize, *b as usize] {
+            total[v] += k;
+            start[v + 1] += 1;
+        }
+    }
+    (0..cls.len()).for_each(|i| start[i + 1] += start[i]);
+    let (mut at, mut ties) = (start.clone(), vec![(0u32, 0f32); edges.len() * 2]);
+    for ((a, b), k) in edges.iter().zip(&pull) {
+        for (v, q) in [(*a as usize, *b), (*b as usize, *a)] {
+            ties[at[v] as usize] = (q, 0.3 * k / total[v].max(1.0));
+            at[v] += 1;
+        }
+    }
     for _ in 0..o.smooth {
-        let mut total = vec![0f32; cls.len()];
-        for ((a, b), k) in edges.iter().zip(&pull) {
-            total[*a as usize] += k;
-            total[*b as usize] += k;
-        }
-        let mut acc: Vec<Vec<([u16; 4], [f32; 4], f32)>> = cls.iter().map(|c| vec![(c.0, c.1, 0.7)]).collect();
-        for ((a, b), k) in edges.iter().zip(&pull) {
-            let (ka, kb) = (0.3 * k / total[*a as usize].max(1.0), 0.3 * k / total[*b as usize].max(1.0));
-            acc[*a as usize].push((cls[*b as usize].0, cls[*b as usize].1, ka));
-            acc[*b as usize].push((cls[*a as usize].0, cls[*a as usize].1, kb));
-        }
-        cls = acc.into_iter().map(|l| mix_skin(l.into_iter())).collect();
+        cls = spread(cls.len(), &|v| mix_skin(std::iter::once((cls[v].0, cls[v].1, 0.7)).chain(ties[start[v] as usize..start[v + 1] as usize].iter().map(|(q, k)| (cls[*q as usize].0, cls[*q as usize].1, *k)))));
     }
     m.joints = weld.class.iter().map(|c| cls[*c as usize].0).collect();
     m.weights = weld.class.iter().map(|c| cls[*c as usize].1).collect();

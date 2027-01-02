@@ -3,18 +3,19 @@ use crate::stage::Stage;
 use engine_core_mesh::v::*;
 use std::collections::{BTreeMap, HashSet};
 
-pub fn flood(next: &[Vec<u32>], start: impl Iterator<Item = usize>) -> Vec<bool> {
-    let mut seen = vec![false; next.len()];
-    let mut todo: Vec<usize> = start.collect();
-    todo.iter().for_each(|i| seen[*i] = true);
-    while let Some(i) = todo.pop() {
-        for j in &next[i] {
+pub fn flood(next: &[Vec<u32>], seen: &mut [bool], start: impl Iterator<Item = usize>) -> Vec<u32> {
+    let mut all: Vec<u32> = start.map(|i| i as u32).collect();
+    all.iter().for_each(|i| seen[*i as usize] = true);
+    let mut k = 0;
+    while k < all.len() {
+        for j in &next[all[k] as usize] {
             if !std::mem::replace(&mut seen[*j as usize], true) {
-                todo.push(*j as usize);
+                all.push(*j);
             }
         }
+        k += 1;
     }
-    seen
+    all
 }
 
 pub fn crews(w: &World, st: &Stage) -> Vec<Vec<[u32; 2]>> {
@@ -31,7 +32,11 @@ pub fn parted(w: &World, crews: &[Vec<[u32; 2]>], a: u32, b: u32) -> Option<(u32
 }
 
 pub fn held(w: &World, st: &Stage, crews: &[Vec<[u32; 2]>], ground: &[bool], next: &mut [Vec<u32>]) -> Vec<bool> {
-    let standing = |next: &[Vec<u32>]| flood(next, (0..w.nodes.len()).filter(|i| ground[*i]));
+    let standing = |next: &[Vec<u32>]| {
+        let mut seen = vec![false; next.len()];
+        flood(next, &mut seen, (0..next.len()).filter(|i| ground[*i]));
+        seen
+    };
     let mut held = standing(next);
     if !st.crews.is_empty() {
         for i in (0..w.nodes.len()).filter(|i| !held[*i] && !crews[w.nodes[*i].name as usize].is_empty()) {
