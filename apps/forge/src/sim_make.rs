@@ -102,7 +102,8 @@ impl<'a> World<'a> {
         let cast = Cast::new(st, a)?;
         let mut w = PhysicsWorld::new();
         w.integration_parameters.set_dt(DT);
-        w.integration_parameters.num_solver_iterations = 6;
+        w.integration_parameters.num_solver_iterations = 12;
+        w.integration_parameters.contact_softness.natural_frequency = 120.0;
         let mut taken: Vec<String> = args::strs(a, "skip");
         let (mut lumps, mut pieces) = (Vec::new(), BTreeMap::new());
         let mut size = Vec::new();

@@ -24,7 +24,7 @@
   };
   const steps = (p) => (p.kind === "csg" ? p.spec.steps : []);
   const kidsAt = (p, i) => steps(p).slice(0, i).reduce((s, x) => s + x.n, 1);
-  const core = (p) => { while (p.spec?.chain || p.shell) p = p.kids[0]; return p; };
+  const core = (p) => { while (p.spec?.chain || p.husk) p = p.kids[0]; return p; };
   const held = (p) => [...steps(p).map((s, i) => ({ name: s.op, value: s.args ?? s.round ?? s.chamfer, on: true, at: i })), ...(p.benched ?? []).map((b) => ({ name: b.step.op, value: b.step.args, on: false, bench: b }))];
   P.modifiers = function () {
     const c = core(this), l = Object.entries(OPT).filter(([, k]) => c.opts[k] !== undefined || c.rested?.[k] !== undefined).map(([name, k]) => ({ name, value: c.opts[k] ?? c.rested[k], on: c.rested?.[k] === undefined }));

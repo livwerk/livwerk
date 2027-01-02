@@ -5,7 +5,7 @@ fn bad(e: impl Into<String>) -> ApiError {
     ApiError::new("bad_file", e)
 }
 
-fn base64(s: &str) -> Result<Vec<u8>, ApiError> {
+pub(crate) fn base64(s: &str) -> Result<Vec<u8>, ApiError> {
     let val = |c: u8| -> Option<u32> {
         Some(match c {
             b'A'..=b'Z' => c - b'A',

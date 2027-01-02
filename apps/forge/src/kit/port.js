@@ -10,7 +10,7 @@
       const a = p.spots.axis, at = a.find(p);
       return { p: at.p, d: at.n, r: a.line?.().r ?? 0 };
     }
-    if (p.spec.chain || p.shell) return lift(p.kids[0].local(), axisOf(p.kids[0]));
+    if (p.spec.chain || p.husk) return lift(p.kids[0].local(), axisOf(p.kids[0]));
     if (p.kids.length) {
       const [a, ...l] = K.grown(p).map((k) => lift(k.local(), axisOf(k)));
       if (l.some((b) => V.len(V.cross(a.d, b.d)) > 1e-4 || V.len(V.cross(V.sub(a.p, b.p), a.d)) > 1e-5)) throw new Error(K.say(p) + " has multiple part axes. Specify the child part (" + p.name + ".inner(\"" + K.grown(p)[0].name + "\").axis) or define { spots: { axis: child.axis } } when grouping");
