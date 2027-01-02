@@ -56,7 +56,7 @@ export class Live {
   private grown?: Meadow
   ocean?: Ocean
   private weather?: Weather
-  readonly wind = uniform(new T.Vector4(0.7, 0.7, 1, 0))
+  readonly wind = uniform(new T.Vector4(0.7, 0.7, 1, 1))
   readonly wet = uniform(0)
   readonly bolt = uniform(0)
   hour?: number
@@ -141,7 +141,7 @@ export class Live {
 
   private blow() {
     const { sky } = this.setting, [x, z] = sky.kind === 'air' ? drift(sky.wind) : [0.7, 0.7], long = Math.hypot(x, z)
-    this.wind.value.set(x / (long || 1), z / (long || 1), Math.min(3, long * 0.22), 0)
+    this.wind.value.set(x / (long || 1), z / (long || 1), Math.min(3, long * 0.22), 1)
   }
 
   shine(sky: Air) {

@@ -10,6 +10,11 @@ pub fn for_web(air: &Value) -> Value {
             out[group][key] = json!(-x);
         }
     }
+    for at in ["/start/eye/0", "/start/look/0"] {
+        if let Some(x) = out.pointer_mut(at) {
+            *x = json!(-x.as_f64().unwrap_or(0.0));
+        }
+    }
     if let Some(l) = out.pointer_mut("/sea/waves").and_then(Value::as_array_mut) {
         l.iter_mut().for_each(|w| if let Some(x) = w[0].as_f64() { w[0] = json!(-x) });
     }
@@ -28,8 +33,14 @@ fn rgbe(c: [f32; 3]) -> [u8; 4] {
 }
 
 pub fn register(reg: &mut Registry) {
-    reg.command("air.set", "记下天空、雾、海、风的参数,存 GLB 时写进场景的 extras.livwerk.air", |ctx, a| {
-        stage(ctx).air = a["air"].clone();
+    reg.command("air.set", "记下天空、雾、海、风的参数和起始机位(start: eye、look、lens),存 GLB 时写进场景的 extras.livwerk.air", |ctx, a| {
+        let st = stage(ctx);
+        if a["air"].is_object() {
+            st.air = a["air"].clone();
+        }
+        if a["start"].is_object() && st.air.is_object() {
+            st.air["start"] = a["start"].clone();
+        }
         Ok(json!({}))
     }).open().inner();
 

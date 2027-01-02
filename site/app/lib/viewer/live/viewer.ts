@@ -8,6 +8,7 @@ import { operable } from '../operate'
 import { Player } from '../player'
 import { reuse } from '../reuse'
 import { type Weather, weatherIn } from './air/read'
+import { Falls } from './fall'
 import { Ground } from './land'
 import { lawn } from './lawn'
 import { Live, type Quality } from './live'
@@ -24,6 +25,7 @@ export class LiveStage {
   private view = ''
   private replan?: ReturnType<typeof setTimeout>
   private epoch = 0
+  private falls?: Falls
 
   constructor(host: HTMLElement, device: GPUDevice, private describe: (box?: T.Box3, weather?: Weather | null) => Setting, failed: (cause: unknown) => void) {
     this.live = new Live(host, device, describe(), failed)
@@ -101,6 +103,8 @@ export class LiveStage {
     const { live, model } = this, { turf, floor, sea } = live.setting
     for (const o of model?.parts.get('sea') ?? []) o.visible = !sea
     if (model) live.ocean?.settle(model.box)
+    this.falls?.dispose()
+    this.falls = model && live.heaven ? new Falls(live, model.root) : undefined
     const ground = model && live.heaven && !live.looks.style?.material ? Ground.of(model.root) : null
     if (ground && model) {
       const taken: T.Box3[] = []
