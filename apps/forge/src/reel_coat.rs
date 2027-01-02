@@ -8,8 +8,8 @@ use engine_core_trace::{Camera, Coat};
 use std::sync::Arc;
 
 impl Cast<'_> {
-    pub fn dress(&mut self, cams: &[Camera], h: u32, fine: f32) {
-        self.worn = wear(std::mem::take(&mut self.sc.pelts), cams, h, fine);
+    pub fn dress(&mut self, cams: &[Camera], h: u32) {
+        self.worn = wear(std::mem::take(&mut self.sc.pelts), cams, h);
     }
 
     fn place<'s>(&'s self, at: &'s [Xf]) -> impl Fn(&str) -> Xf + 's {

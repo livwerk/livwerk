@@ -34,9 +34,8 @@ fn nearest(f: &Fur, cams: &[Camera], h: u32) -> f32 {
     }).fold(f32::INFINITY, f32::min)
 }
 
-pub fn wear(list: Vec<(Arc<Fur>, u32, u32)>, cams: &[Camera], h: u32, fine: f32) -> Vec<Worn> {
-    let dress = |fine: f32| -> Vec<Worn> { list.iter().map(|(f, mat, obj)| Worn { level: f.level(nearest(f, cams, h), fine), fur: f.clone(), mat: *mat, obj: *obj }).collect() };
-    let mut l = dress(fine);
+pub fn wear(list: Vec<(Arc<Fur>, u32, u32)>, cams: &[Camera], h: u32) -> Vec<Worn> {
+    let mut l: Vec<Worn> = list.into_iter().map(|(fur, mat, obj)| Worn { level: fur.level(nearest(&fur, cams, h)), fur, mat, obj }).collect();
     for _ in 0..3 {
         let over = bulk(&l) / ROOM;
         if over <= 1.0 {

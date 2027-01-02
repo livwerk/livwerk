@@ -17,11 +17,11 @@ export const launch = {
   play() {
     Top().start()
     const pad = Pad({ at: PLACE.pad }), bird = Bird({ at: [px - 0.18, 0, pz + 0.03], spin: 90 })
-    bird.jump({ at: -0.3, height: 0.13, height: 0.13, to: { left: 0.18, up: 0.06, back: 0.03 }, squash: 0.22 })
-    keys(pad, { stretch: [[0.6, 1], [0.76, 0.48], [0.87, 1.3], [1, 0.86], [1.16, 1.06], [1.3, 1]] })
-    go(bird, { at: 0.6, for: 0.15, to: { down: 0.03 }, ease: "out" })
+    go(bird, { at: 0.06, for: 0.54, hop: 0.13, to: { left: 0.18, up: 0.062, back: 0.03 }, ease: "linear" })
+    go(pad, { jelly: true, stiff: 0.16, pin: "bottom" })
+    go(bird, { at: 0.6, for: 0.16, to: { down: 0.034 }, ease: "out" })
     go(bird, { at: 0.76, for: 0.5, to: { up: 0.85, left: 0.1 }, ease: "out" })
-    keys(bird, { stretch: [[0.76, 1], [0.84, 1.35], [1.3, 1.2]] })
+    keys(bird, { stretch: [[0, 0.8], [0.1, 1.16], [0.3, 1], [0.58, 1.08], [0.74, 0.74], [0.84, 1.35], [1.3, 1.2]] })
     bird.flap(0.8, 3, 70)
     return { look: [px - 0.03, 0.12, pz], eye: [px + 0.1, 0.1, pz + 0.72], lens: 42, to: [{ look: [px, 0.125, pz] }, { look: [px + 0.03, 0.25, pz], eye: [px + 0.1, 0.07, pz + 0.74] }], sky: MORNING }
   },
@@ -57,50 +57,49 @@ export const bloom = {
   },
 }
 
-export const alive = {
-  name: "alive", secs: 1.6,
-  play() {
-    Top({ open: 1, hour: 8, minute: 9 }).start({ winding: 1.6, hours: 2 })
-    Bird({ at: sun, spin: -4 }).tilt({ at: 1.1, to: "right" })
-    return { look: [-0.03, 0.24, 0], eye: [0.14, 0.24, 0.46], lens: 44, to: [{ look: [0, 0.34, 0], eye: [0.08, 0.34, 0.5] }, { look: [0, 0.6, 0], eye: [0, 0.55, 0.86] }], ease: "inout", sky: MORNING }
-  },
-}
-
-function Lit(at) {
-  const { lights, start } = Top({ lamps: 8, open: 1, hour: 10, minute: 9 })
-  livwerk.light.set({ name: "face", position: [0.35, 0.95, 0.9], radius: 0.12, range: 3, color: [1, 0.78, 0.55], intensity: 0.5 })
-  start({ winding: 0.1, hours: 0, secs: 9 })
-  lights.forEach((lamp, i) => {
-    const t = at + i * 0.5
-    livwerk.light.set({ name: "lamp" + (i + 1), position: lamp.spot, radius: 0.03, range: 4, color: [1, 0.66, 0.36], intensity: 0.75 })
-    keys("lamp" + (i + 1), { power: [[t - 0.02, 0], [t + 0.05, 1.3], [t + 0.14, 0.5], [t + 0.28, 1]] })
-    keys(lamp.inner("bulb"), { glow: [[t - 0.02, 0], [t + 0.05, { color: "#ffb765", power: 11 }], [t + 0.28, { color: "#ffb765", power: 8 }]] })
+function lamp(lights, at, gap) {
+  lights.forEach((one, i) => {
+    const name = "lamp" + (i + 1), t = at + i * gap
+    livwerk.light.set({ name, position: one.spot, radius: 0.03, range: 4, color: [1, 0.66, 0.36], intensity: 0.75 })
+    keys(name, { power: [[t - 0.02, 0], [t + 0.05, 1.3], [t + 0.14, 0.5], [t + 0.28, 1]] })
+    keys(one.inner("bulb"), { glow: [[t - 0.02, 0], [t + 0.05, { color: "#ffb765", power: 11 }], [t + 0.28, { color: "#ffb765", power: 8 }]] })
   })
 }
 
-export const workshop = {
-  name: "workshop", secs: 4,
+// One afternoon in six seconds: the hands race, the sun slides down the wall, the lamps come on
+export const dusk = {
+  name: "dusk", secs: 6,
   play() {
-    Lit(0.9)
+    const { lights, start } = Top({ lamps: 8, open: 1, hour: 1, minute: 9 })
+    start({ winding: 3.4, hours: 9, sky: 150, secs: 8 })
+    lamp(lights, 3.1, 0.5)
+    livwerk.light.set({ name: "front", position: [0.3, 1.1, 1.1], radius: 0.15, range: 4, color: [1, 0.74, 0.48], intensity: 0.55 })
+    keys("front", { power: [[3.5, 0], [3.9, 0.7], [4.5, 1]] })
+    keys("sun", { yaw: [[0, 46], [3.1, 16]], pitch: [[0, 34], [1.6, 17], [3.1, 2]], color: [[0, "#ffe9c8"], [1.3, "#ffbe74"], [2.3, "#ff7430"], [3, "#d8381e"]], power: [[0, 1], [1.8, 1.15], [2.6, 0.8], [3.15, 0]] })
+    keys("sky", { power: [[0, 1], [1.8, 0.8], [2.8, 0.2], [3.6, 0.11]], color: [[0, "#ffffff"], [1.8, "#ffe2c4"], [2.6, "#d9a3b4"], [3.4, "#6f8fd8"]] })
     const bird = Bird({ at: sun, spin: 0 })
-    bird.lookAt([0.62, 1, 0.1], { at: 0.95, for: 0.2, hold: 0.3 })
-    bird.lookAt([-0.58, 1, 0.1], { at: 1.95, for: 0.25, hold: 0.5 })
-    bird.flap(2.9, 3, 66)
-    return { look: [0, 0.6, 0], eye: [0.02, 0.64, 0.86], lens: 38, to: { look: [0, 0.52, -0.1], eye: [0.12, 0.72, 2.7] }, ease: "inout", sky: DUSK }
+    bird.lookAt([0.9, 0.75, 0.3], { at: 1.2, for: 0.4, hold: 1.3 })
+    bird.lookAt([0.62, 1, 0.1], { at: 3.16, for: 0.2, hold: 0.25 })
+    bird.lookAt([-0.58, 1, 0.1], { at: 4.15, for: 0.25, hold: 0.4 })
+    bird.flap(4.9, 3, 66)
+    return { look: [0, 0.3, 0], eye: [0.1, 0.32, 0.5], lens: 42, to: [{ look: [0, 0.5, 0], eye: [0.04, 0.5, 0.66] }, { look: [0, 0.6, 0], eye: [0, 0.64, 0.95] }, { look: [0, 0.56, -0.06], eye: [0.05, 0.7, 1.7] }, { look: [0, 0.52, -0.1], eye: [0.12, 0.74, 2.55] }], ease: "inout", sky: MORNING }
   },
 }
 
 export const title = {
-  name: "title", secs: 4.2,
-  play() {
-    Lit(-3)
-    const bird = Bird({ at: sun, spin: 10 }), ring = Ring([sun[0] + 0.006, sun[1] + 0.158, sun[2] + 0.006])
-    bird.lookAt([0.5, 0.72, 0.9], { at: 0.3, for: 0.3, hold: 1.1 })
-    pose(bird, { chest: { back: 8 }, head: { back: 6 } }, { at: 0, for: 0.3, hold: 2 })
-    bird.blink({ at: 3.45 })
-    keys(ring, { to: [[0, { up: 0.5 }], [2.35, { up: 0.5 }], [2.62, { up: 0 }], [2.7, { up: 0.014 }], [2.78, { up: 0 }]] }, { ease: "in" })
-    keys(bird, { stretch: [[2.6, 1], [2.7, 0.84], [2.9, 1.04], [3.05, 1]] })
-    bird.tilt({ at: 3, to: "left", hold: 1.5 })
-    return { look: [0.17, 0.62, 0], eye: [0.2, 0.68, 0.98], lens: 44, f: 4, to: { eye: [0.2, 0.67, 0.93] }, ease: "out", sky: DUSK }
+  name: "title", secs: 4.2, lead: 0.5,
+  play(t) {
+    const { lights, start } = Top({ lamps: 8, open: 1, hour: 10, minute: 9 })
+    start({ winding: 0.1, hours: 0, secs: 9 })
+    lamp(lights, 0, 0)
+    const face = -84, bird = Bird({ at: sun, spin: face }), ring = Ring([sun[0], sun[1] + 0.158, sun[2]])
+    livwerk.light.set({ name: "face", position: [-0.9, 1, 0.55], radius: 0.12, range: 3, color: [1, 0.78, 0.55], intensity: 0.42 })
+    pose(bird, { chest: { back: 8 }, head: { back: 6 } }, { at: t - 0.3, for: 0.3, hold: 2.2 })
+    bird.lookAt([-0.9, 0.74, 0.5], { at: t + 0.3, for: 0.3, hold: 1.1 })
+    keys(ring, { to: [[0, { up: 0.5 }], [t + 2.35, { up: 0.5 }], [t + 2.62, { up: 0 }], [t + 2.7, { up: 0.014 }], [t + 2.78, { up: 0 }]] }, { ease: "in" })
+    keys(bird, { stretch: [[t + 2.6, 1], [t + 2.7, 0.84], [t + 2.9, 1.04], [t + 3.05, 1]] })
+    bird.tilt({ at: t + 3, to: "left", hold: 1.5 })
+    bird.blink({ at: t + 3.45 })
+    return { look: [0, 0.61, 0.19], eye: [-0.95, 0.68, 0.28], lens: 44, f: 2.8, to: { eye: [-0.9, 0.67, 0.27] }, ease: "out", sky: DUSK }
   },
 }

@@ -49,7 +49,7 @@ impl Liquid {
         for (id, b, was) in load {
             if let Some(v) = self.v.get(spot[*id as usize] as usize) {
                 let gain = madd(sub(*v, *was), Y, 9.81 * dt);
-                bodies[*b].kick(self.x[spot[*id as usize] as usize], mul(gain, -self.weight()));
+                bodies[*b].bear(self.x[spot[*id as usize] as usize], mul(gain, -self.weight()));
             }
         }
     }

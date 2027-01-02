@@ -65,6 +65,9 @@ fn cube(g: &Value) -> String {
 }
 
 fn lettering(t: &Value, (w, h): (u32, u32)) -> Result<Tex, ApiError> {
+    let file = match t["font"].as_str() { Some(_) => { let p = args::path(t, "font")?; std::fs::read(&p).map_err(|e| crate::cmd_io::io_err("read font", &p, e))? } None => Vec::new() };
+    let own = if file.is_empty() { Vec::new() } else { vec![crate::ttf::Font::parse(&file).map_err(|e| ApiError::new("bad_file", format!("Cannot use the font: {e}. Use a TrueType file (.ttf)")))?] };
+    let fonts = if own.is_empty() { crate::ink::fonts() } else { own.as_slice() };
     let lines: Vec<&str> = args::s(t, "text", "").split('\n').collect();
     let size = args::f(t, "size", 0.06) * h as f32;
     let (gap, track) = (args::f(t, "leading", 1.3) * size, args::f(t, "spacing", 0.0) * size);
@@ -73,7 +76,7 @@ fn lettering(t: &Value, (w, h): (u32, u32)) -> Result<Tex, ApiError> {
     let color = args::floats(t, "color");
     let c = [0, 1, 2].map(|i| (coded(color.get(i).copied().unwrap_or(1.0)) * 255.0 + 0.5) as u8);
     let bold = args::f(t, "bold", 0.0) * size * 0.03;
-    let long = |s: &str| crate::ink::wide(s, size) + track * (s.chars().count().max(1) - 1) as f32;
+    let long = |s: &str| crate::ink::wide_in(fonts, s, size) + track * (s.chars().count().max(1) - 1) as f32;
     let share = match args::s(t, "align", "center") { "left" => 0.0, "right" => 1.0, _ => 0.5 };
     let mut ink = Tex::new(w, h, true);
     (3..ink.px.len()).step_by(4).for_each(|i| ink.px[i] = 255);
@@ -86,9 +89,9 @@ fn lettering(t: &Value, (w, h): (u32, u32)) -> Result<Tex, ApiError> {
             let steps = (bold * 2.0).ceil() as i32;
             for d in -steps..=steps {
                 let off = if steps > 0 { bold * d as f32 / steps as f32 } else { 0.0 };
-                crate::ink::text(&mut ink, pen + off, base, size, [255; 4], one);
+                crate::ink::text_in(fonts, &mut ink, (pen + off, base), size, [255; 4], one);
             }
-            pen += crate::ink::wide(one, size) + track;
+            pen += crate::ink::wide_in(fonts, one, size) + track;
         }
     }
     let soft = args::f(t, "shadow", 0.0);

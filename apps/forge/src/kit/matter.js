@@ -77,6 +77,16 @@
         ],
       }),
     },
+    stone: {
+      own: ["color", "seed"],
+      make: ({ color = "#8d8a83", seed = 1 }) => surface("stone", {
+        name: "stone " + color, color, seed, rough: 0.9, size: 2048,
+        on: [
+          { noise: [260, 180], color: shade(color, 0.66), mix: 0.6, bump: 5 }, { noise: [90, 60], color: shade(color, 1.34), mix: 0.55, amount: 0.45, bump: 3 }, { noise: [300, 26], color: mix(color, "#8a6f4f", 0.4), mix: 0.4, amount: 0.35 },
+          { noise: [24, 18], color: shade(color, 0.7), mix: 0.45, bump: 1.6 }, { crack: 240, amount: 0.45, color: shade(color, 0.36), mix: 0.8, bump: 3 }, { grain: [2, 6], color: [shade(color, 1.4), shade(color, 0.5)], amount: 0.3, mix: 0.7 },
+        ],
+      }),
+    },
     terracotta: {
       own: ["color", "seed"],
       make: ({ color = "#b5653f", seed = 1 }) => surface("terracotta", {
