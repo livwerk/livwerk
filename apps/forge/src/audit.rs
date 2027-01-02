@@ -393,7 +393,7 @@ pub fn audit(st: &Stage, rough: bool) -> Vec<Issue> {
     if !bare.is_empty() {
         out.push(Issue { kind: "Missing material", text: format!("No material assigned to {}", bare.iter().take(8).cloned().collect::<Vec<_>>().join(", ")), who: bare, weight: 10.0, ..Default::default() });
     }
-    strange(&mut out, &r);
+    raised(&mut out, &r);
     out.sort_by(|a, b| b.weight.total_cmp(&a.weight).then(b.deep.total_cmp(&a.deep)));
     out
 }

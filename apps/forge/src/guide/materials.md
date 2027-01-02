@@ -39,7 +39,7 @@ ceramic pearl plastic rubber carPaint satin silk velvet emissive
 Sizes are real: grain, pores and threads stay the same on a big or small piece. `clarity`: meters you can see into the water. What each renderer shows: `help styles support`.
 
 ## layers: bricks, dirt, worn edges, patterns
-<!-- bricks; tiles; planks; dirt; rust; moss; worn edges; stains; pattern -->
+<!-- bricks; tiles; planks; dirt; rust; moss; worn edges; stains; pattern; checkered pattern; checkered cloth two colors; stripes; image texture on cloth -->
 
 `on` stacks patterns bottom up. Pattern sizes are **millimeters**, unlike everything else.
 
@@ -60,6 +60,7 @@ One shape per layer:
 ```
 noise: 90 or [4, 40]   clouds, stretched clouds
 grid: [w, h]           tiles, bricks, planks; gap: joint, shift: stagger
+grid: [w, 0]           stripes; gap: how wide
 drip: [w, length]      runs
 top: 35                faces within 35 degrees of up
 foot: 250              the lowest 250 mm
@@ -67,6 +68,12 @@ hollow, edge           creases, worn edges
 ```
 
 Each layer sets `color`, `rough`, `metal` or `bump` (mm). `mix`: strength; `amount`: share covered.
+
+Checkered cloth in two colors: stripes both ways, darker where they cross. Your own picture: `look({ image: "cloth.png" })`.
+
+```js
+const check = look({ color: "#f4efe4", rough: 0.9, on: [0, 90].map((turn) => ({ grid: [60, 0], gap: 30, turn, color: "#b8322c", mix: 0.6, bump: 0 })) })
+```
 
 ## wood: wood, stone, metal and cloth cut from stock
 <!-- kit stock; stock; wood grain; cut stone; brushed metal; woven fabric -->
