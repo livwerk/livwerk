@@ -42,7 +42,7 @@ impl Liquid {
             let gap = t.gap - pad;
             room = room.min(gap.max(0.0));
             if gap < d * 1.5 + step {
-                let aside = madd(b, t.n, (d * 0.5 - gap).max(0.0));
+                let aside = madd(b, t.n, (d - gap).max(0.0));
                 out.push(t);
                 if gap < d * 0.6 && pad <= 0.0
                     && let Some(s) = w.feel(k as u32, &at[k], aside, aside, d * 1.5, d * 0.5).filter(|s| dot(s.n, t.n) < 0.8)
