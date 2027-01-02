@@ -67,6 +67,19 @@ fn soup(m: &Mesh) -> Vec<[V3; 3]> {
     (0..m.nt()).map(|t| m.tri_pos(t)).collect()
 }
 
+fn fluff(st: &Stage) -> BTreeMap<&str, f32> {
+    let mut out = BTreeMap::new();
+    for f in st.furs.values() {
+        let (high, mut from) = (f.depth(), 0);
+        for (id, n) in &f.on {
+            let own = &high[from.min(high.len())..(from + n).min(high.len())];
+            from += n;
+            out.insert(id.as_str(), own.iter().sum::<f32>() / own.len().max(1) as f32 * 0.5);
+        }
+    }
+    out
+}
+
 fn lead_of(cast: &Cast, lumps: &[Lump], leads: &mut Vec<Ride>, who: &str) -> u32 {
     let ride = match cast.ids.iter().position(|x| x == who) {
         None => Ride::Still,
@@ -131,6 +144,7 @@ impl<'a> World<'a> {
         let wet = !tanks.is_empty();
         let (with_soft, seen) = (!list.is_empty() || !cords.is_empty() || wet, list.iter().any(|c| c["jelly"] != true) || !cords.is_empty() || wet || list.len() > 1);
         let (mut blobs, mut sheets, mut ring, mut leads): (Vec<Blob>, Vec<Sheet>, Ring, Vec<Ride>) = Default::default();
+        let furry = fluff(st);
         if with_soft {
             for (k, l) in lumps.iter().enumerate() {
                 let l: &Lump = l;
@@ -140,14 +154,13 @@ impl<'a> World<'a> {
                     all.extend(soup(&st.objs[i].whole()));
                 }
                 let mut wall = Wall::new(all, l.grip);
-                wall.pad = l.ids.iter().filter_map(|i| st.furs.values().find(|f| f.on.iter().any(|o| o.0 == *i)).map(|f| f.want.length * (1.0 - 0.7 * f.want.lean.clamp(0.0, 1.0)) * 0.6)).fold(0.0, f32::max);
+                wall.pad = l.ids.iter().filter_map(|i| furry.get(i.as_str()).copied()).fold(0.0, f32::max);
                 ring.add(wall, Ride::Lump(k), owner);
             }
             for (n, (m, _)) in &pieces {
                 ring.add(Wall::new(soup(m), 0.6), Ride::Shard(n.clone()), Vec::new());
             }
         }
-        let furry: BTreeMap<&str, f32> = st.furs.values().flat_map(|f| { let w = &f.want; let high = w.length * (1.0 - 0.7 * w.lean.clamp(0.0, 1.0)) * 0.6; f.on.iter().map(move |o| (o.0.as_str(), high)) }).collect();
         for c in list {
             let id = args::s(c, "id", "").to_string();
             let m = st.obj(&id)?.whole();
@@ -174,12 +187,14 @@ impl<'a> World<'a> {
             } else {
                 let pins = pins(&pos, &c["hold"], |who| Some(lead_of(&cast, &lumps, &mut leads, who)));
                 of.worst = [1.0, 0.0, 0.0];
-                if wet || list.len() > 1 {
+                if wet {
                     of.wall = Some(ring.walls.len() as u32);
-                    ring.add(Wall::bent(soup(&m), grip), Ride::Still, vec![(0, id.clone())]);
+                    let mut wall = Wall::bent(soup(&m), grip);
+                    wall.limp = true;
+                    ring.add(wall, Ride::Still, vec![(0, id.clone())]);
                 }
                 let dry = Fabric { stiff, weight: 0.22 * heavy, thick: args::f(c, "thick", 0.0), grip };
-                sheets.push(Sheet { of, cloth: Cloth::new(pos, tris, pins, dry), dry });
+                sheets.push(Sheet { of, cloth: Cloth::new(pos, tris, pins, dry), dry, nodes: weld.rep.clone() });
             }
         }
         let mut ropes = Vec::new();

@@ -19,7 +19,7 @@ pub struct Mark {
     pub wall: u32,
     pub tri: u32,
     pub at: V3,
-    pub speed: f32,
+    pub who: u32,
 }
 
 pub struct Liquid {
@@ -73,6 +73,26 @@ impl Liquid {
 
     pub fn layers(&self) -> &[u32] {
         &self.layer
+    }
+
+    pub fn drop(&mut self, gone: &std::collections::BTreeSet<u32>) {
+        if gone.is_empty() {
+            return;
+        }
+        let keep: Vec<bool> = self.id.iter().map(|i| !gone.contains(i)).collect();
+        self.sift(&keep);
+    }
+
+    fn sift(&mut self, keep: &[bool]) {
+        fn pick<T>(l: &mut Vec<T>, keep: &[bool]) {
+            let mut k = 0;
+            l.retain(|_| { k += 1; keep[k - 1] });
+        }
+        pick(&mut self.x, keep);
+        pick(&mut self.v, keep);
+        pick(&mut self.id, keep);
+        pick(&mut self.free, keep);
+        pick(&mut self.hold, keep);
     }
 
     pub fn add(&mut self, l: impl Iterator<Item = (V3, V3)>, layer: u32) {
@@ -248,7 +268,7 @@ impl Liquid {
                 if gap < d * 0.6 && out.abs() < 30.0 {
                     let first = &mut self.hit[self.id[i] as usize];
                     *first = first.min(self.time);
-                    self.marks.push(Mark { wall: t.wall, tri: t.tri, at: t.to, speed: len(sub(self.v[i], ride)) });
+                    self.marks.push(Mark { wall: t.wall, tri: t.tri, at: t.to, who: self.id[i] });
                 }
             }
         }
@@ -266,18 +286,9 @@ impl Liquid {
         tick(&mut self.cost[5]);
         (self.x, self.v) = (x, v);
         if let Some(low) = ground.map(|g| g - 0.5) {
-            let gone: Vec<bool> = self.x.iter().map(|p| p[1] < low).collect();
-            if gone.contains(&true) {
-                let mut k = 0;
-                self.x.retain(|_| { k += 1; !gone[k - 1] });
-                k = 0;
-                self.v.retain(|_| { k += 1; !gone[k - 1] });
-                k = 0;
-                self.id.retain(|_| { k += 1; !gone[k - 1] });
-                k = 0;
-                self.free.retain(|_| { k += 1; !gone[k - 1] });
-                k = 0;
-                self.hold.retain(|_| { k += 1; !gone[k - 1] });
+            let keep: Vec<bool> = self.x.iter().map(|p| p[1] >= low).collect();
+            if keep.contains(&false) {
+                self.sift(&keep);
             }
         }
     }
@@ -307,14 +318,15 @@ impl Liquid {
         let (hard, limp): (Vec<usize>, Vec<usize>) = (0..walls.len()).filter(|k| at[*k].live && !walls[*k].is_empty()).partition(|k| !walls[*k].bends());
         let found: Vec<(Vec<Touch>, f32, bool)> = split(wide, prev.len(), &|i| {
             let step = len(v[i]) * h;
-            let (mut out, mut room) = (Vec::new(), far);
-            if let Some((_, l)) = hold[i].as_ref().filter(|h| rest && dist(h.0, x[i]) < d * 0.2) {
+            let reach = if hold[i].is_some() { d * 1.6 } else { far };
+            let (mut out, mut room) = (Vec::new(), reach);
+            if let Some((_, l)) = hold[i].as_ref().filter(|h| rest && dist(h.0, x[i]) < d * 0.4) {
                 return (l.clone(), free[i], false);
             }
             let skip = free[i] - pace > step + d * 1.5;
             for k in limp.iter().chain(if skip { &[] } else { &hard[..] }).copied() {
                 let w = &walls[k];
-                let Some(t) = w.feel(k as u32, &at[k], prev[i], x[i], far + step, d * 0.5) else { continue };
+                let Some(t) = w.feel(k as u32, &at[k], prev[i], x[i], reach + step, d * 0.5) else { continue };
                 if !w.bends() {
                     room = room.min(t.gap.max(0.0));
                 }

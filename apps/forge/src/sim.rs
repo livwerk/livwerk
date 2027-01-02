@@ -67,6 +67,7 @@ pub struct Sheet {
     pub of: Soft,
     pub cloth: Cloth,
     pub dry: Fabric,
+    pub nodes: Vec<u32>,
 }
 
 #[derive(Clone)]
@@ -199,6 +200,7 @@ impl World<'_> {
         let mut now = self.cast.at(0.0);
         self.warm(&now);
         let mut guard = Guard::default();
+        let mut cost = [0f64; 5];
         for f in 0..frames {
             for l in &self.lumps {
                 let x = if l.broke.is_some() { GONE } else { self.whole(l.body, l.centre) };
@@ -234,25 +236,32 @@ impl World<'_> {
             }
             for k in 0..EVERY {
                 let t = (f * EVERY + k) as f32 * DT;
+                let mut clock = std::time::Instant::now();
+                let mut lap = |k: usize| { cost[k] += clock.elapsed().as_secs_f64(); clock = std::time::Instant::now(); };
                 let next = self.cast.at(t + DT);
                 self.flesh(t + DT);
                 let before: Vec<Xf> = if self.sheets.is_empty() && self.ropes.is_empty() && self.tanks.is_empty() { Vec::new() } else { self.rides.iter().map(|r| self.pose(r, &now)).collect() };
                 let tied: Vec<Xf> = self.leads.iter().map(|r| self.pose(r, &now)).collect();
+                lap(0);
                 self.drive(t + DT, &next);
                 self.wobble(t, &now, &next);
+                lap(1);
                 self.hits.before(&self.w, &self.lumps, &self.bits);
                 self.w.step();
                 self.hits.after(t + DT, &self.w, &self.cast, &self.lumps);
                 self.burst(t + DT);
+                lap(2);
                 self.drape(t, &before, &tied, &now, &next);
+                lap(3);
                 self.flow(t, &before, &next);
+                lap(4);
                 now = next;
             }
         }
-        self.finish(fps, keys, soft, guard)
+        self.finish(fps, keys, soft, guard, cost)
     }
 
-    fn finish(mut self, fps: f32, mut keys: BTreeMap<String, Vec<Xf>>, soft: BTreeMap<String, Vec<Vec<V3>>>, guard: Guard) -> Done {
+    fn finish(mut self, fps: f32, mut keys: BTreeMap<String, Vec<Xf>>, soft: BTreeMap<String, Vec<Vec<V3>>>, guard: Guard, cost: [f64; 5]) -> Done {
         let slow = |h: RigidBodyHandle| { let b = &self.w.bodies[h]; len(v3(b.linvel())) < 0.06 };
         let calm = self.lumps.iter().filter(|l| l.live && l.broke.is_none()).all(|l| slow(l.body)) && self.bits.iter().all(|b| slow(b.2));
         let lost = keys.iter().filter(|(_, l)| l.last().is_some_and(|x| *x != GONE && (!x.t[1].is_finite() || x.t[1] < -40.0))).map(|(k, _)| k.clone()).chain(soft.iter().filter(|(_, l)| l.last().is_some_and(|x| x.iter().any(|p| !p[1].is_finite() || p[1] < -40.0))).map(|(k, _)| k.clone())).collect();
@@ -282,6 +291,6 @@ impl World<'_> {
         for s in &self.sheets {
             told.insert(s.of.id.clone(), json!({"kind": "cloth", "landed": time(s.of.landed), "still": time(s.of.calm), "stretch": r(s.of.worst[0]), "deep": r(s.of.worst[1]), "crossings": engine_core_sim::cloth_feel::crossings(&s.cloth)}));
         }
-        Done { motions, shards, breaks: self.lumps.iter().filter_map(|l| Some((l.ids[0].clone(), l.broke?))).collect(), calm, lost, told: json!({"soft": told, "hits": self.hits.out, "fault": guard.faults.first().map(|f| f.say())}), pours, wets }
+        Done { motions, shards, breaks: self.lumps.iter().filter_map(|l| Some((l.ids[0].clone(), l.broke?))).collect(), calm, lost, told: json!({"cost": cost.map(|x| (x * 100.0).round() / 100.0), "soft": told, "hits": self.hits.out, "fault": guard.faults.first().map(|f| f.say())}), pours, wets }
     }
 }

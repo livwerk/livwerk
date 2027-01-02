@@ -82,7 +82,7 @@ impl Pour {
             let key = id as f32 * self.grain;
             let sway = engine_core_mesh::noise::perlin([key * 42.0, (id >> 20) as f32 * 7.3, 0.5], 11) + 0.6 * engine_core_mesh::noise::perlin([key * 110.0, 3.1, 0.5], 12);
             let thin = fm::sqrtf((spout[1] / speed).min(1.0));
-            let r = (spout[0] * thin * (1.0 + sway * (0.12 + 1.9 * age * age).min(0.75))).max(self.grain * 0.16);
+            let r = (spout[0] * thin * (1.0 + sway * (0.04 + 2.4 * (age - 0.2).max(0.0).powi(2)).min(0.7))).max(self.grain * 0.16);
             if let Some((_, a, aw, ar)) = last.filter(|o| o.0 + 1 == id) {
                 let far = dist(a, p);
                 let steps = (far / (self.cell * 0.9)).ceil().clamp(1.0, 60.0) as usize;

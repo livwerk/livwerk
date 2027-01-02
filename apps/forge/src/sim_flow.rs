@@ -7,7 +7,7 @@ use engine_core_mesh::v::*;
 use engine_core_sim::liquid::{Brew, Liquid};
 use engine_core_sim::spout::{Crown, Spout};
 use engine_core_sim::wall::Place;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 pub struct Tank {
@@ -99,6 +99,7 @@ impl World<'_> {
                 continue;
             }
             let grain = k.liquid.of.grain;
+            let mut drunk = BTreeSet::new();
             for m in &k.liquid.marks {
                 let owns = &self.owners[m.wall as usize];
                 let i = owns.partition_point(|o| o.0 <= m.tri).saturating_sub(1);
@@ -108,6 +109,16 @@ impl World<'_> {
                 let v = mesh.tri((m.tri - from) as usize % mesh.nt().max(1));
                 let p = self.walls[m.wall as usize].tri(m.tri as usize);
                 let q = at[m.wall as usize].back[1].point(m.at);
+                if self.walls[m.wall as usize].limp {
+                    let full = v.iter().map(|i| d.wet.marks[*i][2]).sum::<f32>() / 3.0;
+                    let odd = engine_core_mesh::noise::hash3(m.who as i32, (t * 120.0) as i32, 1, 9) as f32 / u32::MAX as f32;
+                    if full < 0.97 && odd < 0.3 * (1.0 - full) + 0.02 && drunk.insert(m.who) {
+                        let area = len(cross(sub(p[1], p[0]), sub(p[2], p[0]))) * 0.5;
+                        let more = grain * grain * grain / 0.0005 / area.max(1e-9) * 0.5;
+                        v.iter().for_each(|i| { let e = &mut d.wet.marks[*i]; *e = [e[0].min(t), t, (e[2] + more).min(1.6)]; });
+                    }
+                    continue;
+                }
                 for (i, c) in v.iter().zip(p) {
                     let near = 1.0 - dist(q, c) / (grain * 3.5);
                     if near > 0.0 {
@@ -116,12 +127,30 @@ impl World<'_> {
                     }
                 }
             }
+            k.liquid.drop(&drunk);
         }
     }
 
     pub fn soak(&mut self, t: f32) {
         for s in &mut self.sheets {
-            if let Some(d) = self.damps.get(&s.of.id) {
+            if let Some(d) = self.damps.get_mut(&s.of.id) {
+                let l = &mut d.wet.marks;
+                for _ in 0..3 {
+                    for (a, b, _) in &s.cloth.pull {
+                        let (a, b) = (s.nodes[*a as usize] as usize, s.nodes[*b as usize] as usize);
+                        let more = (l[a][2] - l[b][2]) * 0.12;
+                        if more.abs() > 0.004 {
+                            let (from, to) = if more > 0.0 { (a, b) } else { (b, a) };
+                            l[from][2] -= more.abs();
+                            l[to][2] += more.abs();
+                            l[to][0] = l[to][0].min(t);
+                            l[to][1] = l[to][1].max(l[from][1]);
+                        }
+                    }
+                }
+                for (i, c) in s.of.class.iter().enumerate() {
+                    l[i] = l[s.nodes[*c as usize] as usize];
+                }
                 let l = d.wet.at(t);
                 let much = l.iter().sum::<f32>() / l.len().max(1) as f32;
                 s.cloth.soak(&s.dry, much);

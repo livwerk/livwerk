@@ -14,7 +14,7 @@ const iron = look({ color: "#33363a", metal: 0.85, rough: 0.5 })
 const grass = look({ color: "#6f8a45", rough: 0.97, on: [{ noise: 260, color: "#566f34", mix: 0.6 }, { noise: 30, color: "#8a9d55", mix: 0.35, bump: 2 }] })
 
 const lawn = cyl("lawn", { radius: 1.9, height: 0.09, round: 0.035, mat: grass }).at([0, -0.09, 0])
-const worn = cyl("worn patch", { radius: 0.5, height: 0.006, round: 0.003, mat: look({ color: "#8d7450", rough: 1, on: { noise: 60, color: "#70592f", mix: 0.5 } }) }).grow([1.1, 1, 1.25]).center([0, 0.001, 0], { through: true })
+ball("worn patch", { radius: [0.5, 0.02, 0.66], noise: { amount: 0.012, freq: 7 }, mat: look({ color: "#8d7450", rough: 1, on: [{ noise: 60, color: "#70592f", mix: 0.5 }, { noise: 240, color: "#7c7a45", mix: 0.45 }] }) }).center([0, -0.008, 0], { through: true })
 
 const top = high - 0.05, reach = 0.62
 const frames = both((side, s) => {
@@ -60,7 +60,7 @@ const blade = (name, lean, tone) => {
   return solid(name, { pos, tris, mat: look({ color: tone, rough: 0.9, each: { color: 0.12 } }) })
 }
 const feet = [1, -1].flatMap((s) => [1, -1].map((z) => ({ path: [[s * (wide / 2 + 0.13), z * reach], [s * (wide / 2 + 0.128), z * reach * 0.97]], width: 0.15 })))
-crowd("grass", [[blade("blade", 0.014, "#7d9a4a"), 3], [blade("bent blade", 0.034, "#8fa658"), 2]], { on: lawn.top, count: 9000, scale: [0.6, 1.5], turn: "any", lean: 10, sink: 0, clump: 0.45, avoid: [{ path: [[-0.1, -0.5], [-0.1, 0.5]], width: 0.8 }, ...feet], seed: 4 })
+crowd("grass", [[blade("blade", 0.014, "#7d9a4a"), 3], [blade("bent blade", 0.034, "#8fa658"), 2]], { on: lawn.top, count: 9000, scale: [0.6, 1.5], turn: "any", lean: 10, sink: 0, clump: 0.45, avoid: [{ path: [[-0.1, -0.5], [-0.1, 0.5]], width: 0.52 }, ...feet], seed: 4 })
 
 seat.physics({ mass: 2.4, friction: 0.7 })
 lantern.body.physics({ mass: 0.7 })

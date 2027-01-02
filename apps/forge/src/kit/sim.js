@@ -109,7 +109,7 @@
       if (!d) throw new Error("inside expects what pour or splash returned, then a part: run.inside(water, cup, 2)");
       return API.forge.call("sim.share", { id: liquid.id, t, low: [0, 1, 2].map((k) => Math.min(...l.map((b) => b.lo[k])) - d), high: [0, 1, 2].map((k) => Math.max(...l.map((b) => b.hi[k])) + d) }).inside;
     };
-    return { inside, fault: r.told.fault ?? null, calm: r.calm, cached: r.cached, ms: r.ms, breaks: r.breaks, hits, at, of: (x) => parts(x)[0] ?? null, landed: (x) => parts(x)[0]?.landed ?? hits(x)[0]?.time ?? null };
+    return { inside, fault: r.told.fault ?? null, calm: r.calm, cached: r.cached, ms: r.ms, cost: r.told.cost, breaks: r.breaks, hits, at, of: (x) => parts(x)[0] ?? null, landed: (x) => parts(x)[0]?.landed ?? hits(x)[0]?.time ?? null };
   };
   API.simulate = (secs = 4) => {
     if (!list.length && !K.cords.length && !K.wetting()) throw new Error("simulate requires a prior go(part, { fall: true }), cloth or jelly, a rope, pour or splash");

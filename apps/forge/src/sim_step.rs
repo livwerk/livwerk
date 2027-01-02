@@ -106,6 +106,7 @@ impl World<'_> {
         let at: Vec<Place> = self.rides.iter().zip(before).map(|(r, a)| Place::new(*a, self.pose(r, next))).collect();
         let leads: Vec<Place> = self.leads.iter().zip(tied).map(|(r, a)| Place::new(*a, self.pose(r, next))).collect();
         self.swing(t, &at, &leads);
+        let was: Vec<Vec<V3>> = if self.sheets.len() > 1 { self.sheets.iter().map(|s| s.cloth.x.clone()).collect() } else { Vec::new() };
         let (walls, air, many) = (&self.walls, &self.air, self.sheets.len() > 1);
         let one = |s: &mut Sheet| {
             let (a, z) = (&now[s.of.lead], &next[s.of.lead]);
@@ -134,8 +135,24 @@ impl World<'_> {
             let _ = many;
             self.sheets.iter_mut().for_each(one);
         }
+        let span = |s: &Sheet| s.cloth.x.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, *p), vmax(h, *p)));
+        let near = |p: &(V3, V3), q: &(V3, V3), gap: f32| (0..3).all(|c| p.0[c] < q.1[c] + gap && p.1[c] > q.0[c] - gap);
+        for i in 0..self.sheets.len() {
+            let (head, tail) = self.sheets.split_at_mut(i + 1);
+            let a = &mut head[i];
+            for (k, b) in tail.iter_mut().enumerate() {
+                if a.of.live && b.of.live && near(&span(a), &span(b), 0.03) {
+                    engine_core_sim::cloth_feel::meet(&mut a.cloth, &mut b.cloth, (&was[i], &was[i + 1 + k]));
+                }
+            }
+        }
+        let wet = self.tanks.iter().flat_map(|k| &k.liquid.x).fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, *p), vmax(h, *p)));
         for s in &self.sheets {
             if let Some(k) = s.of.wall {
+                if !near(&span(s), &wet, 0.1) {
+                    self.walls[k as usize].park();
+                    continue;
+                }
                 let m = &self.cast.st.objs[&s.of.id].mesh;
                 self.walls[k as usize].reshape((0..m.nt()).map(|t| m.tri(t).map(|i| s.cloth.x[s.of.class[i] as usize])));
             }
