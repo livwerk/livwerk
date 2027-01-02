@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { activeView, sceneInfo, sceneStage } from '../active'
 import { Display, type DisplayOptions } from '../display'
+import { thickness } from '../cutout'
 import { type Model, boxOf, freeModel, makeLoader, readModel } from '../model'
 import { picked, sides, standing } from '../framing'
 import { operable } from '../operate'
@@ -218,7 +219,10 @@ export class LiveStage {
     const old = this.model
     model.root.traverse(o => {
       if (!(o instanceof T.Mesh)) return
-      for (const m of [o.material].flat()) if (m.map) m.map.anisotropy = live.grade.anisotropy
+      for (const m of [o.material].flat()) if (m.map) {
+        m.map.anisotropy = live.grade.anisotropy
+        if (m.alphaTest) m.opacityNode = thickness(m.map)
+      }
     })
     this.display?.dispose()
     const phase = fresh || !this.player?.secs ? 0 : this.player.time / this.player.secs
