@@ -63,6 +63,9 @@ impl Film {
     pub fn clean(&mut self, _: usize, _: &[(usize, f32)], _: f32, _: f32, _: bool) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
+    pub fn settle(&mut self, _: usize, _: Option<usize>, _: f32) -> Result<(), String> {
+        Err(NOT_BUILT.into())
+    }
     pub fn frame(&self, _: usize) -> Result<Frame, String> {
         Err(NOT_BUILT.into())
     }

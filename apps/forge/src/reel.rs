@@ -15,6 +15,8 @@ use engine_core_trace::{Camera, Frame, Setup, Shot, display};
 use std::collections::VecDeque;
 use std::time::Instant;
 
+const OPENING: u32 = 4;
+
 struct Eyes(Vec<Vec<f32>>);
 
 impl Eyes {
@@ -67,10 +69,10 @@ impl Look<'_> {
         s
     }
 
-    fn keep(&mut self, fr: Option<Frame>, (t, cam): (f32, Camera), view: Option<&View>, still: bool) -> Result<Kept, ApiError> {
+    fn keep(&mut self, fr: Option<Frame>, (t, cam): (f32, Camera), view: Option<&View>, (still, weight): (bool, u32)) -> Result<Kept, ApiError> {
         let air = std::mem::take(&mut self.air);
         match (&mut self.rig, fr) {
-            (Rig::Fast(r), _) => r.take(&self.cast, &Take { set: &self.set, view, size: self.size, still }, (t, cam), air).map(Kept::Hard).map_err(|e| ApiError::new("gpu", e)),
+            (Rig::Fast(r), _) => r.take(&self.cast, &Take { set: &self.set, view, size: self.size, still, weight: weight as f32 }, (t, cam), air).map(Kept::Hard).map_err(|e| ApiError::new("gpu", e)),
             (_, Some(fr)) => {
                 let fr = clean(fr, &cam, &self.set, view, if self.strength > 0.0 { self.strength } else { 0.0 });
                 Ok(Kept::Soft(Box::new(fr), Mark { slot: 0, cam, at: self.cast.at(t), air }))
@@ -225,7 +227,7 @@ fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32)
         crate::gpu::guard(|| {
             let live = crate::gpu::live(&Look::shot(&cast.sc.sc, &set, bounces, 1, back), &cast.sc, &hair, &parts, &cast.live(), w, h)?;
             let film = if film { Some(Box::new(crate::gpu::Film::new(w, h, args::b(a, "ai", true))?)) } else { None };
-            Ok((reel_fast::Rig { live: Box::new(live), film, slot: 0, scale: None }, crate::gpu::describe()?))
+            Ok((reel_fast::Rig { live: Box::new(live), film, slot: 0, last: None, scale: None }, crate::gpu::describe()?))
         })
     };
     let (rig, device, fallback) = match fast {
@@ -272,7 +274,7 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     if still {
         let cam = eyes.at(0.0);
         let fr = look.frame(&[(from, cam)], spp * 4, 1, 0)?;
-        let one = look.keep(fr, (from, cam), view.as_ref(), true)?;
+        let one = look.keep(fr, (from, cam), view.as_ref(), (true, 1))?;
         let px = out.paint(&[&one], 0, &mut look)?;
         #[cfg(not(target_arch = "wasm32"))]
         (0..n).try_for_each(|i| out.put(i, &px))?;
@@ -292,10 +294,11 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
                 (from + q / fps, eyes.at(q))
             }).collect();
             let t1 = Instant::now();
-            let fr = look.frame(&list, spp, 1 + f as u32 * 7919, f % 5)?;
+            let weight = if f == 0 && reach > 0 { OPENING } else { 1 };
+            let fr = look.frame(&list, spp * weight, 1 + f as u32 * 7919, f % 5)?;
             out.cost[0] += t1.elapsed().as_secs_f64();
             let t1 = Instant::now();
-            ring.push_back(look.keep(fr, list[0], view.as_ref(), reach == 0)?);
+            ring.push_back(look.keep(fr, list[0], view.as_ref(), (reach == 0, weight))?);
             out.cost[1] += t1.elapsed().as_secs_f64();
             let first = f + 1 - ring.len();
             let upto = if f + 1 == n { n } else { (f + 1).saturating_sub(reach) };

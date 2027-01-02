@@ -19,6 +19,7 @@ impl Pipes {
             "aim" => include_str!("film_aim.wgsl"),
             "calm" => include_str!("film_calm.wgsl"),
             "blend" | "smooth_" => include_str!("clean.wgsl"),
+            "settle" => include_str!("film_settle.wgsl"),
             "show" => include_str!("film_show.wgsl"),
             "whole" => include_str!("film_whole.wgsl"),
             _ => include_str!("film_glow.wgsl"),

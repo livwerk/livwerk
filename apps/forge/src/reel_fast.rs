@@ -19,6 +19,7 @@ pub struct Rig {
     pub live: Box<Live>,
     pub film: Option<Box<Film>>,
     pub slot: usize,
+    pub last: Option<usize>,
     pub scale: Option<f32>,
 }
 
@@ -27,6 +28,7 @@ pub struct Take<'a> {
     pub view: Option<&'a View>,
     pub size: (u32, u32),
     pub still: bool,
+    pub weight: f32,
 }
 
 impl Cast<'_> {
@@ -76,6 +78,8 @@ impl Rig {
         let at = cast.at(t);
         let film = self.film.as_mut().ok_or("The film is not set up")?;
         film.take(&self.live, self.slot, a.set, Step { cam, at: at.clone(), time: t, kinds }, photo.as_deref())?;
+        film.settle(self.slot, self.last, a.weight)?;
+        self.last = (!a.still).then_some(self.slot);
         Ok(Mark { slot: self.slot, cam, at, air })
     }
 }
