@@ -44,39 +44,36 @@ impl Uf {
 pub fn weld(pos: &[V3], tol: f32) -> Weld {
     let n = pos.len();
     let mut uf = Uf((0..n as u32).collect());
+    let (wide, near, tol2) = (tol * 16.0, tol * 1.001, tol * tol);
     let cell = |p: V3| -> [i64; 3] {
         if tol > 0.0 {
-            [0, 1, 2].map(|k| fm::floorf(p[k] / tol) as i64)
+            p.map(|x| fm::floorf(x / wide) as i64)
         } else {
-            [0, 1, 2].map(|k| (p[k] + 0.0).to_bits() as i64)
+            p.map(|x| (x + 0.0).to_bits() as i64)
         }
     };
-    let keys: Vec<[i64; 3]> = pos.iter().map(|p| cell(*p)).collect();
-    let mut order: Vec<u32> = (0..n as u32).collect();
-    order.sort_by_key(|i| (keys[*i as usize], *i));
-    if tol <= 0.0 {
-        for w in order.windows(2) {
-            if keys[w[0] as usize] == keys[w[1] as usize] {
-                uf.union(w[0], w[1]);
-            }
+    let mut order: Vec<([i64; 3], u32)> = pos.iter().enumerate().map(|(i, p)| (cell(*p), i as u32)).collect();
+    order.sort_unstable();
+    for run in order.chunk_by(|a, b| a.0 == b.0) {
+        if tol <= 0.0 {
+            run.iter().for_each(|x| uf.union(run[0].1, x.1));
+            continue;
         }
-    } else {
-        let sorted: Vec<[i64; 3]> = order.iter().map(|i| keys[*i as usize]).collect();
-        let tol2 = tol * tol;
-        for &i in &order {
-            let k = keys[i as usize];
-            for dx in -1..=1i64 {
-                for dy in -1..=1i64 {
-                    for dz in -1..=1i64 {
-                        let q = [k[0] + dx, k[1] + dy, k[2] + dz];
-                        let mut at = sorted.partition_point(|s| *s < q);
-                        while at < n && sorted[at] == q {
-                            let j = order[at];
-                            let d = sub(pos[i as usize], pos[j as usize]);
-                            if j < i && dot(d, d) <= tol2 {
-                                uf.union(i, j);
-                            }
-                            at += 1;
+        let same = |i: u32, j: u32| { let d = sub(pos[i as usize], pos[j as usize]); j < i && dot(d, d) <= tol2 };
+        for (k, (own, i)) in run.iter().enumerate() {
+            run[..k].iter().filter(|x| same(*i, x.1)).for_each(|x| uf.union(*i, x.1));
+            let p = pos[*i as usize];
+            let (lo, hi) = (cell(p.map(|x| x - near)), cell(p.map(|x| x + near)));
+            if lo == hi {
+                continue;
+            }
+            for x in lo[0]..=hi[0] {
+                for y in lo[1]..=hi[1] {
+                    for z in lo[2]..=hi[2] {
+                        let q = [x, y, z];
+                        if q != *own {
+                            let at = order.partition_point(|s| s.0 < q);
+                            order[at..].iter().take_while(|s| s.0 == q).filter(|s| same(*i, s.1)).for_each(|s| uf.union(*i, s.1));
                         }
                     }
                 }
@@ -97,16 +94,23 @@ pub struct Half {
 }
 
 pub fn halves(idx: &[u32], class: &[u32]) -> Vec<Half> {
-    let mut out = Vec::with_capacity(idx.len());
-    for (t, tri) in idx.chunks_exact(3).enumerate() {
-        for k in 0..3 {
-            let (a, b) = (class[tri[k] as usize], class[tri[(k + 1) % 3] as usize]);
-            if a != b {
-                out.push(Half { lo: a.min(b), hi: a.max(b), tri: t as u32, corner: k as u8, fwd: a < b });
-            }
-        }
+    let all = || idx.chunks_exact(3).enumerate().flat_map(|(t, tri)| (0..3).filter_map(move |k| {
+        let (a, b) = (class[tri[k] as usize], class[tri[(k + 1) % 3] as usize]);
+        (a != b).then(|| Half { lo: a.min(b), hi: a.max(b), tri: t as u32, corner: k as u8, fwd: a < b })
+    }));
+    let most = idx.iter().map(|v| class[*v as usize] as usize + 1).max().unwrap_or(0);
+    if most > idx.len() * 4 {
+        let mut out: Vec<Half> = all().collect();
+        out.sort_unstable();
+        return out;
     }
-    out.sort();
+    let mut start = vec![0u32; most + 1];
+    all().for_each(|h| start[h.lo as usize + 1] += 1);
+    (0..most).for_each(|i| start[i + 1] += start[i]);
+    let mut at = start.clone();
+    let mut out = vec![Half { lo: 0, hi: 0, tri: 0, corner: 0, fwd: false }; start[most] as usize];
+    all().for_each(|h| { let k = &mut at[h.lo as usize]; out[*k as usize] = h; *k += 1 });
+    start.windows(2).for_each(|w| out[w[0] as usize..w[1] as usize].sort_unstable());
     out
 }
 

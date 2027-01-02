@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { cameraPosition, float, mix, normalView, normalWorld, output, positionWorld, smoothstep, texture, uniform, vec3, vec4, wgslFn } from 'three/tsl'
 import { type StyleSpec, direction, num, tint } from './pack'
+import { thickness } from '../cutout'
 import { tones } from './tones.wgsl'
 
 type Node<X extends string> = T.Node<X>
@@ -172,7 +173,7 @@ export function flatMaterial(spec: StyleSpec, source: T.Material, extra?: Extra,
     const own = palette(from.map), tone = (i: number) => vec4(...(own?.[i] ? [...own[i], 1] : [0, 0, 0, 0]) as [number, number, number, number])
     const plain = own?.length ? simplify(sample.rgb, tone(0), tone(1), tone(2)) as unknown as Node<'vec3'> : sample.rgb
     albedo = (albedo as unknown as { mul(x: Node<'vec3'>): Node<'vec3'> }).mul(plain)
-    if (from.alphaTest) made.opacityNode = (texture(from.map) as unknown as { a: Node<'float'> }).a
+    if (from.alphaTest) made.opacityNode = (texture(from.map) as unknown as { a: { mul(x: unknown): Node<'float'> } }).a.mul(thickness(from.map))
   }
   made.colorNode = albedo
   const glow = from.emissive?.clone().multiplyScalar(from.emissiveIntensity ?? 1) ?? new T.Color(0)

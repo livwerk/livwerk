@@ -51,7 +51,7 @@ struct Net {
     all: usize,
 }
 
-pub type Row = Vec<(usize, f64)>;
+pub type Row<const N: usize = 1> = Vec<(usize, [f64; N])>;
 
 pub fn ders(n: usize, t: f64) -> (usize, [[f64; 4]; 4]) {
     let spans = n - 3;
@@ -137,9 +137,15 @@ impl Net {
         }
     }
 
-    fn row(&self, u: f64, v: f64) -> Row {
-        let mut out = Vec::with_capacity(20);
-        self.rows(u, v, [(0, 0)], |_, i, w| out.push((i, w)));
+    fn row<const N: usize>(&self, u: f64, v: f64, want: [(usize, usize); N]) -> Row<N> {
+        let (mut out, mut at) = (Row::with_capacity(20), [0; N]);
+        self.rows(u, v, want, |n, i, w| {
+            if n == 0 {
+                out.push((i, [0.0; N]));
+            }
+            out[at[n]].1[n] = w;
+            at[n] += 1;
+        });
         out
     }
 
@@ -167,12 +173,9 @@ impl Net {
         let [lu, lv] = self.size;
         const BEND: [(usize, usize); 7] = [(3, 0), (2, 1), (1, 2), (0, 3), (2, 0), (1, 1), (0, 2)];
         let cost: [f64; 7] = core::array::from_fn(|n| [1.0, 3.0, 3.0, 1.0, 0.02, 0.04, 0.02][n] * lu * lv / (lu.powi(BEND[n].0 as i32) * lv.powi(BEND[n].1 as i32)).powi(2));
-        let mut rows: [Row; 7] = Default::default();
         for (u, wu) in &us {
             for (v, wv) in &vs {
-                rows.iter_mut().for_each(Vec::clear);
-                self.rows(*u, *v, BEND, |n, i, w| rows[n].push((i, w)));
-                rows.iter().zip(cost).for_each(|(r, k)| m.add(r, wu * wv * k));
+                m.add(&self.row(*u, *v, BEND), cost.map(|k| wu * wv * k));
             }
         }
         m
@@ -189,39 +192,39 @@ impl Skyline {
     pub fn new(n: usize) -> Skyline {
         Skyline { from: (0..n).collect(), rows: vec![vec![0.0]; n] }
     }
-    pub fn add(&mut self, r: &Row, w: f64) {
+    pub fn add<const N: usize>(&mut self, r: &Row<N>, w: [f64; N]) {
+        let low = r.iter().map(|x| x.0).min().unwrap_or(0);
         for (i, a) in r {
+            let (row, from) = (&mut self.rows[*i], &mut self.from[*i]);
+            if low < *from {
+                row.splice(0..0, std::iter::repeat_n(0.0, *from - low));
+                *from = low;
+            }
             for (j, b) in r.iter().filter(|x| x.0 <= *i) {
-                if *j < self.from[*i] {
-                    let more = self.from[*i] - j;
-                    self.rows[*i].splice(0..0, std::iter::repeat_n(0.0, more));
-                    self.from[*i] = *j;
-                }
-                let k = j - self.from[*i];
-                self.rows[*i][k] += a * b * w;
+                row[j - *from] = (0..N).fold(row[j - *from], |s, n| s + a[n] * b[n] * w[n]);
             }
         }
     }
     pub fn solve(mut self, b: &mut [P3]) {
-        let n = self.rows.len();
-        for i in 0..n {
-            let (done, rest) = self.rows.split_at_mut(i);
-            let (row, fi) = (&mut rest[0], self.from[i]);
-            for j in fi..i {
-                let fj = self.from[j];
-                let lo = fi.max(fj);
-                let s = along(&row[lo - fi..j - fi], &done[j][lo - fj..j - fj]);
-                row[j - fi] = (row[j - fi] - s) / done[j][j - fj];
+        let (n, from) = (self.rows.len(), &self.from);
+        for j in 0..n {
+            let (done, rest) = self.rows.split_at_mut(j + 1);
+            let (q, fj) = (&mut done[j], from[j]);
+            let k = j - fj;
+            q[k] = (q[k] - along(&q[..k], &q[..k])).max(1e-300).sqrt();
+            for (row, fi) in rest.iter_mut().zip(&from[j + 1..]).filter(|x| *x.1 <= j) {
+                let lo = fj.max(*fi);
+                row[j - fi] = (row[j - fi] - along(&row[lo - fi..j - fi], &q[lo - fj..k])) / q[k];
             }
-            let s = along(&row[..i - fi], &row[..i - fi]);
-            row[i - fi] = (row[i - fi] - s).max(1e-300).sqrt();
+        }
+        for (i, (row, fi)) in self.rows.iter().zip(from).enumerate() {
             for k in 0..3 {
-                let s: f64 = (fi..i).map(|j| row[j - fi] * b[j][k]).sum();
+                let s: f64 = (*fi..i).map(|j| row[j - fi] * b[j][k]).sum();
                 b[i][k] = (b[i][k] - s) / row[i - fi];
             }
         }
         for i in (0..n).rev() {
-            let (row, fi) = (&self.rows[i], self.from[i]);
+            let (row, fi) = (&self.rows[i], from[i]);
             let x = b[i].map(|v| v / row[i - fi]);
             b[i] = x;
             for j in fi..i {
@@ -232,12 +235,9 @@ impl Skyline {
 }
 
 fn along(a: &[f64], b: &[f64]) -> f64 {
-    let (x, y) = (a.chunks_exact(8), b.chunks_exact(8));
-    let rest: f64 = x.remainder().iter().zip(y.remainder()).map(|(x, y)| x * y).sum();
-    let mut lanes = [0f64; 8];
-    for (x, y) in x.zip(y) {
-        (0..8).for_each(|k| lanes[k] += x[k] * y[k]);
-    }
+    let ((x, p), (y, q)) = (a.as_chunks::<8>(), b.as_chunks::<8>());
+    let rest: f64 = p.iter().zip(q).map(|(x, y)| x * y).sum();
+    let lanes = x.iter().zip(y).fold([0f64; 8], |l, (x, y)| std::array::from_fn(|k| l[k] + x[k] * y[k]));
     lanes.iter().sum::<f64>() + rest
 }
 
@@ -335,7 +335,7 @@ fn settle(net: &Net, start: &[Dot], guides: &[Line], step: f64) -> (f64, Vec<P3>
     let mean = |m: &Skyline| m.rows.iter().map(|r| r[r.len() - 1]).sum::<f64>() / net.all as f64;
     let mut w = vec![0f64; own];
     let mut data = Skyline::new(net.all);
-    dots.iter().for_each(|d| data.add(&net.row(d.u, d.v), 1.0));
+    dots.iter().for_each(|d| data.add(&net.row(d.u, d.v, [(0, 0)]), [1.0]));
     let first = mean(&stiff) / mean(&data).max(1e-12);
     w.fill(first);
     let mut idle = 0;
@@ -344,12 +344,12 @@ fn settle(net: &Net, start: &[Dot], guides: &[Line], step: f64) -> (f64, Vec<P3>
         let mut a = stiff.clone();
         let mut b = vec![[0f64; 3]; net.all];
         for i in 0..net.all {
-            a.add(&vec![(i, 1.0)], 1e-9);
+            a.add(&vec![(i, [1.0])], [1e-9]);
         }
         for (d, w) in dots.iter().zip(&w) {
-            let r = net.row(d.u, d.v);
-            r.iter().for_each(|(i, k)| (0..3).for_each(|c| b[*i][c] += k * d.p[c] * w));
-            a.add(&r, *w);
+            let r = net.row(d.u, d.v, [(0, 0)]);
+            r.iter().for_each(|(i, k)| (0..3).for_each(|c| b[*i][c] += k[0] * d.p[c] * w));
+            a.add(&r, [*w]);
         }
         a.solve(&mut b);
         if !sane(&b) {
