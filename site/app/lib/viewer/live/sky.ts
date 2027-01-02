@@ -64,7 +64,7 @@ export class Dome {
   private size: [number, number]
   heaven?: Heaven
 
-  constructor(private scene: T.Scene, private device: GPUDevice, size: [number, number]) {
+  constructor(private scene: T.Scene, private device: GPUDevice, size: [number, number], private bolt: T.Node<'float'>) {
     this.size = size
   }
 
@@ -78,7 +78,7 @@ export class Dome {
     if (same) return this.heaven!.set(sky as Air)
     this.clear()
     if (sky.kind === 'air') {
-      this.heaven = new Heaven(this.device, sky, size)
+      this.heaven = new Heaven(this.device, sky, size, this.bolt)
       this.scene.add(this.heaven.mesh)
       this.scene.environment = this.heaven.gpu.env
       this.scene.fogNode = this.heaven.haze()

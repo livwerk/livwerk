@@ -31,7 +31,10 @@ export const meter: Step = {
           weight += w
         }
         const mean = 2 ** (sum / weight)
-        if (Number.isFinite(mean)) goal = Math.min(plan.high, Math.max(plan.low, plan.key / mean))
+        if (Number.isFinite(mean)) {
+          const want = plan.key / mean
+          goal = Math.min(plan.high, Math.max(plan.low, want > 2 ? 2 * Math.sqrt(want / 2) : want))
+        }
       }, () => {}).finally(() => { busy = false })
     })
     return null

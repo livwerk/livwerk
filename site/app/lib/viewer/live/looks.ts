@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import type { Live } from './live'
+import { natural } from './nature'
 import type { Patch, Setting } from './setting'
 import type { Step } from './steps'
 
@@ -28,6 +29,7 @@ export class Looks {
     const surface = this.live.setting.surfaces[source.name]
     let next = this.style?.material?.(source, mesh, this.live)
     if (!next && surface) next = Object.assign(source.clone(), surface)
+    next ??= this.style?.material ? undefined : natural(source, mesh, this.live)
     if (!next) return source
     const made = next
     this.made.set(source, made)
@@ -62,7 +64,7 @@ export class Looks {
   }
 
   use(style: Style | null) {
-    const plan = JSON.stringify(this.live.setting.surfaces)
+    const { surfaces, rain, sky } = this.live.setting, plan = JSON.stringify([surfaces, !!rain, sky.kind, this.live.cover?.id])
     if (style === this.style && plan === this.plan) return
     for (const b of this.live.blocks) this.undress(b.root)
     this.forget()

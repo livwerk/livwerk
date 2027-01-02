@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import { mix, mx_noise_float, output, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
-import { sunlight, toward } from './air/air'
+import { type Air, sunlight, toward } from './air/air'
 import type { Heaven } from './air/heaven'
 import type { Setting } from './setting'
 import { SunShadow } from './shadow'
@@ -53,12 +53,8 @@ export class Lights {
     this.cast(s, size, heaven, wet, water)
     const { sun, fill, bounce } = this, light = s.sun
     sun.target.position.set(...light.target)
-    if (s.sky.kind === 'air') {
-      const d = toward(s.sky.sun.azimuth, s.sky.sun.up), beam = sunlight(s.sky)
-      sun.color.setRGB(...beam)
-      sun.intensity = 1
-      sun.position.set(...d).multiplyScalar(light.depth / 2).add(sun.target.position)
-    } else {
+    if (s.sky.kind === 'air') this.aim(s.sky, light.depth)
+    else {
       sun.color.set(light.color)
       sun.intensity = light.power
       sun.position.set(...light.at)
@@ -84,6 +80,13 @@ export class Lights {
       lamp.position.set(...l.at)
     })
     this.ground(s, s.sky.kind === 'studio' ? dome.backdrop() : undefined)
+  }
+
+  aim(sky: Air, depth: number) {
+    const { sun } = this
+    sun.color.setRGB(...sunlight(sky))
+    sun.intensity = 1
+    sun.position.set(...toward(sky.sun.azimuth, sky.sun.up)).multiplyScalar(depth / 2).add(sun.target.position)
   }
 
   shade(box?: T.Box3) {

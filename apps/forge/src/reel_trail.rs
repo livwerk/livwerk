@@ -12,6 +12,7 @@ pub struct Trail {
     soft: BTreeMap<u32, Soft>,
     coats: BTreeMap<u32, Arc<Coat>>,
     lost: BTreeSet<u32>,
+    runs: BTreeMap<u32, (u32, Vec<[V3; 3]>)>,
 }
 
 struct Soft {
@@ -66,7 +67,9 @@ impl Trail {
             let flow = c.st.motions.get(id).and_then(|m| m.flow(t)).filter(|f| f.len() == pos.len());
             soft.insert(i as u32, Soft { first: c.sc.spans[i].0, pos: pos.iter().map(|p| at[i].point(*p)).collect(), idx, flow });
         }
-        Ok(Trail { time: t, soft, coats: coats.iter().map(|c| (c.obj, c.clone())).collect(), lost: c.loose() })
+        let runs: BTreeMap<u32, (u32, Vec<[V3; 3]>)> = c.streams(t).into_iter().map(|(i, v)| (i as u32, (c.sc.spans[i].0, v))).collect();
+        let lost = c.loose().into_iter().filter(|i| !runs.contains_key(i)).collect();
+        Ok(Trail { time: t, soft, coats: coats.iter().map(|c| (c.obj, c.clone())).collect(), lost, runs })
     }
 
     pub fn hairy(&self) -> bool {
@@ -78,7 +81,7 @@ impl Trail {
     }
 
     pub fn idle(&self) -> bool {
-        self.soft.is_empty() && self.coats.is_empty() && self.lost.is_empty()
+        self.soft.is_empty() && self.coats.is_empty() && self.lost.is_empty() && self.runs.is_empty()
     }
 }
 
@@ -92,6 +95,11 @@ pub fn aim(me: &Held, q: &Held, i: usize, p: V3, n: V3) -> Aim {
             (Some(x), Some(y)) => Aim::Loose(add(p, sub(y, x))),
             _ => Aim::Lost,
         };
+    }
+    if let Some((first, l)) = a.runs.get(&obj) {
+        let Some(v) = at[0].checked_sub(*first).and_then(|k| l.get(k as usize)) else { return Aim::Lost };
+        let [s, t] = spread(at[1]);
+        return Aim::Near(madd(p, add(add(mul(v[0], 1.0 - s - t), mul(v[1], s)), mul(v[2], t)), b.time - a.time), n);
     }
     let Some(x) = a.soft.get(&obj) else { return Aim::Rigid };
     if let Some(v) = x.flow.as_ref().and_then(|f| x.mix(f, at)) {
