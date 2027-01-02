@@ -5,9 +5,9 @@ use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::path::Path;
 
-#[cfg(target_feature = "atomics")]
+#[cfg(shared_memory)]
 mod crew;
-#[cfg(target_feature = "atomics")]
+#[cfg(shared_memory)]
 mod room;
 
 thread_local! {
@@ -55,7 +55,7 @@ pub extern "C" fn out() -> *const u8 {
 pub extern "C" fn boot(ptr: *mut u8, len: usize) -> usize {
     let ask = asked(ptr, len);
     RUN.with(|r| r.borrow_mut().take());
-    #[cfg(target_feature = "atomics")]
+    #[cfg(shared_memory)]
     crew::open();
     tell(Run::boot(&ask).map(|run| {
         RUN.with(|r| *r.borrow_mut() = Some(run));
@@ -97,7 +97,7 @@ pub extern "C" fn log(ptr: *mut u8, len: usize) {
 pub extern "C" fn finish(ptr: *mut u8, len: usize) -> i32 {
     let ask = asked(ptr, len);
     let code = RUN.with(|r| r.borrow_mut().take()).map_or(1, |run| run.finish(ask["error"].as_str().map(String::from)));
-    #[cfg(target_feature = "atomics")]
+    #[cfg(shared_memory)]
     crew::rest();
     code
 }
@@ -127,7 +127,7 @@ unsafe extern "C" {
 #[unsafe(no_mangle)]
 unsafe extern "C" fn _Znwm(n: usize) -> *mut u8 {
     let p = unsafe { malloc(n.max(1)) };
-    #[cfg(target_feature = "atomics")]
+    #[cfg(shared_memory)]
     room::reach(p, n);
     p
 }

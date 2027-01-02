@@ -1,7 +1,11 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::arch::wasm32::{memory_grow, memory_size};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 const PAGE: usize = 65536;
+const SPARE: usize = 32 << 20;
+
+static SEEN: AtomicUsize = AtomicUsize::new(0);
 
 struct Room;
 
@@ -21,9 +25,22 @@ pub fn reach(p: *mut u8, n: usize) {
     }
 }
 
+fn ahead() {
+    let (now, seen) = (memory_size::<0>(), SEEN.load(Relaxed));
+    if now > seen && SEEN.compare_exchange(seen, now, Relaxed, Relaxed).is_ok() {
+        let l = unsafe { Layout::from_size_align_unchecked(SPARE, 8) };
+        let p = unsafe { System.alloc(l) };
+        if !p.is_null() {
+            unsafe { System.dealloc(p, l) };
+        }
+        SEEN.fetch_max(memory_size::<0>(), Relaxed);
+    }
+}
+
 unsafe impl GlobalAlloc for Room {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         let p = unsafe { System.alloc(l) };
+        ahead();
         reach(p, l.size());
         p
     }
