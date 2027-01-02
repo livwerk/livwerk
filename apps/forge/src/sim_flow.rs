@@ -4,7 +4,10 @@ use crate::sim::{DT, World, num};
 use engine_api::{Value, json};
 use engine_core_mesh::noise::Rng;
 use engine_core_mesh::v::*;
-use engine_core_sim::liquid::{Brew, Liquid};
+use engine_core_sim::body::Body;
+use engine_core_sim::liquid::{Brew, Kick, Liquid};
+use engine_core_sim::liquid_feel::Guests;
+use engine_core_sim::jet::Jet;
 use engine_core_sim::spout::{Crown, Spout};
 use engine_core_sim::wall::Place;
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,6 +21,9 @@ pub struct Tank {
     born: Vec<f32>,
     pub frames: Vec<Vec<V3>>,
     pub landed: Option<f32>,
+    pub fills: Vec<(Vec<String>, f32)>,
+    pub fine: f32,
+    pub auto: bool,
 }
 
 pub struct Damp {
@@ -30,21 +36,17 @@ pub fn tank(a: &Value) -> Tank {
     let of = Brew { grain: args::f(b, "grain", 0.004).clamp(0.0008, 0.1), density: args::f(b, "density", 1000.0).max(1.0), viscosity: args::f(b, "viscosity", 0.001).max(0.0), tension: args::f(b, "tension", 0.072).max(0.0), cling: args::f(b, "cling", 1.0).clamp(0.0, 4.0) };
     let seed = args::u(a, "seed", 1) as u64;
     let list = |k: &str| a[k].as_array().cloned().unwrap_or_default();
-    let spouts = list("spouts").iter().enumerate().map(|(i, s)| Spout {
-        path: s["path"].as_array().into_iter().flatten().map(|p| { let v = |k: usize| p[k].as_f64().unwrap_or(0.0) as f32; [[v(0), v(1), v(2)], [v(3), v(4), v(5)]] }).collect(),
-        fps: args::f(s, "fps", 60.0),
-        from: args::f(s, "from", 0.0),
-        to: args::f(s, "to", f32::MAX),
-        radius: args::f(s, "radius", 0.006),
-        speed: args::f(s, "speed", 0.5).max(0.02),
-        rough: args::f(s, "rough", 0.3),
-        rng: Rng::new(seed * 97 + i as u64),
-        owed: 0.0,
-        own: i as u32,
-        laid: 0,
-    }).filter(|s| !s.path.is_empty()).collect();
+    let spouts = list("spouts").iter().enumerate().map(|(i, s)| {
+        let radius = args::f(s, "radius", 0.006).max(1e-4);
+        let ooze = of.viscosity / (of.density * of.tension.max(1e-4) * radius).sqrt();
+        let grow = 0.4 * (of.tension / (of.density * radius * radius * radius)).sqrt() / (1.0 + 3.0 * ooze);
+        let path = s["path"].as_array().into_iter().flatten().map(|p| { let v = |k: usize| p[k].as_f64().unwrap_or(0.0) as f32; [[v(0), v(1), v(2)], [v(3), v(4), v(5)]] }).collect();
+        let jet = Jet { path, fps: args::f(s, "fps", 60.0), from: args::f(s, "from", 0.0), to: args::f(s, "to", f32::MAX), radius, speed: args::f(s, "speed", 0.5).max(0.02), rough: args::f(s, "rough", 0.3), grow, seed: (seed % 97) as f32 * 1.7 + i as f32 * 5.3 };
+        Spout { jet, rng: Rng::new(seed * 97 + i as u64), owed: 0.0, own: i as u32, laid: 0 }
+    }).filter(|s| !s.jet.path.is_empty()).collect();
     let crowns = list("bursts").iter().enumerate().map(|(i, d)| Crown::new(args::f(d, "at", 0.0), num(d, "p"), norm_or(num(d, "n"), Y), args::f(d, "volume", 1e-5), args::f(d, "speed", 2.0), args::f(d, "spread", 0.5), of.grain, seed * 131 + i as u64)).collect();
-    Tank { id: args::s(a, "id", "pour").into(), liquid: Liquid::new(of), spouts, crowns, born: Vec::new(), frames: Vec::new(), landed: None }
+    let fills = list("fills").iter().map(|f| (args::strs(f, "ids"), args::f(f, "fill", 0.8))).collect();
+    Tank { id: args::s(a, "id", "pour").into(), liquid: Liquid::new(of), spouts, crowns, born: Vec::new(), frames: Vec::new(), landed: None, fills, fine: args::f(a, "fine", 1.0).clamp(0.1, 6.0), auto: b["grain"].is_null() }
 }
 
 pub fn damp(a: &Value, many: usize) -> Damp {
@@ -53,6 +55,10 @@ pub fn damp(a: &Value, many: usize) -> Damp {
 }
 
 impl Tank {
+    pub fn grain(&mut self, d: f32) {
+        self.liquid = Liquid::new(Brew { grain: d, ..self.liquid.of });
+    }
+
     pub fn keep(&mut self) {
         let mut all = vec![AWAY; self.liquid.made as usize];
         self.liquid.id.iter().zip(&self.liquid.x).for_each(|(i, p)| all[*i as usize] = *p);
@@ -64,8 +70,8 @@ impl Tank {
         self.born.resize(self.liquid.made as usize, 0.0);
         let mut layers = vec![u32::MAX; self.liquid.made as usize];
         layers.copy_from_slice(self.liquid.layers());
-        let radii = self.spouts.iter().map(|s| [s.radius, s.speed]).collect();
-        let mut p = Pour { fps, grain: d, cell: d * 0.55, born: self.born, hit: self.liquid.hit.clone(), layers, radii, frames: self.frames, slots: 0 };
+        let jets = self.spouts.into_iter().map(|s| s.jet).collect();
+        let mut p = Pour { fps, grain: d, cell: d * 0.55, born: self.born, hit: self.liquid.hit.clone(), layers, jets, frames: self.frames, slots: 0 };
         p.measure();
         (self.id, Arc::new(p))
     }
@@ -73,16 +79,13 @@ impl Tank {
     pub fn tell(&self) -> Value {
         let each = (self.liquid.of.grain as f64).powi(3) * 1000.0;
         let r = |x: f64| (x * 1e5).round() / 1e5;
-        json!({"kind": "liquid", "grains": self.liquid.made, "left": self.liquid.x.len(), "liters": r(self.liquid.made as f64 * each), "cost": self.liquid.cost.map(|x| r(x)), "links": self.liquid.links, "landed": self.landed, "speed": r(self.liquid.v.iter().map(|v| len(*v)).fold(0.0, f32::max) as f64)})
+        json!({"kind": "liquid", "grains": self.liquid.made, "grain": r(self.liquid.of.grain as f64), "left": self.liquid.x.len(), "liters": r(self.liquid.made as f64 * each), "landed": self.landed, "speed": r(self.liquid.v.iter().map(|v| len(*v)).fold(0.0, f32::max) as f64)})
     }
 }
 
 impl World<'_> {
-    pub fn flow(&mut self, t: f32, before: &[Xf], next: &[Xf]) {
-        if self.tanks.is_empty() {
-            return;
-        }
-        let at: Vec<Place> = self.rides.iter().zip(before).map(|(r, a)| Place::new(*a, self.pose(r, next))).collect();
+    pub fn flow(&mut self, t: f32, at: &[Place], whose: &[Option<usize>], bodies: &mut [Body], first: &[Xf]) {
+        let mut kicks: Vec<Kick> = Vec::new();
         for k in &mut self.tanks {
             for s in &mut k.spouts {
                 s.run(&mut k.liquid, t, DT);
@@ -91,7 +94,12 @@ impl World<'_> {
                 c.run(&mut k.liquid, t, DT);
             }
             k.born.resize(k.liquid.made as usize, t);
-            k.liquid.step(DT, &self.walls, &at, self.air.ground);
+            let spins = k.liquid.step(DT, &self.walls, at, self.air.ground, &mut Guests { whose, bodies });
+            for (b, x) in bodies.iter_mut().zip(first) {
+                b.pose = *x;
+                b.v[1] += if spins { 9.81 * DT } else { 0.0 };
+            }
+            kicks.append(&mut k.liquid.kicks);
             if k.landed.is_none() && (!k.liquid.marks.is_empty() || self.air.ground.is_some_and(|g| k.liquid.x.iter().any(|p| p[1] < g + k.liquid.of.grain))) {
                 k.landed = Some(t + DT);
             }
@@ -108,7 +116,7 @@ impl World<'_> {
                 let mesh = &self.cast.st.objs[id].mesh;
                 let v = mesh.tri((m.tri - from) as usize % mesh.nt().max(1));
                 let p = self.walls[m.wall as usize].tri(m.tri as usize);
-                let q = at[m.wall as usize].back[1].point(m.at);
+                let q = m.at;
                 if self.walls[m.wall as usize].limp {
                     let full = v.iter().map(|i| d.wet.marks[*i][2]).sum::<f32>() / 3.0;
                     let odd = engine_core_mesh::noise::hash3(m.who as i32, (t * 120.0) as i32, 1, 9) as f32 / u32::MAX as f32;
@@ -129,6 +137,23 @@ impl World<'_> {
             }
             k.liquid.drop(&drunk);
         }
+        self.yield_to(&kicks);
+    }
+
+    fn yield_to(&mut self, kicks: &[Kick]) {
+        for k in kicks {
+            let w = &self.walls[k.wall as usize];
+            let (tri, share) = (k.tri as usize, w.shares(k.at, k.tri as usize));
+            if let Some(s) = self.sheets.iter_mut().find(|s| s.of.wall == Some(k.wall) && s.of.live) {
+                let v = self.cast.st.objs[&s.of.id].mesh.tri(tri);
+                s.cloth.nudge([0, 1, 2].map(|i| (s.of.class[v[i]], share[i])), k.push);
+            } else if let Some(b) = self.blobs.iter_mut().find(|b| b.of.wall == Some(k.wall) && b.of.live) {
+                let v = self.cast.st.objs[&b.of.id].mesh.tri(tri);
+                b.jelly.nudge([0, 1, 2].map(|i| (b.of.class[v[i]], share[i])), k.push);
+            }
+        }
+        self.sheets.iter_mut().for_each(|s| s.cloth.yield_now());
+        self.blobs.iter_mut().for_each(|b| b.jelly.yield_now());
     }
 
     pub fn soak(&mut self, t: f32) {

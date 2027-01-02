@@ -67,7 +67,7 @@ impl Guard {
     pub fn soft(&mut self, t: f32, who: &str, pos: &[V3]) {
         let (lo, hi) = span(pos);
         let bad = pos.iter().flatten().any(|x| !x.is_finite());
-        self.see(t, who, if bad { [f32::NAN; 3] } else { mul(add(lo, hi), 0.5) }, dist(lo, hi));
+        self.see(t, who, if bad { [f32::NAN; 3] } else { mul(add(lo, hi), 0.5) }, pos.windows(2).map(|w| dist(w[0], w[1])).sum());
     }
 
     pub fn broken(&self) -> bool {
