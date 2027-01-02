@@ -1,4 +1,4 @@
-import { around, box, corners, cosd, cyl, group, mm, plate, rand, rod, sind, torus, tube, union } from "livwerk"
+import { around, ball, box, corners, cosd, cyl, group, mm, plate, rand, rod, sind, torus, tube, union } from "livwerk"
 
 export const ARCH = [[99, 34], [96, 120], [85, 235], [68, 335], [40, 420], [0, 472]].map(([x, y]) => [mm(x), mm(y)])
 const mirrored = (side) => ARCH.map(([x, y]) => [x * side, y])
@@ -58,8 +58,12 @@ export function skeleton({ center, escape, pivot, third, great, idler, reverse, 
   ])
   const cock = [strap("minute cock", [ends[0], reverse], mm(6), 12.4, 1.4).look(brass), round("minute boss", 4, 12.4, 1.4, reverse, brass)]
   const crown = box("crown", { size: mm([84, 7, 46]), round: mm(1.5), mat: brass }).center([0, mm(470.5), mm(-17)])
+  const ray = (i) => mm(i % 4 === 0 ? 20 : i % 2 ? 9.5 : 15), sun = [
+    plate("sun rays", { outline: Array.from({ length: 32 }, (_, i) => [ray(i) * sind((i * 360) / 32), ray(i) * cosd((i * 360) / 32)]), depth: mm(1.6), round: mm(0.3), mat: polish }).center([0, mm(446), mm(4.8)]),
+    ball("sun face", { radius: mm([8, 8, 3]), mat: polish }).center([0, mm(446), mm(5.6)], { through: true }), torus("sun rim", { radius: mm(8), tube: mm(0.7), mat: steel }).lay("front").center([0, mm(446), mm(5.8)], { through: true }),
+  ]
   const feet = [1, -1].flatMap((side) => [2, -36].map((z) => box("shoe", { key: (side > 0 ? "left" : "right") + (z > 0 ? " front" : " back"), size: mm([20, 7, 12]), round: mm(1), mat: brass }).center([side * ARCH[0][0], mm(37), mm(z)])))
-  return [front, sky, ...stars, ...back, ...posts.flat(), ...jewels.flat(), ...studs, ...cock, crown, ...feet]
+  return [front, sky, ...stars, ...back, ...posts.flat(), ...jewels.flat(), ...studs, ...cock, crown, ...sun, ...feet]
 }
 
 export function plinth({ oak, brass }) {

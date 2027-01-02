@@ -1,5 +1,6 @@
 import { ball, box, cloth, cyl, group, keys, lathe, limb, look, pose, torus, tube, wet } from "livwerk"
 import Wheel from "../astronomical-clock/packages/clockwork/wheel.livwerk.js"
+import Tumbler from "../workshop/packages/workshop/glass.livwerk.js"
 import { bird, blink, chirp, droop, lidded, shakeOff } from "../little-bird/main.livwerk.js"
 
 const loose = { float: true, through: true }
@@ -39,13 +40,11 @@ export function GearBox({ at = [0, 0, 0], spin = 0 } = {}) {
 export const Ring = (at) => torus("small gear", { radius: 0.019, tube: 0.0042, mat: brass }).center(at, loose)
 
 export function Glass({ at = [0, 0, 0], full = true } = {}) {
-  const wall = lathe("glass", { profile: [[0, 0], [0.027, 0], [0.033, 0.1], [0.0312, 0.1], [0.0255, 0.006], [0, 0.006]], mat: { color: "#f6fbfc", rough: 0.01, clear: 1, ior: 1.45 } }).at([0, 0, 0])
-  const water = full && lathe("water", { profile: [[0, 0.0065], [0.0254, 0.0065], [0.0305, 0.084], [0, 0.084]], mat: { color: "#eef7fa", rough: 0, clear: 1, ior: 1.33 }, through: true }).at([0, 0.0065, 0])
-  const block = at[1] > 0 ? [box("block", { size: [0.075, at[1], 0.075], round: 0.004, mat: oak }).center([at[0], at[1] / 2, at[2]], { spin: 12 })] : []
-  return Object.assign(group("tumbler", full ? [wall, water] : [wall]).at(at), { block })
+  box("block", { size: [0.075, at[1], 0.075], round: 0.004, mat: oak }).center([at[0], at[1] / 2, at[2]], { spin: 12 })
+  return Tumbler({ fill: full ? 0.82 : 0 }).at(at)
 }
 
-export function Arm({ at = [0.2, 0, 0.03], reach = 0.178, high = 0.205 } = {}) {
+export function Arm({ at = [0.2, 0, 0.03], reach = 0.178, high = 0.23 } = {}) {
   const post = cyl("arm post", { radius: 0.007, height: high, mat: brass }).center([at[0], high / 2, at[2]])
   const foot = cyl("arm foot", { radius: 0.03, height: 0.012, round: 0.003, mat: brass }).center([at[0], 0.006, at[2]])
   const beam = limb("beam", { path: [[at[0] - 0.05, high, at[2]], [at[0], high, at[2]], [at[0] + reach, high, at[2]]], radius: [0.004, 0.005, 0.0035], mat: brass, ...loose })
