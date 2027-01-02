@@ -169,7 +169,7 @@ fn settle(@builtin(global_invocation_id) g: vec3u) {
         let gap = abs(a0[j].w - far);
         let same = edge || (furry && gap < reach) || (!furry && u32(abs(v.w)) == id && v.w > 0.0 && gap < 0.02 * far + 1e-3 && dot(v.xyz, nn) > 0.6);
         let x = past(j);
-        if !same || x.back.w <= 0.0 {
+        if !same || x.back.w == 0.0 || (x.back.w < 0.0 && loose < 0.5) {
             continue;
         }
         fine = Px(fine.rgb + x.rgb * cw, fine.alb + x.alb * cw, fine.nrm + x.nrm * cw, fine.back + x.back * cw);
@@ -179,7 +179,7 @@ fn settle(@builtin(global_invocation_id) g: vec3u) {
         if w >= 1e-3 {
             sum = Px(sum.rgb + x.rgb * w, sum.alb + x.alb * w, sum.nrm + x.nrm * w, sum.back + x.back * w);
             whole += w;
-            count = min(count, x.back.w);
+            count = min(count, abs(x.back.w));
         }
     }
     if whole < 0.3 {
@@ -236,5 +236,5 @@ fn settle(@builtin(global_invocation_id) g: vec3u) {
     let drop = loose * smoothstep(1.0, 2.5, shift);
     let most = mix(mix(mix(u.k.y, u.k.z, smoothstep(0.02, 0.3, speed)), 1.0, smoothstep(3.0, 9.0, speed)), 3.0, smoothstep(2.0, 4.0, shift)) * (1.0 - drop) + drop;
     let k = 1.0 / min(count + 1.0, mix(most, min(most, 1.5), smoothstep(0.04, 0.25, strain)));
-    keep(i, Px(mix(was, own.rgb, k), mix(sum.alb / whole, own.alb, k), normalize(mix(sum.nrm / whole, own.nrm, k) + vec3f(1e-20)), mix(sum.back / whole, own.back, k)), (1.0 / k) * (1.0 - drop));
+    keep(i, Px(mix(was, own.rgb, k), mix(sum.alb / whole, own.alb, k), normalize(mix(sum.nrm / whole, own.nrm, k) + vec3f(1e-20)), mix(sum.back / whole, own.back, k)), (1.0 / k) * (1.0 - drop) * select(1.0, -1.0, loose > 0.5));
 }
