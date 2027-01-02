@@ -1,7 +1,7 @@
 import { both, box, cosd, cyl, group, loft, panel, plate, sheet, sind, tube } from "livwerk"
-import { spline } from "../shape/math.js"
-import { Z, steps } from "../body/skins.js"
-import { honeycomb, slab2 } from "../body/honeycomb.js"
+import { spline } from "@livwerk/bodywork/shape/math"
+import { Z, steps } from "@livwerk/bodywork/body/skins"
+import { honeycomb, slab2 } from "@livwerk/bodywork/body/honeycomb"
 
 export const roofKit = (m, cabin, deck) => {
   const roof = (s, x) => {

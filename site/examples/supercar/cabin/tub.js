@@ -1,8 +1,8 @@
 import { both, box, cyl, group, loft, plate, sheet, slab, tube } from "livwerk"
 import { skinX, LOOP, FLOOR, ring, inward } from "./layout.js"
-import { Z, foot as rootLine, steps } from "../body/skins.js"
-import { spline } from "../shape/math.js"
-import { slab2 } from "../body/honeycomb.js"
+import { Z, foot as rootLine, steps } from "@livwerk/bodywork/body/skins"
+import { spline } from "@livwerk/bodywork/shape/math"
+import { slab2 } from "@livwerk/bodywork/body/honeycomb"
 
 export const tub = (m, cabin, deck) => {
   const X = skinX(cabin)

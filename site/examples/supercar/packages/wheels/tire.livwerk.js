@@ -1,12 +1,15 @@
 import { cosd, group, lathe, look, sind, solid, words } from "livwerk"
-import { sidewall, specs, surfaceOf, treadBlocks } from "./tread.js"
+import { sidewall, sizes, specOf, surfaceOf, treadBlocks } from "./tread.js"
 
 export const part = {
   name: "Track tire",
+  provide: "vehicle.tire",
   error: 0.07,
   tags: ["wheel", "tire"],
   note: "Axle along up, outer face up, origin at the wheel center",
-  params: { axle: { value: "front", of: ["front", "rear"] } },
+  params: { ...sizes, aspect: { value: 35, min: 25, max: 65, step: 5, note: "Sidewall height in percent of the width" } },
+  goals: { radius: { by: "aspect", note: "Rolling radius" } },
+  physics: { density: 1100, friction: 1 },
 }
 
 const through = { float: true, through: true }
@@ -61,16 +64,16 @@ const lettering = (o, curve) => {
   return [0, 180].flatMap((k) => [write("ORVANE", 90 + k, 0.42, 24), write("TRACKLINE R", k, 0.44, 15), write(o.size, 45 + k, 0.46, 10)]).flat()
 }
 
-export default ({ axle }) => {
-  const o = specs[axle]
+export default (size) => {
+  const o = specOf(size)
   const curve = sidewall(o)
   const surface = surfaceOf(o, curve)
 
   const rubber = look({ name: "sidewall", color: "#090a0a", rough: 0.6, on: [{ noise: 60, rough: 0.7, mix: 0.4 }] })
   const tread = look({ name: "tread", color: "#0c0c0d", rough: 0.82 })
 
-  return group(axle + " tire", [
+  return group("tire", [
     carcass(o, curve, surface).look(rubber), solid("tread", { ...treadBlocks(o, surface), crease: 30, ...through }).look(tread),
     group("sidewall lettering", lettering(o, curve), { mat: look({ name: "lettering", color: "#3c3f42", rough: 0.5 }), ...through }),
-  ])
+  ]).measure("radius", o.R / 1000)
 }

@@ -1,0 +1,15 @@
+{
+  "name": "@livwerk/bodywork",
+  "version": "1.0.0",
+  "license": "MIT",
+  "files": [
+    "shape/*.js",
+    "body/*.js",
+    "LICENSE",
+    "SOURCES.md"
+  ],
+  "exports": {
+    "./shape/*": "./shape/*.js",
+    "./body/*": "./body/*.js"
+  }
+}

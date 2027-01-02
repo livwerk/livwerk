@@ -47,7 +47,7 @@
     if (!w || typeof w !== "object" || !Object.keys(w).length || Object.keys(w).some((k) => !WANT.includes(k) || !num(w[k])) || w.equal !== undefined && Object.keys(w).length > 1 || w.min > w.max) throw new Error(at + " expects { min: 0.4 }, { max: 0.6 }, { min, max } or a number");
     return w.equal !== undefined ? { min: w.equal, max: w.equal, exact: true } : { min: w.min ?? -Infinity, max: w.max ?? Infinity };
   };
-  const miss = (w, y) => (y < w.min - EPS ? y - w.min : y > w.max + EPS ? y - w.max : 0);
+  const miss = (w, y) => (y < w.min - w.near ? y - w.min : y > w.max + w.near ? y - w.max : 0);
   const spoken = (w, unit) => (w.exact ? said(w.min, unit) : w.min > -Infinity && w.max < Infinity ? said(w.min, unit) + " … " + said(w.max, unit) : w.min > -Infinity ? "at least " + said(w.min, unit) : "at most " + said(w.max, unit));
 
   const study = (build, names) => {
@@ -109,7 +109,7 @@
     if (!wanted || !K.isPlain(wanted) || !Object.keys(wanted).length) throw new Error("Part " + id + " goals expects { " + Object.keys(card)[0] + ": { min: 0.4 } }");
     const list = Object.entries(wanted).map(([name, x]) => {
       if (!card[name]) throw new Error("Part " + id + " has no goal " + name + ". Goals: " + Object.keys(card).join(", "));
-      return { name, ...card[name], want: wish(x, "Part " + id + " goal " + name) };
+      return { name, ...card[name], want: { ...wish(x, "Part " + id + " goal " + name), near: card[name].unit === "m" ? EPS : 1e-3 } };
     });
     const ask = study(build, list.map((g) => g.name)), now = { ...from }, first = ask(now), ends = (d, x) => (d.type === "enum" ? "its only fitting choice" : x >= (d.max ?? Infinity) - 1e-9 ? "its maximum" : x <= (d.min ?? -Infinity) + 1e-9 ? "its minimum" : null);
     if (first.error) throw new Error("Part " + id + " cannot be built before solving: " + first.error);

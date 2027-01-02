@@ -1,5 +1,5 @@
 import { solid } from "livwerk"
-import { mesh, rope } from "../shape/strand.js"
+import { mesh, rope } from "@livwerk/bodywork/shape/strand"
 
 export const welt = (name, line, { r = 0.0036, lod = 0, mat }) => {
   const m = mesh()
