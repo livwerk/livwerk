@@ -249,6 +249,7 @@
       const words = [].concat(x ?? []).every((w) => typeof w === "string") ? [].concat(x ?? []) : null;
       if (words && (!words.length || words.some((w) => !WORDS[w]))) throw new Error(K.say(piece) + ": select one face with .edge(\"front\"), two intersecting faces with .edge(\"front\", \"top\") or the nearest edge with .edge([x, y, z])");
       const { key, frame } = K.bodyOf(piece), how = piece.redo?.[1];
+      Object.defineProperties(this, { owner: { value: piece }, face: { value: words?.length === 1 ? WORDS[words[0]] : undefined } });
       this.told = { key, frame, who: piece.name, word: words?.join("\", \""), dir: words && Fr.dir(frame, V.norm(words.map((w) => WORDS[w]).reduce(V.add))), at: words ? undefined : point(x, K.say(piece) + " edge"), sheet: how?.sheet && piece.stretch.every((k) => k === 1) ? how.sheet : undefined };
     }
     get points() {
@@ -261,6 +262,7 @@
       return K.tellOff("__feel", { op: "edge", ...this.told }).mid;
     }
   }
+  K.Edge = Edge;
   K.rim = (piece, x) => new Edge(piece, x);
   K.seam = (a, b) => {
     const l = [a, b].map((e) => e?.rim ?? e);

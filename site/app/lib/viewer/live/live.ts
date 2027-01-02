@@ -64,6 +64,7 @@ export class Live {
   private coast: Coast | null = null
   private tides = 0
   ambient?: Ambient
+  private walls: T.Box3 | null = null
   disposed = false
   onTier?: (tier: Tier) => void
   onSetting?: () => void
@@ -88,7 +89,7 @@ export class Live {
     this.blocks = new Blocks(this)
     this.ticks = new Ticks(() => this.touch())
     this.lights = new Lights(this.scene)
-    this.dome = new Dome(this.scene, device, this.grade.sky, this.bolt as unknown as T.Node<'float'>)
+    this.dome = new Dome(this.scene, device, this.bolt as unknown as T.Node<'float'>)
     this.post = new Post(this)
     this.governor = new Governor(tier => this.step(tier), () => failed(new Error('GPU frame time is too high')))
     this.scene.add(this.blocks.group)
@@ -121,11 +122,10 @@ export class Live {
 
   private apply() {
     const s = this.setting = merge(this.base, this.looks.style?.setting)
-    this.scene.fog = s.haze.density ? new T.FogExp2(s.haze.color, s.haze.density) : null
     this.scene.environmentIntensity = s.environment
     this.camera.near = s.camera.near
     this.camera.far = s.camera.far
-    this.dome.set(s.sky, this.grade.sky)
+    this.dome.set(s.sky)
     this.flood()
     this.rooms()
     this.looks.use(this.looks.style)
@@ -157,6 +157,7 @@ export class Live {
   }
 
   enclose(box: T.Box3 | null) {
+    this.walls = box
     const can = this.setting.sky.kind === 'air' && this.grade.ambient
     if (!can) {
       if (this.ambient) this.post.rebuild()
@@ -202,10 +203,9 @@ export class Live {
     if (this.tier === tier) return
     this.tier = tier
     this.governor.reset()
-    this.dome.set(this.setting.sky, this.grade.sky)
     this.flood()
     this.meadow(this.turf)
-    this.rooms()
+    if (!!this.ambient !== this.grade.ambient) this.enclose(this.walls)
     this.post.rebuild()
     this.fit()
     this.onTier?.(tier)

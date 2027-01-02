@@ -12,6 +12,8 @@ pub const KIT: &str = concat!(
     include_str!("kit/style.d.ts"),
     include_str!("kit/fur.d.ts"),
     include_str!("kit/air.d.ts"),
+    include_str!("kit/land.d.ts"),
+    include_str!("kit/of.d.ts"),
 );
 const DEEP: usize = 7;
 

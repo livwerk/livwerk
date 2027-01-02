@@ -102,6 +102,8 @@ fn dome(@builtin(global_invocation_id) id: vec3u) {
     let around = (zenith + air_up(normalize(vec3f(1.0, 0.5, 0.0))) + air_up(normalize(vec3f(-1.0, 0.5, 0.0))) + air_up(normalize(vec3f(0.0, 0.5, 1.0))) + air_up(normalize(vec3f(0.0, 0.5, -1.0)))) * 0.2;
     let beam = trans_at(RG + (U.cloud.y + U.cloud.z * 0.5) * 0.001, sun.y) * U.sun.w * U.hue.rgb;
     let floor_glow = beam * max(sun.y, 0.0) * U.air.z / PI + around * U.air.z;
+    let thick = clamp((U.cloud.x - 0.55) / 0.4, 0.0, 1.0) * min(U.form.x, 1.0);
+    let deck = thick * thick * (3.0 - 2.0 * thick);
     var light = vec3f(0.0);
     var through = 1.0;
     var seen = 0.0;
@@ -145,8 +147,8 @@ fn dome(@builtin(global_invocation_id) id: vec3u) {
             g *= 0.52;
             o *= 0.34;
         }
-        let open = mix(0.34, 1.0, pow(h, 0.7)) * mix(1.0, 0.55, min(dens * 1.2, 1.0));
-        let src = beam * e * 2.1 + around * open * 0.95 + floor_glow * (1.0 - h) * 0.32;
+        let open = mix(0.34, 1.0, pow(h, 0.7)) * mix(1.0, 0.55, min(dens * 1.2, 1.0)) * mix(1.0, (0.3 + 0.7 * h * h) * mix(1.5, 0.45, cover), deck);
+        let src = beam * e * 2.1 + around * open * 0.95 + floor_glow * (1.0 - h) * 0.32 * (1.0 - 0.8 * deck);
         let k = dens * sig;
         let step = exp(-k * small);
         light += through * src * (1.0 - step);
@@ -159,7 +161,7 @@ fn dome(@builtin(global_invocation_id) id: vec3u) {
     if (mass > 0.0) {
         let far = seen / mass * 0.001;
         fog = exp(-(RAY * 0.9 + vec3f(4.44e-3 * U.air.x * 1.5)) * far);
-        light = light * fog + air_up(d) * (vec3f(1.0) - fog) * mass;
+        light = light * fog + air_up(d) * (vec3f(1.0) - fog) * mass * (1.0 - 0.6 * deck);
         let gone = smoothstep(45.0, 70.0, far);
         light *= 1.0 - gone;
         through = mix(through, 1.0, gone);

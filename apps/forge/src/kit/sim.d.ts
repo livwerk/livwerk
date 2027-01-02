@@ -17,7 +17,8 @@ declare function chain(name: string, o: Cord & { link?: number; wire?: number })
 interface Liquid { readonly name: string; toString(): string }
 type Brew = "water" | "tea" | "wine" | "juice" | "milk" | "oil" | "honey" | "chocolate" | "paint";
 type LiquidSpec = Brew | { kind?: Brew; color?: Hex; clarity?: number; viscosity?: number; tension?: number; density?: number; cling?: number; mat?: Look };
-declare function pour(from: Where, o?: { at?: Time; for?: Time; rate?: number; radius?: number; speed?: number; dir?: Words; rough?: number; liquid?: LiquidSpec; into?: Liquid; fine?: number; name?: string; seed?: number }): Liquid;
-declare function splash(at: Where, o?: { at?: Time; volume?: number; speed?: number; spread?: number; dir?: Words; liquid?: LiquidSpec; into?: Liquid; fine?: number; name?: string; seed?: number }): Liquid;
+declare function pour(from: Where, o?: { of?: Of; liters?: number; at?: Begin; for?: Time; rate?: number; radius?: number; speed?: number; dir?: Words; rough?: number; liquid?: LiquidSpec; into?: Liquid; fine?: number; name?: string; seed?: number }): Liquid;
+declare function fluid(container: Many<Piece> | string, o?: { of?: Of; fill?: number; liquid?: LiquidSpec; into?: Liquid; fine?: number; name?: string; seed?: number }): Liquid;
+declare function splash(at: Where, o?: { of?: Of; liters?: number; at?: Begin; volume?: number; speed?: number; spread?: number; dir?: Words; liquid?: LiquidSpec; into?: Liquid; fine?: number; name?: string; seed?: number }): Liquid;
 declare function wet<T extends Many<Piece> | string>(who: T, o?: { at?: Time; until?: Time; amount?: number; dry?: Time; soak?: Time }): T;
 declare function water(name: string, size: number | [number, number], o?: { depth?: number; flow?: Words; rough?: number; foam?: number; spray?: number; color?: Hex; clear?: number; seed?: number; [more: string]: unknown }): Piece;

@@ -2,14 +2,15 @@ use crate::args;
 use crate::photo::View;
 use crate::plume::{self, Now};
 use crate::reel_cast::{Cast, Slow, Tri};
-use crate::reel_clean::{Held, clean, exposure};
+use crate::reel_clean::clean;
 use crate::reel_skin::Lit;
+use crate::reel_fast::{self, Mark, Take};
 use crate::reel_out::{Enc, bright, bytes, paste, thumb};
-use crate::reel_trail::Trail;
-use crate::reel_watch::Watch;
+use crate::reel_watch::{Sight, Watch};
 use crate::stage::{Stage, Tex};
 use engine_api::{ApiError, Value, json};
 use engine_core_mesh::v::*;
+use engine_core_trace::reel::Keys;
 use engine_core_trace::{Camera, Frame, Setup, Shot, display};
 use std::collections::VecDeque;
 use std::time::Instant;
@@ -41,7 +42,7 @@ impl Eyes {
 }
 
 enum Rig {
-    Fast(Box<crate::gpu::Live>),
+    Fast(reel_fast::Rig),
     Slow(Box<Slow>),
 }
 
@@ -54,9 +55,7 @@ struct Look<'a> {
     lamps: usize,
     air: Vec<Now>,
     back: bool,
-    ruffles: bool,
-    hair: Vec<std::sync::Arc<engine_core_trace::Coat>>,
-    idx: std::collections::BTreeMap<u32, std::sync::Arc<Vec<u32>>>,
+    strength: f32,
     took: [f64; 2],
     lit: Lit,
 }
@@ -68,7 +67,19 @@ impl Look<'_> {
         s
     }
 
-    fn frame(&mut self, steps: &[(f32, Camera)], spp: u32, seed: u32) -> Result<Frame, ApiError> {
+    fn keep(&mut self, fr: Option<Frame>, (t, cam): (f32, Camera), view: Option<&View>, still: bool) -> Result<Kept, ApiError> {
+        let air = std::mem::take(&mut self.air);
+        match (&mut self.rig, fr) {
+            (Rig::Fast(r), _) => r.take(&self.cast, &Take { set: &self.set, view, size: self.size, still }, (t, cam), air).map(Kept::Hard).map_err(|e| ApiError::new("gpu", e)),
+            (_, Some(fr)) => {
+                let fr = clean(fr, &cam, &self.set, view, if self.strength > 0.0 { self.strength } else { 0.0 });
+                Ok(Kept::Soft(Box::new(fr), Mark { slot: 0, cam, at: self.cast.at(t), air }))
+            }
+            _ => Err(ApiError::new("gpu", "The film lost a frame")),
+        }
+    }
+
+    fn frame(&mut self, steps: &[(f32, Camera)], spp: u32, seed: u32, slot: usize) -> Result<Option<Frame>, ApiError> {
         let each = (spp / steps.len() as u32).max(1);
         let oops = |e: String| ApiError::new("gpu", e);
         let mut parts = Vec::new();
@@ -79,19 +90,21 @@ impl Look<'_> {
             self.set.lamps[self.lamps + k] = n.as_ref().map_or_else(plume::dark, plume::lamp);
         }
         self.air = now.into_iter().flatten().collect();
-        if let Rig::Fast(l) = &mut self.rig {
-            l.clear().map_err(oops)?;
+        let fast = matches!(self.rig, Rig::Fast(_));
+        if let Rig::Fast(r) = &mut self.rig {
+            r.slot = slot;
+            r.live.clear().map_err(oops)?;
         }
         let t0 = Instant::now();
-        let fan = if self.ruffles { Some(self.cast.fan(&steps.iter().map(|s| s.0).collect::<Vec<f32>>())?) } else { None };
+        let times: Vec<f32> = steps.iter().map(|s| s.0).collect();
+        let keys = if fast { self.cast.keys(&times)? } else { Keys::default() };
+        if let Rig::Fast(r) = &mut self.rig {
+            r.live.keys(&keys).map_err(oops)?;
+        }
         self.took[0] += t0.elapsed().as_secs_f64();
         for (i, (t, cam)) in steps.iter().enumerate() {
             let t0 = Instant::now();
-            let (at, changed, tris): (Vec<Xf>, bool, Vec<Tri>) = self.cast.step(*t, matches!(self.rig, Rig::Slow(_)), Some((cam, self.size.0 as f32 / self.size.1 as f32)))?;
-            let coats = fan.as_ref().map_or_else(Vec::new, |f| f.at(*t));
-            if i == 0 {
-                self.hair = coats.clone();
-            }
+            let (at, changed, mut tris): (Vec<Xf>, bool, Vec<Tri>) = self.cast.step(*t, matches!(self.rig, Rig::Slow(_)), Some((cam, self.size.0 as f32 / self.size.1 as f32)))?;
             self.took[0] += t0.elapsed().as_secs_f64();
             self.set.cam = *cam;
             self.set.time = *t;
@@ -99,12 +112,21 @@ impl Look<'_> {
             self.lit.shine(&mut self.set, *t);
             let painted = self.cast.paint(*t);
             match &mut self.rig {
-                Rig::Fast(l) => {
-                    if changed || !tris.is_empty() || !coats.is_empty() {
-                        let t0 = Instant::now();
-                        l.moved(&at, &tris, &coats).map_err(oops)?;
-                        self.took[1] += t0.elapsed().as_secs_f64();
+                Rig::Fast(reel_fast::Rig { live: l, film, slot, .. }) => {
+                    let t0 = Instant::now();
+                    for (i, f) in &self.cast.flows {
+                        let (first, slots) = self.cast.sc.spans[*i];
+                        if l.pour(first, slots, self.cast.sink(*i), f).is_err() {
+                            tris.extend(self.cast.spill(*i, *t));
+                        }
                     }
+                    if changed || !tris.is_empty() || !keys.is_empty() || !self.cast.flows.is_empty() {
+                        l.moved(&at, &tris, keys.at(*t)).map_err(oops)?;
+                    }
+                    if let Some(f) = film.as_mut().filter(|_| i == 0) {
+                        f.mark(l, *slot).map_err(oops)?;
+                    }
+                    self.took[1] += t0.elapsed().as_secs_f64();
                     if painted {
                         l.repaint(&self.cast.sc.sc.mats).map_err(oops)?;
                     }
@@ -113,18 +135,14 @@ impl Look<'_> {
                 }
                 Rig::Slow(s) => {
                     let mut sc = s.scene(&self.cast, &tris);
-                    sc.dress(if self.ruffles { &coats } else { &self.cast.sc.coats });
+                    sc.dress(&self.cast.coats(*t)?);
                     parts.push(engine_core_trace::frame::render(&Self::shot(&sc, &self.set, self.bounces, seed + i as u32 * 7919, self.back), self.size.0, self.size.1, each));
                 }
             }
         }
         match &self.rig {
-            Rig::Fast(l) => l.finish().map_err(oops),
-            Rig::Slow(s) => {
-                let mut f = Frame::average(parts).expect("至少一步");
-                s.whole(&mut f);
-                Ok(f)
-            }
+            Rig::Fast(_) => Ok(None),
+            Rig::Slow(_) => Ok(Frame::average(parts)),
         }
     }
 }
@@ -139,34 +157,47 @@ struct Out {
     thumbs: Vec<Tex>,
     size: (u32, u32),
     cost: [f64; 4],
-    filter: Option<crate::gpu::Filter>,
-    scale: Option<f32>,
     wide: u32,
     style: Value,
 }
 
 type Px = (Vec<u8>, Vec<u8>);
 
-impl Out {
-    fn hold(&self, h: Held) -> Result<Held, ApiError> {
-        if let Some(g) = &self.filter {
-            g.put(h.slot, &h.irr, &h.fr.depth, &h.fr.normal, &h.fr.id, &h.fr.albedo, &h.torn).map_err(|e| ApiError::new("gpu", e))?;
-        }
-        Ok(h)
-    }
+enum Kept {
+    Soft(Box<Frame>, Mark),
+    Hard(Mark),
+}
 
-    fn paint(&mut self, l: &[&Held], mid: usize, set: &Setup) -> Result<Px, ApiError> {
+impl Out {
+    fn paint(&mut self, l: &[&Kept], mid: usize, look: &mut Look) -> Result<Px, ApiError> {
         let t0 = Instant::now();
-        let scale = *self.scale.get_or_insert_with(|| exposure(&l[mid].fr));
-        let mut fr = clean(l, mid, self.strength, self.filter.as_ref(), scale).map_err(|e| ApiError::new("gpu", e))?;
-        plume::paint(&mut fr, &l[mid].air, &l[mid].cam, set, self.thumbs.len() as u32);
+        let (set, oops) = (&look.set, |e: String| ApiError::new("gpu", e));
+        let (mut fr, cam, at, air) = match (l[mid], &mut look.rig) {
+            (Kept::Hard(m), Rig::Fast(reel_fast::Rig { film: Some(film), scale, .. })) => {
+                let near: Vec<(usize, f32)> = l.iter().enumerate().filter(|(j, _)| *j != mid).filter_map(|(j, k)| if let Kept::Hard(k) = k { Some((k.slot, if j.abs_diff(mid) == 1 { 0.95 } else { 0.75 })) } else { None }).collect();
+                film.clean(m.slot, &near, self.strength, scale.unwrap_or(1.0), set.fog.on() && look.back && film.smart()).map_err(oops)?;
+                let plain = m.air.is_empty() && self.hdr.is_none() && self.style["post"].as_array().is_none_or(|p| p.is_empty());
+                if plain && (self.auto.is_some() || set.display.auto <= 0.0) {
+                    self.cost[1] += t0.elapsed().as_secs_f64();
+                    let t0 = Instant::now();
+                    let s = film.show(m.slot, &set.display, &m.cam, self.auto.unwrap_or(1.0)).map_err(oops)?;
+                    let lut = crate::color::lut();
+                    self.watch.see(&Sight { w: self.size.0, h: self.size.1, id: &s.id, depth: &s.depth }, s.px.chunks_exact(3).map(|p| [0, 1, 2].map(|k| lut[p[k] as usize])), &m.cam, &m.at);
+                    self.cost[2] += t0.elapsed().as_secs_f64();
+                    return Ok((s.px, Vec::new()));
+                }
+                (film.frame(m.slot).map_err(oops)?, m.cam, &m.at, &m.air)
+            }
+            (Kept::Soft(f, m), _) => (Frame::clone(f), m.cam, &m.at, &m.air),
+            _ => return Err(oops("The film lost a frame".into())),
+        };
+        plume::paint(&mut fr, air, &cam, set, self.thumbs.len() as u32);
         self.cost[1] += t0.elapsed().as_secs_f64();
         let t0 = Instant::now();
-        let cam = l[mid].cam;
         let auto = *self.auto.get_or_insert_with(|| display::meter(&fr, set.display.auto));
         let mut shown = display::present(&fr, &set.display, &cam, auto);
         crate::style::after(&mut shown, self.size.0 as usize, &self.style, (1, set.time), None);
-        self.watch.see(&fr, &shown, &cam, &l[mid].at);
+        self.watch.see(&Sight::of(&fr), shown.iter().copied(), &cam, at);
         let px = (bytes(&shown, self.size.0), if self.hdr.is_some() { bright(&fr.rgb, self.size.0, auto * set.display.exposure) } else { Vec::new() });
         self.cost[2] += t0.elapsed().as_secs_f64();
         Ok(px)
@@ -190,13 +221,13 @@ struct Open<'a> {
     fallback: Option<String>,
 }
 
-fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32)) -> Result<Open<'a>, ApiError> {
+fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32), film: bool) -> Result<Open<'a>, ApiError> {
     let from = args::f(a, "from", 0.0);
     let eyes = Eyes::read(a)?;
     let n = (eyes.0.len() - 1).max(1);
     let mut cast = Cast::new(st, a)?;
-    cast.dress(&(0..=n).map(|f| eyes.at(f as f32)).collect::<Vec<Camera>>(), h, if args::b(a, "ai", true) { 0.8 } else { 1.3 }, from)?;
-    if cast.sc.tris() == 0 && cast.sc.coats.is_empty() {
+    cast.dress(&(0..=n).map(|f| eyes.at(f as f32)).collect::<Vec<Camera>>(), h, if args::b(a, "ai", true) { 0.8 } else { 1.3 });
+    if cast.sc.tris() == 0 && cast.worn.is_empty() {
         return Err(ApiError::new("empty", "The scene is empty"));
     }
     let mut set = set;
@@ -208,19 +239,29 @@ fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32)
     let fast = if args::s(a, "device", "auto") == "cpu" {
         Err("cpu requested".to_string())
     } else {
-        crate::gpu::guard(|| Ok((crate::gpu::live(&Look::shot(&cast.sc.sc, &set, bounces, 1, back), &cast.sc, &cast.live(), w, h)?, crate::gpu::describe()?)))
+        let (hair, parts) = (cast.hair(from)?, cast.parts());
+        crate::gpu::guard(|| {
+            let live = crate::gpu::live(&Look::shot(&cast.sc.sc, &set, bounces, 1, back), &cast.sc, &hair, &parts, &cast.live(), w, h)?;
+            let film = if film { Some(Box::new(crate::gpu::Film::new(w, h, args::b(a, "ai", true))?)) } else { None };
+            Ok((reel_fast::Rig { live: Box::new(live), film, slot: 0, scale: None }, crate::gpu::describe()?))
+        })
     };
     let (rig, device, fallback) = match fast {
-        Ok((l, d)) => (Rig::Fast(Box::new(l)), d, None),
-        Err(e) => (Rig::Slow(Box::new(Slow::new(&cast))), "cpu".to_string(), Some(format!("Using the CPU, which is much slower: {e}"))),
+        Ok((r, d)) => (Rig::Fast(r), d, None),
+        Err(e) => {
+            (Rig::Slow(Box::new(Slow::new(&cast))), "cpu".to_string(), Some(format!("Using the CPU, which is much slower: {e}")))
+        }
     };
-    let ruffles = cast.ruffles();
-    Ok(Open { look: Look { ruffles, hair: Vec::new(), idx: Default::default(), set, bounces, cast, rig, size: (w, h), lamps, air: Vec::new(), back, took: [0.0; 2], lit }, eyes, device, fallback })
+    Ok(Open { look: Look { strength: args::f(a, "denoise", 0.6), set, bounces, cast, rig, size: (w, h), lamps, air: Vec::new(), back, took: [0.0; 2], lit }, eyes, device, fallback })
 }
 
 pub fn probe(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Value, ApiError> {
-    let mut o = open(st, set, view.is_none(), a, (192, 108))?;
-    let fr = o.look.frame(&[(args::f(a, "from", 0.0), o.eyes.at(0.0))], 24, 1)?;
+    let mut o = open(st, set, view.is_none(), a, (192, 108), false)?;
+    let fr = match (o.look.frame(&[(args::f(a, "from", 0.0), o.eyes.at(0.0))], 24, 1, 0)?, &o.look.rig) {
+        (Some(f), _) => f,
+        (None, Rig::Fast(r)) => r.live.finish().map_err(|e| ApiError::new("gpu", e))?,
+        _ => return Err(ApiError::new("gpu", "Nothing was metered")),
+    };
     Ok(json!({"meter": display::meter(&fr, o.look.set.display.auto)}))
 }
 
@@ -235,23 +276,22 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
         let eyes = Eyes::read(a)?;
         let many = (eyes.0.len() - 1).max(1);
         let mut cast = Cast::new(st, a)?;
-        cast.dress(&(0..=many).map(|f| eyes.at(f as f32)).collect::<Vec<Camera>>(), h, 1.3, from)?;
+        cast.dress(&(0..=many).map(|f| eyes.at(f as f32)).collect::<Vec<Camera>>(), h, 1.3);
         return crate::style::reel::shoot(cast, set, a, &crate::style::reel::Take { size: (w, h), many, fps, from, eye: &|q| eyes.at(q) });
     }
-    let Open { mut look, eyes, device, fallback } = open(st, set, view.is_none(), a, (w, h))?;
+    let Open { mut look, eyes, device, fallback } = open(st, set, view.is_none(), a, (w, h), true)?;
     let n = (eyes.0.len() - 1).max(1);
     let cast = &look.cast;
     let names = cast.ids.clone();
-    let fixed = std::sync::Arc::new(cast.live().iter().map(|x| !x).collect::<Vec<bool>>());
-    let still = st.plumes.is_empty() && eyes.still() && !cast.moving() && !look.ruffles && look.lit.idle() && !(look.set.fog.on() && look.set.fog.wind != [0.0; 3]);
+    let still = st.plumes.is_empty() && eyes.still() && !cast.moving() && look.lit.idle() && !(look.set.fog.on() && look.set.fog.wind != [0.0; 3]);
     let steps = if !still && shutter > 0.0 { args::u(a, "steps", 4).clamp(1, 16).min(spp) } else { 1 };
-    let mut out = Out { enc: Enc::new(&path, w, h, fps, 12, false)?, hdr: if args::b(a, "hdr", false) { Some(Enc::new(&path.with_extension("hdr.mp4"), w, h, fps, 12, true)?) } else { None }, watch: Watch::new(cast, &args::strs(a, "subject"), fps), auto: a["meter"].as_f64().map(|x| x as f32), strength: args::f(a, "denoise", 0.6), picks: [n / 12, n / 2, n - 1 - n / 12], thumbs: Vec::new(), size: (w, h), cost: [0.0; 4], filter: if matches!(look.rig, Rig::Fast(_)) { crate::gpu::Filter::new(w, h, args::b(a, "ai", true)).ok() } else { None }, scale: None, wide: args::u(a, "thumb", 384), style: a["style"].clone() };
+    let mut out = Out { enc: Enc::new(&path, w, h, fps, 12, false)?, hdr: if args::b(a, "hdr", false) { Some(Enc::new(&path.with_extension("hdr.mp4"), w, h, fps, 12, true)?) } else { None }, watch: Watch::new(cast, &args::strs(a, "subject"), fps), auto: a["meter"].as_f64().map(|x| x as f32), strength: args::f(a, "denoise", 0.6), picks: [n / 12, n / 2, n - 1 - n / 12], thumbs: Vec::new(), size: (w, h), cost: [0.0; 4], wide: args::u(a, "thumb", 384), style: a["style"].clone() };
     let fur = crate::fur_cast::tell(&cast.worn, &cast.ids);
     if still {
         let cam = eyes.at(0.0);
-        let fr = look.frame(&[(from, cam)], spp * 4, 1)?;
-        let one = out.hold(Held::new(fr, cam, look.cast.at(from), &look.set, view.as_ref(), 0, std::mem::take(&mut look.air), &fixed))?;
-        let px = out.paint(&[&one], 0, &look.set)?;
+        let fr = look.frame(&[(from, cam)], spp * 4, 1, 0)?;
+        let one = look.keep(fr, (from, cam), view.as_ref(), true)?;
+        let px = out.paint(&[&one], 0, &mut look)?;
         #[cfg(not(target_arch = "wasm32"))]
         (0..n).try_for_each(|i| out.put(i, &px))?;
         #[cfg(target_arch = "wasm32")]
@@ -261,7 +301,7 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
         }
     } else {
         let reach = if out.strength > 0.0 { 2usize } else { 0 };
-        let (mut ring, mut next): (VecDeque<Held>, usize) = (VecDeque::new(), 0);
+        let (mut ring, mut next): (VecDeque<Kept>, usize) = (VecDeque::new(), 0);
         for f in 0..n {
             let steps = if steps > 1 { look.cast.travel((from + f as f32 / fps, &eyes.at(f as f32)), (from + (f as f32 + shutter) / fps, &eyes.at(f as f32 + shutter)), w, h).div_ceil(3).clamp(steps, spp.min(24).max(steps)) } else { 1 };
             look.cast.open = shutter / fps / steps as f32;
@@ -270,20 +310,16 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
                 (from + q / fps, eyes.at(q))
             }).collect();
             let t1 = Instant::now();
-            let fr = look.frame(&list, spp, 1 + f as u32 * 7919)?;
+            let fr = look.frame(&list, spp, 1 + f as u32 * 7919, f % 5)?;
             out.cost[0] += t1.elapsed().as_secs_f64();
             let t1 = Instant::now();
-            let mut held = Held::new(fr, list[0].1, look.cast.at(list[0].0), &look.set, view.as_ref(), f % 5, std::mem::take(&mut look.air), &fixed);
-            if reach > 0 {
-                held.follow(Trail::of(&look.cast, list[0].0, if look.ruffles { &look.hair } else { &look.cast.sc.coats }, &mut look.idx)?);
-            }
-            ring.push_back(out.hold(held)?);
+            ring.push_back(look.keep(fr, list[0], view.as_ref(), reach == 0)?);
             out.cost[1] += t1.elapsed().as_secs_f64();
             let first = f + 1 - ring.len();
             let upto = if f + 1 == n { n } else { (f + 1).saturating_sub(reach) };
             while next < upto {
-                let l: Vec<&Held> = ring.iter().skip((next - first).saturating_sub(reach)).take(reach + 1 + (next - first).min(reach)).collect();
-                let px = out.paint(&l, (next - first).min(reach), &look.set)?;
+                let l: Vec<&Kept> = ring.iter().skip((next - first).saturating_sub(reach)).take(reach + 1 + (next - first).min(reach)).collect();
+                let px = out.paint(&l, (next - first).min(reach), &mut look)?;
                 out.put(next, &px)?;
                 next += 1;
             }
@@ -301,7 +337,7 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     out.thumbs.iter().take(3).enumerate().for_each(|(i, t)| paste(&mut strip, t, i as u32 * (tw + 4), 0));
     let pic = path.with_extension("png");
     crate::cmd_io::save_png(&pic, &strip)?;
-    let mut v = json!({"path": path.display().to_string(), "passes": [pic.display().to_string()], "device": device, "compile": crate::gpu::spent() - was, "frames": n, "secs": n as f32 / fps, "spp": spp, "issues": issues, "smart": out.filter.as_ref().is_some_and(|f| f.smart()), "cost": out.cost.iter().chain(&look.took).map(|x| (x * 10.0).round() / 10.0).collect::<Vec<f64>>(), "ms": t0.elapsed().as_millis() as u64});
+    let mut v = json!({"path": path.display().to_string(), "passes": [pic.display().to_string()], "device": device, "compile": crate::gpu::spent() - was, "frames": n, "secs": n as f32 / fps, "spp": spp, "issues": issues, "smart": matches!(&look.rig, Rig::Fast(r) if r.film.as_ref().is_some_and(|f| f.smart())), "cost": out.cost.iter().chain(&look.took).map(|x| (x * 10.0).round() / 10.0).collect::<Vec<f64>>(), "ms": t0.elapsed().as_millis() as u64});
     if !look.cast.worn.is_empty() {
         v["fur"] = fur;
     }

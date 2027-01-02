@@ -3,13 +3,18 @@ use super::live::Live;
 use engine_core_trace::{Frame, Scene, Shot};
 use std::sync::OnceLock;
 
-static DEV: OnceLock<Result<crate::Gpu, String>> = OnceLock::new();
 static KEEP: OnceLock<std::path::PathBuf> = OnceLock::new();
+static SOFT: OnceLock<()> = OnceLock::new();
 
-pub(super) fn device() -> Result<&'static crate::Gpu, String> {
-    DEV.get_or_init(|| {
-        let g = pollster::block_on(crate::Gpu::headless())?;
-        if let Some(d) = KEEP.get() {
+type Found = OnceLock<Result<crate::Gpu, String>>;
+
+fn open(soft: bool) -> Result<&'static crate::Gpu, String> {
+    static CARD: Found = OnceLock::new();
+    static PLAIN: Found = OnceLock::new();
+    let cell = if soft { &PLAIN } else { &CARD };
+    cell.get_or_init(|| {
+        let g = pollster::block_on(crate::Gpu::open(soft))?;
+        if let Some(d) = KEEP.get().filter(|_| !soft) {
             crate::pipecache::open(&g.device, &g.info, d);
         }
         Ok(g)
@@ -18,8 +23,27 @@ pub(super) fn device() -> Result<&'static crate::Gpu, String> {
     .map_err(Clone::clone)
 }
 
+pub(super) fn device() -> Result<&'static crate::Gpu, String> {
+    if SOFT.get().is_some() {
+        return open(true);
+    }
+    open(false).or_else(|_| open(true))
+}
+
+pub(super) fn traced() -> Result<&'static crate::Gpu, String> {
+    let g = device()?;
+    if !g.rays || g.info.device_type == wgpu::DeviceType::Cpu && SOFT.get().is_none() {
+        return Err(format!("{} cannot trace rays fast enough", g.info.name));
+    }
+    Ok(g)
+}
+
 pub fn keep(dir: std::path::PathBuf) {
     let _ = KEEP.set(dir);
+}
+
+pub fn software() {
+    let _ = SOFT.set(());
 }
 
 pub fn describe() -> Result<String, String> {

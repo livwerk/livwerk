@@ -51,7 +51,7 @@
     let pts;
     if (x instanceof K.Piece) {
       let p = x;
-      while (p.shell) p = p.kids[0];
+      while (p.husk) p = p.kids[0];
       if (!p.path) throw new Error(who + " path expects points or a long piece such as tube or limb. " + K.say(x) + " has no path");
       const f = p.world();
       pts = p.path().map((q) => K.Fr.point(f, q));

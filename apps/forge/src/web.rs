@@ -79,6 +79,7 @@ impl Run {
         core.asked["plain"] = json!(ask["sketch"].as_bool() == Some(true));
         if ask["world"].is_object() {
             core.asked["world"] = ask["world"].clone();
+            core.asked["render"] = json!(false);
             crate::surface::QUICK.store(512, Relaxed);
         }
         crate::glb_bake::LIVE.store(ask["preview"].as_bool() == Some(true), Relaxed);

@@ -110,7 +110,7 @@ fn sea_look(p: vec2f, dx: vec2f, dy: vec2f, tide: texture_2d_array<f32>, wrap: s
     return o;
 }
 
-fn sea_shade(spot: vec3f, p: vec2f, dx: vec2f, dy: vec2f, eye: vec3f, uv: vec2f, time: f32, level: f32, jitter: f32, tide: texture_2d_array<f32>, wrap: sampler, sizes: vec3f, shore: texture_2d<f32>, samp: sampler, area: vec4f, form: vec4f, view: mat4x4f, lens: vec2f, under: texture_2d<f32>, depth: texture_depth_2d, sun: vec3f, beam: vec3f, lit: f32, absorb: vec3f, tint: vec3f, foamy: f32, clear_tex: texture_2d<f32>, one: texture_2d<f32>, two: texture_2d<f32>, dome: sampler, flow: vec3f, turn: vec4f, ground: vec3f, stars: f32) -> vec4f {
+fn sea_shade(spot: vec3f, p: vec2f, dx: vec2f, dy: vec2f, eye: vec3f, uv: vec2f, time: f32, level: f32, jitter: f32, tide: texture_2d_array<f32>, wrap: sampler, sizes: vec3f, shore: texture_2d<f32>, samp: sampler, area: vec4f, form: vec4f, view: mat4x4f, lens: vec2f, under: texture_2d<f32>, depth: texture_depth_2d, sun: vec3f, beam: vec3f, lit: f32, absorb: vec3f, tint: vec3f, foamy: f32, clear_tex: texture_2d<f32>, one: texture_2d<f32>, two: texture_2d<f32>, dome: sampler, flow: vec3f, turn: vec4f, ground: vec3f, stars: f32, even: vec3f) -> vec4f {
     let coast = sea_coast(p, shore, samp, area);
     let calm = sea_calm(level - coast.x, form.x);
     let sea = sea_look(p, dx, dy, tide, wrap, sizes, calm);
@@ -129,8 +129,7 @@ fn sea_shade(spot: vec3f, p: vec2f, dx: vec2f, dy: vec2f, eye: vec3f, uv: vec2f,
     let nv0 = dot(n, v);
     if (nv0 < 0.03) { n = normalize(n + v * (0.06 - nv0)); }
     let nv = max(dot(n, v), 0.02);
-    let zenith = air_clear(vec3f(0.0, 1.0, 0.0), clear_tex, dome);
-    let light = zenith * 1.6 + beam * max(sun.y, 0.0) * lit * 0.32;
+    let light = even * 1.1 + beam * max(sun.y, 0.0) * lit * 0.32;
     let deep = tint * light;
     let wet = (tint / max(max(tint.r, tint.g), max(tint.b, 0.01)) * 0.2 + tint * 0.6) * light;
     let c0 = view * vec4f(spot, 1.0);
@@ -178,12 +177,12 @@ fn sea_shade(spot: vec3f, p: vec2f, dx: vec2f, dy: vec2f, eye: vec3f, uv: vec2f,
     let glint = min(d * g * (0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0)) * nl, 30.0);
     var c = mix(body, mirror, clamp(fresnel, 0.0, 1.0)) + beam * lit * glint;
     let grain = sea_noise(p * 2.3 + vec2f(time * 0.1, 0.0)) * 0.5 + sea_noise(p * 6.1 - vec2f(0.0, time * 0.17)) * 0.32 + sea_noise(p * 15.0) * 0.18;
-    let fade = 1.0 / (1.0 + length(eye - spot) * 0.01);
+    let fade = 1.0 / (1.0 + length(eye - spot) * 0.004);
     let lace = mix(0.5, grain, fade);
     let edge = smoothstep(0.55, 0.0, drop) * smoothstep(-0.02, 0.04, drop) * select(0.0, 1.0, coast.y < form.y * 1.5);
     let much = clamp(max(sea.foam * foamy, max(h0.y * min(foamy * 2.0, 1.2), edge * 0.85)), 0.0, 1.0);
-    let foam = smoothstep(1.0 - much, 1.0 - much + 0.42, lace + much * 0.28) * smoothstep(0.0, 0.1, much);
-    let white = vec3f(0.84, 0.88, 0.9) * (zenith * 2.4 + beam * lit * (0.1 + 0.9 * max(dot(n, sun), 0.0)) * 0.3);
+    let foam = smoothstep(1.0 - much * 0.86, 1.46 - much * 0.86, lace + much * 0.14) * smoothstep(0.0, 0.1, much);
+    let white = vec3f(0.84, 0.88, 0.9) * (even * (0.5 + 0.55 * lace) + beam * lit * (0.1 + 0.9 * max(dot(n, sun), 0.0)) * 0.3);
     c = mix(c, white, clamp(foam, 0.0, 0.96));
     let rim = smoothstep(0.0, 0.07, max(drop, foam * 0.05));
     return vec4f(c, rim);

@@ -30,7 +30,6 @@ pub struct Sample {
     pub normal: V3,
     pub depth: f32,
     pub id: u32,
-    pub spot: [u32; 2],
 }
 
 impl<'a> Shot<'a> {
@@ -112,7 +111,8 @@ impl<'a> Shot<'a> {
                         rgb = add(rgb, vmul3(thr, self.setup.backdrop.at(&self.setup.sky, d, (1.0 - sy) * 0.5)));
                     }
                 } else if seek && self.backdrop {
-                    rgb = add(rgb, vmul3(thr, self.setup.backdrop.at(&self.setup.sky, d, (1.0 - sy) * 0.5)));
+                    let rise = dot(d, cam.up) / (dot(d, cam.fwd).max(0.05) * cam.tan_half);
+                    rgb = add(rgb, vmul3(thr, self.setup.backdrop.at(&self.setup.sky, d, (0.5 - rise * 0.5).clamp(0.0, 1.0))));
                 } else {
                     let wenv = match &self.setup.sky.map {
                         Some(_) if veil == 2 => 0.0,
@@ -134,7 +134,6 @@ impl<'a> Shot<'a> {
             let base = self.sc.base(&s);
             if bounce == 0 && first.is_none() {
                 first = Some(h.t + if skips > 0 { len(sub(o, o0)) } else { 0.0 });
-                out.spot = [h.tri, ((h.v * 65535.0 + 0.5) as u32) << 16 | (h.u * 65535.0 + 0.5) as u32];
             }
             if m.alpha == Alpha::Blend && r.f32() > base[3] && skips < 32 {
                 o = madd(s.p, d, 1e-4 * (1.0 + len(s.p)));

@@ -60,7 +60,7 @@ fn air_seen(d: vec3f, clear_tex: texture_2d<f32>, one: texture_2d<f32>, two: tex
     let night = max(stars, smoothstep(0.02, -0.16, sun.y));
     let sky = air_clear(up, clear_tex, samp) + disc * spot + air_star(d) * night;
     let seen = sky * cloud.a + cloud.rgb;
-    return mix(ground, seen, smoothstep(-0.02, 0.0, d.y));
+    return mix(ground, seen, smoothstep(-0.05, -0.012, d.y));
 }
 
 fn air_shade(p: vec3f, sun: vec3f, one: texture_2d<f32>, two: texture_2d<f32>, samp: sampler, flow: vec3f, turn: vec4f, depth: f32) -> f32 {
@@ -71,13 +71,13 @@ fn air_shade(p: vec3f, sun: vec3f, one: texture_2d<f32>, two: texture_2d<f32>, s
     return mix(1.0, a, depth);
 }
 
-fn air_haze(color: vec4f, p: vec3f, eye: vec3f, clear_tex: texture_2d<f32>, samp: sampler, haze: f32, fog: vec4f, sun: vec3f, beam: vec3f) -> vec4f {
+fn air_haze(color: vec4f, p: vec3f, eye: vec3f, clear_tex: texture_2d<f32>, samp: sampler, haze: f32, fog: vec4f, sun: vec3f, beam: vec3f, even: vec3f, over: f32) -> vec4f {
     let v = p - eye;
     let far = length(v);
     let d = v / max(far, 1e-4);
     let km = far * 0.001;
     let thin = exp(-(vec3f(5.802e-3, 13.558e-3, 33.1e-3) + vec3f(0.02 * haze * exp(-max(min(eye.y, p.y), 0.0) / 1200.0))) * km);
-    let low = air_clear(normalize(vec3f(d.x, max(d.y, 0.012), d.z)), clear_tex, samp);
+    let low = mix(air_clear(normalize(vec3f(d.x, max(d.y, 0.012), d.z)), clear_tex, samp), even, over);
     var c = color.rgb * thin + low * (vec3f(1.0) - thin);
     if (fog.x > 0.0) {
         let k = v.y / fog.z;
@@ -85,7 +85,7 @@ fn air_haze(color: vec4f, p: vec3f, eye: vec3f, clear_tex: texture_2d<f32>, samp
         let od = min(fog.x * far * exp(-clamp((eye.y - fog.y) / fog.z, -6.0, 60.0)) * slope, 50.0);
         let g = 0.72;
         let phase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * dot(d, sun), 1.5) / 12.566;
-        let round = (air_clear(vec3f(0.0, 1.0, 0.0), clear_tex, samp) + low * 2.0) / 3.0;
+        let round = (even + low) * 0.5;
         c = mix(round + beam * (phase * 0.55 * (1.0 - fog.w) + 0.03), c, exp(-od));
     }
     return vec4f(mix(color.rgb, c, color.a), color.a);

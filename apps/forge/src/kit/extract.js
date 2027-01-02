@@ -148,7 +148,7 @@
       for (const s of rest) { step(p, s, p.kids.slice(at, at + s.n)); at += s.n; }
     };
     const whole = (p, f) => {
-      if (p.shell) return whole(p.kids[0], Fr.then(f, p.kids[0].local()));
+      if (p.husk) return whole(p.kids[0], Fr.then(f, p.kids[0].local()));
       body(p);
       placed(f);
     };
