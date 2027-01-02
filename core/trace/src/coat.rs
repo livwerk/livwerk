@@ -173,10 +173,13 @@ impl crate::Scene {
             self.inst.push(Inst::at(self.blas.len() as u32, IDENT, 0, [1.0; 3], 0));
             self.blas.push(Blas::new(c.clone()));
         }
-        let (lo, hi) = (self.lo, self.hi);
         let boxes: Vec<(V3, V3)> = self.inst.iter().map(|i| crate::scene::hull(&self.blas[i.blas as usize], i)).collect();
         self.top = crate::bvh::Bvh::build(&boxes);
-        (self.lo, self.hi) = coats.iter().filter_map(|c| c.bounds()).fold((lo, hi), |(l, h), (a, b)| (vmin(l, a), vmax(h, b)));
+        self.stretch(coats);
+    }
+
+    pub fn stretch(&mut self, coats: &[std::sync::Arc<Coat>]) {
+        (self.lo, self.hi) = coats.iter().filter_map(|c| c.bounds()).fold((self.lo, self.hi), |(l, h), (a, b)| (vmin(l, a), vmax(h, b)));
     }
 }
 

@@ -1,7 +1,7 @@
 use crate::args;
 use crate::photo::View;
 use crate::plume::{self, Now};
-use crate::reel_cast::{Cast, Slow, Tri};
+use crate::reel_cast::{Cast, Slow};
 use crate::reel_clean::clean;
 use crate::reel_skin::Lit;
 use crate::reel_fast::{self, Mark, Take};
@@ -14,6 +14,8 @@ use engine_core_trace::reel::Keys;
 use engine_core_trace::{Camera, Frame, Setup, Shot, display};
 use std::collections::VecDeque;
 use std::time::Instant;
+
+const OPENING: u32 = 4;
 
 struct Eyes(Vec<Vec<f32>>);
 
@@ -67,10 +69,10 @@ impl Look<'_> {
         s
     }
 
-    fn keep(&mut self, fr: Option<Frame>, (t, cam): (f32, Camera), view: Option<&View>, still: bool) -> Result<Kept, ApiError> {
+    fn keep(&mut self, fr: Option<Frame>, (t, cam): (f32, Camera), view: Option<&View>, (still, weight): (bool, u32)) -> Result<Kept, ApiError> {
         let air = std::mem::take(&mut self.air);
         match (&mut self.rig, fr) {
-            (Rig::Fast(r), _) => r.take(&self.cast, &Take { set: &self.set, view, size: self.size, still }, (t, cam), air).map(Kept::Hard).map_err(|e| ApiError::new("gpu", e)),
+            (Rig::Fast(r), _) => r.take(&self.cast, &Take { set: &self.set, view, size: self.size, still, weight: weight as f32 }, (t, cam), air).map(Kept::Hard).map_err(|e| ApiError::new("gpu", e)),
             (_, Some(fr)) => {
                 let fr = clean(fr, &cam, &self.set, view, if self.strength > 0.0 { self.strength } else { 0.0 });
                 Ok(Kept::Soft(Box::new(fr), Mark { slot: 0, cam, at: self.cast.at(t), air }))
@@ -90,60 +92,42 @@ impl Look<'_> {
             self.set.lamps[self.lamps + k] = n.as_ref().map_or_else(plume::dark, plume::lamp);
         }
         self.air = now.into_iter().flatten().collect();
-        let fast = matches!(self.rig, Rig::Fast(_));
+        let t0 = Instant::now();
+        let mut keys = Keys::default();
         if let Rig::Fast(r) = &mut self.rig {
             r.slot = slot;
             r.live.clear().map_err(oops)?;
-        }
-        let t0 = Instant::now();
-        let times: Vec<f32> = steps.iter().map(|s| s.0).collect();
-        let keys = if fast { self.cast.keys(&times)? } else { Keys::default() };
-        if let Rig::Fast(r) = &mut self.rig {
+            keys = self.cast.keys(&steps.iter().map(|s| s.0).collect::<Vec<f32>>())?;
             r.live.keys(&keys).map_err(oops)?;
         }
         self.took[0] += t0.elapsed().as_secs_f64();
         for (i, (t, cam)) in steps.iter().enumerate() {
-            let t0 = Instant::now();
-            let (at, changed, mut tris): (Vec<Xf>, bool, Vec<Tri>) = self.cast.step(*t, matches!(self.rig, Rig::Slow(_)), Some((cam, self.size.0 as f32 / self.size.1 as f32)))?;
-            self.took[0] += t0.elapsed().as_secs_f64();
+            let (t0, eye) = (Instant::now(), (cam, self.size.0 as f32 / self.size.1 as f32));
             self.set.cam = *cam;
             self.set.time = *t;
             self.set.open = self.cast.open;
             self.lit.shine(&mut self.set, *t);
-            let painted = self.cast.paint(*t);
             match &mut self.rig {
-                Rig::Fast(reel_fast::Rig { live: l, film, slot, .. }) => {
-                    let t0 = Instant::now();
-                    for (i, f) in &self.cast.flows {
-                        let (first, slots) = self.cast.sc.spans[*i];
-                        if l.pour(first, slots, self.cast.sink(*i), f).is_err() {
-                            tris.extend(self.cast.spill(*i, *t));
-                        }
-                    }
-                    if changed || !tris.is_empty() || !keys.is_empty() || !self.cast.flows.is_empty() {
-                        l.moved(&at, &tris, keys.at(*t)).map_err(oops)?;
-                    }
-                    if let Some(f) = film.as_mut().filter(|_| i == 0) {
-                        f.mark(l, *slot).map_err(oops)?;
+                Rig::Fast(r) => {
+                    reel_fast::place(&mut r.live, &mut self.cast, &keys, *t, eye)?;
+                    if let Some(f) = r.film.as_mut().filter(|_| i == 0) {
+                        f.mark(&r.live, r.slot).map_err(oops)?;
                     }
                     self.took[1] += t0.elapsed().as_secs_f64();
-                    if painted {
-                        l.repaint(&self.cast.sc.sc.mats).map_err(oops)?;
-                    }
-                    l.aim(&Self::shot(&self.cast.sc.sc, &self.set, self.bounces, seed, self.back)).map_err(oops)?;
-                    l.gather(each).map_err(oops)?;
+                    r.live.aim(&Self::shot(&self.cast.sc.sc, &self.set, self.bounces, seed, self.back)).map_err(oops)?;
+                    r.live.gather(each).map_err(oops)?;
                 }
                 Rig::Slow(s) => {
+                    let tris = self.cast.step(*t, true, Some(eye))?.2;
+                    self.cast.paint(*t);
                     let mut sc = s.scene(&self.cast, &tris);
                     sc.dress(&self.cast.coats(*t)?);
+                    self.took[0] += t0.elapsed().as_secs_f64();
                     parts.push(engine_core_trace::frame::render(&Self::shot(&sc, &self.set, self.bounces, seed + i as u32 * 7919, self.back), self.size.0, self.size.1, each));
                 }
             }
         }
-        match &self.rig {
-            Rig::Fast(_) => Ok(None),
-            Rig::Slow(_) => Ok(Frame::average(parts)),
-        }
+        Ok(Frame::average(parts))
     }
 }
 
@@ -243,13 +227,13 @@ fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32)
         crate::gpu::guard(|| {
             let live = crate::gpu::live(&Look::shot(&cast.sc.sc, &set, bounces, 1, back), &cast.sc, &hair, &parts, &cast.live(), w, h)?;
             let film = if film { Some(Box::new(crate::gpu::Film::new(w, h, args::b(a, "ai", true))?)) } else { None };
-            Ok((reel_fast::Rig { live: Box::new(live), film, slot: 0, scale: None }, crate::gpu::describe()?))
+            Ok((reel_fast::Rig { live: Box::new(live), film, slot: 0, last: None, scale: None }, crate::gpu::describe()?))
         })
     };
     let (rig, device, fallback) = match fast {
         Ok((r, d)) => (Rig::Fast(r), d, None),
         Err(e) => {
-            (Rig::Slow(Box::new(Slow::new(&cast))), "cpu".to_string(), Some(format!("Using the CPU, which is much slower: {e}")))
+            (Rig::Slow(Box::new(Slow::new(&cast))), "cpu".to_string(), Some(format!("Using the CPU, which is much slower and cleans each frame on its own, so expect more noise. Use a graphics card, or raise spp in film(): {e}")))
         }
     };
     Ok(Open { look: Look { strength: args::f(a, "denoise", 0.6), set, bounces, cast, rig, size: (w, h), lamps, air: Vec::new(), back, took: [0.0; 2], lit }, eyes, device, fallback })
@@ -291,7 +275,7 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, mark: &str, a: &Value) 
     if still {
         let cam = eyes.at(0.0);
         let fr = look.frame(&[(from, cam)], spp * 4, 1, 0)?;
-        let one = look.keep(fr, (from, cam), view.as_ref(), true)?;
+        let one = look.keep(fr, (from, cam), view.as_ref(), (true, 1))?;
         let px = out.paint(&[&one], 0, &mut look)?;
         #[cfg(not(target_arch = "wasm32"))]
         (0..n).try_for_each(|i| out.put(i, &px))?;
@@ -322,10 +306,11 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, mark: &str, a: &Value) 
                 (from + q / fps, eyes.at(q))
             }).collect();
             let t1 = Instant::now();
-            let fr = look.frame(&list, spp, 1 + f as u32 * 7919, f % 5)?;
+            let weight = if f == 0 && reach > 0 { OPENING } else { 1 };
+            let fr = look.frame(&list, spp * weight, 1 + f as u32 * 7919, f % 5)?;
             out.cost[0] += t1.elapsed().as_secs_f64();
             let t1 = Instant::now();
-            ring.push_back(look.keep(fr, list[0], view.as_ref(), reach == 0)?);
+            ring.push_back(look.keep(fr, list[0], view.as_ref(), (reach == 0, weight))?);
             out.cost[1] += t1.elapsed().as_secs_f64();
             let first = f + 1 - ring.len();
             let upto = if f + 1 == n { n } else { (f + 1).saturating_sub(reach) };
