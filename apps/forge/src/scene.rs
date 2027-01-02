@@ -277,6 +277,7 @@ impl RScene {
             inst.extend(list.iter().map(|x| Inst::at(x.proto + 1, crate::rays::rows(x.xf), x.mat, [1.0; 3], x.obj)));
         }
         let mut sc = Scene::new(blas, inst, skins.mats, skins.texs, ids.to_vec());
+        sc.set_thin(engine_core_trace::scene::THIN);
         (sc.lo, sc.hi) = (lo, hi);
         let bvh = Rays::new(flat, soup.pos.len() as u32, protos, list, tree);
         RScene { soup, bvh, quad, sc, mat_names: skins.names, names: ids.to_vec(), spans, coats: Vec::new(), pelts: Vec::new(), each, lo, hi }

@@ -51,6 +51,20 @@ fn tint(v: &Value) -> Tint {
     Tint { base: list(&v["base"], [1.0; 3]), mottle: n(v, "mottle", 0.14), layers }
 }
 
+fn rounded(mut m: Mesh, k: f32) -> Mesh {
+    if k <= 0.0 || m.pos.is_empty() {
+        return m;
+    }
+    use engine_core_mesh::v;
+    let mid = v::mul(m.pos.iter().fold([0.0; 3], |s, p| v::add(s, *p)), 1.0 / m.pos.len() as f32);
+    for (p, n) in m.pos.iter().zip(m.nrm.iter_mut()) {
+        let out = v::norm_or(v::sub(*p, mid), v::Y);
+        let own = if v::dot(*n, out) < 0.0 { v::mul(*n, -1.0) } else { *n };
+        *n = v::norm_or(v::add(v::mul(out, k), v::mul(own, 1.0 - k)), out);
+    }
+    m
+}
+
 fn build(a: &Value) -> Result<(Mesh, Value), ApiError> {
     let (h, seed, wind) = (args::pos(a, "height", 6.0)? as f64, args::u(a, "seed", 1), args::b(a, "wind", false));
     let (limbs, tops) = broad(h, seed);
@@ -90,6 +104,7 @@ fn build(a: &Value) -> Result<(Mesh, Value), ApiError> {
             let colors: Vec<P> = rows(&l["colors"]).iter().map(|c| list(c, [1.0; 3])).collect();
             flecks(&spots, (share.unwrap_or(1.0) * real / (edge * edge) + 0.5).floor().min(400000.0) as usize, edge, if colors.is_empty() { &[[0.12, 0.2, 0.05], [0.24, 0.33, 0.09]] } else { &colors }, look.deep, seed, mat)
         }.done(60.0, wind);
+        let leaf = rounded(leaf, n(l, "round", 0.0).clamp(0.0, 1.0) as f32);
         count["leaf"] = json!(leaf.nt());
         out.append(&leaf, Xf::ID);
     }
@@ -152,7 +167,7 @@ pub fn register(reg: &mut Registry) {
     .opt("tint", "{base?: [number, number, number], mottle?: number, layers?: {y: [number, number], color: [number, number, number], thick?: number, wave?: [number, number]}[]}", "略有深浅", "枝干的顶点色:layers 从 y[0] 到 y[1] 高处渐渐乘上 color(青苔、上半截发红),thick 只染比它粗的枝,wave 是边界的 [起伏, 疏密]")
     .opt("claws", "{many?: number, long?: number, thick?: number}", "没有", "露在外面的粗根")
     .opt("stubs", "{high: number, dir: [number, number, number], r?: number, long?: number}[]", "没有", "断枝茬")
-    .opt("leaf", "{cells?: object[], cover?: number, mat?: string, many?: number, scale?: [number, number], under?: number, spread?: number, up?: number, cross?: boolean, rows?: number, fold?: number, droop?: number, lift?: [number, number, number], dark?: [number, number], warm?: number, dim?: number, deep?: number, lump?: number, size?: number, colors?: [number, number, number][], share?: number}", "没有", "叶子,共 many 处。cells 给 bake.card 交回的格子就贴带镂空的叶片;不给就撒 size 大小、colors 颜色的小片(给了 share 就按叶片总面积的几成来撒,cover 填 bake.card 的 covered)。dark 是从暗到亮的高度,deep 按遮挡压暗里层")
+    .opt("leaf", "{cells?: object[], cover?: number, mat?: string, many?: number, scale?: [number, number], under?: number, spread?: number, up?: number, cross?: boolean, rows?: number, fold?: number, droop?: number, lift?: [number, number, number], dark?: [number, number], warm?: number, dim?: number, deep?: number, lump?: number, round?: number, size?: number, colors?: [number, number, number][], share?: number}", "没有", "叶子,共 many 处。cells 给 bake.card 交回的格子就贴带镂空的叶片;不给就撒 size 大小、colors 颜色的小片(给了 share 就按叶片总面积的几成来撒,cover 填 bake.card 的 covered)。dark 是从暗到亮的高度,deep 按遮挡压暗里层,round 把叶片法线往树冠中心的外侧转几成(0.7 受光更柔和)")
     .opt("twigs", "{mat?: string, under?: number, wide?: number, most?: number, shortest?: number, least?: number, step?: number, tint?: [number, number, number], all?: boolean}", "没有", "比 under 细的枝换成薄片;缺省只留通到叶子的,all 全留")
     .opt("wind", "boolean", "false", "每个顶点带上 _SWAY(枝、叶、相位),给引擎的风用")
     .opt("at", "[number, number, number]", "[0, 0, 0]", "摆在哪")
