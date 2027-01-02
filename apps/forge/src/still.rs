@@ -176,10 +176,11 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
         return Ok((img, json!({"device": "cpu", "size": [w, h], "tris": sc.tris(), "ms": r(t0.elapsed().as_secs_f64())})));
     }
     if crate::style::flat(&a["style"]) {
-        sc.sc.dress(&sc.coats);
-        let v = crate::style::View { sc: &sc.sc, set: &set, floor: if a["floor"].is_object() { ids.len() as u32 + 1 } else { u32::MAX }, size: (w, h), seed: args::u(a, "seed", 1), time: 0.0, at: None };
+        let card = crate::gpu::guard(|| Ok((crate::gpu::live(&Shot::new(&sc.sc, &set), &sc, &[], &[], &[], w, h)?, crate::gpu::describe()?))).ok();
+        if card.is_some() { sc.sc.stretch(&sc.coats) } else { sc.sc.dress(&sc.coats) }
+        let v = crate::style::View { card: card.as_ref().map(|c| &c.0), sc: &sc.sc, set: &set, floor: if a["floor"].is_object() { ids.len() as u32 + 1 } else { u32::MAX }, size: (w, h), seed: args::u(a, "seed", 1), time: 0.0, at: None };
         let crate::style::Drawn { rgb, told, .. } = crate::style::draw(&v, &a["style"], &mut Default::default());
-        return Ok((crate::style::picture(&rgb, w, h), json!({"device": "cpu", "size": [w, h], "tris": sc.tris(), "ms": r(t0.elapsed().as_secs_f64()), "changed": told})));
+        return Ok((crate::style::picture(&rgb, w, h), json!({"device": card.as_ref().map_or("cpu", |c| &c.1), "size": [w, h], "tris": sc.tris(), "ms": r(t0.elapsed().as_secs_f64()), "changed": told})));
     }
     let g = &a["glow"];
     let mut lights = lantern::find(&sc, args::f(g, "gain", 0.0), args::u(g, "most", 1600) as usize);

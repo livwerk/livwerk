@@ -41,10 +41,6 @@ impl Motion {
         Some(l[i].iter().zip(&l[j]).map(|(a, b)| lerp(*a, *b, k)).collect())
     }
 
-    pub fn flow(&self, _t: f32) -> Option<Vec<V3>> {
-        None
-    }
-
     pub fn drift(&self, t: f32) -> Option<V3> {
         let Keys::Flex(f) = &self.keys else { return None };
         Some(f.path.at(t))

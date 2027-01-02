@@ -162,6 +162,10 @@ fn fur_lobes(d: vec3f, tone: vec3f, env: f32, bounce: u32) -> Lobes {
     return lo;
 }
 
+fn fur_way() -> vec3f {
+    return fiber.t;
+}
+
 fn fur_face() -> vec3f {
     return norm_or(fur.w + fiber.off * (0.5 / max(fiber.r, 1e-9)), fur.w);
 }

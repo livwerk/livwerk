@@ -8,6 +8,11 @@ pub fn set_width(n: usize) {
     WIDTH.set(n.clamp(1, 8));
 }
 
+pub fn fill<T: Send>(out: &mut [T], wide: usize, f: &(dyn Fn(u32, &mut [T]) + Sync)) {
+    let lines: Vec<std::sync::Mutex<&mut [T]>> = out.chunks_mut(wide.max(1)).map(std::sync::Mutex::new).collect();
+    rows(lines.len() as u32, 0, &|y| f(y, &mut lines[y as usize].lock().unwrap_or_else(|e| e.into_inner())));
+}
+
 pub fn rows<T: Send>(h: u32, threads: usize, f: &(dyn Fn(u32) -> T + Sync)) -> Vec<T> {
     #[cfg(target_arch = "wasm32")]
     let want = if h < 16 { 1 } else { WIDTH.get().min(if threads == 0 { usize::MAX } else { threads }) };

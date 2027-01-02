@@ -111,14 +111,8 @@ impl Film {
             }
         }
         let (accs, env, done) = live.taken();
-        let (_, (first, many), _) = live.shape();
         let me = &mut self.slots[slot];
         me.kinds = Some(kit::store(dev, "film.kinds", &u32s(step.kinds.iter().flatten().copied().collect::<Vec<u32>>().as_slice())));
-        let flow = step.flow.iter().filter_map(|(t, v)| Some((live.place(*t).checked_sub(first).filter(|k| *k < many)? as u64, raw(v.iter().map(|v| [v[0], v[1], v[2], 0.0])))));
-        for (k, v) in flow {
-            let to = me.flow.get_or_insert_with(|| dev.create_buffer(&wgpu::BufferDescriptor { label: Some("film.past"), size: many as u64 * 48, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false }));
-            gpu.queue.write_buffer(to, k * 48, &v);
-        }
         let hairy = step.kinds.iter().any(|k| k[0] & 7 == COAT);
         let sky = &set.sky;
         let (top, low, kind) = match set.backdrop { Backdrop::Gradient(a, b) => (a, b, 0.0), Backdrop::Env => ([0.0; 3], [0.0; 3], 1.0) };
