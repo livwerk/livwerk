@@ -33,11 +33,15 @@ fn raster(m: &Mesh, size: u32) -> Vec<Option<Texel>> {
 pub(crate) fn raster_with(m: &Mesh, uvs: &[V2], size: u32, keep: &dyn Fn(usize) -> bool) -> Vec<Option<Texel>> {
     let n = size as usize;
     let mut out: Vec<Option<Texel>> = vec![None; n * n];
-    for t in (0..m.nt()).filter(|t| keep(*t)) {
+    for (t, thin) in (0..m.nt()).filter(|t| keep(*t)).map(|t| (t, false)).chain((0..m.nt()).filter(|t| keep(*t)).map(|t| (t, true))) {
         let [a, b, c] = m.tri(t);
         let p = [a, b, c].map(|v| [uvs[v][0] * size as f32, uvs[v][1] * size as f32]);
         let area = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]);
         if area.abs() < 1e-12 {
+            continue;
+        }
+        let long = (0..3).map(|k| (p[k][0] - p[(k + 1) % 3][0]).powi(2) + (p[k][1] - p[(k + 1) % 3][1]).powi(2)).fold(0f32, f32::max);
+        if thin && area * area > long * 2.0 {
             continue;
         }
         let (x0, x1) = (p.iter().fold(f32::INFINITY, |s, q| s.min(q[0])), p.iter().fold(f32::NEG_INFINITY, |s, q| s.max(q[0])));
@@ -48,8 +52,16 @@ pub(crate) fn raster_with(m: &Mesh, uvs: &[V2], size: u32, keep: &dyn Fn(usize) 
                 let u = ((px - p[0][0]) * (p[2][1] - p[0][1]) - (py - p[0][1]) * (p[2][0] - p[0][0])) / area;
                 let v = ((p[1][0] - p[0][0]) * (py - p[0][1]) - (p[1][1] - p[0][1]) * (px - p[0][0])) / area;
                 let e = 1e-4;
-                if u >= -e && v >= -e && u + v <= 1.0 + e {
+                if !thin && u >= -e && v >= -e && u + v <= 1.0 + e {
                     out[y * n + x] = Some(Texel { tri: t as u32, u, v });
+                } else if thin && out[y * n + x].is_none() {
+                    let (u, v) = (u.max(0.0), v.max(0.0));
+                    let k = (u + v).max(1.0);
+                    let (u, v) = (u / k, v / k);
+                    let off = [0, 1].map(|k| p[0][k] + (p[1][k] - p[0][k]) * u + (p[2][k] - p[0][k]) * v);
+                    if (off[0] - px).powi(2) + (off[1] - py).powi(2) < 0.5 {
+                        out[y * n + x] = Some(Texel { tri: t as u32, u, v });
+                    }
                 }
             }
         }

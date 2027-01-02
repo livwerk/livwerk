@@ -40,6 +40,6 @@ export function describe(id: string, choice: Choice, box: Box3 | undefined, host
     const camera = { ...base.camera, far: Math.max(base.camera.far, 60000), farthest: Math.max(base.camera.farthest, 400) }
     return shot({ ...base, camera, rooms: inside ?? base.rooms, sky: weather.sky, sea: weather.sea, rain: weather.rain, thunder: weather.thunder, hour: weather.hour, day: weather.day, ...(weather.sea || wide ? { floor: null, turf: null } : {}) })
   }
-  const setting = auto(box, mood, { top: ink('--stage-top'), low: ink('--stage-low'), dark })
+  const setting = auto(box, mood, { top: ink('--stage-top'), low: ink('--stage-low'), dark }, id === 'snownight')
   return shot(own[id] ? { ...setting, views: own[id].views, camera: own[id].camera, surfaces: own[id].surfaces, floor: null, turf: null } : setting)
 }

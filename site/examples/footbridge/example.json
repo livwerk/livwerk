@@ -6,6 +6,12 @@
     "params"
   ],
   "cover": "cover.webp",
+  "first": {
+    "live": true,
+    "eye": [12.5, 3.6, 9],
+    "look": [0, 1.6, 0],
+    "lens": 32
+  },
   "text": {
     "en": {
       "title": "Suspension footbridge",

@@ -28,7 +28,13 @@ const open = ref(false)
 const hour = ref(13)
 const walking = ref(false)
 const status = ref<'check' | 'prepare' | 'drawing' | 'ready' | 'unsupported'>('check')
-const scene = computed(() => run.villa ? 'villa' : examples.find(e => files.project.from === 'example:' + e.id)?.stage ?? '')
+const preset = computed(() => examples.find(e => files.project.from === 'example:' + e.id))
+const scene = computed(() => run.villa ? 'villa' : preset.value?.stage ?? '')
+const dim = computed(() => preset.value?.first?.light === 'dark' && prefs.saved.light === 'auto')
+const lit = computed(() => {
+  const { light } = preset.value?.first ?? {}
+  return (prefs.saved.light !== 'auto' || !light ? prefs.saved.light : light === 'dark' ? 'studio' : light) as typeof choices[number]
+})
 const card = computed(() => cards[scene.value])
 const night = computed(() => scene.value === 'snownight')
 const camera = computed(() => run.villa ? String(files.project.vars.shot ?? run.report?.params.find(p => p.name === 'shot')?.value ?? 'living') : side.value)
@@ -92,6 +98,7 @@ async function draw(bytes: ArrayBuffer | null) {
   if (!stage || !bytes) return
   const mine = ++generation, owner = run.owner
   status.value = 'drawing'
+  stage.first = preset.value?.first
   try {
     await stage.load(bytes, camera.value, drawn !== owner)
     if (mine !== generation || !stage) return
@@ -159,7 +166,7 @@ watch(() => run.cloud, scan)
 watch(playing, on => { if (stage) stage.playing = on })
 watch(() => prefs.saved.style, dress)
 watch(() => prefs.saved.quality, q => { if (stage) stage.quality = q as Quality })
-watch(() => [prefs.saved.light, prefs.saved.cinema, mode.value, scene.value], () => { stage?.refresh(); void dress() }, { flush: 'post' })
+watch(() => [lit.value, dim.value, prefs.saved.cinema, mode.value, scene.value], () => { stage?.refresh(); void dress() }, { flush: 'post' })
 
 onMounted(async () => {
   try {
@@ -170,7 +177,7 @@ onMounted(async () => {
     device = await connect(run.villa)
     if (retired || !host.value) return device.destroy()
     const box = host.value
-    stage = new Make(box, device, (bounds, weather) => describe(scene.value, prefs.saved.light as typeof choices[number], bounds, box, mode.value === 'dark' || night.value, prefs.saved.cinema, weather), failed)
+    stage = new Make(box, device, (bounds, weather) => describe(scene.value, lit.value, bounds, box, mode.value === 'dark' || night.value || dim.value, prefs.saved.cinema, weather), failed)
     stage.live.onTier = now => { tier.value = now }
     await stage.init()
     if (retired || !stage) return
@@ -191,7 +198,7 @@ defineExpose({ look, focus: () => stage?.focus(run.selected), picture: () => sta
 </script>
 
 <template>
-  <section ref="panel" :class="{ moonlit: night }" class="stage-host relative isolate h-full min-h-0 overflow-hidden bg-neutral-950 text-white" :aria-label="(card?.title ?? t('stage.label')) + ' · WebGPU'">
+  <section ref="panel" :class="{ moonlit: night, dim }" class="stage-host relative isolate h-full min-h-0 overflow-hidden bg-neutral-950 text-white" :aria-label="(card?.title ?? t('stage.label')) + ' · WebGPU'">
     <div ref="host" class="absolute inset-0" @pointerdown="press = { x: $event.clientX, y: $event.clientY }" @click="pick" />
     <div v-if="status !== 'ready' && (status !== 'drawing' || !shown)" class="absolute inset-0 grid place-items-center bg-black/65 p-4">
       <img v-if="card?.poster" :src="card.poster" alt="" class="absolute inset-0 -z-10 size-full object-cover">

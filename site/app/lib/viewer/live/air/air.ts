@@ -46,7 +46,7 @@ export const moonlit: Air = {
   ...clear,
   sun: { azimuth: 40, up: 42, power: 0.5, tint: [0.62, 0.76, 1] },
   stars: 1,
-  clouds: { ...clear.clouds, cover: 0.22, veil: 0.2 },
+  clouds: { ...clear.clouds, cover: 0.06, veil: 0.1 },
 }
 
 export function drift(wind: Air['wind']): [number, number] {

@@ -7,6 +7,12 @@
     "params"
   ],
   "cover": "cover.webp",
+  "first": {
+    "light": "dark",
+    "eye": [0.03, 0.085, 0.24],
+    "look": [0.004, 0.045, 0],
+    "lens": 45
+  },
   "text": {
     "en": {
       "title": "Vine clasp",
