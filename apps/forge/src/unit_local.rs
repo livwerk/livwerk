@@ -1,14 +1,12 @@
 use super::*;
 
 static SHAPES: Memo<Arc<Mesh>> = Memo::new();
-static CHILDREN: Memo<Arc<Vec<(u128, bool)>>> = Memo::new();
 const LIMIT: usize = 4096;
 
 #[derive(Default)]
 pub(super) struct Local {
     shapes: BTreeMap<u128, Arc<Mesh>>,
     pending: BTreeMap<String, (u128, String, Instant, Option<usize>)>,
-    children: BTreeMap<u128, Vec<(u128, bool)>>,
     building: BTreeMap<u128, usize>,
     rows: Vec<Value>,
     counts: BTreeMap<String, [usize; 3]>,
@@ -18,32 +16,9 @@ pub(super) struct Local {
 
 pub(super) fn trim() {
     SHAPES.trim(3);
-    CHILDREN.trim(6);
-}
-
-pub(super) fn link(core: &mut Core, key: u128, geometry: bool) {
-    if !cfg!(target_arch = "wasm32") || core.keep.is_none() { return; }
-    if let Some(&(parent, _, _)) = core.units.open.last() {
-        core.units.local.children.entry(parent).or_default().push((key, geometry));
-    }
-}
-
-fn refresh(key: u128) {
-    let mut stack = vec![key];
-    let mut seen = std::collections::BTreeSet::new();
-    while let Some(parent) = stack.pop() {
-        if !seen.insert(parent) { continue; }
-        if let Some(deps) = CHILDREN.get(parent) {
-            for &(child, shape) in deps.iter() {
-                if shape { let _ = SHAPES.get(child); }
-                else if MADE.get(child).is_some() { stack.push(child); }
-            }
-        }
-    }
 }
 
 pub(super) fn unit(core: &mut Core, a: &Value, key: u128, source: &str) {
-    if source == "memory" && cfg!(target_arch = "wasm32") { refresh(key); }
     let layer = if a["step"].is_number() { "csg" } else { "unit" };
     if let Some(i) = record(core, a, layer, key, source) {
         if let Some(u) = core.units.made.get(&key) {
@@ -57,7 +32,6 @@ pub(super) fn unit(core: &mut Core, a: &Value, key: u128, source: &str) {
 pub(super) fn done(core: &mut Core, key: u128, ms: f32) {
     let local = &mut core.units.local;
     if let Some(i) = local.building.remove(&key) { local.rows[i]["ms"] = json!(ms); }
-    if let Some(children) = local.children.remove(&key) { CHILDREN.put(key, Arc::new(children)); }
 }
 
 fn digest(text: &str) -> u128 {
@@ -122,7 +96,6 @@ pub(super) fn shape(core: &mut Core, a: &Value) -> Value {
     let mut h = start(core, "geometry");
     h.text(a["desc"].as_str().unwrap_or_default());
     let key = h.end();
-    link(core, key, true);
     let mat = a["mat"].as_str().unwrap_or("default");
     let mut source = "session";
     let found = core.units.local.shapes.get(&key).cloned().or_else(|| {
@@ -165,11 +138,9 @@ pub(super) fn freeze(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
     }
     let m = Arc::new(o.mesh.clone());
     if let Some(k) = &core.keep {
-        if !cfg!(target_arch = "wasm32") {
-            let mut b = Out::default();
-            m.put(&mut b);
-            k.save(key, "g", &b.0);
-        }
+        let mut b = Out::default();
+        m.put(&mut b);
+        k.save(key, "g", &b.0);
         SHAPES.put(key, m.clone());
     }
     core.units.local.shapes.insert(key, m);

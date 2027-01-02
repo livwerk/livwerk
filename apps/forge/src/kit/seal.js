@@ -173,7 +173,7 @@
     K.links.length = links;
     p.wires = wires;
     p.touched = false;
-    [p.seal, p.run] = [r, run];
+    [p.seal, p.run, p.site] = [r, run, new Error()];
     K.dirty(r);
     return p;
   };

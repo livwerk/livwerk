@@ -16,6 +16,5 @@ fn main() {
     println!("cargo:rustc-link-arg-cdylib={}/self-contained/crt1-reactor.o", lib.trim());
     println!("cargo:rustc-link-arg-cdylib=--export=_initialize");
     println!("cargo:rustc-link-arg-cdylib=--export=wasi_thread_start");
-    println!("cargo:rustc-link-arg-cdylib=--export=__tls_base");
     println!("cargo:rustc-link-arg-cdylib=--max-memory=4294967296");
 }

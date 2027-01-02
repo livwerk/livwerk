@@ -2,7 +2,7 @@ export class Pool {
   failed: (why: string) => void = () => undefined
   private members: Worker[] = []
 
-  constructor(private readonly module: WebAssembly.Module, private readonly memory: WebAssembly.Memory, private readonly width: number) {}
+  constructor(private readonly module: WebAssembly.Module, private readonly memory: WebAssembly.Memory, private readonly cache: ArrayBufferLike | undefined, private readonly width: number) {}
 
   run(message: { id: number; arg: number }) {
     if (!this.members.length) for (let i = 0; i < this.width; i++) this.members.push(this.member())
@@ -20,7 +20,7 @@ export class Pool {
       event.preventDefault()
       this.failed(event.message)
     }
-    worker.postMessage({ module: this.module, memory: this.memory })
+    worker.postMessage({ module: this.module, memory: this.memory, cache: this.cache })
     return worker
   }
 }

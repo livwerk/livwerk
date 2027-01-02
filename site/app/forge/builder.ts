@@ -29,7 +29,7 @@ async function start(m: ToBuilder & { type: 'start' }) {
   const [file] = await Promise.all([import(/* @vite-ignore */ m.kit) as Promise<KitFile>, init()])
   const files = await Promise.all(m.sources.map(async ([name, body]) => [name, new Uint8Array(await body.arrayBuffer())] as const))
   const realm = new Realm(file, () => undefined)
-  kernel = new Kernel(m.module, { scripts: realm.run, fault: error => (stack = text(error)), print: () => undefined }, null, m.shared ? sharedMemory() : undefined)
+  kernel = new Kernel(m.module, { scripts: realm.run, fault: error => (stack = text(error)), print: () => undefined }, m.shared ? sharedMemory() : undefined)
   realm.kernel = kernel
   seal(t => graph?.named(t) ?? t)
   const got = kernel.boot({ threads: 1, entry: ROOT + m.entry, out: '/out', draft: false, detail: null, vars: m.vars })
