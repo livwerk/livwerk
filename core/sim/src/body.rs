@@ -9,6 +9,7 @@ pub struct Body {
     pub w: V3,
     pub start: (V3, V3),
     pub light: f32,
+    pub held: bool,
     pub turn: [V3; 3],
 }
 
@@ -22,6 +23,9 @@ impl Body {
     }
 
     pub fn give(&self, at: V3, n: V3) -> f32 {
+        if self.held {
+            return 0.0;
+        }
         let r = cross(sub(at, self.middle(&self.pose)), n);
         self.light + dot(r, self.bend(r))
     }
@@ -51,11 +55,13 @@ impl Body {
 
     pub fn drift(&mut self, h: f32) {
         self.was = self.pose;
+        if self.held {
+            return self.travel(mul(self.start.0, h), mul(self.start.1, h));
+        }
         if self.light > 0.0 {
             self.v[1] -= 9.81 * h;
         }
-        let (v, w) = (mul(self.v, h), mul(self.w, h));
-        self.travel(v, w);
+        self.travel(mul(self.v, h), mul(self.w, h));
     }
 
     pub fn change(&self, dt: f32) -> (V3, V3) {
