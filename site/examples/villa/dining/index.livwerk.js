@@ -32,14 +32,14 @@ const chair = () => {
   ])
   const frame = group("chairFrame", [...legs, limb("frontRail", { path: [[-0.2, 0.4, 0.18], [0.2, 0.4, 0.18]], radius: 0.012 }), limb("backRail", { path: [[-0.2, 0.4, -0.2], [0.2, 0.4, -0.2]], radius: 0.012 })])
   frame.material = walnut.cut().polish(0.36)
-  return group("diningChair", [frame, seat.center([0, 0.455, 0]), back.center([0, 0.735, -0.195])])
+  return group("diningChair", [frame, seat.center([0, 0.455, 0]), back.center([0, 0.735, -0.208])])
 }
 
 const pendant = () => {
   const glass = look({ name: "pearlGlass", color: "#f1e8da", rough: 0.12, alpha: 0.42, two_sided: true, soft: 0.6 }), lamp = look({ name: "filament", color: "#fff0dc", glow: { color: "#ffcf9a", power: 7 } }), parts = [box("beam", { size: [0.024, 0.036, 2.3], round: 0.004, mat: bronze.cut({ grain: "d" }).brush(0.2).polish(0.36) }).center([0, 1.8, 0]), box("canopy", { size: [0.07, 0.026, 1.95], round: 0.003, mat: bronze.cut({ grain: "d" }).brush(0.2).polish(0.36) }).center([0, 3.187, 0])]
   ;[0, 0.05, 0.015, 0.06, 0.02, 0.045].forEach((drop, i) => {
     const z = -1 + i * 0.4, y = 1.68 - drop
-    parts.push(ball("globe", { radius: 0.088, mat: glass }).center([0, y, z]), ball("filament", { radius: 0.02, mat: lamp }).center([0, y - 0.01, z]), cyl("cap", { radius: 0.02, height: 0.022, mat: brassTurned }).at([0, y + 0.078, z]))
+    parts.push(ball("globe", { radius: 0.088, mat: glass }).center([0, y, z]), ball("filament", { radius: 0.02, mat: lamp }).center([0, y - 0.01, z]), cyl("cap", { radius: 0.02, height: 0.025, mat: brassTurned }).at([0, y + 0.078, z]))
     if (drop) parts.push(rod("stem", { radius: 0.004, height: drop + 0.01, mat: brass }).at([0, y + 0.098, z]))
   })
   for (const z of [-0.85, 0.85]) parts.push(rod("drop", { radius: 0.005, height: 1.38, mat: bronzeTurned }).at([0, 1.81, z]))
@@ -57,6 +57,6 @@ export default () => {
   put(group("diningVase", [tallVase(paint.stoneware), branches("diningBranches", { count: 11, high: 0.7, spread: 0.36, seed: 12 }).pin([0, 0.36, 0], { by: [0, 0, 0] })]), [9.5, 0.764, 4.2])
   put(bowl(0.17, 0.08, paint.celadon), [9.47, 0.764, 5.05])
   put(moonJar(), [12.45, 0, 1.75])
-  put(painting("diningPainting", "strata", 1.2, 1.3, { wood: walnut }), [12.84, 1.6, 2.95], -90)
+  put(painting("diningPainting", "strata", 1.2, 1.3, { wood: walnut }), [12.85, 1.6, 2.95], -90)
   diningDrapes()
 }

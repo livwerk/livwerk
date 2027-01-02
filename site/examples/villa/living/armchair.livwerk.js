@@ -33,6 +33,7 @@ export default (name = "armchair") => {
     tube("seatWelt", { path: welt, section: 0.0038, loop: true, mat: brass }),
     tube("crestWelt", { path: curve2(line(0.037, -0.02), 1), radius: 0.0032, segs: 8, mat: brass }),
     skin("skirt", grid(96, 1, (u, v) => { const a = u * 2 * PI; return [sin(a) * 0.335 * 1.04, 0.06 + 0.285 * v, cos(a) * 0.335] }, { uv: (u, v) => [u * 2.1, v * 0.285] }), velvet),
+    skin("underside", grid(72, 1, (u, v) => { const a = u * 2 * PI, q = 0.285 + 0.05 * v; return [sin(a) * q * 1.04, 0.055 + 0.006 * v, cos(a) * q] }), velvet),
     skin("deck", grid(72, 1, (u, v) => { const a = u * 2 * PI, q = 0.335 * (1 - v); return [sin(a) * q * 1.04, 0.345, cos(a) * q] }, { flip: true }), velvet), plinth(0.3, 0.012, 0.062, bronzeTurned, "plinth"), plinth(0.285, 0, 0.012, bronzeTurned, "glide"),
   ])
 }

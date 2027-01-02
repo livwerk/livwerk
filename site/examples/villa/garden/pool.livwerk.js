@@ -1,4 +1,4 @@
-import { look } from "livwerk"
+import { group, look } from "livwerk"
 import { grid, noise, skin } from "../lib/mesh.livwerk.js"
 import { planks, span } from "../lib/parts.livwerk.js"
 import { deck, pool } from "../plan.livwerk.js"
@@ -22,7 +22,7 @@ export default () => {
   wall("poolWest", [x0 - 0.2, -depth, z0], [x0, y - 0.05, z1])
   wall("poolEast", [x1, -depth, z0], [x1 + 0.2, y - 0.05, z1])
   wall("poolLip", [x0 - 0.2, -4, z1], [x1 + 0.2, water - 0.012, z1 + 0.24])
-  for (let i = 0; i < 3; i++) wall("poolStep" + i, [x0, -depth, z0], [x0 + 0.9 - i * 0.3, -depth + 0.36 * (i + 1), z1])
+  group("poolSteps", [0, 1, 2].map((i) => wall("step", [x0, -depth + 0.36 * i, z0], [x0 + 0.9 - i * 0.3, -depth + 0.36 * (i + 1), z1])))
   const surface = grid(400, 170, (u, v) => { const x = x0 + (x1 - x0) * u, z = z1 + 0.235 - (z1 + 0.235 - z0) * v, k = 0.5; return [x, water + 0.012 * k * (noise(x * 1.7, z * 2.3, 1) - 0.5) + 0.006 * k * (noise(x * 5.1 + z, z * 6.3, 4) - 0.5), z] }, { uv: (u, v) => [u * 16, v * 6.7] })
   skin("poolWater", surface, look({ name: "poolWater", color: "#0f5c66", rough: 0.03, alpha: 0.34 }), 180)
   const side = (name, a, b, seed) => { span(name + "Bed", [a, -0.3, z0 - w], [b, y - 0.024, z1 + 0.4], paint.shadow, 0); planks(name, plankLook.teak, { x0: a, x1: b, z0: z0 - w, z1: z1 + 0.4, y0: y - 0.018, y1: y, wide: 0.128, gap: 0.006, long: 3.2, dir: "z", seed }) }

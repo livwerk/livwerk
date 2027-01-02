@@ -3,6 +3,7 @@ import { crowd, livwerk, look, rand, solid, waterfall } from "livwerk"
 const gray = look({ color: "#5d5853", rough: 0.92, on: { noise: 220, bump: 8, mix: 0.5, color: "#3f3b38" } })
 const kinds = [[2.6, 1.9, 2.1], [1.8, 2.6, 1.7], [3.4, 1.5, 2.4]].map((size, i) => {
   livwerk.stone.rock({ id: "reef rock " + i, size, seed: 11 + i * 7, mat: gray.mat })
+  livwerk.uv.facet({ id: "reef rock " + i })
   return solid("reef rock " + i)
 })
 

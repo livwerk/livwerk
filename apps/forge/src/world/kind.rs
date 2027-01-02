@@ -211,19 +211,49 @@ fn off(full: &Mesh, m: &Mesh, share: f32) -> f32 {
     *l.select_nth_unstable_by(k, f32::total_cmp).1
 }
 
+fn block(m: &mut Mesh, lo: V3, hi: V3, tint: V3) {
+    for side in 0..6 {
+        let (a, up) = (side / 2, side % 2 == 1);
+        let (b, c) = ((a + 1) % 3, (a + 2) % 3);
+        let first = m.pos.len() as u32;
+        for [s, t] in [[false, false], [true, false], [true, true], [false, true]] {
+            let (mut p, mut n) = (lo, [0.0; 3]);
+            (p[a], n[a]) = if up { (hi[a], 1.0) } else { (lo[a], -1.0) };
+            (p[b], p[c]) = (if s { hi[b] } else { lo[b] }, if t { hi[c] } else { lo[c] });
+            m.pos.push(p);
+            m.nrm.push(n);
+            m.uv.push([0.0; 2]);
+            m.col.push([tint[0], tint[1], tint[2], 1.0].map(|x| (x * 255.0 + 0.5) as u8));
+        }
+        m.idx.extend(if up { [0, 1, 2, 0, 2, 3] } else { [0, 2, 1, 0, 3, 2] }.map(|k| first + k));
+        m.tri_mat.extend([0; 2]);
+    }
+    if m.mats.is_empty() {
+        m.mats.push(FAR.into());
+    }
+}
+
 impl Kind {
-    pub fn take(st: &mut Stage, texture: u32) -> Result<Kind, ApiError> {
+    pub fn take(st: &mut Stage, texture: u32, quick: bool) -> Result<Kind, ApiError> {
         let ids: Vec<String> = st.objs.keys().cloned().collect();
-        crate::glb_bake::settle(st, &ids)?;
+        if !quick {
+            crate::glb_bake::settle(st, &ids)?;
+        }
         let mut names = Names::new(st, texture);
         let (mut moves, rides) = parts(&st.gear, &ids);
         let (mut body, mut sway) = (Mesh::new(), false);
+        let mut crude = Mesh::new();
         for id in &ids {
             let o = st.obj(id)?;
             let mut mesh = o.mesh.clone();
             sway |= mesh.attrs.iter().any(|a| a.name == "_SWAY");
             mesh.mats.iter_mut().for_each(|n| *n = names.of(n));
             (mesh.joints, mesh.weights, mesh.uv2, mesh.morphs, mesh.attrs) = Default::default();
+            if quick {
+                let tint = mesh.mats.first().and_then(|n| names.mats.get(n)).map_or([0.5; 3], |m| average(m, &names.texs));
+                let (lo, hi) = o.bounds();
+                block(&mut crude, lo, hi, tint);
+            }
             let to = match rides.get(id) { Some(i) => &mut moves[*i].mesh, None => &mut body };
             o.places().into_iter().for_each(|x| to.append(&mesh, x));
         }
@@ -234,7 +264,10 @@ impl Kind {
         moves.iter().for_each(|m| whole.append(&m.mesh, Xf::ID));
         let interact = if moves.is_empty() { Value::Null } else { crate::glb_gear::interact(&rides, &st.gear) };
         let mut k = Kind { mats: names.mats, texs: names.texs, moves, interact, sway, ..Kind::default() };
-        if whole.nt() > 0 {
+        if quick && whole.nt() > 0 {
+            k.mats.insert(FAR.into(), far(false));
+            k.lods = vec![Lod { mesh: body, err: 0.0 }, Lod { mesh: crude, err: 1.0 }];
+        } else if whole.nt() > 0 {
             k.levels(whole);
             if body.nt() > 0 {
                 k.lods[0].mesh = body;

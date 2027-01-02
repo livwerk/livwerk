@@ -23,7 +23,7 @@ const cloth = {
 
 const sofaAt = (name, W, D, seats, seed, at, spin, cushions) => {
   const k = W / 2.28
-  return group(name, [settee("settee", W, D, seats, seed), ...cushions.map(([kind, x, z, turn, lean, size], i) => pillow("cushion" + i, cloth[kind], { seed: seed + i, w: 0.5 * size, h: 0.5 * size }).pin([x * k, 0.505 + 0.25 * size, z * k], { by: [0, 0, 0], spin: turn, lean: { back: -lean } }))]).pin(at, { by: [0, 0, 0], spin })
+  return group(name, [settee("settee", W, D, seats, seed), ...cushions.map(([kind, x, z, turn, lean, size], i) => pillow("cushion" + i, cloth[kind], { seed: seed + i, w: 0.5 * size, h: 0.5 * size }).pin([x * k, 0.505 + 0.25 * size, z * k], { by: [0, 0, 0], spin: turn, lean: { back: -lean }, through: true }))]).pin(at, { by: [0, 0, 0], spin })
 }
 
 export default (room) => {
@@ -54,12 +54,12 @@ export default (room) => {
   put(moonJar(), [-4.7, 0.69, 0.06])
   put(bowl(0.13, 0.06, paint.celadon), [-4.7, 0.69, 0.42])
   put(bookPile("consoleBooks", 4, 3), [-4.7, 0.69, 0.86], 90)
-  const tray = slab("trayBase", { outline: rounded(0.4, 0.27, 0.04), depth: 0.012, round: 0.003 })
+  const tray = slab("trayBase", { outline: rounded(0.4, 0.27, 0.04), depth: 0.012, round: 0.003 }).at([0, 0, 0])
   tray.material = walnut.cut({ grain: "w" }).polish(0.4)
   const [cupA, cupB] = cupSet()
-  put(group("tray", [tray, tube("trayRim", { path: rounded(0.39, 0.26, 0.038).map(([x, z]) => [x, 0.0142, z]), section: 0.0032, loop: true, mat: brass }), cupA.pin([-0.1, 0.012, 0.04], { by: [0, 0, 0], spin: 20 }), cupB.pin([0.02, 0.012, -0.05], { by: [0, 0, 0], spin: 160 }), candle().pin([0.13, 0.012, 0.03], { by: [0, 0, 0] })]), [0.5, 0.464, 2.62], -8)
+  put(group("tray", [tray, tube("trayRim", { path: rounded(0.39, 0.26, 0.038).map(([x, z]) => [x, 0.0135, z]), section: 0.0032, loop: true, mat: brass }), cupA.pin([-0.1, 0.012, 0.04], { by: [0, 0, 0], spin: 20 }), cupB.pin([0.02, 0.012, -0.05], { by: [0, 0, 0], spin: 160 }), candle().pin([0.13, 0.012, 0.03], { by: [0, 0, 0] })]), [0.5, 0.464, 2.62], -8)
   put(bookPile("tableBooks", 9, 2), [-0.5, 0.464, 2.92], 12)
-  put(group("tableVase", [moonJar(paint.celadon), branches("tableBranches", { count: 9, high: 0.4, spread: 0.24, leafLong: 0.05, seed: 6 }).pin([0, 0.2, 0], { by: [0, 0, 0] })]), [-0.02, 0.464, 2.66], 40)
+  put(group("tableVase", [moonJar(paint.celadon), branches("tableBranches", { count: 9, high: 0.4, spread: 0.24, leafLong: 0.05, seed: 6 }).pin([0.04, 0.2, 0], { by: [0, 0, 0] })]), [-0.02, 0.464, 2.66], 40)
   put(bottleVase(paint.stoneware), [1.55, 0.3667, 3.52])
 
   const shelf = (p, x, tier, spin = 0, z = 0) => put(p, [0.42 + x, [0.44, 0.9][tier], -0.13 + z], spin)

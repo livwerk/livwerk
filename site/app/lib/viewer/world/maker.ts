@@ -7,7 +7,7 @@ import type { Source } from './source'
 
 export interface Recipe { files: Record<string, string>; entry: string; vars: Record<string, ForgeVar> }
 
-interface Plan { name: string; size: number; cell: number; step: number; top: number; seed: number; sea?: number; start?: { eye?: [number, number, number]; look?: [number, number, number] }; texture: number; boxes: [number, number, number, number, number][] }
+interface Plan { name: string; size: number; cell: number; step: number; top: number; seed: number; sea?: number; start?: { eye?: [number, number, number]; look?: [number, number, number] }; near: string[]; texture: number; boxes: [number, number, number, number, number][] }
 interface Named { err: number; tris: number; files: string[]; of?: string }
 interface Batch { tiles: (Omit<TileInfo, 'uses'> & { empty?: boolean })[]; lack: string[]; kinds: Record<string, { mark: string; wide: number; high: number; inside: boolean; sway: boolean; lods: Named[]; moves: Named[] }>; files: [string, number, number, string | null][]; ms: number[] }
 
@@ -65,7 +65,11 @@ export class RecipeSource implements Source {
   private jobs = new Set<string>()
   private running: Hand[] = []
   private queue = new Set<string>()
+  private rough = new Set<string>()
+  private fine = new Set<string>()
+  private used = new Map<string, Set<string>>()
   private stale = new Set<string>()
+  private rush = new Set<string>()
   readonly took = new Map<string, number[]>()
   private lacking = new Map<string, Set<string>>()
   private line: { at: At; done: (b: ArrayBuffer) => void; fail: (e: unknown) => void; signal?: AbortSignal }[] = []
@@ -77,7 +81,9 @@ export class RecipeSource implements Source {
 
   constructor(private recipe: Recipe, private base = '/forge/') {}
 
-  get left() { return this.queue.size + this.running.length }
+  get left() { return this.rough.size + this.queue.size + this.fine.size + this.running.length }
+
+  get stage() { return this.sights ? 'near' as const : this.queue.size ? 'filling' as const : 'finish' as const }
 
   private first(keys: Iterable<string>) {
     let best: string | undefined, far = Infinity
@@ -106,12 +112,19 @@ export class RecipeSource implements Source {
       const S = plan.cell * 2 ** l, x = -(i * S - plan.size / 2), z = j * S - plan.size / 2
       return { at: [l, i, j], file: keyOf([l, i, j]), mark: '', bytes: 0, gpu: 3e5, tris: 0, draws: 1, err: l ? S / FINE : 0, origin: [x - S / 2, 0, z + S / 2], box: [x - S, lo, z, x, hi, z + S], uses: [], kinds: {} }
     })
-    const { boxes: _, texture: __, ...world } = plan
+    const { boxes: _, texture: __, near, ...world } = plan
     this.texture = plan.texture
+    this.sights = near.length
+    for (const kind of near) {
+      this.jobs.add(kind)
+      this.rough.add(kind)
+    }
+    queueMicrotask(() => this.next())
     return this.file = { format: 'livwerk-world', version: 1, source: '', world, files: [], kinds: {}, tiles }
   }
 
   private texture = 512
+  private sights = 0
 
   async read(name: string, signal?: AbortSignal) {
     const held = this.shared.get(name)
@@ -119,7 +132,7 @@ export class RecipeSource implements Source {
     const node = this.index_?.nodes.get(name)
     if (!node) throw new Error('No such world file: ' + name)
     return new Promise<ArrayBuffer>((done, fail) => {
-      this.line.push({ at: node.info.at, done, fail, signal })
+      this.line[this.rush.delete(name) ? 'unshift' : 'push']({ at: node.info.at, done, fail, signal })
       void this.work()
     })
   }
@@ -151,9 +164,11 @@ export class RecipeSource implements Source {
       else this.shared.set(name, bytes)
     }
     this.took.set(key, [Math.round(performance.now() - from), ...got.ms])
+    console.info('TOOK tile ' + key + ' ' + this.took.get(key) + ' at ' + Math.round(performance.now()) + ' lack ' + got.lack.join())
     this.stale.delete(key)
     this.learn(got)
     if (!info.empty) this.index_!.update(key, { ...info, file: key, uses: [] })
+    for (const kind of Object.keys(info.kinds ?? {})) this.used.set(kind, (this.used.get(kind) ?? new Set<string>()).add(key))
     for (const kind of got.lack) {
       const on = this.lacking.get(kind) ?? new Set<string>()
       this.lacking.set(kind, on.add(key))
@@ -181,14 +196,16 @@ export class RecipeSource implements Source {
   }
 
   private next() {
-    while (!this.closed && this.running.length < JOBS && this.queue.size) {
-      let pick = '', near = Infinity
-      for (const kind of this.queue) {
-        const far = this.first(this.lacking.get(kind) ?? [])[1]
-        if (!pick || far < near) [pick, near] = [kind, far]
+    while (!this.closed && this.running.length < JOBS) {
+      const from = [this.rough, this.queue, this.fine].find(s => s.size)
+      if (!from) return
+      let [pick] = from as Set<string>, near = Infinity
+      if (from !== this.rough) for (const kind of from) {
+        const far = this.first(this.lacking.get(kind) ?? this.used.get(kind) ?? [])[1]
+        if (far < near) [pick, near] = [kind, far]
       }
-      this.queue.delete(pick)
-      this.job(pick).catch(e => {
+      from.delete(pick!)
+      this.job(pick!, from === this.rough).catch(e => {
         if (this.closed) return
         console.warn('World kind ' + pick, e)
         this.trouble?.(e)
@@ -196,19 +213,28 @@ export class RecipeSource implements Source {
     }
   }
 
-  private async job(kind: string) {
-    const from = performance.now(), hand = new Hand({ ...this.start!, world: { job: { world: this.file!.world.name, kind } } })
+  private async job(kind: string, quick: boolean) {
+    const from = performance.now(), hand = new Hand({ ...this.start!, quick, world: { job: { world: this.file!.world.name, kind } } })
     this.running.push(hand)
     try {
       const { files } = await hand.ask({ op: 'job', texture: Math.min(512, this.texture) }, { want: 'kind.bin' })
       await this.hand!.ask({ op: 'kind', name: kind }, { give: { name: 'kind.bin', bytes: files[0]![1] } })
       this.took.set(kind, [Math.round(performance.now() - from)])
+      console.info('TOOK kind ' + kind + (quick ? ' quick ' : ' ') + Math.round(performance.now() - from) + ' at ' + Math.round(performance.now()))
+      if (quick) this.fine.add(kind)
     } finally {
+      if (quick) this.sights--
       hand.close()
       this.running = this.running.filter(h => h !== hand)
       this.next()
     }
-    for (const key of this.lacking.get(kind) ?? []) this.stale.add(key)
+    for (const key of [...this.lacking.get(kind) ?? [], ...this.used.get(kind) ?? []]) {
+      if (!quick) this.stale.add(key)
+      else if (!this.rush.has(key)) {
+        this.rush.add(key)
+        void this.renew?.(key)
+      }
+    }
     this.lacking.delete(kind)
     if (!this.closed) void this.work()
   }

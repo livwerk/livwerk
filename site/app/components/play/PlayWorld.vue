@@ -13,6 +13,7 @@ const ready = ref(false)
 const walking = ref(false)
 const building = ref(0)
 const making = ref(0)
+const stage = ref<'near' | 'filling' | 'finish'>('near')
 const part = ref(0)
 let most = 0
 let show: WorldShow | undefined
@@ -77,6 +78,7 @@ async function open() {
       walking.value = show.pilot.walking
       building.value = show.world.left
       making.value = source.left
+      stage.value = source.stage === 'finish' && building.value ? 'filling' : source.stage
       const left = building.value + making.value * 4
       most = left ? Math.max(most, left) : 0
       part.value = most ? 1 - left / most : 1
@@ -112,7 +114,7 @@ defineExpose({ look, focus: look, picture: () => show?.live.picture() })
         <button type="button" class="cursor-pointer rounded-md bg-black/70 px-3 py-2 text-xs hover:bg-black" @click="look">{{ t('world.start') }}</button>
       </div>
       <div class="pointer-events-none absolute start-3 bottom-3 max-w-[90%] overflow-hidden rounded-md bg-black/70 text-xs">
-        <p class="px-3 py-1">{{ part === 1 ? t('world.keys') : building + making ? t('world.filling', { tiles: building, kinds: making }) : t('world.loading') }}</p>
+        <p class="px-3 py-1">{{ part === 1 ? t('world.keys') : building + making ? t('world.' + stage, { tiles: building, kinds: making }) : t('world.loading') }}</p>
         <div v-if="part < 1" class="h-0.5 bg-white transition-[width]" role="progressbar" :aria-label="t('world.loading')" :aria-valuenow="Math.round(part * 100)" aria-valuemin="0" aria-valuemax="100" :style="{ width: `${Math.round(part * 100)}%` }" />
       </div>
     </template>
