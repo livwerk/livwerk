@@ -42,6 +42,10 @@ export interface Setting {
   floor: { color: number; rough: number; size: number; at: Triple } | null
   turf: { color: number; dry: number; height: number; density: number } | null
   sea?: Sea | null
+  rain?: number
+  thunder?: boolean
+  hour?: number
+  day?: number
   rooms: { low: Triple; high: Triple } | null
   occlusion: { radius: number; thickness: number; amount: number }
   glow: { power: number; radius: number; from: number }

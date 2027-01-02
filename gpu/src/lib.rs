@@ -91,6 +91,7 @@ pub fn shader_source(n: Needs) -> String {
         &pick(n.floor, &[include_str!("floor.wgsl")], include_str!("floor_off.wgsl")),
         &pick(n.fog, &[include_str!("fog.wgsl")], include_str!("fog_off.wgsl")),
         &pick(n.sea, &[include_str!("sea.wgsl"), include_str!("sea_hit.wgsl")], include_str!("sea_off.wgsl")),
+        include_str!("eye.wgsl"),
         include_str!("path.wgsl"),
         include_str!("main.wgsl"),
     ]

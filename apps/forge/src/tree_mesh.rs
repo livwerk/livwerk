@@ -263,6 +263,7 @@ fn shade(o: &Leaf, s: &Site, lit: f64, r: &mut Dice) -> P {
 pub fn cards(o: &Leaf, sites: &[Site], mat: &str) -> Part {
     let (mut out, mut r) = (Part::new(mat), Dice::new(o.seed + 5));
     let lit = if o.deep > 0.0 { glow(sites) } else { vec![1.0; sites.len()] };
+    let wide = if o.fold == 0.0 { 1 } else { 2u32 };
     for (s, lit) in sites.iter().zip(lit) {
         let g = &o.cells[r.pick(o.cells.len())];
         let k = o.scale[0] + (o.scale[1] - o.scale[0]) * r.roll();
@@ -277,17 +278,17 @@ pub fn cards(o: &Leaf, sites: &[Site], mat: &str) -> Part {
             let (a, b) = if t == 1 { (z, mul(x, -1.0)) } else { (x, z) };
             let first = out.m.nv() as u32;
             for j in 0..=o.rows {
-                for i in 0..=2 {
-                    let (u, v) = (i as f64 / 2.0, j as f64 / o.rows as f64);
+                for i in 0..=wide {
+                    let (u, v) = (i as f64 / wide as f64, j as f64 / o.rows as f64);
                     let (lx, ly) = ((u - 0.5) * g.size[0] - dot(spot, g.right), (v - 0.5) * g.size[1] - dot(spot, g.up));
                     let e = ly.max(0.0) / g.size[1];
                     let p = add(add(add(s.at, a, lx * k), dir, ly * k), b, k * lx.abs() * -o.fold * 2.0);
                     out.put(add(p, [0.0, -1.0, 0.0], o.droop * k * e * e * g.size[1]), [g.uv[0] + (g.uv[2] - g.uv[0]) * u, g.uv[3] + (g.uv[1] - g.uv[3]) * v], c, [s.sway[0], e.min(1.0), flap]);
                 }
             }
-            for q in (0..o.rows).flat_map(|j| [first + j * 3, first + j * 3 + 1]) {
-                out.tri(q, q + 1, q + 4);
-                out.tri(q, q + 4, q + 3);
+            for q in (0..o.rows).flat_map(|j| (0..wide).map(move |i| first + j * (wide + 1) + i)) {
+                out.tri(q, q + 1, q + wide + 2);
+                out.tri(q, q + wide + 2, q + wide + 1);
             }
             face = z;
         }
