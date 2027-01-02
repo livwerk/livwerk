@@ -4,6 +4,7 @@ pub mod color;
 pub mod comb;
 pub mod dirs;
 pub mod display;
+pub mod eight;
 pub mod env;
 pub mod fog;
 pub mod frame;
