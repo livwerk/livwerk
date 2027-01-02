@@ -1,5 +1,9 @@
-import { box, furniture, mat as materials, mm, params } from "livwerk"
+import { furniture, mat as materials, mm, params } from "livwerk"
+import Blocks from "@livwerk/workshop/blocks"
+import Books from "@livwerk/workshop/books"
 import Curtain from "@livwerk/workshop/curtain"
+import Cushion from "@livwerk/workshop/cushion"
+import GearBox from "@livwerk/workshop/gear-box"
 import Glass from "@livwerk/workshop/glass"
 import Jar from "@livwerk/workshop/jar"
 import Pendant from "@livwerk/workshop/pendant"
@@ -15,15 +19,18 @@ const { width, lamps, curtain } = params({
 })
 const depth = 3.6, back = -depth / 2, x = (width - 0.3) / 4
 Room({ width, depth, windows: 2 })
-export const bench = Workbench({ width: 2 }).at([x - 0.05, 0, back + 0.46])
+export const bench = Workbench({ width: 2, depth: 0.85 }).at([x - 0.05, 0, back + 0.46])
 Curtain({ width: 1.5, height: 1.42, closed: curtain }).pin([x, 1.04, back], { by: [0, 0, 0] })
 Tools({ width: 1 }).pin([0.02, 1.2, back], { by: [0, 0, 0] })
 furniture.stool({ height: 0.62, mat: materials.ash({ finish: "oiled" }) }).at([x - 0.5, 0, -0.45], { spin: 20 })
 for (const at of [x + 0.5, x - 0.6]) Pendant({ drop: 0.56, power: lamps }).pin([at, 2.6, back + 0.75], { by: [0, 0, 0] })
 
 const top = bench.inner("bench top")
-export const mat = box("felt mat", { size: [0.44, mm(4), 0.34], round: mm(1.5), mat: { name: "green felt", color: "#3f5a4c", rough: 1 } }).on(top, { back: 0.02 })
-export const water = Glass({}).on(top, { left: 0.3, front: 0.1 })
+export const on = ([left, up, front]) => [x - 0.05 + left, 0.9 + up, back + 0.48 + front]
+GearBox().at(on([-0.52, 0, 0.12]), { spin: -14 })
+Books().at(on([-0.195, 0, 0.035]))
+Cushion().at(on([-0.3, 0, 0.27]))
+export const water = Glass({ fill: 0.82 }).on(Blocks().at(on([0.372, 0, 0.055])))
 Jar({ goods: "balls", fill: 0.6, radius: 0.05, seed: 9 }).on(top, { left: 0.86, back: 0.22 })
 Jar({ goods: "pins", fill: 0.5, height: 0.1, seed: 4 }).on(top, { left: 0.76, back: 0.1 })
 
