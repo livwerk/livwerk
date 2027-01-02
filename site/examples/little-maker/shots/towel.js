@@ -1,6 +1,6 @@
 import { box, go, keys, lathe, pose } from "livwerk"
 import { Bird, Cord, NoBird, Sheet, velvet } from "../cast.js"
-import { MORNING, PLACE, WET } from "../set.js"
+import { MORNING, PLACE, Puddle } from "../set.js"
 import { Scene } from "./water.js"
 
 const [cx, cy, cz] = PLACE.cord, top = [cx, 1.05, cz - 0.05]
@@ -9,7 +9,7 @@ export const towel = {
   name: "towel", secs: 1.7,
   play() {
     Scene({ glass: false, crate: false })
-    WET([cx - 0.09, 0, cz + 0.02])
+    Puddle([cx - 0.09, 0, cz + 0.02])
     const bird = Bird({ at: [cx - 0.068, 0, cz + 0.002], spin: 78, wet: { amount: 0.75 } }), cord = Cord({ from: top, to: PLACE.cord })
     keys(bird, { lean: Array.from({ length: 14 }, (_, i) => [i * 0.05, { left: i % 2 ? 1.6 : -1.6 }]) }, { ease: "linear" })
     bird.lookAt([cx, 0.5, cz - 0.05], { at: 0.25, for: 0.2, hold: 0.3 })
