@@ -4,7 +4,7 @@ import Tumbler from "../workshop/packages/workshop/glass.livwerk.js"
 import { bird, blink, chirp, droop, lidded, shakeOff } from "../little-bird/main.livwerk.js"
 
 const loose = { float: true, through: true }
-export const brass = look({ color: "#d8a64c", metal: 1, rough: 0.25 }), velvet = mat.velvet({ color: "#6d1626" }), oak = look({ color: "#7b4e2e", rough: 0.55 })
+export const brass = look({ color: "#d8a64c", metal: 1, rough: 0.25 }), velvet = mat.velvet({ color: "#a2233c" }), oak = look({ color: "#7b4e2e", rough: 0.55 })
 
 const own = { blink: bird.blink, shake: bird.shake }
 bird.blink = ({ at = 0, times = 1 } = {}) => { blink(at, times); return bird }
@@ -16,7 +16,7 @@ bird.shakeOff = shakeOff
 
 export function Bird({ at = [0, 0, 0], spin = 0, wet: soak } = {}) {
   keys(bird, { to: [[0, { left: at[0], up: at[1], front: at[2] }]], spin: [[0, spin]] }, { about: [0, 0, 0] })
-  if (soak) wet(bird, { at: 0, amount: 1, soak: 0.01, dry: 0, ...soak })
+  if (soak) wet(bird, { at: -1, amount: 1, soak: 0.01, dry: 0, ...soak })
   return bird
 }
 export const NoBird = () => keys(bird, { hide: [[0, 1]] })

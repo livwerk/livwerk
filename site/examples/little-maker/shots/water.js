@@ -1,4 +1,4 @@
-import { fluid, keys, pose, wet } from "livwerk"
+import { fluid, go, keys, pose, wet } from "livwerk"
 import { Arm, Bird, Glass } from "../cast.js"
 import { Drape, MORNING, PLACE, Props, Room, Works } from "../set.js"
 import { run } from "../../astronomical-clock/packages/clockwork/run.js"
@@ -35,11 +35,10 @@ export const proud = {
 const T = 0.4, LONG = 5.1
 function Spill() {
   const { arm, glass, table } = Scene({ full: false }), [x, y, z] = PLACE.glass, t = (s) => T + s
-  swing(arm, [[0, -40], [T, -40], [t(0.34), 7], [t(0.55), 9], [t(1.3), -6], [t(1.9), 2]])
+  swing(arm, [[0, -40], [T, -40], [t(0.34), 2], [t(0.5), -9], [t(0.84), -10], [t(0.9), 0], [t(1.06), 22], [t(1.25), 48], [t(1.9), 30]])
   fluid(glass, { fill: 0.82, liquid: "water", fine: 0.8 })
-  const lip = { about: [x - 0.02, y, z + 0.022] }
-  keys(glass, { lean: [[t(0.3), { front: 0, right: 0 }], [t(0.46), { front: 18, right: 17 }], [t(0.74), { front: 2, right: 2 }], [t(0.9), { front: 4, right: 4 }], [t(1.16), { front: 52, right: 50 }], [t(1.4), { front: 80, right: 6 }], [t(1.52), { front: 82, right: -32 }], [t(1.9), { front: 66, right: -61 }]] }, lip)
-  keys(glass, { to: [[t(1.14), { down: 0, front: 0 }], [t(1.25), { down: 0.03, front: 0.045 }], [t(1.34), { down: 0.09, front: 0.066 }], [t(1.4), { down: y, front: 0.078 }], [t(1.47), { down: y - 0.018, front: 0.088, left: 0.006 }], [t(1.54), { down: y, front: 0.096, left: 0.014 }], [t(2.1), { down: y, front: 0.112, left: 0.05 }]] }, { ease: "linear" })
+  keys(glass, { lean: [[t(0.3), { front: 0 }], [t(0.46), { front: 20 }], [t(0.72), { front: 0 }], [t(0.88), { front: 0 }]] }, { about: [x, y, z + 0.029] })
+  go(glass, { at: t(0.88), fall: true, bounce: 0.3, grip: 0.5 })
   wet(table, { dry: 30 })
   const bird = Bird({ at: stand, spin: 20, wet: { at: t(1.34), soak: 0.18, until: t(3.62), dry: 1.6 } })
   bird.lookAt(glass, { at: t(0.45), for: 0.14, hold: 0.85, most: 80 })

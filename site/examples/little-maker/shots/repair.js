@@ -96,6 +96,7 @@ export const fit = {
     keys(wheel, { to: [[0, { right: 0.03, up: 0.03, front: 0.01 }], [0.4, { right: 0.002, up: 0.002 }], [0.5, { up: 0 }]] }, { ease: "inout" })
     push(clock, wheel, { at: 0.5, secs: 0.55 })
     run(clock, { at: 1.15, secs: 4, winding: 3, hours: 2 })
+    bird.reach("here", { at: 0, for: 0.02, hand: ["footL", "footR"], hold: 1.5 })
     bird.reach(wheel.right, { at: -0.3, for: 0.2, hand: "mouth", hold: 1.05, back: 0.25 })
     bird.tilt({ at: 1.5, to: "left" })
     bird.flap(1.75, 2, 40)

@@ -8,7 +8,7 @@ import Shelf from "../workshop/packages/workshop/shelf.livwerk.js"
 import Workbench from "../workshop/packages/workshop/workbench.livwerk.js"
 import { Books, GearBox, velvet } from "./cast.js"
 
-export const PLACE = { books: [-0.195, 0, 0.035], box: [-0.52, 0, 0.12], arm: [0.2, 0, 0.03], glass: [0.372, 0.155, 0.055], show: [0.24, 0, 0.192], pad: [-0.3, 0, 0.27], socket: [-0.075, 0.257, 0.0073], crown: 0.474, sun: 0.5675, cord: [-0.33, 0.135, 0.22] }
+export const PLACE = { books: [-0.195, 0, 0.035], box: [-0.52, 0, 0.12], arm: [0.2, 0, 0.03], glass: [0.372, 0.155, 0.055], show: [0.325, 0, 0.212], pad: [-0.3, 0, 0.27], socket: [-0.075, 0.257, 0.0073], crown: 0.474, sun: 0.5675, cord: [-0.33, 0.135, 0.22] }
 
 const HOME = [-0.25, -0.9, 1.05], put = (x, y, z) => [x + HOME[0], y + HOME[1], z + HOME[2]], WALL = HOME[2] - 1.8
 export const LAMPS = [0.62, 0.02, -0.58].map((x, i) => [x, 1.7, -0.28 + 0.1 * (i % 2)])
