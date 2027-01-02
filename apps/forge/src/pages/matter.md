@@ -58,7 +58,7 @@ A ramp: a triangular plate, or a box with lean: { right: 20 }, lower on the righ
 
 of: "oak", or only what differs: of: { like: "pine", density: 240, color: "#c9975c" }. mat beside of changes only the look: { of: "rubber", mat: mat.gold() }.
 Hard: wood oak walnut maple pine cherry mahogany teak ash birch ebony cork stone marble granite concrete terrazzo terracotta ceramic glass frostedGlass gem pearl steel chrome carPaint gold silver brass copper plastic rubber bone wax ice
-Soft: foam jelly flesh. Cloth, firm on any other shape: cotton linen denim wool silk satin velvet leather suede paper leaf. Rope: hemp
+Soft: foam jelly flesh. Cloth or rope, firm on any other shape: cotton linen denim wool silk satin velvet leather suede paper leaf hemp
 Liquid, for pour, splash and fluid: water tea wine juice milk soap oil honey chocolate paint ink glue
 
   density    kg/m³: cork 240, water 1000, steel 7850
