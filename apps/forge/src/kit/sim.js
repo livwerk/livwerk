@@ -56,13 +56,19 @@
     const own = K.physicsSet(p);
     return { bounce: o.bounce ?? own?.bounce, grip: o.grip ?? own?.friction, heavy: o.heavy, mass: K.physicsOf(p).mass * (o.heavy ?? 1) };
   };
+  const blame = (fault, softened) => {
+    const [id, p] = [...softened].find(([x]) => fault.includes(" s: " + x + " ")) ?? [];
+    if (!p?.of) return "";
+    const why = K.say(p) + " is soft, of " + K.lit(p.of.name);
+    return p.ids?.includes(id) ? ". " + why : ". Cause: " + id + " hangs on or rests on " + K.say(p) + ", and " + why + ". Give " + K.say(p) + " a firm material";
+  };
   const run = (secs, bake, probe, keep) => {
     K.comb?.();
-    const bodies = [], cloths = [];
+    const bodies = [], cloths = [], softened = new Map();
     for (const { p, o } of list) {
       const ids = [...new Set(under(p))], who = K.say(p);
       if (!ids.length) throw new Error(who + " was not built and cannot fall");
-      if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip, damp: o.damp, spring: o.spring, bounce: o.bounce, cells: o.fine === undefined ? undefined : Math.round(500 * o.fine) });
+      if (o.cloth || o.jelly) for (const id of ids) softened.set(id, p), cloths.push({ id, jelly: !!o.jelly, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip, damp: o.damp, spring: o.spring, bounce: o.bounce, cells: o.fine === undefined ? undefined : Math.round(500 * o.fine) });
       else bodies.push({ ids, own: !!p.of, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), ...weight(p, o), pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
     }
     K.sweepUp();
@@ -71,7 +77,7 @@
     const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, pours: K.tanked(secs), wets: K.dampen(cloths.map((c) => c.id)), ...K.sampled(0, secs, 60, true), wind: K.air?.wind, gust: K.air?.gust }));
     if (!probe && !keep) K.forget();
     API.forge.echo(r.cached ? "Physics: reused the saved " + secs.toFixed(1) + " s simulation" : "Physics: simulated " + secs.toFixed(1) + " s in " + (r.ms / 1000).toFixed(1) + " s");
-    if (r.told.fault) engine.call("__warn", "Physics stopped early. " + r.told.fault);
+    if (r.told.fault) engine.call("__warn", "Physics stopped early. " + r.told.fault + blame(r.told.fault, softened));
     K.wantsBreak = bodies.some((b) => b.pieces);
     if (r.lost.length) throw new Error("Physics simulation diverged: " + r.lost.slice(0, 5).join(", ") + " fell far away. Check for initial intersections or missing support below");
     return r;
