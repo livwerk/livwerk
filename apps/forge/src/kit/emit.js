@@ -349,7 +349,7 @@
     K.sweepUp();
     if (!engine.call("__bare", null)) K.record0();
     K.film();
-    if (K.waiting()) API.settle();
+    if (K.waiting() && K.tried === undefined) API.settle();
     K.quiet = true;
     K.develop();
     K.quiet = false;
