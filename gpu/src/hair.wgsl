@@ -94,7 +94,7 @@ fn base(k: u32) {
     let wet = damp;
     let dry = 1.0 - wet;
     let lock = vec3f(rnd(q.seed ^ 0xb7u, r.clump * 4u), rnd(q.seed ^ 0xb7u, r.clump * 4u + 1u), rnd(q.seed ^ 0xb7u, r.clump * 4u + 2u));
-    let short = 1.0 - 0.38 * wet * lock.x;
+    let short = 1.0 + wet * (1.3 - 1.0 * lock.x);
     let far = q.length * r.long * short;
     let n = q.segs;
     let end = whole(r, n) * (r.long * short);
@@ -166,7 +166,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) many:
         if k >= q.clumps { return; }
         base(k);
         let h = roots[k].herd;
-        gather(h * n, roots[k].long, roots[h].long, vec2f(0.25 * q.clump * (1.0 - damp), 1.3), vec2f(select(0.25, 0.9, rnd(q.seed ^ 0xd1u, k) > 0.5) * damp, 2.0 - 1.5 * damp));
+        gather(h * n, roots[k].long, roots[h].long, vec2f(0.25 * q.clump * (1.0 - damp), 1.3), vec2f(select(0.6, 0.95, rnd(q.seed ^ 0xd1u, k) > 0.3) * damp, 2.0 - 1.5 * damp));
         for (var j = 0u; j < n; j++) { lead[(q.herds + k) * n + j] = vec4f(line[j], 0.0); }
         return;
     }

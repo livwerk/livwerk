@@ -48,7 +48,7 @@ impl Met {
         some.into_iter().for_each(|m| few.extend(m));
         let mut few: Vec<([i32; 3], V3)> = few.into_iter().collect();
         few.sort_unstable_by_key(|x| x.0);
-        let got = crate::par::rows(few.len().div_ceil(256) as u32, &|j| few[j as usize * 256..(j as usize * 256 + 256).min(few.len())].iter().filter_map(|x| own.bvh.nearest(x.1, near).map(|h| (h.1, h.0))).collect::<Vec<_>>());
+        let got = crate::par::rows(few.len().div_ceil(256) as u32, &|j| few[j as usize * 256..(j as usize * 256 + 256).min(few.len())].iter().filter_map(|x| own.bvh().nearest(x.1, near).map(|h| (h.1, h.0))).collect::<Vec<_>>());
         let mut out = Met { at: got.into_iter().flatten().collect(), cells: HashMap::new(), near };
         for i in 0..out.at.len() {
             out.cells.entry(out.key(out.at[i].0)).or_default().push(i as u32);

@@ -10,6 +10,10 @@ use std::rc::Rc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::Instant;
 
+thread_local! {
+    static HUNT: RefCell<Option<(crate::gather::Hunt, String)>> = const { RefCell::new(None) };
+}
+
 pub struct Run {
     core: Rc<RefCell<Core>>,
     js: Js,
@@ -56,6 +60,9 @@ impl Run {
         let dir = PathBuf::from(text("out", "/out"));
         core.out = Some(dir.display().to_string());
         core.libs.outs.push(dir.clone());
+        if ask["gather"].is_object() {
+            crate::gather::quiet(&mut core, ask["gather"].clone());
+        }
         core.keep = Keep::open(PathBuf::from(text("cache", "/cache")));
         crate::keep::share(core.keep.is_some());
         let core = Rc::new(RefCell::new(core));
@@ -126,7 +133,24 @@ impl Run {
         }
     }
 
+    pub fn hunt(run: Option<&Run>, ask: &Value) -> Value {
+        HUNT.with(|h| {
+            let mut h = h.borrow_mut();
+            let Some((hunt, src)) = h.as_mut() else { return Value::Null };
+            let more = match (ask["found"].as_str(), run) {
+                (Some(l), Some(run)) => { let core = run.core.borrow(); hunt.step(&core, ask["left"].as_str(), crate::gather::found(&core, l)) }
+                _ => true,
+            };
+            if more {
+                return json!({"ask": hunt.ask()});
+            }
+            let src = src.clone();
+            h.take().and_then(|x| x.0.told(&src)).map_or(Value::Null, |e| json!({"told": e.msg}))
+        })
+    }
+
     pub fn finish(mut self, failed: Option<String>) -> i32 {
+        HUNT.with(|h| *h.borrow_mut() = failed.as_ref().and_then(|e| Some((crate::gather::Hunt::new(&self.core.borrow(), e, 2000)?, self.src.clone()))));
         let res = match failed {
             Some(e) => Err(crate::jslib::named(e)),
             None => self.js.action("end", "").map(drop).map_err(crate::jslib::named),

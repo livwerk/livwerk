@@ -2,41 +2,62 @@
 (() => {
   const asked = engine.call("__asked", null).gather;
   if (!asked) return;
-  const { Piece, Spot, Point } = K, found = [], lost = new Set(), adrift = new WeakSet(), SKIP = {}, until = performance.now() + 4000;
+  const { Piece, Spot, Point } = K, found = [], lost = new Set(), adrift = new WeakSet(), stub = new WeakSet(), SKIP = {}, until = performance.now() + 4000;
   const WORDING = /does not recognize|has no option/;
-  const ghost = new Proxy(() => {}, {
-    get: (_, k) => (k === Symbol.toPrimitive ? () => NaN : k === Symbol.iterator ? () => Array(8).fill(ghost)[Symbol.iterator]() : k === "then" ? undefined : ghost),
-    apply: () => ghost, construct: () => ghost, set: () => true, getPrototypeOf: () => Piece.prototype,
+  let inside = false, reads = 0;
+  const ghost = K.ghost = new Proxy(() => {}, {
+    get(_, k) {
+      if (++reads > 1e5 || performance.now() > until) throw SKIP;
+      return k === Symbol.toPrimitive ? () => NaN : k === Symbol.iterator ? () => Array(8).fill(ghost)[Symbol.iterator]() : k === "then" ? undefined : ghost;
+    },
+    apply: (_, __, args) => (lure(args), ghost), construct: () => ghost, set: () => true, getPrototypeOf: () => Piece.prototype,
   });
   const any = (x, test, deep = 0) => test(x) || deep < 4 && x !== ghost && (Array.isArray(x) || K.isPlain(x)) && Object.values(x).some((v) => any(v, test, deep + 1));
   const spoilt = (x) => x === ghost || found.length > 0 && Number.isNaN(x) || typeof x === "string" && lost.has(x);
   const loose = (x) => adrift.has(x instanceof Spot ? x.piece : x instanceof Piece ? x : SKIP);
-  const stub = new WeakSet(), made = (x, like) => { adrift.add(x); if (like) stub.add(x); return x; };
-  let inside = false;
+  const made = (x, like) => { adrift.add(x); if (like) stub.add(x); return x; };
+  const unknown = (e) => e instanceof Error && / is not (defined|a function)$/.test(e.message) && !e.stack.split("\n")[1].includes("engine:");
+  const outside = (f) => {
+    const was = inside;
+    inside = false;
+    try { return f(); } finally { inside = was; }
+  };
+  const lure = (args) => {
+    for (const f of args) if (typeof f === "function" && f !== ghost && !K.factoryModel(f)) {
+      try { outside(() => f(ghost, ghost, ghost, ghost)); } catch (e) { if (unknown(e)) throw e; }
+    }
+  };
+  const box = API.box, spare = (name) => made(box(name, { size: 0.1, mat: { color: "#888888" }, float: true, through: true }), true);
+  const swap = (x) => (x === ghost ? spare("unknown") : Array.isArray(x) ? x.map(swap) : x);
+  const words = (title, name, args) => {
+    const main = K.first[title], o = args.find((x, i) => i > 0 && K.isPlain(x)) ?? {};
+    try { K.vet(title, name, main && !(main in o) ? { [main]: ghost, ...o } : o); } catch (e) { found.push(e); }
+  };
   const guard = (fn, naming) => function (...args) {
     if (inside) return fn.apply(this, args);
     if (performance.now() > until) throw SKIP;
-    const name = naming && typeof args[0] === "string" ? args[0] : null, back = (e) => {
-      if (e && e !== SKIP && (WORDING.test(e.message) || ![this, ...args].some((x) => any(x, loose)))) found.push(e);
+    const shape = K.defs[naming]?.shape, name = naming && typeof args[0] === "string" ? args[0] : null, back = (e) => {
+      const own = e instanceof TypeError && e.stack.split("\n")[1]?.includes("engine:");
+      if (e && e !== SKIP && !(own && found.length) && (WORDING.test(e.message) || ![this, ...args].some((x) => any(x, loose)))) found.push(e);
       if (this instanceof Piece) {
         if (e) this.how = undefined;
         return made(this);
       }
-      if (!naming) return ghost;
-      if (e && e !== SKIP && K.defs[naming]?.shape) return made(spare(name ?? naming), true);
+      if (shape) return spare(name ?? naming);
       if (name) lost.add(name);
       return ghost;
     };
-    if ((name ? args.slice(1) : args).some((x) => any(x, spoilt))) return back();
+    const bad = () => (name ? args.slice(1) : args).some((x) => any(x, spoilt));
+    if (bad()) {
+      lure(args);
+      if (shape) return words(naming, name, args), back();
+      args = args.map(swap);
+      if (bad()) return back();
+    }
     const call = (f) => (...l) => {
-      inside = false;
-      try {
-        const r = f(...l);
-        if (any(r, spoilt)) throw SKIP;
-        return r;
-      } finally {
-        inside = true;
-      }
+      const r = outside(() => f(...l));
+      if (any(r, spoilt)) throw SKIP;
+      return r;
     };
     inside = true;
     try {
@@ -45,7 +66,7 @@
       if (r instanceof Piece) return r !== this && [this, ...args].some((x) => any(x, loose)) ? made(r, stub.has(this) || args.some((x) => any(x, (y) => stub.has(y)))) : r;
       return stub.has(this) && !(r instanceof Spot) ? ghost : r;
     } catch (e) {
-      if (e instanceof Error && / is not (defined|a function)$/.test(e.message) && !e.stack.split("\n")[1].includes("engine:")) throw e;
+      if (unknown(e)) throw e;
       return back(e);
     } finally {
       inside = false;
@@ -59,7 +80,6 @@
     }
     return on;
   };
-  const box = API.box, spare = (name) => box(name, { size: 0.1, mat: { color: "#888888" }, float: true, through: true });
   for (const k of ["width", "height", "depth"]) {
     const was = Object.getOwnPropertyDescriptor(Piece.prototype, k)?.get;
     if (was) Object.defineProperty(Piece.prototype, k, { get() { return !inside && stub.has(this) ? ghost : was.call(this); }, configurable: true });
@@ -68,11 +88,11 @@
   wrap(API, Object.getOwnPropertyNames(API), (k) => K.defs[k]?.shape || ["group", "rope", "chain", "pour", "splash"].includes(k));
   for (const k of ["settle", "simulate"]) API[k] = () => ghost;
   for (const c of [Piece, Spot, Point]) wrap(c.prototype, Object.getOwnPropertyNames(c.prototype));
-  for (const k of asked.names) {
-    API[k] ??= ghost;
+  for (const [k, like] of Object.entries(asked.names)) {
+    API[k] ??= like && API[like] || ghost;
     globalThis[k] ??= API[k];
   }
-  for (const k of asked.methods) Piece.prototype[k] ??= function () { return adrift.add(this), this; };
+  for (const [k, like] of Object.entries(asked.methods)) Piece.prototype[k] ??= function (...args) { return like ? this[like](...args) : made(this); };
   K.end = () => {};
   K.gathered = () => found.map((e) => e.stack || String(e));
 })();

@@ -44,7 +44,7 @@ function geometry(a: THREE.BufferGeometry, b: THREE.BufferGeometry) {
   return attribute(a.index, b.index)
 }
 
-const ignore = new Set(['id', 'uuid', 'version', '_listeners', 'wireframe', 'source', 'mipmaps', 'pmremVersion'])
+const ignore = new Set(['id', 'uuid', 'version', '_listeners', 'wireframe', 'source', 'mipmaps', 'pmremVersion', 'opacityNode'])
 
 function properties(o: THREE.Material | THREE.Texture) {
   const entries = []

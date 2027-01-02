@@ -4,7 +4,7 @@ use crate::stage::{Alpha, Stage};
 use crate::bite::graze;
 use crate::touch::{Meet, tol};
 use engine_core_mesh::v::*;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 #[derive(Clone, Default)]
 pub struct Issue {
@@ -193,13 +193,15 @@ impl<'a> Rule<'a> {
 
     pub fn floats(&self) -> Vec<Issue> {
         let (w, n) = (self.w, self.w.nodes.len());
-        let mut left: BTreeSet<usize> = (0..n).filter(|i| !self.held[*i]).collect();
+        let mut seen = self.held.clone();
         let rooted: HashSet<(u32, u32)> = w.nodes.iter().zip(&self.held).filter(|x| *x.1).map(|(n, _)| (n.id, n.nth)).collect();
         let mut groups = Vec::new();
-        while let Some(i) = left.first().copied() {
-            let on = flood(&self.next, [i].into_iter());
-            let mine: Vec<u32> = left.iter().filter(|k| on[**k]).map(|k| *k as u32).collect();
-            mine.iter().for_each(|k| drop(left.remove(&(*k as usize))));
+        for i in 0..n {
+            if seen[i] {
+                continue;
+            }
+            let mut mine = flood(&self.next, &mut seen, [i].into_iter());
+            mine.sort_unstable();
             let sprig = |k: &u32| { let n = &w.nodes[*k as usize]; self.herd[n.id as usize] && rooted.contains(&(n.id, n.nth)) };
             if !mine.iter().any(|k| self.afloat.contains(k)) && !mine.iter().all(sprig) {
                 groups.push(mine);
@@ -293,7 +295,7 @@ impl<'a> Rule<'a> {
         let w = self.w;
         let mat = |i: u32, p: V3| {
             let n = &w.nodes[i as usize];
-            let t = n.put.s.bvh.nearest(n.put.inv.point(p), 1.0)?.0;
+            let t = n.put.s.bvh().nearest(n.put.inv.point(p), 1.0)?.0;
             let m = &self.st.objs.peek(&w.ids[n.id as usize])?.mesh;
             m.mats.get(m.tri_mat[n.put.s.from[t as usize] as usize] as usize).map(|m| m.split(crate::wear::OWN).next().unwrap_or_default().to_string())
         };
@@ -391,6 +393,7 @@ pub fn audit(st: &Stage, rough: bool) -> Vec<Issue> {
     if !bare.is_empty() {
         out.push(Issue { kind: "Missing material", text: format!("No material assigned to {}", bare.iter().take(8).cloned().collect::<Vec<_>>().join(", ")), who: bare, weight: 10.0, ..Default::default() });
     }
+    strange(&mut out, &r);
     out.sort_by(|a, b| b.weight.total_cmp(&a.weight).then(b.deep.total_cmp(&a.deep)));
     out
 }

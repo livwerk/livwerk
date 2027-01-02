@@ -5,14 +5,14 @@
   const LAY = ["to", "turn", "flip", "vee"];
 
   define("fabric", {
-    own: ["name", "color", "thread", "weft", "twill", "gap", "slub", "bump", "metal", "game"],
+    own: ["name", "color", "thread", "weft", "twill", "gap", "slub", "bump", "metal", "soft", "game"],
     base: { color: "#b9b2a6", thread: 1.6 },
     cut: LAY,
     data: (s) => s,
     lay: (how) => (Object.keys(how).length ? how : undefined),
     mat({ stock: { spec: s }, finish: { polish = 1 / 3, sheen, coat } }) {
       if (s.twill !== undefined && !(Number.isInteger(s.twill) && s.twill !== 0 && Math.abs(s.twill) <= 8)) throw new Error("fabric twill must be an integer: 2 for 2×2 twill, 1 for plain weave, negative for the opposite diagonal");
-      return K.surface({ kind: "fabric", name: s.name, color: s.color, metal: s.metal, rough: +(0.95 - 0.6 * polish).toFixed(3), sheen, ...(polish > 0.6 ? { aniso: +Math.min(1, polish).toFixed(3) } : {}), ...(coat ? { coat, coat_even: 1 } : {}), game: s.game, on: [{ weave: s.thread, twill: s.twill, gap: s.gap, vary: s.slub, color: s.weft, bump: s.bump }] }).mat;
+      return K.surface({ kind: "fabric", name: s.name, color: s.color, metal: s.metal, rough: +(0.95 - 0.6 * polish).toFixed(3), sheen, ...(polish > 0.6 ? { aniso: +Math.min(1, polish).toFixed(3) } : {}), ...(coat ? { coat, coat_even: 1 } : {}), ...(s.soft && { soft: s.soft, soft_color: s.color, two_sided: true }), game: s.game, on: [{ weave: s.thread, twill: s.twill, gap: s.gap, vary: s.slub, color: s.weft, bump: s.bump }] }).mat;
     },
     saw: () => {},
   });

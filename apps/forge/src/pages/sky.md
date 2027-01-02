@@ -16,7 +16,7 @@ In a film: shot(4, { sky, look: hut }). sky(false) keeps the light and hides the
 ## options: what each one does
 <!-- rain; storm; thunder; time of day; snow -->
 
-sun     direction like { left: 40, up: 28 } or { back: 60, up: 8 }; power, default 5; tint
+sun     direction like { left: 40, up: 28 } in degrees, or behind the scene, { back: 50, left: 35, up: 7 }; power, default 5; tint
 haze    1 is clean air, 4 is a hazy summer day
 clouds  cover from 0 to 1, or { cover, base, height, size, density, fray, veil, seed }; base and height in meters, veil is high thin cloud
 fog     thickness per meter at the ground, 0.02 is a light mist, or { density, base, height }; height is how fast it thins upward

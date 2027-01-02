@@ -175,7 +175,7 @@ pub fn help(reg: &Registry, topic: &[&str]) -> Result<String, ApiError> {
         [lead @ ("api" | "kit"), rest @ ..] if !rest.is_empty() => (*lead == "api", rest),
         all => (false, all),
     };
-    if let [names @ .., "example"] = words && !names.is_empty() {
+    if let [names @ .., "example"] | ["example", names @ ..] = words && !names.is_empty() {
         return examples(reg, names).or_else(|e| sought(reg, &words).ok_or(e));
     }
     if let [name, rest @ ..] = words && !rest.is_empty() && let Some(c) = crate::studio::info(reg, name) {

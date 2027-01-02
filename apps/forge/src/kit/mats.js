@@ -16,7 +16,7 @@
     if (finish !== "polished" && finish !== "satin") throw new Error("mat." + name + " finish must be polished, satin, brushed or aged");
     return { name, color, metal: 1, rough: rough ?? (finish === "satin" ? 0.36 : name === "chrome" ? 0.05 : 0.16), coat: finish === "satin" ? 0 : 0.15 };
   };
-  const cloth = (kind, rough, metal, usual) => ({ color = usual } = {}) => ({ kind, name: kind + " " + color, color, metal, rough, aniso: 0.9, sheen: 0.04 });
+  const cloth = (kind, rough, metal, usual) => ({ color = usual } = {}) => ({ kind, name: kind + " " + color, color, metal, rough, aniso: 0.9, sheen: 0.04, soft: 0.9, soft_color: color, two_sided: true });
   const KINDS = {
     ...Object.fromEntries(Object.keys(METALS).map((k) => [k, metallic(k)])),
     satin: cloth("satin", 0.33, 0.55, "#d8c3a0"),

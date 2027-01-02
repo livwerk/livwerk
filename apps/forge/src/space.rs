@@ -1,7 +1,7 @@
 use crate::digest::{Hash, Sink};
 use crate::solid::{Put, solids};
 use crate::stage::Stage;
-use crate::touch::{Meet, many as many_of, meet, tol};
+use crate::touch::{Meet, brush, many as many_of, meet, tol};
 use engine_core_mesh::v::*;
 use engine_core_trace::bvh::Bvh as Tree;
 use std::collections::{BTreeMap, HashMap};
@@ -232,7 +232,7 @@ impl World {
             let speck = |n: &Node| many[n.root as usize] > 600 && self.packs[n.id as usize].2 >= 8 && n.put.size() < dist(whole[n.root as usize].0, whole[n.root as usize].1) * 0.05;
             let got = crate::par::rows(pairs.len().div_ceil(lot) as u32, &|c| pairs[c as usize * lot..(c as usize * lot + lot).min(pairs.len())].iter().filter_map(|(i, j)| {
                 let (a, b) = (&self.nodes[*i as usize], &self.nodes[*j as usize]);
-                if a.root == b.root && (speck(a) || speck(b)) { Some(Meet { at: mul(add(a.put.mid(), b.put.mid()), 0.5), thick: f32::INFINITY, ..Default::default() }) } else if pairs.len() > 200_000 { many_of(&a.put, &b.put, self.flush) } else { meet(&a.put, &b.put, self.flush) }.map(|m| (*i, *j, m))
+                if a.root == b.root && (speck(a) || speck(b)) { Some(Meet { at: mul(add(a.put.mid(), b.put.mid()), 0.5), thick: f32::INFINITY, ..Default::default() }) } else if speck(a) && speck(b) { brush(&a.put, &b.put) } else if pairs.len() > 200_000 { many_of(&a.put, &b.put, self.flush) } else { meet(&a.put, &b.put, self.flush) }.map(|m| (*i, *j, m))
             }).collect::<Vec<_>>());
             crate::voice::lap(&format!("space {} 对", pairs.len()));
             let mut out: Vec<(u32, u32, Meet)> = Vec::with_capacity(got.len());
