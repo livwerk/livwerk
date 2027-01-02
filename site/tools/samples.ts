@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 type Json = Record<string, any>
@@ -15,12 +15,14 @@ export const ids = () => readdirSync(join(root, 'examples')).filter((id) => exis
 export const outdated = () => ids().filter((id) => held(id)?.source !== sourceOf(id))
 export const place = (id: string) => join(root, 'public', id === 'villa' ? 'villa-cache' : 'samples/' + id)
 
-function sources(id: string) {
-  return readdirSync(home(id), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(m?js|ts|json|svg)$/.test(f) && f !== 'example.json').map((f) => f.replaceAll('\\', '/')).sort()
+function sources(id: string): [string, string][] {
+  const read = (dir: string, into = '') => readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => /\.(m?js|ts|json|svg)$/.test(f) && !/^(package|example)\.json$/.test(basename(f))).map((f): [string, string] => [into + f.replaceAll('\\', '/'), even(join(dir, f))])
+  const sheet = join(home(id), 'package.json'), spaces: string[] = existsSync(sheet) ? JSON.parse(readFileSync(sheet, 'utf8')).workspaces ?? [] : []
+  return [...read(home(id)), ...spaces.filter((w) => w.startsWith('../')).flatMap((w) => read(join(home(id), w.replace('*', '')), 'packages/' + (w.endsWith('*') ? '' : basename(w) + '/')))]
 }
 
 export function sourceOf(id: string) {
-  return createHash('sha256').update(JSON.stringify(sources(id).map((f) => [f, even(join(home(id), f))]))).digest('hex')
+  return createHash('sha256').update(JSON.stringify(sources(id).map(([, text]) => text).sort())).digest('hex')
 }
 
 export function held(id: string): Json | null {
@@ -33,7 +35,7 @@ export function held(id: string): Json | null {
 }
 
 function linesOf(id: string, view: Json, known: Record<string, string>, objects: Json[]) {
-  const files = sources(id), lines: Json = {}
+  const files = sources(id).map(([name]) => name), lines: Json = {}
   const spot = (site?: string) => {
     const m = /^(.*):(\d+)$/.exec(site ?? '')
     const found = m ? files.filter((f) => `/${id}/${f}`.endsWith('/' + m[1])) : []

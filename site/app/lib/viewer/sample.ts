@@ -11,7 +11,7 @@ const SHOTS = ['living', 'hearth', 'parlour', 'table', 'terrace']
 const known = new Map<string, Index | null>()
 
 async function sourceOf(files: Project['files']) {
-  const json = JSON.stringify(Object.keys(files).filter((key) => /\.(m?js|ts|json|svg)$/.test(key)).sort().map((key) => [key, files[key]!.replaceAll('\r\n', '\n')]))
+  const json = JSON.stringify(Object.keys(files).filter((key) => /\.(m?js|ts|json|svg)$/.test(key) && !key.endsWith('package.json')).map((key) => files[key]!.replaceAll('\r\n', '\n')).sort())
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(json))
   return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('')
 }
