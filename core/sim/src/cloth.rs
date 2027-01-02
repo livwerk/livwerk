@@ -1,11 +1,11 @@
-use crate::cloth_feel::{Layer, Press, layers, touches, untangle};
+use crate::cloth_feel::{Layer, Press, layers, touches};
 use crate::wall::{Place, Wall};
 use engine_core_base::fm;
 use engine_core_mesh::noise;
 use engine_core_mesh::v::*;
 use std::collections::{BTreeMap, BinaryHeap};
 
-pub const SUB: usize = 12;
+const SUB: usize = 12;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Fabric {
@@ -42,8 +42,7 @@ pub struct Cloth {
     pub stretch: f32,
     pub back: Vec<(V3, V3)>,
     quiet: f32,
-    beat: u32,
-    knots: Vec<Layer>,
+    press: Vec<V3>,
 }
 
 pub struct Air {
@@ -110,7 +109,7 @@ impl Cloth {
         let area: f32 = tris.iter().map(|t| len(cross(sub(rest[t[1] as usize], rest[t[0] as usize]), sub(rest[t[2] as usize], rest[t[0] as usize]))) * 0.5).sum();
         of.thick = of.thick.max(edge * 0.12).max(0.0015);
         let n = rest.len();
-        Cloth { x: rest.clone(), v: vec![[0.0; 3]; n], fixed: vec![false; n], leash: Vec::new(), pins, mass: of.weight * area / n.max(1) as f32, of, edge, landed: false, stretch: 1.0, back: Vec::new(), quiet: 0.0, beat: 0, knots: Vec::new(), pull, fold, rest, tris }
+        Cloth { x: rest.clone(), v: vec![[0.0; 3]; n], fixed: vec![false; n], leash: Vec::new(), pins, mass: of.weight * area / n.max(1) as f32, of, edge, landed: false, stretch: 1.0, back: Vec::new(), quiet: 0.0, press: Vec::new(), pull, fold, rest, tris }
     }
 
     pub fn carry(&mut self, now: &Xf, next: &Xf, dt: f32) {
@@ -228,16 +227,8 @@ impl Cloth {
             self.back.iter_mut().for_each(|b| *b = ([0.0; 3], [0.0; 3]));
             return true;
         }
+        let near = layers(self, dt);
         let h = dt / SUB as f32;
-        let mut near = layers(self, dt);
-        self.beat += 1;
-        if !near.is_empty() && self.beat % if self.knots.is_empty() { 8 } else { 3 } == 0 {
-            self.knots = untangle(self);
-            near = layers(self, dt);
-        }
-        if !self.knots.is_empty() {
-            near.retain(|p| self.knots.binary_search(p).is_err());
-        }
         let hits = touches(self, walls, at, skip, dt);
         let push = gusts(&self.x, &self.v, &self.tris, air, t, h / self.mass);
         let pace = fm::sqrtf(self.v.iter().map(|v| dot(*v, *v)).sum::<f32>() / self.x.len().max(1) as f32);
@@ -323,6 +314,22 @@ impl Cloth {
             let (a, b) = (0..8).map(|i| p.next.point([0, 1, 2].map(|a| if i >> a & 1 == 0 { l[a] } else { h[a] }))).fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, p), vmax(h, p)));
             (0..3).all(|k| a[k] < hi[k] + 0.1 && b[k] > lo[k] - 0.1)
         })
+    }
+
+    pub fn nudge(&mut self, who: [(u32, f32); 3], push: V3) {
+        self.press.resize(self.x.len(), [0.0; 3]);
+        who.iter().for_each(|(i, s)| self.press[*i as usize] = madd(self.press[*i as usize], push, s / self.mass.max(1e-9)));
+    }
+
+    pub fn yield_now(&mut self) {
+        for (i, by) in self.press.iter_mut().enumerate() {
+            let l = len(*by);
+            if l > 0.0 && !self.fixed[i] {
+                self.v[i] = madd(self.v[i], *by, (0.3 / l).min(1.0));
+                self.quiet = 0.0;
+            }
+            *by = [0.0; 3];
+        }
     }
 
     pub fn mass(&self) -> f32 {
