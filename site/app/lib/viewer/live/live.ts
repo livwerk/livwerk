@@ -27,6 +27,10 @@ export class Live {
   readonly camera = new T.PerspectiveCamera(40, 1, 0.1, 1000)
   readonly clock = uniform(0)
   readonly past = uniform(0)
+  readonly gust = uniform(0)
+  readonly lull = uniform(0)
+  private pose = new T.Matrix4()
+  private idle = 0
   readonly soft = new T.Scene()
   readonly depth = texture(new T.DepthTexture(1, 1, T.FloatType))
   readonly looks: Looks
@@ -278,6 +282,7 @@ export class Live {
       this.last = now
       this.past.value = this.clock.value
       if (this.playing) this.clock.value += dt
+      this.breathe(dt)
       try {
         if (this.ticks.run(dt, this.clock.value)) this.due = this.grade.settle
         if (this.sky()) this.due = Math.max(this.due, 1)
@@ -287,6 +292,14 @@ export class Live {
     }
     if (this.cover?.busy || this.ambient?.busy) this.due = Math.max(this.due, 1)
     if (this.due || this.flying) this.frame ||= requestAnimationFrame(this.loop)
+  }
+
+  private breathe(dt: number) {
+    const { matrixWorld } = this.camera, moved = matrixWorld.elements.reduce((sum, v, i) => sum + Math.abs(v - this.pose.elements[i]!), 0)
+    this.idle = moved > 1e-3 ? Math.max(0, Math.min(this.idle, 2.5) - dt * 3) : this.idle + dt
+    this.pose.copy(matrixWorld)
+    this.lull.value = this.gust.value
+    if (this.playing) this.gust.value += dt * Math.min(1, Math.max(0, 2.5 - this.idle))
   }
 
   private sky() {
