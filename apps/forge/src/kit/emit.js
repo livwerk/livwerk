@@ -261,12 +261,22 @@
   };
 
   K.hands = { build, twins, nameOf, one, form };
-  K.flush = () => {
+  const late = [];
+  const dress = () => {
+    const l = late.splice(0);
+    if (!l.length) return;
+    K.finish(l.flatMap((x) => x.roots).filter((p) => !p.hidden), l.flatMap((x) => x.singles));
+    K.clear();
+    const asked = engine.call("__asked", null);
+    if (K.worn.size && !asked.plain && !asked.world) (engine.call("stage.wear", { worn: [...K.worn].map(([mat, w]) => ({ mat, ...w })), eyes: K.eyes(), fine: K.fine }).told ?? []).forEach((t) => engine.call("__warn", t));
+  };
+  K.flush = (bare = K.testing) => {
     const was = K.tracing;
     try {
       K.tracing = !K.testing;
       if (K.tracing) K.indexPaths(K.roots());
       flush();
+      if (!bare) dress();
     } finally {
       K.tracing = was;
     }
@@ -299,10 +309,8 @@
     const pairs = [...K.links.splice(0).map((l) => l.map(K.label)).filter(([a, b]) => a && b && a !== b), ...shut.flatMap((p) => p.seal.links.map((l) => head(p, l)))];
     const marked = (k) => [...open.filter((p) => p[k]).map(K.label).filter(Boolean), ...shut.flatMap((p) => head(p, p.seal[k + "s"]))];
     engine.call("stage.links", { pairs, float: marked("afloat"), scans: open.filter((p) => p.scan).flatMap(up), through: marked("through"), crews: marked("crew"), zones: [...open.filter((p) => !(p.whole && K.sealed(p)) && p.zones).flatMap((p) => p.zones.map((z) => K.zoned(p.world(), z, K.label(p)))), ...shut.flatMap((p) => (p.seal.zones ?? []).map((z) => K.zoned(p.world(), z, [K.label(p), z.who].filter(Boolean).join("."))))] });
-    K.finish(roots, singles);
+    if (!K.testing) late.push({ roots, singles });
     K.clear();
-    const asked = engine.call("__asked", null);
-    if (K.worn.size && !asked.plain && !asked.world) (engine.call("stage.wear", { worn: [...K.worn].map(([mat, w]) => ({ mat, ...w })), eyes: K.eyes(), fine: K.fine }).told ?? []).forEach((t) => engine.call("__warn", t));
   };
   Piece.prototype.build = function () {
     const was = K.tracing;
@@ -332,7 +340,7 @@
     K.quiet = true;
     try {
       const a = swap(args);
-      if (FLUSH.test(name)) K.flush();
+      if (FLUSH.test(name)) K.flush(/^stage\b/.test(name));
       if (/^(film|view|print|clean|file\.save|bake\.grime)\b/.test(name)) K.season();
       return a;
     } finally {

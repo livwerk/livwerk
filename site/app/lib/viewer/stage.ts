@@ -4,7 +4,7 @@ import { Dimensions } from './dims'
 import { ContactShadow, fitGrid, makeGrid } from './floor'
 import { type Model, boxOf, freeModel, ghost, makeLoader, readModel } from './model'
 import { Display, type DisplayInfo, type DisplayOptions } from './display'
-import { backdrop, picked, sides, standing } from './framing'
+import { type First, backdrop, picked, sides, standing } from './framing'
 import { operable } from './operate'
 import { Player } from './player'
 import { reuse } from './reuse'
@@ -53,6 +53,7 @@ export class Stage {
   private height = 1
   selected = ''
   playing = true
+  first?: First
 
   constructor(private host: HTMLElement, private options: StageOptions) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
@@ -239,7 +240,13 @@ export class Stage {
 
   look(view: View, now = false) {
     if (!this.model) return
-    this.aim(this.model.box, sides[view]!, now)
+    const { eye, look, from, lens } = view === 'home' && this.first || {}
+    if (!this.options.embed) this.camera.fov = 28
+    if (eye && look) {
+      this.camera.setFocalLength((lens ?? 35) * Math.min(1, this.camera.aspect))
+      this.place(new THREE.Vector3(...eye), new THREE.Vector3(...look), now)
+    } else this.aim(this.model.box, from ? new THREE.Vector3(...from).normalize() : sides[view]!, now)
+    this.camera.updateProjectionMatrix()
   }
 
   orient(direction: [number, number, number]) {
@@ -280,7 +287,11 @@ export class Stage {
 
   private aim(box: THREE.Box3, dir: THREE.Vector3, now: boolean) {
     if (box.isEmpty()) return
-    const { mid, to } = standing(this.camera, box, dir, this.options.embed ? 1.2 : 1.3)
+    const { mid, to } = standing(this.camera, box, dir, this.options.embed ? 1.2 : 1.06)
+    this.place(to, mid, now)
+  }
+
+  private place(to: THREE.Vector3, mid: THREE.Vector3, now: boolean) {
     if (now) {
       this.camera.position.copy(to)
       this.controls.target.copy(mid)

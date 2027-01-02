@@ -6,6 +6,12 @@
     "params"
   ],
   "cover": "cover.webp",
+  "first": {
+    "live": true,
+    "eye": [-137, 8.5, 100],
+    "look": [-36, 16.4, 30],
+    "lens": 34
+  },
   "text": {
     "en": {
       "title": "Storm lighthouse",

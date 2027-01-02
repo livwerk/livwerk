@@ -115,7 +115,7 @@ export const isle = world("north-isle", {
     { kind: "barn", at: [vx + 380, vz + 40], spin: -20, pad: 10 },
     { kind: "lighthouse", at: [-1130, 1130], pad: 7 },
   ],
-  start: { eye: [vx - 330, 78, vz + 470], look: [vx + 60, 30, vz - 120] },
+  start: { eye: [vx - 250, 49, vz + 40], look: [vx + 30, 21, vz - 110] },
 })
 
 const spot = (x, up, z) => [x, isle.height(x, z) + up, z]

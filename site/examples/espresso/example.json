@@ -6,6 +6,9 @@
     "modules"
   ],
   "cover": "cover.webp",
+  "first": {
+    "from": [0.5, 0.28, 1]
+  },
   "text": {
     "en": {
       "title": "Espresso machine",

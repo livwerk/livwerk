@@ -204,8 +204,8 @@
   };
   const home = (w) => lay(w, [usual(w)], { tau: 2.5, most: 1.2e6 });
   const flush = K.flush;
-  K.flush = () => {
-    flush();
+  K.flush = (bare) => {
+    flush(bare);
     if (!K.worlds.length || asked() || K.testing) return;
     if (engine.call("__asked", null).web) return void engine.call("__world", { op: "here", worlds: K.worlds.map((w) => (w.drawn ??= w.sketch())) });
     for (const w of K.worlds) {
