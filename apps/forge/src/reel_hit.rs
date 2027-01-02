@@ -149,6 +149,10 @@ pub fn clashes(st: &Stage, c: &Cast, from: f32, to: f32, fps: f32, skip: &[Strin
         let (i, j) = (*i, *j);
         let (ra, rb) = (scan.still(i), scan.still(j));
         let (small, base) = (span(&ra).min(span(&rb)), deep(&ra, &rb).0);
+        let rig = |i: usize| { let o = &st.objs[&c.ids[i]]; o.rig.as_ref().or(o.follow.as_ref().map(|f| &f.0)) };
+        if base > 0.0 && rig(i).is_some() && rig(i) == rig(j) {
+            return Ok(None);
+        }
         let (k, more) = if ties.objs(&c.ids[i], &c.ids[j]) { (2.0, 0.12) } else { (1.4, 0.02) };
         let limit = (small * 0.04 + 0.001).max(base * k + small * more);
         let look = |f: usize| -> Result<(f32, V3), ApiError> {

@@ -39,6 +39,8 @@ hero.reach("here", { hand: ["footL", "footR"] })   feet stay put while the body 
 hero.grab(cup, { at: 1 })  hero.release(cup, { at: 3 })   held before the chest (carry: false leaves the arm free), then falls
 hero.wave({ at, hand: "L", times: 3 })   hero.smile({ at })   hero.blink({ at, every: 3 })
 hero.jump({ at, height: 0.3, to: { front: 0.4 } })   crouches first, squashes on landing; squash: 0 to 0.4
+hero.tilt({ at, to: "left" })  hero.shake({ at })  hero.peck(seed, { at })   head to one side; shake off water; pick at it
+hero.grab(twig, { at, hand: "mouth" })   bows down, carries it in the beak; needs a bone called beak or mouth, from head to tip
 hero.sway(["earL", "tail1"], { beat: 2.8, damp: 0.35 })   those bones trail behind every movement and swing back
 ```
 
