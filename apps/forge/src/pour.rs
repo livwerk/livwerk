@@ -3,6 +3,7 @@ use crate::reel_cast::{Tri, flat};
 use engine_core_base::fm;
 use engine_core_mesh::Mesh;
 use engine_core_mesh::v::*;
+use engine_core_sim::jet::Jet;
 use engine_core_sim::skin::{Sheet, wrap};
 use std::collections::BTreeMap;
 
@@ -26,7 +27,7 @@ pub struct Pour {
     pub born: Vec<f32>,
     pub hit: Vec<f32>,
     pub layers: Vec<u32>,
-    pub radii: Vec<[f32; 2]>,
+    pub jets: Vec<Jet>,
     pub frames: Vec<Vec<V3>>,
     pub slots: u32,
 }
@@ -60,53 +61,37 @@ impl Pour {
         (x, v, who)
     }
 
-    fn columns(&self, t: f32, x: &[V3], v: &[V3], who: &[u32]) -> (Vec<(V3, V3, f32)>, Vec<bool>) {
-        let mut all: BTreeMap<u32, (V3, V3, f32, Vec<usize>)> = BTreeMap::new();
-        for (k, i) in who.iter().enumerate().filter(|(_, i)| { let l = self.layers[**i as usize]; l != u32::MAX && self.radii[(l >> 20) as usize][0] < self.grain * 1.75 }) {
-            let e = all.entry(self.layers[*i as usize]).or_insert(([0.0; 3], [0.0; 3], self.born[*i as usize], Vec::new()));
-            (e.0, e.1) = (add(e.0, x[k]), add(e.1, v[k]));
-            e.3.push(k);
+    fn aloft(&self, t: f32, who: &[u32]) -> (Vec<Option<f32>>, Vec<bool>) {
+        let mut rows: BTreeMap<u32, (f32, bool)> = BTreeMap::new();
+        for i in who.iter().map(|i| *i as usize).filter(|i| self.layers[*i] != u32::MAX) {
+            let e = rows.entry(self.layers[i]).or_insert((self.born[i], true));
+            *e = (e.0.min(self.born[i]), e.1 && self.hit[i] > t);
         }
-        let (mut out, mut gone) = (Vec::new(), vec![false; x.len()]);
-        let mut last: Option<(u32, V3, V3, f32)> = None;
-        for (id, (p, w, born, l)) in all {
-            let n = 1.0 / l.len() as f32;
-            let (p, w, spout) = (mul(p, n), mul(w, n), self.radii[(id >> 20) as usize]);
-            let wide = fm::sqrtf(l.iter().map(|k| { let q = sub(x[*k], p); let a = norm_or(w, Y); let s = sub(q, mul(a, dot(q, a))); dot(s, s) }).sum::<f32>() * n);
-            let (speed, age) = (len(w), t - born);
-            let whole = l.iter().all(|k| self.hit[who[*k] as usize] > t) && wide < spout[0] * 1.5 + self.grain && speed > spout[1] * 0.4;
-            if !whole {
-                last = None;
-                continue;
+        let (mut from, mut shut) = (vec![None; self.jets.len()], vec![false; self.jets.len()]);
+        let mut up = std::collections::BTreeSet::new();
+        for (id, (born, whole)) in rows.iter().rev() {
+            let k = (id >> 20) as usize;
+            shut[k] |= !whole;
+            if !shut[k] {
+                from[k] = Some(*born);
+                up.insert(*id);
             }
-            let key = id as f32 * self.grain;
-            let sway = engine_core_mesh::noise::perlin([key * 42.0, (id >> 20) as f32 * 7.3, 0.5], 11) + 0.6 * engine_core_mesh::noise::perlin([key * 110.0, 3.1, 0.5], 12);
-            let thin = fm::sqrtf((spout[1] / speed).min(1.0));
-            let r = (spout[0] * thin * (1.0 + sway * (0.04 + 2.4 * (age - 0.2).max(0.0).powi(2)).min(0.7))).max(self.grain * 0.16);
-            if let Some((_, a, aw, ar)) = last.filter(|o| o.0 + 1 == id) {
-                let far = dist(a, p);
-                let steps = (far / (self.cell * 0.9)).ceil().clamp(1.0, 60.0) as usize;
-                (0..steps).for_each(|k| { let u = k as f32 / steps as f32; out.push((lerp(a, p, u), lerp(aw, w, u), ar + (r - ar) * u)); });
-            } else {
-                out.push((p, w, r));
-            }
-            l.iter().for_each(|k| gone[*k] = true);
-            last = Some((id, p, w, r));
         }
-        (out, gone)
+        let gone = who.iter().map(|i| up.contains(&self.layers[*i as usize])).collect();
+        (from, gone)
     }
 
     pub fn sheet(&self, t: f32, pace: bool) -> Sheet {
         let (mut x, mut v, who) = self.grains(t);
         let d = self.grain;
-        let (columns, gone) = self.columns(t, &x, &v, &who);
+        let (from, gone) = self.aloft(t, &who);
         let mut k = 0;
         x.retain(|_| { k += 1; !gone[k - 1] });
         k = 0;
         v.retain(|_| { k += 1; !gone[k - 1] });
         let grid = engine_core_sim::grid::Grid::new(&x, d * 1.6);
         let keep: Vec<u32> = who.iter().zip(&gone).filter(|x| !x.1).map(|x| *x.0).collect();
-        let mut size: Vec<f32> = x.iter().zip(&keep).map(|(p, id)| {
+        let size: Vec<f32> = x.iter().zip(&keep).map(|(p, id)| {
             let mut n = 0f32;
             grid.near(*p, d * 1.6, |j| n += (dist(*p, x[j as usize]) < d * 1.6) as u32 as f32);
             let (near, age) = (((n - 1.0) / 7.0).clamp(0.0, 1.0), t - self.born[*id as usize]);
@@ -114,12 +99,14 @@ impl Pour {
             let fresh = if self.layers[*id as usize] == u32::MAX { (1.0 - age * 6.0).clamp(0.0, 1.0) * 0.42 } else { 0.0 };
             d * ((0.24 + 0.34 * odd * odd + fresh) * (1.0 - near) + 0.64 * near)
         }).collect();
-        for (p, w, r) in columns {
-            x.push(p);
-            v.push(w);
-            size.push(r);
+        let mut s = wrap(&x, Some(&v[..]).filter(|_| pace), &size, d, self.cell);
+        s.vel.resize(s.pos.len(), [0.0; 3]);
+        for (jet, from) in self.jets.iter().zip(from) {
+            if let Some(from) = from {
+                jet.tube(t, from, &mut s);
+            }
         }
-        wrap(&x, pace.then_some(&v[..]), &size, d, self.cell)
+        s
     }
 
     pub fn measure(&mut self) {
@@ -153,13 +140,25 @@ impl Pour {
         self.born.put(o);
         self.hit.put(o);
         self.layers.put(o);
-        self.radii.put(o);
+        o.word(self.jets.len() as u32);
+        for j in &self.jets {
+            j.path.iter().map(|p| [p[0][0], p[0][1], p[0][2], p[1][0], p[1][1], p[1][2]].to_vec()).collect::<Vec<_>>().put(o);
+            [j.fps, j.from, j.to, j.radius, j.speed, j.rough, j.grow, j.seed].iter().for_each(|x| x.put(o));
+        }
         self.frames.put(o);
         o.word(self.slots);
     }
 
     pub fn thaw(r: &mut In) -> Option<Pour> {
-        Some(Pour { fps: f32::get(r)?, grain: f32::get(r)?, cell: f32::get(r)?, born: Pack::get(r)?, hit: Pack::get(r)?, layers: Pack::get(r)?, radii: Pack::get(r)?, frames: Pack::get(r)?, slots: r.word()? })
+        let (fps, grain, cell) = (f32::get(r)?, f32::get(r)?, f32::get(r)?);
+        let (born, hit, layers) = (Pack::get(r)?, Pack::get(r)?, Pack::get(r)?);
+        let n = r.word()?;
+        let jets = (0..n).map(|_| {
+            let path = Vec::<Vec<f32>>::get(r)?.iter().map(|p| Some([[*p.first()?, *p.get(1)?, *p.get(2)?], [*p.get(3)?, *p.get(4)?, *p.get(5)?]])).collect::<Option<Vec<_>>>()?;
+            let mut f = || f32::get(r);
+            Some(Jet { path, fps: f()?, from: f()?, to: f()?, radius: f()?, speed: f()?, rough: f()?, grow: f()?, seed: f()? })
+        }).collect::<Option<Vec<_>>>()?;
+        Some(Pour { fps, grain, cell, born, hit, layers, jets, frames: Pack::get(r)?, slots: r.word()? })
     }
 }
 

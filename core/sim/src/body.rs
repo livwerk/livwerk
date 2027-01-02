@@ -34,6 +34,11 @@ impl Body {
         self.travel(dv, dw);
     }
 
+    pub fn kick(&mut self, at: V3, by: V3) {
+        let r = sub(at, self.middle(&self.pose));
+        (self.v, self.w) = (madd(self.v, by, self.light), add(self.w, self.bend(cross(r, by))));
+    }
+
     fn travel(&mut self, move_: V3, turn: V3) {
         let c = self.middle(&self.pose);
         let spin = |a: V3| norm_or(add(a, cross(turn, a)), a);
