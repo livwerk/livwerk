@@ -32,14 +32,21 @@
     spots.set(x, { turn: K.turnOf(), seat });
     return seat;
   };
-  const ask = (x, times) => {
+  const put = (own, times, rows, i) => rows.forEach((r, k) => { const m = r[i]; own.set(stamp(times[k]), { m: [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)], t: m.slice(9) }); });
+  const ask = (list, times) => {
     if (turn !== K.turnOf()) { turn = K.turnOf(); seen = new Map(); }
-    const q = x.piece, c = K.crew.get(K.ownerOf(q)), { level, rows } = c?.id && !held(q, K.ownerOf(q)) ? K.rowsFor(K.ownerOf(q)) : { level: "", rows: [] }, key = q.ids[0] + level + x.p, own = seen.get(key) ?? seen.set(key, new Map()).get(key), need = times.filter((t) => !own.has(stamp(t)));
-    if (need.length) engine.call("clip.seat", { id: q.ids[0], at: x.p, plays: JSON.parse(JSON.stringify([...rows, ...faces(q)])), times: need }).at.forEach((m, i) => own.set(stamp(need[i]), { m: [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)], t: m.slice(9) }));
-    known.set(key, x);
-    return own;
+    const calls = new Map(), out = list.map((x) => {
+      const q = x.piece, p = K.ownerOf(q), id = q.ids[0], { level, rows } = K.crew.get(p)?.id && !held(q, p) ? K.rowsFor(p) : { level: "", rows: [] }, key = id + level + x.p, own = seen.get(key) ?? seen.set(key, new Map()).get(key), need = times.filter((t) => !own.has(stamp(t)));
+      known.set(id + x.p, x);
+      if (!need.length) return own;
+      const face = faces(q), name = (level && K.crew.get(p).id + level) + (face.length ? id : "") + need.length + stamp(need[0]), call = calls.get(name) ?? calls.set(name, { spots: [], into: [], rows: [...rows, ...face], need }).get(name);
+      if (!call.into.includes(own)) { call.into.push(own); call.spots.push({ id, at: x.p }); }
+      return own;
+    });
+    for (const { spots, into, rows, need } of calls.values()) { const { at } = engine.call("clip.seat", { spots, plays: JSON.parse(JSON.stringify(rows)), times: need }); into.forEach((own, i) => put(own, need, at, i)); }
+    return out;
   };
-  K.seatAt = (x, t) => { const d = ask(x, [t]).get(stamp(t)); return soft(x.piece) ? d : then(K.delta(x.piece, t), d ?? ONE); };
+  K.seatAt = (x, t) => { const d = ask([x], [t])[0].get(stamp(t)); return soft(x.piece) ? d : then(K.delta(x.piece, t), d ?? ONE); };
   const warm = K.warm;
-  K.warm = (times) => { warm(times); for (const x of [...known.values()]) ask(x, times); };
+  K.warm = (times) => { warm(times); if (known.size) ask([...known.values()], times); };
 })();

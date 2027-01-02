@@ -104,11 +104,51 @@
         K.freezeLast(at + len - 1e-4, q);
         API.attach(q, p.bone(hand), { at: at + len });
         const b = K.bodyBones(p, "grab"), chest = b.role("chest") ?? b.role("spine") ?? b.role("hips");
-        if (chest && o.carry !== false) {
+        if (chest && o.carry !== false && !K.limbOf(b, hand).bow) {
           const { lo, hi } = K.box(p), up = b.by.get(K.limbOf(b, hand).root).head, arm = V.len(V.sub(b.by.get(hand).tail, up)), s = sideOf(b, hand);
           p.reach(p.bone(chest.name, 0).slide({ [s > 0 ? "left" : "right"]: Math.abs(up[0] - chest.head[0]) + arm * 0.25, up: up[1] - chest.head[1] - arm * 0.35, front: Math.max(hi[2] - chest.head[2], 0) * 0.5 + arm * 0.45 }), { at: at + len + 0.08, for: o.back ?? 0.5, hand, hold: true });
           carried.set(q, K.lastGoal());
         }
+      } finally {
+        K.since = was;
+      }
+      return this;
+    },
+    tilt(o = {}) {
+      K.known(o, ["at", "for", "hold", "back", "to", "deg"], "tilt");
+      const p = K.ownerOf(this), b = K.bodyBones(p, "tilt"), { at, len } = K.whenOf(o, "tilt", 0.18), head = b.role("head"), to = o.to ?? "left", deg = o.deg ?? 24;
+      if (!head) throw new Error(say(p, "tilt") + " needs a bone called head. Bones: " + b.l.map((q) => q.name).join(", "));
+      if (to !== "left" && to !== "right") throw new Error(say(p, "tilt") + " to must be \"left\" or \"right\", got " + JSON.stringify(to));
+      swing(p, at, at + len + held(o.hold, 0.9) + (o.back ?? 0.22), { [head.name]: { about: p.world().m[2], deg: to === "left" ? -deg : deg } }, K.dense(K.ramp([[at, 0], [at + len, 1], [at + len + held(o.hold, 0.9), 1], [at + len + held(o.hold, 0.9) + (o.back ?? 0.22), 0]].filter((k, i, l) => !i || k[0] > l[i - 1][0]).map(([t, v]) => [t - K.since, v]), "tilt", "inout", Number), 1 / 60));
+      return this;
+    },
+    shake(o = {}) {
+      K.known(o, ["at", "for", "deg", "beat"], "shake");
+      const p = K.ownerOf(this), b = K.bodyBones(p, "shake"), { at, len } = K.whenOf(o, "shake", 0.8), deg = o.deg ?? 20, beat = o.beat ?? 0.14, n = Math.ceil(len * 120), feet = b.l.filter((q) => /^foot/.test(q.role)).map((q) => q.name);
+      if (!(deg > 0) || !(beat > 0)) throw new Error(say(p, "shake") + " deg and beat must be positive: shake({ at: 1, deg: 20, beat: 0.14 })");
+      const was = K.since;
+      K.since = 0;
+      try {
+        if (feet.length && !K.walking(p, at, at + len)) p.reach("here", { at, hand: feet, for: 0.02, hold: len, back: 0.1 });
+        [["hips", 0.45, 0], ["chest", 0.55, 60], ["head", 1, 130]].forEach(([role, share, lag]) => {
+          const q = b.role(role);
+          if (!q) return;
+          const wave = Array.from({ length: n + 1 }, (_, i) => { const t = i / 120, u = t / len; return [at + t, API.sind(API.clamp(u, 0, 1) * 180) ** 0.7 * API.sind(360 * t / beat - lag)]; });
+          swing(p, at, at + len, { [q.name]: { about: Y, deg: deg * share } }, wave);
+        });
+      } finally {
+        K.since = was;
+      }
+      return this;
+    },
+    peck(what, o = {}) {
+      K.known(o, ["at", "times", "beat", "hand"], "peck");
+      const p = K.ownerOf(this), { at } = K.whenOf(o, "peck", 1), times = o.times ?? 2, beat = o.beat ?? 0.42, hand = K.handOf(p, o.hand ?? "mouth", "peck"), feet = K.bodyBones(p, "peck").l.filter((q) => /^foot/.test(q.role)).map((q) => q.name), was = K.since;
+      if (!(times >= 1) || !(beat > 0.1)) throw new Error(say(p, "peck") + " times must be 1 or more and beat above 0.1 seconds");
+      K.since = 0;
+      try {
+        if (feet.length) p.reach("here", { at, hand: feet, for: 0.02, hold: times * beat, back: 0.15 });
+        for (let i = 0; i < times; i++) p.reach(what, { at: at + i * beat, for: beat * 0.38, hand, hold: 0.02, back: beat * 0.55, pull: 1, ease: "in" });
       } finally {
         K.since = was;
       }
