@@ -9,8 +9,11 @@ export function soil(m: T.MeshStandardNodeMaterial) {
   const shade = float(1).add(wall.mul(crag).mul(smoothstep(900, 60, positionWorld.sub(cameraPosition).length())).mul(0.42)).add(broad.mul(0.16)).add(middle.mul(0.14).mul(near)).add(fine.mul(0.3).mul(near))
   const dry = mix(vec3(1), vec3(1.16, 1.02, 0.78), smoothstep(0.05, 0.55, middle.add(broad)).mul(0.6))
   if (m.map) {
-    const way = smoothstep(-0.25, 0.25, broad), a = texture(m.map, uv()), b = texture(m.map, uv().yx.mul(0.37).add(0.31))
+    const way = smoothstep(-0.25, 0.25, broad), a = texture(m.map, uv()), b = a.sample(uv().yx.mul(0.37).add(0.31))
     m.colorNode = tint.mul(mix(a, b, way).rgb).mul(shade).mul(dry)
-    if (m.normalMap) m.normalNode = normalMap(mix(texture(m.normalMap, uv()), texture(m.normalMap, uv().yx.mul(0.37).add(0.31)), way), m.normalScale as never)
+    if (m.normalMap) {
+      const bump = texture(m.normalMap, uv())
+      m.normalNode = normalMap(mix(bump, bump.sample(uv().yx.mul(0.37).add(0.31)), way), m.normalScale as never)
+    }
   } else m.colorNode = tint.mul(shade).mul(dry)
 }

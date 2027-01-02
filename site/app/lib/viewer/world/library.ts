@@ -112,7 +112,7 @@ export class Library {
       used.push([first, color])
       const t = await this.texture(first, color)
       m[slot] = t
-      if (slot === 'roughnessMap') m.metalnessMap = t
+      if (slot === 'roughnessMap' && m.metalness) m.metalnessMap = t
       if (slot === 'normalMap') m.normalScale.setScalar(ref.scale ?? 1)
       if (first === small) (m.userData.sharp ??= []).push({ slot, file, small, color })
     }))
@@ -152,7 +152,7 @@ export class Library {
       const t = await this.texture(file, color)
       if (!this.materials.has(key)) return this.give(this.textures, file + (color ? '+' : ''))
       m[slot] = t
-      if (slot === 'roughnessMap') m.metalnessMap = t
+      if (slot === 'roughnessMap' && m.metalness) m.metalnessMap = t
       const files = m.userData.files as [string, boolean][], at = files.findIndex(f => f[0] === small && f[1] === color)
       if (at >= 0) files[at] = [file, color]
       this.give(this.textures, small + (color ? '+' : ''))

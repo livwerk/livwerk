@@ -160,7 +160,7 @@ export class Copies {
   private parts(k: Kind, b: Batch, n: number, x: number, y: number, z: number, fade: number, d: number) {
     if (d < TOUCH) this.reach.push({ kind: k, batch: b, at: n })
     k.moves.forEach((l, i) => {
-      l.asked = true
+      l.asked = l.near = true
       this.load(k, l)
       const m = l.state === 'ready' && this.row(k, b, n, i)?.elements
       if (m) l.put(m, 0, m[12]! - b.rows[n * ROW + 12]! + x, m[13]! - b.rows[n * ROW + 13]! + y, m[14]! - b.rows[n * ROW + 14]! + z, fade)

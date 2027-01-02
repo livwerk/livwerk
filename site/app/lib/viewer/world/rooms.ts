@@ -5,6 +5,7 @@ import type { World } from './stream'
 export class Rooms {
   private now = ''
   private wait = 0
+  private tier = ''
   private off: () => void
 
   constructor(private live: Live, private world: World) {
@@ -22,6 +23,8 @@ export class Rooms {
     this.wait -= dt
     if (this.wait > 0) return false
     this.wait = 0.2
+    if (this.tier !== this.live.tier) this.now = ''
+    this.tier = this.live.tier
     const at = this.world.copies.room(this.live.camera.position, this.now)
     if ((at?.id ?? '') === this.now) return false
     this.now = at?.id ?? ''
