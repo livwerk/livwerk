@@ -11,8 +11,16 @@
     for (const p of l) {
       p.sim = true;
       p.afloat = true;
-      list.push({ p, o });
+      list.push({ p, o: o.fall ? { ...K.brittle(p), ...o } : o });
     }
+  };
+  const gather = () => {
+    for (let i = list.length; i--;) if (list[i].live) list.splice(i, 1);
+    for (const e of K.softs()) {
+      e.p.sim = e.p.afloat = true;
+      list.push({ ...e, live: true });
+    }
+    return list.length > 0;
   };
   const speed = (o, who) => (o === undefined ? undefined : round(K.offset(o, () => 0, who)));
   const whirl = (o, who) => {
@@ -48,7 +56,7 @@
     const own = K.physicsSet(p);
     return { bounce: o.bounce ?? own?.bounce, grip: o.grip ?? own?.friction, heavy: o.heavy, mass: K.physicsOf(p).mass * (o.heavy ?? 1) };
   };
-  const run = (secs, bake, probe) => {
+  const run = (secs, bake, probe, keep) => {
     K.comb?.();
     const bodies = [], cloths = [];
     for (const { p, o } of list) {
@@ -57,28 +65,29 @@
       if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip, damp: o.damp, spring: o.spring, cells: o.fine === undefined ? undefined : Math.round(500 * o.fine) });
       else bodies.push({ ids, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), ...weight(p, o), pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
     }
+    K.sweepUp();
     const clean = (x) => JSON.parse(JSON.stringify(x)), ropes = K.lines(), soft = cloths.filter((c) => c.jelly);
     for (const c of soft) API.forge.call("sim.dice", clean({ ids: [c.id], cells: c.cells }));
     const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, pours: K.tanked(secs), wets: K.dampen(cloths.map((c) => c.id)), ...K.sampled(0, secs, 60, true), wind: K.air?.wind, gust: K.air?.gust }));
-    if (!probe) list.splice(0);
+    if (!probe && !keep) K.forget();
     API.forge.echo(r.cached ? "Physics: reused the saved " + secs.toFixed(1) + " s simulation" : "Physics: simulated " + secs.toFixed(1) + " s in " + (r.ms / 1000).toFixed(1) + " s");
     if (r.told.fault) engine.call("__warn", "Physics stopped early. " + r.told.fault);
     K.wantsBreak = bodies.some((b) => b.pieces);
     if (r.lost.length) throw new Error("Physics simulation diverged: " + r.lost.slice(0, 5).join(", ") + " fell far away. Check for initial intersections or missing support below");
     return r;
   };
-  K.waiting = () => list.length > 0;
-  K.forget = () => list.splice(0);
-  K.simulate = (secs, keep) => {
-    if (!list.length && !K.lines().length && !K.wetting()) return null;
-    const all = [...list], r = run(secs, false);
+  K.waiting = gather;
+  K.forget = () => { if (list.some((x) => x.live)) K.spend(); list.splice(0); };
+  K.simulate = (secs, keep, probe) => {
+    if (!gather() && !K.lines().length && !K.wetting()) return null;
+    const all = [...list], r = run(secs, false, probe, keep);
+    if (probe) return r;
     const solid = all.filter(({ o }) => !o.cloth && !o.jelly);
     K.simmed = new Map(solid.map(({ p }) => [p, under(p)[0]]));
     K.simStart = new Map(solid.map(({ p, o }) => [p, o.at ?? 0]));
     K.simFree = solid.filter(({ o }) => o.at > 0).map(({ p, o }) => ({ ids: under(p), at: o.at }));
     K.simSoft = new Set(all.filter((x) => !solid.includes(x)).flatMap(({ p }) => K.leavesOf(p)));
     K.turnover();
-    if (keep) list.push(...all);
     return r;
   };
   API.wind = (o, gust = 0.5) => { K.air = { wind: speed(o, "wind"), gust }; };
@@ -112,21 +121,25 @@
     return { inside, fault: r.told.fault ?? null, calm: r.calm, cached: r.cached, ms: r.ms, cost: r.told.cost, breaks: r.breaks, hits, at, of: (x) => parts(x)[0] ?? null, landed: (x) => parts(x)[0]?.landed ?? hits(x)[0]?.time ?? null };
   };
   API.simulate = (secs = 4) => {
-    if (!list.length && !K.cords.length && !K.wetting()) throw new Error("simulate requires a prior go(part, { fall: true }), cloth or jelly, a rope, pour or splash");
+    if (!gather() && !K.cords.length && !K.wetting()) throw new Error("simulate requires a prior go(part, { fall: true }), cloth or jelly, a rope, pour or splash");
     const quiet = K.quiet;
     K.quiet = true;
     K.flush();
     try {
       K.tried = secs;
+      if (K.hitsLeft()) K.unfold(secs, true);
+      gather();
       return report(run(secs, false, true));
     } finally {
       K.quiet = quiet;
     }
   };
   API.settle = (secs = K.tried ?? 4) => {
-    if (!list.length && !K.cords.length && !K.wetting()) throw new Error("settle requires a prior go(part, { fall: true }) to let falling parts come to rest");
+    if (!gather() && !K.cords.length && !K.wetting()) throw new Error("settle requires a prior go(part, { fall: true }) to let falling parts come to rest");
     K.quiet = true;
     K.flush();
+    if (K.hitsLeft()) K.unfold(secs, true);
+    gather();
     const r = run(secs, true);
     K.quiet = false;
     if (!r.calm) API.forge.echo("settle: after " + secs + " seconds some objects are still moving. Allow more time");
@@ -137,6 +150,6 @@
     const id = K.fresh("_" + name);
     const sheet = { w, d, cuts: [Math.max(2, Math.round(w / cell)), Math.max(2, Math.round(d / cell))] };
     const p = K.make(name, "mesh", { id }, o);
-    return Object.assign(p, { own: true, redo: ["mesh.plane", sheet] });
+    return Object.assign(p, { own: true, woven: true, afloat: p.afloat || !!p.of, redo: ["mesh.plane", sheet] });
   };
 })();

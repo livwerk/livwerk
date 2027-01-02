@@ -18,6 +18,7 @@ pub const PAGES: &[(&str, &str, u32)] = &[
     ("trees", include_str!("pages/trees.md"), PAGE),
     ("buildings", include_str!("pages/buildings.md"), PAGE),
     ("worlds", include_str!("pages/worlds.md"), PAGE),
+    ("matter", include_str!("pages/matter.md"), PAGE),
     ("physics", include_str!("pages/physics.md"), PAGE),
     ("ropes", include_str!("pages/ropes.md"), PAGE),
     ("liquids", include_str!("pages/liquids.md"), PAGE),
@@ -38,7 +39,7 @@ pub const PAGES: &[(&str, &str, u32)] = &[
 
 pub const ALIAS: &[(&str, &str)] = &[
     ("pour", "liquids pour"), ("fluid", "liquids fluid"), ("aquarium", "liquids fluid"), ("splash", "liquids splash"), ("wet", "liquids wet"), ("liquid", "liquids"), ("water", "rivers"), ("swim", "rivers"), ("river", "rivers"), ("brook", "rivers"),
-    ("rope", "ropes"), ("chain", "ropes"), ("cloth", "physics cloth"), ("jelly", "physics jelly"), ("simulate", "physics simulate"),
+    ("of", "matter"), ("made of", "matter"), ("rope", "ropes"), ("chain", "ropes"), ("cloth", "physics cloth"), ("jelly", "physics jelly"), ("simulate", "physics simulate"),
     ("start", "guide"), ("livwerk", "guide"), ("kit", "guide"), ("kit all", "guide"), ("api", "guide"),
     ("kit shapes", "shapes"), ("kit place", "placement"), ("place", "placement"), ("rooms", "placement room"), ("spots", "placement relation"), ("measure", "placement measure"),
     ("kit repeat", "repetition"), ("repeat", "repetition"), ("kit look", "materials basic"), ("material", "materials"), ("looks", "materials"), ("kit stock", "materials wood"), ("stock", "materials wood"), ("kit ware", "examples"),
