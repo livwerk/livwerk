@@ -51,6 +51,10 @@ export class Operator {
     for (const s of data.states) this.shown.set(s.name, { name: s.name, objects: new Map(), state: '' })
   }
 
+  get parts() {
+    return [...this.joints.values()].map(m => ({ objects: m.objects, shut: () => Math.abs(m.value - closed(m.joint)) < 1e-3 }))
+  }
+
   control(hit: Object3D | null): Control | null {
     const chain = new Set<Object3D>()
     for (let o = hit; o; o = o.parent) chain.add(o)

@@ -1,0 +1,6 @@
+{
+  "name": "greenhouse",
+  "private": true,
+  "workspaces": ["../moon-garden/packages/garden", "../woodland/packages/trees", "../workshop/packages/workshop"],
+  "livwerk": { "entry": "./main.livwerk.js" }
+}

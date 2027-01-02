@@ -4,12 +4,13 @@ import type { Air } from './air/air'
 import type { Live } from './live'
 
 const RAIN = 22000
-const drop = wgslFn(`fn rain_place(i: f32, eye: vec3f, corner: vec2f, time: f32, wind: vec4f, much: f32) -> vec3f {
+const drop = wgslFn(`fn rain_place(i: f32, eye: vec3f, corner: vec2f, time: f32, wind: vec4f, much: f32, low: vec3f, high: vec3f) -> vec3f {
   let h = fract(sin(vec4f(i * 12.9898, i * 78.233, i * 37.719, i * 4.581)) * 43758.5453);
   if (h.w > much) { return vec3f(eye.x, eye.y - 500.0, eye.z); }
   let box = vec3f(26.0, 16.0, 26.0);
   let fall = vec3f(wind.x * wind.z * 2.6, -11.0 - 4.0 * h.w, wind.y * wind.z * 2.6);
   let p = eye + (fract(h.xyz + (fall * time - eye) / box) - 0.5) * box;
+  if (all(p > low) && all(p < high)) { return vec3f(eye.x, eye.y - 500.0, eye.z); }
   let d = normalize(fall);
   let side = normalize(cross(d, eye - p));
   return p + side * corner.x * 0.0016 * (1.0 + length(eye - p) * 0.3) + d * corner.y * 0.32;
@@ -65,14 +66,14 @@ export class Weather {
   }
 
   private pour() {
-    const { live } = this, heaven = live.heaven
+    const { live } = this, { heaven } = live, { rooms } = live.setting
     if (!heaven) return
     const g = new T.InstancedBufferGeometry(), material = new T.NodeMaterial(), corner = positionGeometry.xy
     g.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3))
     g.setIndex([0, 1, 2, 0, 2, 3])
     g.instanceCount = Math.round(RAIN * Math.sqrt(live.grade.grass))
     Object.assign(material, { name: 'rain', transparent: true, depthWrite: false, lights: false, fog: false, side: T.DoubleSide })
-    material.positionNode = drop({ i: float(instanceIndex), eye: cameraPosition, corner, time: live.clock, wind: live.wind, much: this.much }) as unknown as T.Node<'vec3'>
+    material.positionNode = drop({ i: float(instanceIndex), eye: cameraPosition, corner, time: live.clock, wind: live.wind, much: this.much, low: uniform(new T.Vector3(...(rooms?.low ?? [0, 0, 0]))), high: uniform(new T.Vector3(...(rooms?.high ?? [0, 0, 0]))) }) as unknown as T.Node<'vec3'>
     const near = smoothstep(0.7, 3.5, varying(material.positionNode as unknown as T.Node<'vec3'>).sub(cameraPosition).length())
     const q = varying(corner)
     material.colorNode = vec4(heaven.even.mul(1.3).add(vec3(heaven.beam as unknown as T.Node<'vec3'>).mul(0.12)), smoothstep(1, 0.2, q.x.abs()).mul(smoothstep(0, 0.3, q.y)).mul(smoothstep(1, 0.6, q.y)).mul(near).mul(0.2))
