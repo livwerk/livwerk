@@ -6,7 +6,7 @@ use engine_core_mesh::v::*;
 use engine_core_trace::Shot;
 use engine_core_trace::reel::{Blend, Fluid, Keys};
 
-type Made<'a> = (&'a [wgpu::Buffer; 4], &'a wgpu::Buffer, u32);
+type Made<'a> = (&'a [wgpu::Buffer], &'a wgpu::Buffer, u32);
 
 fn corners(l: &[[V3; 3]]) -> Vec<u8> {
     crate::film_kit::raw(l.iter().flatten().map(|p| [p[0], p[1], p[2], 0.0]))
@@ -82,10 +82,6 @@ impl Live {
 
     pub fn taken(&self) -> Made<'_> {
         (&self.accs, &self.env, self.done)
-    }
-
-    pub fn place(&self, tri: u32) -> u32 {
-        self.slot.get(tri as usize).copied().unwrap_or(u32::MAX)
     }
 
     pub fn light(&self) -> Result<Vec<[f32; 4]>, String> {

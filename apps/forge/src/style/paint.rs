@@ -111,13 +111,13 @@ fn ways(f: &Film, w: usize, h: usize) -> Vec<[f32; 2]> {
 }
 
 #[derive(Default)]
-pub struct Hand {
+pub struct Grip {
     mid: Option<([f32; 2], [f32; 2])>,
     size: Option<f32>,
     grain: BTreeMap<u32, f32>,
 }
 
-pub fn draw(f: &Film, a: &Value, floor: u32, seed: u32, at: Option<&[Xf]>, hand: &mut Hand) -> Vec<V3> {
+pub fn draw(f: &Film, a: &Value, floor: u32, seed: u32, at: Option<&[Xf]>, hand: &mut Grip) -> Vec<V3> {
     let (w, h, aa) = (f.w, f.h, f.aa);
     let (s, sh, b, line) = (&a["shade"], &a["shadow"], &a["back"], &a["line"]);
     let u = h as f32 / 720.0;

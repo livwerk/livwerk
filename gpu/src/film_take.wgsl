@@ -140,6 +140,6 @@ fn take(@builtin(global_invocation_id) g: vec3u) {
     full = min(full, vec3f(65000.0));
     back = min(back, vec3f(65000.0));
     c[i] = vec2u(pack2x16float(full.xy), pack2x16float(vec2f(full.z, px.w)));
-    behind[i] = vec2u(pack2x16float(back.xy), pack2x16float(vec2f(back.z, 0.0)));
+    behind[i] = vec2u(pack2x16float(back.xy), pack2x16float(vec2f(back.z, nrm[i].w * k)));
     spot[i] = dep[i].zw;
 }
