@@ -20,7 +20,7 @@ mod glb_act; mod glb_bake; mod glb_chan; mod glb_gear; mod glb_in; mod glb_inst;
 mod glb_scene; mod glb_uv; mod gltf_in; mod goals; mod grid; mod grow; 
 mod hand; mod heaven; mod hem; mod help; mod ik; mod imgfile;
 mod import; mod ink; mod inspect; mod kd; mod jslib; mod keep; mod kin; mod ktx; mod laid; mod lantern; mod layer_mask; mod lit; mod live; mod lock; mod lodgen; mod loft; mod low; mod lscm; mod manifold; mod mass; mod mate; mod mate_solve; mod mate_tell; mod mathop; mod measure; mod mip; mod mixer; mod model_in; mod morph; mod moss; mod motion; mod npz; mod obj; mod outro;
-mod pack; mod paint; mod patch; mod panel; mod par; mod photo; mod pkg; mod pkgs; mod plume; mod pool; mod pose; mod pour; mod press; mod print; mod project; mod project_fill; mod q; mod qstats;
+mod pack; mod paint; mod patch; mod panel; mod par; mod photo; mod pkg; mod pkgs; mod plume; mod pool; mod pose; mod pour; mod press; mod print; mod project; mod project_fill; mod q; mod qstats; mod quilt;
 mod quad; mod rain; mod ray; mod rays; mod reel; mod reel_cast; mod reel_keep; mod reel_post; mod tune; mod reel_fast; mod reel_clean; mod reel_hit; mod reel_draw; mod reel_out; mod reel_skin; mod reel_watch; mod refcam;
 mod relief; mod remesh; mod retarget; mod retopo; mod rewrite; mod rig; mod rigfit; mod rim; mod rims; mod rise; mod rmesh; mod route; mod route_room; mod rt_clean; mod rt_consist; mod rt_dump;
 mod rt_extract; mod rt_feat; mod rt_field; mod rt_finish; mod rt_graph; mod rt_opt; mod rt_pure; mod rt_smooth; mod rt_sym; mod rt_thin; mod rt_uv;
