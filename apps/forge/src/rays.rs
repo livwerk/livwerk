@@ -1,8 +1,10 @@
 use crate::ray::{Bvh, Hit};
 use crate::scene::Soup;
 use engine_core_mesh::Mesh;
+use engine_core_base::fm;
 use engine_core_mesh::v::*;
 use engine_core_trace::bvh::{Bvh as Tree, recip};
+use engine_core_trace::eight::{Eight, Lanes, Stack, Ways};
 use engine_core_trace::scene::{inverse, xf_dir, xf_point};
 use std::sync::Arc;
 
@@ -34,6 +36,7 @@ pub struct One {
 pub struct Rays {
     flat: Bvh,
     top: Tree,
+    boxes: Vec<(V3, V3)>,
     pub list: Vec<One>,
     pub protos: Vec<Arc<Proto>>,
     pub end: u32,
@@ -115,14 +118,55 @@ pub struct Near {
 }
 
 impl Near {
-    pub fn who(&self, tri: u32) -> u32 {
-        self.rays.find(tri).map_or_else(|| self.own[tri as usize], |(i, _)| self.rays.list[i].obj)
+    pub fn open(&self, fan: &Fan, o: V3, n: V3, reach: f32, unit: u32) -> f32 {
+        let (t, mut far, mut stack) = (perp(n), [reach; Fan::MOST], Stack::with_capacity(64));
+        let b = cross(n, t);
+        for (l, d) in &fan.groups {
+            let d = [0, 1, 2].map(|k| d[0] * t[k] + d[1] * b[k] + d[2] * n[k]);
+            let k = Lanes::ONE / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+            let mut lanes = Lanes::from(l.map(|s| if s < fan.many { reach } else { -1.0 }));
+            self.eight(&Eight::new(o, d.map(|x| x * k), reach), &mut lanes, &mut stack, reach, unit);
+            l.iter().zip(lanes.to_array()).filter(|x| *x.0 < fan.many).for_each(|(s, x)| far[*s] = x);
+        }
+        far[..fan.many].iter().map(|x| if *x < reach { x / reach * 0.8 } else { 1.0 }).sum::<f32>() / fan.many as f32
     }
 
-    pub fn contact(&self, o: V3, d: V3, reach: f32, unit: u32) -> Option<Hit> {
-        self.rays.beyond(o, d, 0.0, reach, unit, &mut |t, _, _, _| self.who(t) != unit)
+    fn eight(&self, e: &Eight, far: &mut Lanes, stack: &mut Stack, reach: f32, unit: u32) {
+        let r = &self.rays;
+        r.flat.eight(e, far, stack, |t| self.own[t as usize] == unit);
+        e.walk(&r.top.nodes, far, stack, |k, far, stack| {
+            let i = r.top.items[k as usize] as usize;
+            let (x, (lo, hi)) = (&r.list[i], r.boxes[i]);
+            if x.obj != unit && e.enters(lo, hi, *far).is_some() {
+                r.protos[x.proto as usize].bvh.eight(&e.placed(&x.inv, reach), far, stack, |_| false);
+            }
+        });
     }
+}
 
+pub struct Fan {
+    many: usize,
+    groups: Vec<([usize; 8], Ways)>,
+}
+
+impl Fan {
+    pub const MOST: usize = 128;
+
+    pub fn new(many: usize, turn: f32) -> Fan {
+        let around = |s: usize| 2.399_963 * s as f32;
+        let way = |s: usize| {
+            let (u, a) = ((s.min(many - 1) as f32 + 0.5) / many as f32, around(s.min(many - 1)) + turn);
+            let r = fm::sqrtf(u);
+            [r * fm::cosf(a), r * fm::sinf(a), fm::sqrtf(1.0 - u)]
+        };
+        let mut order: Vec<usize> = (0..many).collect();
+        order[8.min(many)..].sort_by(|a, b| around(*a).rem_euclid(core::f32::consts::TAU).total_cmp(&around(*b).rem_euclid(core::f32::consts::TAU)));
+        Fan { many, groups: order.chunks(8).map(|l| {
+            let l: [usize; 8] = core::array::from_fn(|k| l.get(k).copied().unwrap_or(usize::MAX));
+            let all = l.map(way);
+            (l, [0, 1, 2].map(|k| Lanes::from(all.map(|d| d[k]))))
+        }).collect() }
+    }
 }
 
 impl Rays {
@@ -136,7 +180,7 @@ impl Rays {
             let (lo, hi) = protos[x.proto as usize].bvh.bounds();
             placed_bounds(x.xf, lo, hi)
         }).collect();
-        Rays { flat, top: Tree::build(&boxes), list, protos, end }
+        Rays { flat, top: Tree::build(&boxes), boxes, list, protos, end }
     }
 
     pub fn one(proto: u32, xf: Xf, obj: u32, nth: u32) -> One {
@@ -149,19 +193,12 @@ impl Rays {
     }
 
     pub fn closest(&self, o: V3, d: V3, tmin: f32, tmax: f32, accept: Take) -> Option<Hit> {
-        self.beyond(o, d, tmin, tmax, u32::MAX, accept)
-    }
-
-    pub fn beyond(&self, o: V3, d: V3, tmin: f32, tmax: f32, skip: u32, accept: Take) -> Option<Hit> {
         let mut best = self.flat.closest(o, d, tmin, tmax, accept);
         if self.list.is_empty() {
             return best;
         }
         self.top.walk_from(o, recip(d), tmin, best.map_or(tmax, |h| h.t), |i, far| {
             let x = &self.list[i as usize];
-            if x.obj == skip && skip != u32::MAX {
-                return None;
-            }
             let h = self.protos[x.proto as usize].bvh.closest(xf_point(&x.inv, o), xf_dir(&x.inv, d), tmin, far, &mut |k, u, v, t| accept(x.first + k, u, v, t))?;
             best = Some(Hit { tri: x.first + h.tri, ..h });
             Some(h.t)

@@ -1,8 +1,8 @@
 use crate::args;
+use crate::rays::Fan;
 use crate::stage::stage;
 use crate::tnoise::{h01, sm};
 use engine_api::{Registry, json};
-use engine_core_base::fm;
 use engine_core_mesh::v::*;
 use engine_core_mesh::{Mesh, noise};
 use std::collections::HashMap;
@@ -102,14 +102,13 @@ pub fn register(reg: &mut Registry) {
         }
         let none = crate::rays::Around::default().bare();
         let near = near.as_ref().unwrap_or(&none);
-        let bvh = &near.rays;
         let amount = args::f(a, "amount", 0.8).clamp(0.0, 1.0);
         let n = args::u(a, "samples", if apart { 56 } else { 20 }).clamp(4, 128);
         let mut verts = 0;
         let own: Vec<(Mesh, engine_core_mesh::Xf)> = ids.iter().map(|id| Ok((st.obj(id)?.mesh.clone(), st.obj(id)?.places()[0]))).collect::<Result<_, engine_api::ApiError>>()?;
         let slack = args::f(a, "slack", 0.0);
         let coarse = args::f(a, "coarse", 1.0).max(1.0);
-        let done = crate::par::rows(ids.len() as u32, &|i| {
+        let work = |i: u32| {
             if let Some(d) = &had[i as usize] {
                 return (**d).clone();
             }
@@ -121,18 +120,10 @@ pub fn register(reg: &mut Registry) {
             let n = if apart && nt >= 60_000 { n.min(20) } else { n };
             let old: Vec<f32> = mesh.mats.iter().map(|k| a["wear"][k].as_f64().unwrap_or(0.0) as f32).collect();
             let cache = keys[i as usize].samples();
+            let fan = Fan::new(n as usize, 0.0);
             let shut = |p: V3, nn: V3| cache.at(p, nn, || {
-                let o = local.origin(p, nn);
-                let (t, b) = { let t = perp(nn); (t, cross(nn, t)) };
-                let mut open = 0f32;
-                for s in 0..n {
-                    let u = (s as f32 + 0.5) / n as f32;
-                    let ph = 2.399_963 * s as f32 + if apart { 0.0 } else { h01((p[0] * 7919.0) as i32, (p[1] * 7919.0) as i32, (p[2] * 7919.0) as i32, 7) * 6.283 };
-                    let r = fm::sqrtf(u);
-                    let d = norm(add(add(mul(t, r * fm::cosf(ph)), mul(b, r * fm::sinf(ph))), mul(nn, fm::sqrtf(1.0 - u))));
-                    open += bvh.hit(o, d, 0.0, reach).map_or(1.0, |h| (h.t / reach).min(1.0) * 0.8);
-                }
-                sm(0.08, 0.95, 1.0 - open / n as f32) * amount
+                let open = |fan: &Fan| near.open(fan, local.origin(p, nn), nn, reach, u32::MAX);
+                sm(0.08, 0.95, 1.0 - if apart { open(&fan) } else { open(&Fan::new(n as usize, h01((p[0] * 7919.0) as i32, (p[1] * 7919.0) as i32, (p[2] * 7919.0) as i32, 7) * 6.283)) }) * amount
             });
             let few = mesh.nv() < 4096 && had.iter().filter(|h| h.is_none()).count() > 6;
             let ao = if !apart && nt < 60_000 && coarse < 20.0 && (amount > 0.0 || old.iter().any(|k| *k > 0.0)) {
@@ -225,7 +216,12 @@ pub fn register(reg: &mut Registry) {
             }
             cache.save();
             (mesh, col)
-        });
+        };
+        let mut order: Vec<u32> = (0..ids.len() as u32).collect();
+        order.sort_by_key(|i| std::cmp::Reverse(own[*i as usize].0.nv()));
+        let mut done: Vec<_> = order.iter().copied().zip(crate::par::rows(order.len() as u32, &|k| work(order[k as usize]))).collect();
+        done.sort_unstable_by_key(|x| x.0);
+        let done: Vec<_> = done.into_iter().map(|x| x.1).collect();
         for (k, d) in done.iter().enumerate().filter(|x| had[x.0].is_none()) {
             crate::shade_memo::keep(keys[k].key, std::sync::Arc::new(d.clone()));
         }
@@ -279,6 +275,7 @@ pub fn register(reg: &mut Registry) {
             }
         }
         let all = if fresh.is_empty() { None } else { crate::shade_memo::round(st, &around, |i| whose[i]) };
+        let fan = Fan::new(RAYS as usize, 0.0);
         let caches: Vec<_> = fresh.iter().map(|x| x.3.samples()).collect();
         let shut = |j: usize, v: usize| {
             let (k, _, w, area) = &fresh[j];
@@ -286,17 +283,7 @@ pub fn register(reg: &mut Registry) {
             let (Some(all), true) = (&all, area.possible(p)) else { return 0.0 };
             let nn = norm_or(w.nrm[v], Y);
             caches[j].at(p, nn, || {
-                let o = area.local.origin(p, nn);
-                let (t, b) = { let t = perp(nn); (t, cross(nn, t)) };
-                let mut open = 0f32;
-                for s in 0..RAYS {
-                    let u = (s as f32 + 0.5) / RAYS as f32;
-                    let ph = 2.399_963 * s as f32;
-                    let r = fm::sqrtf(u);
-                    let d = norm(add(add(mul(t, r * fm::cosf(ph)), mul(b, r * fm::sinf(ph))), mul(nn, fm::sqrtf(1.0 - u))));
-                    open += all.contact(o, d, reach, *k).map_or(1.0, |h| (h.t / reach).min(1.0) * 0.8);
-                }
-                sm(0.08, 0.95, 1.0 - open / RAYS as f32) * 0.8
+                sm(0.08, 0.95, 1.0 - all.open(&fan, area.local.origin(p, nn), nn, reach, *k)) * 0.8
             })
         };
         let made = crate::dim::dims(&fresh.iter().map(|x| (&x.2, x.3.local.reach)).collect::<Vec<_>>(), &shut);
