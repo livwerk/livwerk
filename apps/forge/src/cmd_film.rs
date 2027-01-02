@@ -135,7 +135,7 @@ fn shoot(ctx: &engine_api::Ctx, st: &Stage, a: &Value, time: Option<f32>) -> Res
             let size = args::floats(a, "size");
             let (w, h) = (size.first().map_or(960, |x| *x as u32), size.get(1).map_or(540, |x| *x as u32));
             let cam = setup_for(ctx, a, &sc, w, h)?.cam;
-            sc.comb(st, &posed, &[cam], h, 0.7);
+            sc.comb(st, &posed, &[cam], h);
             let coats = sc.coats.clone();
             sc.sc.dress(&coats);
         }

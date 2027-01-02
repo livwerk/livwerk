@@ -161,7 +161,7 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
     let size = args::floats(a, "size");
     let (w, h) = (size.first().map_or(1280, |x| *x as u32).clamp(8, 8192), size.get(1).map_or(720, |x| *x as u32).clamp(8, 8192));
     let mut set = setup(a, camera(a)?);
-    let furs = sc.comb(st, &posed, &[set.cam], h, 0.7);
+    let furs = sc.comb(st, &posed, &[set.cam], h);
     let (view, env) = crate::photo::View::light(&a["photo"])?.unzip();
     set.sky.map = env.map(std::sync::Arc::new);
     let view = view.filter(|_| args::b(&a["photo"], "show", true));
