@@ -166,7 +166,7 @@ async function go(ask: Work): Promise<void> {
   }
   lap('mount')
   Object.assign(realm.vars, ask.vars)
-  if (ask.sketch) realm.sketch()
+  if (ask.sketch || ask.bare) realm.sketch()
   const outcome: Outcome = { id: ask.id, glb: null, report: null, lines: {}, failure: null, ms }
   try {
     let bad: Failure | null = null

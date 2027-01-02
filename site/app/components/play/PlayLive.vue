@@ -26,6 +26,7 @@ const named = ref<string[]>([])
 const side = ref('home')
 const open = ref(false)
 const hour = ref(13)
+const walking = ref(false)
 const status = ref<'check' | 'prepare' | 'drawing' | 'ready' | 'unsupported'>('check')
 const scene = computed(() => run.villa ? 'villa' : examples.find(e => files.project.from === 'example:' + e.id)?.stage ?? '')
 const card = computed(() => cards[scene.value])
@@ -113,12 +114,17 @@ function operate() {
   turns.value++
 }
 
+function walk() {
+  stage?.walk(walking.value = !walking.value)
+}
+
 let press: { x: number; y: number } | null = null
 function pick(e: MouseEvent) {
   if (!stage || !press || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) return
   press = null
   const id = stage.pick(e.clientX, e.clientY)
   run.selected = id
+  if (walking.value && stage.operable(id)) return operate()
   if (id) run.gotoPart(id)
 }
 
@@ -208,9 +214,11 @@ defineExpose({ look, focus: () => stage?.focus(run.selected), picture: () => sta
       <p v-if="notice" role="status" class="absolute inset-x-3 bottom-12 mx-auto w-fit max-w-lg rounded-md bg-black/80 px-3 py-2 text-xs">{{ notice }}</p>
       <div class="absolute start-3 bottom-3 flex gap-1">
         <button v-if="!run.villa" type="button" class="cursor-pointer rounded-md bg-black/70 px-3 py-1 text-xs hover:bg-black" @click="emit('leave')">{{ t('live.leave') }}</button>
+        <button v-if="open" type="button" class="cursor-pointer rounded-md px-3 py-1 text-xs" :class="walking ? 'bg-(--mark) text-black' : 'bg-black/70 hover:bg-black'" :aria-pressed="walking" @click="walk">{{ t(walking ? 'live.orbit' : 'live.walk') }}</button>
         <button v-if="handle" type="button" class="cursor-pointer rounded-md bg-(--mark) px-3 py-1 text-xs font-semibold text-black" @click="operate">{{ t(!handle.opens ? 'stage.use' : handle.open ? 'stage.shut' : 'stage.open') }}</button>
         <button v-if="!run.error" type="button" class="cursor-pointer rounded-md bg-black/70 px-3 py-1 text-xs hover:bg-black" @click="toggle">{{ t(expanded ? 'live.shrink' : 'live.expand') }}</button>
       </div>
+      <p v-if="walking" class="pointer-events-none absolute start-3 bottom-12 rounded-md bg-black/70 px-3 py-1 text-xs">{{ t('live.steps') }}</p>
       <p class="figure pointer-events-none absolute end-3 bottom-3 rounded-md bg-black/70 px-3 py-1 text-xs" role="status">WebGPU · {{ run.error ? t('live.last') : run.running ? label : t('stage.tris', { n: run.report?.tris.toLocaleString() ?? 0 }, run.report?.tris ?? 0) }}</p>
     </template>
   </section>

@@ -9,6 +9,7 @@ export interface RunRequest {
   vars?: Record<string, ForgeVar>
   draft?: boolean
   sketch?: boolean
+  bare?: boolean
   check?: boolean
   detail?: number | string
   render?: RenderMode

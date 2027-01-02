@@ -299,7 +299,7 @@ class Runtime implements ForgeRuntime {
     if (!(request.files[entry] as string).trim()) return early(this.say('emptyEntry', { file: entry }), entry)
     const from = performance.now()
     const values = { ...vars }
-    const { isolate, render } = request
+    const { isolate, render, bare } = request
     const preview = !render && !!request.preview
     const cold = !!render || !!request.cold
     if (render === 'video' && typeof VideoEncoder === 'undefined') return early('Video export requires WebCodecs in a secure browser context.', entry)
@@ -311,7 +311,7 @@ class Runtime implements ForgeRuntime {
     const key = [preview, sketch, draft].join('/')
     const lane = cold ? fresh() : this.lanes.at(key)
     return new Promise((resolve) => {
-      const ask = { id, render, files, scans, invalid, entry, vars: values, draft, sketch, check, detail, off, preview, cold, isolate: preview ? isolate : undefined }
+      const ask = { id, render, files, scans, invalid, entry, vars: values, draft, sketch, bare, check, detail, off, preview, cold, isolate: preview ? isolate : undefined }
       this.waiting = { ask, lane, key: cold ? undefined : key, sources, from, sent: from, ms: { changed }, resolve }
       this.next()
     })

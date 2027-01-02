@@ -172,6 +172,7 @@ export const useRun = defineStore('run', () => {
       entry: module || project.entry,
       vars: module ? {} : vars,
       sketch: mode === 'sketch',
+      bare: prefs.saved.live && !formal,
       check: protectedBuild || (mode === 'run' && !scope && prefs.saved.check),
       preview: !formal,
       cold: formal,

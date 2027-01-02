@@ -64,7 +64,7 @@
     "leaf": { "like": "paper", "skin": { "color": "#6f8a45", "rough": 0.7, "two_sided": true }, "soft": 0.4, "thin": 0.0002, "soak": 0 },
     "hemp": { "skin": { "color": "#b79a6b", "rough": 0.9 }, "density": 900, "soft": 0.9, "grip": 0.6, "soak": 1 },
     "water": { "skin": { "tint": "#f2fbff", "clarity": 1.2 }, "density": 1000, "viscosity": 0.001, "tension": 0.072, "cling": 1 },
-    "tea": { "like": "water", "skin": { "tint": "#b8621b", "clarity": 0.03 } },
+    "tea": { "like": "water", "skin": { "tint": "#d98a3a", "clarity": 0.06 } },
     "wine": { "like": "water", "skin": { "tint": "#8c0f2a", "clarity": 0.012 } },
     "juice": { "like": "water", "skin": { "color": "#f29a1f", "rough": 0.12, "soft": 1.2, "soft_color": "#ffb13d", "coat": 1 }, "viscosity": 0.003 },
     "milk": { "like": "water", "skin": { "color": "#f7f1e4", "rough": 0.15, "soft": 1.2, "soft_color": "#fff0d8", "coat": 1 }, "density": 1030, "viscosity": 0.002, "tension": 0.05 },
