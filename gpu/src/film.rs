@@ -19,6 +19,9 @@ fn net(w: u32, h: u32) -> Option<Arc<Net>> {
     Some(n)
 }
 
+const STILL: f32 = 128.0;
+const QUICK: f32 = 6.0;
+
 struct Slot {
     a: wgpu::Buffer,
     b: wgpu::Buffer,
@@ -35,6 +38,7 @@ struct Slot {
 pub struct Film {
     size: (u32, u32),
     slots: Vec<Slot>,
+    spare: [wgpu::Buffer; 4],
     turns: [wgpu::Buffer; 2],
     more: [wgpu::Buffer; 2],
     moves: Option<wgpu::Buffer>,
@@ -55,6 +59,7 @@ impl Film {
         let film = Film {
             size: (w, h),
             slots: (0..SLOTS).map(|_| Slot { a: make("film.a", px * 16), b: make("film.b", px * 16), c: make("film.c", px * 8), spot: make("film.spot", px * 8), behind: make("film.behind", px * 8), tris: None, pts: None, flow: None, kinds: None, step: None }).collect(),
+            spare: [make("film.a", px * 16), make("film.b", px * 16), make("film.c", px * 8), make("film.behind", px * 8)],
             turns: [make("film.x", px * 16), make("film.y", px * 16)],
             more: [make("film.alb", px * 16), make("film.back", px * 16)],
             moves: None,
@@ -111,14 +116,8 @@ impl Film {
             }
         }
         let (accs, env, done) = live.taken();
-        let (_, (first, many), _) = live.shape();
         let me = &mut self.slots[slot];
         me.kinds = Some(kit::store(dev, "film.kinds", &u32s(step.kinds.iter().flatten().copied().collect::<Vec<u32>>().as_slice())));
-        let flow = step.flow.iter().filter_map(|(t, v)| Some((live.place(*t).checked_sub(first).filter(|k| *k < many)? as u64, raw(v.iter().map(|v| [v[0], v[1], v[2], 0.0])))));
-        for (k, v) in flow {
-            let to = me.flow.get_or_insert_with(|| dev.create_buffer(&wgpu::BufferDescriptor { label: Some("film.past"), size: many as u64 * 48, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false }));
-            gpu.queue.write_buffer(to, k * 48, &v);
-        }
         let hairy = step.kinds.iter().any(|k| k[0] & 7 == COAT);
         let sky = &set.sky;
         let (top, low, kind) = match set.backdrop { Backdrop::Gradient(a, b) => (a, b, 0.0), Backdrop::Env => ([0.0; 3], [0.0; 3], 1.0) };
@@ -137,6 +136,39 @@ impl Film {
         go(&mut enc, pipe, &b, (w.div_ceil(8), h.div_ceil(8)));
         gpu.queue.submit([enc.finish()]);
         me.step = Some(step);
+        Ok(())
+    }
+
+    fn rel(&self, dev: &wgpu::Device, slot: usize, near: &[(usize, f32)]) -> Option<wgpu::Buffer> {
+        let home: Vec<Option<Xf>> = self.slots[slot].step.as_ref()?.at.iter().map(|x| x.inverse()).collect();
+        let l: Vec<[f32; 4]> = near.iter().filter_map(|n| self.slots[n.0].step.as_ref()).flat_map(|s| home.iter().zip(&s.at).flat_map(|(b, x)| {
+            let (x, ok) = b.map_or((Xf::ID, 0.0), |b| (x.mul(b), 1.0));
+            [[x.x[0], x.x[1], x.x[2], ok], [x.y[0], x.y[1], x.y[2], 0.0], [x.z[0], x.z[1], x.z[2], 0.0], [x.t[0], x.t[1], x.t[2], 0.0]]
+        })).collect();
+        Some(kit::store(dev, "film.rel", &raw(l.into_iter())))
+    }
+
+    pub fn settle(&mut self, slot: usize, was: Option<usize>, weight: f32) -> Result<(), String> {
+        let gpu = device()?;
+        let dev = &gpu.device;
+        let (w, h) = self.size;
+        let near: Vec<(usize, f32)> = was.map(|k| (k, 1.0)).into_iter().collect();
+        let mut enc = dev.create_command_encoder(&Default::default());
+        let stirred = self.aims(&mut enc, dev, slot, &near);
+        let missing = || "The film lost a frame".to_string();
+        let rel = self.rel(dev, slot, &near).ok_or_else(missing)?;
+        let (me, past) = (&self.slots[slot], &self.slots[was.unwrap_or(slot)]);
+        let (now, then) = (me.step.as_ref().ok_or_else(missing)?, past.step.as_ref().ok_or_else(missing)?);
+        let mut v = raw(cam4(&now.cam).into_iter().chain(cam4(&then.cam)));
+        v.extend(u32s(&[w, h, near.len() as u32, 0]));
+        v.extend(raw([[stirred as u32 as f32, STILL, QUICK, weight]].into_iter()));
+        let u = uniform(dev, &v);
+        let pipe = self.pipes.get(dev, "settle");
+        let b = bind(dev, pipe, &[(0, &u), (1, &me.a), (2, &me.b), (3, &me.c), (4, &me.behind), (5, &rel), (6, self.moves.as_ref().filter(|_| stirred).unwrap_or(&self.none)), (7, &past.a), (8, &past.b), (9, &past.c), (10, &past.behind), (11, &self.spare[0]), (12, &self.spare[1]), (13, &self.spare[2]), (14, &self.spare[3]), (15, me.kinds.as_ref().unwrap_or(&self.none))]);
+        go(&mut enc, pipe, &b, (w.div_ceil(8), h.div_ceil(8)));
+        gpu.queue.submit([enc.finish()]);
+        let (me, [a, b, c, behind]) = (&mut self.slots[slot], &mut self.spare);
+        [(&mut me.a, a), (&mut me.b, b), (&mut me.c, c), (&mut me.behind, behind)].into_iter().for_each(|(x, y)| std::mem::swap(x, y));
         Ok(())
     }
 
@@ -183,12 +215,7 @@ impl Film {
             v.extend(raw([[pass, strength, stirred as u32 as f32, 0.0]].into_iter().chain(blank).chain(cams.iter().copied()).chain([weights])));
             uniform(dev, &v)
         };
-        let home: Vec<Option<Xf>> = step.at.iter().map(|x| x.inverse()).collect();
-        let rel: Vec<[f32; 4]> = past.iter().flat_map(|s| home.iter().zip(&s.at).flat_map(|(b, x)| {
-            let (x, ok) = b.map_or((Xf::ID, 0.0), |b| (x.mul(b), 1.0));
-            [[x.x[0], x.x[1], x.x[2], ok], [x.y[0], x.y[1], x.y[2], 0.0], [x.z[0], x.z[1], x.z[2], 0.0], [x.t[0], x.t[1], x.t[2], 0.0]]
-        })).collect();
-        let rel = kit::store(dev, "film.rel", &if rel.is_empty() { vec![0; 64] } else { raw(rel.into_iter()) });
+        let rel = self.rel(dev, slot, near).ok_or_else(missing)?;
         let first = ask(1.0);
         let me = &self.slots[slot];
         let mut l: Vec<(u32, &wgpu::Buffer)> = vec![(0, &first), (1, &me.a), (2, &me.b), (4, &self.turns[0]), (5, &rel), (14, self.moves.as_ref().filter(|_| stirred).unwrap_or(&self.none))];

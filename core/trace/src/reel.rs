@@ -75,7 +75,43 @@ pub struct Step {
     pub at: Vec<Xf>,
     pub time: f32,
     pub kinds: Vec<[u32; 4]>,
-    pub flow: Vec<(u32, [V3; 3])>,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Dot {
+    pub alb: V3,
+    pub z: f32,
+    pub n: V3,
+    pub id: u32,
+    pub p: V3,
+    pub veil: u32,
+    pub stain: V3,
+    pub lit: f32,
+    pub glow: f32,
+    pub shine: f32,
+    pub rough: f32,
+    pub metal: f32,
+    pub wet: f32,
+    pub hair: bool,
+    pub shut: f32,
+}
+
+pub struct Look {
+    pub aa: u32,
+    pub wide: f32,
+    pub soft: f32,
+    pub rays: u32,
+    pub reach: f32,
+    pub glass: f32,
+    pub seed: u32,
+    pub key: V3,
+    pub grain: f32,
+}
+
+pub struct Flat {
+    pub mips: Vec<(u32, u32, Vec<V3>)>,
+    pub tones: Vec<V3>,
+    pub full: f32,
 }
 
 pub struct Shown {

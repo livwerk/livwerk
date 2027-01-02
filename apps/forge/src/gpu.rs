@@ -63,6 +63,9 @@ impl Film {
     pub fn clean(&mut self, _: usize, _: &[(usize, f32)], _: f32, _: f32, _: bool) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
+    pub fn settle(&mut self, _: usize, _: Option<usize>, _: f32) -> Result<(), String> {
+        Err(NOT_BUILT.into())
+    }
     pub fn frame(&self, _: usize) -> Result<Frame, String> {
         Err(NOT_BUILT.into())
     }
@@ -88,6 +91,9 @@ impl Live {
     pub fn pour(&mut self, _: u32, _: u32, _: engine_core_mesh::v::V3, _: &engine_core_trace::reel::Fluid) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
+    pub fn sight(&self, _: &engine_core_trace::reel::Look, _: &engine_core_trace::Camera, _: &[Option<engine_core_trace::reel::Flat>], _: &mut [engine_core_trace::reel::Dot]) -> Result<(), String> {
+        Err(NOT_BUILT.into())
+    }
     pub fn light(&self) -> Result<Vec<[f32; 4]>, String> {
         Err(NOT_BUILT.into())
     }
@@ -109,11 +115,27 @@ pub fn live(shot: &Shot, sc: &RScene, hair: &[engine_core_trace::reel::Hair], pa
         let (kinds, copies) = if own.is_some() { Default::default() } else { crowds(sc) };
         let s = own.as_ref().unwrap_or(&sc.soup);
         ready();
-        Live::new(shot, &livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: moves, kinds, copies, coats: &[], hair, parts, lo: sc.lo, hi: sc.hi }, &sc.sc, w, h)
+        Live::new(shot, &livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: moves, kinds, copies, coats: &sc.coats, hair, parts, lo: sc.lo, hi: sc.hi }, &sc.sc, w, h)
     }
     #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
     {
         let _ = (shot, sc, hair, parts, moves, w, h);
+        Err(NOT_BUILT.into())
+    }
+}
+
+pub fn sky(air: &crate::air::Air, w: usize, h: usize) -> Result<Vec<engine_core_mesh::v::V3>, String> {
+    #[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+    {
+        ready();
+        let (s, t) = (air.sun, air.tint);
+        let night = air.stars.max(crate::air::smooth(0.02, -0.16, s[1])) * 0.5;
+        let a = livwerk_gpu::Sky { sun: [s[0], s[1], s[2], air.power], air: [air.haze, air.ozone, air.ground, 0.0], cloud: [air.cover, air.base, air.height, air.size], form: [air.density, 0.0, air.veil, air.fray], wind: [air.seed * 7013.0, -air.seed * 3301.0, 0.0, 0.0], hue: [t[0], t[1], t[2], 0.0], beam: air.beam(), night };
+        guard(|| livwerk_gpu::sky(&a, (w as u32, h as u32)))
+    }
+    #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
+    {
+        let _ = (air, w, h);
         Err(NOT_BUILT.into())
     }
 }

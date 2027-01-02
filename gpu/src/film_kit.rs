@@ -1,6 +1,7 @@
 use engine_core_mesh::v::*;
 use engine_core_trace::Camera;
 use std::collections::BTreeMap;
+use std::sync::{Mutex, OnceLock};
 use wgpu::util::DeviceExt;
 
 #[derive(Default)]
@@ -8,7 +9,6 @@ pub struct Pipes;
 
 impl Pipes {
     pub fn get(&self, dev: &wgpu::Device, name: &'static str) -> &'static wgpu::ComputePipeline {
-        use std::sync::{Mutex, OnceLock};
         static MADE: OnceLock<Mutex<BTreeMap<&'static str, &'static wgpu::ComputePipeline>>> = OnceLock::new();
         let mut l = MADE.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
         if let Some(p) = l.get(name) {
@@ -19,6 +19,7 @@ impl Pipes {
             "aim" => include_str!("film_aim.wgsl"),
             "calm" => include_str!("film_calm.wgsl"),
             "blend" | "smooth_" => include_str!("clean.wgsl"),
+            "settle" => include_str!("film_settle.wgsl"),
             "show" => include_str!("film_show.wgsl"),
             "whole" => include_str!("film_whole.wgsl"),
             _ => include_str!("film_glow.wgsl"),
@@ -49,7 +50,12 @@ pub fn store(dev: &wgpu::Device, label: &str, bytes: &[u8]) -> wgpu::Buffer {
 }
 
 pub fn bind(dev: &wgpu::Device, pipe: &wgpu::ComputePipeline, l: &[(u32, &wgpu::Buffer)]) -> wgpu::BindGroup {
-    dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("film"), layout: &pipe.get_bind_group_layout(0), entries: &l.iter().map(|(b, r)| wgpu::BindGroupEntry { binding: *b, resource: r.as_entire_binding() }).collect::<Vec<_>>() })
+    bind_all(dev, pipe, None, l)
+}
+
+pub fn bind_all(dev: &wgpu::Device, pipe: &wgpu::ComputePipeline, tlas: Option<&wgpu::Tlas>, l: &[(u32, &wgpu::Buffer)]) -> wgpu::BindGroup {
+    let entries: Vec<wgpu::BindGroupEntry> = tlas.iter().map(|t| wgpu::BindGroupEntry { binding: 0, resource: t.as_binding() }).chain(l.iter().map(|(b, r)| wgpu::BindGroupEntry { binding: *b, resource: r.as_entire_binding() })).collect();
+    dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("film"), layout: &pipe.get_bind_group_layout(0), entries: &entries })
 }
 
 pub fn go(enc: &mut wgpu::CommandEncoder, pipe: &wgpu::ComputePipeline, bind: &wgpu::BindGroup, (x, y): (u32, u32)) {
@@ -68,17 +74,40 @@ pub fn half(h: u16) -> f32 {
     f32::from_bits(s << 31 | (if e == 31 { 255 } else { e + 112 }) << 23 | m << 13)
 }
 
-pub fn fetch(gpu: &crate::Gpu, l: &[&wgpu::Buffer]) -> Result<Vec<Vec<u8>>, String> {
+static BACKS: Mutex<Vec<wgpu::Buffer>> = Mutex::new(Vec::new());
+
+fn back(dev: &wgpu::Device, size: u64) -> wgpu::Buffer {
+    let mut l = BACKS.lock().unwrap_or_else(|e| e.into_inner());
+    match l.iter().position(|b| b.size() >= size && b.size() <= size.saturating_mul(4).max(1 << 16)) {
+        Some(i) => l.swap_remove(i),
+        None => dev.create_buffer(&wgpu::BufferDescriptor { label: Some("film.back"), size: size.next_multiple_of(1 << 16), usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false }),
+    }
+}
+
+pub fn peek<T>(gpu: &crate::Gpu, l: &[&wgpu::Buffer], f: impl FnOnce(&[&[u8]]) -> T) -> Result<T, String> {
     let mut enc = gpu.device.create_command_encoder(&Default::default());
     let backs: Vec<wgpu::Buffer> = l.iter().map(|s| {
-        let b = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("film.back"), size: s.size(), usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false });
+        let b = back(&gpu.device, s.size());
         enc.copy_buffer_to_buffer(s, 0, &b, 0, s.size());
         b
     }).collect();
     gpu.queue.submit([enc.finish()]);
-    backs.iter().for_each(|b| b.slice(..).map_async(wgpu::MapMode::Read, |_| {}));
+    backs.iter().zip(l).for_each(|(b, s)| b.slice(..s.size()).map_async(wgpu::MapMode::Read, |_| {}));
     gpu.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| format!("GPU wait failed: {e}"))?;
-    backs.iter().map(|b| Ok(b.slice(..).get_mapped_range().map_err(|e| format!("GPU readback failed: {e:?}"))?.to_vec())).collect()
+    let out = {
+        let views = backs.iter().zip(l).map(|(b, s)| b.slice(..s.size()).get_mapped_range().map_err(|e| format!("GPU readback failed: {e:?}"))).collect::<Result<Vec<_>, _>>()?;
+        f(&views.iter().map(|v| &v[..]).collect::<Vec<&[u8]>>())
+    };
+    backs.iter().for_each(wgpu::Buffer::unmap);
+    let mut held = BACKS.lock().unwrap_or_else(|e| e.into_inner());
+    held.extend(backs);
+    let extra = held.len().saturating_sub(8);
+    held.drain(..extra);
+    Ok(out)
+}
+
+pub fn fetch(gpu: &crate::Gpu, l: &[&wgpu::Buffer]) -> Result<Vec<Vec<u8>>, String> {
+    peek(gpu, l, |v| v.iter().map(|b| b.to_vec()).collect())
 }
 
 pub struct Glow<'a> {
