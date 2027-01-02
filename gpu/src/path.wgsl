@@ -99,7 +99,8 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
                     rgb += thr * backdrop_at(d, (1.0 - sy0) * 0.5);
                 }
             } else if seek && P.flags.y != 0u {
-                rgb += thr * backdrop_at(d, (1.0 - sy0) * 0.5);
+                let rise = dot(d, P.cam_up.xyz) / (max(dot(d, P.cam_fwd.xyz), 0.05) * P.cam_pos.w);
+                rgb += thr * backdrop_at(d, clamp(0.5 - rise * 0.5, 0.0, 1.0));
             } else {
                 rgb += thr * sky_seen(d, pm, gain, met, veil, shaded);
             }
