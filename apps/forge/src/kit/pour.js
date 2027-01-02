@@ -106,5 +106,9 @@
     const ids = [...new Set(list.flatMap((p) => K.leavesOf(p)).flatMap((q) => q.ids ?? []))];
     return { ids, hand: o.amount !== undefined && !(tanks.length && o.at === undefined), ...o };
   });
-  K.dampen = () => { const l = K.damped(); if (l.length) API.forge.call("sim.dice", clean({ ids: l.flatMap((x) => x.ids), edge: 0.012 })); return l; };
+  K.dampen = (woven) => {
+    const l = K.damped(), ids = l.flatMap((x) => x.ids).filter((id) => !woven.includes(id));
+    if (ids.length) API.forge.call("sim.dice", clean({ ids, edge: 0.012 }));
+    return l;
+  };
 })();

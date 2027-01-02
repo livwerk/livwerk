@@ -59,7 +59,7 @@
     }
     const clean = (x) => JSON.parse(JSON.stringify(x)), ropes = K.lines(), soft = cloths.filter((c) => c.jelly);
     for (const c of soft) API.forge.call("sim.dice", clean({ ids: [c.id], cells: c.cells }));
-    const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, pours: K.tanked(secs), wets: K.dampen(), ...K.sampled(0, secs, 60, true), wind: K.air?.wind, gust: K.air?.gust }));
+    const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, pours: K.tanked(secs), wets: K.dampen(cloths.map((c) => c.id)), ...K.sampled(0, secs, 60, true), wind: K.air?.wind, gust: K.air?.gust }));
     if (!probe) list.splice(0);
     API.forge.echo(r.cached ? "Physics: reused the saved " + secs.toFixed(1) + " s simulation" : "Physics: simulated " + secs.toFixed(1) + " s in " + (r.ms / 1000).toFixed(1) + " s");
     if (r.told.fault) engine.call("__warn", "Physics stopped early. " + r.told.fault);
