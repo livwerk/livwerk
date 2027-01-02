@@ -49,6 +49,10 @@ impl TriBvh {
         self.bvh.bounds()
     }
 
+    pub(crate) fn packed(&self, k: u32) -> &[V3; 3] {
+        &self.tris[k as usize]
+    }
+
     fn node(&self, i: u32) -> &Node {
         &self.bvh.nodes[i as usize]
     }

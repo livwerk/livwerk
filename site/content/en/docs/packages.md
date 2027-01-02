@@ -8,16 +8,16 @@ order: 1
 You can publish your own Livwerk model on npm as JavaScript source. Give it a `package.json`, a version and a public entry point. Another model can import the package by name and export a variation:
 
 ```js
-import Bench from "@lin/tideline"
+import Chest from "@lin/chest"
 
-export default Bench.derive({ timber: "#efc987", width: 1.4 })
+export default Chest.derive({ timber: "#6b442c", width: 0.8 })
 ```
 
-`Bench.derive` changes the defaults without editing the original. It is a method of the imported part, so this file needs no Kit functions. The names `@lin/tideline` and `@ada/ripple-lamp` are examples, not packages to look up on npm.
+`Chest.derive` changes the defaults without editing the original. It is a method of the imported part, so this file needs no Kit functions. The names `@lin/chest` and `@ada/ripple-lamp` are examples, not packages to look up on npm.
 
-![Two benches side by side: a plain one with stone legs, and a red one built from the same package with different legs](/docs/packages-1.webp)
+![Three chests of drawers from one part: painted fronts with cup handles, plain oak with bar handles, and dark walnut with drop handles](/docs/packages-1.webp)
 
-The bench on the right comes from a second package that imports the first and replaces the legs. [Open it in the Playground](/playground?example=two-makers).
+All three come from one chest. The left and right ones each replace the color and the handle, and the original file stays as it is. [Open it in the Playground](/playground?example=drawer-chest).
 
 ## What to install
 

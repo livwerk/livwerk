@@ -56,7 +56,7 @@ Axes come from round pieces (`piece.axis`), holes (`piece.hole("name")`) and edg
 
 If rules contradict each other, Livwerk lists the ones that clash and how far off each is.
 
-`fit` also accepts a function. It receives the opening's width, height and depth, so a window is built to size. The [cottage example](/playground?example=cottage) does this for its door and windows, and uses `roof` to cover the walls.
+`fit` also accepts a function. It receives the opening's width, height and depth, so a window is built to size. The [chest of drawers](/playground?example=drawer-chest) does this for every drawer. The house in the [workshop example](/playground?example=workshop), in `packages/workshop/house.livwerk.js`, uses `roof` to cover its walls.
 
 ## Move it
 

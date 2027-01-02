@@ -86,15 +86,14 @@ A theme only affects the factory you call it on. It does not reach into the slot
 
 A derived factory is a factory. Export it, and the next person can derive from yours:
 
-```js file=tram.livwerk.js
-import Bench from "@lin/tideline"
-import Loop from "./loop.livwerk.js"
+```js file=walnut.livwerk.js
+import Chest from "@lin/chest"
+import DropPull from "./drop-pull.livwerk.js"
 
-export default Bench.derive({
-  timber: "#efc987",
-  edge: "#962d28",
-  slots: { support: Loop },
+export default Chest.derive({
+  timber: "#6b442c",
+  slots: { pull: DropPull },
 })
 ```
 
-This is a complete package entry. List `@lin/tideline` in the package dependencies. Yu can pick up improvements by updating that dependency and reviewing the [lock file](/docs/lockfile-and-trust).
+This is a complete package entry. List `@lin/chest` in the package dependencies. You pick up improvements by updating that dependency and reviewing the [lock file](/docs/lockfile-and-trust).
