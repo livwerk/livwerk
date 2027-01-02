@@ -181,7 +181,9 @@ impl<'a> World<'a> {
                 let jelly = Jelly::new(&pos, &tris, &hold.iter().map(|p| p.0).collect::<Vec<_>>(), Recipe { stiff, density: 1000.0 * heavy, grip, damp: args::f(c, "damp", 2.5).max(0.0), kick: c["spring"].as_f64().map(|x| x as f32), cells: args::u(c, "cells", 500).clamp(8, 6000) as usize });
                 if seen {
                     of.wall = Some(ring.walls.len() as u32);
-                    ring.add(Wall::bent(soup(&m), grip), Ride::Still, vec![(0, id.clone())]);
+                    let mut wall = Wall::bent(soup(&m), grip);
+                    wall.yields = true;
+                    ring.add(wall, Ride::Still, vec![(0, id.clone())]);
                 }
                 blobs.push(Blob { of, jelly });
             } else {
@@ -191,6 +193,7 @@ impl<'a> World<'a> {
                     of.wall = Some(ring.walls.len() as u32);
                     let mut wall = Wall::bent(soup(&m), grip);
                     wall.limp = true;
+                    wall.yields = true;
                     ring.add(wall, Ride::Still, vec![(0, id.clone())]);
                 }
                 let dry = Fabric { stiff, weight: 0.22 * heavy, thick: args::f(c, "thick", 0.0), grip };

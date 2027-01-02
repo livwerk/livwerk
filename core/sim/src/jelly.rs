@@ -96,6 +96,17 @@ impl Jelly {
         [self.lat.cells.len(), self.lat.rest.len(), self.feel.len()]
     }
 
+    pub fn nudge(&mut self, who: [(u32, f32); 3], push: V3) {
+        for (k, s) in who {
+            for (i, w) in &self.skin[k as usize] {
+                let i = *i as usize;
+                if !self.held[i] {
+                    self.v[i] = madd(self.v[i], push, s * w * self.w[i]);
+                }
+            }
+        }
+    }
+
     pub fn pace(&self) -> V3 {
         let (s, m) = self.v.iter().zip(&self.w).fold(([0f32; 3], 0f32), |(s, m), (p, w)| (madd(s, *p, 1.0 / w), m + 1.0 / w));
         mul(s, 1.0 / m)

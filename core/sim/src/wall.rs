@@ -15,6 +15,7 @@ pub struct Wall {
     pub grip: f32,
     pub pad: f32,
     pub limp: bool,
+    pub yields: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -85,7 +86,7 @@ impl Wall {
         }
         let open = part.iter().map(|k| free[*k as usize] * 50 > all[*k as usize]).collect();
         let (lo, hi) = bounds(&tris);
-        let mut o = Wall { bvh: TriBvh::build(&tris), tris, was: None, idx, next, soft: vec![[0.0; 3]; w.n], open, lo, hi, grip, pad: 0.0, limp: false };
+        let mut o = Wall { bvh: TriBvh::build(&tris), tris, was: None, idx, next, soft: vec![[0.0; 3]; w.n], open, lo, hi, grip, pad: 0.0, limp: false, yields: false };
         o.bend();
         o
     }
@@ -163,6 +164,10 @@ impl Wall {
         (0..3).all(|a| lo[a] <= self.hi[a] && hi[a] >= self.lo[a])
     }
 
+    pub fn ray(&self, p: V3, d: V3, most: f32) -> Option<f32> {
+        self.bvh.hit(p, d, 0.0, most).map(|h| h.t)
+    }
+
     pub fn inside(&self, p: V3) -> bool {
         let d = norm([0.2173, 0.9341, 0.1457]);
         let (mut from, mut n) = (0.0f32, 0u32);
@@ -187,7 +192,7 @@ impl Wall {
         }
         let way = sub(b, a);
         let far = len(way);
-        let crossed = if far > thick && self.was.is_none() {
+        let crossed = if far > thick * 0.25 && self.was.is_none() {
             let d = mul(way, 1.0 / far);
             let o = madd(a, d, -thick);
             self.bvh.hit(o, d, 0.0, far + thick * 2.0).and_then(|h| {

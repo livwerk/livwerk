@@ -9,7 +9,7 @@ use engine_core_mesh::v::V3;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-const MADE_OF: &[&str] = &[include_str!("sim.rs"), include_str!("sim_make.rs"), include_str!("sim_flow.rs"), include_str!("pour.rs"), include_str!("sim_step.rs"), include_str!("mixer.rs"), include_str!("sim_rope.rs"), include_str!("sim_hits.rs"), include_str!("sim_soft.rs"), include_str!("sim_keep.rs"), include_str!("frac.rs"), include_str!("solid.rs"), include_str!("motion.rs"), "rapier 0.36"];
+const MADE_OF: &[&str] = &[include_str!("sim.rs"), include_str!("sim_make.rs"), include_str!("sim_fill.rs"), include_str!("sim_flow.rs"), include_str!("pour.rs"), include_str!("sim_step.rs"), include_str!("mixer.rs"), include_str!("sim_rope.rs"), include_str!("sim_hits.rs"), include_str!("sim_soft.rs"), include_str!("sim_keep.rs"), include_str!("frac.rs"), include_str!("solid.rs"), include_str!("motion.rs"), "rapier 0.36"];
 const OUTSIDE: &[&str] = &["bake", "probe"];
 
 static LAST: Mutex<Option<(u128, Arc<Done>)>> = Mutex::new(None);

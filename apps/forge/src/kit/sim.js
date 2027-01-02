@@ -46,7 +46,7 @@
   }));
   const weight = (p, o) => {
     const own = K.physicsSet(p);
-    return { bounce: o.bounce ?? own?.bounce, grip: o.grip ?? own?.friction, heavy: o.heavy, mass: K.weighed(p) ? K.physicsOf(p).mass * (o.heavy ?? 1) : undefined };
+    return { bounce: o.bounce ?? own?.bounce, grip: o.grip ?? own?.friction, heavy: o.heavy, mass: K.weighed(p) || K.wetting() ? K.physicsOf(p).mass * (o.heavy ?? 1) : undefined };
   };
   const run = (secs, bake, probe) => {
     K.comb?.();
@@ -105,8 +105,8 @@
     const at = (x, t) => { const l = API.forge.call("sim.at", { ids: nameOf(x), times: [].concat(t) }); return Array.isArray(t) ? l : l[0]; };
     const hits = (a, b) => r.told.hits.filter((h) => (a === undefined || among(h.a, a) && (b === undefined || among(h.b, b)) || among(h.b, a) && (b === undefined || among(h.a, b)))).map((h) => ({ time: h.t, a: h.a, b: h.b, at: h.at, normal: h.n, velocity: h.v, speed: h.speed, impulse: h.push }));
     const inside = (liquid, who, t = K.tried) => {
-      const l = K.flat(who).map(K.box), d = liquid instanceof K.Liquid ? liquid.grain : 0;
-      if (!d) throw new Error("inside expects what pour or splash returned, then a part: run.inside(water, cup, 2)");
+      const l = K.flat(who).map(K.box), d = liquid instanceof K.Liquid ? r.told.soft[liquid.id].grain : 0;
+      if (!(liquid instanceof K.Liquid)) throw new Error("inside expects what pour or splash returned, then a part: run.inside(water, cup, 2)");
       return API.forge.call("sim.share", { id: liquid.id, t, low: [0, 1, 2].map((k) => Math.min(...l.map((b) => b.lo[k])) - d), high: [0, 1, 2].map((k) => Math.max(...l.map((b) => b.hi[k])) + d) }).inside;
     };
     return { inside, fault: r.told.fault ?? null, calm: r.calm, cached: r.cached, ms: r.ms, cost: r.told.cost, breaks: r.breaks, hits, at, of: (x) => parts(x)[0] ?? null, landed: (x) => parts(x)[0]?.landed ?? hits(x)[0]?.time ?? null };
