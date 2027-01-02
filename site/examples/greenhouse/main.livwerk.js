@@ -21,5 +21,5 @@ crowd("wood", wood, Array.from({ length: 26 }, (_, i) => { const a = 2 * Math.PI
 budget({ file: "30MB" })
 const see = (name, eye, at, lens) => render("architecture", { sky, name, size: [960, 600], spp: 48, exposure: { day: 1, dusk: 2.6, rain: 1.8 }[mood], eye, look: at, lens })
 see("outside", [9, 1.9, 13.5], [0, 2.4, 0], 26)
-see("inside", [0.35, 1.6, 5.9], [0, 1.9, -2], 18)
 see("table", [-1.5, 1.45, -3.1], [0.5, 0.75, -5.6], 28)
+see("inside", [0.35, 1.6, 5.9], [0, 1.9, -2], 18)
