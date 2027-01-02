@@ -252,7 +252,10 @@ impl Kind {
             if quick {
                 let tint = mesh.mats.first().and_then(|n| names.mats.get(n)).map_or([0.5; 3], |m| average(m, &names.texs));
                 let (lo, hi) = o.bounds();
-                block(&mut crude, lo, hi, tint);
+                let [a, b, c] = sub(hi, lo);
+                if mesh.area() * o.copies() as f64 > 0.6 * (a * b + b * c + c * a) as f64 {
+                    block(&mut crude, lo, hi, tint);
+                }
             }
             let to = match rides.get(id) { Some(i) => &mut moves[*i].mesh, None => &mut body };
             o.places().into_iter().for_each(|x| to.append(&mesh, x));

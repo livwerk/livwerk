@@ -164,7 +164,6 @@ export class RecipeSource implements Source {
       else this.shared.set(name, bytes)
     }
     this.took.set(key, [Math.round(performance.now() - from), ...got.ms])
-    console.info('TOOK tile ' + key + ' ' + this.took.get(key) + ' at ' + Math.round(performance.now()) + ' lack ' + got.lack.join())
     this.stale.delete(key)
     this.learn(got)
     if (!info.empty) this.index_!.update(key, { ...info, file: key, uses: [] })
@@ -220,7 +219,6 @@ export class RecipeSource implements Source {
       const { files } = await hand.ask({ op: 'job', texture: Math.min(512, this.texture) }, { want: 'kind.bin' })
       await this.hand!.ask({ op: 'kind', name: kind }, { give: { name: 'kind.bin', bytes: files[0]![1] } })
       this.took.set(kind, [Math.round(performance.now() - from)])
-      console.info('TOOK kind ' + kind + (quick ? ' quick ' : ' ') + Math.round(performance.now() - from) + ' at ' + Math.round(performance.now()))
       if (quick) this.fine.add(kind)
     } finally {
       if (quick) this.sights--
