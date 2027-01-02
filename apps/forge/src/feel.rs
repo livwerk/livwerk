@@ -24,6 +24,10 @@ fn key_of(a: &Value) -> u128 {
     a["key"].as_str().and_then(|k| u128::from_str_radix(k, 16).ok()).unwrap_or(0)
 }
 
+pub fn made(a: &Value) -> Option<Arc<engine_core_mesh::Mesh>> {
+    crate::drift::FALLEN.get(key_of(a))
+}
+
 pub fn xf(v: &Value) -> Xf {
     let c = |v: &Value| [0, 1, 2].map(|k| v[k].as_f64().unwrap_or(0.0) as f32);
     let k = v["s"].as_f64().unwrap_or(1.0) as f32;
@@ -182,6 +186,8 @@ pub fn feel(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
         "sheet" => return crate::curvy::lay(core, a),
         "panel" => return crate::curvy::panel(core, a),
         "dent" => return crate::curvy::dent(core, a),
+        "pack" => return crate::stow::pack(core, a),
+        "unpack" => return crate::stow::unpack(core, a),
         _ => {}
     }
     let b = find(a)?;

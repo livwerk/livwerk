@@ -12,7 +12,6 @@
     "./door": "./door.livwerk.js",
     "./workbench": "./workbench.livwerk.js",
     "./shelf": "./shelf.livwerk.js",
-    "./stool": "./stool.livwerk.js",
     "./pendant": "./pendant.livwerk.js",
     "./lantern": "./lantern.livwerk.js",
     "./tools": "./tools.livwerk.js",
