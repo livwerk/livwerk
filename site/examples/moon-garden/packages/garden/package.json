@@ -1,0 +1,25 @@
+{
+  "name": "@livwerk/garden",
+  "version": "1.0.0",
+  "license": "MIT",
+  "files": [
+    "*.js",
+    "LICENSE",
+    "SOURCES.md"
+  ],
+  "exports": {
+    "./stone-lantern": "./stone-lantern.livwerk.js",
+    "./paper-lantern": "./paper-lantern.livwerk.js",
+    "./basin": "./basin.livwerk.js",
+    "./bridge": "./bridge.livwerk.js",
+    "./fence": "./fence.livwerk.js",
+    "./pond": "./pond.livwerk.js",
+    "./cherry": "./cherry.livwerk.js",
+    "./rock": "./rock.livwerk.js",
+    "./monstera": "./monstera.livwerk.js",
+    "./fern": "./fern.livwerk.js",
+    "./palm": "./palm.livwerk.js",
+    "./petals": "./petals.js",
+    "./flat": "./flat.js"
+  }
+}

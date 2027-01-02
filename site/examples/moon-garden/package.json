@@ -1,0 +1,6 @@
+{
+  "name": "moon-garden",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "livwerk": { "entry": "./main.livwerk.js" }
+}
