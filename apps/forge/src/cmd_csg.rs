@@ -97,7 +97,7 @@ pub fn register(reg: &mut Registry) {
                 open = json!({"id": id, "at": p});
                 let mut m = ob.mesh.clone();
                 for b in &with {
-                    m = crate::boolean::boolean(&m, b, op, ask.crease.unwrap_or(40.0)).0;
+                    m = crate::boolean::boolean(&m, b, op, ask.crease.unwrap_or(40.0));
                 }
                 (m, Default::default())
             }

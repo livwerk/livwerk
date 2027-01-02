@@ -1,6 +1,6 @@
 use crate::args;
 use crate::par::rows;
-use crate::pool::{FAST, Water, two, uneven};
+use crate::pool::{Water, two, uneven};
 use crate::pour::Flowing;
 use crate::ray::Bvh;
 use crate::reel_cast::Tri;
@@ -8,7 +8,7 @@ use crate::scene::RScene;
 use crate::spray::{Drop, Spray};
 use crate::stage::{Obj, Stage, stage};
 use crate::tide::{Swell, Tide};
-use engine_api::{ApiError, Registry, Value, json};
+use engine_api::{Registry, Value, json};
 use engine_core_base::fm;
 use engine_core_mesh::v::*;
 use engine_core_trace::{Camera, FogVol, mat::Pool};
@@ -212,7 +212,7 @@ impl Sea {
     fn mesh(&self, mat: &str) -> engine_core_mesh::Mesh {
         let mut m = engine_core_mesh::Mesh::new();
         let k = m.mat(mat);
-        self.spots(None).iter().for_each(|(p, _)| drop(m.push([p[0], self.level, p[1]], Y, *p, [255; 4])));
+        self.spots(None).iter().for_each(|(p, _)| { m.push([p[0], self.level, p[1]], Y, *p, [255; 4]); });
         let wide = self.grid[0] as u32 + 1;
         for a in (0..self.grid[1] as u32).flat_map(|j| (0..wide - 1).map(move |i| j * wide + i)) {
             m.idx.extend([a, a + wide, a + 1, a + 1, a + wide, a + wide + 1]);
@@ -349,7 +349,7 @@ pub fn register(reg: &mut Registry) {
         let tris = Spray::new(Vec::new(), [EACH * 260 / 12, EACH * 260 - EACH * 260 / 12]).tris();
         for _ in 0..tris {
             let b = m.pos.len() as u32;
-            (0..3).for_each(|_| drop(m.push([0.0, level - 500.0, 0.0], Y, [0.0; 2], [255; 4])));
+            (0..3).for_each(|_| { m.push([0.0, level - 500.0, 0.0], Y, [0.0; 2], [255; 4]); });
             m.idx.extend([b, b + 1, b + 2]);
             m.tri_mat.push(k);
         }

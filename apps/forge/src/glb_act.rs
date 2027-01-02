@@ -177,7 +177,7 @@ pub fn write(st: &Stage, d: &mut Doc, o: &mut Out, r: &mut Rigged, ids: &[String
     let who: BTreeMap<&String, usize> = cast.ids.iter().enumerate().map(|(i, n)| (n, i)).collect();
     let mut up: BTreeMap<usize, usize> = BTreeMap::new();
     for (i, n) in d.nodes.iter().enumerate() {
-        n["children"].as_array().into_iter().flatten().filter_map(Value::as_u64).for_each(|c| drop(up.insert(c as usize, i)));
+        n["children"].as_array().into_iter().flatten().filter_map(Value::as_u64).for_each(|c| { up.insert(c as usize, i); });
     }
     let own: BTreeMap<usize, usize> = ids.iter().filter(|i| st.objs[*i].rig.is_none() && st.objs[*i].follow.is_none()).filter_map(|i| Some((*d.of.get(i)?, *who.get(i)?))).collect();
     let home = |i: usize| { let ob = &st.objs[&cast.ids[i]]; if ob.inst.len() > 1 { Xf::ID } else { ob.places()[0] } };

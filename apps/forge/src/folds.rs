@@ -20,7 +20,6 @@ pub struct Opts {
     pub start: f32,
     pub end: f32,
     pub edge: f32,
-    pub closed: bool,
     pub style: Style,
     pub detail: f32,
     pub steep: f32,

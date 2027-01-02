@@ -15,7 +15,6 @@ pub struct Wedge {
     turn: Xf,
     pub copies: Vec<Xf>,
     mirror: bool,
-    pub tol: f32,
 }
 
 type Corner = (V3, V3, u8);
@@ -98,7 +97,7 @@ fn chains(c: &Core, flags: &HashMap<u32, u8>, bit: u8) -> Vec<Vec<u32>> {
 }
 
 impl Wedge {
-    pub fn fold(m: &Mesh, x: &Axis, n: usize, tol: f32) -> Wedge {
+    pub fn fold(m: &Mesh, x: &Axis, n: usize) -> Wedge {
         let step = TAU / n as f32;
         let cuts = slices(m, x);
         let k = cuts.len();
@@ -114,14 +113,14 @@ impl Wedge {
         let planes = [(x.at, normal(from)), (x.at, mul(normal(from + step), -1.0))];
         let (w, flags) = clipped(m, &planes);
         let chains = [chains(&w.core, &flags, 1), chains(&w.core, &flags, 2)];
-        Wedge { core: w.core, chains, turn: x.turn(step), copies: (0..n).map(|j| x.turn(j as f32 * step)).collect(), mirror: false, tol }
+        Wedge { core: w.core, chains, turn: x.turn(step), copies: (0..n).map(|j| x.turn(j as f32 * step)).collect(), mirror: false }
     }
 
-    pub fn halves(m: &Mesh, at: V3, n: V3, tol: f32) -> Wedge {
+    pub fn halves(m: &Mesh, at: V3, n: V3) -> Wedge {
         let (w, flags) = clipped(m, &[(at, n)]);
         let one = chains(&w.core, &flags, 1);
         let x = flip(at, n);
-        Wedge { core: w.core, chains: [one, Vec::new()], turn: x, copies: vec![Xf::ID, x], mirror: true, tol }
+        Wedge { core: w.core, chains: [one, Vec::new()], turn: x, copies: vec![Xf::ID, x], mirror: true }
     }
 
     fn first(&self, spot: &HashMap<u32, V3>, e: f32) -> Vec<Vec<V3>> {

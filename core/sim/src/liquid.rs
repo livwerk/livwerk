@@ -56,11 +56,6 @@ fn pace_zero(at: &[Place], walls: &[Wall]) -> bool {
     at.iter().zip(walls).all(|(p, w)| !p.live || p.now == p.next && !w.bends())
 }
 
-fn soft(q: f32) -> f32 {
-    let t = 1.0 - q * q;
-    if t > 0.0 { t * t * t } else { 0.0 }
-}
-
 fn pull(q: f32) -> f32 {
     if q >= 1.0 {
         return 0.0;

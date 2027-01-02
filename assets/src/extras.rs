@@ -1,5 +1,5 @@
 use crate::glb::Glb;
-use glam::{Mat4, Vec3};
+use glam::Mat4;
 use serde_json::Value;
 use std::sync::Arc;
 

@@ -1,4 +1,4 @@
-use crate::ask::{find, head, neighbors, r, rv, span, way};
+use crate::ask::{find, head, neighbors, r, span, way};
 use crate::script::Core;
 use crate::space::World;
 use engine_api::{ApiError, Value, json};
@@ -92,7 +92,3 @@ pub fn relate(core: &Core, w: &World, a: &Value) -> Result<Value, ApiError> {
     })
 }
 
-pub fn boxed(w: &World, l: &[u32]) -> Value {
-    let (lo, hi) = span(w, l);
-    json!([rv(lo), rv(hi)])
-}

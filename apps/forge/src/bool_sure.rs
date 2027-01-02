@@ -70,7 +70,7 @@ fn apart(net: &mut Net) -> usize {
 fn sew(net: &Net, cloth: &Cloth, crease: Option<f32>) -> Mesh {
     let mut out = Mesh::new();
     out.mats = if cloth.a.mats.is_empty() { vec![String::new()] } else { cloth.a.mats.clone() };
-    cloth.b.mats.iter().for_each(|m| drop(out.mat(m)));
+    cloth.b.mats.iter().for_each(|m| { out.mat(m); });
     let mut last = (u32::MAX, None);
     for t in net.live() {
         let tag = net.tag[t as usize];

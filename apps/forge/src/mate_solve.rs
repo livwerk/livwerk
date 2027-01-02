@@ -250,7 +250,7 @@ impl Job {
             x
         }
         let free = |b: usize| b < n && !w.bodies[b].still;
-        let mut tie = |a: usize, b: usize, up: &mut Vec<usize>| if free(a) && free(b) { let (x, y) = (root(up, a), root(up, b)); up[x.max(y)] = x.min(y); };
+        let tie = |a: usize, b: usize, up: &mut Vec<usize>| if free(a) && free(b) { let (x, y) = (root(up, a), root(up, b)); up[x.max(y)] = x.min(y); };
         for (r, _) in self.rules.iter().zip(on).filter(|x| *x.1) {
             tie(r.a.body, r.b.body, &mut up);
         }

@@ -1,4 +1,4 @@
-use crate::tree::{Node, P, add, dot, len, sub, unit};
+use crate::tree::{Node, P, add, dot, len, unit};
 
 pub struct Light {
     pub cell: f64,

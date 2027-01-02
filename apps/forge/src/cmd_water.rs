@@ -225,7 +225,7 @@ pub fn register(reg: &mut Registry) {
         let k = m.mat(&format!("{mat} drops"));
         for _ in 0..spray.tris() {
             let b = m.pos.len() as u32;
-            (0..3).for_each(|_| drop(m.push(floor, Y, [0.0; 2], [255; 4])));
+            (0..3).for_each(|_| { m.push(floor, Y, [0.0; 2], [255; 4]); });
             m.idx.extend([b, b + 1, b + 2]);
             m.tri_mat.push(k);
         }

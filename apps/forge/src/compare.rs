@@ -70,7 +70,7 @@ pub fn find(old: &Side, new: &Side) -> Found {
     let mut tint = [BTreeMap::<u32, V3>::new(), BTreeMap::new()];
     let mut near: Option<(V3, V3)> = None;
     let mut mark = |side: usize, l: &Row, c: V3| {
-        l.3.iter().for_each(|i| drop(tint[side].insert(*i, c)));
+        l.3.iter().for_each(|i| { tint[side].insert(*i, c); });
         near = Some(near.map_or((l.1, l.2), |n| (vmin(n.0, l.1), vmax(n.1, l.2))));
     };
     for (n, x) in &b {

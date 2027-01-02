@@ -140,7 +140,7 @@ impl<'a> World<'a> {
     pub fn new(st: &'a Stage, a: &Value) -> Result<World<'a>, ApiError> {
         let cast = Cast::new(st, a)?;
         let mut w = PhysicsWorld::new();
-        w.integration_parameters.set_dt(DT);
+        w.integration_parameters.dt = DT;
         w.integration_parameters.num_solver_iterations = 12;
         w.integration_parameters.contact_softness.natural_frequency = 120.0;
         let mut taken: Vec<String> = args::strs(a, "skip");

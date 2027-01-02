@@ -33,7 +33,7 @@ pub fn register(reg: &mut Registry) {
             let count = if a["count"].is_number() { args::pos(a, "count", 8.0)? } else { (part.len() as f32 * if hair { 8.0 } else { 3.0 }).max(3.0) };
             width = across / count;
             let o = Opts {
-                count, style, closed,
+                count, style,
                 depth: args::f(a, "depth", width * if hair { 0.22 } else { 0.42 }),
                 irregular: args::f(a, "irregular", match style { Style::Cloth => 0.8, Style::Pleat => 0.0, Style::Hair => 0.5 }).clamp(0.0, 1.5),
                 skew: args::f(a, "skew", match style { Style::Cloth => 0.45, Style::Pleat => 0.85, Style::Hair => 0.0 }).clamp(-0.95, 0.95),

@@ -5,15 +5,6 @@ use crate::bool_split::{edge_points, split};
 use engine_core_mesh::v::*;
 use engine_core_mesh::{Mesh, normals};
 
-pub struct Stats {
-    pub cut_tris: usize,
-    pub patches: usize,
-    pub bad_splits: usize,
-    pub dangling: usize,
-    pub collapsed: usize,
-    pub bad: Vec<(u32, usize, f64)>,
-}
-
 fn bary(a: P3, b: P3, c: P3, q: P3) -> [f64; 3] {
     let (v0, v1, v2) = (sub(b, a), sub(c, a), sub(q, a));
     let (d00, d01, d11, d20, d21) = (dot(v0, v0), dot(v0, v1), dot(v1, v1), dot(v2, v0), dot(v2, v1));
@@ -26,7 +17,7 @@ fn bary(a: P3, b: P3, c: P3, q: P3) -> [f64; 3] {
     [1.0 - v - w, v, w]
 }
 
-pub fn boolean(a: &Mesh, b: &Mesh, op: Op, crease_deg: f32) -> (Mesh, Stats) {
+pub fn boolean(a: &Mesh, b: &Mesh, op: Op, crease_deg: f32) -> Mesh {
     let (lo, hi) = {
         let (a0, a1) = a.bounds();
         let (b0, b1) = b.bounds();
@@ -40,31 +31,13 @@ pub fn boolean(a: &Mesh, b: &Mesh, op: Op, crease_deg: f32) -> (Mesh, Stats) {
     let all: Vec<[u32; 3]> = sa.tri.iter().chain(sb.tri.iter()).copied().collect();
     let normals_all: Vec<P3> = sa.n.iter().chain(sb.n.iter()).copied().collect();
     let on_edges = edge_points(&pts, &all, &c.segs);
-    let (mut frags, mut cut_edges, mut cut_tris) = (Vec::new(), Vec::new(), 0);
-    let (mut bad_splits, mut dangling, mut bad) = (0, 0, Vec::new());
-    let tri_area = |pts: &Points, v: [u32; 3]| {
-        let [p0, p1, p2] = v.map(|k| pts.p[k as usize]);
-        let n = crate::bool_isect::cross(sub(p1, p0), sub(p2, p0));
-        dot(n, n).sqrt()
-    };
+    let (mut frags, mut cut_edges) = (Vec::new(), Vec::new());
     for (t, tri) in all.iter().enumerate() {
         let piece = split(&mut pts, *tri, normals_all[t], &c.segs[t], &on_edges);
-        if piece.tris.len() != 1 || piece.tris[0] != *tri {
-            cut_tris += 1;
-            let whole = tri_area(&pts, *tri);
-            let sum: f64 = piece.tris.iter().map(|v| tri_area(&pts, *v)).sum();
-            if (sum - whole).abs() > whole * 1e-4 {
-                bad_splits += 1;
-                if bad.len() < 8 {
-                    bad.push((t as u32, c.segs[t].len(), sum / whole));
-                }
-            }
-        }
-        dangling += piece.dangling;
         cut_edges.extend(piece.cuts.iter().map(|e| (e[0], e[1])));
         frags.extend(piece.tris.into_iter().map(|v| Frag { tri: t as u32, v }));
     }
-    let (keep, patches) = select(&pts, &sa, &sb, &c, &frags, &cut_edges, op);
+    let keep = select(&pts, &sa, &sb, &c, &frags, &cut_edges, op);
     let mut out = Mesh::new();
     out.mats = a.mats.clone();
     if out.mats.is_empty() {
@@ -79,12 +52,10 @@ pub fn boolean(a: &Mesh, b: &Mesh, op: Op, crease_deg: f32) -> (Mesh, Stats) {
     let tol = (dist(lo, hi) * 2e-6).min(1e-5);
     let w = engine_core_mesh::topo::weld(&fpos, tol);
     let class = |k: u32| w.class[used.binary_search(&k).unwrap_or(0)];
-    let mut collapsed = 0;
     for (i, flip) in keep {
         let f = &frags[i];
         let cls = f.v.map(class);
         if cls[0] == cls[1] || cls[1] == cls[2] || cls[0] == cls[2] {
-            collapsed += 1;
             continue;
         }
         let (m, s, t, mat) = if f.tri < na {
@@ -119,7 +90,7 @@ pub fn boolean(a: &Mesh, b: &Mesh, op: Op, crease_deg: f32) -> (Mesh, Stats) {
     engine_core_mesh::tjunc::seal(&mut out, (eps * 10.0) as f32);
     normals::auto(&mut out, crease_deg);
     normals::merge_same(&mut out);
-    (out, Stats { cut_tris, patches, bad_splits, dangling, collapsed, bad })
+    out
 }
 
 fn sub3(a: V3, b: V3) -> V3 {

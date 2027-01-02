@@ -228,10 +228,10 @@ pub fn register(reg: &mut Registry) {
         let crease = args::f(a, "crease", 40.0);
         let into = args::s(a, "into", "").to_string();
         if !into.is_empty() {
-            let (off, _) = crate::boolean::boolean(&m, &c, crate::boolean::Op::Intersect, crease);
+            let off = crate::boolean::boolean(&m, &c, crate::boolean::Op::Intersect, crease);
             st.objs.insert(into.clone(), Obj::new(off));
         }
-        let (r, _) = crate::boolean::boolean(&m, &c, crate::boolean::Op::Subtract, crease);
+        let r = crate::boolean::boolean(&m, &c, crate::boolean::Op::Subtract, crease);
         if r.nt() == 0 {
             return Err(ApiError::bad_args("Everything was cut away").hint("normal points to the side to remove; at is a point on the cut"));
         }
@@ -280,7 +280,7 @@ pub fn register(reg: &mut Registry) {
         vox::settle(&mut g, 2, &s);
         let mut m = Mesh::new();
         let k = m.mat(args::s(a, "mat", "default"));
-        g.pos.iter().for_each(|p| drop(m.push(*p, Y, [0.0; 2], [255; 4])));
+        g.pos.iter().for_each(|p| { m.push(*p, Y, [0.0; 2], [255; 4]); });
         g.tris.iter().for_each(|t| m.push_tri(t[0], t[1], t[2], k));
         normals::auto(&mut m, args::f(a, "crease", 32.0));
         crate::cmd_mesh::add(ctx, a, m)
