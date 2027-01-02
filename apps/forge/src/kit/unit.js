@@ -26,7 +26,7 @@
     for (let q = p.real ?? p; q && !paths.has(q) && q.parent; q = q.parent) part.unshift(q.parent.kids.indexOf(q));
     return { path, kind: p.kind, pose, operand: part.length ? part : undefined, paths: list?.length > 1 ? list.slice(0, 64).map(pathOf) : undefined };
   };
-  const locate = (path) => {
+  const locate = (path, loose) => {
     let kids = K.roots(), p;
     for (const name of path.split(".")) {
       if (p) {
@@ -36,11 +36,12 @@
       const match = K.named(kids).find(([, label]) => label === name);
       if (!match) throw new Error("Unknown edit path: " + path + " (missing " + name + ")");
       p = match[0];
-      if (p.key === undefined && name.includes("#")) throw new Error("Unstable edit path: " + path + ". Assign a key to same-named siblings");
+      if (!loose && p.key === undefined && name.includes("#")) throw new Error("Unstable edit path: " + path + ". Assign a key to same-named siblings");
       if (p.ids) throw new Error("Already built: " + path + ". Apply edits before build or rendering");
     }
     return p;
   };
+  K.locate = locate;
   const fields = ["set", "color", "look", "shift", "spin", "scale"];
   K.editScene = (edits) => {
     if (!Array.isArray(edits)) throw new Error("Expected edits: [{ path, set, color, shift, spin, scale }]");
@@ -73,7 +74,7 @@
       if (o.spin !== undefined) {
         K.touch(p.parent);
         const degrees = o.spin;
-        p.nudges.push((f) => ({ ...f, m: f.m.map((v) => V.turn(v, K.Y, degrees)) }));
+        p.nudges.push(Object.assign((f) => ({ ...f, m: f.m.map((v) => V.turn(v, K.Y, degrees)) }), { data: { spin: degrees } }));
       }
       if (o.shift) p.shift(o.shift);
     }
@@ -140,7 +141,7 @@
       const m = p.kids.length ? undefined : dress(K.matOf(p));
       if (m !== undefined && p.redo?.[1].cut !== undefined) dress(K.cutOf(p, m));
       return {
-        k: p.kind, n: p === u ? "" : p.name, s: spec, o: opts, z: p.stretch, f: [f.m, f.t, f.s, f.flip], b: p.soft, g: p.redo, w: p.own && p.scan ? id : p.own, h: p !== u && !!p.how, l: p.shell, j: K.hinged(p) ? K.jointed(p).map(({ mine, base, ...j }) => j) : p.game,
+        k: p.kind, n: p === u ? "" : p.name, s: spec, o: opts, z: p.stretch, f: [f.m, f.t, f.s, f.flip], b: p.soft, g: p.redo, w: p.own && p.scan ? id : p.own, h: p !== u && !!p.how, l: p.husk, j: K.hinged(p) ? K.jointed(p).map(({ mine, base, ...j }) => j) : p.game,
         m, key, frozen: p.frozen, hidden: p.hidden, lay: m !== undefined ? K.layOf(p) : undefined, twin: !!p.twin,
         p: p.path ? p.path() : undefined,
         u: p.unit && [p.unit.id, p.unit.error, p.unit.game, K.bindingHash(p.unit)],

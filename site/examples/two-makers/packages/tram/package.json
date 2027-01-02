@@ -1,7 +1,0 @@
-{
-  "name": "@yu/tram",
-  "version": "1.0.0",
-  "license": "MIT",
-  "exports": "./tram.livwerk.js",
-  "dependencies": { "@lin/tideline": "^1.0.0" }
-}

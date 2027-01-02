@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
-import { cameraPosition, cameraProjectionMatrixInverse, cameraWorldMatrix, mrt, output, positionGeometry, positionWorld, sampler, screenUV, texture, uniform, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
-import { type Air, drift, sunlight, toward } from './air'
+import { cameraPosition, cameraProjectionMatrixInverse, cameraWorldMatrix, ivec2, mrt, output, positionGeometry, positionWorld, sampler, screenUV, texture, textureLoad, uniform, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
+import { type Air, drift, sunlight, toward, veiled } from './air'
 import { AirGPU } from './gpu'
 import code from './heaven.wgsl?raw'
 
@@ -24,6 +24,8 @@ export class Heaven {
   private thick = uniform(1)
   readonly stars = uniform(0)
   readonly fog = uniform(new T.Vector4())
+  readonly even: T.Node<'vec3'>
+  private over = uniform(0)
   private cover = uniform(0.8)
   private now = new T.Matrix4()
   private spin = new T.Matrix4()
@@ -31,9 +33,10 @@ export class Heaven {
   private previous = uniform(new T.Matrix4())
   private air: Air
 
-  constructor(device: GPUDevice, air: Air, size: [number, number], bolt: T.Node<'float'>) {
-    this.gpu = new AirGPU(device, size)
+  constructor(device: GPUDevice, air: Air, bolt: T.Node<'float'>) {
+    this.gpu = new AirGPU(device)
     this.air = air
+    this.even = textureLoad(texture(this.gpu.even), ivec2(4, 0)).rgb as unknown as T.Node<'vec3'>
     const material = new T.NodeMaterial()
     Object.assign(material, { name: 'sky', depthTest: false, depthWrite: false, fog: false, lights: false })
     material.vertexNode = vec4(positionGeometry.xy, 0, 1)
@@ -64,8 +67,8 @@ export class Heaven {
   }
 
   haze() {
-    const { sky } = this.gpu
-    return haze({ color: output, p: positionWorld, eye: cameraPosition, clear_tex: texture(sky), samp: sampler(sky), haze: this.thick, fog: this.fog, sun: this.toward, beam: this.beam }) as unknown as T.Node<'vec4'>
+    const { sky, domes } = this.gpu
+    return haze({ color: output, p: positionWorld, eye: cameraPosition, clear_tex: texture(sky), samp: sampler(domes[0]), haze: this.thick, fog: this.fog, sun: this.toward, beam: this.beam, even: this.even, over: this.over }) as unknown as T.Node<'vec4'>
   }
 
   set(air: Air) {
@@ -80,6 +83,7 @@ export class Heaven {
     this.thick.value = air.haze
     this.stars.value = air.stars * 0.5
     this.fog.value.set(air.fog.density, air.fog.base, Math.max(0.1, air.fog.height), this.fog.value.w)
+    this.over.value = 1 - veiled(air.clouds)
     this.cover.value = air.clouds.cover > 0 ? 0.85 : 0
   }
 

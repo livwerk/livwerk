@@ -15,7 +15,7 @@ export const under: Step = {
     inverse.onRenderUpdate(() => live.camera.projectionMatrixInverse)
     eye.onRenderUpdate(() => live.eye.position)
     const tide = flat(ocean.tide.map)
-    const zenith = heaven.look(vec3(0, 1, 0) as unknown as T.Node<'vec3'>)
+    const zenith = heaven.even
     return Fn(() => {
       const c = color.sample(uv()).toVar(), size = vec2(textureSize(depth, 0)), d = textureLoad(depth, ivec2(uv().mul(size))).r
       const spot = world.mul(vec4(getViewPosition(uv(), max(d, 1e-7), inverse), 1)).xyz

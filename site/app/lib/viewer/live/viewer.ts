@@ -3,20 +3,15 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { activeView, sceneInfo, sceneStage } from '../active'
 import { Display, type DisplayOptions } from '../display'
 import { type Model, boxOf, freeModel, makeLoader, readModel } from '../model'
+import { picked, sides, standing } from '../framing'
 import { operable } from '../operate'
 import { Player } from '../player'
 import { reuse } from '../reuse'
 import { type Weather, weatherIn } from './air/read'
+import { Ground } from './land'
 import { lawn } from './lawn'
 import { Live, type Quality } from './live'
 import type { Setting } from './setting'
-
-const SIDES: Record<string, T.Vector3> = {
-  home: new T.Vector3(0.62, 0.42, 1).normalize(),
-  front: new T.Vector3(0, 0, 1),
-  side: new T.Vector3(1, 0, 0),
-  top: new T.Vector3(0, 1, 0.0001).normalize(),
-}
 
 export class LiveStage {
   readonly live: Live
@@ -103,10 +98,19 @@ export class LiveStage {
   }
 
   private sow() {
-    for (const o of this.model?.parts.get('sea') ?? []) o.visible = !this.live.setting.sea
-    if (this.model) this.live.ocean?.settle(this.model.box)
-    const { turf, floor } = this.live.setting
-    this.live.meadow(turf && floor && this.model ? lawn(turf, floor.at[1], this.model.root) : null)
+    const { live, model } = this, { turf, floor, sea } = live.setting
+    for (const o of model?.parts.get('sea') ?? []) o.visible = !sea
+    if (model) live.ocean?.settle(model.box)
+    const ground = model && live.heaven && !live.looks.style?.material ? Ground.of(model.root) : null
+    if (ground && model) {
+      const taken: T.Box3[] = []
+      model.root.traverse(o => { if (o instanceof T.Mesh && !(o instanceof T.InstancedMesh) && !['terrain', 'sea'].includes((o.material as T.Material).name)) taken.push(new T.Box3().setFromObject(o).expandByScalar(0.05)) })
+      live.meadow(ground.turf(0.36, sea?.level ?? -1e4, taken.filter(b => b.max.x - b.min.x < 60)))
+      live.shore(sea ? ground.coast(sea.level) : null)
+      return
+    }
+    live.shore(null)
+    live.meadow(turf && floor && model ? lawn(turf, floor.at[1], model.root) : null)
   }
 
   private range() {
@@ -125,22 +129,18 @@ export class LiveStage {
       this.live.look(view.lens)
     } else {
       this.live.look(lens)
-      if (this.model) this.aim(this.model.box, SIDES[name] ?? SIDES.home!, 1.3)
+      if (this.model) this.aim(this.model.box, sides[name] ?? sides.home!)
     }
     this.controls.update()
     this.live.cut = true
     this.live.touch()
   }
 
-  private aim(box: T.Box3, dir: T.Vector3, pad: number) {
+  private aim(box: T.Box3, dir: T.Vector3) {
     if (box.isEmpty()) return
-    const { camera } = this.live, mid = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3())
-    const right = new T.Vector3(0, 1, 0).cross(dir).normalize(), up = dir.clone().cross(right)
-    const half = (a: T.Vector3) => (Math.abs(a.x) * size.x + Math.abs(a.y) * size.y + Math.abs(a.z) * size.z) / 2
-    const t = Math.tan(T.MathUtils.degToRad(camera.fov / 2))
-    const away = Math.max(half(up) / t, half(right) / (t * camera.aspect)) * pad + half(dir)
+    const { mid, to } = standing(this.live.camera, box, dir, 1.3, this.controls.minDistance)
     this.controls.target.copy(mid)
-    camera.position.copy(mid).addScaledVector(dir, Math.max(away, this.controls.minDistance))
+    this.live.camera.position.copy(to)
   }
 
   configure(change: Partial<DisplayOptions>) {
@@ -170,25 +170,13 @@ export class LiveStage {
   focus(id: string) {
     const parts = this.model?.parts.get(id)
     if (!parts?.length) return this.look(this.view)
-    this.aim(boxOf(parts), this.live.camera.position.clone().sub(this.controls.target).normalize(), 1.3)
+    this.aim(boxOf(parts), this.live.camera.position.clone().sub(this.controls.target).normalize())
     this.controls.update()
     this.live.touch()
   }
 
   pick(x: number, y: number) {
-    const { canvas, camera } = this.live
-    if (!this.model || !this.controls.enabled) return ''
-    const rect = canvas.getBoundingClientRect()
-    if (!rect.width || !rect.height) return ''
-    const ray = new T.Raycaster()
-    ray.layers.enable(1)
-    ray.setFromCamera(new T.Vector2(2 * (x - rect.left) / rect.width - 1, 1 - 2 * (y - rect.top) / rect.height), camera)
-    const hit = ray.intersectObject(this.model.root)[0]
-    for (let node: T.Object3D | undefined = hit?.object ?? this.display?.pick(ray.ray); node; node = node.parent ?? undefined) {
-      const name = this.model.names.get(node)
-      if (name) return name
-    }
-    return ''
+    return this.controls.enabled ? picked(this.model, this.display, this.live.camera, this.live.canvas, x, y) : ''
   }
 
   async load(data: ArrayBuffer, view: string, fresh: boolean) {
@@ -208,7 +196,8 @@ export class LiveStage {
     live.blocks.remove('model')
     const kept = old ? reuse(old, model) : new Set<T.Object3D>()
     this.model = model
-    if (!old || fresh) {
+    const [was, now] = [old, model].map(m => JSON.stringify(m?.root.userData.livwerk?.air))
+    if (!old || fresh || was !== now) {
       if (fresh) this.settings = { scope: 'All', anchor: '', radius: 1, detail: 'Full' }
       this.refresh()
     }

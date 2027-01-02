@@ -54,7 +54,7 @@
     return {
       version: 1, sun, rain, thunder: !!o.thunder, hour, day: num(o.day, undefined, 5, 86400, "air day"), haze: num(o.haze, 1, 0, 50, "air haze"), ozone: num(o.ozone, 1, 0, 10, "air ozone"), ground: num(o.ground, 0.25, 0, 1, "air ground"), stars: num(o.stars, night ? 1 : 0, 0, 4, "air stars"),
       clouds: group(o.clouds, "cover", rain > 0 ? { ...CLEAR, cover: 0.8 + 0.2 * rain, density: 2.6, base: 600, height: 1500 } : night ? { ...CLEAR, cover: 0.22, veil: 0.2 } : CLEAR, CLOUDS, "air clouds", { cover: [0, 1], veil: [0, 1], fray: [0, 2], density: [0, 10] }),
-      fog: group(o.fog, "density", rain > 0 ? { ...MIST, density: Math.round(rain * 4) / 1000, height: 60 } : MIST, FOG, "air fog", { base: [-1e5, 1e5], density: [0, 5], patch: [0, 1] }),
+      fog: group(o.fog, "density", rain > 0 ? { ...MIST, density: Math.round(rain * 15) / 1e4, height: 60 } : MIST, FOG, "air fog", { base: [-1e5, 1e5], density: [0, 5], patch: [0, 1] }),
       wind: { from: Math.round(Math.atan2(-blow[0], -blow[2]) * 180 / Math.PI * 100) / 100, speed: Math.round(speed * 100) / 100, gust: K.air?.gust ?? 0.4 },
       sea: sea && { level: num(sea.level, 0, -1e5, 1e5, "air sea level"), chop: num(sea.chop, 0.8, 0, 2, "air sea chop"), foam: num(sea.foam, 0.5, 0, 2, "air sea foam"), tint: hue(sea.tint ?? "#0d3d4a", "air sea tint"), clarity: num(sea.clarity, 6, 0.05, 100, "air sea clarity"), fish: num(sea.fish, 0, 0, 4000, "air sea fish"), mantas: num(sea.mantas, 0, 0, 12, "air sea mantas"), waves: swell(sea, blow, speed) },
     };
@@ -82,7 +82,7 @@
     K.quiet = quiet;
     const p = K.make("sea", "mesh", { id: raw, get box() { return [[-1, level - 1, -1], [1, level, 1]]; } }, { mat: { mat: "sea" }, float: true, through: true });
     p.own = true;
-    return p;
+    return p.pin([0, 0, 0], { by: "origin" });
   };
   API.air = (o = {}) => {
     const now = read(o);
@@ -91,10 +91,10 @@
     let made;
     const use = (show = true) => {
       made ??= dome(now);
-      const [r, g, b] = made.sun.rgb, top = Math.max(r, g, b, 1e-6);
-      API.forge.call("film.sky", { yaw: now.sun.azimuth, pitch: now.sun.up, color: [r / top, g / top, b / top], intensity: top, size: 0.6 });
+      const over = Math.min(1, Math.max(0, (now.clouds.cover - 0.55) / 0.4)) * Math.min(1, now.clouds.density), [r, g, b] = made.sun.rgb.map((v) => v * (1 - 0.94 * over * over * (3 - 2 * over))), top = Math.max(r, g, b, 1e-6);
+      API.forge.call("film.sky", { yaw: now.sun.azimuth, pitch: now.sun.up, color: [r / top, g / top, b / top], intensity: top, size: 0.6 + 5 * over });
       API.forge.call("light.envmap", { path: made.path, rotate: 0, gain: 1, background: show ? 0 : false });
-      K.photo = { path: made.path, turn: 0, gain: 1, blur: 0, show, lamps: [{ to: made.sun.to, rgb: [r, g, b], size: 0.6 }] };
+      K.photo = { path: made.path, turn: 0, gain: 1, blur: 0, show, lamps: [{ to: made.sun.to, rgb: [r, g, b], size: 0.6 + 5 * over }] };
     };
     return Object.assign(use, { settings: now });
   };
