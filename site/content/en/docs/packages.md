@@ -101,7 +101,7 @@ Put packages in one repository with `workspaces`:
 }
 ```
 
-Every package under `packages/` can import the others by name, with no install step. `livwerk run @yu/tram` runs one of them.
+Every package under `packages/` can import the others by name, with no install step. A path such as `../lamps/packages/*` shares packages with another project. `livwerk run @yu/tram` runs one of them.
 
 ## Send a model as one file
 

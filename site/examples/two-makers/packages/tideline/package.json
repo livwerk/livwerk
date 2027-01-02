@@ -1,9 +1,0 @@
-{
-  "name": "@lin/tideline",
-  "version": "1.0.0",
-  "license": "MIT",
-  "exports": {
-    ".": "./bench.livwerk.js",
-    "./pier": "./pier.livwerk.js"
-  }
-}
