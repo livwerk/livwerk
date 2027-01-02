@@ -1,6 +1,5 @@
 import * as T from 'three/webgpu'
 import { mix, screenUV, smoothstep, uniform, vec4 } from 'three/tsl'
-import type { Air } from './air/air'
 import { Heaven } from './air/heaven'
 import { gradient, studio } from '../studio'
 import type { Sky } from './setting'
@@ -9,26 +8,19 @@ export class Dome {
   private texture?: T.Texture
   private top = uniform(new T.Color())
   private low = uniform(new T.Color())
-  private size: [number, number]
   heaven?: Heaven
 
-  constructor(private scene: T.Scene, private device: GPUDevice, size: [number, number], private bolt: T.Node<'float'>) {
-    this.size = size
-  }
+  constructor(private scene: T.Scene, private device: GPUDevice, private bolt: T.Node<'float'>) {}
 
   backdrop() {
     return mix(this.top, this.low, smoothstep(0, 1, screenUV.y)) as unknown as T.Node<'vec3'>
   }
 
-  set(sky: Sky, size = this.size) {
-    const same = this.heaven && sky.kind === 'air' && size[0] === this.size[0]
-    const resized = !!this.heaven && sky.kind === 'air'
-    this.size = size
-    if (same) return this.heaven!.set(sky as Air)
+  set(sky: Sky) {
+    if (this.heaven && sky.kind === 'air') return this.heaven.set(sky)
     this.clear()
     if (sky.kind === 'air') {
-      this.heaven = new Heaven(this.device, sky, size, this.bolt)
-      if (resized) this.heaven.fill()
+      this.heaven = new Heaven(this.device, sky, this.bolt)
       this.scene.add(this.heaven.mesh)
       this.scene.environment = this.heaven.gpu.env
       this.scene.fogNode = this.heaven.haze()

@@ -25,8 +25,8 @@ const sky = air({
 
 const floor = isle.level(...at)
 lighthouse(P.tower).at([at[0], floor - 0.1, at[1]])
-keepers().at([home[0], isle.level(...home) - 0.1, home[1]], { spin: -50 })
+keepers().at([home[0], isle.level(...home) - 0.1, home[1]], { spin: 40 })
 rocks(isle, P.seed)
 skerries(isle, P.seed)
 
-render("architecture", { sky, name: "lighthouse", look: [at[0] - 6, floor + 3, at[1]], eye: [at[0] + 105, 9, at[1] + 78], lens: 34, size: [1600, 900], spp: 48 })
+render("architecture", { sky, name: "lighthouse", look: [at[0] - 6, floor + 3, at[1]], eye: [at[0] + 105, 9, at[1] + 78], lens: 34, size: [1600, 900], spp: 48, exposure: 1.7 })

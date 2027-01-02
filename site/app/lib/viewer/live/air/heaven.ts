@@ -33,8 +33,8 @@ export class Heaven {
   private previous = uniform(new T.Matrix4())
   private air: Air
 
-  constructor(device: GPUDevice, air: Air, size: [number, number], bolt: T.Node<'float'>) {
-    this.gpu = new AirGPU(device, size)
+  constructor(device: GPUDevice, air: Air, bolt: T.Node<'float'>) {
+    this.gpu = new AirGPU(device)
     this.air = air
     this.even = textureLoad(texture(this.gpu.even), ivec2(4, 0)).rgb as unknown as T.Node<'vec3'>
     const material = new T.NodeMaterial()
@@ -85,10 +85,6 @@ export class Heaven {
     this.fog.value.set(air.fog.density, air.fog.base, Math.max(0.1, air.fog.height), this.fog.value.w)
     this.over.value = 1 - veiled(air.clouds)
     this.cover.value = air.clouds.cover > 0 ? 0.85 : 0
-  }
-
-  fill() {
-    for (let i = 0; i < 99 && !this.gpu.settled; i++) this.gpu.run(this.air, 0, false)
   }
 
   frame(camera: T.PerspectiveCamera, clock: number, moving: boolean) {
