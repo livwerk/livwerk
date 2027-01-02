@@ -1,66 +1,9 @@
 use crate::args;
 use crate::cmd_mesh::brief;
 use crate::stage::stage;
-use crate::unwrap;
+use crate::unwrap::{self, positions, rebuild};
 use engine_api::{Registry, json};
 use engine_core_mesh::v::*;
-use engine_core_mesh::{Mesh, topo};
-use std::collections::{BTreeMap, HashMap};
-
-pub fn positions(m: &Mesh, by_mat: bool) -> (Vec<V3>, Vec<[u32; 3]>, Vec<u32>) {
-    let w = topo::weld(&m.pos, 0.0);
-    let mut ids: BTreeMap<(u32, u16), u32> = BTreeMap::new();
-    let mut pos = Vec::new();
-    let (mut tris, mut orig) = (Vec::new(), Vec::new());
-    for t in 0..m.nt() {
-        let mat = if by_mat { m.tri_mat[t] } else { 0 };
-        let tri = m.tri(t).map(|v| {
-            let key = (w.class[v], mat);
-            *ids.entry(key).or_insert_with(|| {
-                pos.push(m.pos[v]);
-                (pos.len() - 1) as u32
-            })
-        });
-        if tri[0] != tri[1] && tri[1] != tri[2] && tri[0] != tri[2] {
-            tris.push(tri);
-            orig.push(t as u32);
-        }
-    }
-    (pos, tris, orig)
-}
-
-pub fn rebuild(orig: &Mesh, tri_orig: &[u32], corner_uv: &[[V2; 3]], into_uv2: bool) -> Mesh {
-    let mut out = orig.clone();
-    out.idx.clear();
-    out.tri_mat.clear();
-    if into_uv2 && out.uv2.is_empty() {
-        out.uv2 = vec![[0.0; 2]; out.nv()];
-    }
-    let nv = orig.nv();
-    let mut first: Vec<Option<[u32; 2]>> = vec![None; nv];
-    let mut more: HashMap<(u32, [u32; 2]), u32> = HashMap::new();
-    for (pt, &ot) in tri_orig.iter().enumerate() {
-        let mut ids = [0u32; 3];
-        for c in 0..3 {
-            let ov = orig.idx[ot as usize * 3 + c];
-            let uv = corner_uv[pt][c];
-            let bits = uv.map(|x| (x + 0.0).to_bits());
-            let id = match first[ov as usize] {
-                None => {
-                    first[ov as usize] = Some(bits);
-                    ov
-                }
-                Some(b) if b == bits => ov,
-                Some(_) => *more.entry((ov, bits)).or_insert_with(|| out.push_copy(ov)),
-            };
-            if into_uv2 { out.uv2[id as usize] = uv } else { out.uv[id as usize] = uv }
-            ids[c] = id;
-        }
-        out.push_tri(ids[0], ids[1], ids[2], orig.tri_mat[ot as usize]);
-    }
-    out.compact();
-    out
-}
 
 pub fn register(reg: &mut Registry) {
     reg.command("uv.unwrap", "自动展 UV:切成朝向相近的图块、每块保角摊平、排进一张方图(贴图密度处处一样)。缺省:原来的 UV 丢掉、多种材质并成一种(名字 = 物体名)、法线按折角重算,蒙皮 / 形态键 / 自定义量重投影过来;keep_mats = 每个面留着自己的材质(图块不跨材质)、法线和别的通道原样;into = \"uv2\" 展进第 2 套 UV(烘遮蔽 / 光照图用),第 1 套不动", |ctx, a| {

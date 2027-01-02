@@ -21,6 +21,7 @@ engine-core-lane = { workspace = true }
 engine-core-mesh = { workspace = true }
 engine-api = { workspace = true }
 engine-assets = { workspace = true }
+engine-forge-mesh = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 miniz_oxide = { workspace = true }
 image = { workspace = true }

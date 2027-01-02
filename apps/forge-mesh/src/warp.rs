@@ -82,7 +82,7 @@ pub fn warp(m: &mut Mesh, way: &Way, axis: V3, still: f32, slack: f32) {
                 let a = rad(*deg) * s / long;
                 add(add(madd(c, axis, from + s), mul(flat, fm::cosf(a))), mul(cross(axis, flat), fm::sinf(a)))
             }
-            Way::Taper(l) => add(madd(c, axis, from + s), mul(flat, crate::cmd_curvy::along_list(l, (dot(d, axis) - s0) / long))),
+            Way::Taper(l) => add(madd(c, axis, from + s), mul(flat, crate::sheet::along_list(l, (dot(d, axis) - s0) / long))),
         }
     };
     let wide = m.pos.iter().map(|p| { let d = sub(*p, c); len(madd(d, axis, -dot(d, axis))) }).fold(0.0, f32::max);

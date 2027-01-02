@@ -62,7 +62,7 @@ fn smooth_normals(pos: &[V3], tris: &[[u32; 3]], e: &[(u32, u32, u32)], cos_lim:
     n
 }
 
-pub(crate) fn along(v: u32, first: u32, nb: &[Vec<u32>], pos: &[V3], span: f32, stop: &[bool]) -> V3 {
+pub fn along(v: u32, first: u32, nb: &[Vec<u32>], pos: &[V3], span: f32, stop: &[bool]) -> V3 {
     let (mut prev, mut cur, mut walked) = (v, first, dist(pos[v as usize], pos[first as usize]));
     while walked < span && nb[cur as usize].len() == 2 && !stop[cur as usize] {
         let next = if nb[cur as usize][0] == prev { nb[cur as usize][1] } else { nb[cur as usize][0] };

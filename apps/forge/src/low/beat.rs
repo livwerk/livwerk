@@ -59,7 +59,7 @@ pub fn beats(st: &Stage, m: &Mesh, x: &Axis, lines: &[&[V2]], tol: f32, step: f3
         for s in l.iter().step_by(every) {
             let same = tree.nearest(q.point(s.p), tol).is_some_and(|(t, at, _)| {
                 let t = t as usize;
-                m.tri_mat[t] == s.mat && dot(q.dir(s.n), norm(face[t])) > 0.8 && (tones.at(s.mat, m.tri(t).map(|i| m.uv[i]), super::steps::weigh(at, m.tri_pos(t))) - s.tone).abs() < 0.07
+                m.tri_mat[t] == s.mat && dot(q.dir(s.n), norm(face[t])) > 0.8 && (tones.at(s.mat, m.tri(t).map(|i| m.uv[i]), crate::simplify_uv::weigh(at, m.tri_pos(t))) - s.tone).abs() < 0.07
             });
             miss += !same as usize;
             if miss > most {

@@ -1,5 +1,5 @@
 use crate::args;
-use crate::cmd_uv::rebuild;
+use crate::unwrap::rebuild;
 use crate::stage::Stage;
 use engine_api::{ApiError, Value, json};
 use engine_core_mesh::v::*;

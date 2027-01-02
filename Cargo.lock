@@ -440,6 +440,7 @@ dependencies = [
  "engine-core-sim",
  "engine-core-trace",
  "engine-fmesh",
+ "engine-forge-mesh",
  "engine-jshost",
  "engine-jsweb",
  "engine-uastc",
@@ -450,6 +451,16 @@ dependencies = [
  "rapier3d",
  "ruzstd",
  "serde_json",
+]
+
+[[package]]
+name = "engine-forge-mesh"
+version = "0.12.0"
+dependencies = [
+ "engine-api",
+ "engine-core-base",
+ "engine-core-mesh",
+ "engine-core-trace",
 ]
 
 [[package]]

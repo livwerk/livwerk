@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["gpu","core/base","core/lane","core/mesh","core/sim","core/trace","api","jshost","jsabi","jsweb","assets","apps/fmesh","apps/forge","apps/forgenode","apps/forgeweb","tools/crates/uastc"]
+members = ["gpu","core/base","core/lane","core/mesh","core/sim","core/trace","api","jshost","jsabi","jsweb","assets","apps/fmesh","apps/forge","apps/forge-mesh","apps/forgenode","apps/forgeweb","tools/crates/uastc"]
 default-members = ["apps/forge"]
 
 [workspace.package]
@@ -21,6 +21,7 @@ engine-jshost = { path = "jshost" }
 engine-jsabi = { path = "jsabi" }
 engine-jsweb = { path = "jsweb" }
 engine-forge = { path = "apps/forge" }
+engine-forge-mesh = { path = "apps/forge-mesh" }
 v8 = "152"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "bmp", "webp"] }
 miniz_oxide = "0.8"

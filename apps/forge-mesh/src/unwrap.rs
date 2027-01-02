@@ -1,3 +1,4 @@
+use std::collections::{BTreeMap, HashMap};
 use crate::{charts, lscm, pack};
 use engine_core_mesh::v::*;
 use engine_core_mesh::{Mesh, normals, topo};
@@ -277,4 +278,59 @@ pub fn unwrap(pos: &[V3], tris: &[[u32; 3]], o: &Opts) -> Unwrapped {
     normals::auto(&mut m, o.crease_deg);
     let stretch = flat.iter().fold((f32::INFINITY, 0f32), |(lo, hi), f| (lo.min(f.stretch.0), hi.max(f.stretch.1)));
     Unwrapped { mesh: m, charts: parts.len(), small: parts.iter().filter(|p| p.1.len() < 30).count(), conformal: flat.iter().filter(|f| f.conformal).count(), fill: packed.fill, density: packed.density, stretch, flips: flat.iter().map(|f| f.flips).sum(), corner_uv }
+}
+
+pub fn positions(m: &Mesh, by_mat: bool) -> (Vec<V3>, Vec<[u32; 3]>, Vec<u32>) {
+    let w = topo::weld(&m.pos, 0.0);
+    let mut ids: BTreeMap<(u32, u16), u32> = BTreeMap::new();
+    let mut pos = Vec::new();
+    let (mut tris, mut orig) = (Vec::new(), Vec::new());
+    for t in 0..m.nt() {
+        let mat = if by_mat { m.tri_mat[t] } else { 0 };
+        let tri = m.tri(t).map(|v| {
+            let key = (w.class[v], mat);
+            *ids.entry(key).or_insert_with(|| {
+                pos.push(m.pos[v]);
+                (pos.len() - 1) as u32
+            })
+        });
+        if tri[0] != tri[1] && tri[1] != tri[2] && tri[0] != tri[2] {
+            tris.push(tri);
+            orig.push(t as u32);
+        }
+    }
+    (pos, tris, orig)
+}
+
+pub fn rebuild(orig: &Mesh, tri_orig: &[u32], corner_uv: &[[V2; 3]], into_uv2: bool) -> Mesh {
+    let mut out = orig.clone();
+    out.idx.clear();
+    out.tri_mat.clear();
+    if into_uv2 && out.uv2.is_empty() {
+        out.uv2 = vec![[0.0; 2]; out.nv()];
+    }
+    let nv = orig.nv();
+    let mut first: Vec<Option<[u32; 2]>> = vec![None; nv];
+    let mut more: HashMap<(u32, [u32; 2]), u32> = HashMap::new();
+    for (pt, &ot) in tri_orig.iter().enumerate() {
+        let mut ids = [0u32; 3];
+        for c in 0..3 {
+            let ov = orig.idx[ot as usize * 3 + c];
+            let uv = corner_uv[pt][c];
+            let bits = uv.map(|x| (x + 0.0).to_bits());
+            let id = match first[ov as usize] {
+                None => {
+                    first[ov as usize] = Some(bits);
+                    ov
+                }
+                Some(b) if b == bits => ov,
+                Some(_) => *more.entry((ov, bits)).or_insert_with(|| out.push_copy(ov)),
+            };
+            if into_uv2 { out.uv2[id as usize] = uv } else { out.uv[id as usize] = uv }
+            ids[c] = id;
+        }
+        out.push_tri(ids[0], ids[1], ids[2], orig.tri_mat[ot as usize]);
+    }
+    out.compact();
+    out
 }

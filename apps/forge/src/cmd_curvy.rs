@@ -3,6 +3,7 @@ use crate::cling::cling;
 use crate::cmd_mesh::{add, brief, placed};
 use crate::feel::{find, xf};
 use crate::loft::{Cut, How, loft};
+use crate::sheet::glide;
 use crate::stage::stage;
 use crate::warp::{Way, warp};
 use engine_api::{ApiError, Registry, Value};
@@ -42,24 +43,6 @@ fn spread(v: &Value, t: f32) -> V2 {
         Some(l) => glide(&l.iter().map(|x| pair(x, 1.0)).collect::<Vec<_>>(), t),
         None => pair(v, 1.0),
     }
-}
-
-pub fn along_list(l: &[f32], t: f32) -> f32 {
-    glide(&l.iter().map(|x| [*x; 2]).collect::<Vec<_>>(), t)[0]
-}
-
-fn glide(l: &[V2], t: f32) -> V2 {
-    if l.len() < 2 {
-        return l.first().copied().unwrap_or([1.0; 2]);
-    }
-    let x = t.clamp(0.0, 1.0) * (l.len() - 1) as f32;
-    let i = (x as usize).min(l.len() - 2);
-    let at = |k: i64| l[k.clamp(0, l.len() as i64 - 1) as usize];
-    let (p, q, r, s, u) = (at(i as i64 - 1), at(i as i64), at(i as i64 + 1), at(i as i64 + 2), x - i as f32);
-    if l.len() == 2 {
-        return [0, 1].map(|k| q[k] + (r[k] - q[k]) * u);
-    }
-    [0, 1].map(|k| (q[k] + 0.5 * u * (r[k] - p[k] + u * (2.0 * p[k] - 5.0 * q[k] + 4.0 * r[k] - s[k] + u * (3.0 * (q[k] - r[k]) + s[k] - p[k])))).max(0.0))
 }
 
 fn along(a: &Value) -> Result<Vec<Cut>, ApiError> {

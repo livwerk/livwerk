@@ -87,7 +87,7 @@ impl Soup {
     }
 }
 
-pub(crate) fn bbox(pts: &Points, t: [u32; 3]) -> (P3, P3) {
+pub fn bbox(pts: &Points, t: [u32; 3]) -> (P3, P3) {
     let p = t.map(|i| pts.p[i as usize]);
     let lo = [0, 1, 2].map(|k| p[0][k].min(p[1][k]).min(p[2][k]));
     let hi = [0, 1, 2].map(|k| p[0][k].max(p[1][k]).max(p[2][k]));
@@ -129,7 +129,7 @@ fn plane_hits(pts: &mut Points, t: [u32; 3], n: P3, d: f64) -> (Vec<u32>, [i8; 3
     (out, sg)
 }
 
-pub(crate) fn cut_pair(pts: &mut Points, a: &Soup, ia: usize, b: &Soup, ib: usize) -> Option<Result<[u32; 2], ()>> {
+pub fn cut_pair(pts: &mut Points, a: &Soup, ia: usize, b: &Soup, ib: usize) -> Option<Result<[u32; 2], ()>> {
     let (ta, tb) = (a.tri[ia], b.tri[ib]);
     let (ha, sa) = plane_hits(pts, ta, b.n[ib], b.d[ib]);
     if sa.iter().all(|x| *x == 0) {
