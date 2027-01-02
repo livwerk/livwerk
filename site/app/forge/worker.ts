@@ -3,6 +3,7 @@ import { diff } from './blocks'
 import { Fault, Graph } from './graph'
 import { Dead, Kernel } from './kernel'
 import type { Work, Failure, FromWorker, Outcome, Spot, ToWorker } from './protocol'
+import { mostKept } from './limits'
 import { type KitFile, Realm } from './realm'
 import { seal } from './seal'
 
@@ -14,7 +15,6 @@ const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 const Reader = (self as unknown as { FileReaderSync?: new () => { readAsArrayBuffer(blob: Blob): ArrayBuffer } }).FileReaderSync
 const reader = Reader && new Reader()
-const MOST = 384 * 1024 * 1024
 const ROOT = '/model/'
 const OUT = '/out'
 
@@ -59,9 +59,10 @@ async function open(message: ToWorker & { type: 'open' }): Promise<void> {
 let video = false
 let launched = 0
 let parallel = false
-function wake({ memory, mood, shared, threads, tls }: ToWorker & { type: 'wake' }): void {
+function wake({ memory, mood, seed, shared, threads, tls }: ToWorker & { type: 'wake' }): void {
   const from = tick()
   parallel = !!shared
+  if (seed && shared) new Uint8Array(shared.buffer).set(new Uint8Array(seed.buffer))
   realm = new Realm(kit, (level, line) => tell({ type: 'log', log: { run, level, text: line } }))
   kernel = new Kernel(
     module,
@@ -235,7 +236,7 @@ async function go(ask: Work): Promise<void> {
   const transfer = outcome.glb ? [outcome.glb] : move
   for (const file of outcome.media ?? []) transfer.push(file.bytes)
   tell({ type: 'done', outcome }, transfer)
-  const keep = !ask.cold && !outcome.failure && !kernel.dead && kernel.bytes <= MOST
+  const keep = !ask.cold && !outcome.failure && !kernel.dead && kernel.bytes <= mostKept
   const memory = keep && !parallel ? kernel.fork() : null
   tell({ type: 'kept', memory, tls: keep && parallel ? kernel.tls : undefined }, memory ? [memory] : [])
 }

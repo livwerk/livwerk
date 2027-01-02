@@ -34,6 +34,6 @@ const words = (i: ForgeIssue) => i.text ?? [i.who, i.with].filter(Boolean).join(
       <UIcon name="i-lucide-info" class="size-3.5 shrink-0 translate-y-0.5 text-muted" />
       <span class="min-w-0 break-words whitespace-pre-wrap">{{ w }}</span>
     </p>
-    <p v-if="!run.error && !run.issues.length && !run.warnings.length" class="p-4 text-sm text-muted">{{ t(run.report ? 'problems.none' : 'problems.wait') }}</p>
+    <p v-if="!run.error && !run.issues.length && !run.warnings.length" class="p-4 text-sm text-muted">{{ t(run.checked ? 'problems.none' : 'problems.wait') }}</p>
   </div>
 </template>

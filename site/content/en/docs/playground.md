@@ -13,6 +13,10 @@ It opens with an example and rebuilds the model shortly after you stop typing. T
 
 Drag to orbit, right-drag to pan, scroll to zoom. Click a part of the model to jump to the line that made it. Double-click to frame it.
 
+The examples of the gallery open as finished models, so you can look around and play their motion while the engine loads in the background. Your first change builds the model in your browser.
+
+After a change you see a draft first, with coarser textures and without soft shading in the corners. The full model and its checks follow.
+
 ## Parameters
 
 Everything declared with `params()` or `tune()` appears in the **Parameters** panel: sliders for ranges, menus for choices, pickers for colors. Dragging a control does not touch your source. When you like the result, **Write into source** makes the current values the new defaults.

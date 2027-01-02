@@ -21,7 +21,7 @@ const get = async (url: string, options?: RequestInit): Promise<Response> => {
   return answer
 }
 
-export const sharedMemory = () => new WebAssembly.Memory({ shared: true, initial: 512, maximum: 65536 })
+export const sharedMemory = (pages = 512) => new WebAssembly.Memory({ shared: true, initial: pages, maximum: 65536 })
 
 const shareable = () => {
   try {
@@ -47,7 +47,7 @@ export function download(base: string, progress: (part: number) => void, paralle
 async function load(base: string, progress: (part: number) => void, parallel: boolean): Promise<Engine> {
   const version = (await (await get(`${base}version.json`, { cache: 'no-cache' })).json()) as Version
   const kit = new URL(`${base}kit.js?v=${version.hash}`, location.href).href
-  void fetch(kit).catch(() => undefined)
+  void fetch(kit, { priority: 'low' }).catch(() => undefined)
   const cores = navigator.hardwareConcurrency || 1
   const threads = parallel && version.threaded && globalThis.crossOriginIsolated && cores > 1 && shareable() ? Math.min(8, Math.max(2, cores - 1)) : 1
   if (threads > 1) {
@@ -60,7 +60,7 @@ async function load(base: string, progress: (part: number) => void, parallel: bo
   return { threads: 1, kit, version, module: await compile('forge', version.wasm) }
 
   async function compile(name: string, length: number) {
-    const answer = await get(`${base}${name}.wasm?v=${version.hash}`)
+    const answer = await get(`${base}${name}.wasm?v=${version.hash}`, { priority: 'low' })
     let got = 0
     const counted = (answer.body as ReadableStream<Uint8Array<ArrayBuffer>>).pipeThrough(
       new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({

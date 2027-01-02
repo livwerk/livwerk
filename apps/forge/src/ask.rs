@@ -237,6 +237,9 @@ pub fn ask(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
     let w = World::of(st);
     crate::voice::lap("space ready");
     if a["op"] == "names" {
+        if core.asked["lines"] == true {
+            return Ok(json!((0..w.nodes.len()).map(|i| w.name(i)).filter(|n| !n.is_empty()).collect::<Vec<_>>()));
+        }
         let l = list(st, core.draft, &None);
         return Ok(json!(l.iter().take(40).filter_map(|i| i.0.who.first()).collect::<Vec<_>>()));
     }
