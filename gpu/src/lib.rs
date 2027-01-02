@@ -11,11 +11,14 @@ mod pass;
 mod pipecache;
 mod run;
 mod scan;
+mod sight;
 mod skin;
+mod sky;
 
 pub use engine_core_trace::reel::{Hair, Tri};
 pub use film::Film;
 pub use net::{Still, still};
+pub use sky::{Sky, sky};
 pub use coat::bytes as coat_bytes;
 pub use live::Live;
 pub use pipecache::{notify, spent};
@@ -76,6 +79,10 @@ impl Needs {
 }
 
 pub fn shader_source(n: Needs) -> String {
+    shader_parts(n) + include_str!("main.wgsl")
+}
+
+fn shader_parts(n: Needs) -> String {
     let pick = |on: bool, a: &[&'static str], b: &'static str| if on { a.concat() } else { b.to_string() };
     [
         "enable wgpu_ray_query;\n",
@@ -95,7 +102,7 @@ pub fn shader_source(n: Needs) -> String {
         &pick(n.sea, &[include_str!("sea.wgsl"), include_str!("sea_hit.wgsl")], include_str!("sea_off.wgsl")),
         include_str!("eye.wgsl"),
         include_str!("path.wgsl"),
-        include_str!("main.wgsl"),
+        "",
     ]
     .join("\n")
 }
