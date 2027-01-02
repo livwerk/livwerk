@@ -1,4 +1,4 @@
-import { attach, ball, fur, group, lathe, limb, livwerk, params, play, pose, rig, union } from "livwerk"
+import { ball, fur, go, group, lathe, limb, params, pose, rig, union } from "livwerk"
 
 const { root, tip, fluff } = params({
   root: { value: "#c45b12", note: "Down near the skin" },
@@ -22,11 +22,11 @@ const R = 0.0088
 const eye = (s) => {
   const mid = [s * 0.0195, 0.1162, 0.0392]
   const set = (p) => p.pin(mid, { by: [0, 0, 0], lean: { front: 90 }, spin: s * 9, ...loose })
-  const light = (name, size, x, y) => { const z = Math.sqrt(1 - x * x - y * y), k = R * 0.9; return ball(name, { radius: size, mat: { color: "#ffffff", glow: { color: "#fff6e8", power: 2.2 } } }).center([mid[0] + k * x, mid[1] + k * y, mid[2] + k * z], loose) }
+  const light = (name, size, x, y) => { const z = Math.sqrt(1 - x * x - y * y), k = R * 0.94; return ball(name, { radius: size, mat: { color: "#ffffff", glow: { color: "#fff6e8", power: 2.2 } } }).center([mid[0] + k * x, mid[1] + k * y, mid[2] + k * z], loose) }
   return [
-    ball("globe", { radius: R * 0.93, mat: { color: "#1d0c05", rough: 0.5 } }).center(mid, loose),
+    ball("globe", { radius: R * 0.93, mat: { color: "#1d0c05", rough: 0.6, "spec.strength": 0.3 } }).center(mid, loose),
     set(cap("iris", R * 0.945, R * 0.9, 0, 56, { color: "#6e3410", rough: 0.45, on: { noise: [0.25, 3], color: "#b8722c", mix: 0.5 } })),
-    set(cap("pupil", R * 0.955, R * 0.9, 0, 35, { color: "#050302", rough: 0.4 })),
+    set(cap("pupil", R * 0.955, R * 0.9, 0, 35, { color: "#050302", rough: 0.6, "spec.strength": 0 })),
     ball("cornea", { radius: R, mat: { color: "#ffffff", clear: 1, ior: 1.22, rough: 0 } }).center(mid, loose),
     light("glint", 0.0012, 0.3, 0.46), light("spark", 0.0006, -0.36, -0.3),
   ]
@@ -75,24 +75,22 @@ const side = (n, s, i) => ({
 rig(bird, {
   hips: { at: [0, 0.046, -0.004] },
   chest: { on: "hips", at: [0, 0.07, 0], to: [0, 0.09, 0.004] },
-  head: { on: "chest", at: [0, 0.094, 0.007], to: [0, 0.145, 0.012], hold: [...eyes.flat(), upper] },
+  head: { on: "chest", at: [0, 0.094, 0.007], to: [0, 0.145, 0.012], hold: eyes.flat() },
+  beak: { on: "head", at: [0, 0.1065, 0.038], to: [0, 0.1038, 0.0615], hold: upper },
   jaw: { on: "head", at: [0, 0.1045, 0.04], to: [0, 0.102, 0.057], hold: lower },
   tail1: { on: "hips", at: [0, 0.05, -0.04], to: [0, 0.056, -0.085], hold: tail },
   ...side("L", 1, 0), ...side("R", -1, 1),
 })
-bird.sway(["tail1"])
+bird.sway(["tail1", "wingL", "wingR"], { beat: 3.4 })
 
 const many = (n, gap, at, move) => Array.from({ length: n }, (_, i) => move(at + i * gap))
-livwerk.clip.wave({ id: "shake", rig: "rig.bird", duration: 0.15, bones: { chest: { axis: [0, 1, 0], deg: 17 }, head: { axis: [0, 1, 0], deg: 15, phase: 0.14 }, wingL: { axis: [0, 0, 1], deg: 14, phase: 0.1 }, wingR: { axis: [0, 0, 1], deg: 14, phase: 0.1 } } })
 export const lidded = (at, amount = 1, hold = 0.03, time = 0.07) => pose(bird, { lidL: { front: 140 * amount }, lidR: { front: 140 * amount } }, { at, for: time, hold })
 export const blink = (at, times = 1) => many(times, 0.26, at, (t) => lidded(t))
-export const shake = (at, long = 0.7) => { play(bird, "shake", { at, for: long, loop: true, fade: 0.14, layer: "shake" }); lidded(at, 0.9, long - 0.1) }
-export const tilt = (at, side = "left", hold = 0.8, deg = 20) => pose(bird, { head: { [side]: deg, front: 4 }, chest: { [side]: deg * 0.25 } }, { at, for: 0.22, hold })
+export const fluffUp = (at, long = 0.8) => { bird.shake({ at, for: long, deg: 22 }); lidded(at, 0.9, long - 0.12) }
 export const chirp = (at, times = 2) => many(times, 0.24, at, (t) => pose(bird, { jaw: { down: 24 }, head: { back: 7 } }, { at: t, for: 0.08, hold: 0.04 }))
 export const flap = (at, times = 3) => many(times, 0.17, at, (t) => pose(bird, { wingL: { left: 62 }, wingR: { right: 62 } }, { at: t, for: 0.07, hold: 0.02 }))
-export const bite = [0, 0.1034, 0.0545]
-export const hold = (thing, at, long = 2) => {
-  attach(thing, upper, { at: at + 0.12 })
-  pose(bird, { jaw: { down: 15 } }, { at, for: 0.1, hold: long })
-  return pose(bird, { head: { back: 9 }, chest: { back: 5 } }, { at: at + 0.15, for: 0.25, hold: long - 0.3 })
+export const take = (spot, at, hang = 0) => {
+  pose(bird, { jaw: { down: 15 } }, { at, for: 0.3, hold: true })
+  bird.grab(spot, { at, hand: "mouth" })
+  if (hang) go(spot.piece, { at: at + 0.6, for: 0.6, lean: { front: hang }, about: spot })
 }

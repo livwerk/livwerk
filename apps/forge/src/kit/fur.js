@@ -45,6 +45,7 @@
     return { at, list: l };
   };
   K.comb = () => {
+    if (K.testing || K.feeling) return;
     for (const p of coats) {
       const { fur } = p, root = K.roots().some((r) => r === p || K.leavesOf(r).includes(p));
       if (!p.ids || !root) continue;
