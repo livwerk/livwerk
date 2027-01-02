@@ -23,7 +23,7 @@ kernel = new Kernel(module, {
   },
   fault: error => error instanceof Error ? String(error.stack) : String(error),
   print: (_, line) => process.stderr.write(line + '\n'),
-}, null)
+})
 const text = kernel.types()
 const got = kernel.boot({ entry: '/model/main.livwerk.js', out: '/out', draft: true, vars: {} })
 if (got.err !== undefined) throw new Error(got.err)

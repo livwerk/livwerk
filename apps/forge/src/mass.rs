@@ -37,9 +37,9 @@ fn whole(o: &Obj, from: usize, to: usize) -> (Arc<Solid>, usize, bool) {
 }
 
 impl Body {
-    pub fn new(key: u128, list: Vec<(Obj, Vec<(String, u32)>, Vec<String>)>) -> Body {
+    pub fn new(key: u128, list: Vec<(Obj, (Vec<(String, u32)>, Vec<String>))>) -> Body {
         let (mut plan, mut names, mut open, mut single) = (Vec::new(), Vec::<String>::new(), Vec::new(), true);
-        for (o, spans, called) in &list {
+        for (o, (spans, called)) in &list {
             let all = [(String::new(), o.mesh.nt() as u32)];
             let cuts: &[(String, u32)] = if spans.last().is_some_and(|x| x.1 as usize == o.mesh.nt()) { spans } else { &all };
             let solids: Vec<_> = (0..cuts.len()).map(|i| whole(o, if i == 0 { 0 } else { cuts[i - 1].1 as usize }, cuts[i].1 as usize)).collect();

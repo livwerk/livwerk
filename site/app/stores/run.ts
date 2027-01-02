@@ -175,7 +175,6 @@ export const useRun = defineStore('run', () => {
       bare: prefs.live && !formal,
       check: protectedBuild || (mode === 'run' && !scope && prefs.saved.check),
       preview: !formal,
-      cold: formal,
       render,
       isolate,
     })

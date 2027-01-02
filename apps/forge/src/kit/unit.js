@@ -113,8 +113,9 @@
     return p.kind !== "mesh" || !!p.redo;
   };
   const fit = (p) => !apart && (p.unit || p.frozen || p.twin && p.kind === "group" || K.crowded && !K.home && many(p)) && !p.hidden && free(p) && (K.fixed(p) ? !p.ids : every(p).every((q) => safe(q) && !q.ids && (q === p || !K.stirs(q, p))));
-  const tell = (u, cutting = false) => {
+  const tell = (u, how) => {
     const mats = new Set(), objs = [];
+    const cutting = how === "cut";
     let mono = cutting;
     const dress = (name) => {
       mats.add(name);
@@ -155,7 +156,7 @@
     if (tint) erase(d);
     const looks = tint ? "mono" : names.map((m) => [m, K.grained(m), K.fitted(m), K.footAt(m), K.runs(m), K.pictured(m), K.speckled(m), K.specOf(m)]);
     const core = toArgs([d, looks, K.detail, K.facets]);
-    return { core, tint, desc: core + toArgs([K.shading !== false, !!K.live, !!K.feeling, K.gaming(), K.moves(u)]), mats: names, objs };
+    return { core, tint, desc: core + toArgs([K.shading !== false, !!K.live, !!K.feeling, K.gaming(), K.moves(u), how || !u.parent || u.unit || u.frozen ? 0 : K.slackOf(u)]), mats: names, objs };
   };
   K.tagsOf = (p) => {
     const out = [];
@@ -165,6 +166,7 @@
 
   K.leaf = (p) => p.kind !== "group" || !!p.whole && K.sealed(p);
 
+  const within = (p) => (Object.getOwnPropertyDescriptor(p, "kids")?.get ? [] : p.kids.flatMap((k) => [k, ...within(k)]));
   let depth = 0;
   K.raise = (p, end) => {
     const keep = p.world, was = K.home, h = K.hands;
@@ -180,7 +182,7 @@
       }));
     } finally {
       p.world = keep;
-      if (K.sealed(p)) every(p).slice(1).forEach((q) => Object.assign(q, { ids: null, gone: undefined, whole: undefined, shared: undefined, refs: undefined, tags: undefined, gear: undefined }));
+      within(p).forEach((q) => Object.assign(q, { ids: null, gone: undefined, whole: undefined, shared: undefined, refs: undefined, tags: undefined, gear: undefined }));
       K.home = was;
       depth = was ? depth : 0;
     }
@@ -221,11 +223,6 @@
   const lay = ({ list: l, t }) => {
     const h = K.hands, found = engine.call("__unit", { op: "find", id: l[0].unit?.id ?? l[0].name, ...t, ...K.traceOf(l[0], K.tracing && !K.feeling ? l[0].local() : undefined, l), frozen: !!l[0].frozen || K.fixed(l[0]) });
     const { key, names, map: raw } = found.names ? found : make(l[0], found.key), map = JSON.parse(raw);
-    if (K.fixed(l[0]) && K.shading !== false && l[0].seal.unit !== key) {
-      l[0].seal.query = t.desc;
-      l[0].seal.unit = key;
-      K.dirty(l[0].seal);
-    }
     const one = l.length < 2 || K.moves(l[0]) || map.gear?.joints.length > 0 || K.gaming() && new Set(l.map(K.movers())).size > 1, out = [];
     const put = (more) => engine.call("__unit", { op: "put", key, ...more });
     const note = (p, ids) => {
