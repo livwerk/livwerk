@@ -1,4 +1,4 @@
-import { box, group, look, mm } from "livwerk"
+import { box, building, group, look, mm } from "livwerk"
 import Door from "./door.livwerk.js"
 import { timber } from "./skins.js"
 import Window from "./window.livwerk.js"
@@ -29,11 +29,9 @@ export default ({ width, depth, height, windows, sill, beams, walls, floor }, { 
     return long.map((w, k) => box("floor board", { key: i * 2 + k + 1, size: [w - mm(1.5), mm(28), each - mm(1.5)], round: mm(2), mat: wood }).at([k ? -width / 2 + w / 2 : width / 2 - w / 2, -mm(28), z]))
   }).flat()
   const base = box("slab", { size: [width + t, mm(120), depth + t], round: mm(4), mat: look({ color: "#8f8a80", rough: 0.9 }) }).at([t / 2, -mm(148), -t / 2])
-  const back = box("back wall", { size: [width + t, height, t], round: 0, mat: plaster }).at([t / 2, 0, -depth / 2 - t / 2])
-  const w = 1.15, h = Math.min(1.25, height - sill - 0.2), panes = Array.from({ length: windows }, (_, i) => ((i + 0.5) / windows - 0.5) * (width - 0.3))
-  if (windows) back.subtract(...panes.map((x) => box("opening", { size: [w, h, 1], round: 0 }).center([x, sill + h / 2, -depth / 2])))
-  const side = box("side wall", { size: [t, height, depth], round: 0, mat: plaster }).at([width / 2 + t / 2, 0, 0]), gap = [1, 2.06], dz = depth / 2 - 0.95
-  side.subtract(box("doorway", { size: [1, gap[1], gap[0]], round: 0 }).at([width / 2, 0, dz], { float: true }))
+  const w = 1.15, h = Math.min(1.25, height - sill - 0.2), panes = Array.from({ length: windows }, (_, i) => ((i + 0.5) / windows - 0.5) * (width - 0.3)), gap = [1, 2.06], dz = depth / 2 - 0.95
+  const back = building.wall("back wall", { length: width + t, height, thick: t, mat: plaster, openings: Object.fromEntries(panes.map((x, i) => ["window " + i, { size: [w, h], sill, at: x - t / 2 }])) }).at([t / 2, 0, -depth / 2 - t / 2])
+  const side = building.wall("side wall", { length: depth, height, thick: t, mat: plaster, openings: { doorway: { size: gap, at: -dz } } }).at([width / 2 + t / 2, 0, 0], { spin: 90 })
   const wins = panes.map((x, i) => Win({ width: w, height: h }).named("window " + (i + 1)).at([x, sill, -depth / 2 - t + mm(50)], { spin: 180, float: true }))
   const ledges = panes.map((x) => box("window board", { size: [w + 0.16, mm(32), 0.22], round: mm(6), mat: wood }).center([x, sill - mm(12), -depth / 2 + mm(28)]))
   const entry = Entry({ width: gap[0], height: gap[1] }).named("door").at([width / 2 + t - mm(60), 0, dz], { spin: 90, float: true })

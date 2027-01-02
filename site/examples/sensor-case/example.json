@@ -1,0 +1,15 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 15,
+  "tags": [
+    "params",
+    "basics"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Sensor case",
+      "blurb": "A hollow shell, a board on standoffs and a lid that lifts off."
+    }
+  }
+}

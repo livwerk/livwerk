@@ -51,6 +51,7 @@
   Object.assign(K, { pickJoints: pick, openValue: valueOf });
   const put = (j, value, set = true) => {
     const q = j.piece;
+    if (q.watched && !K.changing() && !q.ids) return void K.transact([q], () => put(j, value, set));
     if (j.joint !== undefined) {
       direct.call(q, { [j.joint]: value });
       (q.mated.set ??= new Set()).add(j.joint);
