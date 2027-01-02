@@ -4,8 +4,7 @@
   const lin = (c) => (typeof c === "string" ? [1, 3, 5].map((i) => { const x = parseInt(c.slice(i, i + 2), 16) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }) : c);
   const pick = (who, o, own) => {
     if (!K.record(o)) throw new Error(who + " expects options { … }. Available: " + own.join(", "));
-    const odd = Object.keys(o).find((k) => !own.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + own.join(", "));
+    K.known(o, own, who);
     return o;
   };
   const ACROSS = 0.4096, LOGS = 8;

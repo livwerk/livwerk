@@ -6,10 +6,6 @@
   const SAME = ["count", "gap", "scale", "turn", "lean", "sink", "follow", "slope", "height", "clear", "clump", "loose", "skip", "eye", "seed", "at"];
   const KEYS = [...SAME, "on", "area", "along", "side", "grid", "avoid", "map", "vary"];
   const GRID = ["on", "cols", "rows", "stagger", "margin", "size"];
-  const known = (o, l, who) => {
-    const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
-  };
   class Crowd {
     constructor(name) {
       this.name = name;
@@ -126,7 +122,7 @@
     if (o.list) jobs.push({ ...a, list: o.list.map((q) => spot(q, who)) });
     else if (o.grid) {
       const g = o.grid;
-      known(g, GRID, who + " grid");
+      K.known(g, GRID, who + " grid");
       for (const [i, x] of [].concat(g.on ?? [[0, 0, 0]]).entries()) jobs.push({ ...a, seed: (a.seed ?? 1) + i * 101, grid: { ...face(Array.isArray(x) || x instanceof Piece || x instanceof Spot ? x : g.on, g, who), cols: g.cols, rows: g.rows, stagger: g.stagger } });
     } else if (o.along) {
       const many = Array.isArray(o.along) && Array.isArray(o.along[0]) && Array.isArray(o.along[0][0]);
@@ -156,7 +152,7 @@
     if (typeof name !== "string") return API.crowd("crowd", name, kinds);
     const who = "crowd “" + name + "”";
     if (Array.isArray(o)) o = { list: o };
-    else known(o, KEYS, who);
+    else K.known(o, KEYS, who);
     if ([o.list, o.grid, o.along, o.on ?? o.area].filter((x) => x !== undefined).length === 0) throw new Error(who + " requires positions [[x, y, z], …], on: ground (surface), area: [width, depth], along: path or grid: { on: wall.front }");
     const c = { name: K.unique(name), who, o, list: sorts(who, kinds, o), crowd: new Crowd(name), site: new Error() };
     waiting.push(c);
@@ -204,8 +200,8 @@
   const LIKES = ["plant", "width", "height", "sun", "wet", "back", "salt", "slope", "herd", "share", "apart"];
   API.garden = (name, plants, o = {}) => {
     const who = "garden “" + name + "”", rings = (x) => (x === undefined ? [] : typeof x[0][0] === "number" ? [x] : x), grown = Object.entries(plants).filter(([, p]) => p.plant), quiet = K.quiet;
-    known(o, BED, who);
-    for (const [k, p] of Object.entries(plants)) known(p, LIKES, who + " " + k);
+    K.known(o, BED, who);
+    for (const [k, p] of Object.entries(plants)) K.known(p, LIKES, who + " " + k);
     for (const [, p] of grown) if (p.plant instanceof Piece) p.plant.hidden = true;
     let r;
     K.quiet = true;

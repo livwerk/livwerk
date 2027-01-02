@@ -33,8 +33,8 @@
     return Object.fromEntries(Object.entries(goals).map(([name, g]) => {
       const at = who + ".goals." + name, d = typeof g === "string" || Array.isArray(g) ? { by: g } : g;
       if (!d || typeof d !== "object" || d.by === undefined) throw new Error(at + ' needs by: the parameter that changes it, e.g. by: "width"');
-      const odd = Object.keys(d).find((k) => !["by", "note", "unit"].includes(k)), by = [].concat(d.by);
-      if (odd) throw new Error(at + " does not recognize " + odd + ". Options: by, note, unit");
+      const by = [].concat(d.by);
+      K.known(d, ["by", "note", "unit"], at);
       for (const k of by) {
         if (!schema[k]) throw new Error(at + ".by names unknown parameter " + k + ". Parameters: " + Object.keys(schema).join(", "));
         if (!["number", "int"].includes(schema[k].type) && !(schema[k].type === "enum" && schema[k].of.every(num))) throw new Error(at + ".by: " + k + " is " + schema[k].type + "; a goal needs a numeric parameter");

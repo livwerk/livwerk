@@ -142,8 +142,7 @@
     },
   };
   K.matter = Object.fromEntries(Object.entries(KINDS).map(([name, { own, make }]) => [name, (o = {}) => {
-    const odd = !K.isPlain(o) ? "this argument format" : Object.keys(o).find((x) => !own.includes(x));
-    if (odd) throw new Error("mat." + name + " does not recognize " + odd + ". Options: " + own.join(", "));
+    K.known(K.isPlain(o) ? o : { "this argument format": 0 }, own, "mat." + name);
     return make(o);
   }]));
 })();

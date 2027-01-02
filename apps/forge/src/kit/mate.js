@@ -23,8 +23,8 @@
     if (!plain(raw)) throw new Error(who + " rule " + (i + 1) + " should look like " + HOW);
     const kinds = Object.keys(raw).filter((k) => SAY[k]);
     if (kinds.length !== 1) throw new Error(who + " rule " + (i + 1) + " requires exactly one relation (" + Object.keys(SAY).join(", ") + "). Example: " + HOW);
-    const kind = kinds[0], { [kind]: ends, name, ...more } = raw, odd = Object.keys(more).find((k) => !MORE[kind].includes(k));
-    if (odd) throw new Error(who + " " + kind + " does not recognize " + odd + (MORE[kind].length ? ". Options: name, " + MORE[kind].join(", ") : ""));
+    const kind = kinds[0], { [kind]: ends, name, ...more } = raw;
+    K.known(more, MORE[kind], who + " " + kind, MORE[kind].length ? "Options: name, " + MORE[kind].join(", ") : "It takes only name");
     const list = MANY.includes(kind) ? K.flat(ends) : ends;
     if (MANY.includes(kind) && (!list.length || list.some((p) => !(p instanceof Piece)))) throw new Error(who + " " + kind + " requires parts: { " + kind + ": [" + (kind === "roof" ? "walls" : "part, …") + "] }");
     if (!Array.isArray(list) || !MANY.includes(kind) && list.length !== 2) throw new Error(who + " " + kind + " needs two ends: { " + kind + ": [first, second] }");

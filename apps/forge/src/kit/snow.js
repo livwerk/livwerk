@@ -11,9 +11,9 @@
   });
   const GREEN = { name: "苔", color: "#4a5722", rough: 0.97, sheen: 0.12, on: [{ noise: 45, color: "#66602a", mix: 0.55 }, { noise: 5, bump: 2.6, mix: 0.45, color: "#262d10" }, { noise: 1.4, bump: 0.5, mix: 0 }] };
   const lay = (title, called, look, base, OWN) => (on, o = {}) => {
-    const l = each(on), odd = Object.keys(o).find((k) => !OWN.includes(k));
+    const l = each(on);
     if (!l.length || l.some((p) => !(p instanceof Piece))) throw new Error(title + " expects " + title + "(part, { depth: " + (typeof base === "function" ? 0.01 : base) + " }) to cover exposed upward-facing surfaces");
-    if (odd) throw new Error(title + " does not recognize " + odd + ". Options: " + OWN.join(", "));
+    K.known(o, OWN, title);
     const { mat, name = called, press = [], against = [], ...want } = { depth: typeof base === "function" ? base(l) : base, ...o };
     const got = K.tellOff("__feel", { op: title, on: lot(l, title), press: lot(press, title + " press"), against: lot(against, title + " against"), ...want });
     if (!got) throw new Error(title + " cannot settle on " + l.map((p) => K.say(p)).join(", ") + ": no upward-facing surface is wide enough");

@@ -18,13 +18,17 @@
     if (t.m) return v !== null && typeof v === "object" && !Array.isArray(v) && Object.entries(t.m).every(([k, [must, x]]) => (v[k] === undefined ? !must : fits(x, v[k])));
     return true;
   };
-  const told = (t, deep = 0) => {
+  const spoken = (t, deep = 0) => {
     if (typeof t === "string") return { n: "a number", s: "a string", b: "true / false", fn: "a function", "%": "\"80%\"" }[t] ?? "…";
     if ("l" in t) return JSON.stringify(t.l);
-    if (t.o) return [...new Set(t.o.map((x) => told(x, deep)))].slice(0, 8).join(" | ");
-    if (t.a) return "[" + told(t.a, deep + 1) + ", …]";
-    if (t.t) return "[" + t.t.map((x) => told(x, deep + 1)).join(", ") + "]";
-    return deep > 1 ? "{…}" : "{ " + Object.entries(t.m).slice(0, 6).map(([k, [must, x]]) => k + (must ? ": " : "?: ") + told(x, deep + 1)).join(", ") + " }";
+    if (t.o) return [...new Set(t.o.map((x) => spoken(x, deep)))].slice(0, 8).join(" | ");
+    if (t.a) return "[" + spoken(t.a, deep + 1) + ", …]";
+    if (t.t) return "[" + t.t.map((x) => spoken(x, deep + 1)).join(", ") + "]";
+    return deep > 1 ? "{…}" : "{ " + Object.entries(t.m).slice(0, 6).map(([k, [must, x]]) => k + (must ? ": " : "?: ") + spoken(x, deep + 1)).join(", ") + " }";
+  };
+  const astray = (t, v, at) => {
+    const list = Array.isArray(v) && (t.o ?? [t]).find((x) => x.a), i = list ? v.findIndex((x) => !fits(list.a, x)) : -1;
+    return i < 0 ? at + " requires " + spoken(t) + ", got " + shown(v) : astray(list.a, v[i], at + "[" + i + "]");
   };
   const shown = (v) => {
     const s = typeof v === "function" ? "a function" : v instanceof Piece ? K.say(v) : JSON.stringify(v) ?? String(v);
@@ -36,20 +40,24 @@
     return row[b.length];
   };
   const near = K.nearWord = (w, list) => {
-    const [best] = list.map((x) => [apart(w.toLowerCase(), x.toLowerCase()), x]).sort((a, b) => a[0] - b[0]);
+    const sorted = (s) => [...s.toLowerCase()].sort().join(""), [best] = list.map((x) => [sorted(w) === sorted(x) ? 1 : apart(w.toLowerCase(), x.toLowerCase()), x]).sort((a, b) => a[0] - b[0]);
     return best && best[0] <= Math.max(1, Math.floor(w.length / 3)) ? best[1] : list.find((x) => x.length > 2 && (w.startsWith(x) || x.startsWith(w)));
   };
-  const NOTE = { r: "radius", h: "height", w: "width", t: "thick", color: "mat: { color }", rough: "mat: { rough }", metal: "mat: { metal }", material: "mat", position: "use .at([x, y, z]) for placement", at: "use .at([x, y, z]) for placement", rotation: "use spin or lean when placing", segments: "segs", bevel: "round", points: "path or outline", thickness: "thick or depth", closed: "loop", smooth: "curve: true" };
+  K.like = (w, list) => { const l = near(w, list); return l && l !== w ? " (did you mean " + l + "?)" : ""; };
+  K.known = (o, list, who, options = "Options: " + list.join(", ")) => {
+    const odd = Object.keys(o ?? {}).filter((k) => !list.includes(k));
+    if (odd.length) throw new Error(who + " does not recognize " + odd.map((k) => k + K.like(k, list)).join(", ") + ". " + options);
+  };
+  const NOTE = { r: "radius", h: "height", w: "width", t: "thick", color: "mat: { color }", colour: "mat: { color }", rough: "mat: { rough }", metal: "mat: { metal }", material: "mat", position: "use .at([x, y, z]) for placement", at: "use .at([x, y, z]) for placement", rotation: "use spin or lean when placing", segments: "segs", bevel: "round", points: "path or outline", thickness: "thick or depth", closed: "loop", smooth: "curve: true" };
   K.vet = (title, name, o, skip = []) => {
     const def = defs[title];
     if (!def) return;
     const who = title + (name ? " “" + name + "”" : ""), all = Object.keys(def.keys);
-    for (const k of def.keys["*"] ? [] : Object.keys(o)) if (!def.keys[k] && !skip.includes(k)) {
-      const like = NOTE[k] ?? (typeof Piece.prototype[k] === "function" ? "a method, chain it as ." + k + "(…)" : near(k, all));
-      throw new Error(who + " has no option " + k + (like ? ". Did you mean " + like + "?" : ".") + " Options: " + def.own.join(", ") + (def.keys.mat && all.length > def.own.length ? "; common options: mat round segs key tags float" : "") + ". See help " + title);
-    }
-    for (const k of def.own) if (def.keys[k][0] && o[k] === undefined) throw new Error(who + " is missing " + k + "; expected " + told(def.keys[k][1]));
-    for (const [k, v] of Object.entries(o)) if (def.keys[k] && !fits(def.keys[k][1], v)) throw new Error(who + " " + k + " requires " + told(def.keys[k][1]) + ", got " + shown(v));
+    const odd = def.keys["*"] ? [] : Object.keys(o).filter((k) => !def.keys[k] && !skip.includes(k)), hint = odd.map((k) => NOTE[k] ?? (typeof Piece.prototype[k] === "function" ? "a method, chain it as ." + k + "(…)" : near(k, all))), told = odd.map((k, i) => "has no option " + k + (hint[i] ? " (did you mean " + hint[i] + "?)" : ""));
+    if (odd.length) told.push("Options: " + all.filter((k) => !def.keys.mat || def.own.includes(k) || !defs.box.keys[k]).join(", ") + (def.keys.mat ? "; common options: of mat round segs key tags float" : "") + ". See help " + title);
+    const lost = def.own.filter((k) => def.keys[k][0] && o[k] === undefined && !hint.includes(k)).map((k) => "is missing " + k + "; expected " + spoken(def.keys[k][1]));
+    const wrong = Object.entries(o).filter(([k, v]) => def.keys[k] && !fits(def.keys[k][1], v)).map(([k, v]) => astray(def.keys[k][1], v, k));
+    if (odd.length + lost.length + wrong.length) throw new Error(who + " " + [...wrong, ...lost, ...told].join(". "));
   };
   const RAW = ["pos", "tris", "uv", "color", "nrm"];
   const known = (title, name, p, args) => {

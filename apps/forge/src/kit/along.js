@@ -69,8 +69,7 @@
     if (!(p instanceof Piece)) throw new Error("Use along(tree, { path: \"spiral\", turns: 4, count: 80, offset: 0.02 }, (at, i) => ball({ radius: 0.02 }).center(at))");
     const who = "along " + K.say(p);
     if (typeof fn !== "function") throw new Error(who + " expects a function as its third argument: (at, i) => part. at contains point, normal, tangent and azimuth");
-    const odd = Object.keys(o ?? {}).find((k) => !OWN.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + OWN.join(", "));
+    K.known(o ?? {}, OWN, who);
     return K.made("along", K.alongPath(p, o ?? {}, who).map((at, i) => fn(at, i)));
   };
 })();

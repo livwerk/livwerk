@@ -6,22 +6,17 @@
   const FILL = { wide: 0.3, 远景: 0.3, full: 0.72, 全景: 0.72, medium: 1.3, 中景: 1.3, close: 2.1, 近景: 2.1, detail: 3.6, 特写: 3.6 };
   const VIEW = ["look", "from", "eye", "frame", "lens", "side", "roll", "focus", "f"];
   const KEYS = [...VIEW, "to", "follow", "ease", "shake", "fade", "sky", "skip"];
-  const known = (o, l, who) => {
-    const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (!odd) return;
-    const like = K.nearWord(odd, l);
-    throw new Error(who + " does not recognize " + odd + (like ? ". Did you mean " + like + "?" : ".") + " Options: " + l.join(", "));
-  };
   API.film = (o) => {
-    known(o, ["size", "fps", "spp", "sound", "hdr", "shutter"], "film");
+    K.known(o, ["size", "fps", "spp", "sound", "hdr", "shutter"], "film");
     Object.assign(cfg, o);
   };
   API.shot = (secs, o = {}) => {
     if (!(secs > 0)) throw new Error("shot expects a duration in seconds first: shot(4, { look: tree, from: { left: 30, up: 10 }, frame: \"full\" })");
-    known(o, KEYS, "shot");
+    K.known(o, KEYS, "shot");
     if (!shots.length) engine.call("__ffmpeg", null);
     const to = [].concat(o.to ?? []);
-    to.forEach((x) => known(x, VIEW, "shot to"));
+    to.forEach((x) => K.known(x, VIEW, "shot to"));
+    [o, ...to].forEach((v) => filled(v, "shot"));
     if (typeof o.sky === "function") o.sky();
     else if (o.sky) {
       if (typeof o.sky !== "object") throw new Error("shot sky expects numeric settings { pitch: 11, color: [1, 0.62, 0.32], intensity: 3 } (see help film.sky) or an environment map: import dusk from \"asset:name\"");
@@ -73,6 +68,11 @@
     return [az, API.clamp(el, -89, 89)];
   };
 
+  const filled = ({ frame = "full" }, who) => {
+    const fill = typeof frame === "number" ? frame : FILL[frame];
+    if (!(fill > 0)) throw new Error(who + " frame must be " + ["wide", "full", "medium", "close", "detail"].join(", ") + " or the fraction of frame height occupied by the subject (0.5 = half)");
+    return fill;
+  };
   const stateOf = (v, s, aspect, who) => {
     const sub = subject(v.look), [az, el] = angles(v.from, who);
     const lead = sub.all[0], face = lead ? lead.world().m[2] : Z, turn = sub.all.length === 1 && V.len([face[0], 0, face[2]]) > 0.5 ? API.atan2d(face[0], face[2]) : 0;
@@ -99,9 +99,7 @@
       const hole = v.f ? lens / 1000 / (2 * v.f) : Math.min(lens / 16000, far * 0.003);
       return { sub, sharp: null, who: lead, v: [...mid, flat > 1e-6 ? API.atan2d(to[0], to[2]) : a, API.atan2d(to[1], flat), Math.log(far), Math.log(tan), 0, 0, v.roll ?? 0, Math.log(hole)], deep };
     }
-    const fr = v.frame ?? "full";
-    const fill = typeof fr === "number" ? fr : FILL[fr];
-    if (!(fill > 0)) throw new Error(who + " frame must be " + ["wide", "full", "medium", "close", "detail"].join(", ") + " or the fraction of frame height occupied by the subject (0.5 = half)");
+    const fill = filled(v, who);
     const span = Math.max(half[1], half[0] / aspect) / fill, dist = deep + span / tan;
     const side = v.side === undefined ? [0, 0] : typeof v.side === "string" ? { left: [-0.33, 0], right: [0.33, 0], up: [0, 0.3], down: [0, -0.3] }[v.side] : [(v.side.right ?? 0) - (v.side.left ?? 0), (v.side.up ?? 0) - (v.side.down ?? 0)];
     if (!side) throw new Error(who + " side must specify the subject position: left, right, up or down");
@@ -168,11 +166,11 @@
     });
   };
   K.lens = (v, aspect) => {
-    known(v, VIEW, "camera");
+    K.known(v, VIEW, "camera");
     return eyesOf({ o: v, to: [], start: 0 }, 1, 0, 24, aspect).cam[0];
   };
   K.eye = (v, aspect) => K.lens(v, aspect).slice(0, 10);
-  Object.assign(K, { VIEW, known });
+  Object.assign(K, { VIEW });
 
   K.film = () => {
     shoot();
@@ -195,13 +193,15 @@
     const [w, h] = cfg.size ?? [1280, 720], k = draft ? Math.min(1, 640 / Math.max(w, h)) : 1;
     const even = (x) => Math.max(64, Math.round(x * k / 2) * 2), fps = draft ? Math.min(12, cfg.fps ?? 24) : cfg.fps ?? 24;
     const size = [even(w), even(h)], quality = draft ? { spp: 8, denoise: 1, steps: 1, ai: false } : { spp: cfg.spp ?? 16, denoise: 0.7, steps: 4 };
-    const total = K.span = shots.at(-1).end, issues = [], done = [], sim = K.unfold(total);
+    const total = K.span = shots.at(-1).end, issues = [], done = [], shown = new Set(), sim = K.unfold(total);
     if (asked.render === false && engine.call("__out", null) === null) return;
     K.groom(total);
     const air = K.burn(total), wet = K.flow(total, draft), only = engine.call("__only", null);
     if (sim && !draft && !sim.breaks.length && K.wantsBreak) issues.push("No fracture occurred. Impact was too weak; decrease tough");
     if (sim) issues.push(...engine.call("clip.faults", {}).map((x) => x.text));
-    if (K.acting()) issues.push(...K.shortfalls(), ...K.clashes(total).issues);
+    issues.push(...K.diary().filter((r) => r.at >= total && r.at < 1e8).map((r) => (r.what ?? r.act) + " of " + (r.who?.name ?? r.who) + " starts at " + r.at.toFixed(1) + " s, but the film ends at " + total.toFixed(1) + " s"));
+    if (K.acting()) issues.push(...K.shortfalls());
+    if (K.acting() || sim) issues.push(...K.clashes(total).issues);
     const tone = K.tone(shots.filter((s) => !s.clip), size, (s, i) => eyesOf(s, i + 1, 1, fps, size[0] / size[1]).cam);
     let device = "";
     shots.forEach((s, i) => {
@@ -215,9 +215,12 @@
       if (r.resumed) API.forge.echo("Shot " + (i + 1) + ": went on after frame " + r.resumed + " of " + r.frames + " from the run that was stopped");
       if (r.device === "cpu" && K.rivers()) issues.push("Flowing water shows its color and foam only on a graphics card. On the CPU it stays dark");
       if (r.device === "cpu" && wet.sea) issues.push("Light shafts, caustics and fine foam in the sea need a graphics card. On the CPU the sea moves but looks simpler");
+      r.shown.forEach((id) => shown.add(id.split(".shard.")[0]));
       issues.push(...r.issues.map((x) => "Shot " + (i + 1) + ": " + x));
       done.push({ path: r.path, secs: r.secs, fade: only ? 0 : s.fade });
     });
+    const moving = K.all.filter((p) => K.leaf(p) && p.ids && K.moves(p));
+    if (!only && shown.size && moving.length && !moving.some((p) => p.ids.some((id) => shown.has(id)))) issues.push("nothing that moves is ever in the picture: " + [...new Set(moving.map((p) => p.name))].slice(0, 3).join(", ") + ". Point look at it");
     K.dry?.();
     if (!done.length) {
       const drop = [...(sim?.shards ?? []), ...wet.drop];

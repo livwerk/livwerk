@@ -1,3 +1,4 @@
+<!-- world; open world; big landscape; fly over -->
 # Large worlds: terrain, tiles, streaming
 
 A world is a recipe. Every tile follows from the seed and its position, so one tile can be built alone and still match its neighbors. Origin in the middle, meters.
@@ -9,6 +10,7 @@ livwerk run file --out out             picture or film of the part the camera ne
 livwerk world file --out isle          all tiles and isle/world.json; later runs rebuild changed tiles
 
 ## recipe: a small island
+<!-- small island with roads -->
 
 ```js
 import { box, cyl, world } from "livwerk"
@@ -32,6 +34,7 @@ world("isle", {
 ```
 
 ## options: ground, ways, kinds, cover, sites
+<!-- roads; rivers in a world; houses on land -->
 
 - ground.height(x, z); color(p) with p.y, p.slope in degrees, p.near("road") meters to the edge; look adds fine texture.
 - ways: type "road" levels the ground, "river" digs a bed and only runs downhill, "line" leaves it. kind + every sets posts or wall pieces along it, side offsets them. rough 0 to 0.4 frays the edges of a track.
@@ -44,6 +47,7 @@ world("isle", {
 Use only position, cell.seed and world.noise. Counters or other outside state make a tile depend on build order; --check finds that.
 
 ## tiles: export, files, partial updates
+<!-- tiles; streaming; export a world -->
 
 livwerk world file --out isle
   --near x,z,radius    only this area        --tile 0/3/4    one tile: level/column/row
@@ -56,6 +60,7 @@ Level 0 is full detail. Each level above covers four tiles below it; from level 
 In the Playground a script with world() opens in a streaming view: tiles are built around the camera while you fly, F walks, a click opens doors. Exported tiles open the same way at /world?src=<address of world.json>; &budget=600 sets graphics memory in MB. Streaming report shows tiles, memory, waits and slow frames.
 
 ## camera: pictures and films of a world
+<!-- fly through a world -->
 
 render and shot load only the tiles their camera path needs, with detail chosen for the closest moment of the shot, so nothing pops. Give positions with eye and look, or fly along a path at a height above the ground:
 

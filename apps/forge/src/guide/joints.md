@@ -1,3 +1,4 @@
+<!-- joint; moving parts -->
 # Joints
 
 ```
@@ -8,6 +9,7 @@ drawer.against(body.front).rail("front", [0, 0.25])
 Hinge angles in degrees, rail travel in meters. Attached pieces follow. Start open: `{ value: 35 }` as third argument.
 
 ## hinge: doors and drawers
+<!-- door; doors; lid; drawer; drawers; game; open and close -->
 
 ```
 .hinge(side, [min, max], { value })   side: left | right | top | bottom edge of the piece's front. Positive opens toward the front
@@ -31,6 +33,7 @@ box("drawer", { size: [0.46, 0.14, 0.018], mat: { color: "#2f5d50", rough: 0.4 }
 - The GLB carries joints and collision shapes (KHR physics). `.collide(false)` leaves a piece out.
 
 ## assemble: constraints, lids, gears
+<!-- kit assemble; mechanisms; mechanism; fit parts exactly; lid on a chest -->
 
 `assemble(name, pieces, rules)` keeps the first piece still and solves the rest. A rule reads `[moving, fixed]`.
 
@@ -61,6 +64,7 @@ fit: [window, wall.hole("opening")]    or a function ({ width, height, depth }) 
 - Conflicting rules are reported with the distance each misses by.
 
 ## axes: masts, booms, round pivots
+<!-- crane; robot arm; boom -->
 
 - `seat` fixes a hinge along its axis; without it the piece can slide.
 - After `.lay("front")` a cylinder's ends are `.tip` and `.root`.
@@ -89,6 +93,7 @@ const crane = assemble("crane", [base, tower, boom], [
 ```
 
 ## pose: movement and collision
+<!-- does it collide when it turns -->
 
 ```
 crane.pose({ swing: 60 })           set joints

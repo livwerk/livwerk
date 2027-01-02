@@ -13,8 +13,7 @@
   };
   const posed = (p, how, who) => {
     if (!K.isPlain(how)) throw new Error(who + " expects { up: 0.8, spin: 20 }");
-    const odd = Object.keys(how).find((k) => !FIELDS.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + FIELDS.join(", "));
+    K.known(how, FIELDS, who);
     const { spin = 0, lean, grow = 1, glow, hide, ...move } = how;
     return { move: K.offset(move, () => 0, who), spin, lean: K.wordsOf(lean, who + " lean").map(([, d, v]) => [d, Number(v)]), grow, glow, hide: !!hide };
   };

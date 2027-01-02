@@ -1,3 +1,4 @@
+<!-- material; looks; color; paint it -->
 # Materials
 
 ```
@@ -9,6 +10,7 @@ wood({ … }).cut({ w, h, d })         a block you cut, in meters
 Apply with `mat: skin` or `.look(skin)`; share one with `const oak = look(skin)`. A group's `mat` reaches every child without its own.
 
 ## basic: every surface value
+<!-- kit look; shiny; matte; lacquer; glowing; light up; emissive -->
 
 ```
 color   "#rrggbb"
@@ -23,6 +25,7 @@ each    { color: 0.1 } varies the color from piece to piece
 Ready-made: `mat.brass()`, `mat.ceramic({ color })`, `mat.oak()`, `mat.leather()`, `mat.concrete()`, `mat.linen()`; all: `help mat words`, `help api MatSet`.
 
 ## words: ready-made materials
+<!-- ready material; leather; marble; gold; chrome -->
 
 ```
 oak walnut maple pine cherry mahogany teak ash birch ebony   { color, finish: raw satin oiled lacquered }
@@ -36,6 +39,7 @@ ceramic pearl plastic rubber carPaint satin silk velvet emissive
 Sizes are real: grain, pores and threads stay the same on a big or small piece. `clarity`: meters you can see into the water. What each renderer shows: `help styles support`.
 
 ## layers: bricks, dirt, worn edges, patterns
+<!-- bricks; tiles; planks; dirt; rust; moss; worn edges; stains; pattern -->
 
 `on` stacks patterns bottom up. Pattern sizes are **millimeters**, unlike everything else.
 
@@ -65,6 +69,7 @@ hollow, edge           creases, worn edges
 Each layer sets `color`, `rough`, `metal` or `bump` (mm). `mix`: strength; `amount`: share covered.
 
 ## wood: wood, stone, metal and cloth cut from stock
+<!-- kit stock; stock; wood grain; cut stone; brushed metal; woven fabric -->
 
 Describe the stock in millimeters, cut it to the piece in meters, then finish it.
 
@@ -88,6 +93,7 @@ box("cloth", { size: [0.12, 0.006, 0.12] }).look(fabric({ color: "#7d3b3b", thre
 Photo textures: `help assets`.
 
 ## glass: glass, water, see-through
+<!-- window; transparent; see through; clear plastic -->
 
 ```
 mat.glass()    ready-made; also frostedGlass, water, ice

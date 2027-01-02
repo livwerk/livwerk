@@ -4,15 +4,11 @@
   const waters = [], swims = new Map();
   const FPS = 60, G = 9.81;
   const round = (v) => v.map((x) => Math.round(x * 1e5) / 1e5);
-  const known = (o, l, who) => {
-    const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
-  };
 
   const WET = ["depth", "flow", "rough", "foam", "spray", "color", "clear", "chop", "ripple", "cell", "seed", "warm", "port", "mat", "white", "strand", "thread", "veil", "crumb", "gloom", "wake", "brim", "edge", "lift", "skip", "absorb", "scatter", "swell", "rim"];
   API.water = (name, size, o = {}) => {
     if (typeof name !== "string") return API.water("water", name, size);
-    known(o, WET, "water");
+    K.known(o, WET, "water");
     const [w, d] = Array.isArray(size) ? size : [size, size], id = K.fresh("_" + name);
     const p = K.make(name, "mesh", { id }, { mat: undefined });
     Object.assign(p, { own: true, redo: ["mesh.plane", { w, d, cuts: [8, 8] }], scan: true, afloat: true, pool: { ...o, size: [w, d] } });
@@ -32,8 +28,8 @@
   const LEAP = ["at", "up", "far", "spin", "deep", "air", "stiff", "stand"];
   K.swims = (o) => o.swim !== undefined;
   K.launch = (list, o) => {
-    known(o, SWIM, "go swim");
-    for (const l of [].concat(o.leap ?? [])) known(l, LEAP, "swim leap");
+    K.known(o, SWIM, "go swim");
+    for (const l of [].concat(o.leap ?? [])) K.known(l, LEAP, "swim leap");
     for (const p of list) {
       p.afloat = true;
       swims.set(p, { o, track: null });
