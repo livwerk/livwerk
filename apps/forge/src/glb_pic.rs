@@ -1,4 +1,4 @@
-use crate::digest::{Hash, Pack, Sink};
+use crate::digest::{Hash, Sink};
 use crate::glb_out::{Out, Save, reuse};
 use std::sync::Arc;
 use crate::ktx::{Format, write_cover};
@@ -53,6 +53,7 @@ fn across(g: u8) -> [u8; 4] {
 
 struct Job {
     tex: std::sync::Arc<Tex>,
+    sum: u128,
     as_: Kind,
     cut: Option<f32>,
     normal: bool,
@@ -63,7 +64,7 @@ fn job(st: &Stage, name: &str, Save { cover, loose, .. }: &Save) -> Result<Job, 
     let (own, as_) = plain(name);
     st.tex(own)?;
     let cut = if !*cover { None } else { st.mats.values().find_map(|m| match m.alpha { Alpha::Mask(c) if m.base_tex.as_deref() == Some(name) => Some(c), _ => None }) };
-    Ok(Job { tex: st.texs[own].clone(), as_, cut, normal: st.mats.values().any(|m| m.normal_tex.as_deref() == Some(name)), loose: *loose && name.contains(BAKED) })
+    Ok(Job { tex: st.texs[own].clone(), sum: st.texs.digest_of(own).unwrap_or_default(), as_, cut, normal: st.mats.values().any(|m| m.normal_tex.as_deref() == Some(name)), loose: *loose && name.contains(BAKED) })
 }
 
 type Made = (Arc<Vec<u8>>, &'static str, Option<&'static str>);
@@ -76,7 +77,7 @@ fn kept(j: &Job, pic: Pic, store: Option<&crate::keep::Keep>) -> Result<Made, Ap
     if matches!(pic, Pic::Ktx2) {
         h.text(&format!("{} {:?}", false, j.cut));
     }
-    j.tex.put(&mut h);
+    h.bytes(&j.sum.to_le_bytes());
     let key = h.end();
     if let Some(b) = reuse::load(k, ("p", key)) {
         let (mime, ext) = if b.starts_with(&[0xab, b'K', b'T', b'X']) { ("image/ktx2", Some("KHR_texture_basisu")) } else { (if b.starts_with(&[0xff, 0xd8]) { "image/jpeg" } else { "image/png" }, None) };

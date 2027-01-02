@@ -47,8 +47,8 @@ export function natural(source: T.Material, mesh: T.Mesh, live: Live): T.Materia
       const flap = s.y.mul(t.mul(7.3).add(phase.mul(3)).add(at.y.mul(4)).sin()).mul(0.018).mul(gust)
       return way.mul(lean.add(limb)).add(vec3(wind.y.negate(), 0.5, wind.x).mul(flap)).mul(wind.z)
     }), moved = (clock: T.Node) => blown(positionLocal, (clock as Num).mul(wind.w)) as unknown as Tri
-    made.positionNode = once(live, 'sway', () => positionLocal.add(moved(live.clock)) as unknown as Tri)
-    made.mrtNode = once(live, 'sway speed', () => mrt({ velocity: swept(live, positionWorld, modelWorldMatrix.mul(vec4(varying(moved(live.clock).sub(moved(live.past))), 0)).xyz) })) as unknown as T.MRTNode
+    made.positionNode = once(live, 'sway', () => positionLocal.add(moved(live.gust)) as unknown as Tri)
+    made.mrtNode = once(live, 'sway speed', () => mrt({ velocity: swept(live, positionWorld, modelWorldMatrix.mul(vec4(varying(moved(live.gust).sub(moved(live.lull))), 0)).xyz) })) as unknown as T.MRTNode
   }
   if (leaf && heaven) {
     const color = new T.Color(...(leaf.diffuseTransmissionColorFactor ?? [1, 1, 1])), amount = (leaf.diffuseTransmissionFactor ?? 0.4) * 2

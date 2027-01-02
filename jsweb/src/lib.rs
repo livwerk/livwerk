@@ -1,7 +1,7 @@
 #[cfg(target_arch = "wasm32")]
 mod host;
 #[cfg(target_arch = "wasm32")]
-pub use host::video_frame;
+pub use host::{cache_get, cache_has, cache_put, video_frame};
 #[cfg(not(target_arch = "wasm32"))]
 mod external;
 #[cfg(not(target_arch = "wasm32"))]

@@ -38,7 +38,7 @@ export async function generate(input: Project, bytes: Uint8Array, emit?: (s: str
     scripts: realm.run,
     fault: describe,
     print: (fd, text) => logs.push({ level: fd === 1 ? 'log' : 'warn', text }),
-  }, null)
+  })
   realm.kernel = kernel
   Object.assign(realm.vars, vars)
   const main = ROOT + entry

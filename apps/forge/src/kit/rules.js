@@ -12,7 +12,8 @@
   K.slackOf = (p) => {
     if (K.baring) return K.baring;
     const top = K.unit(p), u = top.unit || top.frozen ? top : p.parent ?? p, e = u.unit?.error;
-    return K.detail * (e ? e / 1000 : u.slack ??= API.clamp(Math.max(...K.guessed(() => u.extent)) * u.world().s * 0.00025, 0.00004, 0.001));
+    if (K.feeling && !K.within(u, K.feeling)) K.leans = true;
+    return K.detail * (e ? e / 1000 : API.clamp((u.slack ??= Math.max(...K.guessed(() => u.extent))) * u.world().s * 0.00025, 0.00004, 0.001));
   };
   K.bevel = (p, most, placing) => {
     const r = p.opts.round;

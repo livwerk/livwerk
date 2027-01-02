@@ -1,7 +1,8 @@
+use crate::digest::{In, Out, Pack, Sink};
 use crate::gap::closest;
 use crate::script::Core;
 use crate::mass::{BODIES, Body};
-use crate::solid::Put;
+use crate::solid::{Memo, Put};
 use crate::space::World;
 use crate::stage::Stage;
 use crate::unit;
@@ -10,12 +11,21 @@ use engine_core_mesh::v::*;
 use engine_core_mesh::noise::Rng;
 use std::sync::Arc;
 
+static LEANS: Memo<()> = Memo::new();
+
+fn leant(key: u128, slack: &Value) -> u128 {
+    let mut h = crate::digest::Hash::default();
+    h.text(&format!("{key:x} {slack}"));
+    h.end()
+}
+
 fn hash(core: &Core, a: &Value) -> u128 {
     let mut h = crate::digest::Hash::default();
-    crate::digest::Sink::text(&mut h, a["desc"].as_str().unwrap_or_default());
+    h.word(core.draft as u32 | (core.bare as u32) << 1);
+    h.text(a["desc"].as_str().unwrap_or_default());
     let st = core.ctx.get::<Stage>();
     for o in a["objs"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        crate::digest::Sink::text(&mut h, &format!("{:?}", st.objs.digest_of(o)));
+        h.text(&format!("{:?}", st.objs.digest_of(o)));
     }
     h.end()
 }
@@ -156,14 +166,23 @@ pub fn feel(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
         }
         "scene" => return Ok(json!({"key": format!("{:032x}", scene(core).key)})),
         "has" => {
-            let key = hash(core, a);
-            if BODIES.get(key).is_none() && let Some(l) = a["unit"].as_str().and_then(|k| u128::from_str_radix(k, 16).ok()).and_then(|k| unit::parts(core, k)) {
+            let (any, store) = (hash(core, a), core.keep.as_ref());
+            let key = if a["slack"].is_null() { any } else { leant(any, &a["slack"]) };
+            let leans = LEANS.get(any).is_some() || store.and_then(|k| k.load(k.own(any), "l")).is_some();
+            if BODIES.get(key).is_none() && let Some(l) = store.and_then(|k| k.load(k.own(key), "y")).and_then(|b| Pack::get(&mut In(&b))) {
                 BODIES.put(key, Arc::new(Body::new(key, l)));
             }
-            return Ok(json!({"key": format!("{key:032x}"), "ready": BODIES.get(key).is_some()}));
+            return Ok(json!({"key": format!("{key:032x}"), "ready": BODIES.get(key).is_some(), "leans": leans}));
         }
         "take" => {
-            let key = key_of(a);
+            let mut key = key_of(a);
+            if !a["slack"].is_null() {
+                LEANS.put(key, ());
+                if let Some(k) = &core.keep {
+                    k.save(k.own(key), "l", &[]);
+                }
+                key = leant(key, &a["slack"]);
+            }
             let st = core.ctx.get_mut::<Stage>();
             let names: std::collections::BTreeMap<&str, &str> = a["names"].as_array().into_iter().flatten().filter_map(|p| Some((p[0].as_str()?, p[1].as_str()?))).collect();
             let mut list = Vec::new();
@@ -171,7 +190,12 @@ pub fn feel(core: &mut Core, a: &Value) -> Result<Value, ApiError> {
                 let Some(o) = (if a["copy"] == true { st.objs.peek(id).cloned() } else { st.objs.remove(id) }) else { continue };
                 let spans = st.spans.remove(id).unwrap_or_default();
                 let called = unit::labels(id, &spans, o.copies(), &|k| names.get(k).map(|s| s.to_string()));
-                list.push((o, spans, called));
+                list.push((o, (spans, called)));
+            }
+            if let Some(k) = &core.keep {
+                let mut o = Out::default();
+                list.put(&mut o);
+                k.save(k.own(key), "y", &o.0);
             }
             BODIES.put(key, Arc::new(Body::new(key, list)));
             return Ok(json!({"key": format!("{key:032x}")}));
@@ -285,7 +309,7 @@ pub fn scene(core: &Core) -> Arc<Body> {
         let list = st.objs.iter().map(|(id, o)| {
             let spans = st.spans.get(id).cloned().unwrap_or_default();
             let called = unit::labels(id, &spans, o.copies(), &|k| st.names.get(k).cloned());
-            (o.clone(), spans, called)
+            (o.clone(), (spans, called))
         }).collect();
         Arc::new(Body::new(w.key ^ 0x5CE7E, list))
     })

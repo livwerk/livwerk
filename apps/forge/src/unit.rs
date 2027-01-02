@@ -109,7 +109,6 @@ fn find(core: &mut Core, a: &Value) -> Value {
         if let Some(spans) = st.spans.get(&o) { spans.put(&mut h); }
     }
     let key = h.end();
-    local::link(core, key, false);
     let id = a["id"].as_str().unwrap_or_default().to_string();
     let mut source = "session";
     let cached = || {
@@ -320,14 +319,6 @@ pub fn labels(id: &str, spans: &[(String, u32)], copies: usize, of: &dyn Fn(&str
         let turn = own[..i].iter().filter(|x| **x == s).count();
         of(&label_key(id, s, turn, n)).or_else(|| of(&label_key(id, s, 0, n))).unwrap_or_default()
     }).collect()
-}
-
-pub fn parts(core: &Core, key: u128) -> Option<Vec<(Obj, Vec<(String, u32)>, Vec<String>)>> {
-    let u = core.units.made.get(&key).cloned().or_else(|| MADE.get(key)).or_else(|| core.keep.as_ref()?.load(key, "u").and_then(|b| read(&b)).map(Arc::new))?;
-    MADE.put(key, u.clone());
-    let map: Value = serde_json::from_str(&u.map).ok()?;
-    let tags: BTreeMap<String, String> = map["tags"].as_array()?.iter().map(|t| (format!("{}|{}|{}#{}", t[0], t[1].as_str().unwrap_or_default(), t[2], t[3]), t[4].as_str().unwrap_or_default().to_string())).collect();
-    Some(u.parts.iter().enumerate().map(|(i, p)| (p.obj.clone(), p.spans.clone(), labels(&i.to_string(), &p.spans, p.obj.copies(), &|k| tags.get(k).cloned()))).collect())
 }
 
 pub fn summary(core: &Core) -> Option<String> {

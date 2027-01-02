@@ -80,7 +80,6 @@ function quality(value: typeof run.quality) {
       <div class="flex justify-between gap-2"><strong>{{ run.ms.villa ? 'Villa cache' : run.rough ? 'Draft' : 'Full detail' }}</strong><span>{{ time(run.ms.total) }}</span></div>
       <div v-if="run.draftMs && !run.rough" class="flex justify-between gap-2"><span>First draft</span><span>{{ time(run.draftMs.total) }}</span></div>
       <template v-if="!run.ms.villa">
-        <div class="flex justify-between gap-2"><span>Kernel</span><span>{{ run.ms.warm ? 'Warm' : 'Cold' }}</span></div>
         <div v-if="run.ms.threads" class="flex justify-between gap-2"><span>WASM threads</span><span>{{ run.ms.tasks ? run.ms.threads : 1 }}</span></div>
         <div class="flex justify-between gap-2"><span>Sources prepared</span><span>{{ run.draftMs?.changed ?? run.ms.changed }} / {{ files.paths.length }}</span></div>
         <div v-if="run.ms.reusedModules" class="flex justify-between gap-2"><span>Modules reused</span><span>{{ run.ms.reusedModules }}</span></div>

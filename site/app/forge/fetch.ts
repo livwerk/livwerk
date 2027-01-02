@@ -21,7 +21,7 @@ const get = async (url: string, options?: RequestInit): Promise<Response> => {
   return answer
 }
 
-export const sharedMemory = (pages = 512) => new WebAssembly.Memory({ shared: true, initial: pages, maximum: 65536 })
+export const sharedMemory = () => new WebAssembly.Memory({ shared: true, initial: 512, maximum: 65536 })
 
 const shareable = () => {
   try {

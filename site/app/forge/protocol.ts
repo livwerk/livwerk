@@ -12,7 +12,6 @@ export interface Ask extends Mood {
   id: number
   render?: RenderMode
   preview: boolean
-  cold: boolean
   isolate?: string
   files: Record<string, string>
   scans: Scans
@@ -29,7 +28,7 @@ export type Work = Omit<Ask, 'files'> & { sources: [string, Blob][]; reuse: stri
 
 export type ToWorker =
   | { type: 'open'; module: WebAssembly.Module; kit: string }
-  | { type: 'wake'; tls?: number; shared?: WebAssembly.Memory; seed?: WebAssembly.Memory; threads: number; memory: ArrayBuffer | null; mood: Mood }
+  | { type: 'wake'; shared?: WebAssembly.Memory; cache?: ArrayBufferLike; threads: number; mood: Mood }
   | { type: 'run'; ask: Work }
 
 export interface Failure {
@@ -60,10 +59,8 @@ export type FromWorker =
   | { type: 'frame'; data: VideoFrameData }
   | { type: 'spawn'; id: number; arg: number }
   | { type: 'opened' }
-  | { type: 'back'; memory: ArrayBuffer }
   | { type: 'awake'; version: string; ms: { hydrate: number; boot: number } }
   | { type: 'broken'; text: string }
   | { type: 'stage'; stage: 'link' | 'script' | 'export' }
   | { type: 'log'; log: ForgeLog }
-  | { type: 'done'; outcome: Outcome }
-  | { type: 'kept'; tls?: number; memory: ArrayBuffer | null }
+  | { type: 'done'; outcome: Outcome; cache?: ArrayBuffer }
