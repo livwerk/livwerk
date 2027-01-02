@@ -17,7 +17,7 @@
     const top = head === "hex" ? API.slab("head", { outline: hex(g.flats), depth: g.head, round: g.head * 0.08 }).at([0, 0, 0]) : API.cyl("head", { radius: g.cap, height: g.capHeight, round: mm(0.4) }).at([0, 0, 0]);
     if (head === "socket") top.subtract(API.slab("key", { outline: hex(g.radius * 1.6), depth: g.capHeight }).at([0, g.capHeight * 0.45, 0]));
     const shank = API.cyl("shank", { radius: g.radius, height: length, round: g.radius * 0.2 }).at([0, -length, 0]);
-    return API.group(name, [top, shank], { mat: mat ?? steel(), through: true, spots: { seat: [0, 0, 0], tip: [0, -length, 0], axis: shank.axis } }).port("seat", { axis: shank.axis, seat: shank.top, type: "plug", size: g.radius * 2, play: (g.clearance - g.radius) * 2 });
+    return API.group(name, [top, shank], { mat: mat ?? steel(), through: true, spots: { seat: [0, 0, 0], tip: [0, -length, 0], axis: shank.axis } });
   };
   m.nut = (...args) => {
     const [name, size, o] = named(args, "nut"), { mat } = dims(o, {}), g = m.metric(size);
@@ -45,12 +45,12 @@
     const [name, o] = named(args, "bearing"), { bore, outer, width, balls, mat } = dims(o, { bore: mm(8), outer: mm(22), width: mm(7), balls: 8 }), a = bore / 2, d = outer / 2, wall = (d - a) * 0.28, mid = (a + d) / 2, r = (d - a) / 2 - wall * 0.55;
     const ring = (label, from, to) => API.lathe(label, { profile: [{ radius: from, height: -width / 2 }, { radius: to, height: -width / 2, round: wall * 0.2 }, { radius: to, height: width / 2, round: wall * 0.2 }, { radius: from, height: width / 2 }, { radius: from, height: -width / 2 }] });
     const inner = ring("inner", a, a + wall), outerRing = ring("outer", d - wall, d), set = Array.from({ length: balls }, (_, i) => API.ball("ball", { radius: r, through: true }).center([mid * API.sind(i * 360 / balls), 0, mid * API.cosd(i * 360 / balls)]));
-    return API.group(name, [inner, outerRing, set], { mat: mat ?? steel(), spots: { axis: inner.axis } }).port("bore", { axis: inner.axis, seat: inner.top, type: "plug", size: bore, play: mm(0.05) }).port("seat", { axis: outerRing.axis, seat: outerRing.bottom, type: "plug", size: outer, play: mm(0.05) });
+    return API.group(name, [inner, outerRing, set], { mat: mat ?? steel(), spots: { axis: inner.axis } });
   };
   m.shaft = (...args) => {
     const [name, o] = named(args, "shaft"), { radius, length, chamfer, mat } = dims(o, { chamfer: mm(0.5) }), rod = API.cyl(name, { radius, height: length, mat: mat ?? steel(), round: 0 });
     if (chamfer) rod.edge("top").chamfer(chamfer).edge("bottom").chamfer(chamfer);
-    return rod.port("end", { axis: rod.axis, seat: rod.top, type: "plug", size: radius * 2, play: mm(0.05) });
+    return rod;
   };
   m.flange = (...args) => {
     const [name, o] = named(args, "flange"), { radius, thick, bore, bolts, size, hub, mat } = dims(o, { thick: mm(8), bore: 0, bolts: 4, size: "M6" }), g = m.metric(size), disc = API.cyl(name, { radius, height: thick, mat: mat ?? steel(), round: mm(0.5) });

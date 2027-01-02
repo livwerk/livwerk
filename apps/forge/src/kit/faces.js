@@ -135,7 +135,7 @@
     const s = f.piece ? K.scaleOf(f.piece) / unit : 1;
     return { s, f: { m: f.m, t: f.t, s: 1 / s, flip: false }, size: [0, 1].map((k) => (f.hi[k] - f.lo[k]) * s), mid: [0, 1].map((k) => (f.hi[k] + f.lo[k]) / 2 * s) };
   };
-  K.shaped = (p) => K.relations(p).some((op) => op.kind === "cutout" || op.kind === "boss" || op.kind === "shell");
+  K.featured = (p) => K.relations(p).some((op) => op.kind === "cutout" || op.kind === "boss" || op.kind === "shell");
   K.onPlane = (x, space) => {
     const it = K.faceOf(x), f = x.piece.seen(space), n = V.norm(Fr.dir(f, normalOf(it)));
     return { p: Fr.point(f, it.t), n, m: AXES.map((a) => Fr.dir(f, a)), t: K.tangent(n), who: null, d: Fr.dir(f, x.d) };

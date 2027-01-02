@@ -21,13 +21,13 @@
     if (!q.parent) return { up: null };
     let up = q.parent;
     const list = up;
-    while (up && up.kind === "group" && (up.shell || up.husk || up.name === "pair")) up = up.parent;
+    while (up && up.kind === "group" && (up.husk || up.name === "pair")) up = up.parent;
     if (!up || up.kind !== "group") return { up: up ?? null, inside: !!up, list };
     return { up, name: K.named(up.kids).find(([x]) => x === q || x === K.inner(q)[0])?.[1] };
   };
   const record = (p, method, args) => {
     let path = "", cut = false, lift = 0;
-    for (let q = p; q.kind === "group" && (q.shell || q.husk) && !instances.has(q); q = q.kids[0]) lift++;
+    for (let q = p; q.kind === "group" && q.husk && !instances.has(q); q = q.kids[0]) lift++;
     for (let q = p; q && q !== barrier;) {
       const info = instances.get(q);
       if (info && !(path === "" && KEPT.includes(method))) {
@@ -55,7 +55,7 @@
       const hit = K.pieceAt(p, path);
       if (!hit.piece) throw new Error(told(c) + " has nowhere to go: " + factory + " has no " + hit.missing + (hit.in === p ? "" : " in " + hit.in.name) + ". Available: " + hit.names.slice(0, 12).join(", ") + ". Name the counterpart with map: { " + JSON.stringify(c.path) + ": \"…\" } or drop the change with null");
       let on = hit.piece;
-      for (let i = 0; i < (c.lift ?? 0) && on.parent?.kind === "group" && (on.parent.shell || on.parent.husk); i++) on = on.parent;
+      for (let i = 0; i < (c.lift ?? 0) && on.parent?.kind === "group" && on.parent.husk; i++) on = on.parent;
       try { on[c.method](...c.args); } catch (e) { throw new Error(told(c) + ": " + e.message); }
     }
   };
@@ -138,6 +138,11 @@
     instances.set(p, { ...instances.get(p), born: now });
     return true;
   };
+  K.paramsOf = (p) => {
+    const info = instances.get(p), part = info && K.factories.get(info.factory);
+    return part && Object.fromEntries(Object.entries({ ...part.defaults, ...info.options }).filter(([k]) => part.schema[k] && !K.factoryModel(info.factory).locked(k)));
+  };
+  K.muted = (fn) => { depth++; try { return fn(); } finally { depth--; } };
   K.noteChange = (p, method, args) => { if (!depth && inInstance(p)) record(p, method, args); };
   Object.assign(Piece.prototype, {
     amend(relation, change) {

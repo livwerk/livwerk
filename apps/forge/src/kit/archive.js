@@ -97,7 +97,7 @@
       if (slots.length) out.slots = Object.fromEntries(slots.map(([n, k]) => [n, part(k)]));
       if (p.spots) out.spots = Object.fromEntries(Object.entries(p.spots).map(([k, s]) => [k, s instanceof K.Socket ? { $how: enc({ ...s.how, at: s.how.at }) } : enc(s)]));
       const ports = K.portsOf(p);
-      if (ports.length) out.ports = ports.map(({ owner, ...x }) => enc(x));
+      if (ports.length) out.ports = ports.map(enc);
       const rooms = [...K.openingsOf(p)];
       if (rooms.length) out.openings = rooms.map(([name, r]) => [name, cell(K.cellOf(r))]);
       if (p.mated) {
@@ -139,7 +139,7 @@
         nodes.push({ id, kind: "piece", shape: p.kind === "group" ? "group" : c.born?.title ?? c.kind, recipe: p.unit?.id, revision: p.revision ?? 0, editable: K.controls(p) });
         if (p.parent && name.get(p.parent) !== id) edges.push({ from: name.get(p.parent), to: id, kind: "contains" });
         for (const q of K.followed(p)) edges.push({ from: idOf(q), to: id, kind: "places", how: p.placing?.method });
-        for (const port of K.portsOf(p)) { nodes.push({ id: id + ":" + port.name, kind: "port", type: port.type }); edges.push({ from: id, to: id + ":" + port.name, kind: "offers" }); }
+        for (const port of K.portsOf(p)) { nodes.push({ id: id + ":" + port.name, kind: "port" }); edges.push({ from: id, to: id + ":" + port.name, kind: "offers" }); }
         for (const [kind, j] of Object.entries(p.game ?? {})) if (kind !== "collide") { nodes.push({ id: id + "/" + kind, kind: "joint", type: kind, range: j.range, value: j.value }); edges.push({ from: id + "/" + kind, to: id, kind: "moves" }); }
         for (const rule of p.mated?.rules ?? []) {
           const ends = rule.ends.map((x) => (x instanceof Piece ? x : x?.piece)).filter(Boolean).map((q) => name.get(q) ?? q.name), jid = id + "/" + (rule.name ?? K.toldRule(rule));

@@ -12,6 +12,7 @@
     [["lowpoly", "budget", "detail"], "export settings are not saved"],
     [["state", "toggle", "onClick"], "states and click actions are not saved"],
   ];
+  const ACTS = ["state", "toggle", "onClick", "wave", "blink", "smile", "jump", "grab", "tilt", "shake", "peck", "reach", "lookAt", "sway", "release"];
   const reason = new Map(WHY.flatMap(([l, why]) => l.map((k) => [k, why]))), used = new Map();
   const names = (x, out = new Set()) => {
     if (x instanceof Piece) out.add(x.name);
@@ -44,7 +45,7 @@
     for (const key of reason.keys()) {
       if (typeof API[key] === "function") API[key] = watched(key, API[key], (_, args) => args[0]);
       const own = Piece.prototype[key];
-      if (typeof own === "function" && !["pose", "face"].includes(key)) Piece.prototype[key] = watched(key, own, (self) => self);
+      if (typeof own === "function" && ACTS.includes(key)) Piece.prototype[key] = watched(key, own, (self) => self);
     }
   });
 })();

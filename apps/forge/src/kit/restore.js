@@ -26,7 +26,7 @@
     };
     const look = (x) => {
       if (x.$look) return K.surface(x.$look[0], x.$look[1] ?? undefined);
-      if (x.$stock) { const [kind, spec, how, finish] = x.$stock; return Object.entries(finish).reduce((c, [k, v]) => c[k](v), API[kind](spec).cut(how)); }
+      if (x.$stock) { const [kind, spec, how, finish] = x.$stock; return Object.entries(finish).reduce((c, [k, v]) => c[k](v), Object.assign(API[kind](spec).cut(), { how })); }
       notes.push({ part: "", reason: "material " + x.$mat + " is a photographic asset and was left out" });
       return undefined;
     };
@@ -118,6 +118,7 @@
       const p = part(row.id), f = K.frameOf(row.frame), still = () => { p.how = () => f; p.rest = f.s; p.nudges = []; };
       if (!row.placing || row.mated) return;
       const was = p.placement, { method, args } = row.placing;
+      if (method === "connect") return still(), void notes.push({ part: p.name, reason: "its connection is saved as a fixed position" });
       try {
         const to = args.map(dec);
         p.how = null;

@@ -165,7 +165,7 @@
       relate(p, "fit", { gap, thick: spec.thick }, { room: r });
       return p;
     }
-    const recipe = K.recipeOf(target), make = recipe ? (now) => K.sized(target, recipe, now) : typeof target === "function" ? target : undefined, p = make ? make(words) : target;
+    const recipe = K.recipeOf(target), make = recipe ? (now) => K.fitRecipe(target, recipe, now) : typeof target === "function" ? target : undefined, p = make ? make(words) : target;
     if (!(p instanceof Piece)) throw new Error("fit expects a part. If using a function, return the part");
     if (p.parent) throw new Error(K.say(p) + " already belongs to a group. Fit the group or fit before grouping");
     if (p.nudges.length || p.guest) throw new Error(K.say(p) + " cannot be fitted with offsets or attachments. Use a standalone part");

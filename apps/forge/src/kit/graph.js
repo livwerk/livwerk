@@ -171,7 +171,7 @@
     const keys = Object.keys(o).filter((k) => "value" in Object.getOwnPropertyDescriptor(o, k) && k !== "parent");
     const was = keys.map((k) => {
       const v = o[k];
-      return [k, v, Array.isArray(v) ? [...v] : k === "mated" ? { ...v, values: { ...v.values } } : k === "opts" ? { ...v } : undefined];
+      return [k, v, Array.isArray(v) ? [...v] : k === "mated" && v ? { ...v, values: { ...v.values } } : k === "opts" && v ? { ...v } : undefined];
     });
     return () => {
       for (const k of Object.keys(o)) if (k !== "parent" && !keys.includes(k) && "value" in Object.getOwnPropertyDescriptor(o, k)) delete o[k];

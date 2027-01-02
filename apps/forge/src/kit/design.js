@@ -34,7 +34,7 @@
     cyl: ({ width, height, depth }) => ({ radius: Math.min(width, depth) / 2, height }),
   };
   Object.assign(FITS, { frame: FITS.box, tray: FITS.box, shell: FITS.box, cone: FITS.cyl });
-  K.sized = (target, { title }, words) => {
+  K.fitRecipe = (target, { title }, words) => {
     if (["beam", "post", "rod"].includes(title)) throw new Error("A " + title + " recipe spans two places. Use .between(a, b) or .support(at)");
     return target(FITS[title] ? FITS[title](words) : words);
   };
@@ -56,7 +56,6 @@
     return undefined;
   };
 
-  const TYPES = ["hinge", "slide", "plug", "fixed"];
   const inHost = (host, ref) => {
     let q = ref.piece;
     while (q && q !== host) q = q.parent;
@@ -70,17 +69,14 @@
       return table.get(name);
     }
     if (table.has(name)) throw new Error("Duplicate port: " + name);
-    K.options(target, ["axis", "seat", "type", "size", "play", "range"], "port");
-    const { axis, seat, type = "hinge", size, play, range } = target;
-    if (!(axis instanceof K.Line) || seat !== undefined && !(seat instanceof Spot) || type === "hinge" && !seat) throw new Error("A pivot port needs an axis and a seat");
-    if (!TYPES.includes(type)) throw new Error("port type must be one of " + TYPES.join(", "));
-    for (const ref of [axis, seat]) if (ref) inHost(this, ref);
-    if (size !== undefined) K.dim(size, "port size");
-    if (play !== undefined) K.dim(play, "port play", true);
-    const port = Object.freeze({ name, type, axis, seat, size, play, range, owner: this });
+    K.options(target, ["axis", "seat"], "port");
+    const { axis, seat } = target;
+    if (!(axis instanceof K.Line) || !(seat instanceof Spot)) throw new Error("A pivot port needs an axis and a seat");
+    for (const ref of [axis, seat]) inHost(this, ref);
+    const port = Object.freeze({ name, axis, seat });
     table.set(name, port);
     pivots.set(this, table);
-    K.relate(this, "port", { name, type, size, play }, { ends: seat ? [axis, seat] : [axis] });
+    K.relate(this, "port", { name }, { ends: [axis, seat] });
     return this;
   };
   K.law("port", { plain: true });
@@ -91,34 +87,15 @@
     while (core.husk) core = core.kids[0];
     return { axis: x.axis, face: core.kind === "cylinder" || core.path };
   };
-  const gauge = (x) => x?.size ?? (x?.axis instanceof K.Line ? K.glance(() => x.axis.radius * 2) : 0);
-  const matched = (name, a, b, type) => {
-    for (const x of [a, b]) if (x?.type && x.type !== type) throw new Error("Joint " + name + ": port " + x.name + " is a " + x.type + " port, not " + type);
-    if (a?.size === undefined || b?.size === undefined) return;
-    const gap = Math.abs(gauge(a) - gauge(b)), play = Math.max(a.play ?? 0, b.play ?? 0);
-    if (gap > play + 1e-9) throw new Error("Joint " + name + ": ports measure " + [a, b].map((x) => x.size * 1000 + " mm").join(" and ") + ", beyond the allowed play of " + play * 1000 + " mm");
-  };
   API.hinge = (name, still, moving, { seat, ...o } = {}) => {
     const a = asPort(still), b = asPort(moving);
-    matched(name, a, b, "hinge");
-    const fixedFace = a.face ? still.tip : a.seat, movingFace = b.face ? moving.root : b.seat, faces = seat ?? (fixedFace && movingFace ? [fixedFace, movingFace] : undefined), range = o.range ?? a.range ?? b.range;
-    return { ...o, ...(range && { range }), name, hinge: [b.axis ?? b, a.axis ?? a], ...(faces && { seat: [faces[1], faces[0]] }) };
+    const fixedFace = a.face ? still.tip : a.seat, movingFace = b.face ? moving.root : b.seat, faces = seat ?? (fixedFace && movingFace ? [fixedFace, movingFace] : undefined);
+    return { ...o, name, hinge: [b.axis ?? b, a.axis ?? a], ...(faces && { seat: [faces[1], faces[0]] }) };
   };
   API.slide = (name, still, moving, o = {}) => {
-    const a = asPort(still), b = asPort(moving), range = o.range ?? a.range ?? b.range;
-    matched(name, a, b, "slide");
-    return { ...o, ...(range && { range }), name, rail: [b.axis ?? b, a.axis ?? a] };
+    const a = asPort(still), b = asPort(moving);
+    return { ...o, name, rail: [b.axis ?? b, a.axis ?? a] };
   };
-  API.join = (name, a, b, o = {}) => {
-    if (![a, b].every((x) => TYPES.includes(x?.type))) throw new Error("join connects two ports: join(\"elbow\", arm.port(\"far\"), hand.port(\"near\"))");
-    if (a.type === "hinge") return API.hinge(name, a, b, o);
-    if (a.type === "slide") return API.slide(name, a, b, o);
-    matched(name, a, b, a.type);
-    K.options(o, a.type === "plug" ? ["spin", "gap"] : [], "join");
-    const axes = { name: name + " axis", coaxial: [b.axis, a.axis], spin: a.type === "fixed" ? 0 : o.spin };
-    return a.seat && b.seat ? [axes, { name: name + " seat", mate: [b.seat, a.seat], ...(o.gap !== undefined && { gap: o.gap }) }] : [axes];
-  };
-
   const json = (data) => JSON.parse(JSON.stringify(data, (_, v) => (v instanceof Piece ? v.name : v instanceof Spot || v instanceof Point ? K.labelOf(v) : typeof v === "number" ? +v.toFixed(9) : v)));
   const nameIn = (name) => (q) => name(K.inner(q)[0] ?? q) ?? q.name;
   const anchorsIn = (x, out = []) => {

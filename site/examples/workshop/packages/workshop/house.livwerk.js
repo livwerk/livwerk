@@ -42,10 +42,10 @@ export default ({ width, depth, eaves, pitch, base, chimney, lit, walls, roof, t
   for (const side of [false, true]) for (const s of ends) {
     const [off] = wall(s, side), long = (side ? depth : width) + mm(28), holes = side ? cuts.side : s > 0 ? cuts.front : cuts.back
     for (let i = 0; i < rows; i++) {
-      const y = i * (eaves / rows), hit = holes.filter(([, , a, b]) => y + eaves / rows > a + mm(5) && y < b - mm(5)).sort((a, b) => a[0] - b[0]), stops = [-long / 2, ...hit.flatMap(([x, w]) => [x - w / 2, x + w / 2]), long / 2]
+      const y = i * (eaves / rows), hit = holes.filter(([, , a, b]) => y + eaves / rows > a + mm(5) && y < b - mm(5)).sort((a, b) => a[0] - b[0]), joint = long * (i % 2 ? 0.17 : -0.21), stops = [-long / 2, ...(hit.length ? hit.flatMap(([x, w]) => [x - w / 2, x + w / 2]) : [joint, joint]), long / 2]
       for (let k = 0; k < stops.length; k += 2) {
-        const [a, b] = [stops[k], stops[k + 1]], size = side ? [mm(18), eaves / rows + mm(14), b - a] : [b - a, eaves / rows + mm(14), mm(18)], tilt = { [side ? (s > 0 ? "right" : "left") : s > 0 ? "back" : "front"]: 4 }
-        lap.push(box("board", { size, round: mm(3), mat: clad }).center(side ? [off, base + y + eaves / rows / 2, (a + b) / 2] : [(a + b) / 2, base + y + eaves / rows / 2, off], { lean: tilt }))
+        const [a, b] = [stops[k], stops[k + 1]], size = [b - a, eaves / rows, mm(18)], n = side ? [s, 0, 0] : [0, 0, s], up = [-n[0] * sind(4), cosd(4), -n[2] * sind(4)], out = [n[0] * cosd(4), sind(4), n[2] * cosd(4)], along = [up[1] * out[2] - up[2] * out[1], up[2] * out[0] - up[0] * out[2], up[0] * out[1] - up[1] * out[0]], mid = (a + b) / 2, high = base + y + eaves / rows / 2
+        lap.push({ at: side ? [off, high, mid] : [mid, high, off], size, axes: [along, up, out] })
       }
     }
   }
@@ -71,5 +71,5 @@ export default ({ width, depth, eaves, pitch, base, chimney, lit, walls, roof, t
   }
   const cover = shingle.map((skin, k) => boxes("shingles " + (k + 1), lay.filter((s) => s.kind === k), skin)), cap = ends.map((z) => box("ridge board", { size: [long + mm(20), mm(22), 0.15], round: mm(4), mat: white }).pin([0, ridge + (thick + mm(34)) / cosd(pitch), 0], { by: [0, 0, z * mm(-66)], lean: { [z > 0 ? "front" : "back"]: pitch } }))
   const stack = chimney ? [box("chimney", { size: [0.56, 1.5, 0.5], round: mm(10), mat: stone }).at([-width * 0.3, ridge - 0.85, -0.3], { float: true }), box("chimney cap", { size: [0.68, mm(70), 0.62], round: mm(12), mat: stone }).at([-width * 0.3, ridge + 0.64, -0.3], { float: true })] : []
-  return group("house", [plinth, deck, ...lap, ...posts, ...wins, door, lamp, ...stairs, ...cover, ...cap, ...stack]).measure("ridge", ridge)
+  return group("house", [plinth, deck, boxes("cladding", lap, clad), ...posts, ...wins, door, lamp, ...stairs, ...cover, ...cap, ...stack]).measure("ridge", ridge)
 }

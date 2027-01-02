@@ -261,7 +261,7 @@
     find(space) {
       const p = this.piece;
       if (this.end !== undefined) return this.onPath(space);
-      if (!this.sky && !this.turns.length && !Object.keys(this.off).length && K.shaped(p)) return K.onPlane(this, space);
+      if (!this.sky && !this.turns.length && !Object.keys(this.off).length && K.featured(p)) return K.onPlane(this, space);
       const f = p.seen(space);
       let d = this.sky ? Fr.dirBack(f, Y) : this.d;
       for (const [a, deg] of this.turns) {

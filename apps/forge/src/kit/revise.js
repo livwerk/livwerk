@@ -36,8 +36,9 @@
     return Object.keys(data).length ? data : null;
   };
   const controls = (p) => {
-    if (K.sealed(p)) return [];
-    const out = [], add = (id, kind, fields, data, change, cell) => { let n = id; for (let i = 2; out.some((c) => c.id === n); i++) n = id + "#" + i; if (fields.length) out.push({ id: n, kind, fields, data, change, cell }); };
+    const part = K.paramsOf(p), own = part && [{ id: "part", kind: "part", fields: Object.keys(part), data: part, change: (patch) => p.update(patch) }];
+    if (K.sealed(p)) return own ?? [];
+    const out = own ?? [], add = (id, kind, fields, data, change, cell) => { let n = id; for (let i = 2; out.some((c) => c.id === n); i++) n = id + "#" + i; if (fields.length) out.push({ id: n, kind, fields, data, change, cell }); };
     const cells = [...K.relations(p), ...K.originsOf(p).cells];
     for (const c of cells) add(c.law.as ?? c.kind, c.law.as ?? c.kind, usable(c), c.data, (patch) => amend(c, patch), c);
     const at = p.placing;
@@ -57,8 +58,8 @@
       if (r.joint) add(r.name, r.kind, ["value"], { value: p.mated.values[r.name] }, ({ value }) => { p.pose({ [r.name]: value }); });
       else if (r.value !== undefined || r.gap !== undefined) add(r.name ?? r.kind, r.kind, ["value", "gap"].filter((k) => r[k] !== undefined), r, (patch) => { Object.assign(r, patch); K.touch(p); });
     }
-    const own = sizesOf(p);
-    if (own) add("shape", "shape", Object.keys(own), own, (patch) => K.reshape(p, patch));
+    const size = sizesOf(p);
+    if (size) add("shape", "shape", Object.keys(size), size, (patch) => K.reshape(p, patch));
     return out;
   };
   K.controlsOf = controls;
@@ -123,8 +124,8 @@
   K.revise = (edits) => {
     const list = [].concat(edits), jobs = list.map(choose);
     if (!jobs.length) throw new Error("revise expects design edits: { path, relation, change }");
-    const done = report(K.transact(jobs.map((j) => j.start), () => jobs.forEach((j) => j.run())).updated);
-    jobs.forEach((j, i) => { if (j.piece) K.noteChange(j.piece, "amend", [j.relation, list[i].change]); });
+    const done = report(K.muted(() => K.transact(jobs.map((j) => j.start), () => jobs.forEach((j) => j.run()))).updated);
+    jobs.forEach((j, i) => { if (j.piece && j.relation !== "part") K.noteChange(j.piece, "amend", [j.relation, list[i].change]); });
     return done;
   };
   const direct = K.editScene;
@@ -142,9 +143,9 @@
     return plain(x) ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, swap(v, map)])) : x;
   };
   const differs = (p) => { throw new Error(K.say(p) + " changes its parts at this size, so it cannot be resized in place. Change the value in the script and run again"); };
-  const pairUp = (a, b, map, parts) => {
+  const pairUp = (a, b, map, parts, top) => {
     if (K.instanceOf(a) && K.instanceOf(b)) return parts.push([a, b]);
-    if (a.kind !== b.kind || a.name !== b.name || a.kids.length !== b.kids.length || K.relations(a).filter((op) => !op.data.fills).length !== K.relations(b).length) differs(a);
+    if (a.kind !== b.kind || !top && a.name !== b.name || a.kids.length !== b.kids.length || K.relations(a).filter((op) => !op.data.fills).length !== K.relations(b).length) differs(a);
     map.set(b, a);
     a.kids.forEach((k, i) => pairUp(k, b.kids[i], map, parts));
   };
@@ -161,7 +162,7 @@
   };
   const reconcile = (p, q) => {
     const map = new Map(), cells = new Map(), parts = [];
-    pairUp(p, q, map, parts);
+    pairUp(p, q, map, parts, true);
     for (const [a, b] of parts) map.set(b, a);
     for (const [fresh, old] of map) if (!parts.some(([, b]) => b === fresh)) {
       const ops = K.relations(old).filter((op) => !op.data.fills), next = K.relations(fresh);

@@ -22,23 +22,11 @@
     });
   };
   b.door = (...args) => {
-    const [name, o] = named(args, "door"), { frame, depth, thick, side, open, limit, mat, leaf, handle, metal, play } = dims(o, { frame: mm(45), depth: mm(100), thick: mm(40), side: "left", open: 0, limit: 95, play: mm(3) });
+    const [name, o] = named(args, "door"), { frame, depth, mat, leaf, ...door } = dims(o, { frame: mm(45), depth: mm(100), thick: mm(40), limit: 95, play: mm(3), handle: "knob" });
     return API.recipe((size) => {
-      const deep = Math.min(depth, size.depth), jamb = API.board({ thick: frame, mat }), body = API.frame("frame", { size: [size.width, size.height, deep], left: jamb, right: jamb, top: jamb }).center([0, 0, 0]);
-      const gap = { left: play, right: play, top: play, bottom: play * 2 }, far = side === "left" ? "right" : "left", swing = body.inside.face("front", thick).fit(({ width, height, depth: d }) => {
-        const panel = API.box("leaf", { size: [width, height, d], mat: leaf ?? mat });
-        const grip = handle === false ? [] : [handle?.() ?? API.furniture.knob({ mat: metal ?? API.mat.steel() })].map((p) => p.against(panel.front, { [far]: width / 2 - mm(60), down: height / 2 - 1 }));
-        return API.group("swing", [panel, ...grip], { slots: { body: panel }, float: true });
-      }, { gap });
-      return API.group(name, [body, swing.hinge(side, [0, limit], { value: open * limit })], { slots: { body } });
+      const jamb = API.board({ thick: frame, mat }), body = API.frame("frame", { size: [size.width, size.height, Math.min(depth, size.depth)], left: jamb, right: jamb, top: jamb }).center([0, 0, 0]);
+      return API.group(name, [body, body.inside.face("front", door.thick).fit(API.furniture.door("swing", { mat: leaf ?? mat, ...door }))], { slots: { body } });
     });
-  };
-  b.room = (...args) => {
-    const [name, o] = named(args, "room"), { size, thick, floor, mat, floorMat, openings } = dims(o, { thick: 0.2, floor: 0.15, openings: {} }), [w, h, d] = size;
-    const wall = (side, length) => b.wall(side, { length, height: h, thick, mat, openings: openings[side] });
-    const walls = { front: wall("front", w).at([0, 0, (d - thick) / 2]), back: wall("back", w).at([0, 0, -(d - thick) / 2], { spin: 180 }), left: wall("left", d - 2 * thick).at([(w - thick) / 2, 0, 0], { spin: 90 }), right: wall("right", d - 2 * thick).at([-(w - thick) / 2, 0, 0], { spin: -90 }) };
-    const slab = API.box("floor", { size: [w, floor, d], mat: floorMat ?? mat, round: 0 }).at([0, -floor, 0]);
-    return API.group(name, [slab, ...Object.values(walls)], { slots: { floor: slab, ...walls } });
   };
   b.fill = (wall, recipes) => Object.entries(recipes).map(([label, recipe]) => wall.opening(label).fit(recipe));
   b.railing = (...args) => {

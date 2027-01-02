@@ -134,13 +134,11 @@ declare function pairs<T, R>(list: T[], fn: (a: T, b: T, index: number) => R): P
 declare function cycle<T, R>(list: T[], fn: (a: T, b: T, index: number) => R): Pattern<R>;
 declare function loop<R>(list: Piece[], options: { along: number }, fn: (a: Spot, b: Spot, index: number) => R): Pattern<R>;
 declare function loop<T, R>(list: T[], fn: (a: T, b: T, index: number) => R): Pattern<R>;
-type PortType = "hinge" | "slide" | "plug" | "fixed";
-interface PivotPort { readonly name?: string; readonly type?: PortType; readonly axis: Line; readonly seat?: Spot; readonly size?: number; readonly play?: number; readonly range?: PairSize }
+interface PivotPort { readonly name?: string; readonly axis: Line; readonly seat: Spot }
 interface Piece { port(name: string, port: PivotPort): this; port(name: string): PivotPort; within(x: Piece, o?: At): this }
 type Pivot = Piece | Line | PivotPort;
 declare function hinge(name: string, still: Pivot, moving: Pivot, options?: { range?: PairSize; value?: number; gap?: number; seat?: [End, End] }): Bond;
 declare function slide(name: string, still: Pivot, moving: Pivot, options?: { range?: PairSize; value?: number }): Bond;
-declare function join(name: string, still: PivotPort, moving: PivotPort, options?: { range?: PairSize; value?: number; gap?: number; spin?: number }): Many<Bond>;
 interface SectionSpec { readonly sectionPlan: unique symbol }
 type SectionItem = PanelInput | SectionSpec | SpaceRecipe | ((size: RoomSize) => Piece);
 declare function across(...sections: SectionItem[]): SectionSpec;
@@ -216,7 +214,6 @@ declare var building: {
   wall(name: string, options: { length: number; height?: number; thick?: number; mat?: Look; openings?: Record<string, WallOpening> }): Piece;
   window(options?: { frame?: number; depth?: number; rows?: number; columns?: number; bar?: number; glass?: number; sill?: number; mat?: Look; pane?: Look }): SpaceRecipe;
   door(options?: { frame?: number; depth?: number; thick?: number; side?: "left" | "right"; open?: number; limit?: number; play?: number; mat?: Look; leaf?: Look; metal?: Look; handle?: false | (() => Piece) }): SpaceRecipe;
-  room(name: string, options: { size: V3; thick?: number; floor?: number; mat?: Look; floorMat?: Look; openings?: Partial<Record<"front" | "back" | "left" | "right", Record<string, WallOpening>>> }): Piece;
   fill(wall: Piece, recipes: Record<string, SpaceRecipe>): Piece[];
   railing(name: string, along: PathInput | Where[], options?: RailingOptions): Piece; railing(along: PathInput | Where[], options?: RailingOptions): Piece;
   truss(name: string, lower: PathInput | Where[], upper: PathInput | Where[], options?: TrussOptions): Piece; truss(lower: PathInput | Where[], upper: PathInput | Where[], options?: TrussOptions): Piece;
