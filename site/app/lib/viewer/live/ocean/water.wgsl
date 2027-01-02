@@ -17,10 +17,10 @@ fn sea_coast(p: vec2f, shore: texture_2d<f32>, samp: sampler, area: vec4f) -> ve
     return vec4f(mix(-60.0, c.x, k), mix(1e3, c.y, k), c.zw * k);
 }
 
-fn sea_roll(p: vec2f, coast: vec4f, time: f32, form: vec4f) -> vec3f {
+fn sea_roll(p: vec2f, coast: vec4f, time: f32, form: vec4f) -> vec4f {
     let long = form.y;
     let d = coast.y;
-    if (d > long * 4.0 || d < -long * 0.8) { return vec3f(0.0); }
+    if (d > long * 4.0 || d < -long * 0.8) { return vec4f(0.0); }
     let side = vec2f(-coast.w, coast.z);
     let along = dot(p, side);
     let wave = sea_noise(p * 0.055 + vec2f(time * 0.03, 0.0));
@@ -29,12 +29,21 @@ fn sea_roll(p: vec2f, coast: vec4f, time: f32, form: vec4f) -> vec3f {
     let id = floor(run);
     let strong = form.x * (0.35 + 0.9 * sea_noise(vec2f(along * 0.03 + id * 3.7, id * 1.9))) * (0.6 + 0.6 * wave);
     let grow = smoothstep(long * 3.6, long * 1.3, d) * smoothstep(-long * 0.1, long * 0.5, d);
-    let wide = select(0.17, mix(0.11, 0.045, smoothstep(long * 2.0, long * 0.8, d)), s < 0.0);
+    let wide = select(0.17, mix(0.11, 0.06, smoothstep(long * 2.0, long * 0.8, d)), s < 0.0);
     let crest = exp(-s * s / (wide * wide));
     let broke = smoothstep(long * 1.9, long * 0.7, d);
-    let trail = smoothstep(-0.03, 0.03, s) * exp(-max(s, 0.0) * 4.2) * broke;
-    let lip = exp(-pow((s + 0.01) / 0.035, 2.0)) * smoothstep(long * 2.4, long * 1.3, d);
-    return vec3f(strong * grow * crest, clamp(trail * 1.25 + lip * 0.9, 0.0, 1.0) * smoothstep(-long * 0.8, 0.0, d + long * 0.35), crest * grow);
+    let torn = sea_noise(vec2f(along * 0.45, d * 0.16 + time * 0.3)) * 0.6 + sea_noise(vec2f(along * 1.3, d * 0.5) + id) * 0.4;
+    let trail = smoothstep(-0.02, 0.06, s) * exp(-max(s, 0.0) * mix(7.0, 2.6, torn)) * broke;
+    let lip = smoothstep(0.8, 0.97, crest) * smoothstep(long * 2.4, long * 1.3, d) * smoothstep(0.15, 0.5, torn + strong * 0.12);
+    let over = broke * strong * smoothstep(0.5, 1.0, crest) * select(0.5, 1.0, s < 0.0);
+    let tip = over * 0.22 * smoothstep(0.02, -0.05, s);
+    return vec4f(strong * grow * crest - tip, clamp(trail * (0.55 + torn * 0.8) + lip, 0.0, 1.0) * smoothstep(-long * 0.8, 0.0, d + long * 0.35), crest * grow, over);
+}
+
+fn sea_drift(p: vec2f, shore: texture_2d<f32>, samp: sampler, area: vec4f, time: f32, form: vec4f, beat: f32) -> vec3f {
+    let coast = sea_coast(p, shore, samp, area);
+    let k = smoothstep(0.02, 0.2, sea_roll(p, coast, time, form).z);
+    return vec3f(coast.z, 0.0, coast.w) * k * form.y / form.z * beat;
 }
 
 fn sea_calm(depth: f32, high: f32) -> f32 {
@@ -52,7 +61,7 @@ fn sea_place(p: vec2f, eye: vec3f, time: f32, level: f32, tide: texture_2d_array
     }
     let roll = sea_roll(p, coast, time, form);
     let swash = (sin(time * 6.2831853 / form.z) * 0.5 + 0.5) * form.x * 0.22 * smoothstep(form.y * 0.6, -form.y * 0.3, coast.y);
-    let lean = vec2f(coast.z, coast.w) * roll.z * form.x * 0.55;
+    let lean = vec2f(coast.z, coast.w) * (roll.z * form.x * 0.55 + roll.w * 0.75);
     return vec3f(p.x + o.x * calm + lean.x, level + o.y * calm + roll.x + swash, p.y + o.z * calm + lean.y);
 }
 
@@ -123,8 +132,8 @@ fn sea_shade(spot: vec3f, p: vec2f, dx: vec2f, dy: vec2f, eye: vec3f, uv: vec2f,
         slope += clamp(vec2f(hx - h0.x, hz - h0.x) / e, vec2f(-2.2), vec2f(2.2));
     }
     let v = normalize(eye - spot);
-    let below = eye.y < spot.y;
     var n = normalize(vec3f(-slope.x, 1.0, -slope.y));
+    let below = eye.y < spot.y && dot(n, v) < 0.0 && h0.z < 0.3;
     if (below) { n = -n; }
     let nv0 = dot(n, v);
     if (nv0 < 0.03) { n = normalize(n + v * (0.06 - nv0)); }
@@ -155,7 +164,7 @@ fn sea_shade(spot: vec3f, p: vec2f, dx: vec2f, dy: vec2f, eye: vec3f, uv: vec2f,
     let gone = exp(-absorb * (path + drop * 0.7));
     let crest = smoothstep(-0.2, 1.1, (sea.lift + h0.x * 1.4) / max(form.x, 0.15));
     let thru = pow(max(dot(-v, normalize(sun + vec3f(0.0, -0.35, 0.0))), 0.0), 3.0);
-    let glow = tint * vec3f(0.7, 1.7, 1.45) * beam * lit * (crest * (0.22 + thru * 1.3) + 0.03);
+    let glow = tint * vec3f(0.7, 1.7, 1.45) * (beam * lit * (crest * (0.22 + thru * 1.3) + 0.03) + even * h0.z * 1.2);
     var body = bottom * gone + (deep + glow) * (1.0 - exp(-absorb.g * path * 1.6));
     let spread = clamp(sea.ruffle + 0.0022, 0.0022, 0.35);
     let one_s = sqrt(spread * 0.5);
@@ -176,15 +185,14 @@ fn sea_shade(spot: vec3f, p: vec2f, dx: vec2f, dy: vec2f, eye: vec3f, uv: vec2f,
     let g = 0.5 / max(nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2), 1e-4);
     let glint = min(d * g * (0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0)) * nl, 30.0);
     var c = mix(body, mirror, clamp(fresnel, 0.0, 1.0)) + beam * lit * glint;
-    let grain = sea_noise(p * 2.3 + vec2f(time * 0.1, 0.0)) * 0.5 + sea_noise(p * 6.1 - vec2f(0.0, time * 0.17)) * 0.32 + sea_noise(p * 15.0) * 0.18;
-    let fade = 1.0 / (1.0 + length(eye - spot) * 0.004);
-    let lace = mix(0.5, grain, fade);
+    let blur = max(length(dx), length(dy));
+    let lace = 0.5 + (sea_noise(p * 2.3 + vec2f(time * 0.1, 0.0)) - 0.5) * 0.5 * smoothstep(0.45, 0.1, blur) + (sea_noise(p * 6.1 - vec2f(0.0, time * 0.17)) - 0.5) * 0.36 * smoothstep(0.17, 0.04, blur) + (sea_noise(p * 15.0) - 0.5) * 0.2 * smoothstep(0.07, 0.015, blur);
     let edge = smoothstep(0.55, 0.0, drop) * smoothstep(-0.02, 0.04, drop) * select(0.0, 1.0, coast.y < form.y * 1.5);
     let much = clamp(max(sea.foam * foamy, max(h0.y * min(foamy * 2.0, 1.2), edge * 0.85)), 0.0, 1.0);
     let foam = smoothstep(1.0 - much * 0.86, 1.46 - much * 0.86, lace + much * 0.14) * smoothstep(0.0, 0.1, much);
-    let white = vec3f(0.72, 0.76, 0.78) * (even * (0.5 + 0.55 * lace) + beam * lit * (0.1 + 0.9 * max(dot(n, sun), 0.0)) * 0.3);
+    let white = vec3f(0.72, 0.76, 0.78) * (0.38 + 0.72 * lace) * (even + beam * lit * (0.1 + 0.9 * max(dot(n, sun), 0.0)) * 0.26);
     c = mix(c, white, clamp(foam, 0.0, 0.96));
-    let rim = smoothstep(0.0, 0.07, max(drop, foam * 0.05));
+    let rim = max(smoothstep(0.0, 0.07, drop), foam);
     return vec4f(c, rim);
 }
 

@@ -120,7 +120,7 @@ pub fn clashes(st: &Stage, c: &Cast, from: f32, to: f32, fps: f32, skip: &[Strin
     let scan = Scan::new(st, c);
     let many = (((to - from) * fps).round().max(1.0) as usize).min(3600);
     let time = |k: usize| from + (to - from) * k as f32 / many as f32;
-    let bare: Vec<bool> = c.ids.iter().map(|i| skip.contains(i)).collect();
+    let bare: Vec<bool> = c.ids.iter().map(|i| skip.contains(i) || i.contains(".shard.")).collect();
     let boxes: Vec<Result<(Vec<Xf>, Vec<bool>, Vec<Option<(V3, V3)>>), ApiError>> = crate::par::rows(many as u32 + 1, &|k| {
         let n = scan.now(time(k as usize))?;
         Ok((n.at.clone(), c.ids.iter().map(|i| n.shapes.contains_key(i)).collect(), (0..c.ids.len()).map(|i| scan.bounds(i, &n)).collect()))
@@ -128,7 +128,7 @@ pub fn clashes(st: &Stage, c: &Cast, from: f32, to: f32, fps: f32, skip: &[Strin
     let mut near: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
     for (k, row) in boxes.into_iter().enumerate() {
         let (at, bent, span) = row?;
-        let moved: Vec<usize> = (0..at.len()).filter(|i| (at[*i] != Xf::ID || bent[*i]) && !c.physical(*i) && !bare[*i]).collect();
+        let moved: Vec<usize> = (0..at.len()).filter(|i| (at[*i] != Xf::ID || bent[*i]) && !(bent[*i] && c.physical(*i)) && !bare[*i]).collect();
         for &i in &moved {
             let Some((lo, hi)) = span[i] else { continue };
             for j in (0..at.len()).filter(|j| *j != i && !bare[*j]) {
@@ -154,7 +154,8 @@ pub fn clashes(st: &Stage, c: &Cast, from: f32, to: f32, fps: f32, skip: &[Strin
             return Ok(None);
         }
         let (k, more) = if ties.objs(&c.ids[i], &c.ids[j]) { (2.0, 0.12) } else { (1.4, 0.02) };
-        let limit = (small * 0.04 + 0.001).max(base * k + small * more);
+        let slack = if c.physical(i) || c.physical(j) { small * 0.1 + 0.002 } else { small * 0.04 + 0.001 };
+        let limit = slack.max(base * k + small * more);
         let look = |f: usize| -> Result<(f32, V3), ApiError> {
             let mut out = scan.meets(&[i], &[j], &scan.now(time(f))?);
             for side in [-NUDGE, NUDGE] {

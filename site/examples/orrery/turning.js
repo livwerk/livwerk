@@ -1,14 +1,9 @@
-import { solid } from 'livwerk'
-
 export const pi = Math.PI, tau = 2 * pi
 export const seq = (n, fn) => Array.from({ length: n }, (_, i) => fn(i))
 export const polar = (r, a, x = 0, y = 0) => [x + r * Math.cos(a), y + r * Math.sin(a)]
 export const clock = (a, across, out) => [out * Math.sin(a) + across * Math.cos(a), out * Math.cos(a) - across * Math.sin(a)]
 export const point = ([x, y, z]) => [-x / 1000, (y + 224) / 1000, z / 1000]
 export const blank = () => ({ pos: [], tris: [] })
-export const cast = (name, mesh, mat, crease = 38) => solid(name, {
-  pos: mesh.pos.map(point), tris: mesh.tris.map(([a, b, c]) => [a, c, b]), mat, crease, float: true, through: true,
-})
 
 export function skin(m, rows, loop = true, close = true) {
   const base = m.pos.length, n = rows[0].length

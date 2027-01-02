@@ -6,8 +6,7 @@
   const round = (v) => v.map((x) => Math.round(x * 1e6) / 1e6);
   K.physical = (o) => o.fall || o.break || o.cloth || o.jelly;
   K.drop = (l, o) => {
-    const odd = Object.keys(o).find((k) => !KEYS.includes(k));
-    if (odd) throw new Error("Unknown go physics option for fall, break, cloth or jelly: " + odd + ". Options: " + KEYS.join(", "));
+    K.known(o, KEYS, "go with fall, break, cloth or jelly");
     for (const p of l) {
       p.sim = true;
       p.afloat = true;
@@ -49,8 +48,8 @@
   const GRAB = ["spot", "by", "from", "until"];
   const holds = (pin, p) => (pin === undefined ? [] : [].concat(pin).map((x) => {
     if (!K.isPlain(x) || x.spot === undefined) return place(x, p);
-    const odd = Object.keys(x).find((k) => !GRAB.includes(k)), by = x.by === undefined ? undefined : K.leavesOf(x.by)[0]?.ids?.[0];
-    if (odd) throw new Error(K.say(p) + " pin does not recognize " + odd + ". Use { spot: \"top\", until: 2 } or { spot: \"corners\", by: hand, from: 1, until: 3 }");
+    const by = x.by === undefined ? undefined : K.leavesOf(x.by)[0]?.ids?.[0];
+    K.known(x, GRAB, K.say(p) + " pin", "Use { spot: \"top\", until: 2 } or { spot: \"corners\", by: hand, from: 1, until: 3 }");
     return { ...place(x.spot, p), from: x.from, until: x.until, by };
   }));
   const weight = (p, o) => {
@@ -95,8 +94,8 @@
   const airs = [];
   const FIRE = ["size", "at", "for", "smoke", "heat", "glow", "color", "seed", "k"], SMOKE = ["size", "at", "for", "thick", "color", "seed", "k"];
   const blaze = (fire) => (where, o = {}) => {
-    const l = fire ? FIRE : SMOKE, who = fire ? "fire" : "smoke", odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
+    const l = fire ? FIRE : SMOKE, who = fire ? "fire" : "smoke";
+    K.known(o, l, who);
     airs.push({ fire, where: K.spot(where, "above"), o });
   };
   API.fire = blaze(true);

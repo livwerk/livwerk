@@ -337,7 +337,7 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, mark: &str, a: &Value) 
     out.thumbs.iter().take(3).enumerate().for_each(|(i, t)| paste(&mut strip, t, i as u32 * (tw + 4), 0));
     let pic = path.with_extension("png");
     crate::cmd_io::save_png(&pic, &strip)?;
-    let mut v = json!({"path": path.display().to_string(), "passes": [pic.display().to_string()], "device": device, "compile": crate::gpu::spent() - was, "frames": n, "secs": n as f32 / fps, "spp": spp, "issues": issues, "smart": matches!(&look.rig, Rig::Fast(r) if r.film.as_ref().is_some_and(|f| f.smart())), "cost": out.cost.iter().chain(&look.took).map(|x| (x * 10.0).round() / 10.0).collect::<Vec<f64>>(), "ms": t0.elapsed().as_millis() as u64});
+    let mut v = json!({"path": path.display().to_string(), "passes": [pic.display().to_string()], "device": device, "compile": crate::gpu::spent() - was, "frames": n, "secs": n as f32 / fps, "spp": spp, "issues": issues, "shown": out.watch.shown.iter().filter_map(|i| names.get(*i as usize - 1)).collect::<Vec<_>>(), "smart": matches!(&look.rig, Rig::Fast(r) if r.film.as_ref().is_some_and(|f| f.smart())), "cost": out.cost.iter().chain(&look.took).map(|x| (x * 10.0).round() / 10.0).collect::<Vec<f64>>(), "ms": t0.elapsed().as_millis() as u64});
     if !look.cast.worn.is_empty() {
         v["fur"] = fur;
     }

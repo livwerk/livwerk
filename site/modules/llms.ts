@@ -8,7 +8,7 @@ import { readDocs } from './docs/read'
 export function llms(root: string) {
   const from = join(root, '../apps/forge/src/guide')
   const url = (path: string) => new URL(path, brand.site).href
-  const files = readdirSync(from).filter((f) => f.endsWith('.md')).sort().map((name) => ({ name, text: readFileSync(join(from, name), 'utf8') }))
+  const files = readdirSync(from).filter((f) => f.endsWith('.md')).sort().map((name) => ({ name, text: readFileSync(join(from, name), 'utf8').replace(/^<!--.*-->\n/gm, '') }))
   const title = (text: string, name: string) => /^# (.+)$/m.exec(text)?.[1] ?? basename(name, '.md')
   const more = files.filter((f) => f.name !== 'guide.md').map((f) => `- [${title(f.text, f.name)}](${url('/guide/' + f.name)})`)
   const docs = readDocs(root, defaultLocale).map((d) => `- [${d.title}](${url('/docs/' + d.slug)}): ${d.description}`)

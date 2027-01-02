@@ -1,4 +1,5 @@
-import { tau, clock, blank, cast, turn, band, bevel, rolled, stud, cap, strip } from './turning.js'
+import { cast } from './cast.js'
+import { tau, clock, blank, turn, band, rolled, stud, cap, strip } from './turning.js'
 
 const numerals = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']
 const widths = { X: 13, V: 14, I: 6 }
@@ -53,56 +54,13 @@ export function chapter(p) {
   cast('Railway minutes', marks, p.ink)
   cast('Lozenge indices', indexes, p.brass)
   cast('Roman hours', hours, p.ink)
-}
-
-function pointer(p, a, long, shaft) {
-  const parts = []
-  const outline = blank(), fill = blank(), jewel = blank()
-  const l = long ? 138 : 98, z = long ? 15 : 10, h = long ? 1.9 : 2.4
-  const at = (x, y) => clock(a, x, y)
-  const ring = (r, y, w) => band(outline, r, z, w, h, 48, (u, v, t)=>[...at(u, v+y), t])
-  const r = long ? 5.8 : 8.5, center = l - (long ? 21 : 24)
-  strip(outline, at(0, -9), at(0, center-r+0.9), z, long ? 6 : 8, h, long ? 3.4 : 4.5)
-  strip(fill, at(0, 12), at(0, center-r-1.1), z+h-0.1, long ? 2.6 : 3.9, 0.5, 0.95)
-  ring(r, center, long ? 2.5 : 3.4)
-  const start = center+r-1
-  cap(outline, [at(-2, start), at(0, l), at(2, start)], z, h, 0.11, at(0, start+2), 1.4)
-  if (long) {
-    strip(outline, at(0, -8), at(0, -26), z, 3.9, h, 2.3)
-    ring(5, -30, 2.2)
-    stud(jewel, ...at(0, -30), z, 3.97, 1.7, 20, 0.75)
-    parts.push(cast('Counterweight', jewel, p.ruby))
-  }
-  const name = long ? 'Minute' : 'Hour'
-  parts.push(cast(name, outline, p.polish), cast(name + ' inlay', fill, p.pearl))
-  shaft(name + 'Shaft', 0, 0, long ? 12 : 1, ...parts)
-}
-
-function sweep(p, shaft) {
-  const needle = blank(), gold = blank(), z = 18
-  strip(needle, [0, -27], [0, 137], z, 2.5, 0.86, 1.18)
-  band(needle, 5.4, z, 2.15, 0.86, 36, (x, y, t) => [x, y-32, t])
-  band(gold, 3.96, z, 0.85, 0.96, 36, (x, y, t) => [x, y-32, t])
-  cap(needle, [[-2.3, 127], [0, 140], [2.3, 127], [0, 124]], z, 0.92, 0.12)
-  stud(gold, 0, 128, z+0.9, 1.24, 0.4)
-  shaft('SecondShaft', 0, 0, 720, cast('Second', needle, p.vermilion), cast('Second trim', gold, p.polish))
-}
-
-export function hands(p, hour, minute, shaft) {
-  const sun = blank(), axle = blank(), stone = blank()
+  const sun = blank(), axle = blank()
   for (let i = 0;i < 24;i++) {
     const a = tau*i/24
     cap(sun, [clock(a, -2.1, 12), clock(a, 0, i%2 ? 19 : 26), clock(a, 2.1, 12)], 5, 1.8, 0.08, clock(a, 0, 15), 1.8)
   }
   turn(sun, [[2, 3], [12, 3], [14, 5], [14, 7], [13, 8], [11, 9], [2, 9]], 64)
-  stud(axle, 0, 0, -31, 5.5, 49, 32)
-  stud(axle, 0, 0, 16.4, 9.1, 3.15, 48)
-  turn(sun, rolled(7.3, 19, 1.4, 8), 48)
-  turn(stone, [[0.2, 18], [6, 18], [6, 20], [5.3, 21.5], [3.3, 23], [0.2, 23.1]], 16)
+  stud(axle, 0, 0, -31, 5.5, 50, 32)
   cast('Sunburst', sun, p.brass)
   cast('Pinion', axle, p.polish)
-  cast('Pivot ruby', stone, p.ruby, 12)
-  pointer(p, tau * (hour + minute/60) / 12, false, shaft)
-  pointer(p, tau * minute / 60, true, shaft)
-  sweep(p, shaft)
 }

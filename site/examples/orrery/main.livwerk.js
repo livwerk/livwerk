@@ -1,8 +1,9 @@
 import { look, params, render } from 'livwerk'
-import { drive } from './drive.js'
-import { movement } from './movement.js'
+import { hands } from '@livwerk/clock-hands'
+import { chapter } from './chapter.js'
 import { firmament } from './firmament.js'
-import { chapter, hands } from './chapter.js'
+import { movement } from './movement.js'
+import { train } from './train.js'
 import { casework, meridian, plinth } from './case.js'
 
 const { finish, hour, minute, speed, phase } = params({
@@ -26,17 +27,17 @@ const p = {
   polish: metal(gold, 0.15), light: look({ color: '#ffe8ac', metal: 0.6, rough: 0.29 }),
   ink: look({ color: ink, metal: 0.36, rough: 0.29 }), pearl: enamel('#fff2d5'),
   vermilion: enamel(finish === 'ivory' ? '#b12019' : '#ff5035', 0.1),
+  amber: look({ color: '#f08a24', metal: 0.3, rough: 0.2, coat: 0.5 }),
   ruby: look({ color: '#840925', metal: 0.46, rough: 0.13, coat: 0.56 }),
 }
-casework(p)
+const bed = casework(p)
 meridian(p)
 plinth(p)
 chapter(p)
-const { shaft, run } = drive(speed)
-movement(p, minute, shaft)
+const wheels = movement(p, minute)
 firmament(p, phase)
-hands(p, hour, minute, shaft)
-run()
+const looks = { gold: p.polish, amber: p.amber, pearl: p.pearl, ruby: p.ruby, red: p.vermilion }
+train(bed, wheels, hands(looks, { hour, minute, second: 37, at: [0, 0.224, 0.01] }), speed)
 
 render('studio', {
   name: finish, size: [1760, 1600], spp: 36,

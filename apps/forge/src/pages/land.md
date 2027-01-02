@@ -1,3 +1,4 @@
+<!-- island; erosion; hills; mountain; valley; cliff; grass -->
 # Land: eroded hills, islands, valleys and cliffs
 
 land(name, options) makes one piece of ground with slopes cut by running water, and colors it: rock on steep faces, grass, sand near the sea, snow on top. For worlds of several kilometers use world() instead (help worlds).
@@ -21,10 +22,12 @@ grass, rock, sand  colors
 Scatter trees or stones with crowd() at points you check with level and slope. In the realtime view real grass grows on the green parts, waves break along the shore, and rock and soil get fine detail up close.
 
 ## falls: waterfalls
+<!-- waterfall; water falling down a cliff -->
 
 waterfall(name, { from, to, width, spread, seed }) drops a sheet of water from a lip to its foot. In the realtime view it flows, breaks up on the way down and throws mist.
 
 ## growth: a tree that grows
+<!-- growth; sprout; a plant grows; time lapse -->
 
 Build the tree with ages, then let it sprout.
 

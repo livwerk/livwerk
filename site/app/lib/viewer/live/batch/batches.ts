@@ -3,7 +3,7 @@ import { type Made, coarse } from './coarse'
 import type { Hidden } from './hidden'
 
 const HELD = 1
-const HEAVY = 700
+const HEAVY = 150
 
 interface Entry { batch: T.BatchedMesh; id: number; local?: T.Matrix4; ball: T.Sphere }
 interface Item { node: T.Mesh; entries: Entry[]; seen: boolean; at: T.Matrix4 }
@@ -46,7 +46,7 @@ export class Batches {
     const fine = new Map<T.BufferGeometry, Made>()
     if (detail) await Promise.all([...uses].map(async ([g, n]) => {
       const tris = (g.index?.count ?? g.attributes.position!.count) / 3
-      if (tris < HEAVY || tris * n < 2500) return
+      if (tris < HEAVY || tris * n < (tris < 700 ? 20000 : 2500)) return
       const made = await coarse(g)
       if (made) fine.set(g, made)
     }))

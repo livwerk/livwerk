@@ -5,17 +5,17 @@ section: reference
 order: 3
 ---
 
-Most messages that come from your script end with the file and line, such as `(at lamp.livwerk.js line 12)`. Some add a `Hint` with a help command to run. Without `--out`, a single script reports the same text as JSON, with `code`, `msg` and sometimes `hint`.
+One run lists every mistake it can find, each with its line, such as `line 12: …`. Fix them together. Some add a `Hint` with a help command to run. Without `--out`, a single script reports the same text as JSON, with `code`, `msg` and sometimes `hint`.
 
 ## Names and options
 
 ### Unknown option
 
 ```text
-Error: box “a” has no option colour. Options: size; common options: mat round segs key tags float. See help box
+Error: line 3: box “a” has no option siez (did you mean size?). Options: size; common options: of mat round segs key tags float. See help box
 ```
 
-`box` does not know `colour`. The message lists its own options and the most common shared ones. `look` and the placement methods report typos the same way. Colors belong in `.look({ color })`, not in the shape's options.
+`box` does not know `siez`. The message names the closest option, its own options and the most common shared ones. Materials, placement, films and physics report typos the same way.
 
 ### Unknown part parameter
 
@@ -53,7 +53,7 @@ Error: params: h default value expects 0 … 1, got 2
 
 The value is outside the declared range. The third form means the default itself is outside `min` and `max`.
 
-A `--var` name that the script does not declare is ignored without a message. If a flag seems to do nothing, check its spelling.
+A `--var` name that the script does not declare changes nothing. The run prints a warning with the closest name.
 
 ### Not a color
 

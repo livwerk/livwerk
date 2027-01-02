@@ -17,6 +17,7 @@ export interface StageOptions {
   known: (name: string) => boolean
   onPick?: (id: string, twice: boolean) => void
   embed?: boolean
+  manual?: boolean
   onDisplay?: (info: DisplayInfo) => void
 }
 
@@ -79,7 +80,7 @@ export class Stage {
     el.addEventListener('click', (e) => {
       if (Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) >= 5) return
       const id = this.pick(e)
-      if (options.embed) this.operate(id)
+      if (options.embed && !options.manual) this.operate(id)
       this.options.onPick?.(id, false)
     })
     el.addEventListener('dblclick', (e) => this.options.onPick?.(this.pick(e), true))

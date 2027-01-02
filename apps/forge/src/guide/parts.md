@@ -1,3 +1,4 @@
+<!-- part; reuse something I made -->
 # Parts
 
 ```
@@ -10,6 +11,7 @@ bracket.derive({ reach: 0.3 }).theme({ hardware: "#d3a55b" })
 `part:name` is `parts/name.livwerk.js` beside the script. Read a part's options with `livwerk inspect <file> --describe`, not its source.
 
 ## parameters: adjustable values, comparing variants
+<!-- parameters; param; variable; vary; adjustable size; let the user change a value; compare versions -->
 
 `params({ name: { value, min, max, step, of, unit, note } })` returns the current values.
 
@@ -23,6 +25,7 @@ livwerk vary chair.livwerk.js width=0.4,0.5,0.6 --out variants   # one picture c
 ```
 
 ## files: several files, reusable parts
+<!-- project; script; split into files; several files; reusable part -->
 
 `livwerk run <folder>` starts from `main.livwerk.js`. Component files build one thing around its own origin and return it; only the main file places things.
 
@@ -61,6 +64,7 @@ export default ({ reach, metal }) => {
 - `spots` names places for others: `.on(piece.spot("seat"))`, `.pin(x, { by: "seat" })`.
 
 ## derive: variations of an imported part
+<!-- derive; change somebody's example; change an example; variation; recolor a part -->
 
 `derive` changes defaults, `theme` changes colors by `role`. Both return a new factory; the original and its limits stay.
 
@@ -73,6 +77,7 @@ Long({ reach: 0.15 }).at([0.1, 0, 0])
 ```
 
 ## goals: ask for a result, get the parameters
+<!-- goals; it must be exactly this wide inside -->
 
 ```js
 goals: { drawerWidth: { by: "width", note: "Clear width inside" } }          // on the card
@@ -88,6 +93,7 @@ chest.update({ goals: { drawerWidth: { min: 0.6 } } }); chest.measure("drawerWid
 Each `by` parameter is tried in order, within its range and steps. Out of reach: the error gives the closest value and the parameter that stops it.
 
 ## slots: let others swap a piece
+<!-- slots; swap the knob; exchangeable piece -->
 
 On the card: `slots: { knob: { type: "lamp.knob", note: "Up to 40 mm across" } }`. Replacements arrive as the second argument:
 

@@ -155,7 +155,12 @@ pub fn resolve(spec: &str, from: &Path) -> Result<PathBuf, String> {
         Some(p) => p.export(&sub, false),
         None => {
             let have: Vec<String> = members(home).iter().map(|p| p.name().to_string()).filter(|n| !n.is_empty()).collect();
-            Err(format!("Cannot find package {name} in {}: {}. Install third-party packages with bun add {name}", from.file_name().unwrap_or_default().to_string_lossy(), if have.is_empty() { "no ancestor package.json with workspaces".to_string() } else { format!("workspace packages: {}", have.join(", ")) }))
+            let file = from.file_name().unwrap_or_default().to_string_lossy();
+            Err(if have.is_empty() {
+                format!("Cannot find package {name}, which {file} imports. If {file} was copied out of a larger folder, copy that whole folder (the one with package.json and its packages), or run livwerk pack {file} there and use the zip. A published package: npm install {name}")
+            } else {
+                format!("Cannot find package {name} in {file}. Packages in this folder: {}. A published package: npm install {name}", have.join(", "))
+            })
         }
     }
 }

@@ -1,3 +1,4 @@
+<!-- state; states; button; click; interactive; switch a lamp on; open on click -->
 # Interaction: doors, drawers, buttons, clicks and states
 
 One description for the film, the web viewer and the GLB (`scenes[0].extras.livwerk.interact`): joints with axis and range, what each click does, named states.
