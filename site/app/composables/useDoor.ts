@@ -5,6 +5,7 @@ import { directory } from '~/lib/parts/directory'
 import { playable } from '~/lib/parts/project'
 import { readLink } from '~/lib/share'
 import { readFiles } from '~/lib/zip'
+import { usePrefs } from '~/stores/prefs'
 import { useProject } from '~/stores/project'
 import { useRun } from '~/stores/run'
 
@@ -13,6 +14,7 @@ export function useDoor() {
   const toast = useToast()
   const files = useProject()
   const run = useRun()
+  const prefs = usePrefs()
   const route = useRoute()
   const textOf = useLocaleText()
 
@@ -64,6 +66,12 @@ export function useDoor() {
 
   async function bring(list: File[]) {
     try {
+      const scan = list.find(f => /\.(ply|splat)$/i.test(f.name))
+      if (scan) {
+        run.cloud = await scan.arrayBuffer()
+        prefs.saved.live = true
+        return
+      }
       const { project, skipped } = await readFiles(list)
       if (!project) return toast.add({ title: t('door.noEntry'), color: 'error' })
       enter(project, project.name)

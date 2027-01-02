@@ -9,7 +9,7 @@ export const part = {
   ...WOOD,
 }
 
-export default ({ height: h, seed, lush, detail, stems: trunks }) => {
+export default ({ height: h, seed, lush, detail, stems: trunks, ages }) => {
   const { roll, both, between } = chance(seed), stems = [], crown = []
   for (let n = 0; n < trunks; n++) {
     const tall = h * (n ? between(0.78, 0.92) : 1), away = trunks > 1 ? 0.13 : 0, side = roll() * 60 + n * 130, bend = [both(0.018), both(0.018)]
@@ -25,7 +25,7 @@ export default ({ height: h, seed, lush, detail, stems: trunks }) => {
     crown.push({ at: core(0.95), size: [0.05 * tall, 0.07 * tall, 0.05 * tall], hollow: 0 }, { at: core(0.86), size: [0.075 * tall, 0.06 * tall, 0.075 * tall], hollow: 0 })
   }
   return grow("birch", {
-    seed, height: h, detail, lush, stems, crown, points: 3200, kill: 0.022 * h, base: 0.0155 * h, flare: 0.45, lobes: 0.04, wander: 0.3, sag: 0.24, pull: [0, -0.1, 0], power: 2.15, thin: 0.008,
+    seed, height: h, detail, lush, ages, stems, crown, points: 3200, kill: 0.022 * h, base: 0.0155 * h, flare: 0.45, lobes: 0.04, wander: 0.3, sag: 0.24, pull: [0, -0.1, 0], power: 2.15, thin: 0.008,
     bark: look({ color: "#e4dfd2", rough: 0.78, on: { noise: [150, 16], color: "#2e2a26", mix: 0.5, bump: 1.5 } }).mat,
     tint: { base: [0.3, 0.22, 0.18], mottle: 0.12, layers: [{ y: [-2, -1], color: [3.3, 4.4, 5.2], thick: 0.035 }, { y: [0.11 * h, -0.02 * h], color: [0.32, 0.29, 0.26], wave: [0.06 * h, 2.2] }] },
     leaf: { many: 9000, scale: 0.72, under: 0.014, up: -0.55, spread: 0.9, droop: 0.25 },
