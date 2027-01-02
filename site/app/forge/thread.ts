@@ -9,6 +9,11 @@ self.onmessage = ({ data }: MessageEvent<{ module: WebAssembly.Module; memory: W
       print: () => {},
     }, null, data.memory, true)
   } else {
-    kernel.thread(data.id, data.arg)
+    try {
+      kernel.thread(data.id, data.arg)
+    } catch (error) {
+      console.error('Forge thread', (error as Error)?.stack ?? error)
+      throw error
+    }
   }
 }

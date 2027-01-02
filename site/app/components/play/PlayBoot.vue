@@ -20,6 +20,10 @@ const pct = computed(() => (run.status.stage === 'download' ? (run.status.progre
       <p class="mt-1 text-muted">{{ run.status.message }}</p>
     </div>
     <p v-else-if="files.empty && !run.error" class="max-w-xs text-center text-sm text-toned">{{ t('boot.empty') }}</p>
+    <div v-else-if="run.progress !== null" class="relative w-64 self-end rounded-xl bg-default/95 p-4 text-sm shadow-sm" role="status">
+      <p class="flex justify-between font-medium text-highlighted"><span>{{ t('boot.model') }}</span><span class="figure">{{ f.percent(run.progress) }}</span></p>
+      <div class="mt-2 h-1.5 bg-accented"><span class="block h-full bg-inverted" :style="{ width: `${run.progress * 100}%` }" /></div>
+    </div>
     <div v-else-if="run.booting" class="relative w-64 self-end rounded-xl bg-default/95 p-4 text-sm shadow-sm" role="status">
       <p class="flex justify-between font-medium text-highlighted">
         <span>{{ t(run.status.stage === 'download' ? 'boot.download' : 'boot.start') }}</span>

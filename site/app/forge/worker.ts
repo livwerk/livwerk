@@ -3,6 +3,7 @@ import { diff } from './blocks'
 import { Fault, Graph } from './graph'
 import { Dead, Kernel } from './kernel'
 import type { Work, Failure, FromWorker, Outcome, Spot, ToWorker } from './protocol'
+import { mostKept } from './limits'
 import { type KitFile, Realm } from './realm'
 import { seal } from './seal'
 
@@ -14,7 +15,6 @@ const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 const Reader = (self as unknown as { FileReaderSync?: new () => { readAsArrayBuffer(blob: Blob): ArrayBuffer } }).FileReaderSync
 const reader = Reader && new Reader()
-const MOST = 384 * 1024 * 1024
 const ROOT = '/model/'
 const OUT = '/out'
 
@@ -59,9 +59,10 @@ async function open(message: ToWorker & { type: 'open' }): Promise<void> {
 let video = false
 let launched = 0
 let parallel = false
-function wake({ memory, mood, shared, threads, tls }: ToWorker & { type: 'wake' }): void {
+function wake({ memory, mood, seed, shared, threads, tls }: ToWorker & { type: 'wake' }): void {
   const from = tick()
   parallel = !!shared
+  if (seed && shared) new Uint8Array(shared.buffer).set(new Uint8Array(seed.buffer))
   realm = new Realm(kit, (level, line) => tell({ type: 'log', log: { run, level, text: line } }))
   kernel = new Kernel(
     module,
@@ -118,7 +119,7 @@ const settled = async (work: Promise<unknown>, begun: () => boolean): Promise<vo
 async function script(ask: Work, lap: (name: string) => void): Promise<void> {
   tell({ type: 'stage', stage: 'link' })
   const entry = ROOT + ask.entry
-  const first = kernel.start({ entry, render: ask.render, vars: ask.vars, check: ask.check, sketch: ask.sketch, preview: ask.preview, isolate: ask.isolate, reuse: ask.preview && !ask.check ? ask.reuse.filter(key => key.startsWith('batch:')) : undefined })
+  const first = kernel.start({ entry, render: ask.render, vars: ask.vars, texture: ask.texture, check: ask.check, sketch: ask.sketch, preview: ask.preview, isolate: ask.isolate, reuse: ask.preview && !ask.check ? ask.reuse.filter(key => key.startsWith('batch:')) : undefined })
   if (first.err !== undefined) throw new Fault('raw', { text: first.err }, { file: ask.entry })
   if (ask.render === 'image') realm.initialize()
   graph = new Graph(kernel, entry, ask.invalid, undefined, ask.cold ? undefined : ask.scans)
@@ -235,7 +236,7 @@ async function go(ask: Work): Promise<void> {
   const transfer = outcome.glb ? [outcome.glb] : move
   for (const file of outcome.media ?? []) transfer.push(file.bytes)
   tell({ type: 'done', outcome }, transfer)
-  const keep = !ask.cold && !outcome.failure && !kernel.dead && kernel.bytes <= MOST
+  const keep = !ask.cold && !outcome.failure && !kernel.dead && kernel.bytes <= mostKept
   const memory = keep && !parallel ? kernel.fork() : null
   tell({ type: 'kept', memory, tls: keep && parallel ? kernel.tls : undefined }, memory ? [memory] : [])
 }

@@ -5,6 +5,11 @@ use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::path::Path;
 
+#[cfg(target_feature = "atomics")]
+mod crew;
+#[cfg(target_feature = "atomics")]
+mod room;
+
 thread_local! {
     static RUN: RefCell<Option<Run>> = const { RefCell::new(None) };
     static OUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -50,6 +55,8 @@ pub extern "C" fn out() -> *const u8 {
 pub extern "C" fn boot(ptr: *mut u8, len: usize) -> usize {
     let ask = asked(ptr, len);
     RUN.with(|r| r.borrow_mut().take());
+    #[cfg(target_feature = "atomics")]
+    crew::open();
     tell(Run::boot(&ask).map(|run| {
         RUN.with(|r| *r.borrow_mut() = Some(run));
         web::version()
@@ -89,7 +96,10 @@ pub extern "C" fn log(ptr: *mut u8, len: usize) {
 #[unsafe(export_name = "forge_finish")]
 pub extern "C" fn finish(ptr: *mut u8, len: usize) -> i32 {
     let ask = asked(ptr, len);
-    RUN.with(|r| r.borrow_mut().take()).map_or(1, |run| run.finish(ask["error"].as_str().map(String::from)))
+    let code = RUN.with(|r| r.borrow_mut().take()).map_or(1, |run| run.finish(ask["error"].as_str().map(String::from)));
+    #[cfg(target_feature = "atomics")]
+    crew::rest();
+    code
 }
 
 #[unsafe(export_name = "forge_world")]
@@ -116,7 +126,10 @@ unsafe extern "C" {
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn _Znwm(n: usize) -> *mut u8 {
-    unsafe { malloc(n.max(1)) }
+    let p = unsafe { malloc(n.max(1)) };
+    #[cfg(target_feature = "atomics")]
+    room::reach(p, n);
+    p
 }
 
 #[unsafe(no_mangle)]

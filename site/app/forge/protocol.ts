@@ -11,6 +11,7 @@ export interface Mood { draft: boolean; detail: number | string | null; off: str
 export interface Ask extends Mood {
   id: number
   render?: RenderMode
+  texture?: number
   preview: boolean
   cold: boolean
   isolate?: string
@@ -28,7 +29,7 @@ export type Work = Omit<Ask, 'files'> & { sources: [string, Blob][]; reuse: stri
 
 export type ToWorker =
   | { type: 'open'; module: WebAssembly.Module; kit: string }
-  | { type: 'wake'; tls?: number; shared?: WebAssembly.Memory; threads: number; memory: ArrayBuffer | null; mood: Mood }
+  | { type: 'wake'; tls?: number; shared?: WebAssembly.Memory; seed?: WebAssembly.Memory; threads: number; memory: ArrayBuffer | null; mood: Mood }
   | { type: 'run'; ask: Work }
 
 export interface Failure {

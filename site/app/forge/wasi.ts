@@ -12,6 +12,8 @@ const ALL = 0xffffffffffffffffn
 
 interface Handle { node: Node; path: string; at: number; append: boolean }
 
+const settings = new TextEncoder().encode('RUST_MIN_STACK=8388608\0')
+
 export class Exit extends Error {}
 
 export interface WasiHost {
@@ -94,8 +96,16 @@ export function wasi(host: WasiHost): Record<string, (...args: never[]) => numbe
   return {
     args_sizes_get: zero,
     args_get: () => OK,
-    environ_sizes_get: zero,
-    environ_get: () => OK,
+    environ_sizes_get(count: number, size: number) {
+      view().setUint32(count >>> 0, 1, true)
+      view().setUint32(size >>> 0, settings.length, true)
+      return OK
+    },
+    environ_get(list: number, text: number) {
+      view().setUint32(list >>> 0, text, true)
+      bytes(text, settings.length).set(settings)
+      return OK
+    },
     sched_yield: () => OK,
     clock_res_get: (_id: number, out: number) => (view().setBigUint64(out >>> 0, 1000n, true), OK),
     clock_time_get: (id: number, _precision: bigint, out: number) => (view().setBigUint64(out >>> 0, id === 0 ? host.real() : host.mono(), true), OK),
