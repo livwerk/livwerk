@@ -1,0 +1,6 @@
+{
+  "name": "moon-garden",
+  "private": true,
+  "workspaces": ["packages/*", "../reef/packages/clay"],
+  "livwerk": { "entry": "./main.livwerk.js" }
+}
