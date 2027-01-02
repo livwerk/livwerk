@@ -33,7 +33,7 @@ export const paint = {
   terracotta: look({ name: "terracotta", color: "#a7694a", rough: 0.85, on: [{ noise: 40, color: "#8d5138", mix: 0.5 }] }),
   soil: look({ name: "soil", color: "#2d221a", rough: 0.95 }),
 }
-const plank = (name, color, dark, pale, rough) => look({ name, color, rough, tile: 2.4, size: 4096, on: [{ noise: [22, 900], color: dark, mix: 0.6 }, { noise: [5, 420], color: pale, mix: 0.45 }, { noise: [5, 60], color: dark, mix: 0.25, amount: 0.35 }] })
+const plank = (name, color, dark, pale, rough) => look({ name, color, rough, tile: 1.2, size: 1024, on: [{ noise: [22, 900], color: dark, mix: 0.6 }, { noise: [7.8, 420], color: pale, mix: 0.45 }, { noise: [7.8, 60], color: dark, mix: 0.25, amount: 0.35 }] })
 export const plankLook = {
   oak: plank("oakPlank", "#8a6238", "#65431f", "#a67c4c", 0.36),
   cedar: plank("cedarPlank", "#94603f", "#5f3820", "#b57f56", 0.6),
