@@ -12,7 +12,7 @@ export const paving = (name, stock, { x0, x1, z0, z1, y, size = 1.2, gap = 0.003
     if (skip?.(x, z)) continue
     const put = (sx, sz, inset, low) => {
       const a = sx * (hx - inset), b = sz * (hz - inset), [p, q] = [[a, b], [-b, a], [-a, -b], [b, -a]][turn]
-      uv.push([u0 + size / 2 + p * 0.985, v0 + size / 2 + q * 0.985])
+      uv.push([u0 + size / 2 + p * 0.985, v0 + size / 2 + q * 0.985].map((t) => t + 0.7 * low))
       return pos.push([x + a, y - dip - low, z + b]) - 1
     }
     const rings = [[0, thick], [0, soft], [soft, 0]].map(([inset, low]) => [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sz]) => put(sx, sz, inset, low)))
@@ -45,9 +45,9 @@ export const upstairs = () => {
   floor("studioFloor", rooms.studio, 24)
   const edge = group("galleryEdge", [
     span("nose", [-4.91, ceiling - 0.02, -1.1], [5.91, storey + 0.02, -0.93]),
-    span("wellWest", [well.x0 - 0.03, ceiling - 0.01, well.z0], [well.x0, storey + 0.01, well.z1 - 0.11]),
-    span("wellEast", [well.x1, ceiling - 0.01, well.z0], [well.x1 + 0.03, storey + 0.01, well.z1 - 0.11]),
-    span("wellNorth", [well.x0, ceiling - 0.01, well.z0 - 0.03], [well.x1, storey + 0.01, well.z0]),
+    span("wellWest", [well.x0 - 0.03, ceiling - 0.01, well.z0], [well.x0 + 0.005, storey + 0.01, well.z1 - 0.11]),
+    span("wellEast", [well.x1 - 0.005, ceiling - 0.01, well.z0], [well.x1 + 0.03, storey + 0.01, well.z1 - 0.11]),
+    span("wellNorth", [well.x0, ceiling - 0.01, well.z0 - 0.03], [well.x1, storey + 0.01, well.z0 + 0.005]),
   ])
   edge.material = walnut.cut().polish(0.2)
 }
@@ -79,7 +79,7 @@ export const downlights = () => {
 export const livingPanelling = () => {
   const x = 5.91, y0 = ceiling + 0.02, y1 = storey + 0.6
   slats("panelStrips", walnut, { axis: "z", at: x, face: -1, a: -0.86, b: 7.66, y0: y0 + 0.012, y1, pitch: 0.152, wide: 0.146, deep: 0.018, back: paint.shadow })
-  for (const y of [y0, y1]) span("panelTrim", [x - 0.03, y - 0.006, -0.88], [x - 0.001, y + 0.008, 7.74], bronze.cut().brush(0.2).polish(0.34))
+  for (const y of [y0, y1]) span("panelTrim", [x - 0.03, y - 0.006, -0.88], [x + 0.005, y + 0.008, 7.74], bronze.cut().brush(0.2).polish(0.34))
   const veneer = solid("westVeneer", { pos: [[-4.895, storey + 0.012, -1], [-4.895, storey + 0.012, 7.5], [-4.895, attic - 0.1, 7.5], [-4.895, attic - 0.1, -1]], tris: [0, 2, 1, 0, 3, 2] })
   veneer.material = walnut.cut({ w: 8.5, h: 3.1, grain: "h", leaf: 0.3, match: "book", turn: 0 }).polish(0.2)
 }

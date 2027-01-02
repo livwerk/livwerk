@@ -21,7 +21,7 @@ export default (name = "armchair") => {
     const a = u * 2 * PI, q = sin((v * PI) / 2), front = max(0, cos(a)), base = 0.292 + 0.075 * front ** 1.6, x = sin(a) * base * 1.03 * q, z = cos(a) * base * q + 0.03, dome = max(0, 1 - q ** 5) ** 0.5
     const dip = s > 0 ? 0.02 * Math.exp(-((x / 0.17) ** 2 + ((z - 0.02) / 0.17) ** 2)) : 0
     return [x, 0.385 + s * 0.082 * dome - dip + (s > 0 ? 0.005 * (noise(x * 9, z * 9, 2) - 0.5) : 0), z]
-  }, { flip: s < 0, uv: (u, v) => [sin(u * 2 * PI) * v * 0.33, cos(u * 2 * PI) * v * 0.33] })))
+  }, { flip: s > 0, uv: (u, v) => [sin(u * 2 * PI) * v * 0.33, cos(u * 2 * PI) * v * 0.33] })))
   const welt = Array.from({ length: 80 }, (_, i) => { const a = (i / 80) * 2 * PI, base = 0.292 + 0.075 * max(0, cos(a)) ** 1.6 + 0.002; return [sin(a) * base * 1.03, 0.385, cos(a) * base + 0.03] })
   const bolster = grid(60, 24, (u, v) => {
     const t = u * 2 - 1, a = v * 2 * PI, k = max(0, 1 - abs(t) ** 5) ** 0.5, y = 0.52 + 0.105 * k * sin(a), z = -0.185 + 0.055 * k * cos(a) + 0.12 * (1 - cos(t * 1.1))
@@ -33,7 +33,8 @@ export default (name = "armchair") => {
     tube("seatWelt", { path: welt, section: 0.0038, loop: true, mat: brass }),
     tube("crestWelt", { path: curve2(line(0.037, -0.02), 1), radius: 0.0032, segs: 8, mat: brass }),
     skin("skirt", grid(96, 1, (u, v) => { const a = u * 2 * PI; return [sin(a) * 0.335 * 1.04, 0.06 + 0.285 * v, cos(a) * 0.335] }, { uv: (u, v) => [u * 2.1, v * 0.285] }), velvet),
-    skin("deck", grid(72, 1, (u, v) => { const a = u * 2 * PI, q = 0.335 * (1 - v); return [sin(a) * q * 1.04, 0.345, cos(a) * q] }, { flip: true }), velvet), plinth(0.3, 0.012, 0.062, bronzeTurned, "plinth"), plinth(0.285, 0, 0.012, bronzeTurned, "glide"),
+    skin("underside", grid(72, 1, (u, v) => { const a = u * 2 * PI, q = 0.285 + 0.05 * v; return [sin(a) * q * 1.04, 0.055 + 0.006 * v, cos(a) * q] }), velvet),
+    skin("deck", grid(72, 1, (u, v) => { const a = u * 2 * PI, q = 0.335 * (1 - v); return [sin(a) * q * 1.04, 0.345, cos(a) * q] }), velvet), plinth(0.3, 0.012, 0.062, bronzeTurned, "plinth"), plinth(0.285, 0, 0.012, bronzeTurned, "glide"),
   ])
 }
 void min

@@ -56,7 +56,7 @@ pub fn suns(lat: f32, north: V3) -> Vec<(V3, f32)> {
             if up < 0.12 {
                 continue;
             }
-            let d = add(add(mul(Y, up), mul(north, c * ds - s * dc * fm::cosf(a))), mul(east, -dc * fm::sinf(a)));
+            let d = add(add(mul(Y, up), mul(north, c * ds - s * dc * fm::cosf(a))), mul(east, dc * fm::sinf(a)));
             out.push((norm(d), up));
         }
     }

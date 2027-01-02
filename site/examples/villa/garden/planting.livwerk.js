@@ -30,6 +30,6 @@ export default () => {
     const a = r() * 2 * PI, q = 30 + 70 * r() ** 1.2, x = q * cos(a), z = -4 + q * sin(a)
     if (z < shoreAt(x) - 3 && (Math.abs(x) > 24 || z < -26) && x > -88 && x < 88 && z > -29) list.push({ at: [x, groundAt(x, z) - 0.06, z], spin: 360 * r(), scale: 1 + 1.5 * r(), kind: Math.floor(3 * r()) })
   }
-  crowd("shrubs", kinds, list)
+  crowd("shrubs", kinds, list.filter(({ at: [x, , z] }) => !(x > -13.6 && x < 14.6 && z < 22)))
   crowd("pines", [pine("pineA", 4), pine("pineB", 9)], [[20.5, 12, 0], [27, 19, 1], [31, 6, 0], [-22, 16, 1], [-29, 8, 0], [-34, 19, 1], [38, 14, 1]].map(([x, z, kind], i) => ({ at: [x, groundAt(x, z) - 0.1, z], spin: i * 77, scale: 0.9 + 0.08 * (i % 3), kind })))
 }
