@@ -121,7 +121,6 @@ export class Live {
 
   private apply() {
     const s = this.setting = merge(this.base, this.looks.style?.setting)
-    this.scene.fog = s.haze.density ? new T.FogExp2(s.haze.color, s.haze.density) : null
     this.scene.environmentIntensity = s.environment
     this.camera.near = s.camera.near
     this.camera.far = s.camera.far

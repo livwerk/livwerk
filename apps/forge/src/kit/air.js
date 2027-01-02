@@ -91,10 +91,10 @@
     let made;
     const use = (show = true) => {
       made ??= dome(now);
-      const [r, g, b] = made.sun.rgb, top = Math.max(r, g, b, 1e-6);
-      API.forge.call("film.sky", { yaw: now.sun.azimuth, pitch: now.sun.up, color: [r / top, g / top, b / top], intensity: top, size: 0.6 });
+      const over = Math.min(1, Math.max(0, (now.clouds.cover - 0.55) / 0.4)) * Math.min(1, now.clouds.density), [r, g, b] = made.sun.rgb.map((v) => v * (1 - 0.94 * over * over * (3 - 2 * over))), top = Math.max(r, g, b, 1e-6);
+      API.forge.call("film.sky", { yaw: now.sun.azimuth, pitch: now.sun.up, color: [r / top, g / top, b / top], intensity: top, size: 0.6 + 5 * over });
       API.forge.call("light.envmap", { path: made.path, rotate: 0, gain: 1, background: show ? 0 : false });
-      K.photo = { path: made.path, turn: 0, gain: 1, blur: 0, show, lamps: [{ to: made.sun.to, rgb: [r, g, b], size: 0.6 }] };
+      K.photo = { path: made.path, turn: 0, gain: 1, blur: 0, show, lamps: [{ to: made.sun.to, rgb: [r, g, b], size: 0.6 + 5 * over }] };
     };
     return Object.assign(use, { settings: now });
   };

@@ -14,12 +14,11 @@ export class Lights {
   private key = ''
   private veil?: Heaven
   private fill = new T.HemisphereLight()
-  private bounce = new T.DirectionalLight()
   private lamps: T.PointLight[] = []
   private floor?: T.Mesh<T.CircleGeometry, T.MeshStandardNodeMaterial>
 
   constructor(private scene: T.Scene) {
-    scene.add(this.fill, this.bounce)
+    scene.add(this.fill)
   }
 
   private cast(s: Setting, size: number, heaven?: Heaven, wet = '', light?: (b: T.NodeBuilder) => T.Node<'float'> | undefined) {
@@ -51,7 +50,7 @@ export class Lights {
   set(s: Setting, size: number, dome: Dome, wet?: string, water?: (b: T.NodeBuilder) => T.Node<'float'> | undefined) {
     const { heaven } = dome
     this.cast(s, size, heaven, wet, water)
-    const { sun, fill, bounce } = this, light = s.sun
+    const { sun, fill } = this, light = s.sun
     sun.target.position.set(...light.target)
     if (s.sky.kind === 'air') this.aim(s.sky, light.depth)
     else {
@@ -62,10 +61,6 @@ export class Lights {
     fill.color.set(s.fill.sky)
     fill.groundColor.set(s.fill.ground)
     fill.intensity = s.fill.power
-    bounce.color.set(s.bounce.color)
-    bounce.intensity = s.bounce.power
-    bounce.visible = s.bounce.power > 0
-    bounce.position.set(...s.bounce.from)
     while (this.lamps.length > s.lamps.length) {
       const l = this.lamps.pop()!
       l.removeFromParent()
@@ -130,6 +125,6 @@ export class Lights {
   dispose() {
     this.clear()
     this.drop()
-    for (const l of [this.fill, this.bounce, ...this.lamps]) l.dispose()
+    for (const l of [this.fill, ...this.lamps]) l.dispose()
   }
 }

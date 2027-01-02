@@ -36,9 +36,7 @@ export interface Setting {
   environment: number
   sun: Sun
   fill: { sky: number; ground: number; power: number }
-  bounce: { from: Triple; color: number; power: number }
   lamps: Lamp[]
-  haze: { color: number; density: number }
   floor: { color: number; rough: number; size: number; at: Triple } | null
   turf: { color: number; dry: number; height: number; density: number } | null
   sea?: Sea | null
