@@ -74,9 +74,9 @@
       },
       "mac": {
         "label": "macOS",
-        "platform": "Apple silicon · Untested",
+        "platform": "Apple silicon · macOS 15+ · Untested",
         "head": "Try the untested macOS build",
-        "body": "We compiled this version for Macs with Apple silicon but have not tested it on one. Pictures render on the processor. Put main.livwerk.js in the same folder and run these commands in Terminal. If something breaks, please open an issue on GitHub.",
+        "body": "We compiled this version for Macs with Apple silicon and macOS 15 or later, but have not tested it on one. Pictures render on the processor. Put main.livwerk.js in the same folder and run these commands in Terminal. If something breaks, please open an issue on GitHub.",
         "action": "See the release"
       },
       "npm": {

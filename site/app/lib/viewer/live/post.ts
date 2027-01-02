@@ -6,7 +6,7 @@ import { meter } from './meter'
 import { mirror } from './mirror'
 import { mist } from './mist'
 import { under } from './ocean/under'
-import { type Color, type Frame, type Step, basic } from './steps'
+import { type Color, type Frame, type Step, basic, swept } from './steps'
 import { veil } from './veil'
 
 export const builtin: Record<string, Step> = { ...basic, mirror, mist, under, veil, meter, focus, shutter }
@@ -63,8 +63,7 @@ export class Post {
     const keep = <X extends { dispose(): void }>(item: X) => { this.trash.push(item); return item }
     const main = this.main = keep(pass(scene, camera)).setResolutionScale(scale)
     if (main.renderTarget.depthTexture) live.depth.value = main.renderTarget.depthTexture
-    const a = live.now.mul(vec4(positionWorld, 1)), b = live.before.mul(vec4(positionWorld, 1)), drift = a.xy.div(a.w).sub(b.xy.div(b.w))
-    const targets = mrt({ output, normal: clearOf(() => vec4(normalView, roughness)), velocity: clearOf(o => vec4(still(o) ? drift : velocity, 0, 1)) })
+    const targets = mrt({ output, normal: clearOf(() => vec4(normalView, roughness)), velocity: clearOf(o => still(o) ? swept(live, positionWorld) : vec4(velocity, 0, 1)) })
     for (const name of ['normal', 'velocity']) targets.setBlendMode(name, new T.BlendMode(T.MaterialBlending))
     main.setMRT(targets)
     const color = main.getTextureNode(), next: T.Node[] = [], given: Record<string, T.Node> = {}

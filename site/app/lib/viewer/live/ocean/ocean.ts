@@ -4,6 +4,7 @@ import type { Sea } from '../air/read'
 import { units } from '../air/heaven'
 import type { Live } from '../live'
 import { grain } from '../shadow'
+import { swept } from '../steps'
 import { type Coast, Shore } from './shore'
 import { Manta } from './manta'
 import { School } from './school'
@@ -63,8 +64,6 @@ export class Ocean {
   private form = uniform(new T.Vector4())
   private motes: T.Mesh<T.InstancedBufferGeometry, T.NodeMaterial>
   readonly face: (camera: T.PerspectiveCamera) => void
-  private beat = uniform(0)
-  private last = 0
   private life: { dispose(): void }[] = []
   private stop: () => void
 
@@ -96,8 +95,8 @@ export class Ocean {
       view: live.now, lens, under, depth, sun: heaven.toward, beam: heaven.beam, lit: (live.cover as unknown as T.Node<'vec4'>).x, absorb: this.absorb, tint: this.tint, foamy: float(sea.foam),
       clear_tex: texture(clear), one: texture(domes[0]), two: texture(domes[1]), dome: sampler(domes[0]), flow: heaven.flow, turn: heaven.turn, ground: heaven.ground, stars: heaven.stars, even: heaven.even,
     }))() as unknown as T.Node<'vec4'>
-    const a = live.now.mul(vec4(positionWorld, 1)), b = live.before.mul(vec4(positionWorld.sub(carried({ p, shore: coastLow, samp: holdLow, area: this.area, time: live.clock, form: this.form, beat: this.beat }) as unknown as T.Node<'vec3'>), 1))
-    material.mrtNode = mrt({ normal: vec4(normalView, 0.1), velocity: vec4(a.xy.div(a.w).sub(b.xy.div(b.w)), 0, 1) })
+    const pushed = carried({ p, shore: coastLow, samp: holdLow, area: this.area, time: live.clock, form: this.form, beat: live.clock.sub(live.past) })
+    material.mrtNode = mrt({ normal: vec4(normalView, 0.1), velocity: swept(live, positionWorld, pushed) })
     const { g, face } = sheet(live.grade.grass < 0.5 ? 256 : live.grade.grass < 1 ? 512 : 768)
     this.face = face
     this.mesh = new T.Mesh(g, material)
@@ -108,8 +107,6 @@ export class Ocean {
     this.stop = live.every(() => {
       const { x, z } = live.camera.position
       this.middle.value.set(Math.round(x), Math.round(z))
-      this.beat.value = Math.min(0.1, Math.max(0, live.time - this.last))
-      this.last = live.time
       this.tide.run(live.time)
       this.motes.visible = live.camera.position.y < sea.level
       live.soft.visible = !this.motes.visible

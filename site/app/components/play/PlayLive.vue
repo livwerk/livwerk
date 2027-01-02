@@ -107,6 +107,22 @@ async function draw(bytes: ArrayBuffer | null) {
   } catch (e) { if (mine === generation) failed(e) }
 }
 
+const splats = ref(0)
+async function scan() {
+  if (!stage) return
+  notice.value = ''
+  try {
+    splats.value = await stage.open(run.cloud) ?? 0
+    if (run.cloud) {
+      shown.value = true
+      status.value = 'ready'
+    }
+  } catch (e) {
+    run.cloud = null
+    notice.value = t('live.badSplats', { why: e instanceof Error ? e.message : String(e) })
+  }
+}
+
 const turns = ref(0)
 const handle = computed(() => (turns.value, shown.value && run.selected && stage?.operable(run.selected)) || null)
 function operate() {
@@ -120,7 +136,7 @@ function walk() {
 
 let press: { x: number; y: number } | null = null
 function pick(e: MouseEvent) {
-  if (!stage || !press || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) return
+  if (!stage || !press || run.cloud || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) return
   press = null
   const id = stage.pick(e.clientX, e.clientY)
   run.selected = id
@@ -139,6 +155,7 @@ function look(view: string) {
 watch(camera, name => stage?.look(name))
 watch(() => run.selected, id => stage?.select(id))
 watch(() => run.glb, draw)
+watch(() => run.cloud, scan)
 watch(playing, on => { if (stage) stage.playing = on })
 watch(() => prefs.saved.style, dress)
 watch(() => prefs.saved.quality, q => { if (stage) stage.quality = q as Quality })
@@ -160,6 +177,7 @@ onMounted(async () => {
     stage.quality = prefs.saved.quality as Quality
     status.value = 'prepare'
     run.gpuReady = true
+    if (run.cloud) await scan()
     if (run.glb) await draw(run.glb)
     else if (run.villa) await run.start()
   } catch (e) { failed(e) }
@@ -213,13 +231,14 @@ defineExpose({ look, focus: () => stage?.focus(run.selected), picture: () => sta
       </div>
       <p v-if="notice" role="status" class="absolute inset-x-3 bottom-12 mx-auto w-fit max-w-lg rounded-md bg-black/80 px-3 py-2 text-xs">{{ notice }}</p>
       <div class="absolute start-3 bottom-3 flex gap-1">
+        <button v-if="run.cloud" type="button" class="cursor-pointer rounded-md bg-(--mark) px-3 py-1 text-xs font-semibold text-black" @click="run.cloud = null">{{ t('live.model') }}</button>
         <button v-if="!run.villa" type="button" class="cursor-pointer rounded-md bg-black/70 px-3 py-1 text-xs hover:bg-black" @click="emit('leave')">{{ t('live.leave') }}</button>
         <button v-if="open" type="button" class="cursor-pointer rounded-md px-3 py-1 text-xs" :class="walking ? 'bg-(--mark) text-black' : 'bg-black/70 hover:bg-black'" :aria-pressed="walking" @click="walk">{{ t(walking ? 'live.orbit' : 'live.walk') }}</button>
         <button v-if="handle" type="button" class="cursor-pointer rounded-md bg-(--mark) px-3 py-1 text-xs font-semibold text-black" @click="operate">{{ t(!handle.opens ? 'stage.use' : handle.open ? 'stage.shut' : 'stage.open') }}</button>
         <button v-if="!run.error" type="button" class="cursor-pointer rounded-md bg-black/70 px-3 py-1 text-xs hover:bg-black" @click="toggle">{{ t(expanded ? 'live.shrink' : 'live.expand') }}</button>
       </div>
       <p v-if="walking" class="pointer-events-none absolute start-3 bottom-12 rounded-md bg-black/70 px-3 py-1 text-xs">{{ t('live.steps') }}</p>
-      <p class="figure pointer-events-none absolute end-3 bottom-3 rounded-md bg-black/70 px-3 py-1 text-xs" role="status">WebGPU · {{ run.error ? t('live.last') : run.running ? label : t('stage.tris', { n: run.report?.tris.toLocaleString() ?? 0 }, run.report?.tris ?? 0) }}</p>
+      <p class="figure pointer-events-none absolute end-3 bottom-3 rounded-md bg-black/70 px-3 py-1 text-xs" role="status">WebGPU · {{ run.cloud ? t('live.splats', { n: splats.toLocaleString() }) : run.error ? t('live.last') : run.running ? label : t('stage.tris', { n: run.report?.tris.toLocaleString() ?? 0 }, run.report?.tris ?? 0) }}</p>
     </template>
   </section>
 </template>

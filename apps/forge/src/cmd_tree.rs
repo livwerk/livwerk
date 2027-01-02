@@ -56,9 +56,7 @@ fn rounded(mut m: Mesh, k: f32) -> Mesh {
         return m;
     }
     use engine_core_mesh::v;
-    let mid = v::mul(m.pos.iter().fold([0.0; 3], |s, p| v::add(s, *p)), 1.0 / m.pos.len() as f32);
-    for (p, n) in m.pos.iter().zip(m.nrm.iter_mut()) {
-        let out = v::norm_or(v::sub(*p, mid), v::Y);
+    for (out, n) in crate::tree_age::outward(&m.pos, |_| 1.0).into_iter().zip(m.nrm.iter_mut()) {
         let own = if v::dot(*n, out) < 0.0 { v::mul(*n, -1.0) } else { *n };
         *n = v::norm_or(v::add(v::mul(out, k), v::mul(own, 1.0 - k)), out);
     }
@@ -86,10 +84,11 @@ fn build(a: &Value) -> Result<(Mesh, Value), ApiError> {
     let stubs = rows(&a["stubs"]).iter().map(|s| Stub { high: n(s, "high", 0.2 * h), dir: list(&s["dir"], [1.0, 0.2, 0.0]), r: n(s, "r", 0.005 * h), long: n(s, "long", 0.06 * h) }).collect();
     let w = Wood { seed, fine: n(a, "fine", 1.0).clamp(0.05, 4.0), thin: n(a, "thin", 0.0), tile: n(a, "tile", 0.8).max(0.01), flare: n(a, "flare", 0.5), roots: n(a, "roots", 5.0), lobes: n(a, "lobes", 0.07), tint: tint(&a["tint"]), claws, stubs };
     let mut out = wood(&w, &nodes, args::s(a, "bark", "bark")).done(80.0, wind);
-    let trunk = out.nv();
     let (l, t) = (&a["leaf"], &a["twigs"]);
+    let round = n(l, "round", 0.0).clamp(0.0, 1.0) as f32;
     let many = n(l, "many", 3000.0).clamp(0.0, 200000.0);
     let spots = if l.is_object() { sites(&nodes, many as usize, seed, n(l, "under", 0.002 * h), n(l, "spread", 1.1), n(l, "up", 0.0), &clear) } else { Vec::new() };
+    let mut green = 0..0;
     let mut count = json!({"nodes": nodes.len(), "wood": out.nt(), "leaf": 0, "twigs": 0});
     if l.is_object() {
         let cells: Vec<Cell> = rows(&l["cells"]).iter().map(|c| Cell { uv: list(&c["uv"], [0.0, 0.0, 1.0, 1.0]), size: list(&c["size"], [0.3; 2]), at: list(&c["at"], [0.0, 0.15, 0.0]), right: list(&c["right"], [1.0, 0.0, 0.0]), up: list(&c["up"], [0.0, 1.0, 0.0]) }).collect();
@@ -105,8 +104,9 @@ fn build(a: &Value) -> Result<(Mesh, Value), ApiError> {
             let colors: Vec<P> = rows(&l["colors"]).iter().map(|c| list(c, [1.0; 3])).collect();
             flecks(&spots, (share.unwrap_or(1.0) * real / (edge * edge) + 0.5).floor().min(400000.0) as usize, edge, if colors.is_empty() { &[[0.12, 0.2, 0.05], [0.24, 0.33, 0.09]] } else { &colors }, look.deep, seed, mat)
         }.done(60.0, wind);
-        let leaf = rounded(leaf, n(l, "round", 0.0).clamp(0.0, 1.0) as f32);
+        let leaf = rounded(leaf, round);
         count["leaf"] = json!(leaf.nt());
+        green = out.nv()..out.nv() + leaf.nv();
         out.append(&leaf, Xf::ID);
     }
     if t.is_object() {
@@ -118,7 +118,7 @@ fn build(a: &Value) -> Result<(Mesh, Value), ApiError> {
     }
     let many = args::u(a, "grow", 0).min(24);
     if many > 0 {
-        crate::tree_age::ages(&nodes, &mut out, trunk, h, many);
+        crate::tree_age::ages(&nodes, &mut out, green, round, h, many);
     }
     Ok((out, count))
 }

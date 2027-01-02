@@ -1,7 +1,8 @@
 import * as T from 'three/webgpu'
-import { Fn, attribute, int, instanceIndex, ivec2, mat4, mix, mrt, normalLocal, positionGeometry, storage, textureLoad, transformNormalToView, uniform, vec4 } from 'three/tsl'
+import { Fn, attribute, int, instanceIndex, ivec2, mat4, mix, mrt, normalLocal, positionGeometry, positionWorld, storage, textureLoad, transformNormalToView, uniform, varying, vec4 } from 'three/tsl'
 import { type Made, coarse } from './batch/coarse'
 import type { Live } from './live'
+import { swept } from './steps'
 
 type Mat = T.Node<'mat4'>
 export interface Member { matrix: T.Matrix4; phase?: number; speed?: number }
@@ -69,7 +70,7 @@ export class Crowd {
   }
 
   private add(mesh: T.Mesh, model: { root: T.Object3D; clips?: T.AnimationClip[] }, fine: Made | null, level: number) {
-    const { renderer, clock } = this.live
+    const { renderer, clock, past } = this.live
     const library = renderer.library as unknown as { fromMaterial(m: T.Material): T.NodeMaterial }
     const material = library.fromMaterial(mesh.material as T.Material).clone()
     const place = uniform(mesh.matrixWorld.clone())
@@ -96,10 +97,8 @@ export class Crowd {
       return m.mul(vec4(positionGeometry, 1)).xyz
     })() as unknown as T.Node<'vec3'>
     material.normalNode = transformNormalToView(normalLocal)
-    const then = body(clock.sub(this.step) as unknown as T.Node<'float'>, before).mul(vec4(positionGeometry, 1)).toVarying('crowdThen')
-    const here = body(clock as unknown as T.Node<'float'>, world).mul(vec4(positionGeometry, 1)).toVarying('crowdHere')
-    const a = this.live.now.mul(here), b = this.live.before.mul(then)
-    material.mrtNode = mrt({ velocity: vec4(a.xy.div(a.w).sub(b.xy.div(b.w)), 0, 1) })
+    const spot = (at: T.Node, where: T.Node) => body(at as T.Node<'float'>, where).mul(vec4(positionGeometry, 1)).xyz
+    material.mrtNode = mrt({ velocity: swept(this.live, positionWorld, varying(spot(clock, world).sub(spot(past, before)))) })
     const shape = new T.InstancedBufferGeometry()
     const source = fine?.geometry ?? mesh.geometry
     for (const [name, value] of Object.entries(source.attributes)) shape.setAttribute(name, value)
@@ -114,13 +113,8 @@ export class Crowd {
     this.root.add(copy)
   }
 
-  private step = uniform(1 / 60)
-  private time = 0
-
   private pack() {
     const { frustum, position, hidden } = this.live.eye, far = new T.Sphere(), now = this.now.array as Float32Array, old = this.old.array as Float32Array, beat = this.beat.array as Float32Array
-    this.step.value = Math.max(0, this.live.time - this.time)
-    this.time = this.live.time
     const seen: { m: Member; d: number }[] = []
     for (const m of this.members) {
       far.copy(this.ball).applyMatrix4(m.matrix)

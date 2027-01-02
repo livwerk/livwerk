@@ -1,6 +1,0 @@
-export { Crowd } from './crowd'
-export { Plume } from './plume'
-export { School } from './ocean/school'
-export { Manta } from './ocean/manta'
-export { Meadow } from './grass'
-export { readSplats, splatsOf } from './splats'

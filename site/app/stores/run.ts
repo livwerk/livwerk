@@ -43,6 +43,7 @@ export const useRun = defineStore('run', () => {
   const stale = ref(false)
   const since = ref(0)
   const glb = shallowRef<ArrayBuffer | null>(null)
+  const cloud = shallowRef<ArrayBuffer | null>(null)
   const report = shallowRef<ForgeReport | null>(null)
   const checked = shallowRef<ForgeReport | null>(null)
   const rough = ref(false)
@@ -113,6 +114,7 @@ export const useRun = defineStore('run', () => {
 
   function resetView() {
     glb.value = null
+    cloud.value = null
     report.value = null
     checked.value = null
     rough.value = false
@@ -340,5 +342,5 @@ export const useRun = defineStore('run', () => {
   const warnings = computed<string[]>(() => (error.value ? [] : (checked.value?.warnings ?? [])))
   const booting = computed(() => ['download', 'boot'].includes(status.value.stage) && !version.value)
 
-  return { target, quality, phase, draftMs, preview, villa, gpuReady, progress, status, version, running, stale, since, glb, report, rough, error, ms, logs, selected, spot, types, owner, initialDirection, initialSheet, sheet, checked, issues, warnings, booting, boot, start, live, soon, finest, render, stop, clear, shutdown, goto, gotoPart }
+  return { target, quality, phase, draftMs, preview, villa, gpuReady, progress, status, version, running, stale, since, glb, cloud, report, rough, error, ms, logs, selected, spot, types, owner, initialDirection, initialSheet, sheet, checked, issues, warnings, booting, boot, start, live, soon, finest, render, stop, clear, shutdown, goto, gotoPart }
 })

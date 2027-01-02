@@ -1,9 +1,10 @@
 import * as T from 'three/webgpu'
-import { Fn, attribute, bumpMap, cameraPosition, float, materialColor, materialRoughness, max, mix, mx_noise_float, normalWorld, normalWorldGeometry, output, positionGeometry, positionLocal, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
+import { Fn, attribute, bumpMap, cameraPosition, float, materialColor, materialRoughness, max, mix, modelWorldMatrix, mrt, mx_noise_float, normalWorld, normalWorldGeometry, output, positionGeometry, positionLocal, positionWorld, smoothstep, uniform, varying, vec3, vec4 } from 'three/tsl'
 import { falling, shining } from './fall'
 import type { Live } from './live'
 import { pane } from './pane'
 import { sunlit } from './shadow'
+import { swept } from './steps'
 
 type Num = T.Node<'float'>
 type Tri = T.Node<'vec3'>
@@ -36,16 +37,18 @@ export function natural(source: T.Material, mesh: T.Mesh, live: Live): T.Materia
     return made
   }
   if (sway) {
-    const wind = live.wind, t = live.clock.mul(wind.w) as unknown as Num, way = vec3(wind.x, 0, wind.y)
-    made.positionNode = once(live, 'sway', () => Fn(() => {
-      const s = attribute<'vec3'>('_sway', 'vec3'), at = positionLocal.toVar(), tall = positionGeometry.y.max(0).mul(0.1)
+    const wind = live.wind, way = vec3(wind.x, 0, wind.y)
+    const blown = Fn(([at, t]: [Tri, Num]) => {
+      const s = attribute<'vec3'>('_sway', 'vec3'), tall = positionGeometry.y.max(0).mul(0.1)
       const wide = at.x.mul(wind.x).add(at.z.mul(wind.y)), phase = s.z.mul(6.2831853)
       const gust = wide.mul(0.12).sub(t.mul(1.1)).sin().mul(0.5).add(wide.mul(0.047).sub(t.mul(0.53)).add(at.x.mul(0.05)).sin().mul(0.5)).add(1.1)
       const lean = tall.mul(tall).mul(0.05).mul(gust)
       const limb = s.x.mul(t.mul(1.9).add(phase).sin().mul(0.6).add(gust)).mul(0.1)
       const flap = s.y.mul(t.mul(7.3).add(phase.mul(3)).add(at.y.mul(4)).sin()).mul(0.018).mul(gust)
-      return at.add(way.mul(lean.add(limb)).add(vec3(wind.y.negate(), 0.5, wind.x).mul(flap)).mul(wind.z))
-    })() as unknown as Tri)
+      return way.mul(lean.add(limb)).add(vec3(wind.y.negate(), 0.5, wind.x).mul(flap)).mul(wind.z)
+    }), moved = (clock: T.Node) => blown(positionLocal, (clock as Num).mul(wind.w)) as unknown as Tri
+    made.positionNode = once(live, 'sway', () => positionLocal.add(moved(live.clock)) as unknown as Tri)
+    made.mrtNode = once(live, 'sway speed', () => mrt({ velocity: swept(live, positionWorld, modelWorldMatrix.mul(vec4(varying(moved(live.clock).sub(moved(live.past))), 0)).xyz) })) as unknown as T.MRTNode
   }
   if (leaf && heaven) {
     const color = new T.Color(...(leaf.diffuseTransmissionColorFactor ?? [1, 1, 1])), amount = (leaf.diffuseTransmissionFactor ?? 0.4) * 2

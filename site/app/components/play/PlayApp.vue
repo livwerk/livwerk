@@ -200,7 +200,7 @@ onBeforeUnmount(() => {
     <PlayExamples v-model:open="showExamples" />
     <PlayShare v-model:open="showShare" />
     <PlayKeys v-model:open="showKeys" />
-    <input ref="picker" type="file" multiple accept=".zip,.js,.mjs,.ts,.json" class="hidden" @change="chosen">
+    <input ref="picker" type="file" multiple accept=".zip,.js,.mjs,.ts,.json,.ply,.splat" class="hidden" @change="chosen">
     <div v-if="dragging" class="pointer-events-none absolute inset-2 z-50 grid place-items-center border-2 border-inverted bg-default/85 text-lg font-semibold text-highlighted">{{ t('door.drop') }}</div>
   </div>
 </template>
