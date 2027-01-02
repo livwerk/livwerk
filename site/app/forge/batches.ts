@@ -20,7 +20,7 @@ function shift(refs: Index | undefined, offset: number) {
   if (refs && offset) for (const key of Object.keys(refs)) refs[key] = refs[key]! + offset
 }
 
-export function join(parts: ArrayBuffer[]) {
+export function join(parts: ArrayBuffer[], view?: unknown) {
   if (parts.length === 1) return parts[0]!
   const roots: number[] = []
   const doc: Part = { scenes: [{ nodes: roots }], nodes: [], meshes: [], materials: [], accessors: [], bufferViews: [] }
@@ -68,7 +68,7 @@ export function join(parts: ArrayBuffer[]) {
   })
   if (used.size) doc.extensionsUsed = [...used]
   if (required.size) doc.extensionsRequired = [...required]
-  const text = encode.encode(JSON.stringify({ asset: { version: '2.0', generator: 'Livwerk' }, scene: 0, ...doc, buffers: [{ byteLength: length }] }))
+  const text = encode.encode(JSON.stringify({ asset: { version: '2.0', generator: 'Livwerk', extras: { livwerk: { view } } }, scene: 0, ...doc, buffers: [{ byteLength: length }] }))
   const padded = Math.ceil(text.length / 4) * 4
   const bytes = new Uint8Array(28 + padded + length)
   const head = new DataView(bytes.buffer)

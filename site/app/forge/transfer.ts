@@ -7,6 +7,7 @@ export class Frame {
   private parts = new Map<string, Uint8Array>()
   private order: string[] = []
   private last: ArrayBuffer | null = null
+  private view = ''
 
   keys() {
     return [...this.parts, ...this.history].filter(([, data]) => data.byteLength).map(([key]) => key)
@@ -33,7 +34,7 @@ export class Frame {
     }
   }
 
-  accept({ blocks, glb, ms, split }: Outcome) {
+  accept({ blocks, glb, ms, split, report }: Outcome) {
     if (!blocks) {
       ms.sentBytes = ms.glbBytes = glb?.byteLength ?? 0
       this.remember(new Map())
@@ -55,8 +56,9 @@ export class Frame {
     ms.sentBytes = glb?.byteLength ?? blocks.reduce((n, b) => n + (b.bytes?.byteLength ?? 0), 0)
     ms.reusedBlocks = glb ? 0 : blocks.filter(b => !b.bytes).length
     ms.blocks = blocks.length
-    const same = this.last?.byteLength && this.order.length === blocks.length && blocks.every((b, i) => b.key === this.order[i])
-    const data = glb ?? (same ? this.last! : split ? join(buffers.map(b => b.buffer as ArrayBuffer)) : this.patch(blocks, buffers, at))
+    const view = JSON.stringify(report?.view ?? null)
+    const same = this.last?.byteLength && view === this.view && this.order.length === blocks.length && blocks.every((b, i) => b.key === this.order[i])
+    const data = glb ?? (same ? this.last! : split ? join(buffers.map(b => b.buffer as ArrayBuffer), report?.view) : this.patch(blocks, buffers, at))
     if (!split && !glb && !same) {
       at = 0
       for (const [i, b] of buffers.entries()) {
@@ -69,6 +71,7 @@ export class Frame {
     this.order = blocks.map(b => b.key)
     this.parts = next
     this.last = data
+    this.view = view
     ms.glbBytes = data.byteLength
     ms.assemble = performance.now() - before
     return data
