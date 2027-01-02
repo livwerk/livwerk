@@ -13,13 +13,18 @@ use std::collections::BTreeMap;
 
 const TOUCH: f32 = 0.0015;
 
+fn named(l: &[String], id: &str) -> bool {
+    l.iter().any(|n| id.strip_prefix(n.as_str()).is_some_and(|r| r.is_empty() || r.starts_with('.')))
+}
+
 fn whose(c: &Cast, a: &Value, k: &str) -> Vec<usize> {
     let l = args::strs(a, k);
-    (0..c.ids.len()).filter(|i| l.contains(&c.ids[*i])).collect()
+    (0..c.ids.len()).filter(|i| named(&l, &c.ids[*i])).collect()
 }
 
 fn few<'a>(st: &'a Stage, a: &Value) -> Result<Cast<'a>, ApiError> {
-    let ids = [args::strs(a, "a"), args::strs(a, "b")].concat().into_iter().filter(|i| st.objs.contains_key(i)).collect();
+    let l = [args::strs(a, "a"), args::strs(a, "b")].concat();
+    let ids: Vec<String> = st.objs.keys().filter(|i| named(&l, i)).cloned().collect();
     Cast::of(st, a, ids, false)
 }
 

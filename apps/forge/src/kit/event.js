@@ -38,14 +38,13 @@
     }
   };
   K.hitsLeft = () => waiting.length > 0;
-  const idsOf = (p) => K.leavesOf(p).flatMap((q) => q.ids ?? []);
   K.unfold = (total) => {
     if (!waiting.length) return K.simulate(total);
     let sim = K.simulate(total, true), mark = K.mark();
     const again = () => { if (mark !== K.mark()) { sim = K.simulate(total, true) ?? sim; mark = K.mark(); } };
     runHits(({ two: [a, b], from, nth }) => {
       again();
-      return from >= total ? null : engine.call("clip.hit", { a: idsOf(a), b: idsOf(b), start: from, to: total, nth, ...K.sampled(0, total, 60) });
+      return from >= total ? null : engine.call("clip.hit", { a: K.idsOf(a), b: K.idsOf(b), start: from, to: total, nth, ...K.sampled(0, total, 60) });
     });
     again();
     K.forget();

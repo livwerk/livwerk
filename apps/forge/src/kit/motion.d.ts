@@ -9,6 +9,9 @@ interface Piece {
   blink(how?: { at?: number; times?: number; every?: number; until?: number }): this;
   smile(how?: When & { hold?: boolean | number; amount?: number; fade?: number }): this;
   jump(how?: { at?: number; height?: number; to?: Words | Where; spin?: number; squash?: number }): this;
+  tilt(how?: { at?: number; for?: number; to?: "left" | "right"; deg?: number; hold?: boolean | number; back?: number }): this;
+  shake(how?: { at?: number; for?: number; deg?: number; beat?: number }): this;
+  peck(what: Where, how?: { at?: number; times?: number; beat?: number; hand?: string }): this;
   sway(bones: Many<string>, how?: { beat?: number; damp?: number; most?: number; amount?: number }): this;
 }
 interface Kept { hold?: boolean | number; back?: number }
