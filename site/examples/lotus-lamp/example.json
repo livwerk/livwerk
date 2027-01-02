@@ -7,6 +7,10 @@
     "motion"
   ],
   "cover": "cover.webp",
+  "first": {
+    "light": "dark",
+    "from": [0.5, 0.25, 1]
+  },
   "text": {
     "en": {
       "title": "Lotus lamp",

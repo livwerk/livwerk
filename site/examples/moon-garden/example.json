@@ -7,6 +7,13 @@
     "night"
   ],
   "cover": "cover.webp",
+  "first": {
+    "live": true,
+    "light": "night",
+    "eye": [-3, 2.2, 8.2],
+    "look": [-0.4, 1.25, 0],
+    "lens": 28
+  },
   "text": {
     "en": {
       "title": "Moonlit garden",

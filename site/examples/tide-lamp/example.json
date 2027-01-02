@@ -6,6 +6,9 @@
     "modules"
   ],
   "cover": "cover.webp",
+  "first": {
+    "light": "dark"
+  },
   "text": {
     "en": {
       "title": "Tide lamp",

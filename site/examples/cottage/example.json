@@ -6,6 +6,9 @@
     "modules"
   ],
   "cover": "cover.webp",
+  "first": {
+    "live": true
+  },
   "text": {
     "en": {
       "title": "Cottage",

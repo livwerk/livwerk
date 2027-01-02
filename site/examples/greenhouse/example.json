@@ -7,6 +7,12 @@
     "modules"
   ],
   "cover": "cover.webp",
+  "first": {
+    "live": true,
+    "eye": [-0.35, 1.6, 5.9],
+    "look": [0, 1.9, -2],
+    "lens": 18
+  },
   "text": {
     "en": {
       "title": "Glasshouse",

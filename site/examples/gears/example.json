@@ -6,6 +6,9 @@
     "modules"
   ],
   "cover": "cover.webp",
+  "first": {
+    "from": [0.35, 1.1, 0.8]
+  },
   "text": {
     "en": {
       "title": "Gear train",

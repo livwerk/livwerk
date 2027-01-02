@@ -6,6 +6,9 @@
     "params"
   ],
   "cover": "cover.webp",
+  "first": {
+    "light": "dark"
+  },
   "text": {
     "en": {
       "title": "Ripple lamp",

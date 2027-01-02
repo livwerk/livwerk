@@ -22,5 +22,7 @@ export const usePrefs = defineStore('prefs', () => {
     fontSize: 13,
     simpleEditor: false,
   }, { mergeDefaults: true })
-  return { saved }
+  const scene = ref(false)
+  const live = computed({ get: () => scene.value || saved.value.live, set: on => { scene.value = false; saved.value.live = on } })
+  return { saved, scene, live }
 })

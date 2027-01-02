@@ -14,7 +14,9 @@ const prefs = usePrefs()
 const mode = useColorMode()
 const files = useProject()
 const preset = computed(() => examples.find((e) => files.project.from === 'example:' + e.id)?.stage)
+const first = computed(() => examples.find((e) => files.project.from === 'example:' + e.id)?.first)
 const night = computed(() => preset.value === 'snownight')
+const dim = computed(() => first.value?.light === 'dark')
 const host = ref<HTMLElement>()
 const lost = ref('')
 const animated = ref(false)
@@ -49,6 +51,7 @@ async function draw() {
     return stage.clear()
   }
   const owner = run.owner
+  stage.first = first.value
   try {
     const model = await stage.load(run.glb, drawn !== owner)
     if (!model || mine !== ticket || sceneStage.value !== stage) return
@@ -82,10 +85,10 @@ onMounted(async () => {
     return
   }
   scope.run(() => {
-    const light = () => stage!.setDark(night.value || mode.value === 'dark')
+    const light = () => stage!.setDark(night.value || dim.value || mode.value === 'dark')
     light()
     watch(() => [prefs.saved.grid, prefs.saved.dims, prefs.saved.spin, prefs.saved.wire], ([grid, dims, spin, wire]) => stage!.set({ grid, dims, spin, wire }), { immediate: true })
-    watch([night, () => mode.value], light, { flush: 'post' })
+    watch([night, dim, () => mode.value], light, { flush: 'post' })
     watch(() => run.glb, draw, { immediate: true })
     watch(() => run.selected, id => stage!.highlight(id))
     watch(playing, p => { stage!.playing = p })
@@ -146,7 +149,7 @@ defineExpose({
 </script>
 
 <template>
-  <section :class="{ moonlit: night }" class="stage-host relative h-full min-h-0 overflow-hidden bg-(--stage-low)" :aria-label="t('stage.label')">
+  <section :class="{ moonlit: night, dim }" class="stage-host relative h-full min-h-0 overflow-hidden bg-(--stage-low)" :aria-label="t('stage.label')">
     <div ref="host" class="absolute inset-0" />
 
     <div class="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-1 p-1 sm:p-3">
@@ -158,7 +161,7 @@ defineExpose({
       <div class="pointer-events-auto flex rounded-lg border border-default bg-default/90 p-0.5 shadow-sm" role="group" :aria-label="t('stage.display')">
         <PlayMotion v-if="animated" v-model="playing" />
         <UTooltip v-if="gpu" :text="t('live.enter')">
-          <UButton icon="i-lucide-sun" :aria-label="t('live.enter')" @click="prefs.saved.live = true" />
+          <UButton icon="i-lucide-sun" :aria-label="t('live.enter')" @click="prefs.live = true" />
         </UTooltip>
         <UTooltip v-for="x in flags" :key="x.id" :text="t(`stage.show.${x.id}`)">
           <UButton :icon="x.icon" :aria-label="t(`stage.show.${x.id}`)" :aria-pressed="prefs.saved[x.id]" :class="prefs.saved[x.id] ? 'bg-inverted text-inverted hover:bg-inverted' : ''" @click="prefs.saved[x.id] = !prefs.saved[x.id]" />
