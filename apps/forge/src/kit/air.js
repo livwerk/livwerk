@@ -28,7 +28,7 @@
   const aim = (sun, night, hour, rain) => {
     const { power, tint, ...way } = sun ?? {};
     K.known(sun ?? {}, SUN, "air sun");
-    const [azimuth, up] = Object.keys(way).length ? K.angles(way) : hour !== undefined ? clock(hour) : night ? [-40, 42] : [35, 38];
+    const [azimuth, up] = Object.keys(way).length ? K.angles(way, "air sun") : hour !== undefined ? clock(hour) : night ? [-40, 42] : [35, 38];
     return { azimuth, up, power: num(power, (night ? 0.5 : 5) * (1 - 0.6 * rain), 0, 100, "air sun power"), tint: tint === undefined ? (night ? [0.62, 0.76, 1] : [1, 1, 1]) : hue(tint, "air sun tint") };
   };
   const swell = (o, wind, speed) => {

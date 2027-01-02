@@ -1,10 +1,16 @@
-import { box, film, shot } from "livwerk"
-import { bird, blink, fluffUp } from "./main.livwerk.js"
+import { box, film, livwerk, shot } from "livwerk"
+import { bird, blink, gaze, shakeOff, shrink, smile, soak } from "./main.livwerk.js"
 
-box("table", { size: [1.6, 0.02, 1.1], mat: { color: "#a5714a", rough: 0.5, on: { noise: [3, 90], color: "#7e5233", mix: 0.45 } } }).center([0, -0.01, -0.2])
-bird.tilt({ at: 0.35, to: "left", hold: 1 })
-blink(0.95, 2)
-fluffUp(1.9)
-blink(2.85)
-film({ size: [960, 540], fps: 24, spp: 32 })
-shot(3.2, { look: [0, 0.086, 0], eye: [0.12, 0.12, 0.5], lens: 62, to: { eye: [0.07, 0.118, 0.47] }, sky: { pitch: 32, yaw: 48, color: [1, 0.84, 0.66], intensity: 2.6 } })
+box("table", { size: [3, 0.02, 3], mat: { color: "#7a4c2c", rough: 0.55 } }).center([0, -0.01, 0])
+livwerk.light.set({ name: "fill", yaw: -25, pitch: 30, color: [1, 0.84, 0.62], intensity: 0.75, size: 30 })
+bird.tilt({ at: 0.3, to: "left", for: 0.3, hold: 0.7 })
+gaze({ up: 5, right: 5 }, 0.3, 0.9)
+blink(1.1)
+soak(1.6, { until: 4, dry: 0.5 })
+shrink(1.7, 0.45)
+gaze({ down: 7, right: 2 }, 2.5, 0.8)
+blink(2.9, 2)
+shakeOff(3.7, 0.9)
+smile(4.9, 0.9, 2)
+film({ size: [960, 720], fps: 24, spp: 32 })
+shot(6, { look: [0, 0.083, 0], eye: [0.12, 0.1, 0.75], lens: 85, f: 5, sky: { pitch: 24, yaw: 138, color: [1, 0.78, 0.5], intensity: 2.6, size: 4, sky: [0.3, 0.24, 0.19], horizon: [0.36, 0.25, 0.17], ground: [0.2, 0.12, 0.07], back: [[0.05, 0.03, 0.02], [0.16, 0.085, 0.045]] } })

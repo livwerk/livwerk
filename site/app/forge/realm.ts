@@ -16,12 +16,13 @@ interface Runtime extends Kit {
 
 const LEVELS: [string, ForgeLog['level']][] = [['[warning] ', 'warn'], ['[error] ', 'error']]
 
+const tick = performance.now.bind(performance)
+
 export class Realm {
   kernel: Kernel | null = null
   readonly vars: Record<string, ForgeVar> = {}
   private runtime?: Runtime
-  private readonly tick = performance.now.bind(performance)
-  private readonly start = this.tick()
+  private readonly start = tick()
 
   constructor(private readonly kit: KitFile, private readonly log: (level: ForgeLog['level'], text: string) => void) {}
 
@@ -29,7 +30,7 @@ export class Realm {
     this.runtime = this.kit.create({
       call: (name: string, args: string) => (this.kernel as Kernel).call(name, args),
       vars: this.vars,
-      now: () => this.tick() - this.start,
+      now: () => tick() - this.start,
       log: (text: string) => this.say(text),
       heap: () => '{}',
     })

@@ -102,6 +102,12 @@ pub extern "C" fn finish(ptr: *mut u8, len: usize) -> i32 {
     code
 }
 
+#[unsafe(export_name = "forge_hunt")]
+pub extern "C" fn hunt(ptr: *mut u8, len: usize) -> usize {
+    let ask = asked(ptr, len);
+    tell(Ok(RUN.with(|r| Run::hunt(r.borrow().as_ref(), &ask))))
+}
+
 #[unsafe(export_name = "forge_world")]
 pub extern "C" fn world(ptr: *mut u8, len: usize) -> usize {
     let ask = asked(ptr, len);
