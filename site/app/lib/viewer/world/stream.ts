@@ -76,8 +76,10 @@ export class World {
   async covered() {
     const until = performance.now() + 20000
     this.turns.limit = 40
+    this.turns.width = 12
     while (!this.gone && performance.now() < until && !this.index.roots.every(r => this.held.get(r.key)?.on)) await new Promise(done => setTimeout(done, 30))
     this.turns.limit = 4
+    setTimeout(() => { this.turns.width = 3 }, 6000)
     this.meter.reset()
   }
 
@@ -119,7 +121,7 @@ export class World {
     this.left = 0
     for (const key of need.keys()) if (!this.held.get(key)?.made) this.left++
     this.balance(dt, need)
-    this.turns.step()
+    this.turns.step(dt)
     const { sky } = this.live.setting, [wx, wz] = sky.kind === 'air' ? drift(sky.wind) : [0.7, 0.7], long = Math.hypot(wx, wz) || 1
     wind.value.set(wx / long, wz / long, Math.min(2.5, long * 0.25), this.live.time)
     this.copies.update(this.live.camera.position, look.px, this.tau, dt)
@@ -216,7 +218,7 @@ export class World {
       const data = await this.source.read(node.info.file, h.stop.signal)
       const made = await make(node, data, this.library, this.copies, () => this.fade(h))
       if (this.gone || this.held.get(node.key) !== h) return free(made, this.library)
-      await this.turns.alone(() => this.gone ? undefined : this.live.compile(made.root))
+      await this.turns.compile(() => this.gone ? undefined : this.live.compile(made.root))
       if (this.gone || this.held.get(node.key) !== h) return free(made, this.library)
       h.made = made
       this.gpu += h.gpu = node.info.gpu
@@ -242,7 +244,7 @@ export class World {
     try {
       const data = await this.source.read(h.node.info.file, h.stop.signal)
       const made = await make(h.node, data, this.library, this.copies, () => this.fade(h))
-      await this.turns.alone(() => this.gone ? undefined : this.live.compile(made.root))
+      await this.turns.compile(() => this.gone ? undefined : this.live.compile(made.root))
       if (this.gone || this.held.get(key) !== h || h.seq !== seq) return free(made, this.library)
       const old = h.made
       h.made = made

@@ -130,15 +130,20 @@ export class Copies {
   }
 
   private best(k: Kind, want: number, near: boolean) {
-    const last = k.lods.length - 1
+    const last = k.lods.length - 1, poor = near ? k.info.wide * 0.02 : Infinity
     let i = 0
     while (i < last && k.info.lods[i + 1]!.err <= want) i++
-    k.lods[i]!.asked = true
-    if (near || this.budget()) this.load(k, k.lods[i]!)
-    if (k.lods[i]!.state === 'ready') return i
-    for (let j = i + 1; j <= last; j++) if (k.lods[j]!.state === 'ready') return j
+    const own = k.lods[i]!
+    own.asked = true
+    own.near ||= near
+    if (own.state === 'ready') return i
+    let some = i
+    while (some < last && k.info.lods[some + 1]!.err <= poor) some++
+    if (near) k.lods[some]!.near = true
+    if (k.lods[some]!.state !== 'ready') this.load(k, k.lods[some]!)
+    else if (near || this.budget()) this.load(k, own)
+    for (let j = i + 1; j <= some; j++) if (k.lods[j]!.state === 'ready') return j
     for (let j = i - 1; j >= 0; j--) if (k.lods[j]!.state === 'ready') return j
-    this.load(k, k.lods[last]!)
     return -1
   }
 

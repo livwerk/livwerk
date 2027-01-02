@@ -12,7 +12,7 @@ export function outdoor({ start, size, high, sea }: Place): Setting {
     name: 'world',
     sky: { ...clear, sun: { azimuth: -42, up: 36, power: 5.2, tint: [1, 0.98, 0.95] }, haze: 1.5, clouds: { ...clear.clouds, cover: 0.3 }, fog: { density: 0, base: 0, height: 30, patch: 0.5 } },
     environment: 1,
-    sun: { at: [-500, 620, 600], target: [0, 0, 0], color: 0xffedd2, power: 4.3, reach: 28, depth: 700, follow: true, levels: 3, bias: 0.06, normalBias: 1.6 },
+    sun: { at: [-500, 620, 600], target: [0, 0, 0], color: 0xffedd2, power: 4.3, reach: 28, depth: 700, follow: true, levels: 3, bias: 0.06, normalBias: 3.5 },
     fill: { sky: 0xffffff, ground: 0xffffff, power: 0 },
     bounce: { from: [1, 1, 1], color: 0xffffff, power: 0 },
     lamps: [],

@@ -5,7 +5,7 @@ import type { Sketch } from './format'
 import { over } from './grids'
 import type { Grid } from './tile'
 
-const REACH = 220, LOW = 70, SLOW = 35
+const REACH = 220, LOW = 90, SLOW = 60
 
 export class Coast {
   private on = false

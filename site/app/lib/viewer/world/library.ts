@@ -117,6 +117,7 @@ export class Library {
       if (first === small) (m.userData.sharp ??= []).push({ slot, file, small, color })
     }))
     m.userData.files = used
+    m.userData.gltfExtensions = ext
     if (fading === 'ground') soil(m as T.MeshStandardNodeMaterial)
     return m
   }

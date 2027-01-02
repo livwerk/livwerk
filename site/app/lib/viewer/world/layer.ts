@@ -14,6 +14,7 @@ export class Layer {
   drawn = 0
   asked = false
   used = 0
+  near = false
   took: Record<string, number> = {}
   box = new T.Box3()
   private meshes: T.Mesh<T.InstancedBufferGeometry>[] = []
@@ -65,7 +66,7 @@ export class Layer {
   }
 
   private cast() {
-    if (this.role !== 'seen') for (const m of this.meshes) void this.turns.alone(() => {
+    if (this.role !== 'seen') for (const m of this.meshes) void this.turns.run(() => {
       m.castShadow = true
       this.live.shade()
     })
@@ -90,7 +91,8 @@ export class Layer {
     root.position.copy(anchor)
     root.add(...meshes)
     root.updateMatrixWorld(true)
-    if (this.role !== 'cast') for (const m of meshes) await this.turns.alone(() => this.live.disposed ? undefined : this.live.compile(m))
+    this.live.looks.dress(root)
+    if (this.role !== 'cast') await Promise.all(meshes.map(m => this.turns.compile(() => this.live.disposed ? undefined : this.live.compile(m), this.near ? -1 : 1)))
     if (this.meshes === meshes) await this.live.blocks.add(this.id, root, { box: new T.Box3(), batch: false })
   }
 

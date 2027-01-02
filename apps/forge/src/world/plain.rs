@@ -9,21 +9,26 @@ const MANY: usize = 10;
 const KEEP: usize = 6;
 const LARGE: f32 = 0.03;
 
-fn rough(m: &Mat, texs: &BTreeMap<String, Arc<Tex>>) -> f32 {
-    let Some(t) = m.data_tex.as_ref().filter(|_| m.num("surf.rough_map") > 0.5).and_then(|t| texs.get(t)) else { return m.num("surf.rough") };
+fn finish(m: &Mat, texs: &BTreeMap<String, Arc<Tex>>) -> [f32; 2] {
+    let own = [m.num("surf.rough"), m.num("surf.metal")];
+    let Some(t) = m.data_tex.as_ref().and_then(|t| texs.get(t)) else { return own };
     let step = (t.px.len() / 4 / 4096).max(1);
-    let (sum, n) = t.px.chunks_exact(4).step_by(step).fold((0u64, 0u64), |(s, n), p| (s + engine_assets::datamap::to_mr([p[0], p[1], p[2], p[3]])[1] as u64, n + 1));
-    sum as f32 / n.max(1) as f32 / 255.0
+    let (sum, n) = t.px.chunks_exact(4).step_by(step).fold(([0u64; 2], 0u64), |(s, n), p| {
+        let d = engine_assets::datamap::to_mr([p[0], p[1], p[2], p[3]]);
+        ([s[0] + d[1] as u64, s[1] + d[2] as u64], n + 1)
+    });
+    let mean = sum.map(|s| s as f32 / n.max(1) as f32 / 255.0);
+    [if m.num("surf.rough_map") > 0.5 { mean[0] } else { own[0] * mean[0] }, own[1] * mean[1]]
 }
 
-fn simple(m: &Mat, rough: f32) -> Mat {
+fn simple(m: &Mat, [rough, metal]: [f32; 2]) -> Mat {
     let clear = m.alpha != Alpha::Opaque || m.num("surf.transmit") > 0.0;
     let mut out = if clear { m.clone() } else { Mat { kind: m.kind.clone(), two_sided: m.two_sided, ..Mat::default() } };
     (out.base_tex, out.normal_tex, out.data_tex, out.emit_tex, out.ao_tex, out.recipe) = Default::default();
     out.base = [1.0, 1.0, 1.0, m.base[3]];
     let glow = m.rgb("surf.emit_rgb");
     let even = |v: f32, k: f32| (v * k).round() / k;
-    let _ = (out.set("surf.rough", &[even(rough, 6.0).max(0.05)]), out.set("surf.metal", &[even(m.num("surf.metal"), 3.0)]), out.set("surf.rough_map", &[0.0]), out.set("surf.emit_rgb", &glow));
+    let _ = (out.set("surf.rough", &[even(rough, 6.0).max(0.05)]), out.set("surf.metal", &[even(metal, 3.0)]), out.set("surf.rough_map", &[0.0]), out.set("surf.emit_rgb", &glow));
     out
 }
 
@@ -45,7 +50,7 @@ pub fn fewer(mats: &mut BTreeMap<String, Mat>, texs: &mut BTreeMap<String, Arc<T
     let mut made = BTreeMap::new();
     for (k, (n, share)) in order.iter().enumerate() {
         let Some(m) = mats.get(*n).filter(|_| !kept(n, *share, k)) else { continue };
-        let s = simple(m, rough(m, texs));
+        let s = simple(m, finish(m, texs));
         let id = format!("p{:012x}", crate::shelf::Digest::digest(&s) as u64 >> 16);
         to.insert((*n).clone(), (id.clone(), average(m, texs).map(|x| x.clamp(0.0, 1.0))));
         made.insert(id, s);
