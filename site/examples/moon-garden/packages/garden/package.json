@@ -21,5 +21,8 @@
     "./palm": "./palm.livwerk.js",
     "./petals": "./petals.js",
     "./flat": "./flat.js"
+  },
+  "dependencies": {
+    "@livwerk/clay": "^1.0.0"
   }
 }

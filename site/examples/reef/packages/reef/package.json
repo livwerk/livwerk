@@ -15,5 +15,8 @@
     "./shell": "./shell.livwerk.js",
     "./rock": "./rock.livwerk.js",
     "./urchin": "./urchin.livwerk.js"
+  },
+  "dependencies": {
+    "@livwerk/clay": "^1.0.0"
   }
 }
