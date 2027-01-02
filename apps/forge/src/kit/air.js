@@ -84,8 +84,17 @@
     K.quiet = quiet;
     const p = K.make("sea", "mesh", { id: raw, get box() { return [[-1, level - 1, -1], [1, level, 1]]; } }, { mat: { mat: "sea" }, float: true, through: true });
     p.own = true;
+    K.sea = { p, now };
     return p.pin([0, 0, 0], { by: "origin" });
   };
+  K.stir = (fine) => {
+    if (!K.sea?.p.ids) return "";
+    const { p, now } = K.sea;
+    API.forge.call("mat.set", { name: "sea spray", color: "#e9eff0", set: { "surf.rough": 0.6 } });
+    API.forge.call("sim.sea", { id: p.ids[0], air: now, fine });
+    return JSON.stringify([now.sea, now.wind]);
+  };
+  K.dry = () => K.sea?.p.ids && API.forge.call("sim.sea", { id: K.sea.p.ids[0], off: true });
   API.air = (o = {}) => {
     const now = read(o);
     API.forge.call("air.set", { air: now });

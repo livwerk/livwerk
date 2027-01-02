@@ -48,7 +48,7 @@ pub fn two(a: f32, b: f32) -> f32 {
     q(a) * 4096.0 + q(b)
 }
 
-fn uneven(a: f32, b: f32) -> f32 {
+pub fn uneven(a: f32, b: f32) -> f32 {
     (a.clamp(0.0, 1.0) * 255.0).round() * 65536.0 + (b.clamp(0.0, 1.0) * 65535.0).round()
 }
 
@@ -156,6 +156,30 @@ impl Snap {
 
     pub fn bytes(&self) -> Vec<u8> {
         self.h.iter().flat_map(|x| x.to_le_bytes()).chain(self.foam.iter().copied()).collect()
+    }
+}
+
+pub trait Water: Send + Sync {
+    fn look(&self) -> (engine_core_trace::mat::Pool, V3);
+    fn skin(&self, t: f32, cam: Option<(&Camera, f32)>) -> (Vec<[f32; 4]>, Vec<[f32; 4]>);
+    fn settle(&self, _sc: &crate::scene::RScene, _own: &[usize]) {}
+    fn mist(&self, _t: f32, _eye: V3) -> Vec<engine_core_trace::FogVol> {
+        Vec::new()
+    }
+    fn plain(&self) -> Option<crate::stage::Obj> {
+        None
+    }
+    fn level(&self) -> Option<f32> {
+        None
+    }
+}
+
+impl Water for Pool {
+    fn look(&self) -> (engine_core_trace::mat::Pool, V3) {
+        (self.look, self.absorb)
+    }
+    fn skin(&self, t: f32, cam: Option<(&Camera, f32)>) -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
+        self.skin_at(t, cam)
     }
 }
 
@@ -287,7 +311,7 @@ impl Pool {
         }).collect()
     }
 
-    pub fn skin(&self, t: f32, cam: Option<(&Camera, f32)>) -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
+    fn skin_at(&self, t: f32, cam: Option<(&Camera, f32)>) -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
         let spots = self.spots(cam);
         let wide = self.grid[0] + 1;
         let l = rows(self.grid[1] as u32 + 1, &|j| spots[j as usize * wide..(j as usize + 1) * wide].iter().map(|(p, gap)| {
@@ -305,7 +329,7 @@ impl Pool {
     pub fn mesh(&self, mat: &str) -> engine_core_mesh::Mesh {
         let mut m = engine_core_mesh::Mesh::new();
         let k = m.mat(mat);
-        let (p, n) = self.skin(0.0, None);
+        let (p, n) = self.skin_at(0.0, None);
         for (a, b) in p.iter().zip(&n) {
             m.push([a[0], a[1], a[2]], [b[0], b[1], b[2]], [a[0], a[2]], [255; 4]);
         }

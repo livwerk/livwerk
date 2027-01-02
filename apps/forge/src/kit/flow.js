@@ -129,7 +129,8 @@
       marks += r.hash;
       drop.push(r.spray);
     }
-    return { mark: marks ? K.short(marks) : "", drop };
+    const sea = K.stir?.(!draft);
+    return { mark: marks + sea ? K.short(marks + sea) : "", drop, sea: !!sea };
   };
   K.short = (s) => {
     let a = 0x811c9dc5, b = 0x9e3779b9;

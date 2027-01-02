@@ -55,6 +55,8 @@ struct Look<'a> {
     rig: Rig,
     size: (u32, u32),
     lamps: usize,
+    vols: usize,
+    deep: Option<V3>,
     air: Vec<Now>,
     back: bool,
     strength: f32,
@@ -106,6 +108,8 @@ impl Look<'_> {
             self.set.cam = *cam;
             self.set.time = *t;
             self.set.open = self.cast.open;
+            self.set.fog.vols.truncate(self.vols);
+            self.set.fog.vols.extend(self.cast.mist(*t, cam.pos));
             self.lit.shine(&mut self.set, *t);
             match &mut self.rig {
                 Rig::Fast(r) => {
@@ -127,7 +131,11 @@ impl Look<'_> {
                 }
             }
         }
-        Ok(Frame::average(parts))
+        let mut out = Frame::average(parts);
+        if let (Some(c), Some(f)) = (self.deep, &mut out) {
+            f.rgb.iter_mut().zip(&mut f.alpha).for_each(|(p, a)| (*p, *a) = (madd(*p, c, 1.0 - *a), 1.0));
+        }
+        Ok(out)
     }
 }
 
@@ -217,6 +225,8 @@ fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32)
     let mut set = set;
     set.cam = eyes.at(0.0);
     let lamps = set.lamps.len();
+    let vols = set.fog.vols.len();
+    set.fog.vols.extend(cast.mist(from, set.cam.pos));
     let lit = Lit::new(&set, &a["lights"]);
     set.lamps.extend(st.plumes.iter().map(|_| plume::dark()));
     let bounces = args::u(a, "bounces", 5).clamp(1, 16);
@@ -230,23 +240,33 @@ fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32)
             Ok((reel_fast::Rig { live: Box::new(live), film, slot: 0, last: None, scale: None }, crate::gpu::describe()?))
         })
     };
+    let mut deep = None;
     let (rig, device, fallback) = match fast {
         Ok((r, d)) => (Rig::Fast(r), d, None),
         Err(e) => {
+            deep = cast.sunk(&mut set);
             (Rig::Slow(Box::new(Slow::new(&cast))), "cpu".to_string(), Some(format!("Using the CPU, which is much slower and cleans each frame on its own, so expect more noise. Use a graphics card, or raise spp in film(): {e}")))
         }
     };
-    Ok(Open { look: Look { strength: args::f(a, "denoise", 0.6), set, bounces, cast, rig, size: (w, h), lamps, air: Vec::new(), back, took: [0.0; 2], lit }, eyes, device, fallback })
+    Ok(Open { look: Look { strength: args::f(a, "denoise", 0.6), set, bounces, cast, rig, size: (w, h), lamps, vols, deep, air: Vec::new(), back, took: [0.0; 2], lit }, eyes, device, fallback })
+}
+
+pub fn one(st: &Stage, set: Setup, back: bool, a: &Value, size: (u32, u32), spp: u32) -> Result<(Frame, String, Option<String>), ApiError> {
+    let mut o = open(st, set, back, a, size, false)?;
+    let (eye, t) = (o.eyes.at(0.0), args::f(a, "from", 0.0));
+    let spp = if matches!(o.look.rig, Rig::Slow(_)) { spp.min(64) } else { spp };
+    let fr = match (o.look.frame(&[(t, eye)], spp, args::u(a, "seed", 1), 0)?, &o.look.rig) {
+        (Some(f), _) => f,
+        (None, Rig::Fast(r)) => r.live.finish().map_err(|e| ApiError::new("gpu", e))?,
+        _ => return Err(ApiError::new("gpu", "The picture was lost")),
+    };
+    Ok((fr, o.device, o.fallback))
 }
 
 pub fn probe(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Value, ApiError> {
-    let mut o = open(st, set, view.is_none(), a, (192, 108), false)?;
-    let fr = match (o.look.frame(&[(args::f(a, "from", 0.0), o.eyes.at(0.0))], 24, 1, 0)?, &o.look.rig) {
-        (Some(f), _) => f,
-        (None, Rig::Fast(r)) => r.live.finish().map_err(|e| ApiError::new("gpu", e))?,
-        _ => return Err(ApiError::new("gpu", "Nothing was metered")),
-    };
-    Ok(json!({"meter": display::meter(&fr, o.look.set.display.auto)}))
+    let auto = set.display.auto;
+    let (fr, ..) = one(st, set, view.is_none(), a, (192, 108), 24)?;
+    Ok(json!({"meter": display::meter(&fr, auto)}))
 }
 
 pub fn shoot(st: &Stage, set: Setup, view: Option<View>, mark: &str, a: &Value) -> Result<Value, ApiError> {

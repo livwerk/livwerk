@@ -10,7 +10,8 @@ fn sea_hit(s: Surf, hit: Hit, d: vec3f, first: f32, seen: bool, froth: f32) -> S
     let slope = ripple.yz;
     let flat_n = select(s.n, -s.n, s.n.y < 0.0);
     let n = norm_or(flat_n - vec3f(slope.x, 0.0, slope.y), up);
-    let lace = sea_lace(s.p.xz, w, time, ripple.x, gap);
+    let coarse = P.sea.y * exp2(floor(max(log2(gap / (P.sea.y * 0.004)), 0.0) + rnd()) * f32(P.sea.y > 1.5));
+    let lace = sea_lace(s.p.xz / coarse, w, time, ripple.x, gap / coarse);
     let cover = lace.x * froth * (1.0 - 0.22 * P.froth.w);
     let side = select(-1.0, 1.0, above);
     let lift = 1e-4 * (1.0 + length(s.p));

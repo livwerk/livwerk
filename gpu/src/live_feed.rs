@@ -104,6 +104,10 @@ impl Live {
         if l.len() as u64 == self.lamps.size() {
             gpu.queue.write_buffer(&self.lamps, 0, &l);
         }
+        let vols = f32s(&w.fogv);
+        if let Some((_, b)) = self.named.iter().find(|n| n.0 == 21).filter(|n| n.1.size() == vols.len() as u64) {
+            gpu.queue.write_buffer(b, 0, &vols);
+        }
         Ok(())
     }
 
