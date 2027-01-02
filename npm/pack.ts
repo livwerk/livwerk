@@ -27,7 +27,7 @@ if (process.argv[2] === 'native') {
     const folder = await stage(target)
     await copyFile(source, join(folder, 'livwerk.node'))
     const libc = os === 'linux' ? { libc: ['glibc'] } : {}
-    const description = 'Native Node-API binding for @livwerk/cli on ' + target + (os === 'linux' ? ' (glibc 2.35+, libstdc++ with GLIBCXX_3.4.30)' : '')
+    const description = 'Native Node-API binding for @livwerk/cli on ' + target + (os === 'linux' ? ' (glibc 2.35+)' : '')
     await pack(folder, { name, description, os: [os], cpu: [cpu], ...libc, main: 'livwerk.node', files: ['livwerk.node', ...await notices(folder, target)] })
   }
 }
