@@ -131,6 +131,19 @@
     "load": "Load the 3D car",
     "building": "Rebuilding four wheels…",
     "built": "Four wheels rebuilt in {time}",
-    "back": "Back to main.livwerk.js"
+    "back": "Back to main.livwerk.js",
+    "clock": {
+      "head": "The physical world,",
+      "tail": "written in code.",
+      "lead": "Say what things are made of and how they go together. Livwerk works out the rest.",
+      "runs": "Each line turns the next wheel. Pull one out and see what stops.",
+      "gap": "The {name} is out. Nothing after the gap turns, so the hands stand still.",
+      "power": "The {name} carries the spring. Without it, everything stops.",
+      "spare": "Nothing depends on the {name}. The clock keeps time.",
+      "pull": "Pull out the {name}",
+      "back": "Put the {name} back",
+      "open": "Open this clock",
+      "failed": "The 3D clock could not load in this browser."
+    }
   }
 }

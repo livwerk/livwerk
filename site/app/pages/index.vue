@@ -6,7 +6,7 @@ useHead({ titleTemplate: '%s' })
 
 <template>
   <div>
-    <HomeShowcase />
+    <HomeClock />
     <HomeLesson />
     <HomeChecks />
     <HomeExamples />

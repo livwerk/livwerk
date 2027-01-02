@@ -28,9 +28,9 @@ export function casework(p) {
   }
   cast('Drum', body, p.case)
   cast('Reeding', grooves, p.reed, 78)
-  cast('Movement bed', back, p.deep)
   cast('Bezel', rim, p.brass)
   cast('Milled border', burnished, p.polish, 65)
+  return cast('Movement bed', back, p.deep)
 }
 
 export function meridian(p) {

@@ -1,6 +1,6 @@
 import { look, params, render } from 'livwerk'
-import { drive } from './drive.js'
 import { movement } from './movement.js'
+import { train } from './train.js'
 import { firmament } from './firmament.js'
 import { chapter, hands } from './chapter.js'
 import { casework, meridian, plinth } from './case.js'
@@ -28,15 +28,13 @@ const p = {
   vermilion: enamel(finish === 'ivory' ? '#b12019' : '#ff5035', 0.1),
   ruby: look({ color: '#840925', metal: 0.46, rough: 0.13, coat: 0.56 }),
 }
-casework(p)
+const bed = casework(p)
 meridian(p)
 plinth(p)
 chapter(p)
-const { shaft, run } = drive(speed)
-movement(p, minute, shaft)
+const wheels = movement(p, minute)
 firmament(p, phase)
-hands(p, hour, minute, shaft)
-run()
+train(bed, wheels, hands(p, hour, minute), speed)
 
 render('studio', {
   name: finish, size: [1760, 1600], spp: 36,
