@@ -48,6 +48,7 @@ export class WorldShow {
     const live = new Live(host, device, auto(undefined, 'day', { top: '#ffffff', low: '#ffffff', dark: false }), failed)
     try {
       await live.init()
+      Object.assign(live.canvas, { live })
       const pilot = new Pilot(live), settle = (place: Place) => {
         const setting = outdoor(place), view = setting.views.start!
         live.set(setting)

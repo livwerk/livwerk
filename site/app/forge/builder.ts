@@ -1,4 +1,5 @@
 import { init } from 'es-module-lexer'
+import { sharedMemory } from './fetch'
 import { Graph } from './graph'
 import { Kernel } from './kernel'
 import type { Ask } from './protocol'
@@ -7,7 +8,7 @@ import { seal } from './seal'
 import type { ForgeVar } from './types'
 
 export type ToBuilder =
-  | { type: 'start'; module: WebAssembly.Module; kit: string; sources: [string, Blob][]; invalid: Ask['invalid']; entry: string; vars: Record<string, ForgeVar>; world: object }
+  | { type: 'start'; module: WebAssembly.Module; shared: boolean; kit: string; sources: [string, Blob][]; invalid: Ask['invalid']; entry: string; vars: Record<string, ForgeVar>; world: object }
   | { type: 'ask'; id: number; ask: object; give?: { name: string; bytes: ArrayBuffer }; want?: string }
 export type FromBuilder =
   | { type: 'started' }
@@ -28,7 +29,7 @@ async function start(m: ToBuilder & { type: 'start' }) {
   const [file] = await Promise.all([import(/* @vite-ignore */ m.kit) as Promise<KitFile>, init()])
   const files = await Promise.all(m.sources.map(async ([name, body]) => [name, new Uint8Array(await body.arrayBuffer())] as const))
   const realm = new Realm(file, () => undefined)
-  kernel = new Kernel(m.module, { scripts: realm.run, fault: error => (stack = text(error)), print: () => undefined }, null)
+  kernel = new Kernel(m.module, { scripts: realm.run, fault: error => (stack = text(error)), print: () => undefined }, null, m.shared ? sharedMemory() : undefined)
   realm.kernel = kernel
   seal(t => graph?.named(t) ?? t)
   const got = kernel.boot({ threads: 1, entry: ROOT + m.entry, out: '/out', draft: false, detail: null, vars: m.vars })

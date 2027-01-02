@@ -97,8 +97,8 @@ export class RecipeSource implements Source {
   }
 
   private async begin() {
-    const [engine, sources] = await Promise.all([download(this.base, () => undefined, false), new Sources().update({ ...this.recipe.files }, () => true)])
-    this.start = { module: engine.module, kit: engine.kit, sources: sources!.sources, invalid: sources!.invalid, entry: this.recipe.entry, vars: this.recipe.vars }
+    const [engine, sources] = await Promise.all([download(this.base, () => undefined), new Sources().update({ ...this.recipe.files }, () => true)])
+    this.start = { module: engine.module, shared: engine.threads > 1, kit: engine.kit, sources: sources!.sources, invalid: sources!.invalid, entry: this.recipe.entry, vars: this.recipe.vars }
     if (this.closed) throw new DOMException('Closed', 'AbortError')
     this.hand = new Hand({ ...this.start, world: { export: true } })
     const plan = (await this.hand.ask({ op: 'open' })).ok as Plan
