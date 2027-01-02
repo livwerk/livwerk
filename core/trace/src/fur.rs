@@ -51,14 +51,14 @@ pub fn absorb(c: V3, bn: f32) -> V3 {
 }
 
 pub fn damp(c: V3, wet: f32) -> V3 {
-    if wet <= 0.0 { c } else { c.map(|x| fm::powf(x.max(0.0), 1.0 + 1.5 * wet) * (1.0 - 0.3 * wet)) }
+    if wet <= 0.0 { c } else { c.map(|x| fm::powf(x.max(0.0), 1.0 + 0.8 * wet) * (1.0 - 0.38 * wet)) }
 }
 
 impl Fur {
     pub fn new(f: &Fiber, d: V3, color: V3, deep: bool) -> Fur {
         let Feel { long, round, tilt, gloss } = f.feel;
         let least = if deep { 0.55 } else { 0.08 };
-        let (bm, bn) = ((long * (1.0 - 0.45 * f.wet)).clamp(least, 1.0), (round * (1.0 - 0.35 * f.wet)).clamp(least, 1.0));
+        let (bm, bn) = ((long * (1.0 - 0.6 * f.wet)).clamp(least, 1.0), (round * (1.0 - 0.35 * f.wet)).clamp(least, 1.0));
         let v = mul(d, -1.0);
         let st = dot(v, f.t).clamp(-0.9999, 0.9999);
         let w = norm_or(madd(v, f.t, -st), perp(f.t));
@@ -72,7 +72,7 @@ impl Fur {
         let far = 2.0 * cgt / ctt;
         let through = absorb(color, bn).map(|s| fm::expf(-s * far));
         let fr = glass(ct * ce);
-        let shine = (fr * gloss * (1.0 + f.wet)).min(1.0);
+        let shine = (fr * gloss * (1.0 + 1.8 * f.wet)).min(1.0);
         let keep = (1.0 - fr) * (1.0 - fr);
         let a1 = through.map(|t| keep * t);
         let a2 = [0, 1, 2].map(|k| a1[k] * through[k] * fr);

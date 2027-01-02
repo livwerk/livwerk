@@ -183,11 +183,12 @@ impl<'a> Run<'a> {
         Run { f, air, freq, unit: f.want.length * 1.6 / 32767.0, skip: f.on.iter().map(|x| x.0.as_str()).collect(), state: Vec::new(), last: Vec::new(), keys: Vec::new(), most: 0.0 }
     }
 
-    fn step(&mut self, k: usize, t: f32, pos: &[V3], walls: &[Wall], at: &[Xf]) {
+    fn step(&mut self, k: usize, t: f32, pos: &[V3], walls: &[Wall], at: &[Xf], soak: &[f32]) {
         let (f, air, freq) = (self.f, self.air, self.freq);
         let (w, many, gap) = (&f.want, f.guides.len(), 0.6 * f.want.width);
         let seats = f.reins.at(pos, &f.ride.normals(pos));
-        let wet = w.wet_at(t).clamp(0.0, 1.0);
+        let base = w.wet_at(t).clamp(0.0, 1.0);
+        let damp: Vec<f32> = (0..many).map(|i| f.damp(&f.reins, i, base, soak)).collect();
         let span = around(pos, w.length * 1.3);
         let near: Vec<(&Wall, Hold)> = walls.iter().filter(|l| !self.skip.contains(&l.id.as_str())).filter_map(|l| {
             let (x, (lo, hi)) = (at[l.at], l.bounds);
@@ -195,7 +196,7 @@ impl<'a> Run<'a> {
             (x.det().abs() > 1e-9 && close(b, span)).then(|| (l, Hold { x, back: x.inverse() }))
         }).collect();
         if k == 0 {
-            self.state = (0..many).map(|i| { let goal = f.drift(&seats[i], i, wet); Guide { p: core::array::from_fn(|j| madd(seats[i].t, goal[j], f.guides[i].long)), v: [[0.0; 3]; KNOTS] } }).collect();
+            self.state = (0..many).map(|i| { let goal = f.drift(&seats[i], i, damp[i]); Guide { p: core::array::from_fn(|j| madd(seats[i].t, goal[j], f.guides[i].long)), v: [[0.0; 3]; KNOTS] } }).collect();
             self.last.clone_from(&seats);
         }
         let runs = if k == 0 { 40 } else { 2 };
@@ -206,6 +207,7 @@ impl<'a> Run<'a> {
             let (mut top, mut keys) = (0f32, Vec::with_capacity(PART));
             for (j, g) in part.iter_mut().enumerate() {
                 let i = r as usize * PART + j;
+                let wet = damp[i];
                 let goal = f.drift(&seats[i], i, wet);
                 for q in 1..=runs {
                     let m = if k == 0 { 1.0 } else { q as f32 / runs as f32 };
@@ -263,7 +265,7 @@ pub fn run(list: &[(&Fur, Air)], c: &Cast, secs: f32) -> Result<Vec<Sway>, ApiEr
             }
         }
         for (r, pos) in runs.iter_mut().zip(&skins) {
-            r.step(k, t, pos, &walls, &m.1);
+            r.step(k, t, pos, &walls, &m.1, &r.f.soak.as_ref().map_or_else(Vec::new, |s| s.at(t)));
         }
     }
     Ok(runs.into_iter().map(|r| Sway { fps: FPS / KEEP as f32, unit: r.unit, keys: r.keys, most: r.most }).collect())
