@@ -199,6 +199,7 @@ impl World<'_> {
         let mut soft: BTreeMap<String, Vec<Vec<V3>>> = BTreeMap::new();
         let mut now = self.cast.at(0.0);
         self.warm(&now);
+        self.brim(&now);
         let mut guard = Guard::default();
         let mut cost = [0f64; 5];
         for f in 0..frames {
@@ -240,7 +241,7 @@ impl World<'_> {
                 let mut lap = |k: usize| { cost[k] += clock.elapsed().as_secs_f64(); clock = std::time::Instant::now(); };
                 let next = self.cast.at(t + DT);
                 self.flesh(t + DT);
-                let before: Vec<Xf> = if self.sheets.is_empty() && self.ropes.is_empty() && self.tanks.is_empty() { Vec::new() } else { self.rides.iter().map(|r| self.pose(r, &now)).collect() };
+                let before: Vec<Xf> = if self.sheets.is_empty() && self.ropes.is_empty() { Vec::new() } else { self.rides.iter().map(|r| self.pose(r, &now)).collect() };
                 let tied: Vec<Xf> = self.leads.iter().map(|r| self.pose(r, &now)).collect();
                 lap(0);
                 self.drive(t + DT, &next);
@@ -253,7 +254,6 @@ impl World<'_> {
                 lap(2);
                 self.drape(t, &before, &tied, &now, &next);
                 lap(3);
-                self.flow(t, &before, &next);
                 lap(4);
                 now = next;
             }
