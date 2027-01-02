@@ -17,7 +17,7 @@ shot(2, { look: worm, frame: "full" })
 ```
 
 ## play: clips, layers, poses, faces
-<!-- walk; run; dance; expression -->
+<!-- walk; run; dance; expression; the cat walks; an animal walks -->
 
 ```
 play(hero, "walk", { at, for, loop: true | 3, speed, fade: 0.25, hold })     the next play fades over this one

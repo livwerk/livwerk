@@ -208,7 +208,7 @@ async function go(ask: Work): Promise<void> {
     if (bad && (bad.key !== 'raw' || !said)) outcome.failure = bad
     else if (said) outcome.failure = { ...(bad ?? failed(null)), key: 'raw', vars: { text: clean(said.msg), code: said.code }, hint: said.hint, at: bad?.at ?? where(stack) }
     if (outcome.failure && bad) {
-      const told = await hunt(ask), at = /^(?:\d+ problems\n)?(?:(\S+) )?line (\d+):/.exec(told ?? '')
+      const told = await hunt(ask).catch(() => null), at = /^(?:\d+ problems\n)?(?:(\S+) )?line (\d+):/.exec(told ?? '')
       if (told) outcome.failure = { ...outcome.failure, key: 'raw', vars: { text: told }, hint: '', at: at ? { file: at[1] ?? ask.entry, line: Number(at[2]) } : outcome.failure.at }
     }
     if (!outcome.failure && (code !== 0 || !outcome.report)) throw new Error('Could not finish the build')

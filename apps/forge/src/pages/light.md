@@ -8,7 +8,7 @@ const table = box("table", { size: [1.2, 0.04, 0.7], of: "walnut" }).at([0, -0.0
 const pole = cyl("pole", { radius: 0.008, height: 0.3, of: "brass" }).on(table)
 const bulb = ball("bulb", { radius: 0.03, mat: { color: "#ffd9a0", glow: 30 } }).on(pole)
 lathe("shade", { profile: [[0.14, 0], [0.09, 0.18], [0.088, 0.18], [0.138, 0], [0.14, 0]], of: "linen" }).at([0, 0.25, 0], { float: true })
-render("cinematic", { look: bulb, frame: 0.1, light: 0.15, size: [1280, 960] })
+render("cinematic", { look: bulb, frame: 0.08, light: 0.15, size: [1280, 960] })
 ```
 
 - `glow: 30`: a bulb that lights what is around it, in its own color. 3 only looks lit. Other color: `glow: { color: "#ffb060", power: 30 }` or `{ temperature: 2700, power: 30 }`.

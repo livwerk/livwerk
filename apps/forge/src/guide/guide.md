@@ -79,7 +79,7 @@ const rolling = ball("ball", { radius: 0.06, of: "rubber" }).at([-0.5, 0, 0.2])
 release(can)
 release(rolling, { at: 0.5, push: { left: 2 } })
 film({ size: [640, 360] })
-shot(3, { look: [can, rolling], frame: "full", from: { left: 30, up: 15 } })
+shot(3, { look: [can, rolling], frame: 0.4, from: { left: 30, up: 15 } })
 ```
 
 - `release` lets a hard piece fall, bounce and be hit. Until then it is a fixed obstacle: release what should tip over from the start.

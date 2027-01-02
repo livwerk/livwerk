@@ -28,7 +28,7 @@ wind({ left: 4 }) blows on cloth and ropes. Ropes and chains: help ropes.
 The motion is saved: a new camera, light, color or material reuses it, and the run says so.
 
 ## cloth: pins, letting go, grabbing
-<!-- cloth; flag; curtain; tablecloth; towel; clothes -->
+<!-- cloth; flag; curtain; tablecloth; towel; clothes; a flag waving; blowing in the wind -->
 
 ```js
 import { box, cloth, cyl, film, go, shot } from "livwerk"

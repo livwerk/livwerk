@@ -50,8 +50,8 @@ attach(lifted, hand, { since: 0.5, until: 1.5 })
 film({ size: [640, 360] })
 shot(2.4, { look: [0.2, 0.2, 0], eye: [0.1, 0.7, 1.5], lens: 38 })
 ```
-What should be pushed or tip over is released from the start: release([bottle, can]). Until then it is a fixed obstacle. What moves others by go or keys never gives way.
-A ramp is a plate with a triangular outline, or a box with lean: { right: 20 }, which is lower on the right. A released ball rolls down by itself.
+Release what should tip over from the start: release([bottle, can]). What moves others by go or keys never gives way.
+A ramp: a triangular plate, or a box with lean: { right: 20 }, lower on the right. A released ball rolls down by itself.
 
 ## names: materials, and how to change one
 <!-- bounce; bouncy; slippery; breaks; shatter; fragile; density; names of materials -->
