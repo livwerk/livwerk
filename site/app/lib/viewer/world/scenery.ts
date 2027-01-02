@@ -32,6 +32,6 @@ export function outdoor({ start, size, high, sea }: Place): Setting {
     surfaces: {},
     views: { start: { eye, look, lens: 24 } },
     lens: 24,
-    camera: { near: 0.12, far: size * 8, closest: 0.5, farthest: size * 2 },
+    camera: { near: 0.12, far: Math.max(60000, size * 8), closest: 0.5, farthest: size * 2 },
   }
 }

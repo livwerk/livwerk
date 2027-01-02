@@ -2,10 +2,11 @@ import * as T from 'three/webgpu'
 import type { Live } from '../live/live'
 import type { Doc } from './glb'
 import type { Library } from './library'
+import { WIDE, instanced, places } from './placed'
 import type { Turns } from './turns'
 
 const START = 1025, FAR = 4097
-const EACH = 68
+const EACH = WIDE * 4
 
 export class Layer {
   state: 'none' | 'wait' | 'ready' = 'none'
@@ -15,7 +16,8 @@ export class Layer {
   used = 0
   took: Record<string, number> = {}
   box = new T.Box3()
-  private meshes: T.InstancedMesh[] = []
+  private meshes: T.Mesh<T.InstancedBufferGeometry>[] = []
+  private data = places(0)
   private room = 0
   private bytes = 0
 
@@ -43,6 +45,7 @@ export class Layer {
       }
       this.room ||= this.role === 'part' || made.length > 1 ? START : FAR
       this.box.makeEmpty()
+      this.data = places(this.room)
       this.meshes = made.map(([g, m]) => {
         const p = g.getAttribute('position')
         if (this.role === 'part') for (let i = 0; i < p.count; i++) this.box.expandByPoint(new T.Vector3(p.getX(i), p.getY(i), p.getZ(i)))
@@ -69,19 +72,15 @@ export class Layer {
   }
 
   private weigh() {
-    const now = this.meshes.length ? this.weight + this.room * EACH * this.meshes.length : 0
+    const now = this.meshes.length ? this.weight + this.room * EACH : 0
     this.library.gpu += now - this.bytes
     this.bytes = now
   }
 
   private mesh(g: T.BufferGeometry, m: T.Material) {
-    const out = new T.InstancedMesh(g, m, this.room)
-    g.setAttribute('fade', new T.InstancedBufferAttribute(new Float32Array(this.room), 1).setUsage(T.DynamicDrawUsage) as unknown as T.BufferAttribute)
-    out.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    out.count = 0
-    out.frustumCulled = false
-    out.castShadow = false
-    out.receiveShadow = true
+    const out = new T.Mesh(instanced(g, this.data), m)
+    Object.assign(out, { frustumCulled: false, castShadow: false, receiveShadow: true })
+    out.userData.still = true
     if (this.role === 'cast') out.layers.set(2)
     return out
   }
@@ -103,34 +102,33 @@ export class Layer {
   put(row: ArrayLike<number>, o: number, x: number, y: number, z: number, fade: number) {
     const n = this.count++
     if (n >= this.room) return
-    for (const m of this.meshes) {
-      const to = m.instanceMatrix.array as Float32Array, at = n * 16
-      for (let q = 0; q < 12; q++) to[at + q] = row[o + q]!
-      to[at + 12] = x
-      to[at + 13] = y
-      to[at + 14] = z
-      to[at + 15] = 1
-      ;(m.geometry.getAttribute('fade').array as Float32Array)[n] = fade
+    const to = this.data.array as Float32Array, at = n * WIDE
+    for (let q = 0; q < 3; q++) {
+      to[at + q * 4] = row[o + q]!
+      to[at + q * 4 + 1] = row[o + q + 4]!
+      to[at + q * 4 + 2] = row[o + q + 8]!
     }
+    to[at + 3] = x
+    to[at + 7] = y
+    to[at + 11] = z
+    to[at + 12] = fade
   }
 
   flush(anchor: T.Vector3) {
     if (this.state !== 'ready') return 0
     const count = this.drawn = Math.min(this.count, this.room)
     for (const m of this.meshes) {
-      m.count = count
+      m.geometry.instanceCount = count
       m.visible = count > 0
       if (m.parent && !m.parent.position.equals(anchor)) {
         m.parent.position.copy(anchor)
         m.parent.updateMatrixWorld(true)
       }
-      if (!count) continue
-      const fade = m.geometry.getAttribute('fade') as unknown as T.InstancedBufferAttribute
-      for (const [a, size] of [[m.instanceMatrix, 16], [fade, 1]] as const) {
-        a.clearUpdateRanges()
-        a.addUpdateRange(0, count * size)
-        a.needsUpdate = true
-      }
+    }
+    if (count) {
+      this.data.clearUpdateRanges()
+      this.data.addUpdateRange(0, count * WIDE)
+      this.data.needsUpdate = true
     }
     if (this.count > this.room) this.grow(anchor)
     return count ? this.meshes.length : 0
@@ -138,13 +136,14 @@ export class Layer {
 
   private grow(anchor: T.Vector3) {
     this.room = Math.max(this.count * 1.5 | 0, this.room * 2)
-    this.meshes = this.meshes.map(old => {
-      const next = this.mesh(old.geometry, old.material as T.Material)
-      old.dispose()
-      return next
-    })
+    this.data = places(this.room)
+    const old = this.meshes
+    this.meshes = old.map(m => this.mesh(m.geometry, m.material as T.Material))
     this.weigh()
-    void this.show(anchor).then(() => this.cast())
+    void this.show(anchor).then(() => {
+      this.cast()
+      for (const m of old) m.geometry.dispose()
+    })
   }
 
   sharpen() {
@@ -157,9 +156,9 @@ export class Layer {
     for (const m of this.meshes) {
       m.geometry.dispose()
       this.library.leave(m.material as T.Material)
-      m.dispose()
     }
     this.meshes = []
+    this.data = places(0)
     this.weigh()
     this.state = 'none'
     this.count = this.drawn = 0

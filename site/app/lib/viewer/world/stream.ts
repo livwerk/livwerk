@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import type { Live } from '../live/live'
+import { Coast } from './coast'
 import { Copies } from './copies'
 import { type Node, type Point, WorldIndex } from './format'
 import { ready } from './glb'
@@ -28,6 +29,7 @@ export class World {
   readonly state = new WorldState()
   readonly relief: Relief
   readonly meadow: Meadow
+  readonly coast: Coast
   private stamp = 0
   private held = new Map<string, Held>()
   private tau: number
@@ -60,7 +62,9 @@ export class World {
     this.relief = new Relief(index)
     this.state.changed = () => this.wake()
     this.copies = new Copies(live, index, this.library, this.turns, this.state, () => this.used < this.budget, b => b.node ? this.relief.hides(b.node, this.eye) : false)
-    this.meadow = new Meadow(live, index.file.world.step, () => this.grids())
+    const { step, sketch, sea } = index.file.world
+    this.meadow = new Meadow(live, step, () => this.grids())
+    this.coast = new Coast(live, step, sketch, sea, () => this.grids())
     source.attach?.(index)
     source.renew = key => this.renew(key)
     source.rank = key => this.rank(key)
@@ -116,6 +120,7 @@ export class World {
     this.turns.step()
     this.copies.update(this.live.camera.position, look.px, this.tau, dt)
     this.meadow.update(this.live.camera.position, Math.max(this.ground(this.live.camera.position.x, this.live.camera.position.z), this.index.file.world.sea ?? -1e9), this.stamp)
+    this.coast.update(this.live.camera.position, this.pace.length(), this.stamp, dt)
     this.meter.frame(dt, cut, this, look)
     const moving = this.pace.lengthSq() > 1e-4 || fading || swinging || this.busy > 0 || this.turns.waiting > 0 || this.dirty
     this.dirty = false
@@ -313,6 +318,7 @@ export class World {
     this.held.clear()
     this.copies.dispose()
     this.meadow.dispose()
+    this.coast.dispose()
     this.turns.clear()
     this.library.dispose()
     this.source.dispose?.()
