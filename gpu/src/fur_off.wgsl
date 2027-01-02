@@ -20,6 +20,14 @@ fn one_lamp(lo: Lobes) -> u32 {
     return 0xffffffffu;
 }
 
-fn fur_step(s: Surf, d: vec3f, tone: vec3f, env: f32, bounce: u32) -> FurStep {
-    return FurStep();
+fn fur_lobes(d: vec3f, tone: vec3f, env: f32, bounce: u32) -> Lobes {
+    return Lobes();
+}
+
+fn fur_face() -> vec3f {
+    return Y3;
+}
+
+fn fur_turn() -> vec3f {
+    return Y3;
 }

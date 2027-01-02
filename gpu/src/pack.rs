@@ -103,7 +103,7 @@ pub fn skins(mats: &[engine_core_trace::Mat]) -> (Vec<u32>, Vec<u32>) {
 
 pub fn pack(sh: &Shot, soup: &Soup, sc: &Scene, w: u32, h: u32) -> Packed {
     let mats = &sc.mats;
-    let odd = |m: u32| mats.get(m as usize).is_some_and(|m| matches!(m.alpha, Alpha::Mask(_) | Alpha::Blend) || m.hidden || !m.casts || m.sheer);
+    let odd = |m: u32| mats.get(m as usize).is_some_and(|m| matches!(m.alpha, Alpha::Mask(_) | Alpha::Blend) || m.hidden || !m.casts || m.sheer || m.transmit > 0.0);
     let special = |t: usize| odd(soup.mat[t]);
     let moves = |t: usize| soup.live.get(soup.obj[t] as usize).copied().unwrap_or(false);
     let mut order: Vec<usize> = Vec::with_capacity(soup.pos.len());

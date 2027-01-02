@@ -1,3 +1,4 @@
+const SEA: bool = true;
 const SEA_FAST: f32 = 8.0;
 const SEA_N: f32 = 1.33;
 
@@ -54,19 +55,18 @@ fn sea_cells(p: vec2f, t: f32) -> vec2f {
     let f = p - c;
     var a = 8.0;
     var b = 8.0;
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            let i = vec2i(c) + vec2i(x, y);
-            let h = vec2f(ihash(i.x, i.y, 5), ihash(i.x, i.y, 11));
-            let o = vec2f(0.5) + 0.42 * sin(vec2f(t * 0.9) + 6.2831853 * h);
-            let d = vec2f(f32(x), f32(y)) + o - f;
-            let q = dot(d, d);
-            if q < a {
-                b = a;
-                a = q;
-            } else if q < b {
-                b = q;
-            }
+    for (var k = 0u; k < upto(9u); k++) {
+        let e = vec2i(vec2u(k % 3u, k / 3u)) - 1;
+        let i = vec2i(c) + e;
+        let h = vec2f(ihash(i.x, i.y, 5), ihash(i.x, i.y, 11));
+        let o = vec2f(0.5) + 0.42 * sin(vec2f(t * 0.9) + 6.2831853 * h);
+        let d = vec2f(e) + o - f;
+        let q = dot(d, d);
+        if q < a {
+            b = a;
+            a = q;
+        } else if q < b {
+            b = q;
         }
     }
     return vec2f(sqrt(a), sqrt(b));
@@ -83,7 +83,7 @@ fn sea_phase(p: vec2f, vel: vec2f, t: f32, k: u32, span: f32, carry: f32) -> Pha
 
 fn sea_slope(p: vec2f, w: Wet, t: f32, gap: f32) -> vec3f {
     var out = vec3f(0.0);
-    for (var k = 0u; k < 2u; k++) {
+    for (var k = 0u; k < upto(2u); k++) {
         let h = sea_phase(p, w.vel, t, k, mix(1.1, 0.45, P.grit.x), 0.8);
         if h.w <= 0.001 {
             continue;
@@ -91,7 +91,7 @@ fn sea_slope(p: vec2f, w: Wet, t: f32, gap: f32) -> vec3f {
         var g = vec3f(0.0);
         var wave = 0.21;
         var steep = 0.15;
-        for (var o = 0u; o < 5u; o++) {
+        for (var o = 0u; o < upto(5u); o++) {
             let seen = smoothstep(1.2, 3.0, wave / max(gap, 1e-5));
             if seen <= 0.0 {
                 break;
@@ -130,7 +130,7 @@ fn sea_lace(p: vec2f, w: Wet, t: f32, crest: f32, gap: f32) -> vec2f {
     var dots = 0.0;
     let churn = t * mix(0.55, 0.3, slow);
     if grit > 0.0 {
-        for (var k = 0u; k < 2u; k++) {
+        for (var k = 0u; k < upto(2u); k++) {
             let h = sea_phase(p, w.vel, t, k, 0.36 + 0.36 * slow, 0.9);
             if h.w <= 0.001 {
                 continue;
@@ -143,7 +143,7 @@ fn sea_lace(p: vec2f, w: Wet, t: f32, crest: f32, gap: f32) -> vec2f {
         }
     }
     var sum = vec2f(0.0);
-    for (var k = 0u; k < 2u; k++) {
+    for (var k = 0u; k < upto(2u); k++) {
         let h = sea_phase(p, w.vel, t, k, 1.5, 0.92);
         if h.w <= 0.001 {
             continue;
@@ -182,7 +182,7 @@ fn sea_focus(p: vec2f, w: Wet, t: f32, depth: f32) -> f32 {
         return 1.0;
     }
     var sum = 0.0;
-    for (var i = 0u; i < 2u; i++) {
+    for (var i = 0u; i < upto(2u); i++) {
         let h = sea_phase(p, w.vel, t, i, 1.7, 0.7);
         if h.w <= 0.001 {
             continue;
@@ -255,12 +255,14 @@ fn sea_glow(o: vec3f, d: vec3f, far: f32) -> vec3f {
 }
 
 fn sea_gap(o: vec3f) -> f32 {
-    let a = closest(o, Y3, 1e-5, 0.06, true);
-    if a.found && mats[tmeta[a.tri].x].w.x > 0.5 {
-        return -a.t;
+    for (var i = 0u; i < upto(2u); i++) {
+        let k = f32(i) * 2.0 - 1.0;
+        let a = closest(o, Y3 * -k, 1e-5, 0.06, true);
+        if a.found && mats[tmeta[a.tri].x].w.x > 0.5 {
+            return a.t * k;
+        }
     }
-    let b = closest(o, -Y3, 1e-5, 0.06, true);
-    return select(1.0, b.t, b.found && mats[tmeta[b.tri].x].w.x > 0.5);
+    return 1.0;
 }
 
 fn sea_edge(o: vec3f) -> vec2f {
@@ -277,7 +279,7 @@ fn sea_under(o: vec3f) -> bool {
         return false;
     }
     var q = o;
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0u; i < upto(6u); i++) {
         let h = closest(q, Y3, 1e-5, 60.0, true);
         if !h.found {
             return false;

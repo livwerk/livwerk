@@ -42,6 +42,10 @@ impl<'a> Shot<'a> {
         self.sc.blocked(o, d, 1e-4, far)
     }
 
+    pub(crate) fn sheds(&self, o: V3, d: V3, far: f32) -> (V3, bool) {
+        self.sc.sheds(o, d, 1e-4, far)
+    }
+
     fn walk_under(&self, s: &Surf, n: V3, radius: f32, tint: V3, r: &mut Rng) -> Option<(V3, V3, V3)> {
         let mut p = madd(s.p, n, -1e-4 * (1.0 + len(s.p)));
         let mut d = cosine(mul(n, -1.0), r);
@@ -83,13 +87,13 @@ impl<'a> Shot<'a> {
         let mut first: Option<f32> = None;
         let mut inside: Option<V3> = None;
         let mut met = false;
-        let mut spare = 0;
+        let (mut spare, mut veil) = (0, 0);
         while bounce <= self.bounces + spare {
             let hit = self.sc.cast(o, d, 1e-4, far, Kind::Seen);
             if let (Some(a), Some(h)) = (inside, hit.as_ref()) {
                 thr = vmul3(thr, a.map(|x| fm::expf(-x * h.t)));
             }
-            if bounce > 0 && (self.glow || pm > 0.0) {
+            if bounce > 0 && veil < 2 && (self.glow || pm > 0.0) {
                 rgb = add(rgb, vmul3(thr, self.balls_seen(o, d, hit.as_ref().map_or(far, |h| h.t), pm)));
             }
             if let (0, Some(gy)) = (bounce, self.catcher) {
@@ -109,12 +113,14 @@ impl<'a> Shot<'a> {
                     }
                 } else {
                     let wenv = match &self.setup.sky.map {
+                        Some(_) if veil == 2 => 0.0,
                         Some(e) if pm != 0.0 => self.direct.env_w(pm.abs(), e.pdf(d)),
                         _ => 1.0,
                     };
                     let bg = match (met, &self.setup.sky.map) {
                         (true, Some(_)) => [0.0; 3],
-                        (true, None) => self.sky(d, gain),
+                        (m, None) if m || veil == 2 => self.sky(d, gain),
+                        _ if veil == 2 => mul(self.sky(d, gain), wenv),
                         _ => add(mul(self.sky(d, gain), wenv), self.lamps_seen(d, pm)),
                     };
                     rgb = add(rgb, vmul3(thr, bg));
@@ -144,7 +150,7 @@ impl<'a> Shot<'a> {
                 rgb = add(rgb, vmul3(thr, self.nee(s.p, &lo, true, r)));
                 let Some((to, w, p)) = fur.pick(r) else { break };
                 (thr, o, d, pm, gain, inside) = (vmul3(thr, w), madd(s.p, to, fur.lift), to, p, m.env_gain, None);
-                bounce += 1;
+                (bounce, veil) = (bounce + 1, 1);
                 spare = (spare + 1).min(crate::fur::SPARE);
                 if bounce > 2 {
                     let keep = (0.76 * thr[0].max(thr[1]).max(thr[2])).clamp(0.05, 0.8);
@@ -193,7 +199,7 @@ impl<'a> Shot<'a> {
                     }
                     (o, d, met) = (madd(s.p, ng, lift), away, mis);
                     (pm, gain) = (if mis { -crate::lobes::coat_pdf(top, v, d, slick) } else { 0.0 }, m.env_gain * m.env_spec);
-                    bounce += 1;
+                    (bounce, veil) = (bounce + 1, 0);
                     continue;
                 }
             }
@@ -204,9 +210,10 @@ impl<'a> Shot<'a> {
                 let k = 1.0 - eta * eta * (1.0 - c * c);
                 let f0 = ((1.0 - m.ior) / (1.0 + m.ior)) * ((1.0 - m.ior) / (1.0 + m.ior));
                 if k < 0.0 || r.f32() < schlick(f0, c) {
-                    d = reflect(d, hn);
+                    (d, veil) = (reflect(d, hn), 0);
                     o = madd(s.p, ng, lift);
                 } else {
+                    veil = (veil * 2).min(2);
                     d = norm(add(mul(d, eta), mul(hn, eta * c - fm::sqrtf(k))));
                     o = madd(s.p, ng, -lift);
                     thr = vmul3(thr, albedo);
@@ -270,7 +277,7 @@ impl<'a> Shot<'a> {
                     pm = lo.pdf(d);
                 }
             }
-            bounce += 1;
+            (bounce, veil) = (bounce + 1, 1);
             if bounce > 2 {
                 let keep = thr[0].max(thr[1]).max(thr[2]).clamp(0.05, 0.95);
                 if r.f32() > keep {

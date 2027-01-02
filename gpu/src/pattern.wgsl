@@ -57,7 +57,7 @@ fn pat_fbm(p: vec3f, octaves: u32, lacunarity: f32, gain: f32, seed: u32) -> f32
     var amp = 1.0;
     var nrm = 0.0;
     var q = p;
-    for (var o = 0u; o < max(octaves, 1u); o++) {
+    for (var o = 0u; o < upto(max(octaves, 1u)); o++) {
         sum += amp * pat_perlin(q, seed + o * 0x632be5abu);
         nrm += amp;
         amp *= gain;
@@ -69,14 +69,10 @@ fn pat_fbm(p: vec3f, octaves: u32, lacunarity: f32, gain: f32, seed: u32) -> f32
 fn pat_cells(p: vec3f, seed: u32) -> f32 {
     let fl = floor(p);
     var d1 = 3.0e38;
-    for (var dz = -1; dz <= 1; dz++) {
-        for (var dy = -1; dy <= 1; dy++) {
-            for (var dx = -1; dx <= 1; dx++) {
-                let c = vec3i(i32(fl.x) + dx, i32(fl.y) + dy, i32(fl.z) + dz);
-                let q = vec3f(f32(c.x) + pat_unit(pat_hash3(c.x, c.y, c.z, seed)), f32(c.y) + pat_unit(pat_hash3(c.x, c.y, c.z, seed ^ 0x5bd1e995u)), f32(c.z) + pat_unit(pat_hash3(c.x, c.y, c.z, seed ^ 0x27d4eb2fu)));
-                d1 = min(d1, length(p - q));
-            }
-        }
+    for (var i = 0u; i < upto(27u); i++) {
+        let c = vec3i(fl) + vec3i(vec3u(i % 3u, i / 3u % 3u, i / 9u)) - 1;
+        let q = vec3f(f32(c.x) + pat_unit(pat_hash3(c.x, c.y, c.z, seed)), f32(c.y) + pat_unit(pat_hash3(c.x, c.y, c.z, seed ^ 0x5bd1e995u)), f32(c.z) + pat_unit(pat_hash3(c.x, c.y, c.z, seed ^ 0x27d4eb2fu)));
+        d1 = min(d1, length(p - q));
     }
     return d1;
 }

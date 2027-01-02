@@ -209,6 +209,37 @@ impl Scene {
         best
     }
 
+    pub fn sheds(&self, o: V3, d: V3, tmin: f32, tmax: f32) -> (V3, bool) {
+        let seed = ray_seed(o, d);
+        let (mut k, mut tau, mut through, mut shut) = ([1f32; 3], [0f32; 3], false, false);
+        self.top.walk_from(o, recip(d), tmin, tmax, |ii, tmax| {
+            let inst = &self.inst[ii as usize];
+            let b = &self.blas[inst.blas as usize];
+            let (ol, dl) = if inst.ident { (o, d) } else { (xf_point(&inst.inv, o), xf_dir(&inst.inv, d)) };
+            b.bvh.walk_from(ol, recip(dl), tmin, tmax, |i, tmax| {
+                let (i, t, u, v) = b.geo.strike(i as usize, ol, dl, tmin, tmax)?;
+                if !self.accept(inst, i, u, v, Kind::Shadow, seed) {
+                    return None;
+                }
+                let m = self.mat_of(inst, i);
+                if m.transmit <= 0.0 {
+                    shut = true;
+                    return Some(f32::NEG_INFINITY);
+                }
+                let p = b.geo.tri_pos(i);
+                let p = if inst.ident { p } else { p.map(|p| xf_point(&inst.xf, p)) };
+                let n = norm_or(cross(sub(p[1], p[0]), sub(p[2], p[0])), Y);
+                let f0 = ((1.0 - m.ior) / (1.0 + m.ior)) * ((1.0 - m.ior) / (1.0 + m.ior));
+                let keep = m.transmit * (1.0 - m.metal) * (1.0 - crate::dirs::schlick(f0, dot(n, d).abs()));
+                (k, through) = ([0, 1, 2].map(|c| k[c] * m.base[c] * m.tint[c] * keep), true);
+                tau = madd(tau, m.absorb, if dot(n, d) < 0.0 { -t } else { t });
+                None
+            });
+            shut.then_some(f32::NEG_INFINITY)
+        });
+        if shut { ([0.0; 3], through) } else { ([0, 1, 2].map(|c| k[c] * engine_core_base::fm::expf(-tau[c].max(0.0))), through) }
+    }
+
     pub fn blocked(&self, o: V3, d: V3, tmin: f32, tmax: f32) -> bool {
         self.cast(o, d, tmin, tmax, Kind::Shadow).is_some()
     }

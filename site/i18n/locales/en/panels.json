@@ -28,6 +28,24 @@
     "old": "The last run failed. This is the model from before it.",
     "rough": "Quick preview"
   },
+  "world": {
+    "title": "World viewer",
+    "loading": "Loading the world…",
+    "missing": "Add ?src= with the address of a world.json made by livwerk world",
+    "start": "Start view",
+    "building": "Building {n} tiles…",
+    "making": "Making {n} kinds of object…",
+    "walk": "Walk",
+    "fly": "Fly",
+    "report": "Streaming report",
+    "keys": "Drag to look · W A S D to move · Q E down and up · wheel for speed · F to walk",
+    "tiles": "Tiles shown + loading",
+    "memory": "Graphics memory",
+    "triangles": "Instanced triangles",
+    "wait": "Tile wait, middle / worst",
+    "frame": "Frame, middle / 95%",
+    "late": "Frames with coarse detail"
+  },
   "live": {
     "title": "Realtime view",
     "enter": "Realtime lighting (WebGPU)",

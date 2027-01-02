@@ -226,6 +226,20 @@ pub fn grow(g: Ground, want: Want, mat: &str) -> Result<Fur, String> {
     Ok(Fur { on: g.on, mat: mat.into(), ride: of(&sown), reins: of(&reins), roots, guides, clumps, herds, want, rest: g.rest, sway: None })
 }
 
+impl Fur {
+    pub fn depth(&self) -> Vec<f32> {
+        let w = &self.want;
+        let mut sum = vec![(0f32, 0f32); self.rest.nv()];
+        for (a, r) in self.ride.list.iter().zip(&self.roots) {
+            for (v, k) in self.rest.tri(a.tri as usize).into_iter().zip(a.w) {
+                sum[v] = (sum[v].0 + r.long * k, sum[v].1 + k);
+            }
+        }
+        let high = w.length * (1.0 - 0.55 * w.lean);
+        sum.into_iter().map(|(s, k)| if k > 0.0 { high * s / k } else { 0.0 }).collect()
+    }
+}
+
 impl Want {
     pub fn wet_at(&self, t: f32) -> f32 {
         let l = &self.wet;

@@ -51,6 +51,10 @@ impl Coat {
         self.tint.len()
     }
 
+    pub fn bare(&self) -> Coat {
+        Coat { segs: self.segs, pts: Vec::new(), tint: self.tint.clone(), mat: self.mat, obj: self.obj, feel: self.feel }
+    }
+
     pub fn parts(&self) -> usize {
         self.strands() * self.segs as usize
     }
