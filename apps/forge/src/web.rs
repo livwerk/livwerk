@@ -224,7 +224,7 @@ fn preview(core: &Core, dir: &Path, src: &str, reuse: &[String]) -> Option<()> {
         }
         keys.push(key);
     }
-    let mut report = json!({"ok": true, "draft": core.draft, "params": core.params, "warnings": warnings, "tris": tris, "objects": objects, "size": sub(hi, lo), "batches": keys});
+    let mut report = json!({"ok": true, "draft": core.draft, "params": core.params, "warnings": warnings, "tris": tris, "objects": objects, "size": sub(hi, lo), "batches": keys, "view": {"air": crate::cmd_air::for_web(&st.air)}});
     report["incremental"] = crate::unit::incremental(core, src, true);
     report["parts"] = crate::unit::report(core);
     if st.style.is_object() {

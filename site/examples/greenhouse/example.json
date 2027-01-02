@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 6.5,
+  "tags": [
+    "building",
+    "nature",
+    "modules"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Glasshouse",
+      "blurb": "An iron glasshouse with palms, a lotus basin and someone's open notebook. Walk in through the doors by day, by lantern light or in the rain."
+    }
+  }
+}

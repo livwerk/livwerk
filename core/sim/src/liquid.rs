@@ -44,6 +44,7 @@ pub struct Liquid {
     pub(crate) free: Vec<f32>,
     pub(crate) hold: Vec<Option<(V3, Vec<Touch>)>>,
     pub(crate) set: Vec<bool>,
+    left: Vec<Option<Xf>>,
     layer: Vec<u32>,
     pub hit: Vec<f32>,
     pub time: f32,
@@ -80,7 +81,7 @@ impl Liquid {
                 full += (1.0 - q) * (1.0 - q) * (1.0 - q);
             }
         }
-        Liquid { of, x: Vec::new(), v: Vec::new(), id: Vec::new(), made: 0, marks: Vec::new(), kicks: Vec::new(), near, full, free: Vec::new(), hold: Vec::new(), set: Vec::new(), layer: Vec::new(), hit: Vec::new(), time: 0.0, quiet: 0.0, crew: Crew::default() }
+        Liquid { of, x: Vec::new(), v: Vec::new(), id: Vec::new(), made: 0, marks: Vec::new(), kicks: Vec::new(), near, full, free: Vec::new(), hold: Vec::new(), set: Vec::new(), left: Vec::new(), layer: Vec::new(), hit: Vec::new(), time: 0.0, quiet: 0.0, crew: Crew::default() }
     }
 
     pub fn rest(&mut self) {
@@ -161,6 +162,7 @@ impl Liquid {
         if self.x.is_empty() {
             return false;
         }
+        let load = self.load(walls, guests);
         for s in 0..subs {
             if self.x.is_empty() {
                 break;
@@ -168,7 +170,9 @@ impl Liquid {
             guests.bodies.iter_mut().for_each(|b| b.drift(h));
             let places: Vec<Place> = at.iter().enumerate().map(|(k, p)| {
                 if let Some(b) = guests.whose.get(k).copied().flatten() {
-                    return Place::new(guests.bodies[b].was, guests.bodies[b].pose);
+                    let p = Place::new(guests.bodies[b].was, guests.bodies[b].pose);
+                    let left = self.left.get(k).copied().flatten().filter(|_| s == 0);
+                    return Place { back: [left.unwrap_or(p.back[0]), p.back[1]], ..p };
                 }
                 let m = |u: f32| { let l = |a: V3, b: V3| lerp(a, b, u); Xf { x: l(p.now.x, p.next.x), y: l(p.now.y, p.next.y), z: l(p.now.z, p.next.z), t: l(p.now.t, p.next.t) } };
                 if p.live && p.now != p.next { Place::new(m(s as f32 / subs as f32), m((s + 1) as f32 / subs as f32)) } else { *p }
@@ -179,6 +183,8 @@ impl Liquid {
             self.crew.cost[wide as usize] = t.elapsed().as_secs_f64() / self.x.len().max(1) as f64;
             self.crew.beat += 1;
         }
+        self.left = guests.whose.iter().map(|b| guests.bodies[(*b)?].pose.inverse()).collect();
+        self.unload(&load, dt, guests.bodies);
         true
     }
 
@@ -277,7 +283,7 @@ impl Liquid {
             }
         }
         let alone: Vec<f32> = (0..n).map(|i| 1.0 - ((list.of(i).len() as f32 - 9.0) / 14.0).clamp(0.0, 1.0)).collect();
-        let all = self.of.viscosity / self.of.density * h * 30.0 / (d * d) + 0.025;
+        let all = self.of.viscosity / self.of.density * h * 30.0 / (d * d) + 0.1;
         let rounds = (all / 0.7).ceil().clamp(1.0, 7.0) as usize;
         let thick = 1.0 - fm::expf(-all / rounds as f32);
         for round in 0..rounds {

@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { outdated } from './samples'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 
 const root = process.argv[2] ?? join(import.meta.dir, '../.output/public')
@@ -28,5 +29,7 @@ function squeeze(path: string) {
   after += br.length
 }
 
+const old = outdated()
+if (old.length) throw new Error(`No current model for ${old.join(', ')}. Set LIVWERK_CLI and run bun run generate again.`)
 walk(root)
 console.log(`${(before / 1e6).toFixed(1)} MB -> ${(after / 1e6).toFixed(1)} MB`)

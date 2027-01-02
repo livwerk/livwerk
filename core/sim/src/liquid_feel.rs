@@ -32,6 +32,28 @@ pub struct Guests<'a> {
 }
 
 impl Liquid {
+    pub(crate) fn load(&self, walls: &[Wall], guests: &Guests) -> Vec<(u32, usize, V3)> {
+        let inside: Vec<(usize, Xf, (V3, V3))> = guests.whose.iter().zip(walls).filter_map(|(k, w)| { let b = &guests.bodies[(*k)?]; b.held.then(|| Some(((*k)?, b.pose.inverse()?, w.bounds())))? }).collect();
+        if inside.is_empty() {
+            return Vec::new();
+        }
+        (0..self.x.len()).filter_map(|i| inside.iter().find(|(_, back, (lo, hi))| { let p = back.point(self.x[i]); (0..3).all(|a| p[a] > lo[a] && p[a] < hi[a]) }).map(|b| (self.id[i], b.0, self.v[i]))).collect()
+    }
+
+    pub(crate) fn unload(&self, load: &[(u32, usize, V3)], dt: f32, bodies: &mut [Body]) {
+        if load.is_empty() {
+            return;
+        }
+        let mut spot = vec![u32::MAX; self.made as usize];
+        self.id.iter().enumerate().for_each(|(i, id)| spot[*id as usize] = i as u32);
+        for (id, b, was) in load {
+            if let Some(v) = self.v.get(spot[*id as usize] as usize) {
+                let gain = madd(sub(*v, *was), Y, 9.81 * dt);
+                bodies[*b].bear(self.x[spot[*id as usize] as usize], mul(gain, -self.weight()));
+            }
+        }
+    }
+
     fn grasp(&self, walls: &[Wall], at: &[Place], who: &[usize], a: V3, b: V3, reach: f32, step: f32, out: &mut Vec<Touch>) -> f32 {
         let d = self.of.grain;
         let mut room = reach;
@@ -114,7 +136,9 @@ impl Liquid {
             let g = &mut bodies[b.body as usize];
             let j = deep / (light + g.give(q, n));
             x[i] = madd(x[i], n, j * light);
-            g.shove(q, mul(n, -j), h);
+            if !g.held {
+                g.shove(q, mul(n, -j), h);
+            }
         }
         if let Some(g) = ground {
             x.iter_mut().for_each(|p| p[1] = p[1].max(g + d * 0.5));
@@ -139,7 +163,10 @@ impl Liquid {
             v[i] = add(ride, add(mul(side, stuck), mul(n, out - hold.min(out.max(0.0) + 0.02))));
             let drag = mul(side, (1.0 - stuck) * mass);
             if b.body != FREE {
-                guests.bodies[b.body as usize].kick(q, drag);
+                let g = &mut guests.bodies[b.body as usize];
+                if !g.held {
+                    g.kick(q, drag);
+                }
             } else if walls[b.t.wall as usize].yields && b.sum > 0.0 {
                 self.kicks.push(Kick { wall: b.t.wall, tri: b.t.tri, at: q, push: madd(drag, n, -b.sum * mass / h) });
             }

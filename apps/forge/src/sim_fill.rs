@@ -33,9 +33,10 @@ impl World<'_> {
                 let l = fill(w, *share, d, &clear);
                 k.liquid.add(l.into_iter().map(|p| (p, [0.0; 3])), u32::MAX);
             }
-            for _ in 0..70 {
+            for i in 0..90 {
+                let (lift, keep) = if i < 30 { (9.81 * DT, 0.5) } else { (0.0, 0.9) };
+                k.liquid.v.iter_mut().for_each(|v| *v = mul(madd(*v, Y, lift), keep));
                 k.liquid.step(DT, &self.walls, &at, self.air.ground, &mut Guests { whose: &[], bodies: &mut [] });
-                k.liquid.v.iter_mut().for_each(|v| *v = mul(*v, 0.8 * (0.06 / len(*v).max(1e-6)).min(1.0)));
             }
             k.liquid.rest();
         }

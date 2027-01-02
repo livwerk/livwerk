@@ -12,6 +12,7 @@ pub struct Recipe {
     pub grip: f32,
     pub damp: f32,
     pub kick: Option<f32>,
+    pub bounce: Option<f32>,
     pub cells: usize,
 }
 
@@ -33,7 +34,9 @@ pub struct Jelly {
     grip: f32,
     damp: f32,
     kick: Option<f32>,
-    deep: Vec<(f32, f32)>,
+    bounce: Option<f32>,
+    deep: Vec<[f32; 3]>,
+    fall: [f32; 2],
     pub rest_volume: f32,
 }
 
@@ -93,7 +96,7 @@ impl Jelly {
         let mut fixed = vec![false; n];
         held.iter().flat_map(|i| &skin[*i]).filter(|b| b.1 > 0.2).for_each(|b| fixed[b.0 as usize] = true);
         let volume = lat.volume;
-        Jelly { k: young * lat.h * 0.5, bulk: young * 18.0, thick: (lat.h * 0.04).clamp(0.0004, 0.002), turn: vec![[0.0, 0.0, 0.0, 1.0]; lat.cells.len()], x: lat.rest.clone(), v: vec![[0.0; 3]; n], press: vec![[0.0; 3]; n], w, held: fixed, grip: r.grip, damp: r.damp, kick: r.kick, deep: Vec::new(), rest_volume: volume, lat, skin, feel }
+        Jelly { k: young * lat.h * 0.5, bulk: young * 18.0, thick: (lat.h * 0.04).clamp(0.0004, 0.002), turn: vec![[0.0, 0.0, 0.0, 1.0]; lat.cells.len()], x: lat.rest.clone(), v: vec![[0.0; 3]; n], press: vec![[0.0; 3]; n], w, held: fixed, grip: r.grip, damp: r.damp, kick: r.kick, bounce: r.bounce, deep: Vec::new(), fall: [0.0; 2], rest_volume: volume, lat, skin, feel }
     }
 
     pub fn count(&self) -> [usize; 3] {
@@ -250,7 +253,7 @@ impl Jelly {
         let feel = std::mem::take(&mut self.feel);
         let mut sums: Vec<(f32, V3, V3)> = vec![(0.0, [0.0; 3], [0.0; 3]); walls.len() + 1];
         let start: Vec<Xf> = bodies.iter().map(|b| b.pose).collect();
-        self.deep.resize(walls.len(), (0.0, 0.0));
+        self.deep.resize(walls.len(), [0.0; 3]);
         for s in 0..subs {
             let u = (s + 1) as f32 / subs as f32;
             let prev = self.x.clone();

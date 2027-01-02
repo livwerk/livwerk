@@ -11,7 +11,7 @@ use engine_core_sim::cloth::{Air, Cloth, Fabric};
 use engine_core_sim::jelly::{Jelly, Recipe};
 use engine_core_sim::wall::Wall;
 use rapier3d::prelude::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub fn hulls(m: &[Mesh], centre: V3) -> Vec<(Pose, SharedShape)> {
     let mut out = Vec::new();
@@ -40,11 +40,39 @@ pub fn hulls(m: &[Mesh], centre: V3) -> Vec<(Pose, SharedShape)> {
     out
 }
 
+fn footed(s: SharedShape) -> SharedShape {
+    let Some(h) = s.as_convex_polyhedron() else { return s };
+    let mut pos = h.points().to_vec();
+    for f in h.faces().iter().filter(|f| f.num_vertices_or_edges > 4) {
+        let ring: Vec<Vector> = h.vertices_adj_to_face()[f.first_vertex_or_edge as usize..][..f.num_vertices_or_edges as usize].iter().map(|i| h.points()[*i as usize]).collect();
+        let (n, mid) = (f.normal, ring.iter().copied().sum::<Vector>() / ring.len() as f32);
+        let most = |d: Vector| ring.iter().copied().max_by(|a, b| a.dot(d).total_cmp(&b.dot(d))).unwrap_or(mid);
+        let u = ring.iter().map(|p| *p - mid).max_by(|a, b| a.length_squared().total_cmp(&b.length_squared())).unwrap_or(Vector::X);
+        if pos.iter().any(|p| (*p - mid).dot(n) > u.length() * 1e-3) {
+            continue;
+        }
+        let feet = [u, n.cross(u), -u, -n.cross(u)].map(most);
+        for p in &mut pos {
+            let out = (0..4).map(|k| (*p - feet[k]).dot((feet[(k + 1) % 4] - feet[k]).cross(n).normalize_or_zero())).fold(0.0, f32::max);
+            *p -= n * ((*p - mid).dot(n) + out * 0.035).max(0.0) * (out > 1e-6) as u8 as f32;
+        }
+    }
+    SharedShape::convex_hull(&pos).unwrap_or(s)
+}
+
+fn convex(m: &Mesh) -> Option<SharedShape> {
+    let all = crate::solid::solids(m, &[]);
+    let [s] = all.iter().flatten().collect::<Vec<_>>()[..] else { return None };
+    let own = s.tris.iter().map(|t| dot(t[0], cross(t[1], t[2])) / 6.0).sum::<f32>();
+    let hull = SharedShape::convex_hull(&s.tris.iter().flatten().map(|p| vc(*p)).collect::<Vec<_>>())?;
+    (s.closed && hull.mass_properties(1.0).mass() < own * 1.02).then(|| footed(hull))
+}
+
 pub fn body_shape(l: Vec<(Pose, SharedShape)>, bounce: f32, grip: f32, heavy: f32) -> ColliderBuilder {
     let flat: Vec<(Pose, SharedShape)> = l.into_iter().flat_map(|(p, s)| match s.as_compound() {
         Some(c) => c.shapes().to_vec(),
         None => vec![(p, s)],
-    }).collect();
+    }).map(|(p, s)| (p, footed(s))).collect();
     ColliderBuilder::compound(flat).restitution(bounce).friction(grip).density(400.0 * heavy)
 }
 
@@ -135,7 +163,8 @@ impl<'a> World<'a> {
                 }
             }
             let at = args::f(b, "at", 0.0).max(0.0);
-            let body = w.insert(RigidBodyBuilder::kinematic_position_based().translation(vc(centre)).ccd_enabled(true).can_sleep(true), body_shape(hulls(&meshes, centre), bounce, grip, heavy)).0;
+            let rule = if args::b(b, "own", false) { CoefficientCombineRule::Max } else { CoefficientCombineRule::Average };
+            let body = w.insert(RigidBodyBuilder::kinematic_position_based().translation(vc(centre)).ccd_enabled(true).can_sleep(true), body_shape(hulls(&meshes, centre), bounce, grip, heavy).restitution_combine_rule(rule)).0;
             taken.extend(ids.iter().cloned());
             lumps.push(Lump { ids, centre, body, at, push: num(b, "push"), turn: num(b, "turn"), bounce, grip, heavy, tough: args::f(b, "tough", 1.0), shards, live: false, broke: None, was: [0.0; 3] });
         }
@@ -179,7 +208,7 @@ impl<'a> World<'a> {
             if c["jelly"] == true {
                 let hold = held(&pos, &c["hold"]);
                 of.until = c["hold"].as_array().into_iter().flatten().filter_map(|h| h["until"].as_f64()).map(|x| x as f32).fold(f32::MAX, f32::min);
-                let jelly = Jelly::new(&pos, &tris, &hold.iter().map(|p| p.0).collect::<Vec<_>>(), Recipe { stiff, density: 1000.0 * heavy, grip, damp: args::f(c, "damp", 2.5).max(0.0), kick: c["spring"].as_f64().map(|x| x as f32), cells: args::u(c, "cells", 500).clamp(8, 6000) as usize });
+                let jelly = Jelly::new(&pos, &tris, &hold.iter().map(|p| p.0).collect::<Vec<_>>(), Recipe { stiff, density: 1000.0 * heavy, grip, damp: args::f(c, "damp", 2.5).max(0.0), kick: c["spring"].as_f64().map(|x| x as f32), bounce: c["bounce"].as_f64().map(|x| x as f32), cells: args::u(c, "cells", 500).clamp(8, 6000) as usize });
                 if seen {
                     of.wall = Some(ring.walls.len() as u32);
                     let mut wall = Wall::bent(soup(&m), grip);
@@ -213,6 +242,7 @@ impl<'a> World<'a> {
         let probe: Vec<Vec<Xf>> = (0..=24).map(|k| cast.at(secs * k as f32 / 24.0)).collect();
         let (mut verts, mut idx, mut low) = (Vec::new(), Vec::new(), 0f32);
         let (mut movers, mut still, mut plain, mut hits) = (Vec::new(), Vec::new(), Vec::new(), Hits::default());
+        let diced: BTreeSet<String> = a["wets"].as_array().into_iter().flatten().flat_map(|d| args::strs(d, "ids")).collect();
         let bent = if with_soft { cast.shapes(0.0)? } else { BTreeMap::new() };
         for (i, id) in cast.ids.iter().enumerate() {
             if taken.contains(id) || st.pools.contains_key(id) || st.sprays.contains_key(id) || st.furs.contains_key(id) {
@@ -234,10 +264,15 @@ impl<'a> World<'a> {
             if m.nt() == 0 {
                 continue;
             }
-            let pts: Vec<Vector> = m.pos.iter().map(|p| vc(*p)).collect();
-            let tri: Vec<[u32; 3]> = m.idx.chunks_exact(3).map(|t| [t[0], t[1], t[2]]).collect();
+            let join = topo::weld(&m.pos, 1e-6);
+            let mut pos: Vec<V3> = join.rep.iter().map(|r| m.pos[*r as usize]).collect();
+            let mut tri: Vec<[u32; 3]> = m.idx.chunks_exact(3).map(|t| [0, 1, 2].map(|k| join.class[t[k] as usize])).collect();
+            if diced.contains(id) {
+                crate::decim::decimate(&mut pos, &mut tri, 0, 1e-5, &|_| false);
+            }
+            let pts: Vec<Vector> = pos.iter().map(|p| vc(*p)).collect();
             if probe.iter().any(|x| x[i] != Xf::ID) {
-                if let Ok(c) = ColliderBuilder::trimesh(pts, tri) {
+                if let Some(c) = convex(&m).map(ColliderBuilder::new).or_else(|| ColliderBuilder::trimesh(pts, tri).ok()) {
                     let (b, c) = w.insert(RigidBodyBuilder::kinematic_position_based(), c.friction(0.7));
                     movers.push((i, b, true));
                     hits.who.insert(c, Ride::Track(i));
@@ -267,7 +302,7 @@ impl<'a> World<'a> {
             ring.add(Wall::new(still, 1.0), Ride::Still, plain);
         }
         let ground = (a["ground"] != false).then(|| args::f(a, "ground", low));
-        if !idx.is_empty() && let Ok(c) = ColliderBuilder::trimesh(verts, idx) {
+        if !idx.is_empty() && let Ok(c) = ColliderBuilder::trimesh_with_flags(verts, idx, TriMeshFlags::FIX_INTERNAL_EDGES) {
             let c = w.insert(RigidBodyBuilder::fixed(), c.friction(0.7).restitution(0.1)).1;
             hits.who.insert(c, Ride::Still);
         }

@@ -1,10 +1,12 @@
 use std::process::Command;
 
 fn main() {
+    println!("cargo:rustc-check-cfg=cfg(shared_memory)");
     let target = std::env::var("TARGET").unwrap();
     if target != "wasm32-wasip1-threads" {
         return;
     }
+    println!("cargo:rustc-cfg=shared_memory");
     let result = Command::new(std::env::var_os("RUSTC").unwrap())
         .args(["--print", "target-libdir", "--target", &target])
         .output()

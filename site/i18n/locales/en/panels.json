@@ -63,6 +63,9 @@
     "last": "Last good build",
     "cinema": "Depth of field and motion blur",
     "hour": "Time of day",
+    "walk": "Walk around",
+    "orbit": "Stop walking",
+    "steps": "Drag to look · W A S D to walk · click a door to open it",
     "light": "Lighting",
     "lights": { "auto": "Auto light", "studio": "Studio", "day": "Daylight", "night": "Night" },
     "style": "Style",
@@ -98,7 +101,7 @@
   },
   "problems": {
     "none": "No problems found.",
-    "wait": "Run the script to check it.",
+    "wait": "Not checked yet.",
     "fix": "Fix:"
   },
   "console": {

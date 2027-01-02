@@ -28,7 +28,7 @@ export class Plume {
     const made = run({
       eye, spot: positionWorld, depth: z.div(ahead), jitter: grain(), time: this.time, low: uniform(low), size: uniform(new T.Vector3(wide, tall, wide)),
       noise: texture3D(noise as T.Data3DTexture), samp: sampler(texture3D(noise as T.Data3DTexture)), form: this.form, sun: heaven.toward, beam: heaven.beam,
-      sky: heaven.look(uniform(new T.Vector3(0, 1, 0)) as unknown as T.Node<'vec3'>), tint: uniform(new T.Color(o.color ?? 0xd8d8d6)), thick: uniform((o.thick ?? 1) * 9 / tall),
+      sky: heaven.even, tint: uniform(new T.Color(o.color ?? 0xd8d8d6)), thick: uniform((o.thick ?? 1) * 9 / tall),
     }) as unknown as T.Node<'vec4'>
     material.colorNode = vec4(made)
     this.mesh = new T.Mesh(new T.BoxGeometry(wide, tall, wide), material)

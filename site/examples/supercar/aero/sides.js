@@ -1,8 +1,8 @@
 import { both, box, cosd, cyl, group, lathe, loft, sheet, sind, tube } from "livwerk"
-import { steps, Z, intakeS } from "../body/skins.js"
-import { sideX } from "../shape/section.js"
-import { skirtTop } from "../shape/profile.js"
-import { honeycomb, slab2 } from "../body/honeycomb.js"
+import { steps, Z, intakeS } from "@livwerk/bodywork/body/skins"
+import { sideX } from "@livwerk/bodywork/shape/section"
+import { skirtTop } from "@livwerk/bodywork/shape/profile"
+import { honeycomb, slab2 } from "@livwerk/bodywork/body/honeycomb"
 import { DRIVE } from "../cabin/layout.js"
 
 const skirt = (m) => {
