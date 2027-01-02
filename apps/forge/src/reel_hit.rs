@@ -35,7 +35,7 @@ fn span(l: &[Put]) -> f32 {
 impl<'a> Scan<'a> {
     pub fn new(st: &'a Stage, c: &'a Cast<'a>) -> Scan<'a> {
         let rest = c.ids.iter().map(|id| {
-            if st.furs.contains_key(id) {
+            if st.sprays.contains_key(id) || st.pools.contains_key(id) || st.furs.contains_key(id) {
                 return Vec::new();
             }
             let o = &st.objs[id];
@@ -51,6 +51,9 @@ impl<'a> Scan<'a> {
 
     pub fn puts(&self, i: usize, n: &Now) -> Vec<Put> {
         let x = n.at[i];
+        if self.rest[i].is_empty() {
+            return Vec::new();
+        }
         if let Some((pos, _)) = n.shapes.get(&self.c.ids[i]) {
             let mut m = self.st.objs[&self.c.ids[i]].mesh.clone();
             if m.nv() == pos.len() {
@@ -67,7 +70,7 @@ impl<'a> Scan<'a> {
 
     fn bounds(&self, i: usize, n: &Now) -> Option<(V3, V3)> {
         let x = n.at[i];
-        if x.det().abs() < 1e-9 {
+        if x.det().abs() < 1e-9 || self.rest[i].is_empty() {
             return None;
         }
         let over = |it: &mut dyn Iterator<Item = V3>| it.fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, p), vmax(h, p)));
@@ -146,6 +149,10 @@ pub fn clashes(st: &Stage, c: &Cast, from: f32, to: f32, fps: f32, skip: &[Strin
         let (i, j) = (*i, *j);
         let (ra, rb) = (scan.still(i), scan.still(j));
         let (small, base) = (span(&ra).min(span(&rb)), deep(&ra, &rb).0);
+        let rig = |i: usize| { let o = &st.objs[&c.ids[i]]; o.rig.as_ref().or(o.follow.as_ref().map(|f| &f.0)) };
+        if base > 0.0 && rig(i).is_some() && rig(i) == rig(j) {
+            return Ok(None);
+        }
         let (k, more) = if ties.objs(&c.ids[i], &c.ids[j]) { (2.0, 0.12) } else { (1.4, 0.02) };
         let limit = (small * 0.04 + 0.001).max(base * k + small * more);
         let look = |f: usize| -> Result<(f32, V3), ApiError> {

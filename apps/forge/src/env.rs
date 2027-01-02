@@ -30,6 +30,7 @@ const KIT: &[(&str, &str)] = &[
     ("clay.js", include_str!("kit/clay.js")),
     ("sim.js", include_str!("kit/sim.js")),
     ("cord.js", include_str!("kit/cord.js")),
+    ("pour.js", include_str!("kit/pour.js")),
     ("flow.js", include_str!("kit/flow.js")),
     ("air.js", include_str!("kit/air.js")),
     ("film.js", include_str!("kit/film.js")),

@@ -7,6 +7,8 @@ export interface Sea {
   foam: number
   tint: [number, number, number]
   clarity: number
+  fish?: number
+  mantas?: number
   waves: [number, number, number, number, number][]
 }
 
