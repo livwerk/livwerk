@@ -3,7 +3,7 @@ import { solid } from "livwerk"
 const put = ({ at, axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }, p) => [0, 1, 2].map((k) => at[k] + axes[0][k] * p[0] + axes[1][k] * p[1] + axes[2][k] * p[2])
 
 const merged = (name, list, { pos, tris }, mat, scale) => {
-  const all = { pos: [], tris: [], mat }
+  const all = { pos: [], tris: [], mat, float: true }
   for (const one of list) {
     const n = all.pos.length, s = scale(one)
     for (const p of pos) all.pos.push(put(one, p.map((x, k) => x * s[k])))

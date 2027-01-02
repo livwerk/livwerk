@@ -33,4 +33,4 @@ const tuft = (name, color, many, tall) => {
   }
   return solid(name, { pos, tris, mat: look({ color, rough: 0.85, soft: 0.5, two_sided: true, each: { color: 0.15 } }) })
 }
-crowd("grass", [[tuft("grass", "#7f9443", 16, 0.24), 3], [tuft("tall grass", "#a09a56", 11, 0.42), 1]], { on: lawn.top, count: 15000, scale: [0.5, 1.2], turn: "any", lean: 4, sink: 0.03, area: [33, 33], clump: 0.5, seed: 5 })
+crowd("grass", [[tuft("grass", "#7f9443", 16, 0.24), 3], [tuft("tall grass", "#a09a56", 11, 0.42), 1]], { on: lawn.top, count: 15000, scale: [0.5, 1.2], turn: "any", lean: 4, sink: 0.015, area: Array.from({ length: 40 }, (_, i) => [18.2 * Math.sin(i * 0.157), 18.2 * Math.cos(i * 0.157)]), clump: 0.5, seed: 5 })

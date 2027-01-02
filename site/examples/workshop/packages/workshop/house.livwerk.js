@@ -54,7 +54,7 @@ export default ({ width, depth, eaves, pitch, base, chimney, lit, walls, roof, t
   const out = mm(30), glow = (x, z, across) => (lit ? [box("lamplight", { size: across ? [mm(10), win[1], win[0]] : [win[0], win[1], mm(10)], round: 0, mat: { color: "#ffdca8", rough: 1, glow: { color: "#ffc27a", power: lit } } }).center([x, base + sill + win[1] / 2, z])] : [])
   const places = [...ends.map((s) => [s * bay, front, 0]), ...ends.map((s) => [s * bay, -front, 180]), ...ends.map((s) => [(s * width) / 2, 0, s * 90])]
   const wins = places.flatMap(([x, z, spin], i) => {
-    const [dx, dz] = [Math.round(sind(spin)), Math.round(cosd(spin))], n = (d) => [x + dx * d, z + dz * d], [px, pz] = n(-mm(40)), [cx, cz] = n(out), [gx, gz] = n(-t - mm(30))
+    const [dx, dz] = [Math.round(sind(spin)), Math.round(cosd(spin))], n = (d) => [x + dx * d, z + dz * d], [px, pz] = n(-mm(40)), [cx, cz] = n(out), [gx, gz] = n(-t - mm(3))
     return [Win({ width: win[0], height: win[1], color: trim }).named("window " + (i + 1)).pin([px, base + sill, pz], { by: [0, 0, 0], spin }), casing(cx, cz, ...win, sill, spin), ...glow(gx, gz, Math.abs(dx) > 0)]
   })
   const door = Entry({ width: entry[0], height: entry[1] }).named("door").pin([0, base + 0.02, front - mm(50)], { by: [0, 0, 0] })

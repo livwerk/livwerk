@@ -22,7 +22,7 @@ export default ({ reach, size: s, power }) => {
     limb("arm", { path: [[0, -mm(56), mm(6)], [0, mm(20), reach * 0.3], [0, mm(58), reach * 0.72], [0, mm(46), reach], [0, top, reach]], radius: mm([8, 8, 7.5, 6.5, 5]), mat: iron }),
     lathe("roof", { profile: [[0, 0], [s * 0.66, 0], [s * 0.68, mm(6)], [s * 0.3, s * 0.24], [s * 0.12, s * 0.3], [mm(8), s * 0.36], [0, s * 0.36]], segs: 4, mat: iron }).at([0, low + h - mm(2), z], { float: true, by: "origin", spin: 45 }),
     box("base", { size: [s * 1.1, mm(12), s * 1.1], round: mm(3), mat: iron }).center(at(0, low + mm(6), 0)),
-    ...[1, -1].flatMap((i) => [1, -1].map((k) => box("post", { size: [post, h - mm(10), post], round: mm(1.5), mat: iron }).center(at(i * a, low + h / 2, k * a)))),
+    ...[1, -1].flatMap((i) => [1, -1].map((k) => box("post", { size: [post, h - mm(10), post], round: mm(1.5), mat: iron }).center(at(i * a, low + h / 2 + mm(5), k * a)))),
     ...[1, -1].map((k) => box("pane", { size: [s - post * 2, h - mm(16), mm(3)], round: 0, mat: glass }).center(at(0, low + h / 2 + mm(2), k * a))),
     ...[1, -1].map((k) => box("side pane", { size: [mm(3), h - mm(16), s - post * 2], round: 0, mat: glass }).center(at(k * a, low + h / 2 + mm(2), 0))),
     cyl("candle", { radius: s * 0.13, height: h * 0.36, round: mm(3), mat: { color: "#f0e5cb", rough: 0.55, soft: 0.8 } }).center(at(0, low + mm(11) + h * 0.18, 0)),

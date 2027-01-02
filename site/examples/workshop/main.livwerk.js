@@ -1,4 +1,4 @@
-import { box, hide, mm, params } from "livwerk"
+import { box, mm, params } from "livwerk"
 import Curtain from "@livwerk/workshop/curtain"
 import Glass from "@livwerk/workshop/glass"
 import Jar from "@livwerk/workshop/jar"
@@ -23,10 +23,10 @@ Stool({}).at([x - 0.5, 0, -0.45], { spin: 20 })
 for (const at of [x + 0.5, x - 0.6]) Pendant({ drop: 0.56, power: lamps }).pin([at, 2.6, back + 0.75], { by: [0, 0, 0] })
 
 const top = bench.inner("bench top")
-export const mat = box("leather mat", { size: [0.44, mm(4), 0.34], round: mm(1.5), mat: hide({ color: "#3f5a4c" }).cut() }).on(top, { back: 0.44 })
-export const water = Glass({}).on(top, { left: 0.27, back: 0.5 })
-Jar({ goods: "balls", fill: 0.6, radius: 0.05, seed: 9 }).on(top, { left: 0.86, back: 0.24 })
-Jar({ goods: "pins", fill: 0.5, height: 0.1, seed: 4 }).on(top, { left: 0.8, back: 0.38 })
+export const mat = box("felt mat", { size: [0.44, mm(4), 0.34], round: mm(1.5), mat: { name: "green felt", color: "#3f5a4c", rough: 1 } }).on(top, { back: 0.02 })
+export const water = Glass({}).on(top, { left: 0.3, front: 0.1 })
+Jar({ goods: "balls", fill: 0.6, radius: 0.05, seed: 9 }).on(top, { left: 0.86, back: 0.22 })
+Jar({ goods: "pins", fill: 0.5, height: 0.1, seed: 4 }).on(top, { left: 0.76, back: 0.1 })
 
 const shelf = { width: 1.3, tiers: 3, step: 0.32, low: 1, z: -0.75 }
 Shelf({ width: shelf.width, tiers: shelf.tiers, step: shelf.step }).pin([width / 2, shelf.low, shelf.z], { by: [0, 0, 0], spin: -90 })

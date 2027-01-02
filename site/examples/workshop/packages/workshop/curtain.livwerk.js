@@ -16,7 +16,7 @@ export const part = {
 }
 
 export default ({ width, height, closed, folds, color }) => {
-  const z = mm(85), linen = look({ color, rough: 0.95, soft: 0.35, two_sided: true, on: [{ noise: [3, 60], color: "#d9a58c", mix: 0.16 }, { noise: [60, 3], color: "#6f3021", mix: 0.14 }] })
+  const z = mm(85), linen = look({ color, rough: 0.95, soft: 0.35, two_sided: true, size: 512, on: [{ noise: [3, 60], color: "#d9a58c", mix: 0.16 }, { noise: [60, 3], color: "#6f3021", mix: 0.14 }] })
   const half = (side) => {
     const cols = folds * 14, rows = 24, wide = (width / 2) * closed, deep = Math.min(mm(48), (width / 2 / folds) * 0.34 / closed ** 0.4), pos = [], tris = []
     for (const back of [0, 1]) for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {

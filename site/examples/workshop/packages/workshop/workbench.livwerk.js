@@ -28,14 +28,15 @@ export default ({ width, depth, height, drawers, vise, top: kind, legs: soft }) 
   const span = 2 * lx - leg, bar = (name, size, at) => box(name, { size, round: mm(4), mat: pine }).center(at)
   const rails = [...[1, -1].map((z) => bar("stretcher", [span, mm(90), mm(42)], [0, mm(180), z * lz])), ...[1, -1].map((x) => bar("end rail", [mm(42), mm(90), 2 * lz - leg], [x * lx, mm(180), 0])), ...[1, -1].map((x) => bar("end apron", [mm(42), mm(120), 2 * lz - leg], [x * lx, under - mm(60), 0])), bar("back apron", [span, mm(150), mm(30)], [0, under - mm(75), -lz])]
   const n = Math.floor((span + mm(10)) / mm(105)), slats = Array.from({ length: n }, (_, i) => bar("slat", [mm(92), mm(20), 2 * lz + mm(30)], [(i + 0.5 - n / 2) * (span / n), mm(236), 0]))
-  const deep = mm(150), front = lz + mm(8), room = span / drawers, runner = bar("drawer rail", [span, mm(30), mm(40)], [0, under - deep - mm(17), lz - mm(4)])
+  const deep = mm(150), front = lz + mm(8), start = -span / 2, room = (lx - mm(225) - start) / drawers, runner = bar("drawer rail", [span, mm(30), mm(40)], [0, under - deep - mm(17), lz - mm(4)])
   const list = Array.from({ length: drawers }, (_, i) => {
-    const x = (i + 0.5 - drawers / 2) * room, size = [room - mm(6), deep - mm(6), mm(22)], y = under - deep / 2
+    const x = start + (i + 0.5) * room, size = [room - mm(6), deep - mm(6), mm(22)], y = under - deep / 2 - mm(5)
     const face = box("front", { size, round: mm(3), mat: oak }).center([x, y, front + mm(11)])
     const held = tray("box", { size: [size[0] - mm(24), size[1] - mm(24), 2 * lz - mm(30)], wall: mm(12), bottom: mm(6), mat: pine }).center([x, y, front - lz + mm(15)])
     const cup = torus("pull", { radius: mm(26), tube: mm(4.5), mat: brass }).lay("front").center([x, y - mm(8), front + mm(27)])
     return group("drawer", [face, held, cup, ball("boss", { radius: mm(9), mat: brass }).center([x, y + mm(18), front + mm(25)])], { key: i + 1 }).rail("front", [0, lz * 1.35])
   })
+  const cheek = bar("vise apron", [span / 2 - lx + mm(222), deep, mm(26)], [(span / 2 + lx - mm(222)) / 2, under - deep / 2, front - mm(4)])
   const jaw = mm(44), at = lx - mm(40), cy = under - mm(28), z0 = depth / 2
   const fixed = box("vise back", { size: [mm(330), mm(150), mm(30)], round: mm(3), mat: oak }).center([at, cy - mm(45), z0 - mm(16)])
   const handle = mm(300), nose = z0 + jaw + mm(62), y = cy - mm(70)
@@ -48,5 +49,5 @@ export default ({ width, depth, height, drawers, vise, top: kind, legs: soft }) 
     ...[1, -1].map((s) => ball("knob", { radius: mm(14), mat: oak }).center([at + (s * handle) / 2, y, nose - mm(6)])),
     ...[1, -1].map((s) => rod("guide", { radius: mm(9), height: mm(300), mat: steel }).lay("front").center([at + s * mm(110), y, z0 + jaw - mm(152)])),
   ]).rail("front", [0, mm(160)], { value: vise })
-  return group("workbench", [slab, ...legs, ...rails, ...slats, runner, ...list, fixed, moving]).measure("knee", slats[0].top, runner.bottom)
+  return group("workbench", [slab, ...legs, ...rails, ...slats, runner, cheek, ...list, fixed, moving]).measure("knee", slats[0].top, runner.bottom)
 }

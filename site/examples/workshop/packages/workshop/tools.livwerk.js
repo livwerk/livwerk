@@ -19,7 +19,7 @@ export default ({ width, height, chisels, board, grip }) => {
   const birch = timber(board), cherry = timber(grip, "lacquered"), z = mm(20), peg = (x, y, r = 4.5) => cyl("peg", { radius: mm(r), height: mm(44), round: mm(2), mat: brass }).lay("front").center([x, y, z + mm(18)])
   const pts = (list) => list.map((p) => mm(p))
   const back = box("board", { size: [width, height, z], round: mm(4), mat: birch }).center([0, height / 2, z / 2])
-  const high = height - mm(90), left = width / 2, f = z + mm(17)
+  const high = height - mm(90), left = width / 2, f = z + mm(12.5)
   const hx = left - mm(120), hammer = group("hammer", [
     rod("handle", { radius: mm(12), height: mm(290), mat: cherry }).grow([0.8, 1, 1]).center([hx, high - mm(125), f]),
     box("head", { size: mm([62, 26, 26]), round: mm(5), mat: steel }).center([hx - mm(10), high + mm(8), f]), cyl("face", { radius: mm(15), height: mm(24), round: mm(3), mat: steel }).lay("left").center([hx - mm(50), high + mm(8), f]),

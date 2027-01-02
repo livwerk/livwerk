@@ -25,10 +25,10 @@ export default ({ width, height, depth, boards, light, color, frame }) => {
   const sill = box("threshold", { size: [width - 2 * t, mm(22), depth], round: mm(4), mat: oak }).at([0, 0, 0])
   const gap = mm(3), w = width - 2 * t - gap * 2, low = mm(28), h = height - t - gap - low, z = depth / 2 - mm(20), each = w / boards, mid = low + h / 2
   const view = light && { w: w * 0.4, h: h * 0.2, y: low + h * 0.74 }
-  const cut = view && box("opening", { size: [view.w, view.h, 0.2], round: 0 }).center([0, view.y, z])
+  const cut = () => box("opening", { size: [view.w, view.h, 0.2], round: 0 }).center([0, view.y, z])
   const planks = Array.from({ length: boards }, (_, i) => {
     const x = (i + 0.5 - boards / 2) * each, plank = box("board", { key: i + 1, size: [each - mm(1.2), h, mm(26)], round: mm(3.5), mat: skin }).center([x, mid, z])
-    return view && Math.abs(x) - each / 2 < view.w / 2 ? plank.subtract(cut.clone()) : plank
+    return view && Math.abs(x) - each / 2 < view.w / 2 ? plank.subtract(cut()) : plank
   })
   const ledges = [0.1, 0.5, 0.9].map((k) => box("ledge", { size: [w - mm(30), mm(110), mm(24)], round: mm(4), mat: skin }).center([0, low + h * k, z - mm(25)]))
   const pane = view ? [

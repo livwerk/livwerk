@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 23,
+  "tags": [
+    "building",
+    "furniture",
+    "modules"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Clockmaker's workshop",
+      "blurb": "Door, windows, bench, shelf, lamps and tools from one package. Open the vise, the drawers and the curtain, or switch the entry to house.livwerk.js for the house outside."
+    }
+  }
+}
