@@ -2,7 +2,7 @@
 (() => {
   const { Piece, Selection } = K;
   const instances = new WeakMap();
-  const REPLAY = ["look", "adjust", "noise", "round", "bevel", "set", "tag", "guide", "collide", "lock", "hinge", "drives", "rail", "wear", "dust", "fade", "bend", "twist", "taper", "subdivide", "melt", "state", "onClick", "shift", "grow", "mirror", "on", "under", "hang", "against", "beside", "inside", "at", "center", "pin", "connect", "frame", "replace", "update", "physics", "button", "anchor", "socket"];
+  const REPLAY = ["look", "adjust", "noise", "round", "bevel", "set", "tag", "guide", "collide", "lock", "hinge", "drives", "rail", "wear", "dust", "fade", "bend", "twist", "taper", "subdivide", "melt", "state", "onClick", "shift", "grow", "mirror", "on", "under", "hang", "against", "beside", "inside", "at", "center", "pin", "connect", "frame", "replace", "update", "physics", "button", "anchor", "socket", "amend"];
   const KEPT = ["tag", "lock", "shift", "grow", "mirror", "on", "under", "hang", "against", "beside", "inside", "at", "center", "pin", "connect", "frame", "replace", "update"];
   const STUCK = ["union", "subtract", "intersect", "wrap", "fillet", "quads", "moss"];
   const LAST = ["look", "set"];
@@ -14,26 +14,26 @@
   };
   K.authoring = (fn) => level(0, null, fn);
   (K.keyed ??= []).push(Object.assign(instances, { carry() {} }));
-  const homeOf = (p) => ({ how: p.how, nudges: p.nudges.length, size: p.size, flip: p.flip, rules: K.ruleCount?.(p) ?? 0 });
-  K.settled = (p, source) => { instances.set(p, { ...source, home: homeOf(p), changes: [] }); };
+  const homeOf = (p) => ({ how: p.how, nudges: p.nudges.length, size: p.size, flip: p.flip, rules: K.ruleCount(p), since: K.relationCount() });
+  K.settled = (p, source) => { instances.set(p, { ...source, born: source.options ?? {}, home: homeOf(p), changes: [] }); };
   K.instanceOf = (p) => instances.get(p);
   const climb = (q) => {
     if (!q.parent) return { up: null };
     let up = q.parent;
     const list = up;
-    while (up && up.kind === "group" && (up.shell || up.husk || up.name === "pair")) up = up.parent;
+    while (up && up.kind === "group" && (up.husk || up.name === "pair")) up = up.parent;
     if (!up || up.kind !== "group") return { up: up ?? null, inside: !!up, list };
     return { up, name: K.named(up.kids).find(([x]) => x === q || x === K.inner(q)[0])?.[1] };
   };
   const record = (p, method, args) => {
     let path = "", cut = false, lift = 0;
-    for (let q = p; q.kind === "group" && (q.shell || q.husk) && !instances.has(q); q = q.kids[0]) lift++;
+    for (let q = p; q.kind === "group" && q.husk && !instances.has(q); q = q.kids[0]) lift++;
     for (let q = p; q && q !== barrier;) {
       const info = instances.get(q);
       if (info && !(path === "" && KEPT.includes(method))) {
-        const was = LAST.includes(method) ? info.changes.findLastIndex((c) => c.path === path && !c.cut) : -1;
+        const was = LAST.includes(method) ? info.changes.findLastIndex((c) => c.path === path && !c.cut) : method === "amend" ? info.changes.findLastIndex((c) => c.path === path && !c.cut && c.method === "amend" && c.args[0] === args[0]) : -1;
         const step = { path, method, args, ...(cut && { cut: true }), ...(lift && path && { lift }) };
-        if (was >= 0 && info.changes[was].method === method) info.changes[was] = method === "set" ? { ...step, args: [{ ...info.changes[was].args[0], ...args[0] }] } : step;
+        if (was >= 0 && info.changes[was].method === method) info.changes[was] = method === "set" ? { ...step, args: [{ ...info.changes[was].args[0], ...args[0] }] } : method === "amend" ? { ...step, args: [args[0], { ...info.changes[was].args[1], ...args[1] }] } : step;
         else info.changes.push(step);
       }
       const { up, name, inside } = climb(q);
@@ -55,7 +55,7 @@
       const hit = K.pieceAt(p, path);
       if (!hit.piece) throw new Error(told(c) + " has nowhere to go: " + factory + " has no " + hit.missing + (hit.in === p ? "" : " in " + hit.in.name) + ". Available: " + hit.names.slice(0, 12).join(", ") + ". Name the counterpart with map: { " + JSON.stringify(c.path) + ": \"…\" } or drop the change with null");
       let on = hit.piece;
-      for (let i = 0; i < (c.lift ?? 0) && on.parent?.kind === "group" && (on.parent.shell || on.parent.husk); i++) on = on.parent;
+      for (let i = 0; i < (c.lift ?? 0) && on.parent?.kind === "group" && on.parent.husk; i++) on = on.parent;
       try { on[c.method](...c.args); } catch (e) { throw new Error(told(c) + ": " + e.message); }
     }
   };
@@ -91,6 +91,10 @@
     return p;
   };
   const all = (jobs) => {
+    const tied = jobs.map((j) => j.piece).filter((p) => p.watched && !p.ids);
+    return tied.length || K.changing() ? K.transact(tied, () => every(jobs)).result : every(jobs);
+  };
+  const every = (jobs) => {
     const undo = [], failed = [];
     for (const job of jobs) {
       const label = K.say(job.piece), mark = undo.length, count = K.all.length, links = K.links.length;
@@ -125,7 +129,26 @@
     }
     return { piece: p, map: o.map, factory: info.factory, options: { ...info.options, ...options, ...(options.slots && { slots: { ...info.options?.slots, ...options.slots } }) } };
   };
+  K.follows = (p, next) => {
+    const mine = instances.get(p), other = instances.get(next), now = other?.options ?? {}, was = mine?.born ?? {};
+    if (!mine || !other) return false;
+    const change = Object.fromEntries(Object.entries(now).filter(([k, v]) => k !== "slots" && JSON.stringify(v) !== JSON.stringify(was[k])));
+    const model = K.factoryModel(mine.factory), fits = Object.fromEntries(Object.entries(change).filter(([k]) => model.schema[k] && !model.locked(k)));
+    if (Object.keys(fits).length) level(0, null, () => all([jobFor(p, fits)]));
+    instances.set(p, { ...instances.get(p), born: now });
+    return true;
+  };
+  K.paramsOf = (p) => {
+    const info = instances.get(p), part = info && K.factories.get(info.factory);
+    return part && Object.fromEntries(Object.entries({ ...part.defaults, ...info.options }).filter(([k]) => part.schema[k] && !K.factoryModel(info.factory).locked(k)));
+  };
+  K.muted = (fn) => { depth++; try { return fn(); } finally { depth--; } };
+  K.noteChange = (p, method, args) => { if (!depth && inInstance(p)) record(p, method, args); };
   Object.assign(Piece.prototype, {
+    amend(relation, change) {
+      K.revise([{ target: this, relation, change }]);
+      return this;
+    },
     replace(factory, o) {
       all([jobOf(this, factoryIn(factory, K.say(this) + " replace"), o)]);
       return this;

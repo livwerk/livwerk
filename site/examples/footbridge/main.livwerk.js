@@ -1,4 +1,4 @@
-import { box, look, parabola, params, planks as decking, row, tube } from "livwerk"
+import { beam, box, look, parabola, params, planks as decking, row, tube } from "livwerk"
 
 const { span, sag, towers, planks, width, paint } = params({
   span: { value: 14, min: 8, max: 24, unit: "m", note: "Distance between the towers" },
@@ -31,9 +31,9 @@ for (const s of [1, -1]) {
   const line = (y, shape) => parabola([half, y, s * side], [-half, y, s * side], shape)
   const mainCable = line(cableEnd, { sag })
   const rail = (dy) => line(deck + dy, { rise: 0.35 })
-  tube("cable", { path: mainCable.sample({ count: 17 }), radius: 0.03, mat: cable, through: true })
-  tube("girder", { path: rail(-0.1).sample({ count: 17 }), section: [[-0.05, -0.09], [0.05, -0.09], [0.05, 0.09], [-0.05, 0.09]], mat: steel, through: true })
-  tube("handrail", { path: rail(1).sample({ count: 17 }), radius: 0.02, mat: steel, through: true })
+  tube("cable", { path: mainCable, radius: 0.03, mat: cable, through: true })
+  beam("girder", { section: [0.1, 0.18], mat: steel, through: true }).along(rail(-0.1))
+  tube("handrail", { path: rail(1), radius: 0.02, mat: steel, through: true })
   row({ between: [mainCable, rail(-0.05)], spacing: 0.7, match: "vertical" },
     (a, i, b) => tube("hanger", { path: [a, b], radius: 0.008, mat: cable, through: true }))
 }

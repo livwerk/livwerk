@@ -103,7 +103,7 @@
   };
   const pick = (q) => {
     K.names();
-    const all = [...labels].filter(([p, l]) => !p.shell && fits(l, q)), top = all.filter(([, l]) => all.every(([, m]) => !l.startsWith(m + ".")));
+    const all = [...labels].filter(([p, l]) => !p.husk && fits(l, q)), top = all.filter(([, l]) => all.every(([, m]) => !l.startsWith(m + ".")));
     if (all.length) return top.map(([p]) => p);
     for (const [root, label] of labels) if (q.startsWith(label + ".")) {
       let p = root;
@@ -220,7 +220,7 @@
     }
   };
   K.siteOf = authorSite;
-  const transparent = (p) => p.kind === "group" && (p.shell || p.name === "pair");
+  const transparent = (p) => p.kind === "group" && (p.husk || p.name === "pair");
   const ready = (list) => list && list.every((q) => !transparent(q) || ready(data(q, "kids")));
   const piecePath = (p) => {
     if (transparent(p)) return;
@@ -341,11 +341,17 @@
     return free(this, o);
   };
   API.scene = Object.freeze({
-    edit: K.editScene,
+    edit: (edits) => K.editScene(edits),
     describe,
     design: (who) => K.design(who == null ? K.roots() : K.flat(seek(who))),
     dependents: (who, o) => K.dependents(K.flat(seek(who)), o),
-    checkDesign: (who) => K.checkDesign(who == null ? K.roots() : K.flat(seek(who))),
+    checkDesign: (who, o) => K.verify(who == null ? K.roots() : K.flat(seek(who)), o),
+    revise: (edits) => K.revise(edits),
+    snapshot: () => K.snapshot(),
+    restore: (data) => K.restore(data),
+    sync: (data) => K.syncDesign(data),
+    graph: (o) => K.graph(o),
+    require: (p, spec) => K.requireDesign(p, spec),
     manual,
     add,
     get: (name) => pick(name)[0],

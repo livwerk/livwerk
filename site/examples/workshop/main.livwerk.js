@@ -1,11 +1,10 @@
-import { box, mm, params } from "livwerk"
+import { box, furniture, mat as materials, mm, params } from "livwerk"
 import Curtain from "@livwerk/workshop/curtain"
 import Glass from "@livwerk/workshop/glass"
 import Jar from "@livwerk/workshop/jar"
 import Pendant from "@livwerk/workshop/pendant"
 import Room from "@livwerk/workshop/room"
 import Shelf from "@livwerk/workshop/shelf"
-import Stool from "@livwerk/workshop/stool"
 import Tools from "@livwerk/workshop/tools"
 import Workbench from "@livwerk/workshop/workbench"
 
@@ -19,7 +18,7 @@ Room({ width, depth, windows: 2 })
 export const bench = Workbench({ width: 2 }).at([x - 0.05, 0, back + 0.46])
 Curtain({ width: 1.5, height: 1.42, closed: curtain }).pin([x, 1.04, back], { by: [0, 0, 0] })
 Tools({ width: 1 }).pin([0.02, 1.2, back], { by: [0, 0, 0] })
-Stool({}).at([x - 0.5, 0, -0.45], { spin: 20 })
+furniture.stool({ height: 0.62, mat: materials.ash({ finish: "oiled" }) }).at([x - 0.5, 0, -0.45], { spin: 20 })
 for (const at of [x + 0.5, x - 0.6]) Pendant({ drop: 0.56, power: lamps }).pin([at, 2.6, back + 0.75], { by: [0, 0, 0] })
 
 const top = bench.inner("bench top")
