@@ -92,6 +92,12 @@ pub extern "C" fn finish(ptr: *mut u8, len: usize) -> i32 {
     RUN.with(|r| r.borrow_mut().take()).map_or(1, |run| run.finish(ask["error"].as_str().map(String::from)))
 }
 
+#[unsafe(export_name = "forge_world")]
+pub extern "C" fn world(ptr: *mut u8, len: usize) -> usize {
+    let ask = asked(ptr, len);
+    tell(RUN.with(|r| r.borrow_mut().as_mut().map_or_else(|| Err("No run is open".into()), |run| run.world(&ask))))
+}
+
 #[unsafe(export_name = "forge_types")]
 pub extern "C" fn types() -> usize {
     give(web::types())

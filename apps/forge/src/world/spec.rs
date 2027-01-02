@@ -81,6 +81,14 @@ impl Spec {
         self.step * self.n as f32
     }
 
+    pub fn low(&self, parts: usize) -> Vec<f32> {
+        let (n, row) = (self.n / parts, self.n + 3);
+        (0..parts * parts).map(|k| {
+            let (i, j) = (k % parts * n, k / parts * n);
+            (j..=j + n).flat_map(|b| (i..=i + n).map(move |a| (a, b))).map(|(a, b)| self.h[(b + 1) * row + a + 1]).fold(f32::MAX, f32::min)
+        }).collect()
+    }
+
     pub fn fine(&self) -> f32 {
         self.wide() / FINE
     }

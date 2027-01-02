@@ -170,6 +170,7 @@ pub struct Stage {
     pub spans: BTreeMap<String, Vec<(String, u32)>>,
     pub gear: engine_api::Value,
     pub style: engine_api::Value,
+    pub air: engine_api::Value,
     pub act: engine_api::Value,
     pub budget: engine_api::Value,
 }

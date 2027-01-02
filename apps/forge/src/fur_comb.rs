@@ -142,15 +142,19 @@ impl Fur {
         }).concat();
         let half = 0.5 * w.width * lv.wide;
         let thick: Vec<f32> = (0..n).map(|j| half * (1.0 - w.taper * fm::powf(j as f32 / (n - 1) as f32, 1.6))).collect();
-        let pts = many(lv.count, &|k| {
-            let mut l = Vec::with_capacity(n);
-            c.base(k, &mut l);
-            let r = &self.roots[k];
-            let h = r.clump as usize;
-            let own = (w.clump * (0.45 + 1.1 * rnd(w.seed ^ 0xa3, r.clump))).min(0.97);
-            let free = if rnd(w.seed ^ 0xa4, k as u32) > 0.95 { 0.15 } else { 1.0 };
-            c.gather(&mut l, r, (&lead[h * n..(h + 1) * n], &self.roots[h]), (own + (0.97 - own) * wet * 0.95) * (free + (1.0 - free) * wet), 1.15 - 0.55 * wet);
-            l.iter().zip(&thick).map(|(p, r)| [p[0], p[1], p[2], *r]).collect::<Vec<[f32; 4]>>()
+        let pts = crate::par::rows_if(lv.count > RUN, lv.count.div_ceil(RUN) as u32, &|q| {
+            let (mut l, mut out) = (Vec::with_capacity(n), Vec::with_capacity(RUN * n));
+            for k in q as usize * RUN..((q as usize + 1) * RUN).min(lv.count) {
+                l.clear();
+                c.base(k, &mut l);
+                let r = &self.roots[k];
+                let h = r.clump as usize;
+                let own = (w.clump * (0.45 + 1.1 * rnd(w.seed ^ 0xa3, r.clump))).min(0.97);
+                let free = if rnd(w.seed ^ 0xa4, k as u32) > 0.95 { 0.15 } else { 1.0 };
+                c.gather(&mut l, r, (&lead[h * n..(h + 1) * n], &self.roots[h]), (own + (0.97 - own) * wet * 0.95) * (free + (1.0 - free) * wet), 1.15 - 0.55 * wet);
+                out.extend(l.iter().zip(&thick).map(|(p, r)| [p[0], p[1], p[2], *r]));
+            }
+            out
         }).concat();
         let damp = (wet * 255.0) as u8;
         let tint = self.roots[..lv.count].iter().map(|r| r.tint).map(|[a, b]| [[a[0], a[1], a[2], 0], [b[0], b[1], b[2], damp]]).collect();

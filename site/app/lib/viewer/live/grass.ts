@@ -109,6 +109,7 @@ export class Meadow {
     this.stop = live.every(() => {
       const sky = live.setting.sky, [x, z] = sky.kind === 'air' ? drift(sky.wind) : [0.7, 0.7], long = Math.hypot(x, z) || 1
       this.wind.value.set(x / long, z / long, Math.min(2.5, long * 0.25), live.time)
+      if (!this.visible) return false
       let one = false
       for (const r of this.rings) one = one || r.move(live.camera.position.x, live.camera.position.z)
       return live.playing && live.alive
@@ -117,6 +118,14 @@ export class Meadow {
 
   renew() {
     for (const r of this.rings) r.renew()
+  }
+
+  get visible() {
+    return this.rings.some(r => r.mesh.visible)
+  }
+
+  set visible(on: boolean) {
+    for (const r of this.rings) r.mesh.visible = on
   }
 
   dispose() {

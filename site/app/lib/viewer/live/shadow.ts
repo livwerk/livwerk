@@ -27,6 +27,7 @@ class Level {
   constructor(source: T.DirectionalLightShadow, readonly index: number) {
     const shadow = this.caster.shadow = source.clone() as T.DirectionalLightShadow
     shadow.autoUpdate = false
+    shadow.camera.layers.enable(2)
     shadow.filterNode = this.filter as unknown as typeof shadow.filterNode
     this.node = shadowOf(this.caster as unknown as T.Light, shadow)
   }

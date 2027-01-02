@@ -69,16 +69,13 @@ fn owen(x: u32, seed: u32) -> u32 {
     return reverseBits(lk(reverseBits(x), seed));
 }
 
-fn sobol1(i: u32) -> u32 {
-    var v = 1u << 31u;
-    var y = 0u;
-    for (var b = 0u; b < 32u; b++) {
-        if ((i >> b) & 1u) == 1u {
-            y ^= v;
-        }
-        v ^= v >> 1u;
-    }
-    return y;
+fn sobol1(back: u32) -> u32 {
+    var x = back;
+    x ^= x << 16u;
+    x ^= (x & 0x00ff00ffu) << 8u;
+    x ^= (x & 0x0f0f0f0fu) << 4u;
+    x ^= (x & 0x33333333u) << 2u;
+    return x ^ ((x & 0x55555555u) << 1u);
 }
 
 fn hash2(a: u32, b: u32) -> u32 {
@@ -87,8 +84,8 @@ fn hash2(a: u32, b: u32) -> u32 {
 
 fn qmc_point(key: u32, index: u32, pair: u32) -> vec2f {
     let seed = hash2(key, pair);
-    let i = owen(index, seed);
-    let x = owen(reverseBits(i), hash2(seed, 1u));
+    let i = lk(reverseBits(index), seed);
+    let x = owen(i, hash2(seed, 1u));
     let y = owen(sobol1(i), hash2(seed, 2u));
     return vec2f(f32(x >> 8u), f32(y >> 8u)) * (1.0 / 16777216.0);
 }
@@ -110,7 +107,7 @@ fn rnd_range(a: f32, b: f32) -> f32 {
 }
 
 fn rnd_dir() -> vec3f {
-    for (var i = 0; i < 64; i++) {
+    for (var i = 0u; i < upto(64u); i++) {
         let x = rnd_range(-1.0, 1.0);
         let y = rnd_range(-1.0, 1.0);
         let z = rnd_range(-1.0, 1.0);
