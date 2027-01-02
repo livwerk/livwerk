@@ -1,6 +1,6 @@
 type R<T> = Result<T, String>;
 
-const SHORT: &str = "meshopt 数据被截断";
+const SHORT: &str = "meshopt data is cut off";
 
 struct In<'a> {
     b: &'a [u8],
@@ -27,11 +27,11 @@ impl<'a> In<'a> {
                 return Ok(v);
             }
         }
-        Err("meshopt 的变长整数太长".into())
+        Err("meshopt: a variable-length integer is too long".into())
     }
 
     fn done(&self) -> R<()> {
-        if self.at == self.b.len() { Ok(()) } else { Err("meshopt 数据的长度对不上".into()) }
+        if self.at == self.b.len() { Ok(()) } else { Err("meshopt: wrong data length".into()) }
     }
 }
 
@@ -77,12 +77,12 @@ fn zig32(v: u32) -> u32 {
 
 fn attributes(b: &[u8], count: usize, stride: usize) -> R<Vec<u8>> {
     if stride == 0 || stride > 256 || stride % 4 != 0 {
-        return Err(format!("meshopt 的 byteStride {stride} 不对"));
+        return Err(format!("meshopt: byteStride {stride} is invalid"));
     }
     let v1 = match b.first() {
         Some(0xa0) => false,
         Some(0xa1) => true,
-        _ => return Err("meshopt 顶点数据的版本不认".into()),
+        _ => return Err("meshopt: unknown version of vertex data".into()),
     };
     let tail = stride + if v1 { stride / 4 } else { 0 };
     let pad = tail.max(if v1 { 24 } else { 32 });
@@ -91,7 +91,7 @@ fn attributes(b: &[u8], count: usize, stride: usize) -> R<Vec<u8>> {
     let mut last = foot[..stride].to_vec();
     let modes: Vec<u8> = if v1 { foot[stride..].to_vec() } else { vec![0; stride / 4] };
     if modes.iter().any(|m| m & 15 > 2 || m & 15 < 2 && m >> 4 != 0) {
-        return Err("meshopt 的通道方式不认".into());
+        return Err("meshopt: unknown channel mode".into());
     }
     let mut s = In { b: &b[..end], at: 1 };
     let most = (8192 / stride & !15).min(256);
@@ -161,12 +161,12 @@ impl Fifo {
 
 fn triangles(b: &[u8], count: usize) -> R<Vec<u32>> {
     if count % 3 != 0 {
-        return Err("meshopt 三角形的下标数不是 3 的倍数".into());
+        return Err("meshopt: the number of triangle indices is not a multiple of 3".into());
     }
     let version = match b.first() {
         Some(0xe0) => 0,
         Some(0xe1) => 1,
-        _ => return Err("meshopt 三角形数据的版本不认".into()),
+        _ => return Err("meshopt: unknown version of triangle data".into()),
     };
     let tris = count / 3;
     if b.len() < 1 + tris + 16 {
@@ -245,7 +245,7 @@ fn triangles(b: &[u8], count: usize) -> R<Vec<u32>> {
 
 fn sequence(b: &[u8], count: usize) -> R<Vec<u32>> {
     if !matches!(b.first(), Some(0xd0 | 0xd1)) {
-        return Err("meshopt 下标数据的版本不认".into());
+        return Err("meshopt: unknown version of index data".into());
     }
     let end = b.len().checked_sub(4).filter(|e| *e >= 1).ok_or(SHORT)?;
     let mut s = In { b: &b[..end], at: 1 };
@@ -297,7 +297,7 @@ fn color(v: [i32; 4], bits: u32) -> [i32; 4] {
 }
 
 fn filter(b: &mut [u8], stride: usize, name: &str) -> R<()> {
-    let bad = || format!("meshopt 滤镜 {name} 配不上 byteStride {stride}");
+    let bad = || format!("meshopt: filter {name} does not fit byteStride {stride}");
     let small = stride == 4;
     match name {
         "" | "NONE" => {}
@@ -336,7 +336,7 @@ pub fn decode(b: &[u8], count: usize, stride: usize, mode: &str, how: &str) -> R
     let pack = |v: Vec<u32>| match stride {
         2 => Ok(v.into_iter().flat_map(|i| (i as u16).to_le_bytes()).collect()),
         4 => Ok(v.into_iter().flat_map(|i| i.to_le_bytes()).collect()),
-        _ => Err(format!("meshopt 下标的 byteStride {stride} 不对")),
+        _ => Err(format!("meshopt: index byteStride {stride} is invalid")),
     };
     match mode {
         "ATTRIBUTES" => {
@@ -346,6 +346,6 @@ pub fn decode(b: &[u8], count: usize, stride: usize, mode: &str, how: &str) -> R
         }
         "TRIANGLES" => pack(triangles(b, count)?),
         "INDICES" => pack(sequence(b, count)?),
-        _ => Err(format!("meshopt 的方式 {mode} 不认")),
+        _ => Err(format!("meshopt: unknown mode {mode}")),
     }
 }

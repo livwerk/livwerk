@@ -14,7 +14,7 @@ impl Pictures {
         if let Some(k) = self.0.iter().position(|x| x.0 == Arc::as_ptr(t)) {
             return Ok(k);
         }
-        let bytes = t.source().ok_or_else(|| format!("贴图 {} 读不出来", t.name))?;
+        let bytes = t.source().ok_or_else(|| format!("Cannot read texture {}", t.name))?;
         self.0.push((Arc::as_ptr(t), Image { name: t.name.clone(), mime: mime(&bytes).into(), bytes }));
         Ok(self.0.len() - 1)
     }
@@ -52,7 +52,7 @@ fn stand(name: &str, xf: Mat4) -> (Node, bool) {
 }
 
 pub fn plain(m: &Model) -> Result<Model, String> {
-    let s = m.scenery.as_ref().ok_or("不是场景块")?;
+    let s = m.scenery.as_ref().ok_or("Not a scene block")?;
     let mut places: Vec<Vec<Mat4>> = vec![Vec::new(); s.protos.len()];
     for p in &s.placed {
         let [a, b, c] = p.xf.map(Vec4::from);

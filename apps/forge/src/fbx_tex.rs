@@ -57,7 +57,7 @@ pub(crate) fn attach(sc: &Scene, mi: i64, name: &str, id: &str, mat: &mut Mat, o
             "SpecularColor" => {
                 if !c.spec_noted {
                     c.spec_noted = true;
-                    out.notes.push("材质的 SpecularColor 上连着贴图:FBX 里它是高光色,没接。按金属粗糙做的素材(G 粗糙、B 金属)给 spec: \"mr\" 当粗糙金属图接".into());
+                    out.notes.push("A texture is connected to SpecularColor. In FBX that is the specular color, so it was ignored. For metal/rough assets (G roughness, B metal) pass spec: \"mr\"".into());
                 }
                 continue;
             }
@@ -77,13 +77,13 @@ pub(crate) fn attach(sc: &Scene, mi: i64, name: &str, id: &str, mat: &mut Mat, o
                     (Some(n), false)
                 }
                 Err(e) => {
-                    out.notes.push(format!("材质 {name} 内嵌的贴图解不开:{e}"));
+                    out.notes.push(format!("Cannot read the packed texture of material {name}: {e}"));
                     (None, false)
                 }
             }
         } else {
             let Some(file) = o.dir.and_then(|d| find(d, rel, abs)) else {
-                out.notes.push(format!("材质 {name} 的贴图文件找不到(不在 FBX 里,旁边也没有):{}", if rel.is_empty() { abs } else { rel }));
+                out.notes.push(format!("The texture file of material {name} is missing (neither in the FBX nor beside it): {}", if rel.is_empty() { abs } else { rel }));
                 continue;
             };
             let key = (file, slot);
@@ -97,7 +97,7 @@ pub(crate) fn attach(sc: &Scene, mi: i64, name: &str, id: &str, mat: &mut Mat, o
                         Some(n)
                     }
                     Err(e) => {
-                        out.notes.push(format!("贴图 {} 读不了:{e}", key.0.display()));
+                        out.notes.push(format!("Cannot read texture {}: {e}", key.0.display()));
                         None
                     }
                 };

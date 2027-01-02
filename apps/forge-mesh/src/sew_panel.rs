@@ -175,7 +175,7 @@ pub fn mesh(pts: &[V2], cuts: &[usize], counts: &[usize], h: f32) -> Result<Mesh
     for b in 0..nb {
         let (x, y) = (b, (b + 1) % nb);
         if have.binary_search(&(x.min(y), x.max(y))).is_err() {
-            return Err(format!("边界上 {:?} → {:?} 这一段没铺上(尖角或凹得太狠):把 edge 调小,或在那里多给几个外形点", ring[x], ring[y]));
+            return Err(format!("The edge from {:?} to {:?} was left open (a sharp corner or a deep notch): use a smaller edge, or add outline points there", ring[x], ring[y]));
         }
     }
     Ok(Meshed { flat, tris, sides })

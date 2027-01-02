@@ -3,18 +3,18 @@ use engine_core_base::fm;
 
 pub fn read(b: &[u8]) -> Result<Cloud, String> {
     const END: &[u8] = b"end_header\n";
-    let at = b.windows(END.len()).take(65536).position(|w| w == END).ok_or("不是 PLY(没有 end_header)")?;
-    let head = std::str::from_utf8(&b[..at]).map_err(|_| "PLY 的头不是文本")?;
+    let at = b.windows(END.len()).take(65536).position(|w| w == END).ok_or("Not a PLY file (no end_header)")?;
+    let head = std::str::from_utf8(&b[..at]).map_err(|_| "The PLY header is not text")?;
     if !head.starts_with("ply") || !head.contains("format binary_little_endian") {
-        return Err("只认小端二进制的 PLY".into());
+        return Err("Only little-endian binary PLY is supported".into());
     }
     let (mut n, mut stride, mut props) = (0usize, 0usize, Vec::<(&str, usize, bool)>::new());
     let mut mine = false;
     for l in head.lines() {
         let w: Vec<&str> = l.split_whitespace().collect();
         match w.as_slice() {
-            ["element", "vertex", c] => (n, mine) = (c.parse().map_err(|_| "PLY 的顶点数不对")?, true),
-            ["element", ..] if n == 0 => return Err("PLY 的头一个元素要是 vertex".into()),
+            ["element", "vertex", c] => (n, mine) = (c.parse().map_err(|_| "Invalid vertex count in the PLY")?, true),
+            ["element", ..] if n == 0 => return Err("The first PLY element must be vertex".into()),
             ["element", ..] => mine = false,
             ["property", ty, name] if mine => {
                 let size = match *ty { "float" | "float32" | "int" | "uint" | "int32" | "uint32" => 4, "double" | "float64" => 8, "short" | "ushort" | "int16" | "uint16" => 2, _ => 1 };
@@ -26,10 +26,10 @@ pub fn read(b: &[u8]) -> Result<Cloud, String> {
     }
     let data = &b[at + END.len()..];
     if n == 0 || stride == 0 || data.len() / stride < n {
-        return Err("PLY 的数据不够".into());
+        return Err("Too little PLY data".into());
     }
     let col = |name: &str| props.iter().find(|p| p.0 == name && p.2).map(|p| p.1);
-    let must = |name: &str| col(name).ok_or_else(|| format!("PLY 里没有 {name}:不是 3DGS 训练出来的那种"));
+    let must = |name: &str| col(name).ok_or_else(|| format!("The PLY has no {name}: it does not come from 3DGS training"));
     let get = |i: usize, o: usize| { let k = i * stride + o; f32::from_le_bytes([data[k], data[k + 1], data[k + 2], data[k + 3]]) };
     let three = |k: [&str; 3]| -> Result<[usize; 3], String> { Ok([must(k[0])?, must(k[1])?, must(k[2])?]) };
     let (p, dc, s, op) = (three(["x", "y", "z"])?, three(["f_dc_0", "f_dc_1", "f_dc_2"])?, three(["scale_0", "scale_1", "scale_2"])?, must("opacity")?);

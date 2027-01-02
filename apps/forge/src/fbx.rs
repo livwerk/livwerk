@@ -68,10 +68,10 @@ pub fn read(bytes: &[u8], id: &str, split: bool, o: &crate::fbx_tex::Opts) -> Re
     let unit = gs.and_then(|g| g.p70("UnitScaleFactor")).and_then(|v| v.first().copied()).unwrap_or(1.0) as f32 * 0.01;
     let ax = |v: V3| -> V3 { [-(cs as f32) * v[ca.clamp(0, 2) as usize], us as f32 * v[ua.clamp(0, 2) as usize], fs as f32 * v[fa.clamp(0, 2) as usize]] };
     let c = Xf { x: ax(X), y: ax(Y), z: ax(Z), t: [0.0; 3] };
-    let cinv = c.inverse().ok_or_else(|| bad("FBX 的坐标轴设置不对(两根轴重了)"))?;
+    let cinv = c.inverse().ok_or_else(|| bad("The axis settings of the FBX are invalid (two axes coincide)"))?;
     let to_engine = |m: Xf| -> Xf { let k = c.mul(m).mul(cinv); Xf { t: mul(k.t, unit), ..k } };
     if (ua, us, fa, fs) == (2, 1, 1, 1) {
-        out.notes.push("这份 FBX 是 Blender 原生轴向(Z 上、前方 +Y)导出的:按文件声明的轴换算,Blender 里面朝 −Y 的人物会背对 +Z(同一份素材的 GLB 面朝 +Z)。clip.retarget 会自己对齐朝向;要摆进场景就转半圈".into());
+        out.notes.push("This FBX was exported from Blender with its native axes (Z up, forward +Y). Converted by the axes the file declares, a figure facing −Y in Blender turns its back to +Z (the GLB of the same asset faces +Z). clip.retarget aligns the facing itself; in a scene, turn it half a circle".into());
     }
     let mut models: Vec<i64> = sc.objs.iter().filter(|(_, o)| o.0.name == "Model" && !["Camera", "Light"].contains(&o.2.as_str())).map(|(k, _)| *k).collect();
     models.sort_unstable();
@@ -89,7 +89,7 @@ pub fn read(bytes: &[u8], id: &str, split: bool, o: &crate::fbx_tex::Opts) -> Re
         let p = parent_of(m).and_then(|p| bone_of.get(&p).copied());
         let lf = local(m);
         world_file.push(match p { Some(p) => world_file[p].mul(lf), None => lf });
-        let (t, r, s) = q::decompose(to_engine(lf)).unwrap_or_else(|| { out.notes.push(format!("节点 {} 的变换带切变,只取了平移", sc.objs[&m].1)); (to_engine(lf).t, q::QID, [1.0; 3]) });
+        let (t, r, s) = q::decompose(to_engine(lf)).unwrap_or_else(|| { out.notes.push(format!("Node {} is sheared. Only its translation was used", sc.objs[&m].1)); (to_engine(lf).t, q::QID, [1.0; 3]) });
         bone_of.insert(m, rig.bones.len());
         rig.bones.push(Bone { name: sc.objs[&m].1.clone(), parent: p.map(|p| p as i32).unwrap_or(-1), t, r, s, tail: [f32::NAN; 3] });
     }
@@ -97,7 +97,7 @@ pub fn read(bytes: &[u8], id: &str, split: bool, o: &crate::fbx_tex::Opts) -> Re
     let mut pivots: Vec<&str> = sc.objs.values().filter(|x| x.0.name == "Model" && (off(x.0, "RotationPivot") || off(x.0, "RotationOffset"))).map(|x| x.1.as_str()).collect();
     pivots.sort_unstable();
     if !pivots.is_empty() {
-        out.notes.push(format!("{} 个节点带旋转轴心 / 偏移(RotationPivot / RotationOffset),这里不认:导出时烘掉轴心。如 {}", pivots.len(), pivots.iter().take(5).copied().collect::<Vec<_>>().join("、")));
+        out.notes.push(format!("{} nodes have rotation pivots or offsets (RotationPivot / RotationOffset), which are not supported: bake the pivots when exporting. For example {}", pivots.len(), pivots.iter().take(5).copied().collect::<Vec<_>>().join("、")));
     }
     let heads: Vec<V3> = rig.rest_world().iter().map(|w| w.t).collect();
     for i in 0..rig.bones.len() {
@@ -218,7 +218,7 @@ pub fn read(bytes: &[u8], id: &str, split: bool, o: &crate::fbx_tex::Opts) -> Re
     out.clips = crate::fbx_mesh::clips(&sc, &bone_of, &rig, &rn, id, &to_engine);
     out.rigs.push((rn, rig));
     if out.objs.iter().all(|o| o.1.mesh.nt() == 0) {
-        return Err(bad("FBX 里没有网格"));
+        return Err(bad("The FBX has no mesh"));
     }
     Ok(out)
 }

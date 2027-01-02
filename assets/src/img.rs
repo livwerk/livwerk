@@ -6,12 +6,12 @@ pub struct Rgba {
 
 pub fn decode(bytes: &[u8]) -> Result<Rgba, String> {
     if crate::ktx2::is_ktx2(bytes) {
-        return crate::ktx2::decode(bytes).map_err(|e| format!("KTX2 解不开:{e}"));
+        return crate::ktx2::decode(bytes).map_err(|e| format!("Cannot read the KTX2: {e}"));
     }
     if crate::datamix::is(bytes) {
         return crate::datamix::decode(bytes);
     }
-    let im = image::load_from_memory(bytes).map_err(|e| format!("图片解码失败:{e}"))?.to_rgba8();
+    let im = image::load_from_memory(bytes).map_err(|e| format!("Cannot decode the image: {e}"))?.to_rgba8();
     Ok(Rgba { width: im.width(), height: im.height(), data: im.into_raw() })
 }
 
@@ -22,13 +22,13 @@ pub fn size(bytes: &[u8]) -> Result<(u32, u32), String> {
     if crate::datamix::is(bytes) {
         return crate::datamix::size(bytes);
     }
-    image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| e.to_string())?.into_dimensions().map_err(|e| format!("图片解码失败:{e}"))
+    image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| e.to_string())?.into_dimensions().map_err(|e| format!("Cannot decode the image: {e}"))
 }
 
 pub fn encode_png(im: &Rgba) -> Result<Vec<u8>, String> {
-    let buf = image::RgbaImage::from_raw(im.width, im.height, im.data.clone()).ok_or("图片数据长度不对")?;
+    let buf = image::RgbaImage::from_raw(im.width, im.height, im.data.clone()).ok_or("The image data has the wrong length")?;
     let mut out = std::io::Cursor::new(Vec::new());
-    buf.write_to(&mut out, image::ImageFormat::Png).map_err(|e| format!("PNG 编码失败:{e}"))?;
+    buf.write_to(&mut out, image::ImageFormat::Png).map_err(|e| format!("Cannot encode PNG: {e}"))?;
     Ok(out.into_inner())
 }
 

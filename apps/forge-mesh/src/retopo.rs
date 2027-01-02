@@ -214,7 +214,7 @@ pub fn retopo(m: &Mesh, rig: Option<&Rig>, o: &Opts) -> Result<(Mesh, Stats), St
         (pos, tris) = (p2, t2);
     }
     if tris.is_empty() {
-        return Err("网格没有面".into());
+        return Err("The mesh has no faces".into());
     }
     st.pinches = split_pinches(&mut pos, &mut src, &mut tris);
     let area: f64 = tris.iter().map(|t| 0.5 * len(cross(sub(pos[t[1] as usize], pos[t[0] as usize]), sub(pos[t[2] as usize], pos[t[0] as usize]))) as f64).sum();

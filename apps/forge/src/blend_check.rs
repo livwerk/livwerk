@@ -37,24 +37,24 @@ fn group(a: &Arm, sc: &Scene, k: usize, i: usize) -> String {
     names.dedup();
     let mut s = names.join(" + ");
     if !plan.member[i].is_empty() {
-        s = if s.is_empty() { "IK 链".into() } else { format!("IK 链 + {s}") };
+        s = if s.is_empty() { "IK chain".into() } else { format!("IK chain + {s}") };
     }
     if plan.spline[i] {
-        s = if s.is_empty() { "样条 IK 链".into() } else { format!("样条 IK 链 + {s}") };
+        s = if s.is_empty() { "spline IK chain".into() } else { format!("Spline IK chain + {s}") };
     }
-    if s.is_empty() { "没有约束".into() } else { s }
+    if s.is_empty() { "no constraints".into() } else { s }
 }
 
 pub fn solve(b: &Blend, a: &Value) -> Result<Value, ApiError> {
     let arms = crate::blend_rig::armatures(b)?;
     let acts = crate::blend_anim::actions(b)?;
     let name = crate::args::s(a, "armature", "");
-    let k = arms.iter().position(|x| x.ob_name == name).ok_or_else(|| ApiError::not_found(format!("没有骨架物体 {name}")).with("armatures", arms.iter().map(|x| x.ob_name.clone()).collect::<Vec<_>>()))?;
+    let k = arms.iter().position(|x| x.ob_name == name).ok_or_else(|| ApiError::not_found(format!("No armature object {name}")).with("armatures", arms.iter().map(|x| x.ob_name.clone()).collect::<Vec<_>>()))?;
     let arm = &arms[k];
     let sc = Scene::new(b, &arms, &acts);
     let an = crate::args::s(a, "action", "");
     if !an.is_empty() {
-        let act = acts.iter().find(|c| c.name == an).ok_or_else(|| ApiError::not_found(format!("没有动作 {an}")))?;
+        let act = acts.iter().find(|c| c.name == an).ok_or_else(|| ApiError::not_found(format!("No action {an}")))?;
         let slot = arm.action.filter(|x| x.0 == act.addr && act.layered).map(|x| x.1);
         sc.set_action(k, Some((act, slot)), crate::blend_pose::stored(arm));
     }
@@ -70,7 +70,7 @@ pub fn solve(b: &Blend, a: &Value) -> Result<Value, ApiError> {
             truth[j] = truth_of(&z, x);
         }
         if truth[k].is_none() {
-            return Err(ApiError::new("bad_file", format!("答案里没有 pose/{name},或者骨数对不上")));
+            return Err(ApiError::new("bad_file", format!("The reference has no pose/{name}, or the number of bones differs")));
         }
     }
     let n = arm.bones.len();

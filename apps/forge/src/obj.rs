@@ -46,7 +46,7 @@ fn mtl(text: &str, dir: &std::path::Path, prefix: &str, texs: &mut Vec<(String, 
                         c.1.base_tex = Some(tn);
                         c.1.base = [1.0, 1.0, 1.0, c.1.base[3]];
                     }
-                    Err(e) => notes.push(format!("贴图 {} 读不了:{e}", p.display())),
+                    Err(e) => notes.push(format!("Cannot read texture {}: {e}", p.display())),
                 }
             }
             _ => {}
@@ -56,7 +56,7 @@ fn mtl(text: &str, dir: &std::path::Path, prefix: &str, texs: &mut Vec<(String, 
 }
 
 pub fn read(bytes: &[u8], id: &str, path: &std::path::Path) -> Result<Loaded, ApiError> {
-    let text = std::str::from_utf8(bytes).map_err(|_| bad("OBJ 不是 UTF-8 文本"))?;
+    let text = std::str::from_utf8(bytes).map_err(|_| bad("The OBJ is not UTF-8 text"))?;
     let dir = path.parent().unwrap_or(std::path::Path::new("."));
     let (mut v, mut vt, mut vn): (Vec<V3>, Vec<V2>, Vec<V3>) = Default::default();
     let mut out = Loaded { objs: Vec::new(), mats: Vec::new(), texs: Vec::new(), rigs: Vec::new(), clips: Vec::new(), notes: Vec::new(), extra: Default::default() };
@@ -70,7 +70,7 @@ pub fn read(bytes: &[u8], id: &str, path: &std::path::Path) -> Result<Loaded, Ap
             Some("v") => {
                 let k = nums(&mut it);
                 if k.len() < 3 {
-                    return Err(bad(format!("第 {} 行的 v 少于三个数", ln + 1)));
+                    return Err(bad(format!("Line {}: v has fewer than three numbers", ln + 1)));
                 }
                 v.push([-k[0], k[1], k[2]]);
             }
@@ -89,7 +89,7 @@ pub fn read(bytes: &[u8], id: &str, path: &std::path::Path) -> Result<Loaded, Ap
                 let p = dir.join(it.collect::<Vec<_>>().join(" "));
                 match crate::fence::read(&p).map_err(|e| e.msg).and_then(|_| std::fs::read_to_string(&p).map_err(|e| e.to_string())) {
                     Ok(t) => out.mats.extend(mtl(&t, p.parent().unwrap_or(dir), id, &mut out.texs, &mut out.notes)),
-                    Err(e) => out.notes.push(format!("材质库 {} 读不了:{e}", p.display())),
+                    Err(e) => out.notes.push(format!("Cannot read material library {}: {e}", p.display())),
                 }
             }
             Some("f") => {
@@ -101,7 +101,7 @@ pub fn read(bytes: &[u8], id: &str, path: &std::path::Path) -> Result<Loaded, Ap
                         Some(if x < 0 { n as i64 + x } else { x - 1 })
                     };
                     let (a, b, c) = (idx(f.next(), v.len()), idx(f.next(), vt.len()), idx(f.next(), vn.len()));
-                    let a = a.filter(|a| *a >= 0 && (*a as usize) < v.len()).ok_or_else(|| bad(format!("第 {} 行的面引用了不存在的顶点", ln + 1)))?;
+                    let a = a.filter(|a| *a >= 0 && (*a as usize) < v.len()).ok_or_else(|| bad(format!("Line {}: a face uses a vertex that does not exist", ln + 1)))?;
                     let b = b.filter(|b| *b >= 0 && (*b as usize) < vt.len()).unwrap_or(-1);
                     let c = c.filter(|c| *c >= 0 && (*c as usize) < vn.len()).unwrap_or(-1);
                     has_n &= c >= 0;
@@ -118,7 +118,7 @@ pub fn read(bytes: &[u8], id: &str, path: &std::path::Path) -> Result<Loaded, Ap
         }
     }
     if m.nt() == 0 {
-        return Err(bad("OBJ 里没有面"));
+        return Err(bad("The OBJ has no faces"));
     }
     if !has_n {
         normals::auto(&mut m, 40.0);

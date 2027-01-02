@@ -16,7 +16,7 @@ fn cell(p: P, size: f32) -> [i64; 3] {
 fn raw(glb: &Path) -> Result<Vec<P>, String> {
     let m = load_glb(&std::fs::read(glb).map_err(|e| e.to_string())?)?.spread(false);
     let (base, _) = crew::solo(|| scenery_from::base_leveled(&m, false, true, None, scenery_from::CAP_ERR, None, || 0.0))?;
-    let s = base.scenery.as_ref().ok_or("没有场景")?;
+    let s = base.scenery.as_ref().ok_or("No scene")?;
     Ok(s.placed.iter().flat_map(|q| s.protos[q.proto as usize].pieces.iter().flat_map(move |x| (0..x.mesh.vertex_count()).map(move |i| at(&q.xf, x.mesh.position(i).to_array())))).collect())
 }
 

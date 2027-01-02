@@ -27,12 +27,12 @@ pub struct Run {
 }
 
 fn plain(e: ApiError) -> String {
-    if e.hint.is_empty() { e.msg } else { format!("{}\n改法:{}", e.msg, e.hint) }
+    if e.hint.is_empty() { e.msg } else { format!("{}\nFix: {}", e.msg, e.hint) }
 }
 
 fn missing(core: &Core, path: &str) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
-    text.trim().is_empty().then(|| format!("{} 是空的", core.libs.homes.first().map_or(path.to_string(), |h| Path::new(path).strip_prefix(h).unwrap_or(Path::new(path)).display().to_string())))
+    text.trim().is_empty().then(|| format!("{} is empty", core.libs.homes.first().map_or(path.to_string(), |h| Path::new(path).strip_prefix(h).unwrap_or(Path::new(path)).display().to_string())))
 }
 
 impl Run {

@@ -33,8 +33,8 @@ pub struct Line {
 }
 
 fn refuse(m: &Model) -> Result<(), String> {
-    let why = if m.parts.iter().any(|p| p.skin >= 0) { "带骨架" } else if m.parts.iter().any(|p| !p.morphs.is_empty()) { "带形态键" } else if !m.clips.is_empty() { "带动画" } else if m.extras.splat.is_some() { "带高斯" } else if m.extras.physics.is_some() { "带物理" } else { return Ok(()) };
-    Err(format!("{why}:只烘不会动的场景模型"))
+    let why = if m.parts.iter().any(|p| p.skin >= 0) { "has a skeleton" } else if m.parts.iter().any(|p| !p.morphs.is_empty()) { "has shape keys" } else if !m.clips.is_empty() { "has animation" } else if m.extras.splat.is_some() { "has splats" } else if m.extras.physics.is_some() { "has physics" } else { return Ok(()) };
+    Err(format!("{why}: only still scene models can be baked"))
 }
 
 fn root(up: &mut [usize], mut i: usize) -> usize {
@@ -209,7 +209,7 @@ fn open(glb: &Path, out: &Path, opt: &Opt) -> Result<Open, String> {
         println!("  跨度大的 {wide} 段按 5 米分成 {made} 段");
     }
     let (base, _) = scenery_from::base_leveled(&raw, !opt.own, opt.own, None, scenery_from::CAP_ERR, opt.cache.as_deref(), || 0.0)?;
-    let s: &Scenery = base.scenery.as_ref().ok_or("没有场景")?;
+    let s: &Scenery = base.scenery.as_ref().ok_or("No scene")?;
     let mut pics = Pictures::new(&bytes, &raw, opt.pictures.as_deref(), &out.join("tex"))?;
     let mut doc = Doc { notes: base.notes.clone(), placed: s.placed.clone(), ..Default::default() };
     for (k, m) in base.materials.iter().enumerate() {
@@ -332,7 +332,7 @@ pub fn probe(glb: &Path, out: &Path, opt: &Opt, want: &str) -> Result<(), String
     }
     let raw = load_glb(&bytes)?.spread(false);
     let (base, _) = scenery_from::base_leveled(&raw, !opt.own, opt.own, None, scenery_from::CAP_ERR, opt.cache.as_deref(), || 0.0)?;
-    let s: &Scenery = base.scenery.as_ref().ok_or("没有场景")?;
+    let s: &Scenery = base.scenery.as_ref().ok_or("No scene")?;
     let o = open(glb, out, opt)?;
     for (i, src) in o.list.iter().enumerate().filter(|x| want.is_empty() || want.split(',').any(|w| s.protos[x.0].name.starts_with(w))) {
         let at = s.protos[i].pieces[0].material as usize;

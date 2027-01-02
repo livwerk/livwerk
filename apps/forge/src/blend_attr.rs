@@ -89,7 +89,7 @@ pub fn all<'a>(me: &View<'a>) -> Result<Vec<Attr<'a>>, ApiError> {
         let want = st.int("dna_attributes_num")?.max(0) as usize;
         let list = st.array("dna_attributes", "Attribute")?;
         if list.len() < want {
-            return Err(bad("attribute_storage 的属性表比它写的个数短"));
+            return Err(bad("attribute_storage holds fewer attributes than it claims"));
         }
         for a in list.into_iter().take(want) {
             let name = a.cstr("name")?.unwrap_or_default();
@@ -98,23 +98,23 @@ pub fn all<'a>(me: &View<'a>) -> Result<Vec<Attr<'a>>, ApiError> {
             let Some(count) = usize::try_from(domain).ok().and_then(|d| n.get(d)).copied() else { continue };
             let (data, single) = match storage {
                 0 => {
-                    let arr = a.deref("data", "AttributeArray")?.ok_or_else(|| bad(format!("属性 {name} 没有数据")))?;
+                    let arr = a.deref("data", "AttributeArray")?.ok_or_else(|| bad(format!("Attribute {name} has no data")))?;
                     let d = b.bytes_at(arr.ptr("data")?).unwrap_or(&[]);
                     let rows = arr.int("size")?.max(0) as usize;
                     let single = arr.has("is_single") && arr.int("is_single")? != 0 && d.len() < count * size;
                     if !single && (rows < count || d.len() < count * size) {
-                        return Err(bad(format!("属性 {name} 比计数短({rows} 个,要 {count} 个)")));
+                        return Err(bad(format!("Attribute {name} is too short ({rows}, needs {count})")));
                     }
                     (d, single)
                 }
                 1 => {
-                    let one = a.deref("data", "AttributeSingle")?.ok_or_else(|| bad(format!("属性 {name} 没有数据")))?;
+                    let one = a.deref("data", "AttributeSingle")?.ok_or_else(|| bad(format!("Attribute {name} has no data")))?;
                     (b.bytes_at(one.ptr("data")?).unwrap_or(&[]), true)
                 }
-                s => return Err(bad(format!("属性 {name} 的存法号 {s} 不认(只认整列 0 和单值 1)"))),
+                s => return Err(bad(format!("Attribute {name} uses storage type {s}; only 0 (array) and 1 (single value) are supported"))),
             };
             if single && data.len() < size && count > 0 {
-                return Err(bad(format!("属性 {name} 的单值没有数据")));
+                return Err(bad(format!("The single value of attribute {name} has no data")));
             }
             out.push(Attr { name, kind, domain, data, single, le: b.le, active: false, render: false });
         }

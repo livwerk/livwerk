@@ -94,7 +94,7 @@ pub fn parted(lod: &str, m: &Mesh, mat: usize, idx: &[u32]) -> Option<(Vec<u32>,
 }
 
 pub fn loosen(glb: &[u8]) -> Result<(Vec<u8>, Vec<(String, Vec<u8>)>), ApiError> {
-    let bad = || ApiError::new("internal", "刚写的 GLB 读不回来");
+    let bad = || ApiError::new("internal", "The GLB just written cannot be read back");
     let word = |at: usize| glb.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize).ok_or_else(bad);
     let n = word(12)?;
     let mut j: Value = serde_json::from_slice(glb.get(20..20 + n).ok_or_else(bad)?).map_err(|_| bad())?;

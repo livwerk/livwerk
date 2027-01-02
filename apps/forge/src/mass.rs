@@ -134,7 +134,7 @@ impl Body {
 
     pub fn bare(&self) -> Option<String> {
         let (n, many) = self.open.first()?;
-        let name = Some(self.names[*n as usize].as_str()).filter(|n| !n.is_empty()).unwrap_or("它");
+        let name = Some(self.names[*n as usize].as_str()).filter(|n| !n.is_empty()).unwrap_or("the part");
         Some(format!("{name} is not closed ({many} edges with a single face{})", if self.open.len() > 1 { format!(", {} such parts", self.open.len()) } else { String::new() }))
     }
 

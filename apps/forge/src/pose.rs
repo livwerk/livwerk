@@ -71,7 +71,7 @@ pub fn stress(m: &Mesh, rig: &Rig, angle: f32) -> Stress {
                 out.crushed = out.crushed.max(crushed);
                 if s > out.stretch {
                     out.stretch = s;
-                    out.worst = format!("{} 绕 {name} 掰 {}°", rig.bones[b].name, angle * sign);
+                    out.worst = format!("turn {} about {name} by {}°", rig.bones[b].name, angle * sign);
                 }
             }
         }

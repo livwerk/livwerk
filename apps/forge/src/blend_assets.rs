@@ -19,15 +19,15 @@ pub fn packed<'a>(im: &View<'a>) -> Result<Option<&'a [u8]>, ApiError> {
     }
     let Some(pf) = pf else { return Ok(None) };
     let size = pf.int("size")?.max(0) as usize;
-    let data = im.b.bytes_at(pf.ptr("data")?).ok_or_else(|| bad("内嵌文件没有数据块"))?;
+    let data = im.b.bytes_at(pf.ptr("data")?).ok_or_else(|| bad("The packed file has no data block"))?;
     if data.len() < size {
-        return Err(bad("内嵌文件比它记的长度短"));
+        return Err(bad("The packed file is shorter than recorded"));
     }
     Ok(Some(&data[..size]))
 }
 
 pub fn image_path(im: &View) -> Result<String, ApiError> {
-    im.text(im.pick(&["filepath", "name"]).ok_or_else(|| bad("Image 里没有路径字段"))?)
+    im.text(im.pick(&["filepath", "name"]).ok_or_else(|| bad("Image has no path field"))?)
 }
 
 pub fn magic(d: &[u8]) -> &'static str {

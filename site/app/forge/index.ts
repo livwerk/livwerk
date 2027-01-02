@@ -283,7 +283,7 @@ class Runtime implements ForgeRuntime {
     if (job.ask.id !== this.count) return this.finish(job, { cancelled: true })
     if (!error && outcome.scans) this.sources.remember(outcome.scans)
     const glb = !error && job.ask.preview && job.lane ? job.lane.frame.accept(outcome) : outcome.glb
-    this.finish(job, { ok: !error, glb, media: outcome.media, report: reported(outcome, files, this.voice.translate), error, ms: { ...outcome.ms, script: outcome.ms.script ?? 0, total: 0 } })
+    this.finish(job, { ok: !error, glb, media: outcome.media, report: reported(outcome, files), error, ms: { ...outcome.ms, script: outcome.ms.script ?? 0, total: 0 } })
   }
 
   async run(request: RunRequest): Promise<RunResult> {

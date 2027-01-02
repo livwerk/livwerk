@@ -1,7 +1,6 @@
 import type { Outcome } from '~/forge/protocol'
 import type { ForgeReport } from '~/forge/types'
 import { reported } from '~/forge/report'
-import { Voice } from '~/forge/say'
 import { examples } from '../examples'
 import type { Project } from '../project'
 
@@ -16,12 +15,11 @@ async function sourceOf(files: Project['files']) {
   return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('')
 }
 
-async function indexOf(base: string, files: string[], locale: string, signal: AbortSignal) {
+async function indexOf(base: string, files: string[], signal: AbortSignal) {
   const answer = await fetch(base + 'index.json', { signal, cache: 'no-cache', priority: 'high' })
   if (!answer.ok || !answer.headers.get('content-type')?.includes('json')) return null
-  const index = await answer.json() as Index, voice = new Voice()
-  await voice.use(locale)
-  return { ...index, report: reported({ report: index.report, lines: index.report.lines } as unknown as Outcome, files, voice.translate)! }
+  const index = await answer.json() as Index
+  return { ...index, report: reported({ report: index.report, lines: index.report.lines } as unknown as Outcome, files)! }
 }
 
 async function modelOf(base: string, { chunks, size }: Index, signal: AbortSignal, progress: (n: number) => void) {
@@ -43,11 +41,11 @@ async function modelOf(base: string, { chunks, size }: Index, signal: AbortSigna
   return data.buffer
 }
 
-export async function sampleOf(project: Project, villa: boolean, locale: string, signal: AbortSignal, progress: (n: number) => void) {
+export async function sampleOf(project: Project, villa: boolean, signal: AbortSignal, progress: (n: number) => void) {
   const id = villa ? 'villa' : project.from?.replace(/^example:/, '') ?? '', info = examples.find((e) => e.id === id)
   if (!info || info.world || project.entry !== info.entry) return null
   const base = villa ? '/villa-cache/' : `/samples/${id}/`
-  if (!known.has(id)) known.set(id, await indexOf(base, Object.keys(project.files), locale, signal))
+  if (!known.has(id)) known.set(id, await indexOf(base, Object.keys(project.files), signal))
   const index = known.get(id)
   if (!index || index.source !== await sourceOf(project.files)) return null
   const own = (key: string, value: unknown) => villa && key === 'shot' ? SHOTS.includes(String(value)) : index.report.params.some((p) => p.name === key && p.default === value)

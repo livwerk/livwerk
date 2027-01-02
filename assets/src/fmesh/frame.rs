@@ -41,7 +41,7 @@ pub struct Entry {
 impl Entry {
     pub(super) fn check(&self, data: &[u8]) -> Result<(), Bad> {
         if data.len() != self.len || data.get(..self.covered).map(hash) != Some(self.sum) {
-            return Err(Bad::broken(format!("{} 段校验不对", self.name())));
+            return Err(Bad::broken(format!("section {}: checksum mismatch", self.name())));
         }
         Ok(())
     }
@@ -104,13 +104,13 @@ pub(super) struct Directory {
 }
 
 fn io_error(e: std::io::Error) -> Bad {
-    Bad::broken(format!("读取失败:{e}"))
+    Bad::broken(format!("read failed: {e}"))
 }
 
 fn read_at(input: &mut (impl Read + Seek), at: usize, len: usize) -> Result<Vec<u8>, Bad> {
     input.seek(SeekFrom::Start(at as u64)).map_err(io_error)?;
     let mut data = Vec::new();
-    data.try_reserve_exact(len).map_err(|_| Bad::broken("读取所需内存太大"))?;
+    data.try_reserve_exact(len).map_err(|_| Bad::broken("needs too much memory to read"))?;
     data.resize(len, 0);
     input.read_exact(&mut data).map_err(io_error)?;
     Ok(data)
@@ -122,7 +122,7 @@ impl Directory {
         let head = read_at(input, 0, size.min(HEAD as u64) as usize)?;
         Self::parse(&head, size, |at, len| {
             if len > 1 << 20 {
-                return Err(Bad::broken("段表太大"));
+                return Err(Bad::broken("section table too large"));
             }
             read_at(input, at, len)
         })
@@ -131,16 +131,16 @@ impl Directory {
     pub(super) fn metadata(input: &mut (impl Read + Seek)) -> impl FnMut(&Entry) -> Result<Vec<u8>, Bad> + '_ {
         let mut room: usize = 128 << 20;
         move |e| {
-            room = room.checked_sub(e.len).ok_or_else(|| Bad::broken("元数据太大"))?;
+            room = room.checked_sub(e.len).ok_or_else(|| Bad::broken("metadata too large"))?;
             read_at(input, e.at, e.len)
         }
     }
 
     fn parse<B: AsRef<[u8]>>(b: &[u8], size: u64, table_bytes: impl FnOnce(usize, usize) -> Result<B, Bad>) -> Result<Self, Bad> {
         if !is(b) {
-            return Err(Bad::broken("开头不是 FMESH"));
+            return Err(Bad::broken("does not start with FMESH"));
         }
-        let mut r = R::new(b.get(8..HEAD).ok_or_else(|| Bad::broken("文件头不全"))?);
+        let mut r = R::new(b.get(8..HEAD).ok_or_else(|| Bad::broken("incomplete file header"))?);
         let (major, minor) = (r.u32()?, r.u32()?);
         if major > MAJOR {
             return Err(Bad::New(major));
@@ -151,20 +151,20 @@ impl Directory {
         let (len, table, count, entry, sum) = (r.size()?, r.size()?, r.u32()? as usize, r.u32()? as usize, r.u64()?);
         r.u64()?;
         if r.u64()? != hash(&b[..HEAD - 8]) {
-            return Err(Bad::broken("文件头校验不对"));
+            return Err(Bad::broken("file header: checksum mismatch"));
         }
         if len as u64 > size {
-            return Err(Bad::broken("文件被截断"));
+            return Err(Bad::broken("the file is cut off"));
         }
         if entry < ENTRY || count > MOST {
-            return Err(Bad::broken("段表不对"));
+            return Err(Bad::broken("invalid section table"));
         }
         let bytes = entry.checked_mul(count).filter(|n| table.checked_add(*n).is_some_and(|end| end <= len))
-            .ok_or_else(|| Bad::broken("段表越界"))?;
+            .ok_or_else(|| Bad::broken("section table out of range"))?;
         let data = table_bytes(table, bytes)?;
         let rows = data.as_ref();
         if hash(rows) != sum {
-            return Err(Bad::broken("段表校验不对"));
+            return Err(Bad::broken("section table: checksum mismatch"));
         }
         let mut list = Vec::with_capacity(count);
         let file_len = len;
@@ -174,7 +174,7 @@ impl Directory {
             let (version, flags, at, len, covered, sum) = (r.u16()?, r.u16()?, r.size()?, r.size()?, r.size()?, r.u64()?);
             let ok = at % ALIGN == 0 && covered <= len && at.checked_add(len).is_some_and(|e| e <= file_len);
             if !ok || list.iter().any(|e: &Entry| e.tag == tag) {
-                return Err(Bad::broken("段表里有一段越界或重名"));
+                return Err(Bad::broken("a section is out of range or listed twice"));
             }
             list.push(Entry { tag, version, must: flags & MUST != 0, at, len, covered, sum });
         }
@@ -200,7 +200,7 @@ impl<'a> Frame<'a> {
     }
 
     pub(super) fn range(&self, e: &Entry) -> Result<&'a [u8], Bad> {
-        e.at.checked_add(e.len).and_then(|end| self.whole.get(e.at..end)).ok_or_else(|| Bad::broken("段越界"))
+        e.at.checked_add(e.len).and_then(|end| self.whole.get(e.at..end)).ok_or_else(|| Bad::broken("section out of range"))
     }
 
     pub fn body(&self, e: &Entry) -> Result<&'a [u8], Bad> {
@@ -214,6 +214,6 @@ impl<'a> Frame<'a> {
     }
 
     pub fn need(&self, tag: &[u8; 4]) -> Result<&'a [u8], Bad> {
-        self.find(tag)?.ok_or_else(|| Bad::broken(format!("缺 {} 段", String::from_utf8_lossy(tag))))
+        self.find(tag)?.ok_or_else(|| Bad::broken(format!("section {} is missing", String::from_utf8_lossy(tag))))
     }
 }

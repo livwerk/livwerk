@@ -50,7 +50,7 @@ pub fn masks(st: &Stage, v: &Value) -> Result<Vec<Mask>, ApiError> {
     let list: &[Value] = match v { Value::Null => &[], Value::Array(l) => l, _ => &one };
     list.iter().map(|x| {
         let name = args::s(x, "kind", "noise");
-        let kind = MASKS.iter().position(|k| *k == name).ok_or_else(|| args::bad("mask", format!("里的 kind 要是 {}", MASKS.join("、")), x))? as u8;
+        let kind = MASKS.iter().position(|k| *k == name).ok_or_else(|| args::bad("mask", format!("kind must be {}", MASKS.join("、")), x))? as u8;
         let d = match name { "up" => (0.4, 0.8), "down" => (0.2, 0.7), "cavity" => (0.08, 0.4), "edge" => (0.08, 0.4), "ao" => (0.75, 0.35), "height" => (0.0, 1.0), "tex" | "seams" => (0.0, 1.0), "plates" => (0.3, 0.9), _ => (0.45, 0.6) };
         let s = args::v3(x, "scale", [if name == "streaks" { 3.0 } else { 1.0 }; 3])?;
         let grid = if name == "seams" || name == "plates" {
@@ -58,7 +58,7 @@ pub fn masks(st: &Stage, v: &Value) -> Result<Vec<Mask>, ApiError> {
             let c = args::floats(x, "around");
             Some(crate::stone::Joints { course, block: args::pos(x, "block", course * 1.4)?, vary: args::f(x, "vary", 0.35).clamp(0.0, 0.9), width: args::pos(x, "width", course * 0.02)?, depth: 0.0, uneven: 0.0, detail: 1.0, base: args::f(x, "base", 0.0), around: (c.len() == 2).then(|| [c[0], c[1]]), seed: args::u(x, "seed", 1), limit: 0, tint: 0.0 })
         } else { None };
-        Ok(Mask { grid, step: 0.0, kind, lo: args::f(x, "lo", d.0), hi: args::f(x, "hi", d.1), scale: if name == "streaks" && x["scale"].is_number() | x["scale"].is_null() { [s[0], s[1] * 0.06, s[2]] } else { s }, seed: args::u(x, "seed", 1), tex: if name == "tex" { Some(st.texs.get(args::s(x, "tex", "")).cloned().ok_or_else(|| args::bad("mask", "的 tex 要是一张贴图名", x))?) } else { None }, invert: args::b(x, "invert", false), amount: args::f(x, "amount", 1.0).clamp(0.0, 1.0) })
+        Ok(Mask { grid, step: 0.0, kind, lo: args::f(x, "lo", d.0), hi: args::f(x, "hi", d.1), scale: if name == "streaks" && x["scale"].is_number() | x["scale"].is_null() { [s[0], s[1] * 0.06, s[2]] } else { s }, seed: args::u(x, "seed", 1), tex: if name == "tex" { Some(st.texs.get(args::s(x, "tex", "")).cloned().ok_or_else(|| args::bad("mask", "tex must be the name of a texture", x))?) } else { None }, invert: args::b(x, "invert", false), amount: args::f(x, "amount", 1.0).clamp(0.0, 1.0) })
     }).collect()
 }
 

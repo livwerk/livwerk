@@ -212,7 +212,7 @@ pub fn register(reg: &mut Registry) {
         let st = stage(ctx);
         let (from, id) = (args::s(a, "from", "").to_string(), args::s(a, "id", "").to_string());
         if from == id {
-            return Err(args::bad("id", "不能和 from 同名(原模型要留着当烘焙的来源)", &a["id"]));
+            return Err(args::bad("id", "must differ from from (the source model is kept for baking)", &a["id"]));
         }
         let src = st.obj(&from)?.mesh.clone();
         let size = args::u(a, "size", 2048).clamp(64, 8192);
@@ -252,7 +252,7 @@ pub fn register(reg: &mut Registry) {
                             (pos, tris, cell) = go(offset);
                         }
                         "keep" => {}
-                        _ => return Err(args::bad("inner", "要是 peel、rewrap 或 keep", &a["inner"])),
+                        _ => return Err(args::bad("inner", "must be peel, rewrap or keep", &a["inner"])),
                     }
                 }
             }

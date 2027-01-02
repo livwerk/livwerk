@@ -78,7 +78,7 @@ pub fn rig(a: &Arm, parents: &[i32], notes: &mut Vec<String>) -> Rig {
     let mut out = Rig::default();
     let root = world_cf(&world);
     let (t, r, s) = trs(root).unwrap_or_else(|| {
-        notes.push(format!("骨架物体 {} 的摆放带切变或镜像,只取了位置", a.ob_name));
+        notes.push(format!("Armature object {} is sheared or mirrored. Only its position was used", a.ob_name));
         (root.t, q::QID, [1.0; 3])
     });
     out.bones.push(Bone { name: root_name(a), parent: -1, t, r, s, tail: add(root.t, [0.0, 0.1, 0.0]) });
@@ -93,7 +93,7 @@ pub fn rig(a: &Arm, parents: &[i32], notes: &mut Vec<String>) -> Rig {
         out.bones.push(Bone { name: x.name.clone(), parent: p + 1, t, r, s, tail: to_engine(bm::apply(&world, x.tail)) });
     }
     if odd > 0 {
-        notes.push(format!("骨架 {}:{odd} 根骨静止时相对父骨带切变,只取了位置", a.ob_name));
+        notes.push(format!("Armature {}: {odd} bones are sheared against their parent at rest. Only their positions were used", a.ob_name));
     }
     out
 }

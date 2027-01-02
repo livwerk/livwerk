@@ -79,7 +79,7 @@ pub fn register(reg: &mut Registry) {
                 "x" => Some(0),
                 "y" => Some(1),
                 "z" => Some(2),
-                _ => return Err(args::bad("symmetry", "只能是 x / y / z", &a["symmetry"])),
+                _ => return Err(args::bad("symmetry", "must be x, y or z", &a["symmetry"])),
             },
             dump: args::s(a, "dump", "").to_string(),
         };

@@ -69,7 +69,7 @@ fn card(ctx: &mut Ctx, a: &Value) -> Result<Value, ApiError> {
 
 pub fn shoot(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     let into = args::s(a, "into", "").to_string();
-    let list = a["cells"].as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("cells", "要是一串格子:[{ids: [物体], from: \"front\"}]", &a["cells"]))?;
+    let list = a["cells"].as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("cells", "must be a list of cells: [{ids: [object], from: \"front\"}]", &a["cells"]))?;
     let size = args::floats(a, "size");
     let (w, h) = (size.first().map_or(512, |x| *x as u32).clamp(16, 4096), size.get(1).or(size.first()).map_or(512, |x| *x as u32).clamp(16, 4096));
     let fine = args::u(a, "fine", 3).clamp(1, 8);
@@ -158,7 +158,7 @@ pub fn shoot(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
 pub fn register(reg: &mut Registry) {
     reg.command("bake.card", "把物体拍成一张带镂空的贴图(正投影):底色、法线、粗糙金属各一张,挂成同名的双面镂空材质。几样东西或几个方向拼在一张里,交回每一格在贴图上的位置和真实大小,照着贴到一片或几片交叉的面上:一枝叶子、一丛草、远处的整棵树、招牌、栏杆花", card)
         .arg("into", "string", "贴图和材质叫什么(另有 <名字>.normal;粗糙、金属各处不一样时再有 <名字>.data)")
-        .arg("cells", "{ids: string | string[], from?: string}[]", format!("一格一样:拍哪些物体、从哪边拍。from:{}", crate::cam::VIEWS).leak() as &'static str)
+        .arg("cells", "{ids: string | string[], from?: string}[]", format!("each cell says which objects to picture and from which side; from: {}", crate::cam::VIEWS).leak() as &'static str)
         .opt("size", "number | [number, number]", "512", "一格多少像素:边长,或 [宽, 高]")
         .opt("cols", "number", "尽量方", "一行排几格")
         .opt("margin", "number", "4", "每格四边留几个像素的空")

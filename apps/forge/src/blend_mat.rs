@@ -61,11 +61,11 @@ impl<'p> Mats<'p> {
     }
 
     fn load(&self, b: &Blend, addr: u64, srgb: bool) -> Result<Tex, String> {
-        let im = b.view_as(addr, "Image").map_err(|e| e.msg)?.ok_or("图的数据块找不到")?;
+        let im = b.view_as(addr, "Image").map_err(|e| e.msg)?.ok_or("Cannot find the data block of the image")?;
         let path = image_path(&im).map_err(|e| e.msg)?;
         let bytes = match packed(&im).map_err(|e| e.msg)? {
             Some(d) => d.to_vec(),
-            None => std::fs::read(self.external(&path).ok_or_else(|| format!("没内嵌,旁边也找不到({path})"))?).map_err(|e| e.to_string())?,
+            None => std::fs::read(self.external(&path).ok_or_else(|| format!("not packed, and not found beside the file ({path})"))?).map_err(|e| e.to_string())?,
         };
         let img = crate::imgfile::decode(&bytes, Path::new(&path.replace('\\', "/")))?;
         Ok(crate::imgfile::shrink(Tex { w: img.w, h: img.h, px: img.px, srgb }, self.tex_max))
@@ -79,7 +79,7 @@ impl<'p> Mats<'p> {
                 Some(n)
             }
             Err(e) => {
-                self.notes.push(format!("图 {name} 读不了:{e}"));
+                self.notes.push(format!("Cannot read image {name}: {e}"));
                 None
             }
         };
@@ -122,7 +122,7 @@ impl<'p> Mats<'p> {
             let c = color.map(|c| self.load(b, c, true)).transpose()?;
             let (w, h) = c.as_ref().map_or((m.w, m.h), |c| (c.w, c.h));
             if w == 0 || h == 0 || m.w == 0 || m.h == 0 {
-                return Err("图是空的".into());
+                return Err("The image is empty".into());
             }
             let mut t = Tex::new(w, h, true);
             for y in 0..h {
@@ -278,17 +278,17 @@ impl<'p> Mats<'p> {
     pub fn notes(self) -> Vec<String> {
         let (mut n, c) = (self.notes, self.n);
         for (k, what) in [
-            (c.rough_metal, "粗糙或金属连着图(没接,用缺省值)"),
-            (c.blend_as_mask, "是混合半透明、透明度连着图(当镂空处理,门槛 0.5)"),
-            (c.no_nodes, "没开节点(只取显示颜色)"),
-            (c.alpha_ignored, "透明度连着东西,但材质是不透明模式(4.2 以前的 EEVEE 不理会透明度):照不透明"),
-            (c.alpha_lost, "透明度或混合系数连着东西,但找不回一张图(没接)"),
-            (c.emit_approx, "自发光的强度 / 颜色 / 份额连着算出来的东西(取了近似值)"),
-            (c.one_sided, "不透明材质在 Blender 里没勾背面剔除(两面都画),这里按单面(file.load 给 sides: true 照 Blender 的)"),
-            (c.two_bsdf, "是两个原理化 BSDF 按图混合(金属件 + 漆面这类):只取了底色连着图的那一个的粗糙 / 金属"),
+            (c.rough_metal, "have a texture on roughness or metal that was not read (default values used)"),
+            (c.blend_as_mask, "blend with a texture on alpha (treated as a cutout at 0.5)"),
+            (c.no_nodes, "do not use nodes (only the viewport color was read)"),
+            (c.alpha_ignored, "have something on alpha but are set to opaque (EEVEE before 4.2 ignores alpha): kept opaque"),
+            (c.alpha_lost, "have something on alpha or the mix factor that leads to no image (ignored)"),
+            (c.emit_approx, "compute emission strength, color or share from nodes (approximated)"),
+            (c.one_sided, "are opaque without backface culling in Blender (drawn on both sides); here they are single-sided (file.load with sides: true follows Blender)"),
+            (c.two_bsdf, "mix two principled shaders by a texture (metal and paint, for example): roughness and metal come from the one with a base color texture"),
         ] {
             if k > 0 {
-                n.push(format!("{k} 种材质{what}"));
+                n.push(format!("{k} materials: {what}"));
             }
         }
         n

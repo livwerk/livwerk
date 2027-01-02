@@ -39,9 +39,9 @@ fn octa(out: &mut String, nv: &mut usize, c: V3, r: f32) {
 
 pub fn feat(prefix: &str, pos: &[V3], f: &Feat, r: f32) -> Result<(), String> {
     if let Some(dir) = std::path::Path::new(prefix).parent().filter(|d| !d.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir).map_err(|e| format!("dump:建不了目录 {}:{e}", dir.display()))?;
+        std::fs::create_dir_all(dir).map_err(|e| format!("dump: cannot create directory {}: {e}", dir.display()))?;
     }
-    let save = |name: &str, s: String| std::fs::write(format!("{prefix}_{name}.obj"), s).map_err(|e| format!("dump:存不了 {prefix}_{name}.obj:{e}"));
+    let save = |name: &str, s: String| std::fs::write(format!("{prefix}_{name}.obj"), s).map_err(|e| format!("dump: cannot save {prefix}_{name}.obj: {e}"));
     let flip = |p: V3| [-p[0], p[1], p[2]];
     let (mut s, mut nv) = (String::new(), 0usize);
     for seg in &f.segs {

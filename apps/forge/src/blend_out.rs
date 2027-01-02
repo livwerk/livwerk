@@ -47,7 +47,7 @@ pub fn mesh_objects(b: &Blend, want: &[String]) -> Result<Vec<MeshObj>, ApiError
         if !want.is_empty() && !want.iter().any(|w| name.to_lowercase().contains(w.as_str())) {
             continue;
         }
-        let me = b.view_as(data, "Mesh")?.ok_or_else(|| ApiError::new("bad_file", "网格块读不了"))?;
+        let me = b.view_as(data, "Mesh")?.ok_or_else(|| ApiError::new("bad_file", "Cannot read the mesh block"))?;
         let mut mesh = read_mesh(&me).map_err(|e| e.with("object", name.clone()))?;
         let mut mods = Vec::new();
         for (st, md) in ob.list_at("modifiers", "ModifierData", 1000)? {
@@ -58,7 +58,7 @@ pub fn mesh_objects(b: &Blend, want: &[String]) -> Result<Vec<MeshObj>, ApiError
             };
             mods.push(json!({"type": mod_type(st), "name": md.text("name")?, "levels": levels}));
             if st == "MirrorModifierData" {
-                let mm = b.view_as(addr_of(b, &md), st)?.ok_or_else(|| ApiError::new("bad_file", "镜像修改器读不了"))?;
+                let mm = b.view_as(addr_of(b, &md), st)?.ok_or_else(|| ApiError::new("bad_file", "Cannot read the mirror modifier"))?;
                 crate::blend_mirror::apply_mirror(&mut mesh, &ob, &mm).map_err(|e| e.with("object", name.clone()))?;
             }
         }
