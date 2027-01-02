@@ -108,7 +108,7 @@ pub fn register(reg: &mut Registry) {
         let ids = args::strs(a, "ids");
         let shape = |t: f32| -> Vec<V3> {
             ids.iter().filter_map(|id| {
-                let rest = || st.objs.get(id).map(|o| o.whole().pos).unwrap_or_default();
+                let rest = || st.objs.get(id).or_else(|| done.shards.iter().find(|s| s.0 == *id).map(|s| &s.1)).map(|o| o.whole().pos).unwrap_or_default();
                 Some(match done.motions.get(id) {
                     None => rest(),
                     Some(m) => match m.at(t) {

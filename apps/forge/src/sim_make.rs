@@ -143,7 +143,8 @@ impl<'a> World<'a> {
                 }
             }
             let at = args::f(b, "at", 0.0).max(0.0);
-            let body = w.insert(RigidBodyBuilder::kinematic_position_based().translation(vc(centre)).ccd_enabled(true).can_sleep(true), body_shape(hulls(&meshes, centre), bounce, grip, heavy)).0;
+            let rule = if args::b(b, "own", false) { CoefficientCombineRule::Max } else { CoefficientCombineRule::Average };
+            let body = w.insert(RigidBodyBuilder::kinematic_position_based().translation(vc(centre)).ccd_enabled(true).can_sleep(true), body_shape(hulls(&meshes, centre), bounce, grip, heavy).restitution_combine_rule(rule)).0;
             taken.extend(ids.iter().cloned());
             lumps.push(Lump { ids, centre, body, at, push: num(b, "push"), turn: num(b, "turn"), bounce, grip, heavy, tough: args::f(b, "tough", 1.0), shards, live: false, broke: None, was: [0.0; 3] });
         }
