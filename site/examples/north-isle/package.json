@@ -1,0 +1,6 @@
+{
+  "name": "north-isle",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "livwerk": { "entry": "./main.livwerk.js" }
+}

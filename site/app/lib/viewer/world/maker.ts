@@ -9,7 +9,7 @@ export interface Recipe { files: Record<string, string>; entry: string; vars: Re
 
 interface Plan { name: string; size: number; cell: number; step: number; top: number; seed: number; sea?: number; start?: { eye?: [number, number, number]; look?: [number, number, number] }; texture: number; boxes: [number, number, number, number, number][] }
 interface Named { err: number; tris: number; files: string[]; of?: string }
-interface Batch { tiles: (Omit<TileInfo, 'uses'> & { empty?: boolean })[]; lack: string[]; kinds: Record<string, { mark: string; wide: number; high: number; inside: boolean; lods: Named[]; moves: Named[] }>; files: [string, number, number, string | null][]; ms: number[] }
+interface Batch { tiles: (Omit<TileInfo, 'uses'> & { empty?: boolean })[]; lack: string[]; kinds: Record<string, { mark: string; wide: number; high: number; inside: boolean; sway: boolean; lods: Named[]; moves: Named[] }>; files: [string, number, number, string | null][]; ms: number[] }
 
 const FINE = 640, JOBS = Math.min(4, Math.max(2, (navigator.hardwareConcurrency >> 1) - 1))
 
@@ -170,7 +170,7 @@ export class RecipeSource implements Source {
       index.files.set(name, { bytes, gpu, small: small ?? undefined })
     }
     const ids = (l: Named) => ({ ...l, files: l.files.map(f => at.get(f)!) })
-    for (const [name, k] of Object.entries(kinds)) file.kinds[name] = { mark: k.mark, wide: k.wide, high: k.high, inside: k.inside, lods: k.lods.map(ids), moves: k.moves.map(m => ({ ...ids(m), of: m.of! })) } satisfies KindInfo
+    for (const [name, k] of Object.entries(kinds)) file.kinds[name] = { mark: k.mark, wide: k.wide, high: k.high, inside: k.inside, sway: k.sway, lods: k.lods.map(ids), moves: k.moves.map(m => ({ ...ids(m), of: m.of! })) } satisfies KindInfo
   }
 
   private make(kind: string) {

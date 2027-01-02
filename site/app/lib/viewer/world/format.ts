@@ -24,6 +24,7 @@ export interface KindInfo {
   high: number
   mark: string
   inside?: boolean
+  sway?: boolean
   lods: { err: number; tris: number; files: number[] }[]
   moves?: { of: string; tris: number; files: number[] }[]
 }

@@ -200,6 +200,9 @@ pub fn export(js: &mut Js, core: &Shared, dir: &Path, ask: &Ask, again: &dyn Fn(
         if !k.moves.is_empty() {
             own["moves"] = json!((0..k.moves.len()).map(|m| store.kind_files(&looks.st, k, k.lods.len() + m).map(|mut j| { j["of"] = json!(k.moves[m].name); j })).collect::<Result<Vec<_>, _>>()?);
         }
+        if k.sway {
+            own["sway"] = json!(true);
+        }
         if n.ends_with(INSIDE) {
             own["inside"] = json!(true);
         }

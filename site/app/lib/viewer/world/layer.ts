@@ -21,7 +21,7 @@ export class Layer {
   private room = 0
   private bytes = 0
 
-  constructor(private live: Live, private library: Library, private turns: Turns, readonly id: string, private name: string, readonly file: string, private weight: number, private role: 'seen' | 'part' | 'cast', private ready: () => void = () => {}) {}
+  constructor(private live: Live, private library: Library, private turns: Turns, readonly id: string, private name: string, readonly file: string, private weight: number, private role: 'seen' | 'part' | 'cast', private sway: number, private ready: () => void = () => {}) {}
 
   async load(doc: Doc, anchor: T.Vector3, alive: () => boolean) {
     const at = doc.meshes.findIndex(m => m.name === this.name)
@@ -99,7 +99,7 @@ export class Layer {
     this.asked = false
   }
 
-  put(row: ArrayLike<number>, o: number, x: number, y: number, z: number, fade: number) {
+  put(row: ArrayLike<number>, o: number, x: number, y: number, z: number, fade: number, big = 1) {
     const n = this.count++
     if (n >= this.room) return
     const to = this.data.array as Float32Array, at = n * WIDE
@@ -112,6 +112,7 @@ export class Layer {
     to[at + 7] = y
     to[at + 11] = z
     to[at + 12] = fade
+    to[at + 13] = this.sway * big
   }
 
   flush(anchor: T.Vector3) {

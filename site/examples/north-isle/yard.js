@@ -5,13 +5,21 @@ const bark = look({ color: "#6a5340", rough: 0.97, on: { noise: [40, 260], bump:
 const tar = look({ color: "#3a332c", rough: 0.85 }), cord = look({ color: "#cfc6b2", rough: 0.9 }), iron = look({ color: "#2a2b2c", rough: 0.55, metal: 0.6 })
 
 export const woodpile = () => {
-  const logs = []
+  const round = { pos: [], tris: [] }, ends = { pos: [], tris: [] }, SIDES = 9
   for (let row = 0; row < 7; row++) for (let i = 0; i < 15 - (row % 2); i++) {
-    const r = 0.062 + 0.018 * rand(row * 20 + i), x = -1.12 + (i + (row % 2) * 0.5) * 0.16, y = 0.16 + row * 0.135, out = 0.02 * rand(i + row * 31)
-    logs.push(tube("log", { path: [[x, y, -0.24 + out], [x, y, 0.24 + out]], radius: r, mat: bark }), cyl("end", { radius: r * 0.9, height: 0.008, mat: cut }).lay("front").center([x, y, 0.245 + out]))
+    const r = 0.066 + 0.016 * rand(row * 20 + i), x = -1.12 + (i + (row % 2) * 0.5) * 0.16, y = 0.1 + row * 0.135, out = 0.03 * rand(i + row * 31), turn = 40 * rand(i * 7 + row)
+    const ring = (z, k) => Array.from({ length: SIDES }, (_, n) => [x + k * r * cosd(turn + n * 360 / SIDES), y + k * r * sind(turn + n * 360 / SIDES), z]), n = round.pos.length, m = ends.pos.length
+    round.pos.push(...ring(-0.24 + out, 1), ...ring(0.24 + out, 1))
+    ends.pos.push(...ring(0.241 + out, 1), ...ring(-0.241 + out, 1))
+    for (let k = 0; k < SIDES; k++) {
+      const l = (k + 1) % SIDES
+      round.tris.push([n + k, n + l, n + SIDES + l], [n + k, n + SIDES + l, n + SIDES + k])
+      if (k > 0 && k < SIDES - 1) ends.tris.push([m, m + k, m + k + 1], [m + SIDES, m + SIDES + k + 1, m + SIDES + k])
+    }
   }
   return [
-    ...logs, ...[-1.3, 1.3].flatMap((x) => [-0.26, 0.26].map((z) => box("post", { size: [0.08, 1.5 + (z < 0 ? -0.18 : 0), 0.08], round: 0, mat: gray }).at([x, -0.1, z]))),
+    solid("logs", { ...round, mat: bark }), solid("cut ends", { ...ends, mat: cut }),
+    ...[-1.3, 1.3].flatMap((x) => [-0.26, 0.26].map((z) => box("post", { size: [0.08, 1.5 + (z < 0 ? -0.18 : 0), 0.08], round: 0, mat: gray }).at([x, -0.1, z]))),
     solid("cover", { pos: [[-1.5, 1.24, -0.46], [1.5, 1.24, -0.46], [1.5, 1.48, 0.5], [-1.5, 1.48, 0.5], [-1.5, 1.28, -0.46], [1.5, 1.28, -0.46], [1.5, 1.52, 0.5], [-1.5, 1.52, 0.5]], tris: [[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6], [0, 5, 1], [0, 4, 5], [3, 2, 6], [3, 6, 7], [0, 3, 7], [0, 7, 4], [1, 5, 6], [1, 6, 2]], mat: gray }),
     cyl("block", { radius: 0.24, height: 0.5, mat: bark }).at([1.9, -0.05, 0.5]), cyl("face", { radius: 0.23, height: 0.01, mat: cut }).at([1.9, 0.45, 0.5]),
   ]

@@ -9,6 +9,7 @@ mod kind;
 mod lay;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 pub mod live;
+mod plain;
 mod spec;
 pub use cli::run;
 pub use export::Ask;

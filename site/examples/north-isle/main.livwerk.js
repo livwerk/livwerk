@@ -1,6 +1,9 @@
 import { cosd, film, params, render, shot, sind, world } from "livwerk"
+import Birch from "@livwerk/trees/birch"
+import Oak from "@livwerk/trees/oak"
+import Pine from "@livwerk/trees/pine"
 import { barn, boathouse, church, furniture, house, lighthouse } from "./buildings.js"
-import { birch, boulder, bush, fence, spruce, stones } from "./nature.js"
+import { boulder, bush, fence, stones } from "./nature.js"
 import { flowers, gravel, litter, pier, rowboat, washing, woodpile } from "./yard.js"
 
 const { seed, forest, view } = params({
@@ -61,10 +64,10 @@ const nearest = ([x, z]) => lanes.flatMap((l) => l.slice(1).map((b, i) => {
   const a = l[i], [u, v] = [b[0] - a[0], b[1] - a[1]], t = clamp(((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v)), q = [a[0] + u * t, a[1] + v * t]
   return { q, far: Math.hypot(q[0] - x, q[1] - z) }
 })).sort((a, b) => a.far - b.far)[0].q
-const paths = homes.map((h) => { const gate = off(h, -0.6, 8.5), to = nearest(gate); return { path: [off(h, -0.6, 3.6), gate, [(gate[0] + to[0]) / 2 + 1.5, (gate[1] + to[1]) / 2 - 1.5], to], width: 1.1, shoulder: 0.8, look: { color: "#82725a", rough: 0.97 } } })
+const paths = homes.map((h) => { const gate = off(h, 0, 8.5), to = nearest(gate); return { path: [off(h, 0, 3.9), gate, [(gate[0] + to[0]) / 2 + 1.5, (gate[1] + to[1]) / 2 - 1.5], to], width: 1.1, shoulder: 0.8, look: { color: "#82725a", rough: 0.97 } } })
 const garden = homes.filter((_, i) => i % 3 !== 1).map((h) => ({ type: "line", path: [[-3.5, 9.5], [-11, 9], [-12, -8], [0, -9.5], [12, -8], [11, 9], [3, 9.5]].map(([x, z]) => off(h, x, z)), kind: "fence", every: 2.4 }))
 const yards = homes.flatMap((h, i) => [
-  { kind: "woodpile", at: off(h, 5.2, -0.6), spin: h.spin + 90 },
+  { kind: "woodpile", at: off(h, 5, -0.4), spin: h.spin + 90 },
   ...(i % 2 ? [] : [{ kind: "washing", at: off(h, -7.6, -3), spin: h.spin + 65 }]),
 ])
 const sheds = Array.from({ length: 3 }, (_, i) => ({ kind: "boathouse", at: [vx - 226 + i * 26, vz + 672 + i * 9], spin: 10 - i * 8, pad: 6, y: 1.1 }))
@@ -91,15 +94,16 @@ export const isle = world("north-isle", {
     ],
   },
   kinds: {
-    spruce: spruce(3), tall: spruce(8, 1.25), birch: birch(5), bush, boulder: boulder(4), slab: boulder(9, [3.6, 1.1, 2.6]), pebble: boulder(6, [0.5, 0.28, 0.42]), stones, fence, woodpile, washing, pier, dinghy: rowboat("#2f5d73"), skiff: rowboat("#d8d2c2"), litter, gravel, daisies: flowers("#f1eee2", 3), bells: flowers("#7a6bb0", 9), barn, boathouse, church, lighthouse,
+    pine: () => Pine({ seed: 3, detail: 0.2, height: 12 }), tall: () => Pine({ seed: 8, detail: 0.2, height: 17, windswept: 0.1 }), bent: () => Pine({ seed: 14, detail: 0.2, height: 9, windswept: 0.6 }),
+    birch: () => Birch({ seed: 5, detail: 0.2, height: 9 }), twin: () => Birch({ seed: 6, detail: 0.2, height: 11, stems: 3 }), oak: () => Oak({ seed: 2, detail: 0.2, height: 10 }), bush, boulder: boulder(4), slab: boulder(9, [3.6, 1.1, 2.6]), pebble: boulder(6, [0.5, 0.28, 0.42]), stones, fence, woodpile, washing, pier, dinghy: rowboat("#2f5d73"), skiff: rowboat("#d8d2c2"), litter, gravel, daisies: flowers("#f1eee2", 3), bells: flowers("#7a6bb0", 9), barn, boathouse, church, lighthouse,
     ...Object.fromEntries(tints.map((t) => [t, { make: () => house(t), inside: () => furniture(t) }])),
   },
   cover: {
     slabs: { kinds: ["slab", ["boulder", 2]], gap: [14, 34], scale: [0.5, 2.4], slope: [8, 55], follow: 0.6, sink: 0.25, where: (p) => 0.25 + clamp((p.y - 90) / 120) },
-    spruces: { kinds: ["spruce", ["tall", 0.5]], gap: [4.5, 9], scale: [0.65, 1.35], slope: [0, 34], height: [3, 170], clear: 3, avoid: "slabs", lean: 3, sink: 0.1, where: wooded },
-    birches: { kinds: "birch", gap: [7, 14], scale: [0.7, 1.2], slope: [0, 30], height: [2, 120], clear: 3, avoid: ["slabs", "spruces"], lean: 5, sink: 0.05, where: (p) => 0.55 * (1 - wooded(p)) * clamp(world.fbm(p.x, p.z, { size: 160, seed: 71 }) * 5) },
+    pines: { kinds: ["pine", ["tall", 0.7], ["bent", 0.35]], gap: [5, 10], scale: [0.65, 1.35], slope: [0, 34], height: [3, 170], clear: 3, avoid: "slabs", lean: 3, sink: 0.1, where: wooded },
+    birches: { kinds: ["birch", ["twin", 0.5], ["oak", 0.4]], gap: [9, 18], scale: [0.7, 1.2], slope: [0, 30], height: [2, 120], clear: 3, avoid: ["slabs", "pines"], lean: 5, sink: 0.05, where: (p) => 0.55 * (1 - wooded(p)) * clamp(world.fbm(p.x, p.z, { size: 160, seed: 71 }) * 5) },
     pebbles: { kinds: "pebble", gap: [2.5, 7], scale: [0.4, 1.8], slope: [0, 50], height: [-1.5, 260], follow: 0.7, sink: 0.05, clear: 0, avoid: "slabs", where: (p) => (p.y < 2.5 ? 0.55 : p.slope > 32 ? 0.3 : 0.06) },
-    bushes: { kinds: "bush", gap: [3.5, 9], scale: [0.5, 1.4], slope: [0, 42], height: [1.5, 230], clear: 1.5, avoid: ["slabs", "spruces", "birches"], where: (p) => 0.3 * clamp(0.4 + 4 * world.fbm(p.x, p.z, { size: 60, seed: 73, octaves: 2 })) },
+    bushes: { kinds: "bush", gap: [3.5, 9], scale: [0.5, 1.4], slope: [0, 42], height: [1.5, 230], clear: 1.5, avoid: ["slabs", "pines", "birches"], where: (p) => 0.3 * clamp(0.4 + 4 * world.fbm(p.x, p.z, { size: 60, seed: 73, octaves: 2 })) },
     litter: { kinds: "litter", gap: [1.8, 4], scale: [0.7, 1.3], slope: [0, 32], height: [2.5, 170], follow: 1, clear: 0.4, where: (p) => 0.75 * soft(0.3, 1, wooded(p)) },
     gravel: { kinds: "gravel", gap: [2, 5], scale: [0.7, 1.6], slope: [0, 45], height: [0.2, 400], follow: 1, clear: -1.2, where: (p) => (p.near("lane") < 2 ? 0.7 : p.near("stream") < 3 ? 0.6 : p.y < 2.2 ? 0.6 : p.y > 130 ? 0.25 : 0.02) },
     flowers: { kinds: [["daisies", 2], "bells"], gap: [2.5, 7], scale: [0.7, 1.2], slope: [0, 28], height: [3, 150], follow: 1, clear: 0.6, avoid: ["slabs", "bushes"], where: (p) => 0.7 * (1 - wooded(p)) * soft(0.1, 0.35, world.fbm(p.x, p.z, { size: 45, seed: 79, octaves: 2 })) },

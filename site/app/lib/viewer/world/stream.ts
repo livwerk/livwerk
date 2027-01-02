@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
+import { drift } from '../live/air/air'
 import type { Live } from '../live/live'
 import { Coast } from './coast'
 import { Copies } from './copies'
@@ -10,6 +11,7 @@ import { Meadow } from './meadow'
 import { Meter } from './meter'
 import { type Look, Selector, type Wanted } from './select'
 import type { Source } from './source'
+import { wind } from './placed'
 import { Relief } from './relief'
 import { Turns } from './turns'
 import { WorldState } from './state'
@@ -118,6 +120,8 @@ export class World {
     for (const key of need.keys()) if (!this.held.get(key)?.made) this.left++
     this.balance(dt, need)
     this.turns.step()
+    const { sky } = this.live.setting, [wx, wz] = sky.kind === 'air' ? drift(sky.wind) : [0.7, 0.7], long = Math.hypot(wx, wz) || 1
+    wind.value.set(wx / long, wz / long, Math.min(2.5, long * 0.25), this.live.time)
     this.copies.update(this.live.camera.position, look.px, this.tau, dt)
     this.meadow.update(this.live.camera.position, Math.max(this.ground(this.live.camera.position.x, this.live.camera.position.z), this.index.file.world.sea ?? -1e9), this.stamp)
     this.coast.update(this.live.camera.position, this.pace.length(), this.stamp, dt)

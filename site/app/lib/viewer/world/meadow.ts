@@ -12,9 +12,15 @@ export class Meadow {
   private grass: Grass | undefined
   private stamp = -1
   private shown = true
+  private tier = ''
 
   constructor(private live: Live, private pitch: number, private grids: () => Iterable<Grid>) {
-    this.grass = live.meadow({ height: HEIGHT, fill: (at, out) => this.fill(at, out) })
+    this.grow()
+  }
+
+  private grow() {
+    this.tier = this.live.tier
+    this.grass = this.live.meadow({ height: HEIGHT, fill: (at, out) => this.fill(at, out) })
   }
 
   private fill(patch: Patch, { height, cover, tint }: Parameters<Turf['fill']>[1]) {
@@ -36,6 +42,7 @@ export class Meadow {
 
   update(eye: T.Vector3, floor: number, stamp: number) {
     const shown = eye.y - floor < TOP
+    if (this.tier !== this.live.tier) this.grow()
     if (this.grass && this.grass.visible !== shown) this.grass.visible = shown
     if (shown && (stamp !== this.stamp || !this.shown)) {
       this.grass?.renew()
