@@ -60,7 +60,7 @@ fn fur_surf(t: u32, u: f32, v: f32, who: u32) -> Surf {
     fiber = Fiber(norm_or(mix(fur_along(base, i, h.y), fur_along(base, i + 1u, h.y), k), Y3), p - mix(a.xyz, b.xyz, k), mix(a.w, b.w, k), cb.w, bitcast<vec4f>(fur_head[at + 2u]));
     var c = mix(ca * ca, cb.xyz * cb.xyz, up * (1.7 - 0.7 * up));
     if fiber.wet > 0.0 {
-        c = pow(max(c, vec3f(0.0)), vec3f(1.0 + 1.5 * fiber.wet)) * (1.0 - 0.3 * fiber.wet);
+        c = pow(max(c, vec3f(0.0)), vec3f(1.0 + 0.8 * fiber.wet)) * (1.0 - 0.38 * fiber.wet);
     }
     let ng = norm_or(cross(p1 - p0, p2 - p0), Y3);
     return Surf(p, ng, ng, vec2f(0.5, up), vec4f(c, 1.0), h.w, fur_head[at + 1u].x, t, who);
@@ -90,7 +90,7 @@ fn fur_absorb(c: vec3f, bn: f32) -> vec3f {
 
 fn fur_set(d: vec3f, color: vec3f, least: f32) {
     let f = fiber;
-    let bm = clamp(f.feel.x * (1.0 - 0.45 * f.wet), least, 1.0);
+    let bm = clamp(f.feel.x * (1.0 - 0.6 * f.wet), least, 1.0);
     let bn = clamp(f.feel.y * (1.0 - 0.35 * f.wet), least, 1.0);
     let st = clamp(dot(-d, f.t), -0.9999, 0.9999);
     let w = norm_or(-d - f.t * st, perp(f.t));
@@ -101,7 +101,7 @@ fn fur_set(d: vec3f, color: vec3f, least: f32) {
     let far = 2.0 * sqrt(1.0 - sgt * sgt) / sqrt(max(1.0 - st * st / (FUR_ETA * FUR_ETA), 1e-4));
     let through = exp(-fur_absorb(color, bn) * far);
     let fr = fur_glass(ct * sqrt(1.0 - h * h));
-    fur.a[0] = vec3f(min(fr * f.feel.w * (1.0 + f.wet), 1.0));
+    fur.a[0] = vec3f(min(fr * f.feel.w * (1.0 + 1.8 * f.wet), 1.0));
     fur.a[1] = through * ((1.0 - fr) * (1.0 - fr));
     fur.a[2] = fur.a[1] * through * fr;
     fur.a[3] = fur.a[2] * through * fr / max(vec3f(1.0) - through * fr, vec3f(1e-3));

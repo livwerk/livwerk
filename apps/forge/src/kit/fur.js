@@ -45,6 +45,7 @@
     return { at, list: l };
   };
   K.comb = () => {
+    if (K.testing || K.feeling) return;
     for (const p of coats) {
       const { fur } = p, root = K.roots().some((r) => r === p || K.leavesOf(r).includes(p));
       if (!p.ids || !root) continue;
@@ -53,7 +54,7 @@
       const { mask, long, paint, comb, clear: _, name, key, tags, sway, stiff, drag, ...rest } = fur.o, was = K.quiet;
       K.quiet = true;
       try {
-        const args = JSON.parse(JSON.stringify({ id: p.ids[0], on: ids, clear, mat: fur.mat, comb: way(fur.hosts[0], comb), marks: marks(fur, ids), ...rest })), told = K.short(JSON.stringify(args));
+        const args = JSON.parse(JSON.stringify({ id: p.ids[0], on: ids, clear, mat: fur.mat, comb: way(fur.hosts[0], comb), marks: marks(fur, ids), ...rest })), told = K.short(JSON.stringify([args, engine.call("__marks", ids)]));
         if (fur.told === told) continue;
         fur.told = told;
         fur.grown = API.forge.call("fur.grow", args);
