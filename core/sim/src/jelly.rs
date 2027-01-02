@@ -36,6 +36,7 @@ pub struct Jelly {
     kick: Option<f32>,
     bounce: Option<f32>,
     deep: Vec<[f32; 3]>,
+    fall: [f32; 2],
     pub rest_volume: f32,
 }
 
@@ -95,7 +96,7 @@ impl Jelly {
         let mut fixed = vec![false; n];
         held.iter().flat_map(|i| &skin[*i]).filter(|b| b.1 > 0.2).for_each(|b| fixed[b.0 as usize] = true);
         let volume = lat.volume;
-        Jelly { k: young * lat.h * 0.5, bulk: young * 18.0, thick: (lat.h * 0.04).clamp(0.0004, 0.002), turn: vec![[0.0, 0.0, 0.0, 1.0]; lat.cells.len()], x: lat.rest.clone(), v: vec![[0.0; 3]; n], press: vec![[0.0; 3]; n], w, held: fixed, grip: r.grip, damp: r.damp, kick: r.kick, bounce: r.bounce, deep: Vec::new(), rest_volume: volume, lat, skin, feel }
+        Jelly { k: young * lat.h * 0.5, bulk: young * 18.0, thick: (lat.h * 0.04).clamp(0.0004, 0.002), turn: vec![[0.0, 0.0, 0.0, 1.0]; lat.cells.len()], x: lat.rest.clone(), v: vec![[0.0; 3]; n], press: vec![[0.0; 3]; n], w, held: fixed, grip: r.grip, damp: r.damp, kick: r.kick, bounce: r.bounce, deep: Vec::new(), fall: [0.0; 2], rest_volume: volume, lat, skin, feel }
     }
 
     pub fn count(&self) -> [usize; 3] {

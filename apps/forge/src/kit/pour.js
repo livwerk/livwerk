@@ -107,7 +107,7 @@
   }));
   const soaked = () => {
     const named = new Set(damps.flatMap((d) => d.list.flatMap(K.leavesOf)));
-    return K.drinks().filter((p) => p.opts.wet > 0 || tanks.length && !named.has(p)).map((p) => ({ list: [p], o: { edge: Math.max(0.012, ...p.bounds().size.map((x) => x / 100)), ...(p.opts.wet > 0 && { at: 0, amount: p.opts.wet }) } }));
+    return K.drinks().filter((p) => p.opts.wet > 0 || tanks.length && !named.has(p)).map((p) => ({ list: [p], o: { edge: Math.max(0.012, ...p.bounds().size.map((x) => x / 100)), ...(p.opts.wet > 0 && { at: -1, amount: p.opts.wet }) } }));
   };
   K.damped = () => [...damps, ...soaked()].map(({ list, o }) => {
     const ids = [...new Set(list.flatMap((p) => K.leavesOf(p)).flatMap((q) => q.ids ?? []))];
