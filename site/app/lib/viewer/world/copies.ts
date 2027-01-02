@@ -57,12 +57,12 @@ export class Copies {
         const file = l.files.map(f => this.index.name(f)).find(f => f.endsWith('.bin'))!
         return new Layer(this.live, this.library, this.turns, 'world/copy/' + name + '/' + i, name + '~' + (i + 1), file, this.index.files.get(file)?.gpu ?? 0, i < info.lods.length ? 'seen' : 'part')
       }
-      const last = (err: number) => info.lods.reduce((at, l, i) => (l.err <= err ? i : at), 0), near = last(0.07), far = Math.max(near, last(0.8)), least = info.wide < 1.6
+      const last = (err: number) => info.lods.reduce((at, l, i) => (l.err <= err ? i : at), 0), bands = info.wide < 1.6 ? [[0.015, 0, 40]] as const : [[0.015, 0, 45], [0.1, 45, 160], [0.35, 160, 420]] as const
       const cast = (i: number, from: number, to: number) => {
         const l = layer(info.lods[i]!, i)
-        return { layer: new Layer(this.live, this.library, this.turns, 'world/cast/' + name + '/' + i, name + '~' + (i + 1), l.file, 0, 'cast', () => this.casts.touch()), from, to }
+        return { layer: new Layer(this.live, this.library, this.turns, 'world/cast/' + name + '/' + i + '/' + from, name + '~' + (i + 1), l.file, 0, 'cast', () => this.casts.touch()), from, to }
       }
-      const casts = info.inside || info.wide < 0.8 || info.high < 0.3 ? [] : least ? [cast(near, 0, 40)] : near === far ? [cast(near, 0, 420)] : [cast(near, 0, 45), cast(far, 45, 420)]
+      const casts = info.inside || info.wide < 0.8 || info.high < 0.3 ? [] : bands.map(([err, from, to]) => cast(last(err), from, to))
       k = { name, info, casts, batches: new Set(), unit: 1, mid: new T.Vector3(), lods: info.lods.map(layer), moves: (info.moves ?? []).map((m, i) => layer(m, info.lods.length + i)) }
       this.kinds.set(name, k)
       this.rearrange(k)

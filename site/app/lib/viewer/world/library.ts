@@ -17,7 +17,8 @@ export class Library {
   private textures = new Map<string, Held<T.Texture>>()
   private materials = new Map<string, Held<T.MeshStandardNodeMaterial>>()
   private sharp = new Map<string, Promise<void>>()
-  private solid = Object.assign(new PlacedStandard(), { side: T.DoubleSide, positionNode: position })
+  private solid = Object.assign(new PlacedStandard(), { positionNode: position })
+  private sheet = Object.assign(new PlacedStandard(), { side: T.DoubleSide, positionNode: position })
   gpu = 0
   lean = false
 
@@ -134,11 +135,11 @@ export class Library {
 
   async cast(doc: Doc, id: number) {
     if (doc.materials[id]!.alphaMode === 'MASK') return this.material(doc, id, 'copy')
-    return this.solid
+    return doc.materials[id]!.doubleSided ? this.sheet : this.solid
   }
 
   leave(m: T.Material) {
-    if (m === this.solid) return
+    if (m === this.solid || m === this.sheet) return
     this.give(this.materials, m.userData.key)
   }
 
