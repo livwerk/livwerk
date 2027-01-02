@@ -89,7 +89,8 @@ pub fn register(reg: &mut Registry) {
     reg.command("stock.rain", "雨水从檐口、窗台、墙顶往下淌的痕迹,烘进第 2 套 UV", |ctx, a| crate::rain::run(stage(ctx), a)).open().inner();
     reg.command("stock.wear", "同一块料换一种做工:贴图共用", |ctx, a| wear(stage(ctx), a)).open().inner();
     reg.command("stock.wood", "一批原木:年轮表和横截面纤维图", |ctx, a| wood(stage(ctx), a)).open().inner();
-    reg.command("stock.bake", "把从料上切的件烘成普通贴图", |ctx, a| crate::stock_bake::bake(stage(ctx), a)).open().inner();
+    reg.command("stock.plan", "从料上切的件各要多大的贴图:[名字, 边长]", |ctx, a| crate::stock_bake::plan(stage(ctx), a)).open().inner();
+    reg.command("stock.bake", "把从料上切的一件烘成普通贴图", |ctx, a| crate::stock_bake::bake(stage(ctx), a)).open().inner();
     reg.command("stock.slab", "从一块石料里切板:每个面按它在料里的位置烘,切口、厚边、折角都接得上", |ctx, a| crate::stock_slab::cut(stage(ctx), a)).open().inner();
     reg.command("stock.grain", "金属件的纹路往哪边走:绕轴、顺直线、顺路径;UV = (横着纹路, 顺着纹路),米", |ctx, a| crate::stock_metal::grain(stage(ctx), a)).open().inner();
     reg.command("stock.cut", "给零件记下它从料的哪一处切下来", |ctx, a| crate::stock_cut::cut(stage(ctx), a)).open().inner();

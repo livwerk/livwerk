@@ -257,8 +257,9 @@
       rained.clear();
     }
     if (K.live) return;
-    const ids = engine.call("stock.bake", {}).raw;
-    if (ids.length) API.forge.call("stock.bake", { ids, px: dot ? 1000 / dot : Math.min(1400, 1158 / (K.near ?? 1.2)) / rough, ...(rough > 1 || dot ? {} : { eyes: K.eyes() }), ...(rough > 1 ? { most: 1024 } : {}) });
+    const seen = K.shotEyes().length > 0 && !asked.model ? 4 : 1;
+    const list = engine.call("stock.plan", { px: dot ? 1000 / dot : Math.min(1400, 1158 / (K.near ?? 1.2)) / rough / seen, ...(rough > 1 || dot ? {} : { eyes: K.eyes() }), ...(rough > 1 ? { most: 1024 } : {}) });
+    for (const [id, size] of list) API.forge.call("stock.bake", { id, size });
   };
   API.faces = (list, { width: wide = 2, mm = 1, tiled = false } = {}) => {
     const rocks = new Map(), cells = [], at = [];

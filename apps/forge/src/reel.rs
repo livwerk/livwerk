@@ -210,6 +210,7 @@ fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32)
     let eyes = Eyes::read(a)?;
     let n = (eyes.0.len() - 1).max(1);
     let mut cast = Cast::new(st, a)?;
+    crate::voice::lap("film: scene");
     cast.dress(&(0..=n).map(|f| eyes.at(f as f32)).collect::<Vec<Camera>>(), h);
     if cast.sc.tris() == 0 && cast.worn.is_empty() {
         return Err(ApiError::new("empty", "The scene is empty"));
@@ -224,6 +225,7 @@ fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32)
         Err("cpu requested".to_string())
     } else {
         let (hair, parts) = (cast.hair(from)?, cast.parts());
+        crate::voice::lap("film: strands");
         crate::gpu::guard(|| {
             let live = crate::gpu::live(&Look::shot(&cast.sc.sc, &set, bounces, 1, back), &cast.sc, &hair, &parts, &cast.live(), w, h)?;
             let film = if film { Some(Box::new(crate::gpu::Film::new(w, h, args::b(a, "ai", true))?)) } else { None };
@@ -236,6 +238,7 @@ fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32)
             (Rig::Slow(Box::new(Slow::new(&cast))), "cpu".to_string(), Some(format!("Using the CPU, which is much slower and cleans each frame on its own, so expect more noise. Use a graphics card, or raise spp in film(): {e}")))
         }
     };
+    crate::voice::lap("film: graphics card");
     Ok(Open { look: Look { strength: args::f(a, "denoise", 0.6), set, bounces, cast, rig, size: (w, h), lamps, air: Vec::new(), back, took: [0.0; 2], lit }, eyes, device, fallback })
 }
 

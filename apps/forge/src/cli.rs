@@ -111,6 +111,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
             "--trust" => core.libs.trust = true,
             "--accept" => core.accept = true,
             "--no-sheet" => opts.sheet = false,
+            "--model" => (opts.model, core.asked["model"]) = (true, json!(true)),
             "--pack" => (opts.pack, core.asked["lines"]) = (true, json!(true)),
             "--plan-tune" => opts.plan_tune = true,
             "--no-cache" => keep = false,

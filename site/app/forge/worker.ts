@@ -221,7 +221,7 @@ async function go(ask: Work): Promise<void> {
         if (glb) {
           if (ask.preview) outcome.blocks = await diff(glb, ask.reuse).catch(() => undefined)
           if (!outcome.blocks || !ask.reuse.length) outcome.glb = take(glb)
-        } else if (outcome.report?.tris) throw new Error('Missing model')
+        } else if (outcome.report?.tris && ask.render !== 'video') throw new Error('Missing model')
       }
     }
   } catch (error) {
