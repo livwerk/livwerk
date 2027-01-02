@@ -140,7 +140,12 @@ impl Scene {
     pub fn set_thin(&mut self, thin: f32) {
         for m in &mut self.mats {
             if matches!(m.alpha, Alpha::Mask(_)) && m.two_sided {
-                m.thin = thin;
+                if m.sss > 0.0 {
+                    let [r, g, b] = m.sss_color;
+                    (m.thin, m.sss, m.tone) = (m.sss, 0.0, m.sss_color.map(|c| c / (0.2126 * r + 0.7152 * g + 0.0722 * b).max(0.05)));
+                } else if m.tone == [1.0; 3] {
+                    m.thin = thin;
+                }
             }
         }
     }

@@ -11,6 +11,7 @@ pub struct Press {
     pub from: V3,
     pub to: V3,
     pub n: V3,
+    pub pad: f32,
 }
 
 pub type Layer = (u32, u32);
@@ -30,16 +31,17 @@ pub fn touches(c: &Cloth, walls: &[Wall], at: &[Place], skip: u32, dt: f32) -> V
     let fast = c.speed() * dt;
     let (lo, hi) = c.x.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, *p), vmax(h, *p)));
     let mut out = Vec::new();
-    for (k, w) in walls.iter().enumerate().filter(|(k, w)| *k as u32 != skip && !w.is_empty() && at[*k].live) {
+    for (k, w) in walls.iter().enumerate().filter(|(k, w)| *k as u32 != skip && !w.limp && !w.is_empty() && at[*k].live) {
         let (l, h) = w.bounds();
         let (a, b) = (0..8).map(|i| at[k].next.point([0, 1, 2].map(|a| if i >> a & 1 == 0 { l[a] } else { h[a] }))).fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, p), vmax(h, p)));
+        let base = base + w.pad;
         let far = base + fast + (0..8).map(|i| { let q = [0, 1, 2].map(|a| if i >> a & 1 == 0 { l[a] } else { h[a] }); dist(at[k].now.point(q), at[k].next.point(q)) }).fold(0.0, f32::max);
         if (0..3).any(|i| a[i] > hi[i] + far || b[i] < lo[i] - far) {
             continue;
         }
         let feel = |p: V3, v: V3| w.feel(k as u32, &at[k], p, madd(p, v, dt), base + len(v) * dt, c.of.thick);
         let own: Vec<Option<Touch>> = split(c.x.len(), &|i| feel(c.x[i], c.v[i]));
-        let put = |who: [u32; 3], share: V3, t: Touch| Press { who, share, wall: k as u32, from: t.from, to: t.to, n: t.n };
+        let put = |who: [u32; 3], share: V3, t: Touch| Press { who, share, wall: k as u32, from: t.from, to: t.to, n: t.n, pad: w.pad };
         out.extend(own.iter().enumerate().filter_map(|(i, t)| Some(put([i as u32, 0, 0], [1.0, 0.0, 0.0], (*t)?))));
         let bent = |a: u32, b: u32| matches!((&own[a as usize], &own[b as usize]), (Some(p), Some(q)) if dot(p.n, q.n) < 0.96);
         let sides: Vec<Press> = split(c.pull.len(), &|e| {
@@ -87,6 +89,48 @@ pub fn layers(c: &Cloth, dt: f32) -> Vec<Layer> {
         out.sort_unstable();
         out
     }).into_iter().flatten().collect()
+}
+
+pub fn meet(a: &mut Cloth, b: &mut Cloth, was: (&[V3], &[V3])) {
+    let gap = (a.edge + b.edge) * 0.48;
+    let grid = Grid::new(&b.x, gap * 2.0);
+    let (ma, mb) = (1.0 / a.mass(), 1.0 / b.mass());
+    let mut pairs: Vec<Layer> = Vec::new();
+    for (i, p) in a.x.iter().enumerate() {
+        grid.near(*p, gap * 2.0, |j| pairs.push((i as u32, j)));
+    }
+    pairs.sort_unstable();
+    for round in 0..3 {
+        for (i, j) in &pairs {
+            let (i, j) = (*i as usize, *j as usize);
+            let (wa, wb) = (if a.fixed[i] { 0.0 } else { ma }, if b.fixed[j] { 0.0 } else { mb });
+            if wa + wb <= 0.0 {
+                continue;
+            }
+            let (d, d0) = (sub(b.x[j], a.x[i]), sub(was.1[j], was.0[i]));
+            let (l, l0) = (len(d), len(d0));
+            let along = if l0 > 1e-9 { dot(d, d0) / l0 } else { 0.0 };
+            let (n, deep) = if along < 0.0 && l * l - along * along < gap * gap * 0.5 && l0 < gap * 4.0 {
+                (mul(d0, 1.0 / l0), l0.min(gap) - along)
+            } else if l < gap && l > 1e-9 {
+                (mul(d, 1.0 / l), gap - l)
+            } else {
+                continue;
+            };
+            let by = mul(n, deep.min(gap) / (wa + wb));
+            a.x[i] = madd(a.x[i], by, -wa);
+            b.x[j] = madd(b.x[j], by, wb);
+            let rel = sub(b.v[j], a.v[i]);
+            let into = -dot(rel, n);
+            let side = madd(rel, n, into);
+            let mut j_ = if into > 0.0 { mul(n, into / (wa + wb)) } else { [0.0; 3] };
+            if round == 0 {
+                j_ = madd(j_, side, -0.2 / (wa + wb));
+            }
+            a.v[i] = madd(a.v[i], j_, -wa);
+            b.v[j] = madd(b.v[j], j_, wb);
+        }
+    }
 }
 
 fn pierced(c: &Cloth) -> Vec<(u32, u32, u32)> {
