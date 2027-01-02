@@ -182,7 +182,7 @@ impl Samples<'_> {
 
 pub fn touch(st: &Stage, id: &String, rays: u32, boxes: impl Iterator<Item = Spot>) -> Option<Area> {
     let mut s = Hash::default();
-    s.text("contact-3");
+    s.text("contact-4");
     s.word(rays);
     let o = &st.objs[id];
     let (_, lo, hi, hash) = form(st, id, o);
@@ -200,7 +200,7 @@ pub fn keys(st: &Stage, ids: &[String], around: &[(&String, &Obj)], how: &str, w
         let x = o.places()[0];
         let local = Local::new(x, l, h, 0.18);
         let mut s = Hash::default();
-        s.text("shade-5");
+        s.text("shade-6");
         s.text(how);
         let bare = Mesh { mats: o.mesh.mats.iter().map(|_| String::new()).collect(), ..o.mesh.clone() };
         bare.put(&mut s);
