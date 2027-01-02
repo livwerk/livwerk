@@ -25,7 +25,7 @@ const sky = air({
 
 const floor = isle.level(...at)
 lighthouse(P.tower).at([at[0], floor - 0.1, at[1]])
-beam().center([at[0], floor + P.tower - 2.5, at[1]])
+beam().pin([at[0], floor + P.tower - 2.5, at[1]], { by: "origin" })
 keepers().at([home[0], isle.level(...home) - 0.1, home[1]], { spin: 40 })
 rocks(isle, P.seed)
 skerries(isle, P.seed)
