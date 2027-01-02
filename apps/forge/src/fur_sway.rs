@@ -46,6 +46,7 @@ struct Wall {
     tree: Bvh,
     tris: Vec<[V3; 3]>,
     soft: bool,
+    bounds: (V3, V3),
 }
 
 struct Hold {
@@ -57,15 +58,20 @@ impl Wall {
     fn new(c: &Cast, at: usize, shapes: &Shapes) -> Wall {
         let id = c.ids[at].clone();
         let m = c.st.objs[&id].whole();
-        let soft = shapes.contains_key(&id);
-        let mut w = Wall { at, id, tree: Bvh::build(&[]), tris: Vec::new(), soft };
-        w.shape(&m.idx, shapes.get(&w.id).map_or(&m.pos, |s| &s.0));
-        w
+        let (soft, pos) = (shapes.contains_key(&id), shapes.get(&id).map_or(m.pos.as_slice(), |s| &s.0));
+        let tris: Vec<[V3; 3]> = corners(&m.idx, pos);
+        Wall { at, tree: Bvh::build(&tris), bounds: around(pos, 0.0), tris, soft, id }
     }
 
-    fn shape(&mut self, idx: &[u32], pos: &[V3]) {
-        self.tris = idx.chunks_exact(3).filter(|t| t.iter().all(|i| (*i as usize) < pos.len())).map(|t| [pos[t[0] as usize], pos[t[1] as usize], pos[t[2] as usize]]).collect();
-        self.tree = Bvh::build(&self.tris);
+    fn shape(&mut self, idx: &[u32], pos: &[V3], near: (V3, V3)) {
+        self.bounds = around(pos, 0.0);
+        let tris = if close(self.bounds, near) { corners(idx, pos) } else { return };
+        if tris.len() == self.tris.len() {
+            self.tree.refit(&tris);
+        } else {
+            self.tree = Bvh::build(&tris);
+        }
+        self.tris = tris;
     }
 
     fn push(&self, h: &Hold, root: V3, p: V3, gap: f32) -> Option<V3> {
@@ -115,7 +121,7 @@ fn stride(g: &mut Guide, seat: &Xf, goal: &Curve, long: f32, freq: f32, wet: f32
         let w = 2.0 * fm::PIF * freq * (1.75 - s) * (1.0 - 0.45 * wet);
         let damp = 0.22 + 0.5 * air.drag + 0.5 * wet;
         let to = madd(root, goal[k], long);
-        let push = mul(wind, 7.0 * s * (1.0 - 0.7 * wet));
+        let push = mul(wind, 13.0 * s * (1.0 - 0.7 * wet));
         let force = add(mul(sub(to, g.p[k]), w * w), push);
         let v = mul(madd(g.v[k], force, h), 1.0 / (1.0 + 2.0 * damp * w * h + w * w * h * h));
         g.p[k] = madd(was[k], v, h);
@@ -144,6 +150,10 @@ fn stride(g: &mut Guide, seat: &Xf, goal: &Curve, long: f32, freq: f32, wet: f32
     }
 }
 
+fn corners(idx: &[u32], pos: &[V3]) -> Vec<[V3; 3]> {
+    idx.chunks_exact(3).filter(|t| t.iter().all(|i| (*i as usize) < pos.len())).map(|t| [pos[t[0] as usize], pos[t[1] as usize], pos[t[2] as usize]]).collect()
+}
+
 fn close(a: (V3, V3), b: (V3, V3)) -> bool {
     (0..3).all(|k| a.0[k] <= b.1[k] && b.0[k] <= a.1[k])
 }
@@ -153,80 +163,108 @@ fn around(l: &[V3], more: f32) -> (V3, V3) {
     (sub(lo, [more; 3]), add(hi, [more; 3]))
 }
 
-pub fn run(f: &Fur, c: &Cast, secs: f32, air: &Air) -> Result<Sway, ApiError> {
-    let w = &f.want;
-    let freq = (2.0 + 13.0 * air.stiff) * (0.014 / w.length).powf(0.35).clamp(0.3, 2.5);
-    let spot: BTreeMap<&str, usize> = c.ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
-    let frames = (secs * FPS).ceil() as usize + 1;
-    let body = |t: f32| -> Result<(Vec<V3>, Shapes, Vec<Xf>), ApiError> {
-        let (at, shapes) = (c.at(t), c.shapes(t)?);
-        Ok((skin(c.st, f, &shapes, &|id| spot.get(id).map_or(Xf::ID, |i| at[*i])), shapes, at))
-    };
-    let (rest, shapes, _) = body(0.0)?;
-    let mut reach = around(&rest, w.length * 1.3);
-    for k in 0..(secs * 4.0) as usize {
-        let (l, h) = around(&body(k as f32 / 4.0)?.0, w.length * 1.3);
-        reach = (vmin(reach.0, l), vmax(reach.1, h));
+struct Run<'a> {
+    f: &'a Fur,
+    air: Air,
+    freq: f32,
+    unit: f32,
+    skip: Vec<&'a str>,
+    state: Vec<Guide>,
+    last: Vec<Xf>,
+    keys: Vec<Vec<Small>>,
+    most: f32,
+}
+
+type Moment = (Shapes, Vec<Xf>);
+
+impl<'a> Run<'a> {
+    fn new(f: &'a Fur, air: Air) -> Run<'a> {
+        let freq = (2.0 + 13.0 * air.stiff) * (0.014 / f.want.length).powf(0.35).clamp(0.3, 2.5);
+        Run { f, air, freq, unit: f.want.length * 1.6 / 32767.0, skip: f.on.iter().map(|x| x.0.as_str()).collect(), state: Vec::new(), last: Vec::new(), keys: Vec::new(), most: 0.0 }
     }
-    let mine: Vec<&str> = f.on.iter().map(|x| x.0.as_str()).collect();
-    let mut walls: Vec<Wall> = (0..c.ids.len()).filter(|i| !mine.contains(&c.ids[*i].as_str()) && !c.st.furs.contains_key(&c.ids[*i]) && !c.st.sprays.contains_key(&c.ids[*i]) && c.st.objs[&c.ids[*i]].mesh.nt() * c.st.objs[&c.ids[*i]].copies() < 250_000).filter(|i| shapes.contains_key(&c.ids[*i]) || c.stirs(*i) || close(c.box_of(*i), reach)).map(|i| Wall::new(c, i, &shapes)).collect();
-    let (many, gap) = (f.guides.len(), 0.6 * w.width);
-    let mut state: Vec<Guide> = Vec::new();
-    let (mut keys, mut most): (Vec<Vec<Small>>, f32) = (Vec::new(), 0.0);
-    let unit = w.length * 1.6 / 32767.0;
-    let mut last: Vec<Xf> = Vec::new();
-    for k in 0..frames {
-        let t = k as f32 / FPS;
-        let (pos, shapes, at) = body(t)?;
-        let seats = f.reins.at(&pos, &f.ride.normals(&pos));
+
+    fn step(&mut self, k: usize, t: f32, pos: &[V3], walls: &[Wall], at: &[Xf]) {
+        let (f, air, freq) = (self.f, self.air, self.freq);
+        let (w, many, gap) = (&f.want, f.guides.len(), 0.6 * f.want.width);
+        let seats = f.reins.at(pos, &f.ride.normals(pos));
         let wet = w.wet_at(t).clamp(0.0, 1.0);
-        for l in walls.iter_mut().filter(|l| l.soft) {
-            if let Some(s) = shapes.get(&l.id) {
-                l.shape(&c.st.objs[&l.id].mesh.idx, &s.0);
-            }
-        }
-        let span = around(&pos, w.length * 1.3);
-        let near: Vec<(&Wall, Hold)> = walls.iter().filter_map(|l| {
-            let x = at[l.at];
-            let (lo, hi) = l.tree.bounds();
+        let span = around(pos, w.length * 1.3);
+        let near: Vec<(&Wall, Hold)> = walls.iter().filter(|l| !self.skip.contains(&l.id.as_str())).filter_map(|l| {
+            let (x, (lo, hi)) = (at[l.at], l.bounds);
             let b = around(&(0..8).map(|k| x.point([0, 1, 2].map(|a| if k >> a & 1 == 0 { lo[a] } else { hi[a] }))).collect::<Vec<V3>>(), 0.0);
             (x.det().abs() > 1e-9 && close(b, span)).then(|| (l, Hold { x, back: x.inverse() }))
         }).collect();
-        let goals: Vec<Curve> = crate::par::rows(many.div_ceil(PART) as u32, &|r| (r as usize * PART..((r as usize + 1) * PART).min(many)).map(|i| f.drift(&seats[i], i, wet)).collect::<Vec<Curve>>()).into_iter().flatten().collect();
         if k == 0 {
-            state = (0..many).map(|i| Guide { p: core::array::from_fn(|j| madd(seats[i].t, goals[i][j], f.guides[i].long)), v: [[0.0; 3]; KNOTS] }).collect();
-            last.clone_from(&seats);
+            self.state = (0..many).map(|i| { let goal = f.drift(&seats[i], i, wet); Guide { p: core::array::from_fn(|j| madd(seats[i].t, goal[j], f.guides[i].long)), v: [[0.0; 3]; KNOTS] } }).collect();
+            self.last.clone_from(&seats);
         }
         let runs = if k == 0 { 40 } else { 2 };
-        let cells: Vec<std::sync::Mutex<&mut [Guide]>> = state.chunks_mut(PART).map(std::sync::Mutex::new).collect();
-        let marks = crate::par::rows(cells.len() as u32, &|r| {
+        let (last, unit, kept) = (&self.last, self.unit, k % KEEP == 0);
+        let cells: Vec<std::sync::Mutex<&mut [Guide]>> = self.state.chunks_mut(PART).map(std::sync::Mutex::new).collect();
+        let marks: Vec<(f32, Vec<Small>)> = crate::par::rows(cells.len() as u32, &|r| {
             let mut part = cells[r as usize].lock().unwrap_or_else(|e| e.into_inner());
-            let mut top = 0f32;
+            let (mut top, mut keys) = (0f32, Vec::with_capacity(PART));
             for (j, g) in part.iter_mut().enumerate() {
                 let i = r as usize * PART + j;
+                let goal = f.drift(&seats[i], i, wet);
                 for q in 1..=runs {
                     let m = if k == 0 { 1.0 } else { q as f32 / runs as f32 };
                     let (a, b) = (&last[i], &seats[i]);
                     let seat = Xf { x: lerp(a.x, b.x, m), y: lerp(a.y, b.y, m), z: lerp(a.z, b.z, m), t: lerp(a.t, b.t, m) };
-                    stride(g, &seat, &goals[i], f.guides[i].long, freq, wet, air, t, 1.0 / (FPS * 2.0), &near, gap);
+                    stride(g, &seat, &goal, f.guides[i].long, freq, wet, &air, t, 1.0 / (FPS * 2.0), &near, gap);
                 }
                 if k == 0 {
                     g.v = [[0.0; 3]; KNOTS];
                 }
-                let n = KNOTS - 1;
-                top = top.max(dist(g.p[n], madd(g.p[0], goals[i][n], f.guides[i].long)) / w.length);
+                let (n, s, long) = (KNOTS - 1, &seats[i], f.guides[i].long);
+                top = top.max(dist(g.p[n], madd(g.p[0], goal[n], long)) / w.length);
+                if kept {
+                    keys.push(core::array::from_fn(|j| {
+                        let d = mul(sub(g.p[j + 1], g.p[0]), 1.0 / (long * unit));
+                        [dot(d, s.x), dot(d, s.y), dot(d, s.z)].map(|x| x.clamp(-32767.0, 32767.0) as i16)
+                    }));
+                }
             }
-            top
+            (top, keys)
         });
         drop(cells);
-        most = marks.into_iter().fold(most, f32::max);
-        last = seats;
-        if k % KEEP == 0 {
-            keys.push(state.iter().zip(&last).zip(&f.guides).map(|((g, s), own)| core::array::from_fn(|j| {
-                let d = mul(sub(g.p[j + 1], g.p[0]), 1.0 / (own.long * unit));
-                [dot(d, s.x), dot(d, s.y), dot(d, s.z)].map(|x| x.clamp(-32767.0, 32767.0) as i16)
-            })).collect());
+        self.most = marks.iter().fold(self.most, |m, x| m.max(x.0));
+        if kept {
+            self.keys.push(marks.into_iter().flat_map(|x| x.1).collect());
+        }
+        self.last = seats;
+    }
+}
+
+pub fn run(list: &[(&Fur, Air)], c: &Cast, secs: f32) -> Result<Vec<Sway>, ApiError> {
+    let spot: BTreeMap<&str, usize> = c.ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
+    let moment = |t: f32| -> Result<Moment, ApiError> { Ok((c.shapes(t)?, c.at(t))) };
+    let body = |f: &Fur, m: &Moment| skin(c.st, f, &m.0, &|id| spot.get(id).map_or(Xf::ID, |i| m.1[*i]));
+    let first = moment(0.0)?;
+    let mut reach = ([f32::MAX; 3], [f32::MIN; 3]);
+    for k in 0..=(secs * 4.0) as usize {
+        let m = moment(k as f32 / 4.0)?;
+        for (f, _) in list {
+            let (l, h) = around(&body(f, &m), f.want.length * 1.3);
+            reach = (vmin(reach.0, l), vmax(reach.1, h));
         }
     }
-    Ok(Sway { fps: FPS / KEEP as f32, unit, keys, most })
+    let solid = |i: usize| { let (id, o) = (&c.ids[i], &c.st.objs[&c.ids[i]]); !c.st.furs.contains_key(id) && !c.st.sprays.contains_key(id) && (1..250_000).contains(&(o.mesh.nt() * o.copies())) };
+    let mut walls: Vec<Wall> = (0..c.ids.len()).filter(|i| solid(*i)).filter(|i| first.0.contains_key(&c.ids[*i]) || c.stirs(*i) || close(c.box_of(*i), reach)).map(|i| Wall::new(c, i, &first.0)).collect();
+    let mut runs: Vec<Run> = list.iter().map(|(f, air)| Run::new(f, *air)).collect();
+    for k in 0..(secs * FPS).ceil() as usize + 1 {
+        let t = k as f32 / FPS;
+        let m = moment(t)?;
+        let skins: Vec<Vec<V3>> = runs.iter().map(|r| body(r.f, &m)).collect();
+        let near = runs.iter().zip(&skins).fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), (r, p)| { let b = around(p, r.f.want.length * 1.3); (vmin(l, b.0), vmax(h, b.1)) });
+        for l in walls.iter_mut().filter(|l| l.soft) {
+            if let Some(s) = m.0.get(&l.id) {
+                l.shape(&c.st.objs[&l.id].mesh.idx, &s.0, near);
+            }
+        }
+        for (r, pos) in runs.iter_mut().zip(&skins) {
+            r.step(k, t, pos, &walls, &m.1);
+        }
+    }
+    Ok(runs.into_iter().map(|r| Sway { fps: FPS / KEEP as f32, unit: r.unit, keys: r.keys, most: r.most }).collect())
 }

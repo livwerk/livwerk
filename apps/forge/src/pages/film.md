@@ -22,4 +22,5 @@ shot(seconds, view): shots follow one another.
   sky      { pitch: 11, color: [1, 0.62, 0.32], intensity: 3 }; help film.sky
 Moving things: help motion (go, keys, attach, characters, checks).
 Physics options work too (help physics). Film only: fire(spot, { size }), smoke(spot, { size, color }).
+With livwerk.render.set({ exposure: 0.18 }) brightness is automatic and every shot keeps close to the first one.
 film({ size, fps, sound: "music.mp3", hdr }) is optional. Signatures: help api film shot go.
