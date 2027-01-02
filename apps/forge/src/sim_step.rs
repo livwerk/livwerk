@@ -15,7 +15,7 @@ impl World<'_> {
             let i = &m.effective_world_inv_inertia;
             let (v, w) = (v3(b.linvel()), v3(b.angvel()));
             let pose = self.whole(h, c);
-            l.push(Body { pose, was: pose, mid: add(c, v3(b.local_center_of_mass())), v, w, start: (v, w), light: m.local_mprops.inv_mass, held: false, turn: [[i.m11, i.m12, i.m13], [i.m12, i.m22, i.m23], [i.m13, i.m23, i.m33]] });
+            l.push(Body { pose, was: pose, mid: add(c, v3(b.local_center_of_mass())), v, w, start: (v, w), light: m.local_mprops.inv_mass, held: false, load: ([0.0; 3], [0.0; 3]), turn: [[i.m11, i.m12, i.m13], [i.m12, i.m22, i.m23], [i.m13, i.m23, i.m33]] });
             who.push(h);
             Some(l.len() - 1)
         }).collect();
@@ -83,8 +83,12 @@ impl World<'_> {
         self.tug(&mut bodies, &whose, next);
         for (b, h) in bodies.iter().zip(who) {
             let (v, w) = b.change(DT);
+            let r = &mut self.w.bodies[h];
+            r.reset_forces(false);
+            r.reset_torques(false);
+            r.add_force(vc(mul(b.load.0, 1.0 / DT)), true);
+            r.add_torque(vc(mul(b.load.1, 1.0 / DT)), true);
             if len(v) > 1e-7 || len(w) > 1e-7 {
-                let r = &mut self.w.bodies[h];
                 r.set_linvel(r.linvel() + vc(v), true);
                 r.set_angvel(r.angvel() + vc(w), true);
             }
