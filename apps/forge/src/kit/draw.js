@@ -4,7 +4,7 @@
   const list = new Map();
   const pathOf = (p) => {
     let q = p;
-    while (q.shell) q = q.kids[0];
+    while (q.husk) q = q.kids[0];
     if (!q.path || q.kind !== "limb" && !q.pinned) return null;
     const f = q.world(), pts = q.path().map((x) => Fr.point(f, x)), step = Math.max(1, Math.floor(pts.length / 400));
     return pts.filter((_, i) => i % step === 0 || i === pts.length - 1);

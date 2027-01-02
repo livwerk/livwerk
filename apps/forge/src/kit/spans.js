@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  const { V, Fr, Y, Z, Spot, Piece, dim, dims, designRule } = K;
+  const { V, Fr, X, Y, Z, Piece, dim, dims, signed, relate } = K;
   const unit = (d, label) => {
     if (!Array.isArray(d) || d.length !== 3 || !d.every(Number.isFinite) || V.len(d) < 1e-8) throw new Error(label + " requires a nonzero direction");
     return V.norm(d);
@@ -8,111 +8,144 @@
   const at = (x, space) => {
     if (x === API.ground) throw new Error("ground is a plane; use support(at, { to: ground })");
     if (x == null) throw new Error("Missing span endpoint");
-    return K.spot(x, "mid0").find(space).p;
+    return K.steady(K.spot(x, "mid0"), space).p;
   };
-  const groundAt = (target, space) => {
-    if (target === API.ground || typeof target === "number") return target === API.ground ? 0 : dimSigned(target, "support elevation");
-    if (!(target instanceof Spot)) throw new Error("Support requires ground, an elevation or a horizontal face");
-    const face = target.find(space);
-    if (Math.abs(face.n[1]) < 0.999999) throw new Error("Support needs a horizontal plane");
-    return face.p[1];
-  };
-  const dimSigned = (v, name) => {
-    if (!Number.isFinite(v)) throw new Error(name + " must be finite");
-    return v;
-  };
-  const endpoints = (a, b, o, space) => {
-    const from = at(a, space), to = at(b, space);
-    const y = unit(V.sub(to, from), "Span"), trim = o.trim ?? 0;
+  const trimmed = (trim = 0) => {
     if (Array.isArray(trim) && trim.length !== 2) throw new Error("trim expects a length or a pair");
-    const [left, right] = Array.isArray(trim) ? trim : [trim, trim];
-    const start = V.add(from, V.mul(y, dimSigned(left, "trim")));
-    const end = V.sub(to, V.mul(y, dimSigned(right, "trim")));
-    const length = dim(V.dot(y, V.sub(end, start)), "span after trim");
-    let front = o.front ?? (Math.abs(y[1]) > 0.98 ? Z : Y);
-    if (o.below) {
-      if (!(o.below instanceof Piece) || Math.abs(y[1]) > 1e-6) throw new Error("below requires a horizontal beam and a top piece");
-      const underside = o.below.bottom.find(space);
+    return (Array.isArray(trim) ? trim : [trim, trim]).map((v) => signed(v, "trim"));
+  };
+  const faced = (o, room, space) => {
+    const { f, size, axis: i, way } = K.roomIn(room, space), c = o.offset ? K.offset(o.offset, () => 0, "span offset") : [0, 0, 0];
+    if (o.align) {
+      const j = K.axisOfFace(o.align);
+      if (i === j) throw new Error("Span alignment must be across its length");
+      const reach = o.section ? o.section[j === (i === 1 ? 2 : 1) ? 1 : 0] / 2 : Math.max(o.radius, o.top ?? 0);
+      c[j] += K.WORDS[o.align][j] * (size[j] / 2 - reach - dim(o.gap ?? 0, "gap", true));
+    }
+    if (c[i]) throw new Error("Span offset cannot change the length");
+    const end = (s) => Fr.point(f, c.map((x, j) => (j === i ? s * size[i] * way / 2 : x)));
+    return [end(-1), end(1), Fr.dir(f, i === 1 ? Z : Y)];
+  };
+  const endpoints = (o, { a, b, below, room }, space) => {
+    const [from, to, up] = room ? faced(o, room, space) : [at(a, space), at(b, space)];
+    const y = unit(V.sub(to, from), "Span"), [left, right] = trimmed(o.trim);
+    const start = V.add(from, V.mul(y, left)), end = V.sub(to, V.mul(y, right)), length = dim(V.dot(y, V.sub(end, start)), "span after trim");
+    let front = o.front ?? up ?? (Math.abs(y[1]) > 0.98 ? Z : Y);
+    if (below) {
+      if (!(below instanceof Piece) || Math.abs(y[1]) > 1e-6) throw new Error("below requires a horizontal beam and a top piece");
+      const underside = below.bottom.find(space);
       if (Math.abs(underside.n[1]) < 0.999999) throw new Error("below requires a horizontal bottom");
       start[1] = end[1] = underside.p[1] - o.section[1] / 2 - dim(o.gap ?? 0, "beam gap", true);
       front = Y;
     }
-    const roll = dimSigned(o.spin ?? 0, "spin");
     const z = V.flat(unit(front, "front"), y);
     if (V.len(z) < 1e-7) throw new Error("Span front must not be parallel to its axis");
-    const m = Fr.basis(y, V.turn(z, y, roll));
-    return { start, end, length, m };
+    return { start, end, length, m: Fr.basis(y, V.turn(z, y, signed(o.spin ?? 0, "spin"))) };
   };
-  const support = (anchor, o, space) => {
-    const { splay = 0, sink = 0, to = API.ground } = o;
+  const plane = (to, space) => {
+    if (to === undefined || to === API.ground) return { p: [0, 0, 0], n: Y, level: true };
+    if (typeof to === "number") return { p: [0, signed(to, "support elevation"), 0], n: Y, level: true };
+    if (to instanceof K.Room) throw new Error("Choose a side of the region: support(at, { to: region.at(\"bottom\") })");
+    const body = to instanceof Piece, face = body ? null : K.faceOf(to), piece = body ? to : face.piece, f = piece ? piece.seen(space) : Fr.ID;
+    if (body || !face.flat) return { body: piece, f, n: body ? null : V.norm(Fr.dir(f, K.faceNormal(face))) };
+    return { p: Fr.point(f, face.t), n: V.norm(Fr.dir(f, K.faceNormal(face))) };
+  };
+  const support = (o, { at: anchor, to }, space) => {
+    const { splay = 0, sink = 0, along } = o;
     if (!Number.isFinite(splay) || Math.abs(splay) >= 90) throw new Error("splay must be between -90 and 90 degrees");
-    const end = V.add(at(anchor, space), [0, dim(sink, "sink", true), 0]);
-    const floor = groundAt(to, space);
-    const basis = anchor instanceof Spot ? anchor.find(space).m : Fr.ID.m;
-    const outward = o.outward ?? (anchor.radial && Fr.app(basis, anchor.radial));
+    const spot = K.spot(anchor, "mid0"), a = spot.find(space), goal = plane(o.to ?? to, space);
+    const down = along === undefined ? (!goal.n || Math.abs(goal.n[1]) > 0.5 ? [0, -1, 0] : V.mul(goal.n, -1)) : along === "normal" ? V.norm(a.n) : unit(K.WORDS[along] ?? along, "support along"), up = V.mul(down, -1);
+    const end = V.add(a.p, V.mul(up, dim(sink, "sink", true))), outward = o.outward ?? a.radial;
     if (splay && !outward) throw new Error("splay needs a ring/corner anchor or an explicit outward direction");
-    const d = unit(V.flat(outward ?? Z, Y), "outward");
-    const y = V.sub(V.mul(Y, API.cosd(splay)), V.mul(d, API.sind(splay)));
-    const m = Fr.basis(y, Math.abs(basis[2][1]) < 0.99 ? basis[2] : Z);
-    const sole = o.section ? (Math.abs(m[0][1]) * o.section[0] + Math.abs(m[2][1]) * o.section[1]) / 2 : o.radius * Math.abs(API.sind(splay));
-    const length = dim((end[1] - floor - sole) / y[1], "support length");
-    return { start: V.sub(end, V.mul(y, length)), end, length, m, floor };
-  };
-  const build = (name, shape, opts, limits, solve, refs, relation) => {
-    const { section, ...style } = opts, round = shape === "rod";
-    const geometry = solve(null), { start, end, length, m } = geometry;
-    const p = round ? API.rod(name, { ...style, height: length }) : API.box(name, { ...style, size: [section[0], length, section[1]] });
-    const t = round ? start : V.mix(start, end, 0.5);
-    p.place((me, rough) => ({ ...rough, t, m }), "span");
-    if (!round) K.longBoxes.add(p);
-    const rule = { ...limits, length, section, radius: opts.radius, top: opts.top, derived: ["length", "orientation", "center"] };
-    const check = (part) => {
-      const goal = solve(part.parent), f = part.local(), h = part.extent[1];
-      const a = Fr.point(f, [0, round ? 0 : -h / 2, 0]), b = Fr.point(f, [0, round ? h : h / 2, 0]);
-      return Math.max(V.len(V.sub(a, goal.start)), V.len(V.sub(b, goal.end)), goal.floor == null ? 0 : Math.abs(f.t[1] - f.s * part.sup(Fr.dirBack(f, [0, -1, 0])) - goal.floor));
-    };
-    return designRule(p, relation, rule, refs, check);
+    const side = V.flat(outward ?? a.m[2], up), d = splay ? unit(side, "outward") : X;
+    const y = V.sub(V.mul(up, API.cosd(splay)), V.mul(d, API.sind(splay))), front = a.m[2];
+    const m = Fr.basis(y, Math.abs(V.dot(front, y)) < 0.99 ? front : Math.abs(y[2]) < 0.9 ? Z : X);
+    let hit = goal;
+    if (goal.body) {
+      const from = Fr.pointBack(goal.f, end), ray = V.norm(Fr.dirBack(goal.f, V.mul(y, -1))), [h] = K.castOn(goal.body, [[...from, ...ray]]);
+      if (!h) throw new Error("This support never reaches " + K.say(goal.body) + ". Move the anchor or set along");
+      hit = { p: Fr.point(goal.f, h.p), n: V.norm(Fr.dir(goal.f, h.n)) };
+    }
+    const meet = V.dot(y, hit.n);
+    if (Math.abs(meet) < 0.05) throw new Error("This support runs parallel to its target");
+    const n = meet > 0 ? hit.n : V.mul(hit.n, -1), sole = o.section ? (Math.abs(V.dot(m[0], n)) * o.section[0] + Math.abs(V.dot(m[2], n)) * o.section[1]) / 2 : o.radius * Math.sqrt(Math.max(0, 1 - meet * meet));
+    const length = dim((V.dot(V.sub(end, hit.p), n) - sole) / Math.abs(meet), "support length");
+    return { start: V.sub(end, V.mul(y, length)), end, length, m, floor: { p: hit.p, n } };
   };
   (K.keyed ??= []).push(K.longBoxes = new WeakSet());
+  K.resizeRod = (p, { radius, top, height }) => {
+    const c = K.core(p), r = top === undefined ? radius : [radius, top], raw = [[0, 0, 0], [0, height, 0]];
+    if (JSON.stringify([c.spec.r, c.raw]) === JSON.stringify([r, raw])) return;
+    const was = c.spec;
+    c.spec = { ...was, r };
+    K.pathOf(c, raw);
+    if (c.born) c.born = { ...c.born, args: [{ ...c.born.args[0], radius, top, height }] };
+    for (let g = p.stood; g; g = g.stood) if (g.spec === was) Object.assign(g, { spec: c.spec, born: c.born });
+    K.touch(p);
+  };
+  const apply = (p, { data, value: { length } }) => (data.section ? K.resizeBox(p, [data.section[0], length, data.section[1]]) : K.resizeRod(p, { ...data, height: length }));
+  const pose = (me, rough, { data, value: { start, end, m } }) => ({ ...rough, t: data.section ? V.mix(start, end, 0.5) : start, m });
+  const tell = ({ length }) => ({ length, derived: ["length", "orientation", "center"] });
+  const measure = (p, { data, value: goal }) => {
+    const f = p.local(), h = K.solidOf(p).extent[1], low = data.section ? -h / 2 : 0, a = Fr.point(f, [0, low, 0]), b = Fr.point(f, [0, low + h, 0]);
+    const out = [["start", V.len(V.sub(a, goal.start))], ["end", V.len(V.sub(b, goal.end))]].map(([what, error]) => ({ what, expected: 0, actual: error, error, unit: "m" }));
+    if (!goal.floor) return out;
+    const { p: q, n } = goal.floor, gap = V.dot(V.sub(f.t, q), n) - f.s * p.sup(Fr.dirBack(f, V.mul(n, -1)));
+    return [...out, { what: "contact", expected: 0, actual: gap, error: Math.abs(gap), unit: "m" }];
+  };
+  const shared = { apply, pose, tell, measure, sizes: ["radius", "top"], tied: ["size", "height"] };
+  K.law("span", { ...shared, as: "between", fields: ["section", "radius", "top", "trim", "spin", "gap", "front", "align", "offset"], solve: (o, refs, { space }) => endpoints(o, refs, space) });
+  K.law("support", { ...shared, fields: ["section", "radius", "top", "splay", "sink", "outward", "along", "to"], solve: (o, refs, { space }) => support(o, refs, space) });
+  const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+  const build = (name, shape, opts, kind, data, refs) => {
+    const { section, radius, top, ...style } = opts, p = section ? API.box(name, { ...style, size: [section[0], 1, section[1]] }) : API.rod(name, { ...style, radius, top, height: 1 });
+    if (section) K.longBoxes.add(p);
+    relate(p, kind, clean({ shape, section, radius, top, ...data }), clean(refs));
+    return p;
+  };
   const make = (name, shape, opts) => {
     if (shape !== "rod") opts = { ...opts, section: dims(opts?.section, 2, "section") };
     else dim(opts?.radius, "rod radius");
     const construct = (a, b, options = {}) => {
       K.options(options, ["below", "gap", "trim", "spin", "front", "align", "offset"], "between");
-      const { below, trim, spin, gap, align, offset, front } = options;
-      if (align || offset) {
-        const r = K.between(a, b), { meta, size, f } = K.regionData(r), i = meta.axis;
-        const c = offset ? K.offset(offset, () => 0, "span offset") : [0, 0, 0];
-        if (align) {
-          const j = K.axisOfFace(align);
-          if (i === j) throw new Error("Span alignment must be across its length");
-          const reach = opts.section ? opts.section[j === (i === 1 ? 2 : 1) ? 1 : 0] / 2 : Math.max(opts.radius, opts.top ?? 0);
-          c[j] += K.WORDS[align][j] * (size[j] / 2 - reach - dim(gap ?? 0, "gap", true));
-        }
-        if (c[i]) throw new Error("Span offset cannot change the length");
-        const face = (s) => new K.Anchor(f, a.d, c.map((x, j) => j === i ? s * size[i] * a.d[i] / 2 : x), a.piece);
-        const ends = [face(-1), face(1)];
-        return build(name, shape, opts, options, (space) => endpoints(...ends, { ...options, front: front ?? Fr.dir(f, i === 1 ? Z : Y), section: opts.section }, space), [a, b], "between");
-      }
-      if (gap && !below || below && !opts.section) throw new Error("Use gap with below or align on a beam");
-      return build(name, shape, opts, { trim, spin, gap, front }, (space) => endpoints(a, b, { ...options, section: opts.section }, space), [a, b, below], "between");
+      const { below, ...more } = options;
+      if (a == null || b == null) throw new Error("Missing span endpoint");
+      if (a === API.ground || b === API.ground) throw new Error("ground is a plane; use support(at, { to: ground })");
+      if (more.align || more.offset) return build(name, shape, opts, "span", more, { a, b, room: K.between(a, b) });
+      if (more.gap && !below || below && !opts.section) throw new Error("Use gap with below or align on a beam");
+      return build(name, shape, opts, "span", more, { a, b, below });
     };
     const stand = (anchor, options = {}) => {
       if (anchor == null || anchor === API.ground) throw new Error("Specify a support mounting point");
-      K.options(options, ["splay", "sink", "outward", "to"], "support");
-      const { to = API.ground, ...limits } = options;
-      const plane = to === API.ground ? "ground" : typeof to === "number" ? to : "face";
-      return build(name, shape, opts, { ...limits, plane }, (space) => support(anchor, { ...options, section: opts.section, radius: opts.radius }, space), [anchor, to], "support");
+      K.options(options, ["splay", "sink", "outward", "to", "along"], "support");
+      const { to = API.ground, ...more } = options;
+      return build(name, shape, opts, "support", { ...more, ...(typeof to === "number" ? { to } : { plane: to === API.ground ? "ground" : "face" }) }, { at: anchor, ...(typeof to !== "number" && { to }) });
     };
-    return Object.freeze({ between: construct, support: stand, from: (a) => ({ to: (b, o) => a === API.ground ? stand(b, o) : construct(a, b, o) }) });
+    const recipe = Object.freeze({
+      between: construct,
+      support: stand,
+      from: (a) => ({ to: (b, o) => (a === API.ground ? stand(b, o) : construct(a, b, o)) }),
+      along: (path, o) => K.runAlong(name, opts, path, o),
+      derive: (more) => make(name, shape, { ...opts, ...more }),
+    });
+    return K.markRecipe(recipe, { make: API[shape], title: shape, defaults: opts });
   };
   for (const shape of ["beam", "post"]) {
     const fn = API[shape] = (...args) => {
       const [name, opts] = K.specArgs(args, shape);
       return make(name, shape, opts);
     };
-    fn.define = (o) => K.define(fn, o);
+    fn.define = (o) => K.define(fn, o, shape);
   }
+  K.law("corners", {
+    fields: ["from", "to"],
+    tied: ["size"],
+    solve: ({ from, to }) => ({ size: V.sub(from, to).map(Math.abs), center: V.mix(from, to, 0.5) }),
+    apply: (p, op) => K.resizeBox(p, dims(op.value.size, 3, "box span")),
+    pose: (me, rough, op) => ({ ...rough, t: op.value.center }),
+    tell: () => ({ derived: ["size", "center"] }),
+    measure: (p, { value }) => K.roomChecks(p, { ...Fr.ID, t: value.center }, value.size, true),
+  });
   K.constructors.push(() => {
     const { box, rod } = API;
     API.box = (...args) => {
@@ -120,15 +153,13 @@
       if (opts?.from === undefined && opts?.to === undefined) return box(...args);
       const { from, to, ...other } = opts;
       if (other.size !== undefined || !Array.isArray(from) || !Array.isArray(to)) throw new Error("box requires size or two opposite corners from and to");
-      const a = K.vec(from, "from"), b = K.vec(to, "to");
-      const size = dims(V.sub(a, b).map(Math.abs), 3, "box span");
-      const p = box(name, { ...other, size }).center(V.mix(a, b, 0.5));
-      return designRule(p, "corners", { from: a, to: b, derived: ["size", "center"] });
+      const p = box(name, { ...other, size: [1, 1, 1] });
+      relate(p, "corners", { from: K.vec(from, "from"), to: K.vec(to, "to") });
+      return p;
     };
     API.rod = (...args) => {
       const [name, o] = K.specArgs([...args], "rod");
       return o?.radius !== undefined && o.height === undefined ? make(name, "rod", o) : rod(...args);
     };
-    API.rod.define = (o) => K.define(API.rod, o);
   });
 })();

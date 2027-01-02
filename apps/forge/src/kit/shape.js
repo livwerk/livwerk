@@ -130,15 +130,16 @@
     return [one];
   };
 
+  K.castOn = (whole, rays) => {
+    const piece = K.now(whole);
+    const ask = piece.kind === "mesh" && piece.stretch.every((k) => k === 1) ? { ids: [K.source(piece)], rays } : K.crisp(piece) ? { ids: [K.bare(piece)], rays } : { parts: K.parts(piece, Fr.ID).map((p) => ({ ...p, mat: undefined })), blend: K.blendOf(piece), rays };
+    return K.feel(ask).map((h) => h && { p: h.slice(0, 3), n: h.slice(3, 6) });
+  };
   K.probe = (piece, d, off, asked) => K.tab(piece, asked ? "P" : "p", [d, off], (p) => seekOn(p, d, off, asked));
   const seekOn = (whole, d, off, asked) => {
     const piece = K.now(whole), mid = piece.mid;
     const start = (o) => V.add(V.add(mid, o), V.mul(d, piece.sup(d) - V.dot(mid, d) + 0.05 * (piece.sup(d) + piece.sup(neg(d))) + 0.001));
-    const cast = (os) => {
-      const rays = os.map((o) => [...start(o), ...neg(d)]);
-      const ask = piece.kind === "mesh" && piece.stretch.every((k) => k === 1) ? { ids: [K.source(piece)], rays } : K.crisp(piece) ? { ids: [K.bare(piece)], rays } : { parts: K.parts(piece, Fr.ID).map((p) => ({ ...p, mat: undefined })), blend: K.blendOf(piece), rays };
-      return K.feel(ask).map((h) => h && { p: h.slice(0, 3), n: h.slice(3) });
-    };
+    const cast = (os) => K.castOn(piece, os.map((o) => [...start(o), ...neg(d)]));
     const [one] = cast([off]);
     if (one && !(asked && V.dot(one.n, d) < 0.9995 && V.dot(one.n, d) > 0.2)) return one;
     const [, u, w] = Fr.basis(d, Math.abs(d[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0]).map((_, i, m) => m[[1, 0, 2][i]]);
@@ -185,7 +186,9 @@
   const pathOf = (piece, raw) => {
     let done = null;
     piece.raw = raw;
+    piece.resetPath = () => { done = null; };
     const pinned = raw.some((x) => !Array.isArray(x));
+    if (pinned) K.depend(piece, raw.filter((x) => !Array.isArray(x)));
     piece.pinned = pinned;
     piece.path = () => {
       if (done) return done;
@@ -211,7 +214,7 @@
   };
   K.drape = (piece, f) => {
     const who = K.flat(piece.opts.over);
-    who.forEach((w) => K.links.push([piece, w]));
+    who.forEach((w) => { K.links.push([piece, w]); K.depend(piece, w); });
     const drawn = piece.drawn ??= piece.path;
     const space = piece.parent, gap = piece.opts.lift ?? (piece.spec.flat ?? 1) * most(list(piece.spec.r), (r) => r) + 0.001;
     const gapped = [], step = most(list(piece.spec.r), (r) => r) * 0.6;
