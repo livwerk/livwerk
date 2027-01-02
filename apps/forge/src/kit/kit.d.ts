@@ -360,7 +360,7 @@ declare function moss(on: Many<Piece | Crowd>, o?: { depth?: number; cover?: num
 declare function snow(on: Many<Piece | Crowd>, o?: Snow): Piece;
 type Snow = { depth?: number; cover?: number; patch?: number; melt?: number; press?: Many<Piece>; against?: Many<Piece>; bank?: number; lip?: number; lumps?: number; steep?: number; least?: number; cell?: number; seed?: number; mat?: Look; name?: string };
 declare function film(o: { size?: [number, number]; fps?: number; spp?: number; shutter?: number; sound?: string | { path: string; from?: number; gain?: number }; hdr?: boolean }): void;
-declare function shot(secs: number, o?: View & { to?: Many<View>; follow?: boolean; ease?: Ease; shake?: boolean | number; fade?: number; sky?: object | (() => void) }): { secs: number; start: number; end: number; at(k: number): number };
+declare function shot(secs: number, o?: View & { to?: Many<View>; follow?: boolean; ease?: Ease; shake?: boolean | number; fade?: number; skip?: boolean; sky?: object | (() => void) }): { secs: number; start: number; end: number; at(k: number): number };
 declare function settle(secs?: number): { calm: boolean };
 declare function wind(o: Words, gust?: number): void;
 declare function fire(where: Where, o?: { size?: number; at?: number; for?: number; smoke?: number; heat?: number; glow?: number; color?: string; seed?: number }): void;

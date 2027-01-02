@@ -19,6 +19,7 @@ shot(seconds, view): shots follow one another.
   to       how the view ends; only what changes; a list passes through several
   lens f focus   focal length in mm, aperture, what is sharp
   side follow shake roll fade ease   framing and motion
+  skip: true   time passes unseen, to let cloth or water settle first
   sky      { pitch: 11, color: [1, 0.62, 0.32], intensity: 3 }; help film.sky
 Moving things: help motion (go, keys, attach, characters, checks).
 Physics options work too (help physics). Film only: fire(spot, { size }), smoke(spot, { size, color }).

@@ -5,7 +5,7 @@
   const shots = [], cfg = {};
   const FILL = { wide: 0.3, 远景: 0.3, full: 0.72, 全景: 0.72, medium: 1.3, 中景: 1.3, close: 2.1, 近景: 2.1, detail: 3.6, 特写: 3.6 };
   const VIEW = ["look", "from", "eye", "frame", "lens", "side", "roll", "focus", "f"];
-  const KEYS = [...VIEW, "to", "follow", "ease", "shake", "fade", "sky"];
+  const KEYS = [...VIEW, "to", "follow", "ease", "shake", "fade", "sky", "skip"];
   const known = (o, l, who) => {
     const odd = Object.keys(o).find((k) => !l.includes(k));
     if (!odd) return;
@@ -195,7 +195,7 @@
     const tone = K.tone(shots, size, (s, i) => eyesOf(s, i + 1, 1, fps, size[0] / size[1]).cam);
     let device = "";
     shots.forEach((s, i) => {
-      if (only && !only.includes(i + 1)) return;
+      if (s.o.skip || only && !only.includes(i + 1)) return;
       const n = Math.max(1, Math.round(s.secs * fps)), { cam, sub } = eyesOf(s, i + 1, n, fps, size[0] / size[1]);
       const meter = ["cel", "paint"].includes(K.styleNow?.shade?.model) ? undefined : tone(s, i, cam);
       K.staged?.(cam, size);
