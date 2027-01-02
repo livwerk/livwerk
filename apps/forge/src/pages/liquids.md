@@ -9,7 +9,7 @@ const cup = lathe("cup", { profile: [[0, 0], [0.03, 0], [0.038, 0.095], [0.0355,
 const plum = ball("plum", { radius: 0.03, mat: { color: "#5b2a4a", rough: 0.9 } }).on(table, { left: 0.15 })
 wet([table, plum])
 pour([0, 0.24, 0], { at: 0.2, for: 1.2, rate: 0.15, radius: 0.007, liquid: "tea" })
-go(cup, { at: 1.9, for: 0.4, lean: { left: 95 }, about: [0.034, 0, 0] })
+go(cup, { at: 1.9, for: 0.4, lean: { left: 84 }, about: [0.03, 0, 0] })
 film({ size: [640, 360], fps: 24 })
 shot(3, { look: table, from: { left: 15, up: 20 }, frame: "medium" })
 ```
@@ -44,7 +44,7 @@ const glass = lathe("glass", { profile: [[0, 0], [0.03, 0], [0.038, 0.095], [0.0
 const cork = box("cork", { size: 0.018, mat: { color: "#c9975c", rough: 0.8 } }).center([0.005, 0.085, 0], { float: true })
 fluid(glass, { fill: 0.7, liquid: "tea" })
 go(cork, { fall: true })
-go(glass, { at: 1, for: 0.4, lean: { left: 95 }, about: [0.034, 0, 0] })
+go(glass, { at: 1, for: 0.4, lean: { left: 84 }, about: [0.03, 0, 0] })
 film({ size: [640, 360] })
 shot(2.4, { look: glass, from: { left: 15, up: 18 }, frame: 0.5 })
 ```
