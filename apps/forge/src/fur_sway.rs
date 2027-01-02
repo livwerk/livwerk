@@ -52,6 +52,7 @@ struct Wall {
 struct Hold {
     x: Xf,
     back: Option<Xf>,
+    span: (V3, V3),
 }
 
 impl Wall {
@@ -111,7 +112,7 @@ fn breeze(air: &Air, p: V3, t: f32) -> V3 {
     add(mul(air.wind, k.max(0.0)), side)
 }
 
-fn stride(g: &mut Guide, seat: &Xf, goal: &Curve, long: f32, freq: f32, wet: f32, air: &Air, t: f32, h: f32, walls: &[(&Wall, Hold)], gap: f32) {
+fn stride(g: &mut Guide, seat: &Xf, goal: &Curve, long: f32, freq: f32, wet: f32, air: &Air, t: f32, h: f32, walls: &[&(&Wall, Hold)], gap: f32) {
     let was = g.p;
     let root = seat.t;
     g.p[0] = root;
@@ -193,7 +194,7 @@ impl<'a> Run<'a> {
         let near: Vec<(&Wall, Hold)> = walls.iter().filter(|l| !self.skip.contains(&l.id.as_str())).filter_map(|l| {
             let (x, (lo, hi)) = (at[l.at], l.bounds);
             let b = around(&(0..8).map(|k| x.point([0, 1, 2].map(|a| if k >> a & 1 == 0 { lo[a] } else { hi[a] }))).collect::<Vec<V3>>(), 0.0);
-            (x.det().abs() > 1e-9 && close(b, span)).then(|| (l, Hold { x, back: x.inverse() }))
+            (x.det().abs() > 1e-9 && close(b, span)).then(|| (l, Hold { x, back: x.inverse(), span: b }))
         }).collect();
         if k == 0 {
             self.state = (0..many).map(|i| { let goal = f.drift(&seats[i], i, damp[i]); Guide { p: core::array::from_fn(|j| madd(seats[i].t, goal[j], f.guides[i].long)), v: [[0.0; 3]; KNOTS] } }).collect();
@@ -209,11 +210,13 @@ impl<'a> Run<'a> {
                 let i = r as usize * PART + j;
                 let wet = damp[i];
                 let goal = f.drift(&seats[i], i, wet);
+                let far = [f.guides[i].long * w.length * 1.4; 3];
+                let own: Vec<&(&Wall, Hold)> = near.iter().filter(|(_, h)| close(h.span, (sub(seats[i].t, far), add(seats[i].t, far)))).collect();
                 for q in 1..=runs {
                     let m = if k == 0 { 1.0 } else { q as f32 / runs as f32 };
                     let (a, b) = (&last[i], &seats[i]);
                     let seat = Xf { x: lerp(a.x, b.x, m), y: lerp(a.y, b.y, m), z: lerp(a.z, b.z, m), t: lerp(a.t, b.t, m) };
-                    stride(g, &seat, &goal, f.guides[i].long, freq, wet, &air, t, 1.0 / (FPS * 2.0), &near, gap);
+                    stride(g, &seat, &goal, f.guides[i].long, freq, wet, &air, t, 1.0 / (FPS * 2.0), &own, gap);
                 }
                 if k == 0 {
                     g.v = [[0.0; 3]; KNOTS];
