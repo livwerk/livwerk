@@ -21,6 +21,7 @@ pub const PAGES: &[(&str, &str, u32)] = &[
     ("physics", include_str!("pages/physics.md"), PAGE),
     ("ropes", include_str!("pages/ropes.md"), PAGE),
     ("liquids", include_str!("pages/liquids.md"), PAGE),
+    ("rivers", include_str!("pages/rivers.md"), PAGE),
     ("motion", include_str!("pages/motion.md"), PAGE),
     ("character", include_str!("pages/character.md"), PAGE),
     ("film", include_str!("pages/film.md"), PAGE),
@@ -36,7 +37,7 @@ pub const PAGES: &[(&str, &str, u32)] = &[
 ];
 
 pub const ALIAS: &[(&str, &str)] = &[
-    ("pour", "liquids pour"), ("splash", "liquids splash"), ("wet", "liquids wet"), ("liquid", "liquids"), ("water", "liquids river"), ("swim", "liquids river"), ("river", "liquids river"),
+    ("pour", "liquids pour"), ("fluid", "liquids fluid"), ("aquarium", "liquids fluid"), ("splash", "liquids splash"), ("wet", "liquids wet"), ("liquid", "liquids"), ("water", "rivers"), ("swim", "rivers"), ("river", "rivers"), ("brook", "rivers"),
     ("rope", "ropes"), ("chain", "ropes"), ("cloth", "physics cloth"), ("jelly", "physics jelly"), ("simulate", "physics simulate"),
     ("start", "guide"), ("livwerk", "guide"), ("kit", "guide"), ("kit all", "guide"), ("api", "guide"),
     ("kit shapes", "shapes"), ("kit place", "placement"), ("place", "placement"), ("rooms", "placement room"), ("spots", "placement relation"), ("measure", "placement measure"),

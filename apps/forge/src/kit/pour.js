@@ -39,7 +39,7 @@
   };
   class Liquid {
     constructor(name, who, liquid, grain) {
-      Object.assign(this, { name, id: "~" + K.fresh(name), made: brew(liquid, who), grain, spouts: [], bursts: [], seed: 1 });
+      Object.assign(this, { name, id: "~" + K.fresh(name), made: brew(liquid, who), grain, spouts: [], bursts: [], fills: [], fine: 1, seed: 1 });
       tanks.push(this);
     }
     toString() { return this.name; }
@@ -53,7 +53,7 @@
     if (o.into === undefined) return new Liquid(o.name ?? name, who, o.liquid, grain);
     if (!(o.into instanceof Liquid)) throw new Error(who + " into expects what an earlier pour or splash returned");
     if (o.liquid !== undefined) throw new Error(who + " with into takes the liquid it joins. Remove liquid");
-    o.into.grain = Math.min(o.into.grain, grain);
+    if (grain !== undefined && o.into.grain !== undefined) o.into.grain = Math.min(o.into.grain, grain);
     return o.into;
   };
   const fine = (o, who) => { const f = o.fine ?? 1; if (!(f > 0.2 && f <= 4)) throw new Error(who + " fine must be between 0.2 and 4"); return f; };
@@ -63,7 +63,7 @@
     const at = o.at ?? 0, len = o.for ?? 2, radius = o.radius ?? 0.006, rate = o.rate ?? 0.08;
     if (!(at >= 0) || !(len > 0) || !(radius > 0) || !(rate > 0)) throw new Error("pour expects at and for in seconds, radius in meters and rate in liters per second: pour(jug.spout, { at: 1, for: 2, rate: 0.08, radius: 0.006 })");
     const spot = K.spot(where, "mid0"), f = spot.find(null), liters = rate * len;
-    const grain = Math.max(Math.min(radius * 0.6, 0.006), Math.cbrt(liters / 1000 / 24000)) / Math.cbrt(fine(o, "pour"));
+    const grain = Math.max(Math.min(radius * 0.52, 0.006), Math.cbrt(liters / 1000 / 24000)) / Math.cbrt(fine(o, "pour"));
     const tank = into(o, "pour", "pour", grain), way = o.dir === undefined ? null : K.offset(o.dir, () => 0, "pour dir"), side = f.n && Math.abs(f.n[1]) < 0.9 ? V.add(V.norm([f.n[0], 0, f.n[2]]), [0, -0.15, 0]) : [0, -1, 0];
     tank.seed = o.seed ?? tank.seed;
     tank.spouts.push({ spot, dir: V.norm(way ?? side), turns: !way, from: at, to: at + len, radius, rough: o.rough ?? 0.3, speed: o.speed ?? rate / 1000 / (Math.PI * radius * radius) });
@@ -79,6 +79,19 @@
     tank.bursts.push({ spot, at: o.at ?? 0, volume: volume / 1000, speed, spread, way: o.dir === undefined ? f.n ?? [0, 1, 0] : K.offset(o.dir, () => 0, "splash dir") });
     return tank;
   };
+  const FLUID = ["fill", "liquid", "into", "fine", "name", "seed"];
+  API.fluid = (cup, o = {}) => {
+    known(o, FLUID, "fluid");
+    const fill = o.fill ?? 0.8, list = K.flat(typeof cup === "string" ? API.solid(cup) : cup);
+    if (!list.length || list.some((p) => !(p instanceof Piece))) throw new Error("fluid expects the container first: fluid(cup, { fill: 0.8, liquid: \"tea\" })");
+    if (!(fill > 0 && fill <= 1)) throw new Error("fluid fill is the share of the container, above 0 up to 1");
+    const tank = into(o, "fluid", "fluid", undefined);
+    tank.grain = undefined;
+    tank.fine = fine(o, "fluid");
+    tank.seed = o.seed ?? tank.seed;
+    tank.fills.push({ list, fill });
+    return tank;
+  };
   const WET = ["at", "amount", "until", "dry", "soak"];
   API.wet = (who, o = {}) => {
     known(o, WET, "wet");
@@ -90,7 +103,7 @@
   };
   K.wetting = () => tanks.length > 0 || damps.length > 0;
   K.tanked = (secs) => tanks.map((t) => ({
-    id: t.id, seed: t.seed, mat: t.worn ??= paint(t.name, t.made), brew: { ...t.made.spec, grain: t.grain },
+    id: t.id, seed: t.seed, fine: t.fine, fills: t.fills.map(({ list, fill }) => ({ fill, ids: [...new Set(list.flatMap((p) => K.leavesOf(p)).flatMap((q) => q.ids ?? []))] })), mat: t.worn ??= paint(t.name, t.made), brew: { ...t.made.spec, grain: t.grain },
     spouts: t.spouts.map(({ spot, dir, turns, ...s }) => {
       const p = spot.find(null).p, who = spot.piece, moves = who && K.moves(who), n = moves ? Math.ceil(Math.min(secs, s.to) * 60) + 2 : 1;
       const path = Array.from({ length: n }, (_, i) => {
