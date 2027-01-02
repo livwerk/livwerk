@@ -1,7 +1,7 @@
 interface WorldPoint { x: number; z: number; y: number; slope: number; near(way?: string): number }
 interface WorldNoise { size?: number; seed?: number; octaves?: number; gain?: number }
-interface WorldGround { height?: (x: number, z: number) => number; color?: (p: WorldPoint) => Hex; look?: Look }
-interface WorldWay { path: ([x: number, z: number] | V3)[]; type?: "road" | "river" | "line"; width?: number; shoulder?: number; depth?: number; level?: boolean; look?: Look; kind?: string; every?: number; side?: number | number[]; turn?: number }
+interface WorldGround { height?: (x: number, z: number) => number; color?: (p: WorldPoint) => Hex | [number, number, number]; look?: Look }
+interface WorldWay { path: ([x: number, z: number] | V3)[]; type?: "road" | "river" | "line"; width?: number; shoulder?: number; depth?: number; level?: boolean; look?: Look; kind?: string; every?: number; side?: number | number[]; turn?: number; rough?: number }
 interface WorldCover { kinds: string | (string | [name: string, share: number])[]; gap?: number | [number, number]; where?: (p: WorldPoint) => number; slope?: [number, number]; height?: [number, number]; clear?: number; avoid?: string | string[]; scale?: number | [number, number]; spin?: number; lean?: number; sink?: number; follow?: number; seed?: number }
 type WorldSite = { at: [x: number, z: number]; spin?: number; scale?: number; pad?: number; rim?: number; y?: number; name?: string } & ({ kind: string; make?: never } | { make: () => Many<Piece> | void; kind?: never });
 interface WorldCell { i: number; j: number; x: number; z: number; size: number; seed: number; rand(n: number): number; height(x: number, z: number): number; near(x: number, z: number, way?: string): number }

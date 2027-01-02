@@ -1,35 +1,21 @@
-import type { Node, Point, WorldIndex } from './format'
+import { rough } from './draft'
+import type { Node, Point, Sketch, WorldIndex } from './format'
 
-const NONE = -9999
-const MARGIN = 2
+const MARGIN = 8
 
 export class Relief {
-  private low: number[] = []
-  private cell = 1
-  private many = 0
-  private half = 0
+  private sketch?: Sketch
   private hidden = new Map<string, boolean>()
   private due = 0
   culled = 0
 
   constructor(index: WorldIndex) {
-    const { relief, size } = index.file.world
-    if (!relief?.low?.length) return
-    this.low = relief.low
-    this.cell = relief.cell
-    this.many = Math.round(size / relief.cell)
-    this.half = size / 2
+    this.sketch = index.file.world.sketch
   }
 
   private blocked(from: Point, x: number, y: number, z: number) {
-    const dx = x - from[0], dy = y - from[1], dz = z - from[2], far = Math.hypot(dx, dz)
-    const steps = Math.min(200, Math.floor(far / this.cell))
-    for (let s = 1; s < steps; s++) {
-      const k = s / steps, i = Math.floor((this.half - from[0] - dx * k) / this.cell), j = Math.floor((from[2] + dz * k + this.half) / this.cell)
-      if (i < 0 || j < 0 || i >= this.many || j >= this.many) continue
-      const h = this.low[j * this.many + i]!
-      if (h !== NONE && h - MARGIN > from[1] + dy * k) return true
-    }
+    const { size, n } = this.sketch!, dx = x - from[0], dy = y - from[1], dz = z - from[2], steps = Math.min(200, Math.floor(Math.hypot(dx, dz) * n / size))
+    for (let s = 1; s < steps; s++) if (rough(this.sketch!, from[0] + dx * s / steps, from[2] + dz * s / steps) - MARGIN > from[1] + dy * s / steps) return true
     return false
   }
 
@@ -41,7 +27,7 @@ export class Relief {
   }
 
   hides(n: Node, eye: Point) {
-    if (!this.many) return false
+    if (!this.sketch) return false
     const had = this.hidden.get(n.key)
     if (had !== undefined) return had
     const [a, , c, d, top, f] = n.info.box

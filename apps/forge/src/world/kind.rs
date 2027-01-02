@@ -34,6 +34,8 @@ pub struct Kind {
     pub texs: BTreeMap<String, Arc<Tex>>,
     pub lods: Vec<Lod>,
     pub wide: f32,
+    pub high: f32,
+    pub sway: bool,
     pub mark: u128,
 }
 
@@ -215,10 +217,11 @@ impl Kind {
         crate::glb_bake::settle(st, &ids)?;
         let mut names = Names::new(st, texture);
         let (mut moves, rides) = parts(&st.gear, &ids);
-        let mut body = Mesh::new();
+        let (mut body, mut sway) = (Mesh::new(), false);
         for id in &ids {
             let o = st.obj(id)?;
             let mut mesh = o.mesh.clone();
+            sway |= mesh.attrs.iter().any(|a| a.name == "_SWAY");
             mesh.mats.iter_mut().for_each(|n| *n = names.of(n));
             (mesh.joints, mesh.weights, mesh.uv2, mesh.morphs, mesh.attrs) = Default::default();
             let to = match rides.get(id) { Some(i) => &mut moves[*i].mesh, None => &mut body };
@@ -226,10 +229,11 @@ impl Kind {
         }
         moves.iter_mut().for_each(|m| m.mesh.compact());
         body.compact();
+        super::plain::fewer(&mut names.mats, &mut names.texs, &mut std::iter::once(&mut body).chain(moves.iter_mut().map(|m| &mut m.mesh)).collect::<Vec<_>>());
         let mut whole = body.clone();
         moves.iter().for_each(|m| whole.append(&m.mesh, Xf::ID));
         let interact = if moves.is_empty() { Value::Null } else { crate::glb_gear::interact(&rides, &st.gear) };
-        let mut k = Kind { mats: names.mats, texs: names.texs, moves, interact, ..Kind::default() };
+        let mut k = Kind { mats: names.mats, texs: names.texs, moves, interact, sway, ..Kind::default() };
         if whole.nt() > 0 {
             k.levels(whole);
             if body.nt() > 0 {
@@ -279,7 +283,7 @@ impl Kind {
         let mut h = Hash::default();
         self.put(&mut h);
         self.mark = h.end();
-        self.wide = self.lods.first().map_or(0.0, |l| { let (lo, hi) = l.mesh.bounds(); dist(lo, hi) });
+        (self.wide, self.high) = self.lods.first().map_or((0.0, 0.0), |l| { let (lo, hi) = l.mesh.bounds(); (dist(lo, hi), hi[1] - lo[1]) });
     }
 
     pub fn pick(&self, err: f32) -> usize {
@@ -299,6 +303,7 @@ impl Kind {
             m.mesh.put(s);
         }
         s.text(&self.interact.to_string());
+        s.word(self.sway as u32);
     }
 
     pub fn bytes(&self) -> Vec<u8> {
@@ -318,7 +323,8 @@ impl Kind {
         let n = r.word()?;
         let moves = (0..n).map(|_| Some(Move { name: r.text()?, mesh: Mesh::get(&mut r)? })).collect::<Option<_>>()?;
         let interact = serde_json::from_str(&r.text()?).ok()?;
-        let mut k = Kind { mats, texs, lods, moves, interact, ..Kind::default() };
+        let sway = r.word()? != 0;
+        let mut k = Kind { mats, texs, lods, moves, interact, sway, ..Kind::default() };
         k.seal();
         Some(k)
     }

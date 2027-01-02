@@ -247,7 +247,7 @@ export const useRun = defineStore('run', () => {
     const work = build('sketch')
     const mine = turn
     await work
-    if (turn !== mine || !runtime) return
+    if (turn !== mine || !runtime || report.value?.worlds) return
     const lag = Math.max(60, SETTLE - (performance.now() - began))
     timer = setTimeout(() => { if (mine === turn) void build('run') }, lag)
   }
