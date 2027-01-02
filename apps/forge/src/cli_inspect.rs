@@ -22,7 +22,7 @@ pub(super) fn single(args: &[String]) -> Result<bool, ApiError> {
             "--preview" | "--views" | "--cell" if seen.insert(a) => {}
             _ => return Err(bad()),
         }
-        let v = it.next().filter(|v| !v.trim().is_empty() && !v.starts_with("--")).ok_or_else(bad)?;
+        it.next().filter(|v| !v.trim().is_empty() && !v.starts_with("--")).ok_or_else(bad)?;
     }
     Ok(true)
 }

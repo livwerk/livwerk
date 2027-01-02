@@ -1,3 +1,4 @@
+use engine_jsabi::Stuck;
 use std::alloc::Layout;
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -43,12 +44,6 @@ fn take(len: usize, zero: bool) -> *mut c_void {
 pub(crate) fn allocator() -> v8::UniqueRef<v8::Allocator> {
     static TABLE: v8::RustAllocatorVtable<()> = v8::RustAllocatorVtable { allocate: zeroed, allocate_uninitialized: plain, free, drop: done };
     unsafe { v8::new_rust_allocator(std::ptr::NonNull::<()>::dangling().as_ptr(), &TABLE) }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct Stuck {
-    pub memory: bool,
-    pub stack: Vec<(String, usize)>,
 }
 
 type Tell = fn(&Stuck) -> String;

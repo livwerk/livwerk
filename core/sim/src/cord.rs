@@ -175,7 +175,7 @@ impl Skin {
         let (pos, nrm) = self.pose(strips);
         let mut m = Mesh::new();
         let k = m.mat(mat);
-        pos.iter().zip(&nrm).zip(&self.uv).for_each(|((p, n), uv)| drop(m.push(*p, *n, *uv, [255; 4])));
+        pos.iter().zip(&nrm).zip(&self.uv).for_each(|((p, n), uv)| { m.push(*p, *n, *uv, [255; 4]); });
         m.idx = self.idx.clone();
         m.tri_mat = vec![k; self.idx.len() / 3];
         m

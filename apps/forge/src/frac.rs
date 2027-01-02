@@ -124,7 +124,7 @@ pub fn shatter(m: &Mesh, n: usize, focus: Option<V3>, seed: u32, inner: &str, ti
         if faces.len() < 4 {
             return Vec::new();
         }
-        let (r, _) = boolean(m, &solid(&faces, inner, tile), Op::Intersect, 30.0);
+        let r = boolean(m, &solid(&faces, inner, tile), Op::Intersect, 30.0);
         if r.nt() == 0 {
             return Vec::new();
         }

@@ -138,7 +138,7 @@ pub fn write(core: &mut Core, t: &Target, dir: &Path, stem: &str) -> Result<Vec<
     let at = |ext: &str| dir.join(format!("{stem}.{ext}"));
     let show = |p: &Path| p.display().to_string().replace('\\', "/");
     let mut told = Vec::new();
-    let mut call = |core: &mut Core, name: &str, a: Value| core.reg.call(&mut core.ctx, name, &a);
+    let call = |core: &mut Core, name: &str, a: Value| core.reg.call(&mut core.ctx, name, &a);
     match t.name {
         "print" => {
             let ids: Vec<String> = core.ctx.get::<Stage>().objs.keys().cloned().collect();

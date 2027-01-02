@@ -41,7 +41,7 @@
     return out;
   };
   Piece.prototype.frame = function ({ at = [0, 0, 0], up = [0, 1, 0], front = [0, 0, 1] } = {}) {
-    const m = K.Fr.basis(K.vec(up, "frame up"), K.vec(front, "frame front")), t = K.vec(at, "frame at");
+    const m = K.Fr.basis(K.vec(up, "frame up"), K.vec(front, "frame front")), t = K.vec(at, "frame at", "three numbers [x, y, z]");
     return this.place((me) => ({ m, t, s: me.size, flip: me.flip }), "reposition");
   };
 })();

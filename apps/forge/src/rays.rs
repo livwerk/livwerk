@@ -123,9 +123,6 @@ impl Near {
         self.rays.beyond(o, d, 0.0, reach, unit, &mut |t, _, _, _| self.who(t) != unit)
     }
 
-    pub fn some(&self, who: u32) -> bool {
-        self.own.contains(&who) || self.rays.list.iter().any(|x| x.obj == who)
-    }
 }
 
 impl Rays {

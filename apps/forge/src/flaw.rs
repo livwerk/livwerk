@@ -96,7 +96,7 @@ pub fn flaws(w: &World, st: &Stage) -> Vec<Issue> {
     let mut out = Vec::new();
     let diag = dist(w.lo, w.hi);
     let mut first: HashMap<u32, u32> = HashMap::new();
-    w.nodes.iter().enumerate().for_each(|(i, n)| drop(first.entry(n.id).or_insert(i as u32)));
+    w.nodes.iter().enumerate().for_each(|(i, n)| { first.entry(n.id).or_insert(i as u32); });
     let two = |id: &str| st.objs.peek(id).is_some_and(|o| o.mesh.mats.iter().all(|m| st.mats.peek(m).is_some_and(|m| m.two_sided)));
     let mut over: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
     for (i, n) in w.nodes.iter().enumerate().filter(|(_, n)| n.put.s.closed && n.put.s.vol < -1e-9 && !two(&w.ids[n.id as usize])) {

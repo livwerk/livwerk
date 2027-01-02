@@ -46,7 +46,3 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
     out
 }
 
-pub fn unit(id: &str) -> f64 {
-    let d = sha256(id.as_bytes());
-    u32::from_be_bytes([d[0], d[1], d[2], d[3]]) as f64 / 4294967295.0
-}

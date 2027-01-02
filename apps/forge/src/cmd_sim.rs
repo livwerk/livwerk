@@ -93,7 +93,7 @@ pub fn register(reg: &mut Registry) {
         }
         Ok(json!({"ids": ids}))
     }).open().inner();
-    reg.command("sim.share", "倒出来的液体此刻有多少在某个物体的范围里(simulate 的 inside 用的)", |ctx, a| {
+    reg.command("sim.share", "倒出来的液体此刻有多少在某个物体的范围里(simulate 的 inside 用的)", |_, a| {
         let Some(done) = crate::sim_keep::last() else { return Err(ApiError::bad_args("No simulation has run yet")) };
         let id = args::s(a, "id", "");
         let Some(p) = done.pours.iter().find(|p| p.0 == id) else { return Err(ApiError::not_found(format!("No liquid named {id}"))) };

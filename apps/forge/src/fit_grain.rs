@@ -7,7 +7,6 @@ pub struct Patch {
     pub h: usize,
     pub cell: f32,
     pub col: Vec<V3>,
-    pub on: Vec<bool>,
 }
 
 const BANDS: usize = 5;
@@ -72,7 +71,7 @@ pub fn flat(t: &Tex, corner: [V2; 4], size: V2, most: usize) -> Result<Patch, St
         }
         mul(c, 1.0 / 9.0)
     }).collect();
-    Ok(Patch { w, h, cell, col, on: vec![true; w * h] })
+    Ok(Patch { w, h, cell, col })
 }
 
 pub fn made(st: &Stage, like: &Patch) -> Result<Vec<Patch>, String> {
@@ -90,7 +89,7 @@ pub fn made(st: &Stage, like: &Patch) -> Result<Vec<Patch>, String> {
             let p = [from[0] + ((i % like.w) as f32 + 0.5) * like.cell, from[1] + ((like.h - 1 - i / like.w) as f32 + 0.5) * like.cell, hi[2] + 0.1];
             sc.bvh.hit(p, [0.0, 0.0, -1.0], 0.0, 10.0).map_or([0.0; 3], |h| { let c = sc.base(&sc.surf(&h)); [c[0], c[1], c[2]] })
         }).collect();
-        Patch { w: like.w, h: like.h, cell: like.cell, col, on: vec![true; like.w * like.h] }
+        Patch { w: like.w, h: like.h, cell: like.cell, col }
     }).collect())
 }
 

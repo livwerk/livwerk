@@ -65,7 +65,7 @@ fn layer(v: &Value, i: usize, seed: u32) -> Result<Layer, ApiError> {
         off(x).total_cmp(&off(y))
     }).unwrap_or([1, 0]);
     let gap = args::f(v, "gap", match name { "weave" => a * 0.07, "grid" => (a.min(b) * 0.02).clamp(0.6, 12.0), "crack" => (a * 0.012).clamp(0.15, 4.0), _ => 0.0 }).max(0.0);
-    let over = (args::f(v, "twill", 1.0).round() as i32).clamp(-8, 8);
+    let over = if name == "grid" { size.get(1).map_or(1, |x| (*x > 0.0) as i32) } else { (args::f(v, "twill", 1.0).round() as i32).clamp(-8, 8) };
     let bump = v["bump"].as_f64().map_or(match name { "weave" => a * if over.abs() > 1 { 0.08 } else { 0.22 }, "grid" => gap * 0.4, "crack" => gap * 0.6, "hide" => a * 0.12, "cement" => a * 0.3, "ripple" => a * 0.03, _ => 0.0 }, |x| x as f32);
     Ok(Layer { kind, a, b, cols, mix: args::f(v, "mix", 1.0).clamp(0.0, 1.0), bump, rough: v["rough"].as_f64().map(|x| x as f32), metal: v["metal"].as_f64().map(|x| x as f32), amount: args::f(v, "amount", 0.5).clamp(0.0, 1.0), gap, shift: args::f(v, "shift", 0.0).rem_euclid(1.0), over, vary: args::f(v, "vary", match name { "weave" => 0.10, "grid" => 0.08, "grain" => 0.06, "hide" => 0.05, "cement" => 0.08, _ => 0.0 }).clamp(0.0, 1.0), turn, own: v["turn"].is_number(), seed: args::u(v, "seed", seed.wrapping_add(i as u32 * 7919)) })
 }
@@ -131,7 +131,7 @@ impl Layer {
         let i = x.floor();
         let (dx, dy) = ((x - i).min(i + 1.0 - x) * self.a, (y - r).min(r + 1.0 - y) * self.b);
         let c = self.gap * 0.5 + self.bump.max(px) * 1.2;
-        let edge = if dx < c && dy < c { c - fm::sqrtf((c - dx) * (c - dx) + (c - dy) * (c - dy)) } else { dx.min(dy) };
+        let edge = if self.over == 0 { dx } else if dx < c && dy < c { c - fm::sqrtf((c - dx) * (c - dx) + (c - dy) * (c - dy)) } else { dx.min(dy) };
         (edge, h01((i as i32).rem_euclid(nx), (r as i32).rem_euclid(ny), 23, self.seed))
     }
 

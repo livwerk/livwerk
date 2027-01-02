@@ -8,7 +8,7 @@ use engine_core_mesh::{Mesh, Xf, normals};
 fn hits(pos: &[V3], tris: &[[u32; 3]]) -> Option<(usize, Vec<V3>)> {
     let mut probe = Mesh::new();
     probe.mat("");
-    pos.iter().for_each(|p| drop(probe.push(*p, Y, [0.0; 2], [255; 4])));
+    pos.iter().for_each(|p| { probe.push(*p, Y, [0.0; 2], [255; 4]); });
     tris.iter().for_each(|t| probe.push_tri(t[0], t[1], t[2], 0));
     crate::selfhit::selfhits(&probe, 3_000_000, 20_000)
 }
@@ -20,7 +20,7 @@ fn untie(pos: &mut [V3], tris: &[[u32; 3]], mut at: Vec<V3>, h: f32) -> Option<u
         let mut near: std::collections::HashSet<[i64; 3]> = Default::default();
         for p in &at {
             let c = cell(*p);
-            (-1..=1).for_each(|x| (-1..=1).for_each(|y| (-1..=1).for_each(|z| drop(near.insert([c[0] + x, c[1] + y, c[2] + z])))));
+            (-1..=1).for_each(|x| (-1..=1).for_each(|y| (-1..=1).for_each(|z| { near.insert([c[0] + x, c[1] + y, c[2] + z]); })));
         }
         fuse::ease(pos, tris, 2 + k, h * (0.6 + 0.2 * k as f32), &|p| near.contains(&cell(p)));
         let (n, next) = hits(pos, tris)?;
@@ -88,7 +88,7 @@ pub fn register(reg: &mut Registry) {
                 }
                 for p in at {
                     let c = cell(p);
-                    (-1..=1).for_each(|x| (-1..=1).for_each(|y| (-1..=1).for_each(|z| drop(hold.insert([c[0] + x, c[1] + y, c[2] + z])))));
+                    (-1..=1).for_each(|x| (-1..=1).for_each(|y| (-1..=1).for_each(|z| { hold.insert([c[0] + x, c[1] + y, c[2] + z]); })));
                 }
                 (pos, tris) = (p0.clone(), t0.clone());
             }
@@ -96,7 +96,7 @@ pub fn register(reg: &mut Registry) {
         let mat = if a["mat"].is_string() { args::s(a, "mat", "default").to_string() } else { st.objs[&ids[0]].mesh.mats.first().cloned().unwrap_or_else(|| "default".into()) };
         let mut m = Mesh::new();
         let k = m.mat(&mat);
-        pos.iter().for_each(|p| drop(m.push(*p, Y, [0.0; 2], [255; 4])));
+        pos.iter().for_each(|p| { m.push(*p, Y, [0.0; 2], [255; 4]); });
         tris.iter().for_each(|t| m.push_tri(t[0], t[1], t[2], k));
         normals::auto(&mut m, args::f(a, "crease", 40.0));
         m.compact();
