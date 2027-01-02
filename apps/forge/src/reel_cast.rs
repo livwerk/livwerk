@@ -90,7 +90,7 @@ impl<'a> Cast<'a> {
         }
         let free = a["free"].as_array().into_iter().flatten().flat_map(|x| crate::args::strs(x, "ids").into_iter().filter_map(|n| spot.get(n.as_str()).copied()).map(|i| (i, crate::args::f(x, "at", 0.0))).collect::<Vec<_>>()).collect();
         let plays = Mixer::new(st, &a["plays"])?;
-        let bent = ids.iter().filter(|i| { let o = &st.objs[*i]; plays.faces.contains(i) || o.rig.as_ref().or(o.follow.as_ref().map(|f| &f.0)).is_some_and(|r| plays.rigs.contains(r)) }).cloned().collect();
+        let bent = ids.iter().filter(|i| !st.furs.contains_key(*i)).filter(|i| { let o = &st.objs[*i]; plays.faces.contains(i) || o.rig.as_ref().or(o.follow.as_ref().map(|f| &f.0)).is_some_and(|r| plays.rigs.contains(r)) }).cloned().collect();
         let mut sc = RScene::bare(st, if drawn { &ids } else { &[] }, &Default::default());
         let n = ids.len();
         let boxes = ids.iter().map(|i| st.objs[i].bounds()).collect();

@@ -1,4 +1,4 @@
-struct SeaStep { o: vec3f, d: vec3f, thr: vec3f, rgb: vec3f, n: vec3f, albedo: f32, pm: f32, foam: bool, wet: bool }
+struct SeaStep { o: vec3f, d: vec3f, thr: vec3f, n: vec3f, albedo: f32, foam: bool, wet: bool, lo: Lobes }
 
 fn sea_hit(s: Surf, hit: Hit, d: vec3f, first: f32, seen: bool, froth: f32) -> SeaStep {
     let w = sea_wet(hit.tri, hit.u, hit.v);
@@ -14,21 +14,22 @@ fn sea_hit(s: Surf, hit: Hit, d: vec3f, first: f32, seen: bool, froth: f32) -> S
     let cover = lace.x * froth * (1.0 - 0.22 * P.froth.w);
     let side = select(-1.0, 1.0, above);
     let lift = 1e-4 * (1.0 + length(s.p));
-    var q = SeaStep(s.p, d, vec3f(1.0), vec3f(0.0), n * side, mix(0.12, 0.38 + 0.55 * lace.y, cover), 0.0, false, false);
+    var q: SeaStep;
+    q.o = s.p;
+    q.d = d;
+    q.thr = vec3f(1.0);
+    q.n = n * side;
+    q.albedo = mix(0.12, 0.38 + 0.55 * lace.y, cover);
     if rnd() < cover {
         let bumpy = norm_or(n - vec3f(slope.x, 0.0, slope.y) * 1.6, up);
         let through = rnd() < mix(0.16, 0.34, P.froth.w);
         let white = mix(vec3f(0.8, 0.84, 0.85) * (0.42 + 0.5 * lace.y), vec3f(0.5, 0.66, 0.7) * (0.62 + 0.38 * lace.y), P.froth.w);
-        var lo = lobes_diffuse(bumpy, white);
-        lo.ng = up;
-        let dry = s.p + up * lift;
+        q.lo = lobes_diffuse(bumpy, white);
+        q.lo.ng = up;
         q.thr = white;
         q.foam = true;
         if above != through {
-            q.rgb = nee(dry, lo, true);
-            q.d = cosine(bumpy);
-            q.o = dry;
-            q.pm = lobes_eval(lo, q.d).pm;
+            q.o = s.p + up * lift;
         } else {
             q.d = -cosine(bumpy);
             q.o = s.p - up * lift;

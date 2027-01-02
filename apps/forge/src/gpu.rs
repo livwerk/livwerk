@@ -9,6 +9,7 @@ fn ready() {
     if let Some(d) = crate::keep::dir_default() {
         livwerk_gpu::keep(d.join("pipes"));
     }
+    livwerk_gpu::notify(|s| crate::voice::err(s));
 }
 
 pub fn render(shot: &Shot, sc: &RScene, w: u32, h: u32, spp: u32) -> Result<(Frame, u64), String> {
@@ -153,6 +154,13 @@ pub fn guard<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         let _ = DEAD.set(e.clone());
         Err(e)
     })
+}
+
+pub fn spent() -> u64 {
+    #[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+    return livwerk_gpu::spent();
+    #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
+    0
 }
 
 pub fn describe() -> Result<String, String> {
