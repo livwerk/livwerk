@@ -1,4 +1,5 @@
-import { pi, tau, blank, cast, turn, rolled, bevel, strip, star } from './turning.js'
+import { cast } from './cast.js'
+import { pi, tau, blank, turn, rolled, bevel, strip, star } from './turning.js'
 
 export function casework(p) {
   const body = blank(), rim = blank(), burnished = blank(), back = blank(), grooves = blank()

@@ -1,10 +1,12 @@
 import { group, livwerk } from 'livwerk'
-import { FOURTH, GREAT, LEAVES, MIDDLE, SECONDS, THIRD } from './movement.js'
+import { FOURTH, GREAT, LEAVES, MIDDLE, SECONDS, THIRD } from './gears.js'
 import { seq } from './turning.js'
 
 const HALF_DAY = 12 * 3600
 
 export function train(bed, { great, middle, third, fourth, seconds, winding, reverser, ratchet }, { second, minute, hour }, speed) {
+  for (const hand of [second, minute, hour]) hand.hinge('axis')
+
   const turns = new Map([[great, 1]])
   const drives = (from, to, ratio) => {
     from.drives(to, ratio)

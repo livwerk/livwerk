@@ -10,7 +10,6 @@ useHead({ titleTemplate: '%s' })
     <HomeLesson />
     <HomeChecks />
     <HomeExamples />
-    <HomePackages />
     <HomeInstall />
   </div>
 </template>
