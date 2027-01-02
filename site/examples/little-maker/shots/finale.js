@@ -6,7 +6,7 @@ import { DUSK, Flag, MORNING, PLACE, Props, Room, Works } from "../set.js"
 const [px, , pz] = PLACE.pad, sun = [0, PLACE.sun, -0.016]
 
 function Top({ lamps = 0, secs = 8, open = 0, hour = 7, minute = 52 } = {}) {
-  const lights = Room({ lamps })
+  const { lights } = Room({ lamps })
   Props()
   const clock = Works({ complete: true, unfolded: open, hour, minute })
   return { clock, lights, start: (o) => run(clock, { at: 0, secs, ...o }) }
@@ -68,7 +68,7 @@ export const alive = {
 
 function Lit(at) {
   const { lights, start } = Top({ lamps: 8, open: 1, hour: 10, minute: 9 })
-  livwerk.light.set({ name: "face", position: [0.35, 0.95, 0.9], radius: 0.12, range: 3, color: [1, 0.78, 0.55], intensity: 0.22 })
+  livwerk.light.set({ name: "face", position: [0.35, 0.95, 0.9], radius: 0.12, range: 3, color: [1, 0.78, 0.55], intensity: 0.5 })
   start({ winding: 0.1, hours: 0, secs: 9 })
   lights.forEach((lamp, i) => {
     const t = at + i * 0.5

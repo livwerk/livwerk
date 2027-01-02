@@ -5,7 +5,7 @@ import { Drape, MORNING, PLACE, Props, Room, Works } from "../set.js"
 
 const [bx, , bz] = PLACE.box
 
-export function carry(bird, { at, spin }, make, bone = "jaw") {
+export function carry(bird, { at, spin }, make, bone = "beak") {
   const piece = make((x, y, z) => [x + at[0], y + at[1], z + at[2]])
   keys(piece, { spin: [[0, spin]] }, { about: at })
   attach(piece, bird.bone(bone), { at: 0 })
@@ -41,8 +41,8 @@ export const hole = {
     Works()
     Drape()
     const bird = Bird({ at: [-0.33, 0.1, 0.17], spin: 125 })
-    livwerk.light.set({ name: "glint", position: [-0.02, 0.5, 0.35], radius: 0.01, range: 1.5, color: [1, 0.86, 0.6], intensity: 0.5, cone: 9, target: [-0.075, 0.257, 0.01] })
-    keys("glint", { power: [[0, 0.2], [0.5, 0.2], [0.8, 1.6], [1.5, 1.1]] })
+    livwerk.light.set({ name: "beam", position: [-0.02, 0.5, 0.35], radius: 0.01, range: 1.5, color: [1, 0.86, 0.6], intensity: 0.5, cone: 9, target: [-0.075, 0.257, 0.01] })
+    keys("beam", { power: [[0, 0.2], [0.5, 0.2], [0.8, 1.6], [1.5, 1.1]] })
     bird.tilt({ at: 0.55, to: "right", hold: 1.2 })
     return { look: [-0.115, 0.24, 0], eye: [-0.3, 0.33, 0.72], lens: 50, to: { look: [-0.1, 0.247, 0], eye: [-0.27, 0.32, 0.64] }, ease: "inout", sky: MORNING }
   },

@@ -16,7 +16,7 @@ export const LAMPS = [0.62, 0.02, -0.58].map((x, i) => [x, 1.7, -0.28 + 0.1 * (i
 export function Room({ lamps = 0 } = {}) {
   const wide = 5.2
   Hall({ width: wide, depth: 3.6, windows: 2 }).at(put(0, 0, 0), { by: "origin" })
-  Workbench({ width: 2.3, depth: 0.95 }).at(put(0.25, 0, -1.02))
+  const table = Workbench({ width: 2.3, depth: 0.95 }).at(put(0.25, 0, -1.02))
   Curtain({ width: 1.5, height: 1.42, closed: 0.3 }).pin(put(1.225, 1.04, -1.8), { by: [0, 0, 0] })
   Shelf({ width: 0.84, tiers: 3, step: 0.31 }).pin([-0.47, 0.3, WALL], { by: [0, 0, 0] })
   const jars = [[0, -0.28, "balls", 0.6], [0, -0.12, "pins", 0.5], [0, 0.24, "balls", 0.3], [1, -0.05, "pins", 0.8], [1, 0.12, "balls", 0.5], [2, -0.2, "balls", 0.4], [2, 0.16, "pins", 0.6]]
@@ -24,13 +24,14 @@ export function Room({ lamps = 0 } = {}) {
   const row = (x, tier, tints) => tints.forEach((color, i) => box("tome", { size: [0.03 + 0.008 * (i % 2), 0.15 + 0.02 * ((i * 3) % 4), 0.14], round: 0.003, mat: { color, rough: 0.8 } }).at([x + i * 0.036, 0.3 + 0.31 * tier + mm(28), WALL + 0.11]))
   row(-0.5, 0, ["#4b5d52", "#6d4a35", "#3d4a5c"])
   row(-0.8, 1, ["#5c3a34", "#3d4a5c", "#7a6238", "#4b5d52", "#55483c"])
-  return LAMPS.map((at) => Object.assign(Pendant({ drop: 0.6, power: lamps }).pin(at, { by: [0, 0, 0] }), { spot: [at[0], at[1] - 0.56, at[2]] }))
+  const lights = LAMPS.map((at) => Object.assign(Pendant({ drop: 0.6, power: lamps }).pin(at, { by: [0, 0, 0] }), { spot: [at[0], at[1] - 0.56, at[2]] }))
+  return { table, lights }
 }
 
 export const Flag = () => box("flag", { size: [1.5, 0.01, 1.1], mat: { color: "#222222", rough: 1 } }).center([0.75, 1.5, 0], { float: true, through: true })
 
 export const MORNING = { pitch: 34, yaw: 46, color: [1, 0.84, 0.62], intensity: 3.1, sky: [0.5, 0.6, 0.74], horizon: [0.95, 0.9, 0.8], ground: [0.24, 0.18, 0.12] }
-export const DUSK = { pitch: 9, yaw: 62, color: [1, 0.55, 0.28], intensity: 0.9, sky: [0.1, 0.12, 0.2], horizon: [0.16, 0.12, 0.12], ground: [0.06, 0.05, 0.05] }
+export const DUSK = { pitch: 9, yaw: 62, color: [1, 0.55, 0.28], intensity: 1.6, sky: [0.16, 0.2, 0.34], horizon: [0.3, 0.24, 0.24], ground: [0.06, 0.05, 0.05] }
 
 export const Works = (o = {}) => Clock({ hour: 7, minute: 52, complete: false, unfolded: 0, ...o })
 export const Props = ({ books = true, box: crate = true } = {}) => ({ books: books && Books({ at: PLACE.books }), crate: crate && GearBox({ at: PLACE.box, spin: -14 }) })

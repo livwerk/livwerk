@@ -1,43 +1,23 @@
-import { ball, box, cloth, cyl, group, keys, lathe, limb, look, pose, rig, torus, tube, union } from "livwerk"
+import { ball, box, cloth, cyl, group, keys, lathe, limb, look, pose, torus, tube, wet } from "livwerk"
 import Wheel from "../astronomical-clock/packages/clockwork/wheel.livwerk.js"
+import { bird, blink, chirp, lidded } from "../little-bird/main.livwerk.js"
 
 const loose = { float: true, through: true }
 export const brass = look({ color: "#d8a64c", metal: 1, rough: 0.25 }), velvet = look({ color: "#6d1626", rough: 0.95 }), oak = look({ color: "#7b4e2e", rough: 0.55 })
 
-export function Bird({ at = [0, 0, 0], spin = 0, wet = 0 } = {}) {
-  const coat = look({ color: wet ? "#a4501c" : "#f08a34", rough: 0.9 }), horn = { color: "#f2b23a", rough: 0.36, coat: 0.35 }, puff = wet ? 0.002 : 0.011, P = (x, y, z) => [x + at[0], y + at[1], z + at[2]]
-  const body = ball("body", { radius: [0.05 + puff, 0.047 + puff * 0.8, 0.05 + puff], mat: coat }).center(P(0, 0.064 + puff * 0.4, 0), loose)
-  const head = ball("head", { radius: [0.0385 + puff * 0.8, 0.036 + puff * 0.8, 0.0375 + puff * 0.5], mat: coat }).center(P(0, 0.112, 0.009), loose)
-  const tuft = limb("tuft", { path: [P(0, 0.145, 0.006), P(0.002, 0.162, 0.002), P(0.006, 0.172, -0.008)], radius: [0.009, 0.006, 0.0015], mat: coat, ...loose })
-  const eyes = [-1, 1].map((s) => ball("eye", { radius: 0.0088, mat: { color: "#0e0704", rough: 0.05, coat: 0.6 } }).center(P(s * 0.0205, 0.1165, 0.0455), loose))
-  const upper = limb("upper beak", { path: [P(0, 0.1085, 0.044), P(0, 0.1086, 0.055), P(0, 0.1052, 0.0648)], radius: [0.0086, 0.0062, 0.0012], flat: 0.75, mat: horn, ...loose })
-  const lower = limb("lower beak", { path: [P(0, 0.1032, 0.044), P(0, 0.1018, 0.052), P(0, 0.1022, 0.0588)], radius: [0.0061, 0.0046, 0.001], flat: 0.6, mat: horn, ...loose })
-  const wings = [1, -1].map((s) => ball("wing", { radius: [0.012, 0.027, 0.034], mat: coat }).center(P(s * (0.053 + puff * 0.6), 0.068, -0.006), loose))
-  const tail = ball("tail", { radius: [0.016, 0.011, 0.026], mat: coat }).center(P(0, 0.053, -0.062), loose)
-  const feet = [1, -1].map((s) => group("foot", [
-    limb("shank", { path: [P(s * 0.018, 0.032, 0.004), P(s * 0.019, 0.004, 0.008)], radius: 0.0027, mat: horn }),
-    ...[-0.5, 0, 0.5].map((a) => limb("toe", { path: [0, 0.016, 0.022].map((r, i) => P(s * 0.019 + r * Math.sin(a), [0.0036, 0.0034, 0.0022][i], 0.008 + r * Math.cos(a))), radius: [0.0027, 0.0024, 0.0013], mat: horn, ...loose })),
-  ], loose))
-  const bird = group("bird", [body, head, tuft, ...eyes, upper, lower, ...wings, tail, ...feet])
-  const side = (n, s, i) => ({
-    ["wing" + n]: { on: "chest", at: P(s * 0.045, 0.084, 0.006), to: P(s * 0.05, 0.046, -0.024), hold: wings[i] },
-    ["leg" + n]: { on: "hips", at: P(s * 0.018, 0.036, 0.004) },
-    ["foot" + n]: { on: "leg" + n, at: P(s * 0.019, 0.005, 0.008), to: P(s * 0.019, 0.004, 0.028), hold: feet[i] },
-  })
-  rig(bird, {
-    hips: { at: P(0, 0.046, -0.004) },
-    chest: { on: "hips", at: P(0, 0.07, 0), to: P(0, 0.09, 0.004), hold: body },
-    head: { on: "chest", at: P(0, 0.094, 0.007), to: P(0, 0.145, 0.012), hold: [head, tuft, ...eyes, upper] },
-    jaw: { on: "head", at: P(0, 0.1045, 0.04), to: P(0, 0.102, 0.059), hold: lower },
-    tail1: { on: "hips", at: P(0, 0.05, -0.04), to: P(0, 0.056, -0.085), hold: tail },
-    ...side("L", 1, 0), ...side("R", -1, 1),
-  })
-  keys(bird, { spin: [[0, spin]] }, { about: at })
-  const flap = (t, times = 3, wide = 62) => Array.from({ length: times }, (_, i) => pose(bird, { wingL: { left: wide }, wingR: { right: wide } }, { at: t + i * 0.17, for: 0.07, hold: 0.02 }))
-  const chirp = (t, times = 2) => Array.from({ length: times }, (_, i) => pose(bird, { jaw: { down: 24 }, head: { back: 7 } }, { at: t + i * 0.24, for: 0.08, hold: 0.04 }))
-  const lids = (rows) => eyes.forEach((eye) => keys(eye, { grow: rows.map(([t, open]) => [t, [1.04, open, 1]]) }, { about: "center" }))
-  return Object.assign(bird, { flap, chirp, lids })
+const own = { blink: bird.blink, shake: bird.shake }
+bird.blink = ({ at = 0, times = 1 } = {}) => { blink(at, times); return bird }
+bird.shake = (o) => { lidded(o.at, 0.9, (o.for ?? 0.8) - 0.12); return own.shake.call(bird, o) }
+bird.chirp = chirp
+bird.flap = (at, times = 3, wide = 62) => Array.from({ length: times }, (_, i) => pose(bird, { wingL: { left: wide }, wingR: { right: wide } }, { at: at + i * 0.17, for: 0.07, hold: 0.02 }))
+bird.droop = (at, amount, hold) => lidded(at, amount, hold, 0.04)
+
+export function Bird({ at = [0, 0, 0], spin = 0, wet: soak } = {}) {
+  keys(bird, { to: [[0, { left: at[0], up: at[1], front: at[2] }]], spin: [[0, spin]] }, { about: [0, 0, 0] })
+  if (soak) wet(bird, { at: 0, amount: 1, soak: 0.01, dry: 0, ...soak })
+  return bird
 }
+export const NoBird = () => keys(bird, { hide: [[0, 1]] })
 
 export function Books({ at = [0, 0, 0], tints = ["#7c2f2a", "#2f5d62", "#c9a05a", "#4a3b5c", "#8a5f3f"] } = {}) {
   const high = 0.19 / tints.length
@@ -57,11 +37,11 @@ export function GearBox({ at = [0, 0, 0], spin = 0 } = {}) {
 
 export const Ring = (at) => torus("small gear", { radius: 0.019, tube: 0.0042, mat: brass }).center(at, loose)
 
-export function Glass({ at = [0, 0, 0] } = {}) {
-  const wall = lathe("glass", { profile: [[0, 0], [0.027, 0], [0.033, 0.1], [0.0312, 0.1], [0.0255, 0.006], [0, 0.006]], mat: { color: "#dfeef2", rough: 0.03, clear: 0.95, ior: 1.45 } }).at([0, 0, 0])
-  const water = lathe("water", { profile: [[0, 0.0065], [0.0254, 0.0065], [0.0305, 0.084], [0, 0.084]], mat: { color: "#8fc4dd", rough: 0.02, clear: 0.9, ior: 1.33 }, through: true }).at([0, 0.0065, 0])
+export function Glass({ at = [0, 0, 0], full = true } = {}) {
+  const wall = lathe("glass", { profile: [[0, 0], [0.027, 0], [0.033, 0.1], [0.0312, 0.1], [0.0255, 0.006], [0, 0.006]], mat: { color: "#f6fbfc", rough: 0.01, clear: 1, ior: 1.45 } }).at([0, 0, 0])
+  const water = full && lathe("water", { profile: [[0, 0.0065], [0.0254, 0.0065], [0.0305, 0.084], [0, 0.084]], mat: { color: "#eef7fa", rough: 0, clear: 1, ior: 1.33 }, through: true }).at([0, 0.0065, 0])
   const block = at[1] > 0 ? [box("block", { size: [0.075, at[1], 0.075], round: 0.004, mat: oak }).center([at[0], at[1] / 2, at[2]], { spin: 12 })] : []
-  return Object.assign(group("tumbler", [wall, water]).at(at), { water, block })
+  return Object.assign(group("tumbler", full ? [wall, water] : [wall]).at(at), { block })
 }
 
 export function Arm({ at = [0.2, 0, 0.03], reach = 0.178, high = 0.205 } = {}) {

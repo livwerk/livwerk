@@ -17,7 +17,7 @@ const FILES: usize = 20_000;
 const TRACES: usize = 12;
 const LEAST_MS: f64 = 40.0;
 
-const NEVER: &[&str] = &["clean.low", "figure.", "hair.", "rig.", "clip.", "shapekey.", "head.", "shape.", "file.", "ref.", "img.", "mat.", "stage.list", "stage.shade", "stage.contact", "stage.note", "stage.gear", "stage.links", "stage.names", "stage.wear", "stage.spot", "film.frames", "film.video", "film.sky", "film.mark", "film.clash", "film.cut", "tex.save", "sculpt.probe", "mesh.box", "mesh.cylinder", "mesh.sphere", "mesh.torus", "mesh.capsule", "mesh.plane", "mesh.raw", "mesh.delete", "mesh.move", "mesh.copy", "mesh.place", "mesh.array", "mesh.lathe", "mesh.extrude", "mesh.sweep", "mesh.check", "view.pick", "sim."];
+const NEVER: &[&str] = &["clean.low", "figure.", "hair.", "fur.", "rig.", "clip.", "shapekey.", "head.", "shape.", "file.", "ref.", "img.", "mat.", "stage.list", "stage.shade", "stage.contact", "stage.note", "stage.gear", "stage.links", "stage.names", "stage.wear", "stage.spot", "film.frames", "film.video", "film.sky", "film.mark", "film.clash", "film.cut", "tex.save", "sculpt.probe", "mesh.box", "mesh.cylinder", "mesh.sphere", "mesh.torus", "mesh.capsule", "mesh.plane", "mesh.raw", "mesh.delete", "mesh.move", "mesh.copy", "mesh.place", "mesh.array", "mesh.lathe", "mesh.extrude", "mesh.sweep", "mesh.check", "view.pick", "sim."];
 const SEEN: &[&str] = &["film.", "view."];
 
 pub fn alpha_out(a: Alpha) -> f32 {

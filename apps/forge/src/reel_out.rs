@@ -116,9 +116,6 @@ pub fn join(l: &[Bit], out: &Path, fps: f32, sound: Option<(&str, f32, f32)>, hd
     c.current_dir(out.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new(".")));
     c.args(["-y", "-loglevel", "error"]);
     for b in l {
-        if let Some(from) = b.from {
-            c.args(["-ss", &from.to_string()]);
-        }
         c.args(["-i", &full(&b.path)]);
     }
     let mut many = l.len();
@@ -137,21 +134,23 @@ pub fn join(l: &[Bit], out: &Path, fps: f32, sound: Option<(&str, f32, f32)>, hd
         c.args(["-i", s]);
         heard.push((many, 1.0));
     }
-    let same = format!("fps={fps},settb=AVTB,format={}", if hdr { "yuv420p10le" } else { "yuv420p" });
-    let fit = |b: &Bit| match post.size { Some((w, h)) if b.from.is_some() => format!("trim=duration={:.4},setpts=PTS-STARTPTS,scale={w}:{h}:flags=lanczos,setsar=1,", b.secs + 0.4 / fps), _ => String::new() };
-    let plain = l.len() == 1 && l[0].from.is_none() && !post.paints();
-    let mut g: String = if plain { String::new() } else { l.iter().enumerate().map(|(i, b)| format!("[{i}:v]{}{same}[c{i}];", fit(b))).collect() };
-    let mut last = if plain { "0:v".to_string() } else { "c0".to_string() };
+    let deep = if hdr { "yuv420p10le" } else { "yuv420p" };
+    let (mut g, mut last) = if l.len() == 1 && l[0].from.is_none() && !post.paints() { (String::new(), "0:v".to_string()) } else { (String::new(), "c0".to_string()) };
+    let plain = last == "0:v";
+    let scale = post.size.map_or(String::new(), |(w, h)| format!("scale={w}:{h}:flags=lanczos,setsar=1,"));
+    for (i, b) in l.iter().enumerate().filter(|_| !plain) {
+        let from = (b.from.unwrap_or(0.0) * fps).round();
+        g += &format!("[{i}:v]fps={fps},trim=start_frame={from}:end_frame={},{scale}setpts=N/({fps}*TB),settb=AVTB,format={deep}[c{i}];", from + (b.secs * fps).round());
+    }
     let mut t = l[0].secs;
     for (i, b) in l.iter().enumerate().skip(1) {
-        let name = format!("v{i}");
         if b.fade > 0.0 {
-            g += &format!("[{last}][c{i}]xfade=transition=fade:duration={}:offset={:.4},{same}[{name}];", b.fade, t - b.fade);
+            g += &format!("[{last}]fps={fps}[a{i}];[c{i}]fps={fps}[b{i}];[a{i}][b{i}]xfade=transition=fade:duration={}:offset={:.4}[v{i}];", b.fade, t - b.fade);
         } else {
-            g += &format!("[{last}][c{i}]concat=n=2:v=1:a=0,setpts=N/({fps}*TB),{same}[{name}];");
+            g += &format!("[{last}][c{i}]concat=n=2:v=1:a=0,setpts=N/({fps}*TB)[v{i}];");
         }
         t += b.secs - b.fade;
-        last = name;
+        last = format!("v{i}");
     }
     if post.paints() && !hdr {
         let (more, name) = post.chain(&last, first, total, fps);
