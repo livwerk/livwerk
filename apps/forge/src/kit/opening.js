@@ -64,7 +64,7 @@
     q.fixed = null;
     if (set && q.game[j.kind].lead) throw new Error(K.say(q) + " is turned by " + K.say(q.game[j.kind].lead.piece) + ". Move that one");
     q.game = { ...q.game, [j.kind]: { ...q.game[j.kind], value, set } };
-    for (const [p, ratio] of K.followers(q)) put({ piece: p, kind: "hinge", closed: 0 }, value * ratio, undefined);
+    for (const [p, ratio] of K.followers(q)) put({ piece: p, kind: "hinge", closed: 0 }, value * ratio, false);
   };
   K.openJoints = (who, entries) => {
     const all = K.jointsIn(who), jobs = entries.flatMap(([name, share]) => {
