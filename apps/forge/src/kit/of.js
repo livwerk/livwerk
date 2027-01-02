@@ -33,7 +33,7 @@
   K.softs = () => shown().filter((p) => soft(p) && !p.spent && !K.rigged(p)).map((p) => {
     const m = p.of, held = K.heldUntil(p), pin = ties.filter((t) => t.p === p).map(({ spot, by, since, until }) => ({ spot, by, from: since, until }));
     const o = { at: held, ...lets.get(p), pin, stiff: 1 - m.soft, grip: m.grip };
-    return { p, o: p.woven ? { ...o, cloth: true, heavy: m.density * m.thin / 0.22 } : { ...o, jelly: true, heavy: m.density / 1000 } };
+    return { p, o: p.woven ? { ...o, cloth: true, heavy: m.density * m.thin / 0.22 } : { ...o, jelly: true, heavy: m.density / 1000, bounce: m.bounce ?? 0 } };
   }).filter(({ o }) => Number.isFinite(o.at));
   K.brittle = (p) => (p.of?.breaks ? { break: 30, tough: p.of.breaks / 1.3 } : {});
   K.spend = () => shown().forEach((p) => { p.spent = true; });

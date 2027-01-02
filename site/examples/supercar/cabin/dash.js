@@ -1,6 +1,6 @@
 import { center, cluster, icon } from "./screens.js"
 import { box, cyl, group, loft, sheet, tube, words } from "livwerk"
-import { steps, Z } from "../body/skins.js"
+import { steps, Z } from "@livwerk/bodywork/body/skins"
 import { stitches } from "./stitching.js"
 import { WHEEL, DRIVE, SEAT, FLOOR } from "./layout.js"
 

@@ -1,4 +1,4 @@
-import { crowd, livwerk, look, rand, solid } from "livwerk"
+import { crowd, livwerk, look, rand, solid, waterfall } from "livwerk"
 
 const gray = look({ color: "#5d5853", rough: 0.92, on: { noise: 220, bump: 8, mix: 0.5, color: "#3f3b38" } })
 const kinds = [[2.6, 1.9, 2.1], [1.8, 2.6, 1.7], [3.4, 1.5, 2.4]].map((size, i) => {
@@ -37,4 +37,11 @@ export function skerries(isle, seed) {
     }
   }
   return crowd("skerries", kinds, list)
+}
+
+export function brook(isle, turn, width) {
+  const [x, z, r] = shore(isle, turn), way = [Math.sin(turn), Math.cos(turn)]
+  let back = r
+  while (back > r - 30 && (isle.slope(way[0] * back, way[1] * back) > 0.8 || isle.level(way[0] * back, way[1] * back) < 8)) back -= 0.5
+  return waterfall("brook", { from: [way[0] * back, isle.level(way[0] * back, way[1] * back) + 0.15, way[1] * back], to: [x + way[0] * 5, 0, z + way[1] * 5], width })
 }

@@ -2,7 +2,7 @@
 (() => {
   const { Piece } = K;
   const WHY = [
-    [["go", "keys", "animate", "attach", "release", "follow", "event", "draw", "become"], "motion is not saved; parts stay as they were built"],
+    [["go", "keys", "animate", "attach", "release", "follow", "event", "draw", "become", "sprout"], "motion is not saved; parts stay as they were built"],
     [["rig", "play", "pose", "face", "wave", "blink", "smile", "jump", "grab", "tilt", "shake", "peck", "reach", "lookAt", "sway"], "bones, poses and acting are not saved; the character keeps the shape it was built with"],
     [["settle", "simulate", "wind"], "physics runs are not saved; parts stay where they were before the simulation"],
     [["pour", "splash", "wet", "fire", "smoke"], "liquids, wet surfaces, fire and smoke are not saved"],
