@@ -21,6 +21,7 @@ export interface Ask extends Mood {
   vars: Record<string, ForgeVar>
   check: boolean
   sketch: boolean
+  bare?: boolean
 }
 
 export interface Block { key: string; bytes?: ArrayBuffer; length?: number }
@@ -28,7 +29,7 @@ export type Work = Omit<Ask, 'files'> & { sources: [string, Blob][]; reuse: stri
 
 export type ToWorker =
   | { type: 'open'; module: WebAssembly.Module; kit: string }
-  | { type: 'wake'; tls?: number; shared?: WebAssembly.Memory; threads: number; memory: ArrayBuffer | null; mood: Mood }
+  | { type: 'wake'; tls?: number; shared?: WebAssembly.Memory; seed?: WebAssembly.Memory; threads: number; memory: ArrayBuffer | null; mood: Mood }
   | { type: 'run'; ask: Work }
 
 export interface Failure {

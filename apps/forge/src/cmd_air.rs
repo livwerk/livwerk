@@ -18,6 +18,9 @@ pub fn for_web(air: &Value) -> Value {
     if let Some(l) = out.pointer_mut("/sea/waves").and_then(Value::as_array_mut) {
         l.iter_mut().for_each(|w| if let Some(x) = w[0].as_f64() { w[0] = json!(-x) });
     }
+    if let (Some(a), Some(b)) = (air.pointer("/inside/low/0").and_then(Value::as_f64), air.pointer("/inside/high/0").and_then(Value::as_f64)) {
+        (out["inside"]["low"][0], out["inside"]["high"][0]) = (json!(-b), json!(-a));
+    }
     out
 }
 

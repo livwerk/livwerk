@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import { Fn, attribute, bumpMap, cameraPosition, float, materialColor, materialRoughness, max, mix, mx_noise_float, normalWorld, normalWorldGeometry, output, positionGeometry, positionLocal, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
 import { falling, shining } from './fall'
 import type { Live } from './live'
+import { pane } from './pane'
 import { sunlit } from './shadow'
 
 type Num = T.Node<'float'>
@@ -23,11 +24,13 @@ function once<X extends T.Node>(live: Live, key: string, make: () => X): X {
 
 export function natural(source: T.Material, mesh: T.Mesh, live: Live): T.Material | undefined {
   const sway = !!mesh.geometry.attributes._sway, leaf = through(source), { heaven } = live, rain = !!live.setting.rain && !source.transparent, soil = source.name === 'terrain', water = ({ waterfall: falling, 'light beam': shining } as Record<string, typeof falling>)[source.name]
-  if (!sway && !(leaf && heaven) && !rain && !soil && !water) return undefined
+  const glass = !!heaven && source.transparent && source.name.includes('glass') && (!!live.setting.rain || heaven.fog.value.x > 0)
+  if (!sway && !(leaf && heaven) && !rain && !soil && !water && !glass) return undefined
   const library = live.renderer.library as unknown as { fromMaterial(m: T.Material): T.MeshStandardNodeMaterial | null }
   const made = library.fromMaterial(source)
   if (!made) return undefined
   made.name = source.name
+  if (glass) pane(live, made, once)
   if (water) {
     water(made, live)
     return made

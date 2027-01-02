@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('.', import.meta.url))
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
-  modules: ['./modules/docs/index', './modules/uilocales', './modules/assets', './modules/llms', '@nuxt/ui', '@pinia/nuxt', '@nuxtjs/i18n'],
+  modules: ['./modules/docs/index', './modules/uilocales', './modules/assets', './modules/samples', './modules/llms', '@nuxt/ui', '@pinia/nuxt', '@nuxtjs/i18n'],
   telemetry: false,
   routeRules: {
     '/**': { headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' } },
