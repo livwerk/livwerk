@@ -51,7 +51,7 @@ pub fn absorb(c: V3, bn: f32) -> V3 {
 }
 
 pub fn damp(c: V3, wet: f32) -> V3 {
-    if wet <= 0.0 { c } else { c.map(|x| fm::powf(x.max(0.0), 1.0 + 0.8 * wet) * (1.0 - 0.38 * wet)) }
+    if wet <= 0.0 { c } else { c.map(|x| fm::powf(x.max(0.0), 1.0 + 0.35 * wet) * (1.0 - 0.1 * wet)) }
 }
 
 impl Fur {
