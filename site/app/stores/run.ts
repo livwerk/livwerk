@@ -35,6 +35,8 @@ export const useRun = defineStore('run', () => {
   const phase = ref<Mode | null>(null)
   const draftMs = shallowRef<RunResult['ms'] | null>(null)
   let session = 0
+  let language = 'en'
+  let practice: Promise<unknown> | undefined
   const status = ref<ForgeStatus>({ stage: 'download', progress: 0 })
   const version = ref('')
   const running = ref(false)
@@ -76,6 +78,7 @@ export const useRun = defineStore('run', () => {
   async function boot(locale: string, warm?: ForgeRuntime | null) {
     if (runtime) return
     const mine = ++session
+    language = locale
     const host = warm ?? (await import('~/forge')).createForge({ locale })
     if (mine !== session) return host.dispose()
     runtime = host
@@ -151,20 +154,19 @@ export const useRun = defineStore('run', () => {
     const isolate = scope && 'part' in scope ? scope.part : undefined
     const vars = { ...project.vars }
     if (scope && 'section' in scope) vars.only = scope.section
-    if (villa.value && !scope && !render) {
+    if (!scope && !render && (!formal || villa.value)) {
       const controller = download = new AbortController()
-      const { villaCache } = await import('~/lib/viewer/villa-cache')
-      const preview = await villaCache(project, controller.signal, p => { if (mine === turn) progress.value = p })
+      const { sampleOf } = await import('~/lib/viewer/sample')
+      const sample = await sampleOf(project, villa.value, language, controller.signal, p => { if (mine === turn) progress.value = p }).catch((e) => {
+        if (villa.value || controller.signal.aborted) throw e
+        return null
+      })
       controller.signal.throwIfAborted()
-      if (preview) return { id: mine, ok: true, cancelled: false, error: null, ...preview, ms: { total: performance.now() - since.value, script: 0, villa: 1 } }
+      if (mine === turn) progress.value = null
+      if (sample) return { id: mine, ok: true, cancelled: false, error: null, ...sample, ms: { total: performance.now() - since.value, script: 0, sample: 1 } }
     }
-    if (!formal && !scope) {
-      const controller = download = new AbortController()
-      const { readyMade } = await import('~/lib/viewer/ready')
-      const ready = await readyMade(project, controller.signal)
-      controller.signal.throwIfAborted()
-      if (ready) return { id: mine, ok: true, cancelled: false, error: null, ...ready, ms: { total: performance.now() - since.value, script: 0 } }
-    }
+    await practice
+    if (mine !== turn) throw new Error('Superseded')
     const result = await host.run({
       files: project.files,
       entry: module || project.entry,
@@ -212,13 +214,14 @@ export const useRun = defineStore('run', () => {
       stale.value = false
       initialSheet.value = undefined
       report.value = result.report
-      rough.value = mode === 'sketch'
+      rough.value = mode === 'sketch' && !result.ms.sample
       if (rough.value) draftMs.value = result.ms
       ms.value = result.ms
       checked.value = rough.value ? null : result.report
       owner.value = epoch
       if (mode === 'run' && selected.value && !result.report.objects.some(o => o.id === selected.value)) selected.value = ''
       glb.value = result.glb
+      if (result.ms.sample) practice = rehearse().catch(() => undefined)
       return result
     } catch (e) {
       if (mine !== turn) return null
@@ -237,6 +240,16 @@ export const useRun = defineStore('run', () => {
     }
   }
 
+  async function rehearse() {
+    const host = runtime, mine = turn, project = files.project
+    const { connection, deviceMemory = 4, hardwareConcurrency } = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number }
+    if (!host || villa.value || guarded(files) || connection?.saveData || deviceMemory < 4 || hardwareConcurrency < 4) return
+    await host.ready
+    await new Promise((done) => setTimeout(done, 600))
+    if (mine !== turn || runtime !== host || running.value || document.hidden) return
+    await host.run({ files: project.files, entry: project.entry, vars: { ...project.vars }, sketch: true, preview: true })
+  }
+
   async function start() {
     draftMs.value = null
     await build(quality.value === 'draft' && (!villa.value || target.value) ? 'sketch' : 'run')
@@ -247,8 +260,8 @@ export const useRun = defineStore('run', () => {
     const began = performance.now()
     const work = build('sketch')
     const mine = turn
-    await work
-    if (turn !== mine || !runtime || report.value?.worlds) return
+    const made = await work
+    if (turn !== mine || !runtime || made?.ms.sample || report.value?.worlds) return
     const lag = Math.max(60, SETTLE - (performance.now() - began))
     timer = setTimeout(() => { if (mine === turn) void build('run') }, lag)
   }
@@ -327,5 +340,5 @@ export const useRun = defineStore('run', () => {
   const warnings = computed<string[]>(() => (error.value ? [] : (checked.value?.warnings ?? [])))
   const booting = computed(() => ['download', 'boot'].includes(status.value.stage) && !version.value)
 
-  return { target, quality, phase, draftMs, preview, villa, gpuReady, progress, status, version, running, stale, since, glb, report, rough, error, ms, logs, selected, spot, types, owner, initialDirection, initialSheet, sheet, issues, warnings, booting, boot, start, live, soon, finest, render, stop, clear, shutdown, goto, gotoPart }
+  return { target, quality, phase, draftMs, preview, villa, gpuReady, progress, status, version, running, stale, since, glb, report, rough, error, ms, logs, selected, spot, types, owner, initialDirection, initialSheet, sheet, checked, issues, warnings, booting, boot, start, live, soon, finest, render, stop, clear, shutdown, goto, gotoPart }
 })

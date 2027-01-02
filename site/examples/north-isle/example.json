@@ -1,6 +1,7 @@
 {
   "entry": "main.livwerk.js",
   "order": 5,
+  "world": true,
   "tags": [
     "building",
     "params"

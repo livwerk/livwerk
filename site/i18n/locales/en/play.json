@@ -39,6 +39,7 @@
   "boot": {
     "download": "Downloading the modeling engine",
     "start": "Starting the engine",
+    "model": "Loading the model",
     "once": "This happens once. Your browser keeps it for next time.",
     "first": "Building the model…",
     "failed": "The engine could not start",
