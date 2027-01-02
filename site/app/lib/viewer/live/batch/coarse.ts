@@ -52,7 +52,11 @@ async function make(g: T.BufferGeometry): Promise<Made | null> {
     const type = a.array.constructor as new (n: number) => T.TypedArray, n = a.itemSize, data = new type((a.count + extra.length) * n)
     const copy = new T.BufferAttribute(data, n, a.normalized)
     for (let i = 0; i < a.count; i++) for (let k = 0; k < n; k++) data[i * n + k] = a.array[('data' in a ? i * a.data.stride + a.offset : i * n) + k]!
-    extra.forEach((from, i) => { for (let k = 0; k < n; k++) data[(a.count + i) * n + k] = name === 'position' ? made.position![i * 3 + k]! : data[from * n + k]! })
+    const fit = a.normalized ? (v: number) => Math.min(1, Math.max(data instanceof Uint16Array || data instanceof Uint8Array ? 0 : -1, v)) : (v: number) => v
+    extra.forEach((from, i) => {
+      if (name === 'position') copy.setXYZ(a.count + i, ...([0, 1, 2].map(k => fit(made.position![i * 3 + k]!)) as [number, number, number]))
+      else for (let k = 0; k < n; k++) data[(a.count + i) * n + k] = data[from * n + k]!
+    })
     out.setAttribute(name, copy)
   }
   out.setIndex(new T.BufferAttribute(made.index, 1))

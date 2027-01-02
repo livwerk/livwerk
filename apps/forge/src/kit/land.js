@@ -28,8 +28,7 @@
   };
   API.land = (name, o = {}) => {
     if (typeof name !== "string" || !K.isPlain(o)) throw new Error('land expects a name and settings: land("hills", { size: 200, height: 24, shape: "island" })');
-    const odd = Object.keys(o).find((k) => !KEYS.includes(k));
-    if (odd) throw new Error("land does not recognize " + odd + ". Options: " + KEYS.join(", "));
+    K.known(o, KEYS, "land");
     for (const [k, [lo, hi]] of Object.entries(NUM)) if (o[k] !== undefined && !(Number.isFinite(o[k]) && o[k] >= lo && o[k] <= hi)) throw new Error("land " + k + " must be a number from " + lo + " to " + hi + ", got " + K.lit(o[k]));
     const hold = (o.hold ?? []).map((h) => {
       if (!K.isPlain(h) || !Array.isArray(h.at) || h.at.length !== 2 || !(h.radius > 0)) throw new Error("land hold expects level places: hold: [{ at: [x, z], radius: 6, y: 3, blend: 5 }]");

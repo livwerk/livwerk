@@ -1,3 +1,4 @@
+<!-- video; movie; camera; shots; clip; close-up; fire; smoke; slow motion -->
 # Film: shots, camera moves, fire, smoke
 
 Needs ffmpeg on the desktop. A script with shot writes an mp4 and a storyboard next to the model. Try --draft first.

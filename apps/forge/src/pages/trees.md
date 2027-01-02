@@ -1,3 +1,4 @@
+<!-- tree; leaves; bush; plant; pine; maple -->
 # Trees: broadleaf, pine, bare
 
 livwerk.mesh.tree grows a tree, root at the origin. Height and seed alone give a broadleaf tree without leaves. stems: trunk and main limbs as paths. crown: clouds the twigs grow into. Colors are linear RGB, 0 to 1.

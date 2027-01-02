@@ -61,7 +61,7 @@
   };
   const WORDS = { left: X, right: [-1, 0, 0], up: Y, top: Y, down: [0, -1, 0], bottom: [0, -1, 0], front: Z, back: [0, 0, -1], ownLeft: [-1, 0, 0], ownRight: X };
   const wordsOf = (o, who, skip = []) => Object.entries(o ?? {}).filter(([k, v]) => v !== undefined && !skip.includes(k)).map(([k, v]) => {
-    if (!WORDS[k]) throw new Error(who + " does not recognize " + k + ". Directions: left, right, up, down, front, back (as seen facing the part). Use ownLeft and ownRight for the character's left and right");
+    if (!WORDS[k]) throw new Error(who + " does not recognize " + k + K.like(k, Object.keys(WORDS)) + ". Directions: left, right, up, down, front, back (as seen facing the part). Use ownLeft and ownRight for the character's left and right");
     return [k, WORDS[k], v];
   });
   const amount = (v, half, who) => {

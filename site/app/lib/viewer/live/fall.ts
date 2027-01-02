@@ -1,7 +1,8 @@
 import * as T from 'three/webgpu'
 import { Fn, mix, mx_noise_float, normalView, positionViewDirection, smoothstep, uv, vec3, vec4 } from 'three/tsl'
 import type { Live } from './live'
-import { Plume } from './plume'
+import type { Crag } from './ocean/shore'
+import { Spray } from './ocean/spray'
 
 export function falling(made: T.MeshStandardNodeMaterial, live: Live) {
   made.transparent = true
@@ -16,28 +17,34 @@ export function falling(made: T.MeshStandardNodeMaterial, live: Live) {
 }
 
 export function shining(made: T.MeshStandardNodeMaterial, live: Live) {
-  Object.assign(made, { transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })
+  Object.assign(made, { transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, visible: made.opacity < 0.006 })
   const core = normalView.dot(positionViewDirection).abs().pow(2.5), fade = uv().y.oneMinus().pow(1.7).mul(smoothstep(0, 0.03, uv().y))
-  const air = (live.setting.rain ?? 0) * 0.07 + 0.02
+  const air = (live.setting.rain ?? 0) * 0.16 + 0.05
   made.outputNode = vec4(vec3(1, 0.9, 0.66).mul(core).mul(fade).mul(air), 1)
 }
 
 export class Falls {
-  private mist: Plume[] = []
+  private mist?: Spray
 
   constructor(live: Live, root: T.Object3D) {
+    const feet: Crag[] = []
     root.traverse(o => {
       if (!(o instanceof T.Mesh) || (o.material as T.Material).name !== 'waterfall') return
-      const box = new T.Box3().setFromObject(o), p = o.geometry.attributes.position!, v = new T.Vector3(), foot = new T.Vector3(), tall = box.max.y - box.min.y
-      let many = 0
-      for (let i = 0; i < p.count; i++) if (v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).y < box.min.y + tall * 0.05) { foot.add(v); many++ }
-      foot.divideScalar(many)
-      const wide = Math.max(box.max.x - box.min.x, box.max.z - box.min.z)
-      this.mist.push(new Plume(live, { at: [foot.x, box.min.y - 0.3, foot.z], height: Math.max(3, tall * 0.6), width: wide * 0.45, color: 0xffffff, thick: 0.35, speed: 2.5 }))
+      const box = new T.Box3().setFromObject(o), p = o.geometry.attributes.position!, drop = box.max.y - box.min.y, ends = [box.max.y, box.min.y].map(y => {
+        const mid = new T.Vector3(), v = new T.Vector3(), side = new T.Box3()
+        let many = 0
+        for (let i = 0; i < p.count; i++) if (Math.abs(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).y - y) < drop * 0.05) { mid.add(v); side.expandByPoint(v); many++ }
+        return { mid: mid.divideScalar(many), wide: side.getSize(v.set(0, 0, 0)).setY(0).length() }
+      }) as [{ mid: T.Vector3; wide: number }, { mid: T.Vector3; wide: number }]
+      const { mid, wide } = ends[1], out = mid.clone().sub(ends[0].mid).setY(0).normalize()
+      for (let i = 0; i < 6; i++) feet.push({ x: mid.x + i * 0.01, y: box.min.y, z: mid.z, outX: out.x * (1 - i * 0.2), outZ: out.z * (1 - i * 0.2), steep: wide, far: 0, drop })
     })
+    if (!feet.length) return
+    this.mist = new Spray(live)
+    this.mist.set(feet)
   }
 
   dispose() {
-    for (const m of this.mist) m.dispose()
+    this.mist?.dispose()
   }
 }

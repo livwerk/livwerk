@@ -21,7 +21,7 @@
   };
   K.options = (o, keys, who) => {
     if (!o || !K.record(o)) throw new Error(who + " expects named options");
-    for (const key of Object.keys(o)) if (!keys.includes(key)) throw new Error(who + " does not recognize " + key + ". Options: " + keys.join(", "));
+    K.known(o, keys, who);
   };
   K.specArgs = (args, fallback) => {
     const name = typeof args[0] === "string" ? args.shift() : fallback;

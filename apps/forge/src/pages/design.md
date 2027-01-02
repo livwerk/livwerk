@@ -1,3 +1,4 @@
+<!-- relations; check structure; everything follows a change; engineering -->
 # Design: change one value, everything tied to it follows
 
 Places like lid.top, frame.inside, corners(top.bottom) and paths stay connected. Change a size later and every piece placed by them moves and resizes; nothing else is rebuilt.
@@ -15,6 +16,7 @@ console.log(scene.checkDesign().ok)
 ```
 
 ## revise: edit relations and sizes
+<!-- revise; change a size afterwards -->
 
 ```
 scene.design("case").parts[0].editable     what can be changed, by relation
@@ -32,6 +34,7 @@ An edit that breaks a rule or closes a loop is refused and nothing changes. Open
 - Pieces standing on a part, or fitted to it, follow both.
 
 ## check: measured against the rules
+<!-- check the structure; rules; must be level; enough clearance -->
 
 scene.checkDesign()            { ok, checked, unchecked, issues: [{ path, what, expected, actual, message }] }
 scene.require(piece, { name, clearance: { to, min, max }, contact, size, level: true, flush: [a, b], inside, test })
@@ -39,6 +42,7 @@ scene.require(piece, { name, clearance: { to, min, max }, contact, size, level: 
 Rules nothing can measure count as unchecked, never as passed.
 
 ## snapshot: save and bring back
+<!-- snapshot; restore; undo; save the design -->
 
 ```
 const saved = scene.snapshot()       plain JSON
@@ -50,5 +54,6 @@ scene.graph({ only: "relation" })    nodes and edges
 notes lists what a snapshot cannot hold: motion, physics runs, bones, fur, liquids, scattered copies, worlds, sky, cameras. Those stay in the script. Restored parts keep their relations, but not .update and .replace.
 
 ## libraries: quick basics
+<!-- furniture; machine; ready furniture; bolts and nuts; casing -->
 
 furniture (table cabinet drawer door shelves stool pull knob), building (wall window door railing truss), machine (bolt nut washer fasten bearing shaft standoff flange), casing. They return plain pieces or recipes for region.fit, sized on the spot. For finished, swappable parts with goals and versions use packages: livwerk search.

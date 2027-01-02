@@ -71,7 +71,7 @@ function scatter(shape: Shape, parts: number[][]): Coarse {
 export async function coarsen(shape: Shape): Promise<Coarse> {
   await MeshoptSimplifier.ready
   const { index, position, normal } = shape, parts = islands(index, position.length / 3)
-  if (parts.length > 60 && index.length / 3 / parts.length < 40) return scatter(shape, parts)
+  if (parts.length > 10 && index.length / 3 / parts.length < 40) return scatter(shape, parts)
   const scale = MeshoptSimplifier.getScale(position, 3), ranges: Range[] = [{ start: 0, count: index.length, error: 0 }]
   const pieces = [index]
   let total = index.length

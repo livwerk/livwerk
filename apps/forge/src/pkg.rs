@@ -372,7 +372,7 @@ impl Libs {
         }
         let code = match self.over(path) {
             Some(t) => t,
-            None => crate::fence::read(path).map_err(|e| e.msg).and_then(|_| std::fs::read_to_string(path).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { format!("No module file {}", path.display()) } else { format!("Cannot read module {}: {e}", path.display()) }))?,
+            None => crate::fence::read(path).map_err(|e| e.msg).and_then(|_| std::fs::read_to_string(path).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { format!("No file {}, which the script imports. If the script was copied out of a larger folder, copy that whole folder", path.display()) } else { format!("Cannot read module {}: {e}", path.display()) }))?,
         };
         self.sources.insert(path.to_path_buf(), crate::fnv(code.as_bytes()));
         match path.extension().and_then(|e| e.to_str()) {

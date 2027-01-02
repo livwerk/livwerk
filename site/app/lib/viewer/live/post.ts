@@ -7,8 +7,9 @@ import { mirror } from './mirror'
 import { mist } from './mist'
 import { under } from './ocean/under'
 import { type Color, type Frame, type Step, basic } from './steps'
+import { veil } from './veil'
 
-export const builtin: Record<string, Step> = { ...basic, mirror, mist, under, meter, focus, shutter }
+export const builtin: Record<string, Step> = { ...basic, mirror, mist, under, veil, meter, focus, shutter }
 
 const clearOf = (node: (object: T.Object3D | null) => T.Node) => Fn((builder: T.NodeBuilder) => builder.material?.transparent ? vec4(0) : node(builder.object) as T.Node<'vec4'>)()
 const still = (o: T.Object3D | null) => o instanceof T.InstancedMesh ? !o.userData.moving : !!o?.userData.still
@@ -61,6 +62,7 @@ export class Post {
     const { live } = this, { scene, camera, grade } = live, steps = this.steps(), scale = this.scale = steps.includes(basic.steady!) ? grade.scale : 1
     const keep = <X extends { dispose(): void }>(item: X) => { this.trash.push(item); return item }
     const main = this.main = keep(pass(scene, camera)).setResolutionScale(scale)
+    if (main.renderTarget.depthTexture) live.depth.value = main.renderTarget.depthTexture
     const a = live.now.mul(vec4(positionWorld, 1)), b = live.before.mul(vec4(positionWorld, 1)), drift = a.xy.div(a.w).sub(b.xy.div(b.w))
     const targets = mrt({ output, normal: clearOf(() => vec4(normalView, roughness)), velocity: clearOf(o => vec4(still(o) ? drift : velocity, 0, 1)) })
     for (const name of ['normal', 'velocity']) targets.setBlendMode(name, new T.BlendMode(T.MaterialBlending))

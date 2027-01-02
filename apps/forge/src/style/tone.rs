@@ -1,5 +1,6 @@
 use engine_core_base::fm;
 use engine_core_mesh::v::*;
+use engine_core_trace::reel::Flat;
 use engine_core_trace::tex::Texels;
 
 pub fn lab(c: V3) -> V3 {
@@ -48,76 +49,61 @@ pub fn cloud(x: f32, y: f32, seed: u32) -> f32 {
     (wave(x, y, seed) + 0.5 * wave(x * 2.03, y * 2.03, seed + 1) + 0.25 * wave(x * 4.1, y * 4.1, seed + 2)) / 1.75
 }
 
-struct Mip {
-    w: usize,
-    h: usize,
-    px: Vec<V3>,
-}
-
-pub struct Flat {
-    mips: Vec<Mip>,
-    full: f32,
-    tones: Vec<V3>,
-}
+type Mip = (u32, u32, Vec<V3>);
 
 fn half(m: &Mip) -> Mip {
-    let (w, h) = ((m.w / 2).max(1), (m.h / 2).max(1));
+    let (mw, mh) = (m.0 as usize, m.1 as usize);
+    let (w, h) = ((mw / 2).max(1), (mh / 2).max(1));
     let px = (0..w * h).map(|i| {
         let (x, y) = (i % w * 2, i / w * 2);
-        let g = |a: usize, b: usize| m.px[(y + b).min(m.h - 1) * m.w + (x + a).min(m.w - 1)];
+        let g = |a: usize, b: usize| m.2[(y + b).min(mh - 1) * mw + (x + a).min(mw - 1)];
         mul(add(add(g(0, 0), g(1, 0)), add(g(0, 1), g(1, 1))), 0.25)
     }).collect();
-    Mip { w, h, px }
+    (w as u32, h as u32, px)
 }
 
-impl Flat {
-    pub fn of(t: &dyn Texels, tones: usize) -> Flat {
-        let (w, h) = t.size();
-        let lut = crate::color::lut();
-        let step = (w.max(h) / 1024).max(1);
-        let (sw, sh) = ((w / step).max(1) as usize, (h / step).max(1) as usize);
-        let first = crate::par::rows(sh as u32, &|y| (0..sw).map(|x| {
-            let mut s = [0f32; 3];
-            for (a, b) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                let c = t.rgba((x as u32 * step + a * step / 2).min(w - 1), (y * step + b * step / 2).min(h - 1));
-                s = add(s, [c[0], c[1], c[2]].map(|v| if t.srgb() { lut[v as usize] } else { v as f32 / 255.0 }));
-            }
-            mul(s, 0.25)
-        }).collect::<Vec<V3>>()).concat();
-        let mut mips = vec![Mip { w: sw, h: sh, px: first }];
-        while mips[mips.len() - 1].w.max(mips[mips.len() - 1].h) > 1 {
-            let next = half(&mips[mips.len() - 1]);
-            mips.push(next);
+pub fn flatten(t: &dyn Texels, tones: usize) -> Flat {
+    let (w, h) = t.size();
+    let lut = crate::color::lut();
+    let step = (w.max(h) / 1024).max(1);
+    let (sw, sh) = ((w / step).max(1) as usize, (h / step).max(1) as usize);
+    let first = crate::par::rows(sh as u32, &|y| (0..sw).map(|x| {
+        let mut s = [0f32; 3];
+        for (a, b) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            let c = t.rgba((x as u32 * step + a * step / 2).min(w - 1), (y * step + b * step / 2).min(h - 1));
+            s = add(s, [c[0], c[1], c[2]].map(|v| if t.srgb() { lut[v as usize] } else { v as f32 / 255.0 }));
         }
-        let pick = mips.iter().position(|m| m.w.max(m.h) <= 96).unwrap_or(0);
-        let tones = palette(&mips[pick].px, tones);
-        Flat { full: (w as f32 * h as f32).sqrt(), mips, tones }
+        mul(s, 0.25)
+    }).collect::<Vec<V3>>()).concat();
+    let mut mips = vec![(sw as u32, sh as u32, first)];
+    while mips[mips.len() - 1].0.max(mips[mips.len() - 1].1) > 1 {
+        let next = half(&mips[mips.len() - 1]);
+        mips.push(next);
     }
+    let pick = mips.iter().position(|m| m.0.max(m.1) <= 96).unwrap_or(0);
+    let tones = palette(&mips[pick].2, tones);
+    Flat { full: (w as f32 * h as f32).sqrt(), mips, tones }
+}
 
-    fn tap(&self, level: usize, uv: V2) -> V3 {
-        let m = &self.mips[level];
-        let (x, y) = (uv[0] * m.w as f32 - 0.5, uv[1] * m.h as f32 - 0.5);
-        let (i, j) = (x.floor(), y.floor());
-        let g = |a: i64, b: i64| m.px[(j as i64 + b).rem_euclid(m.h as i64) as usize * m.w + (i as i64 + a).rem_euclid(m.w as i64) as usize];
-        lerp(lerp(g(0, 0), g(1, 0), x - i), lerp(g(0, 1), g(1, 1), x - i), y - j)
-    }
+fn tap(m: &Mip, uv: V2) -> V3 {
+    let (w, h) = (m.0 as i64, m.1 as i64);
+    let (x, y) = (uv[0] * w as f32 - 0.5, uv[1] * h as f32 - 0.5);
+    let (i, j) = (x.floor(), y.floor());
+    let g = |a: i64, b: i64| m.2[((j as i64 + b).rem_euclid(h) * w + (i as i64 + a).rem_euclid(w)) as usize];
+    lerp(lerp(g(0, 0), g(1, 0), x - i), lerp(g(0, 1), g(1, 1), x - i), y - j)
+}
 
-    pub fn at(&self, uv: V2, wide: f32) -> V3 {
-        let own = (self.mips[0].w as f32 * self.mips[0].h as f32).sqrt();
-        let l = (fm::logf((wide * own / self.full).max(1.0)) / core::f32::consts::LN_2).min(self.mips.len() as f32 - 1.0);
-        let (a, k) = (l.floor() as usize, l - l.floor());
-        let c = lerp(self.tap(a, uv), self.tap((a + 1).min(self.mips.len() - 1), uv), k);
-        if self.tones.is_empty() {
-            return c;
-        }
-        let q = lab(c);
-        let far = |t: &V3| { let d = sub(*t, q); dot(d, d) };
-        rgb(*self.tones.iter().min_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or(&q))
+pub fn flat_at(f: &Flat, uv: V2, wide: f32) -> V3 {
+    let own = (f.mips[0].0 as f32 * f.mips[0].1 as f32).sqrt();
+    let l = (fm::logf((wide * own / f.full).max(1.0)) / core::f32::consts::LN_2).min(f.mips.len() as f32 - 1.0);
+    let (a, k) = (l.floor() as usize, l - l.floor());
+    let c = lerp(tap(&f.mips[a], uv), tap(&f.mips[(a + 1).min(f.mips.len() - 1)], uv), k);
+    if f.tones.is_empty() {
+        return c;
     }
-
-    pub fn size(&self) -> f32 {
-        self.full
-    }
+    let q = lab(c);
+    let far = |t: &V3| { let d = sub(*t, q); dot(d, d) };
+    rgb(*f.tones.iter().min_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or(&q))
 }
 
 fn palette(px: &[V3], want: usize) -> Vec<V3> {

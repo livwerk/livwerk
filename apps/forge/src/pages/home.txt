@@ -1,7 +1,8 @@
 Livwerk · 3D modeling in JavaScript
 
-livwerk help guide            first model
-livwerk help topics           browse tasks
+livwerk help guide            read this first
+livwerk help a waterfall      ask in your own words
+livwerk help topics           all pages
 livwerk help lathe .on        signatures
 livwerk help lathe example    runnable JS
 

@@ -97,7 +97,7 @@ pub(super) fn dispatch(core: Rc<RefCell<Core>>, src: &str, rest: &[String], out_
     };
     let mut built = false;
     let got = env(core.clone()).and_then(|mut js| {
-        run_src(&mut js, &core, src)?;
+        crate::gather::run(&mut js, &core, src, extra)?;
         built = true;
         if single { js.action("preview", &words) } else { crate::talk::query(&mut js, &core, &words) }
     });

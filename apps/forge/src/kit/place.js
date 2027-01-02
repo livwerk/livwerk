@@ -69,7 +69,8 @@
     const space = piece.parent;
     const a = spot.find(space);
     a.space = space;
-    if (spot.sky && !o.follow && !spot.turns.length && !Object.keys(spot.off).length) a.n = Y;
+    const level = () => ["box", "extrude", "cylinder"].includes(K.core(spot.piece).kind) && V.dot(new Spot(spot.piece, Y, { sky: true }).find(space).n, Y) > 0.999;
+    if (spot.sky && !o.follow && !spot.turns.length && (!Object.keys(spot.off).length || V.dot(a.n, Y) < 0.999 && level())) a.n = Y;
     const n = a.n, flatTop = (V.dot(n, Y) > 0.82 || a.line) && !o.follow;
     const y = flatTop && !(spot instanceof ContourPoint) ? Y : n;
     let z = flatTop || spot instanceof ContourPoint ? a.m[2] : V.flat(neg(Y), n);
@@ -267,8 +268,7 @@
   const spread = (title, own, o, fn, old) => {
     if (typeof o === "number") K.renamed(title, null, old, "(at, i) => …");
     if (typeof fn !== "function" || !o || typeof o !== "object") throw new Error(title + " expects " + title + "(" + K.lit(old) + ", (at, i) => part)");
-    const odd = Object.keys(o).find((k) => !own.includes(k));
-    if (odd) throw new Error(title + " does not recognize " + odd + ". Options: " + own.join(", "));
+    K.known(o, own, title);
     if (!(Number.isInteger(o.count) && o.count >= 0)) throw new Error(title + " count must be an integer (number of instances)");
     return o;
   };
