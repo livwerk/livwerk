@@ -92,34 +92,4 @@ impl Kd {
         best
     }
 
-    pub fn within(&self, p: [f64; 3], r: f64) -> Vec<u32> {
-        let mut out = Vec::new();
-        if self.nodes.is_empty() {
-            return out;
-        }
-        let r2 = r * r;
-        let mut stack = vec![0u32];
-        while let Some(ni) = stack.pop() {
-            let n = &self.nodes[ni as usize];
-            if Self::box_d2(n, p) > r2 {
-                continue;
-            }
-            match n.kids {
-                Some((l, r)) => {
-                    stack.push(l);
-                    stack.push(r);
-                }
-                None => {
-                    for &i in &self.idx[n.lo as usize..n.hi as usize] {
-                        let q = self.pts[i as usize];
-                        if (q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2) + (q[2] - p[2]).powi(2) <= r2 {
-                            out.push(i);
-                        }
-                    }
-                }
-            }
-        }
-        out.sort_unstable();
-        out
-    }
 }

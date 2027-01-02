@@ -6,7 +6,7 @@ use engine_core_mesh::Mesh;
 use engine_core_mesh::v::*;
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::AtomicBool;
 
 pub mod lost;
 mod sheet;

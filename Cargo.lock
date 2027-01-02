@@ -467,6 +467,7 @@ dependencies = [
 name = "engine-jsweb"
 version = "0.12.0"
 dependencies = [
+ "engine-jsabi",
  "serde_json",
 ]
 

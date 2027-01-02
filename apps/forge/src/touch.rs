@@ -52,10 +52,6 @@ impl Meet {
         m.rest.iter_mut().for_each(|p| *p = x.point(*p));
         m
     }
-    pub fn turned(&self) -> Meet {
-        let two = |a: [f32; 2]| [a[1], a[0]];
-        Meet { side: -self.side, cut: two(self.cut), bury: two(self.bury), part: two(self.part), ..self.clone() }
-    }
 }
 
 pub struct Run {

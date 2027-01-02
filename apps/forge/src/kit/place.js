@@ -93,7 +93,7 @@
   const sunk = (me, o, d) => (o.sink === undefined || o.sink === false ? 0 : K.amount(o.sink === true ? "6%" : o.sink, heightOf(me, d) * me.size, K.say(me) + " sink"));
   const put = (me, x, o, by) => {
     if (!Array.isArray(x)) return me.pin(x, { by, ...o });
-    const p = K.vec(x, K.say(me) + " position");
+    const p = K.vec(x, K.say(me) + " position", "three numbers [x, y, z]");
     me.meant(o);
     Object.assign(me, { base: undefined, placement: undefined, placementData: undefined, wiring: undefined });
     return me.place((q) => pose(q, o, Y, Z, K.grip(q, o, () => (by === "center" ? q.mid : q.foot(Y))), p, [0, 0, 0]), "reposition");
@@ -101,6 +101,14 @@
   const at = (x, dflt, o) => {
     const s = K.spot(x, dflt), more = rest(o);
     return Object.keys(more).length ? s.slide(more) : s;
+  };
+
+  const middle = (s, a, space) => {
+    if (!(s instanceof Spot) || a.line || s.turns.length || Object.keys(s.off).length) return a.p;
+    const q = s.piece, f = q.seen(space), side = V.flat(V.sub(Fr.point(f, q.mid), a.p), a.d), p = V.add(a.p, side), tall = heightOf(q, Fr.dirBack(f, a.d)) * 0.03, [u, , w] = Fr.basis(a.d, Math.abs(a.d[1]) > 0.9 ? Z : Y);
+    if (V.len(side) < 1e-5) return a.p;
+    const from = Fr.pointBack(f, V.sub(p, V.mul(a.d, tall * f.s))), rays = Array.from({ length: 8 }, (_, i) => [...from, ...Fr.dirBack(f, V.add(V.mul(u, API.cosd(i * 45)), V.mul(w, API.sind(i * 45))))]);
+    return K.castOn(q, rays).every(Boolean) ? p : a.p;
   };
 
   Object.assign(Piece.prototype, {
@@ -122,11 +130,10 @@
       link(this, s.piece, { ...o, gap: 0 }, "hang");
       this.hung = true;
       return this.place((me) => {
-        const a = s.find(me.parent);
-        const mid = me.mid;
+        const a = s.find(me.parent), mid = me.mid;
         const top = K.grip(me, o, () => [mid[0], me.sup(Y), mid[2]]);
         const low = a.line ? a.r ?? 0 : 0;
-        return pose(me, o, Y, a.m[2], top, a.p, [0, -(o.gap ?? 0) - low * 0.6 + (typeof o.sink === "number" ? o.sink : 0), 0]);
+        return pose(me, o, Y, a.m[2], top, middle(s, a, me.parent), [0, -(o.gap ?? 0) - low * 0.6 + (typeof o.sink === "number" ? o.sink : 0), 0]);
       }, "reposition");
     },
     against(x, o = {}) {

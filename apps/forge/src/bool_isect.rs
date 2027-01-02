@@ -1,3 +1,4 @@
+use crate::bool_kernel::Tree;
 use std::collections::HashMap;
 
 pub type P3 = [f64; 3];
@@ -86,14 +87,6 @@ impl Soup {
     }
 }
 
-pub struct Bvh {
-    lo: Vec<P3>,
-    hi: Vec<P3>,
-    a: Vec<u32>,
-    n: Vec<u32>,
-    idx: Vec<u32>,
-}
-
 pub(crate) fn bbox(pts: &Points, t: [u32; 3]) -> (P3, P3) {
     let p = t.map(|i| pts.p[i as usize]);
     let lo = [0, 1, 2].map(|k| p[0][k].min(p[1][k]).min(p[2][k]));
@@ -101,60 +94,8 @@ pub(crate) fn bbox(pts: &Points, t: [u32; 3]) -> (P3, P3) {
     (lo, hi)
 }
 
-impl Bvh {
-    pub fn new(pts: &Points, tris: &[[u32; 3]]) -> Bvh {
-        let boxes: Vec<(P3, P3)> = tris.iter().map(|t| bbox(pts, *t)).collect();
-        let mut b = Bvh { lo: vec![[0.0; 3]], hi: vec![[0.0; 3]], a: vec![0], n: vec![0], idx: (0..tris.len() as u32).collect() };
-        let mut stack = vec![(0usize, 0usize, tris.len())];
-        while let Some((node, s, e)) = stack.pop() {
-            let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
-            for &i in &b.idx[s..e] {
-                for k in 0..3 {
-                    lo[k] = lo[k].min(boxes[i as usize].0[k]);
-                    hi[k] = hi[k].max(boxes[i as usize].1[k]);
-                }
-            }
-            (b.lo[node], b.hi[node]) = (lo, hi);
-            if e - s <= 4 {
-                (b.a[node], b.n[node]) = (s as u32, (e - s) as u32);
-                continue;
-            }
-            let ax = (0..3).max_by(|x, y| (hi[*x] - lo[*x]).total_cmp(&(hi[*y] - lo[*y]))).unwrap_or(0);
-            let c = |i: &u32| boxes[*i as usize].0[ax] + boxes[*i as usize].1[ax];
-            b.idx[s..e].sort_by(|x, y| c(x).total_cmp(&c(y)).then(x.cmp(y)));
-            let m = (s + e) / 2;
-            let left = b.lo.len();
-            for _ in 0..2 {
-                b.lo.push([0.0; 3]);
-                b.hi.push([0.0; 3]);
-                b.a.push(0);
-                b.n.push(0);
-            }
-            (b.a[node], b.n[node]) = (left as u32, 0);
-            stack.push((left + 1, m, e));
-            stack.push((left, s, m));
-        }
-        b
-    }
-    pub fn query(&self, lo: P3, hi: P3, out: &mut Vec<u32>) {
-        out.clear();
-        if self.idx.is_empty() {
-            return;
-        }
-        let mut stack = vec![0usize];
-        while let Some(i) = stack.pop() {
-            if (0..3).any(|k| self.lo[i][k] > hi[k] || self.hi[i][k] < lo[k]) {
-                continue;
-            }
-            if self.n[i] > 0 {
-                out.extend_from_slice(&self.idx[self.a[i] as usize..(self.a[i] + self.n[i]) as usize]);
-            } else {
-                stack.push(self.a[i] as usize + 1);
-                stack.push(self.a[i] as usize);
-            }
-        }
-        out.sort_unstable();
-    }
+pub fn tree(pts: &Points, tris: &[[u32; 3]]) -> Tree {
+    Tree::new(&tris.iter().map(|t| bbox(pts, *t)).collect::<Vec<_>>())
 }
 
 pub struct Cuts {
@@ -279,12 +220,13 @@ fn clip_edges(pts: &mut Points, a: &Soup, ia: usize, b: &Soup, ib: usize, out: &
 pub fn cuts(pts: &mut Points, a: &Soup, b: &Soup) -> Cuts {
     let (na, nb) = (a.tri.len(), b.tri.len());
     let mut c = Cuts { segs: vec![Vec::new(); na + nb], copl: vec![Vec::new(); na + nb] };
-    let tree = Bvh::new(pts, &b.tri);
+    let tree = tree(pts, &b.tri);
     let mut hits = Vec::new();
     let pad = pts.eps;
     for ia in 0..na {
         let (lo, hi) = bbox(pts, a.tri[ia]);
         tree.query(lo.map(|x| x - pad), hi.map(|x| x + pad), &mut hits);
+        hits.sort_unstable();
         for &ib in &hits {
             let ib = ib as usize;
             match cut_pair(pts, a, ia, b, ib) {

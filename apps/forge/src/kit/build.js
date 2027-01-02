@@ -116,8 +116,9 @@
   const ring = K.ring = (x, who) => (typeof x === "number" || Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === "number") ? x : soften(outline(x, who, () => { throw new Error(who + " expects [x, y] points"); }), true, who));
   K.allowed = known;
   const swept = (name, x, o) => {
-    const path = (Array.isArray(x) ? x : []).map((q) => q?.point ?? q).map((q) => (Array.isArray(q) && q.length === 3 && q.every(Number.isFinite) ? q : null));
-    if (path.length < 2 || path.includes(null)) throw new Error("A tube with section needs a path of [x, y, z] points. The section [[right, up], …] follows it. Set loop: true to close it");
+    const path = (Array.isArray(x) ? x : []).map((q) => q?.point ?? q);
+    K.points(path, "tube " + (name ?? "") + " path");
+    if (path.length < 2 || !path.every(Array.isArray)) throw new Error("A tube with section needs a path of [x, y, z] points. The section [[right, up], …] follows it. Set loop: true to close it");
     known("tube", name, o, ["section", "loop", "up", "radius", "scale", "twist", "to", "curve"]);
     const n = path.reduce((s, p, i) => V.add(s, V.cross(p, path[(i + 1) % path.length])), [0, 0, 0]), d = V.sub(path[1], path[0]);
     const flat = V.norm(n, Math.abs(d[1]) > 0.6 * V.len(d) ? [0, 0, 1] : [0, 1, 0]), k = [1, 2, 0].find((i) => Math.abs(flat[i]) > 0.3) ?? 1;
@@ -131,12 +132,14 @@
     return Object.assign(p, { own: true, redo: ["mesh.sweep", how], asis: true });
   };
   const LONG = ["radius", "flat", "up", "curve", "sag", "over", "lift"];
-  const long = (title, own, spec) => list(title, own, (x, o, who, name) => {
-    const { r, w, t, ...more } = o;
+  const told = new Set();
+  const long = (title, own, usual, spec) => list(title, own, (x, o, who, name) => {
+    const { r, w, t, ...more } = o, [size] = own;
     if (r !== undefined || w !== undefined || t !== undefined) renamed(title, name, "path", own.includes("width") ? { width: w, thick: t, ...more } : { radius: r, ...more });
     if (!Array.isArray(x)) throw new Error(who + " expects [[x, y, z], …] (part locations or surface hits also accepted)");
+    if (o[size] === undefined && !told.has(who)) engine.call("__warn", told.add(who) && who + " has no " + size + ", so " + size + ": " + usual + " is used");
     const opts = { ...o };
-    return { kind: "limb", path: x, opts, spec: spec(o, opts) };
+    return { kind: "limb", path: x, opts, spec: spec({ ...o, [size]: o[size] ?? usual }, opts) };
   });
   K.files = new Set();
   const RAW = ["pos", "tris", "uv", "color", "crease", "nrm"];
@@ -160,9 +163,9 @@
     const p = list("solid", [], (x) => ({ kind: "mesh", spec: { id: String(x) } }))(...a);
     return K.files.has(p.spec.id) ? Object.assign(p, { scan: true }) : p;
   };
-  const round = long("tube", LONG, (o, opts) => {
+  const round = long("tube", LONG, 0.01, (o, opts) => {
     opts.crisp = true;
-    return { r: o.radius ?? 0.01 };
+    return { r: o.radius };
   });
   const flat = (title) => list(title, ["depth", "holes"], (x, o, who, name) => {
     const { holes, ...more } = o, mend = (l) => renamed(title, name, l, { ...more, holes });
@@ -200,13 +203,13 @@
     }),
     plate,
     slab: (...args) => slab(...args).lay("front"),
-    limb: long("limb", LONG, (o) => ({ r: o.radius ?? 0.05, flat: o.flat, up: o.up })),
+    limb: long("limb", LONG, 0.05, (o) => ({ r: o.radius, flat: o.flat, up: o.up })),
     tube: (...args) => {
       const [name, x, o] = typeof args[0] === "string" ? args : [null, ...args];
       return o?.section ? swept(name, x, o) : round(...args);
     },
-    ribbon: long("ribbon", ["width", "thick", "side", "up", "curve", "sag", "over", "lift"], (o, opts) => {
-      const w = [].concat(o.width ?? 0.03), t = o.thick ?? 0.003;
+    ribbon: long("ribbon", ["width", "thick", "side", "up", "curve", "sag", "over", "lift"], 0.03, (o, opts) => {
+      const w = [].concat(o.width), t = o.thick ?? 0.003;
       Object.assign(opts, { crisp: true, strip: true });
       return { r: w.map((v) => v / 2), flat: Math.min(1, t / Math.max(...w)), up: o.up, side: o.side };
     }),

@@ -1,6 +1,7 @@
 pub mod bevel;
 pub mod chan;
 pub mod check;
+pub mod collapse;
 pub mod lattice;
 pub mod mesh;
 pub mod modify;

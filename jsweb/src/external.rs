@@ -1,4 +1,4 @@
-use super::{Bridge, Form, MATH, with};
+use super::{Bridge, Form, with};
 use serde_json::json;
 use std::cell::RefCell;
 use std::path::Path;
@@ -53,10 +53,7 @@ pub fn exchange(kind: &str, payload: &str) -> Result<String, String> {
         }
         "source" => bridge.source(Path::new(payload)).ok_or("No source available")?,
         "linked" => bridge.linked().map(|_| String::new()),
-        "read" => serde_json::to_string(&bridge.read_file(payload)?).map_err(|e| e.to_string()),
         "log" => { bridge.log(payload); Ok(String::new()) }
-        "info" => Ok(bridge.info()),
-        "mathNames" => Ok(MATH.join(",")),
         _ => Err(format!("Unknown Livwerk request: {kind}")),
     }).ok_or("No active model")?
 }

@@ -65,7 +65,7 @@ impl Fur {
         let z = cross(f.t, w);
         let h = (-dot(f.off, z) / f.r.max(1e-9)).clamp(-0.98, 0.98);
         let ct = fm::sqrtf(1.0 - st * st);
-        let (go, ce) = (fm::asinf(h), fm::sqrtf(1.0 - h * h));
+        let ce = fm::sqrtf(1.0 - h * h);
         let ep = fm::sqrtf(ETA * ETA - st * st) / ct;
         let sgt = (h / ep).clamp(-1.0, 1.0);
         let (cgt, ctt) = (fm::sqrtf(1.0 - sgt * sgt), fm::sqrtf((1.0 - st * st / (ETA * ETA)).max(1e-4)));

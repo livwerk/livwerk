@@ -1,22 +1,7 @@
 use crate::modules::Modules;
-use crate::{bridge, describe, run_value, string, throw};
+use crate::{Book, Form, bridge, describe, run_value, string, throw};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Form {
-    Module,
-    Common,
-    Json,
-    Guess,
-}
-
-pub struct Book {
-    pub name: String,
-    pub path: PathBuf,
-    pub text: String,
-    pub form: Form,
-}
 
 struct Realm {
     context: v8::Global<v8::Context>,

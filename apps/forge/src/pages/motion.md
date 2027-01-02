@@ -12,7 +12,7 @@ film({ size: [640, 360], fps: 24 })
 shot(2, { look: floor, from: { left: 20, up: 15 }, frame: "full" })
 ```
 
-Times are seconds from the start of the film. Any moment can be computed on its own, in any order. Without a shot the GLB still carries the animation.
+Times are seconds from the start of the film. Without a shot the GLB still carries the animation.
 Order at every moment: joint, keys, go, animate; then whatever carries the piece (attach, follow); physics takes over from its start.
 
 ## go: move, follow a path, circle, take turns
@@ -25,6 +25,26 @@ go(moon, { orbit: 360, about: planet, every: 8 })           one circle every 8 s
 go(boat, { to: { up: 0.02 }, every: 3 })                    back and forth forever
 go(tiles, { pop: true, stagger: 0.05 })                     one after another
 go(chest, { open: { drawer: 1 }, for: 0.5 })                0 closed, 1 fully open; joint: { elbow: 80 } in degrees or meters
+```
+
+## turn: which point a piece turns about; nod and blink without bones
+<!-- which point does a piece turn about; tilt a piece around a hinge point over time; nod the head and blink; nod; blink; hinge point; eyelids -->
+
+`lean`, `spin` and `grow` use the middle of the bottom; `spin` alone the center, a hung piece its top. Another point: `about: "center"`, `"top"`, `[x, y, z]` or `neck.top`; in `keys` it is the third argument.
+
+```js
+import { ball, film, go, group, keys, lathe, shot } from "livwerk"
+
+const green = { color: "#5fa33a", rough: 0.5 }, through = true, eye = [0, 0.14, 0.085]
+const skull = ball("skull", { radius: 0.1, mat: green, through }).center([0, 0.1, 0])
+const white = ball("eye", { radius: 0.02, mat: { color: "#f4efe0", rough: 0.1 }, through }).center(eye)
+const lid = lathe("lid", { profile: [[0, 0], [0.022, 0], [0.016, 0.016], [0, 0.022]], curve: true, mat: green, through }).at(eye, { lean: { back: 50 } })
+const head = group("head", [skull, white, lid])
+keys(head, { lean: [[0, { front: 0 }], [0.3, { front: 20 }], [0.6, { front: 0 }]] }, { about: [0, 0.02, 0] })
+go(lid, { at: 1, for: 0.1, lean: { front: 100 }, about: eye })
+go(lid, { at: 1.2, for: 0.1, lean: { back: 100 }, about: eye })
+film()
+shot(1.6, { look: head })
 ```
 
 ## keys: values at moments, for one property each
@@ -56,7 +76,7 @@ event({ hit: [ball, floor], nth: 1 }, ({ time, point }) => go(dust, { at: 0, pop
 Characters with bones and faces: help character.
 
 ## check: numbers, strips, first failure
-<!-- timeline; nothing moves; when does it happen -->
+<!-- timeline; nothing moves; when does it happen; why did it fall apart -->
 
 ```sh
 livwerk ask film.livwerk.js timeline                       # what happens when

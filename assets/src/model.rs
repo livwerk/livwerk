@@ -93,34 +93,11 @@ pub struct Clip {
     pub duration: f32,
     pub channels: Vec<Channel>,
     pub weights: Vec<WeightTrack>,
-    pub(crate) plan: ClipPlan,
-}
-
-#[derive(Clone, Default)]
-pub(crate) struct ClipPlan {
-    pub group: Vec<u32>,
-    pub rep: Vec<u32>,
-    pub fixed: Vec<Option<[f32; 3]>>,
 }
 
 impl Clip {
     pub fn new(name: String, duration: f32, channels: Vec<Channel>) -> Clip {
-        let mut plan = ClipPlan::default();
-        let same = |a: &Channel, b: &Channel| a.step == b.step && a.times.len() == b.times.len() && a.times.iter().zip(&b.times).all(|(x, y)| x.to_bits() == y.to_bits());
-        for ch in &channels {
-            let g = match plan.rep.iter().position(|r| same(&channels[*r as usize], ch)) {
-                Some(g) => g,
-                None => {
-                    plan.rep.push(plan.group.len() as u32);
-                    plan.rep.len() - 1
-                }
-            };
-            plan.group.push(g as u32);
-            let v = &ch.values;
-            let flat = ch.path != ChannelPath::Rotation && v.len() >= 3 && v.iter().all(|x| x.is_finite()) && v.chunks_exact(3).all(|k| (0..3).all(|i| k[i].to_bits() == v[i].to_bits()));
-            plan.fixed.push(flat.then(|| [v[0] + 0.0, v[1] + 0.0, v[2] + 0.0]));
-        }
-        Clip { name, duration, channels, weights: Vec::new(), plan }
+        Clip { name, duration, channels, weights: Vec::new() }
     }
 }
 

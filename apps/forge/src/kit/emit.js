@@ -351,6 +351,7 @@
     const edits = engine.call("__unit", { op: "edits" });
     if (edits !== null) K.editScene(typeof edits === "string" ? JSON.parse(edits) : edits);
     K.tellNeeds();
+    K.glance(() => K.outsized());
     K.quiet = true;
     K.flush();
     if (engine.call("__out", null) || engine.call("__asked", null).render === false) K.season();

@@ -38,11 +38,6 @@ impl<'a> Ground<'a> {
         (y, norm_or(w.iter().fold([0.0; 3], |s, (i, j, k)| madd(s, self.normal(*i, *j), *k)), Y))
     }
 
-    pub fn range(&self) -> (f32, f32) {
-        let n = self.s.n as isize;
-        (0..=n).flat_map(|j| (0..=n).map(move |i| (i, j))).map(|(i, j)| self.h(i, j)).fold((f32::MAX, f32::MIN), |(a, b), y| (a.min(y), b.max(y)))
-    }
-
     fn edge(&self, side: usize, k: usize) -> (usize, usize) {
         let n = self.s.n;
         match side { 0 => (k, 0), 1 => (n, k), 2 => (n - k, n), _ => (0, n - k) }

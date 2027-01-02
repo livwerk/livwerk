@@ -3,10 +3,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 const STEADY: u32 = 90;
 const SMOOTH: f64 = 0.06;
-const EACH: u64 = 2 << 30;
 
 static BEATS: AtomicU32 = AtomicU32::new(0);
-static BUSY: AtomicU32 = AtomicU32::new(0);
 thread_local!(static BACK: Cell<bool> = const { Cell::new(false) });
 
 pub fn beat(dt: f64) {
@@ -42,14 +40,6 @@ pub fn detach_streams() {
     os::detach_streams();
 }
 
-pub struct Berth(());
-
-impl Drop for Berth {
-    fn drop(&mut self) {
-        BUSY.fetch_sub(1, Ordering::Relaxed);
-    }
-}
-
 pub struct Job(Option<(String, std::time::Instant)>);
 
 pub fn job(name: impl FnOnce() -> String) -> Job {
@@ -79,21 +69,12 @@ mod os {
         state: u32,
     }
 
-    #[repr(C)]
-    #[derive(Default)]
-    struct Memory {
-        length: u32,
-        load: u32,
-        sizes: [u64; 7],
-    }
-
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn GetCurrentThread() -> isize;
         fn GetStdHandle(which: u32) -> isize;
         fn SetHandleInformation(handle: isize, mask: u32, flags: u32) -> i32;
         fn SetThreadPriority(thread: isize, priority: i32) -> i32;
-        fn GlobalMemoryStatusEx(info: *mut Memory) -> i32;
         fn SetThreadInformation(thread: isize, class: i32, info: *const Throttle, size: u32) -> i32;
     }
 
@@ -101,11 +82,6 @@ mod os {
         for which in [-10i32, -11, -12] {
             unsafe { SetHandleInformation(GetStdHandle(which as u32), 1, 0) };
         }
-    }
-
-    pub fn room() -> u64 {
-        let mut m = Memory { length: size_of::<Memory>() as u32, ..Default::default() };
-        if unsafe { GlobalMemoryStatusEx(&mut m) } == 0 { u64::MAX } else { m.sizes[3] }
     }
 
     pub fn set(priority: i32, eco: Option<bool>) {
@@ -123,10 +99,6 @@ mod os {
 #[cfg(not(windows))]
 mod os {
     pub fn detach_streams() {}
-
-    pub fn room() -> u64 {
-        u64::MAX
-    }
 
     pub fn set(_: i32, _: Option<bool>) {}
 }

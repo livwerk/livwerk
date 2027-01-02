@@ -18,7 +18,7 @@ Real volume moving in real time: it fills cups, runs over edges, spreads on the 
 settle(seconds) works too: the model keeps the liquid as it lies.
 
 ## pour: a stream
-<!-- pour; tea; stream from a jug; tap -->
+<!-- pour; pour tea; stream from a jug; tap -->
 
 pour(from, { at, for, rate, radius, … }) returns the liquid. from is a spot on a piece (the stream follows it) or a point.
   of           the liquid, same as liquid: of: "tea"; liters: 0.1 is the whole amount, instead of rate
@@ -34,7 +34,7 @@ pour(from, { at, for, rate, radius, … }) returns the liquid. from is a spot on
 clarity is the depth in meters at which a clear liquid shows its full color. viscosity in Pa s: water 0.001, honey 9.
 
 ## fluid: a filled container
-<!-- fluid; aquarium; fill a glass; something floats; sinks -->
+<!-- fluid; tea in a cup; liquid standing still in a cup; aquarium; fill a glass; something floats; sinks -->
 
 ```js
 import { box, film, fluid, go, lathe, mat, shot } from "livwerk"
@@ -48,6 +48,8 @@ go(glass, { at: 1, for: 0.4, lean: { left: 84 }, about: [0.03, 0, 0] })
 film({ size: [640, 360] })
 shot(2.4, { look: glass, from: { left: 15, up: 18 }, frame: 0.5 })
 ```
+
+For a still picture `fluid(cup, { fill: 0.7, of: "tea" })` and `render` are enough.
 
 fluid(container, { fill, liquid, into, fine }): fill is the share up to the brim. The container is a piece or a group of panes; it may have holes, be plugged, move and tip.
 Falling pieces float or sink by their weight: piece.physics({ density }) or the usual weight of their material. Liquid presses on them, on cloth and on jelly.

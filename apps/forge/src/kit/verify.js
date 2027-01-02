@@ -111,6 +111,21 @@
     list.forEach((p) => { relate(p, "require", { name, tolerance }, refs); needs.push(p); });
     return who;
   };
+  const join = (a, b) => ({ lo: a.lo.map((v, i) => Math.min(v, b.lo[i])), hi: a.hi.map((v, i) => Math.max(v, b.hi[i])) }), wide = (b) => V.len(V.sub(b.hi, b.lo));
+  const swallows = (p, mid) => {
+    const [h] = K.castOn(p, [[...V.had(Fr.pointBack(p.world(), mid), p.stretch.map((k) => 1 / k)), 0, -1, 0]]);
+    return h && h.n[1] < 0 && K.matsOf(p).map(K.specOf).every((s) => !(s?.clear > 0.05) && (s?.alpha ?? 1) === 1);
+  };
+  K.outsized = (skip = () => false) => {
+    const all = K.roots().flatMap(K.leavesOf), l = all.filter((p) => !skip(p)).map((p) => { const b = K.box(p); return { p, b, size: wide(b) }; }).sort((a, b) => b.size - a.size), rest = [];
+    for (let i = l.length - 1; i > 0; i--) rest[i] = rest[i + 1] ? join(rest[i + 1], l[i].b) : l[i].b;
+    for (let k = 1; k < l.length && k <= all.length / 2; k++) {
+      const r = rest[k], whole = wide(r), big = l.slice(0, k), mid = V.mul(V.add(r.lo, r.hi), 0.5);
+      if (!(l[k - 1].size > whole * 12) || !big.every(({ p, b }) => !p.afloat && !p.through && [0, 1, 2].every((i) => b.lo[i] < r.hi[i] && b.hi[i] > r.lo[i]) && swallows(p, mid))) continue;
+      const { p, size } = big[0], e = new Error(K.say(p) + " is " + +size.toPrecision(3) + " m across, but the other " + (all.length - k) + " pieces together only " + +whole.toPrecision(3) + " m. Check its numbers, they are in meters");
+      throw Object.assign(e, { sited: true, stack: e + p.site.stack.slice(p.site.stack.indexOf("\n")) });
+    }
+  };
   K.tellNeeds = () => {
     if (!needs.length) return;
     const { issues } = K.verify([...new Set(needs)], { contact: false });

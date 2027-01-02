@@ -3,7 +3,7 @@
   const asked = engine.call("__asked", null).gather;
   if (!asked) return;
   const { Piece, Spot, Point } = K, found = [], lost = new Set(), adrift = new WeakSet(), stub = new WeakSet(), SKIP = {}, until = performance.now() + 4000;
-  const WORDING = /does not recognize|has no option/;
+  const LONG = ["tube", "limb", "ribbon"], WORDING = /does not recognize|has no option/;
   let inside = false, reads = 0;
   const ghost = K.ghost = new Proxy(() => {}, {
     get(_, k) {
@@ -43,7 +43,11 @@
         if (e) this.how = undefined;
         return made(this);
       }
-      if (shape) return spare(name ?? naming);
+      if (shape) {
+        const path = args.flatMap((x) => [x, x?.path]).find((x) => x !== ghost && Array.isArray(x)) ?? [];
+        try { K.points(path.filter((x) => !any(x, spoilt)), "“" + (name ?? naming) + "” path"); } catch (x) { if (LONG.includes(naming)) found.push(x); }
+        return spare(name ?? naming);
+      }
       if (name) lost.add(name);
       return ghost;
     };
@@ -60,13 +64,15 @@
       return r;
     };
     inside = true;
+    const had = K.all.length;
     try {
       const r = fn.apply(this, args.map((x) => (typeof x === "function" && !K.factoryModel(x) ? call(x) : x)));
-      if (r === this && r.how) K.glance(() => r.world());
+      if (r === this && r?.how) K.glance(() => r.world());
       if (r instanceof Piece) return r !== this && [this, ...args].some((x) => any(x, loose)) ? made(r, stub.has(this) || args.some((x) => any(x, (y) => stub.has(y)))) : r;
       return stub.has(this) && !(r instanceof Spot) ? ghost : r;
     } catch (e) {
       if (unknown(e)) throw e;
+      K.all.slice(had).forEach((p) => adrift.add(p));
       return back(e);
     } finally {
       inside = false;
@@ -93,6 +99,8 @@
     globalThis[k] ??= API[k];
   }
   for (const [k, like] of Object.entries(asked.methods)) Piece.prototype[k] ??= function (...args) { return like ? this[like](...args) : made(this); };
-  K.end = () => {};
+  K.end = () => {
+    try { K.glance(() => K.outsized((p) => adrift.has(p))); } catch (e) { if (e.sited) found.push(e); }
+  };
   K.gathered = () => found.map((e) => e.stack || String(e));
 })();

@@ -7,11 +7,15 @@ use engine_core_base::fm;
 pub fn solidify(m: &mut Mesh, thickness: f32, crease_deg: f32) {
     let w = topo::weld(&m.pos, 0.0);
     let smooth = normals::smooth_by_class(m, &w);
+    thicken(m, &w, |c| mul(smooth[c], thickness), thickness, crease_deg);
+}
+
+pub fn thicken(m: &mut Mesh, w: &topo::Weld, off: impl Fn(usize) -> V3, thickness: f32, crease_deg: f32) {
     let (nv, nt) = (m.nv(), m.nt());
     let hs = topo::halves(&m.idx, &w.class);
     for v in 0..nv {
         let id = m.push_copy(v as u32) as usize;
-        m.pos[id] = madd(m.pos[v], smooth[w.class[v] as usize], -thickness);
+        m.pos[id] = sub(m.pos[v], off(w.class[v] as usize));
         m.nrm[id] = mul(m.nrm[v], -1.0);
     }
     for t in 0..nt {
