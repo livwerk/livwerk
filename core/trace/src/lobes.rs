@@ -37,6 +37,7 @@ impl Direct {
 }
 
 pub const MIN_ALPHA: f32 = 1e-3;
+pub const BLUNT: f32 = 0.4;
 
 pub fn sun_cone(cone_deg: f32) -> f32 {
     rad(cone_deg.max(0.3))
