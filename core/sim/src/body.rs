@@ -10,6 +10,7 @@ pub struct Body {
     pub start: (V3, V3),
     pub light: f32,
     pub held: bool,
+    pub load: (V3, V3),
     pub turn: [V3; 3],
 }
 
@@ -41,6 +42,11 @@ impl Body {
     pub fn kick(&mut self, at: V3, by: V3) {
         let r = sub(at, self.middle(&self.pose));
         (self.v, self.w) = (madd(self.v, by, self.light), add(self.w, self.bend(cross(r, by))));
+    }
+
+    pub fn bear(&mut self, at: V3, by: V3) {
+        let r = sub(at, self.middle(&self.pose));
+        self.load = (add(self.load.0, by), add(self.load.1, cross(r, by)));
     }
 
     fn travel(&mut self, move_: V3, turn: V3) {
