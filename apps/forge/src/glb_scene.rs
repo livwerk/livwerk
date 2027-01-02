@@ -107,9 +107,9 @@ pub fn read(g: &Glb, name: &str, split: bool, world: &dyn Fn(usize) -> Xf, notes
     if let Some(p) = gltf_phys::read(g, notes) {
         if split {
             bodies(g, &p, name, &mut out);
-            notes.push(format!("带着 {} 个刚体:形状按物体的包围盒或网格重定;关节、碰撞分组没带", p.motions.len()));
+            notes.push(format!("Has {} rigid bodies: their shapes follow the bounding box or mesh of the object; joints and collision groups were left out", p.motions.len()));
         } else {
-            notes.push("文件里有刚体:并成一个物体时丢掉,要留着用 split: true".into());
+            notes.push("The file has rigid bodies, which are lost when merging into one object. Use split: true to keep them".into());
         }
     }
     Ok(out)
@@ -217,7 +217,7 @@ impl Doc<'_> {
         for (id, v) in &st.phys {
             let (Some(&node), Some(ob)) = (self.of.get(id), st.objs.get(id)) else { continue };
             if ob.rig.is_some() || ob.follow.is_some() || ob.inst.len() > 1 {
-                warn.push(format!("{id}:带骨架的、跟着骨头的、实例物体不带刚体"));
+                warn.push(format!("{id}: skinned objects, objects that follow a bone and instances carry no rigid body"));
                 continue;
             }
             let kind = v["kind"].as_str().unwrap_or("dynamic");

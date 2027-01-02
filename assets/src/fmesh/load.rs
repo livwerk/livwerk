@@ -31,7 +31,7 @@ pub fn build(doc: Doc, dir: Option<&Path>) -> Result<Model, Bad> {
 }
 
 pub fn fit(m: &Model, make: bool, given: bool, cap: Option<u32>, err: f32) -> Result<Model, String> {
-    let s = m.scenery.as_ref().ok_or("不是场景块")?;
+    let s = m.scenery.as_ref().ok_or("Not a scene block")?;
     let total: usize = s.protos.iter().flat_map(|p| &p.pieces).map(|x| x.mesh.index_count() / 3).sum();
     let trim = |mesh: &Arc<StaticMesh>| -> Arc<StaticMesh> {
         let Some(h) = mesh.held() else { return mesh.clone() };

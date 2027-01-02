@@ -135,14 +135,14 @@ fn soup(g: &Glb, mesh: &Value, convex: bool) -> Result<Shape, String> {
             tris.extend(idx.chunks_exact(3).map(|t| [t[0] + base, t[2] + base, t[1] + base]).filter(|t| t.iter().all(|v| *v < end)));
         }
     }
-    if points.is_empty() || !convex && tris.is_empty() { Err("碰撞用的网格是空的".into()) } else { Ok(Shape::Mesh { points, tris, convex }) }
+    if points.is_empty() || !convex && tris.is_empty() { Err("The collision mesh is empty".into()) } else { Ok(Shape::Mesh { points, tris, convex }) }
 }
 
 fn shape(g: &Glb, geo: &Value) -> Result<Shape, String> {
     if let Some(m) = geo["mesh"].as_u64() {
-        return soup(g, g.arr("meshes").get(m as usize).ok_or("碰撞用的网格越界")?, geo["convexHull"].as_bool() == Some(true));
+        return soup(g, g.arr("meshes").get(m as usize).ok_or("The collision mesh is out of range")?, geo["convexHull"].as_bool() == Some(true));
     }
-    let s = geo["shape"].as_u64().and_then(|i| g.json["extensions"][SHAPES]["shapes"].get(i as usize)).ok_or("碰撞体没有形状")?;
+    let s = geo["shape"].as_u64().and_then(|i| g.json["extensions"][SHAPES]["shapes"].get(i as usize)).ok_or("The collider has no shape")?;
     let kind = s["type"].as_str().unwrap_or("");
     let p = &s[kind];
     let tall = || (f(&p["height"]).unwrap_or(0.5), f(&p["radiusTop"]).unwrap_or(0.25), f(&p["radiusBottom"]).unwrap_or(0.25));
@@ -158,7 +158,7 @@ fn shape(g: &Glb, geo: &Value) -> Result<Shape, String> {
             Shape::Cylinder { h, top, bottom }
         }
         "plane" => Shape::Plane { x: f(&p["sizeX"]), z: f(&p["sizeZ"]) },
-        _ => return Err(format!("碰撞形状 {kind} 不认")),
+        _ => return Err(format!("Collision shape {kind} is not supported")),
     })
 }
 
@@ -229,14 +229,14 @@ pub fn read(g: &Glb, notes: &mut Vec<String>) -> Option<Physics> {
             if e[key]["geometry"].is_object() {
                 match collider(g, node, &e[key], trigger) {
                     Ok(c) => out.colliders.push(c),
-                    Err(why) => notes.push(format!("节点 {node} 的碰撞体没接:{why}")),
+                    Err(why) => notes.push(format!("Node {node}: collider ignored: {why}")),
                 }
             }
         }
         if e["joint"].is_object() {
             match joint(g, node, &e["joint"]).filter(|j| j.other < count) {
                 Some(j) => out.joints.push(j),
-                None => notes.push(format!("节点 {node} 的关节不全:没接")),
+                None => notes.push(format!("Node {node}: incomplete joint ignored")),
             }
         }
     }

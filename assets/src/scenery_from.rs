@@ -63,7 +63,7 @@ fn decode_used(m: &Model) -> Result<Vec<Option<Arc<StaticTexture>>>, String> {
     let mut used: Vec<usize> = m.materials.iter().filter_map(|x| usize::try_from(x.base_image).ok()).chain(m.maps.iter().take(m.materials.len()).flatten().map(|x| x.1)).filter(|i| *i < m.images.len()).collect();
     used.sort_unstable();
     used.dedup();
-    let one = |i: usize| crate::shared::texture(&m.images[i].name, &m.images[i].bytes).map_err(|e| format!("贴图 {}:{e}(静态场景块的贴图要 PNG / JPG / KTX2)", m.images[i].name));
+    let one = |i: usize| crate::shared::texture(&m.images[i].name, &m.images[i].bytes).map_err(|e| format!("Texture {}: {e} (textures of a static scene block must be PNG, JPG or KTX2)", m.images[i].name));
     let mut out = vec![None; m.images.len()];
     for (i, t) in crate::crew::spread(&used, one) {
         out[i] = Some(t?);
@@ -93,10 +93,10 @@ pub fn base_leveled(m: &Model, make: bool, given: bool, cap: Option<u32>, err: f
     let mut stats = LodStats::default();
     let total: usize = m.parts.iter().map(|p| p.indices.len() / 3).sum();
     if m.scenery.is_some() {
-        return Err("这份素材已经是静态场景块".to_string());
+        return Err("This asset already is a static scene block".to_string());
     }
     let decoded = decode_used(m)?;
-    let tex = |i: usize| -> Result<Arc<StaticTexture>, String> { decoded.get(i).cloned().flatten().ok_or_else(|| format!("材质用了第 {i} 张图,素材里只有 {} 张", m.images.len())) };
+    let tex = |i: usize| -> Result<Arc<StaticTexture>, String> { decoded.get(i).cloned().flatten().ok_or_else(|| format!("A material uses image {i}, but the asset has only {}", m.images.len())) };
     let (mut textures, mut maps) = (Vec::new(), Vec::new());
     for (k, mat) in m.materials.iter().enumerate() {
         textures.push(if mat.base_image >= 0 { Some(tex(mat.base_image as usize)?) } else { None });
@@ -163,7 +163,7 @@ pub fn base_leveled(m: &Model, make: bool, given: bool, cap: Option<u32>, err: f
         let uv2: &[[f32; 2]] = m.uv2.get(pi).filter(|u| u.len() == n).map_or(&[], |u| &u[..]);
         let with2 = |sm: StaticMesh, u: &[[f32; 2]]| if u.is_empty() { Ok(sm) } else { sm.with_uv2(u) };
         let bend: &[u16] = m.extras.bend.get(pi).filter(|b| b.len() == n).map_or(&[], |b| &b[..]);
-        let bad = |e: String| format!("网格 {}:{e}", p.name);
+        let bad = |e: String| format!("Mesh {}: {e}", p.name);
         if pick > 0 {
             let (pp, nn, uu, u2, cc, top, rest, keep) = compact(&p.positions, &normals, &uvs, uv2, &p.colors, &levels, pick);
             let sm = StaticMesh::new(&pp, &nn, &uu, &cc, top).and_then(|sm| with2(sm, &u2)).map_err(bad)?;
@@ -198,7 +198,7 @@ pub fn base_leveled(m: &Model, make: bool, given: bool, cap: Option<u32>, err: f
         protos.push(StaticProto { name: p.name.clone(), pieces: vec![StaticPiece { mesh: Arc::new(mesh), material }] });
     }
     if protos.is_empty() {
-        return Err("这份素材里没有网格".to_string());
+        return Err("The asset has no mesh".to_string());
     }
     let mut out = Model::scenery(materials, Scenery { protos, placed, textures })?;
     out.scenery_maps = maps;
@@ -227,14 +227,14 @@ pub fn place(base: &Model, places: &[Mat4]) -> Result<Model, String> {
 }
 
 pub fn place_colored(base: &Model, places: &[Mat4], colors: &[[u8; 4]]) -> Result<Model, String> {
-    let s = base.scenery.as_ref().ok_or("place 要的是 base 变好的静态场景块")?;
+    let s = base.scenery.as_ref().ok_or("place needs a static scene block made by base")?;
     if places.is_empty() {
-        return Err("没给摆放(至少一份)".to_string());
+        return Err("No placements given (at least one)".to_string());
     }
     let mut placed = Vec::with_capacity(places.len() * s.placed.len());
     for (k, at) in places.iter().enumerate() {
         if !at.is_finite() || at.determinant() <= 0.0 {
-            return Err(format!("第 {k} 份摆放的矩阵不能用(行列式 {};要是有限的正数:不支持镜像)", at.determinant()));
+            return Err(format!("Placement {k} has an unusable matrix (determinant {}; must be finite and positive: mirroring is not supported)", at.determinant()));
         }
         for p in &s.placed {
             let own = Mat4::from_cols_array_2d(&[p.xf[0], p.xf[1], p.xf[2], [0.0, 0.0, 0.0, 1.0]]).transpose();

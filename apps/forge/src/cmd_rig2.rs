@@ -8,10 +8,10 @@ use engine_api::{ApiError, Registry, Value, json};
 use engine_core_mesh::v::*;
 
 pub fn clip_mats(st: &Stage, a: &Value, rn: &str) -> Result<Vec<Xf>, ApiError> {
-    let cn = a["clip"].as_str().ok_or_else(|| args::bad("clip", "要是片段名", &a["clip"]))?;
+    let cn = a["clip"].as_str().ok_or_else(|| args::bad("clip", "must be the name of a clip", &a["clip"]))?;
     let clip = st.clip(cn)?;
     if clip.rig != rn {
-        return Err(ApiError::bad_args(format!("片段 {cn} 是骨架 {} 上的,不是 {rn} 的", clip.rig)));
+        return Err(ApiError::bad_args(format!("Clip {cn} belongs to skeleton {}, not {rn}", clip.rig)));
     }
     let rig = st.rig(rn)?;
     Ok(rig.skin_mats(&clip.pose(rig, args::f(a, "time", 0.0))))
@@ -30,10 +30,10 @@ pub fn copy_robust(st: &mut Stage, a: &Value, src: &Obj, rn: &str, bones: &[u16]
     }
     let from_tris = if a["from_sel"].is_null() { None } else { Some(crate::sel::eval(st, &src.mesh, src.xf, &a["from_sel"])?) };
     if from_tris.as_ref().is_some_and(|m| !m.iter().any(|x| *x)) {
-        return Err(args::bad("from_sel", "一个面都没选中", &a["from_sel"]).with("mats", src.mesh.mats.clone()));
+        return Err(args::bad("from_sel", "No face is selected", &a["from_sel"]).with("mats", src.mesh.mats.clone()));
     }
     if body.nt() == 0 {
-        return Err(ApiError::bad_args(format!("物体 {from} 没有三角形")));
+        return Err(ApiError::bad_args(format!("Object {from} has no triangles")));
     }
     let o = wtransfer::Opts { max_dist: if a["max_dist"].is_null() { f32::INFINITY } else { args::pos(a, "max_dist", 0.03)? }, min_dot: args::f(a, "min_dot", 0.0), from_tris: from_tris.as_deref(), bones };
     let ob = st.obj_mut(id)?;
@@ -52,7 +52,7 @@ pub fn register(reg: &mut Registry) {
         let id = args::s(a, "id", "");
         let ob = st.obj(id)?;
         let Some(rn) = ob.rig.clone().filter(|_| ob.mesh.skinned()) else {
-            return Err(ApiError::bad_args(format!("物体 {id} 还没蒙皮")).hint("先 rig.copy(带 clip)或 rig.skin"));
+            return Err(ApiError::bad_args(format!("Object {id} is not skinned yet")).hint("Run rig.copy (with clip) or rig.skin first"));
         };
         let mats = clip_mats(st, a, &rn)?;
         let ob = st.obj_mut(id)?;
@@ -76,10 +76,10 @@ pub fn register(reg: &mut Registry) {
         let (id, tid) = (args::s(a, "id", ""), args::s(a, "target", ""));
         let ob = st.obj(id)?;
         let Some(rn) = ob.rig.clone().filter(|_| ob.mesh.skinned()) else {
-            return Err(ApiError::bad_args(format!("物体 {id} 还没蒙皮")).hint("要一个带骨架和蒙皮的角色(file.load 读进来的,或者 rig.skin 过的)"));
+            return Err(ApiError::bad_args(format!("Object {id} is not skinned yet")).hint("Needs a character with a skeleton and weights (from file.load, or after rig.skin)"));
         };
         let rig = st.rig(&rn)?.clone();
-        let find = |name: &str| rig.find(name).ok_or_else(|| ApiError::not_found(format!("骨架 {rn} 里没有骨 {name}")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()));
+        let find = |name: &str| rig.find(name).ok_or_else(|| ApiError::not_found(format!("Skeleton {rn} has no bone {name}")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()));
         let root = if a["root"].is_null() { 0 } else { find(args::s(a, "root", ""))? };
         let mut local = rig.rest_local();
         let mut fixed = vec![false; rig.bones.len()];
@@ -108,7 +108,7 @@ pub fn register(reg: &mut Registry) {
         let stride = cand.len().div_ceil(args::u(a, "samples", 20000).max(100) as usize).max(1);
         let samples: Vec<rigfit::Sample> = cand.iter().step_by(stride).map(|&v| rigfit::Sample { pos: ob.xf.point(m.pos[v]), nrm: ob.xf.normal(m.nrm[v]), joints: m.joints[v], weights: m.weights[v], attract: attract[v] }).collect();
         if samples.is_empty() {
-            return Err(ApiError::bad_args("attract / hinge 一个面都没选中"));
+            return Err(ApiError::bad_args("attract / hinge selects no face"));
         }
         let fit: Vec<usize> = if a["bones"].is_null() {
             let mut share = vec![0f32; rig.bones.len()];
@@ -140,7 +140,7 @@ pub fn register(reg: &mut Registry) {
         let tgt = st.obj(tid)?;
         let soup: Vec<[V3; 3]> = (0..tgt.mesh.nt()).map(|t| tgt.mesh.tri_pos(t).map(|p| tgt.xf.point(p))).collect();
         if soup.is_empty() {
-            return Err(ApiError::bad_args(format!("目标 {tid} 没有三角形")));
+            return Err(ApiError::bad_args(format!("Target {tid} has no triangles")));
         }
         let scale = args::b(a, "scale", true);
         let bbox = |it: &mut dyn Iterator<Item = V3>| it.fold(([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]), |(lo, hi), p| (vmin(lo, p), vmax(hi, p)));

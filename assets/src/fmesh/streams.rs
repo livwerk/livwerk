@@ -39,7 +39,7 @@ pub fn read(f: &Frame, meshes: &mut [Packed]) -> Result<(), Bad> {
         }
         let b = Blocks::read(f.need(tag)?, PARTS[k])?;
         if b.count != want {
-            return Err(Bad::broken(format!("{} 段的个数对不上", String::from_utf8_lossy(*tag))));
+            return Err(Bad::broken(format!("section {} has the wrong count", String::from_utf8_lossy(*tag))));
         }
         b.fill(meshes.iter_mut().flat_map(|m| {
             let own = m.own_uv2;
@@ -50,7 +50,7 @@ pub fn read(f: &Frame, meshes: &mut [Packed]) -> Result<(), Bad> {
         }))?;
     }
     if meshes.iter().flat_map(|m| &m.chunks).filter(|c| c.kind == RAW).any(|c| (0..c.n).any(|i| c.position(i).iter().any(|x| !x.is_finite()))) {
-        return Err(Bad::broken("顶点里有不是有限的数"));
+        return Err(Bad::broken("a vertex holds a number that is not finite"));
     }
     corners(f, meshes)
 }
@@ -58,7 +58,7 @@ pub fn read(f: &Frame, meshes: &mut [Packed]) -> Result<(), Bad> {
 fn corners(f: &Frame, meshes: &mut [Packed]) -> Result<(), Bad> {
     let b = Blocks::read(f.need(b"INDX")?, 2)?;
     if b.count != meshes.iter().flat_map(|m| &m.chunks).map(total).sum::<usize>() {
-        return Err(Bad::broken("索引的个数对不上"));
+        return Err(Bad::broken("wrong number of indices"));
     }
     b.fill(meshes.iter_mut().flat_map(|m| m.chunks.iter_mut()).map(|c| {
         let n = total(c) * 2;
@@ -69,7 +69,7 @@ fn corners(f: &Frame, meshes: &mut [Packed]) -> Result<(), Bad> {
         for l in &c.levels {
             let s = &c.index[l.first as usize * 2..(l.first + l.count) as usize * 2];
             if s.chunks_exact(2).map(|x| u16::from_le_bytes([x[0], x[1]]) as u32).max().is_some_and(|m| m >= l.verts) {
-                return Err(Bad::broken("索引越界"));
+                return Err(Bad::broken("index out of range"));
             }
         }
     }

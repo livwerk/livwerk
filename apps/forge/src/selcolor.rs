@@ -48,18 +48,18 @@ fn range(v: &Value, key: &str, hi: f32) -> Result<Option<(f32, f32)>, String> {
     if v[key].is_null() {
         return Ok(None);
     }
-    let r = v[key].as_array().filter(|r| r.len() == 2).ok_or_else(|| format!("的 color.{key} 要写成 [下限, 上限](null = 不限)"))?;
+    let r = v[key].as_array().filter(|r| r.len() == 2).ok_or_else(|| format!("color.{key} must be [min, max] (null = no limit)"))?;
     Ok(Some((r[0].as_f64().map_or(0.0, |x| x as f32), r[1].as_f64().map_or(hi, |x| x as f32))))
 }
 
 pub fn tris(st: &Stage, m: &Mesh, v: &Value) -> Result<Vec<bool>, String> {
-    let o = v.as_object().ok_or("的 color 要写成 {h?: [下限, 上限], s?: [下限, 上限], v?: [下限, 上限]}")?;
+    let o = v.as_object().ok_or("color must be {h?: [min, max], s?: [min, max], v?: [min, max]}")?;
     if let Some(k) = o.keys().find(|k| !["h", "s", "v"].contains(&k.as_str())) {
-        return Err(format!("的 color 里不认识 {k}(认 h、s、v)"));
+        return Err(format!("color does not know {k} (use h, s, v)"));
     }
     let (h, s, val) = (range(v, "h", 360.0)?, range(v, "s", 1.0)?, range(v, "v", 1.0)?);
     if h.is_none() && s.is_none() && val.is_none() {
-        return Err("的 color 里 h、s、v 至少给一项".into());
+        return Err("color needs at least one of h, s, v".into());
     }
     let inside = |r: Option<(f32, f32)>, x: f32| r.is_none_or(|(lo, hi)| x >= lo && x <= hi);
     Ok(tri_colors(st, m).into_iter().map(|c| {

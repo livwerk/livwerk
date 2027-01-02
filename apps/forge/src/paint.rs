@@ -178,7 +178,7 @@ fn strokes(a: &Value) -> Result<Value, ApiError> {
         None => vec![44.0, 22.0, 11.0, 6.0, 3.2],
     };
     if sizes.is_empty() || sizes.iter().any(|r| *r < 1.0 || *r > 400.0) {
-        return Err(args::bad("brushes", "要从大到小的笔宽(半径,像素),每个 1 … 400", &a["brushes"]));
+        return Err(args::bad("brushes", "must be brush radii in pixels from large to small, each 1 … 400", &a["brushes"]));
     }
     let (care, load_, wet, vary) = (args::f(a, "care", 0.06), args::f(a, "load", 1.0), args::f(a, "wet", 0.22), args::f(a, "vary", 0.05));
     let ground = args::color(a, "ground", [0.42, 0.31, 0.21, 1.0])?;

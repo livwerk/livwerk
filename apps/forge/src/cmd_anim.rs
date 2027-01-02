@@ -17,11 +17,11 @@ pub fn limbs_pub(rig: &Rig, v: &Value, key: &str) -> Result<Vec<Limb>, ApiError>
 }
 
 fn limbs(rig: &Rig, v: &Value, key: &str) -> Result<Vec<Limb>, ApiError> {
-    let list = v[key].as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad(key, "要是至少一项的列表", &v[key]))?;
+    let list = v[key].as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad(key, "must be a list with at least one entry", &v[key]))?;
     let mut out = Vec::new();
     for g in list {
         let end = args::s(g, "end", "");
-        let e = rig.find(end).ok_or_else(|| ApiError::not_found(format!("骨架里没有骨 {end}")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()))?;
+        let e = rig.find(end).ok_or_else(|| ApiError::not_found(format!("The skeleton has no bone {end}")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()))?;
         let chain = ik::chain_of(rig, e, args::u(g, "bones", 2).clamp(1, 16) as usize);
         let pole = if g["pole"].is_array() { Some(args::v3(g, "pole", [0.0; 3])?) } else { None };
         out.push(Limb { chain, pole });
@@ -82,7 +82,7 @@ pub fn register(reg: &mut Registry) {
         let pins: Vec<Option<V3>> = goals.iter().zip(&ls).map(|(g, l)| g["pin"].as_f64().map(|t| rig.world(&base_pose(&rig, base.as_ref(), t as f32))[*l.chain.last().unwrap()].t)).collect();
         let tracks: Vec<Option<Vec<(f32, V3)>>> = goals.iter().map(|g| vkeys(&g["target"])).collect();
         if goals.iter().zip(&tracks).zip(&pins).any(|((_, t), p)| t.is_none() && p.is_none()) {
-            return Err(args::bad("goals", "里每个目标要给 target(轨迹)或 pin(钉在哪一时刻的位置)", &a["goals"]));
+            return Err(args::bad("goals", "needs target (a path) or pin (hold the position of a moment) for every goal", &a["goals"]));
         }
         let mut miss = 0f32;
         let frames: Vec<Vec<Local>> = times.iter().map(|&t| {

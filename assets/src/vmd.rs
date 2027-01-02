@@ -31,9 +31,9 @@ fn name(raw: &[u8]) -> String {
 
 pub fn read(bytes: &[u8]) -> Result<Vmd, String> {
     if !is_vmd(bytes) {
-        return Err("不是 VMD 文件(开头不是 \"Vocaloid Motion Data\")".into());
+        return Err("Not a VMD file (it does not start with \"Vocaloid Motion Data\")".into());
     }
-    let take = |o: usize, n: usize| bytes.get(o..o + n).ok_or_else(|| format!("VMD 读到第 {o} 字节处越界(文件共 {} 字节)", bytes.len()));
+    let take = |o: usize, n: usize| bytes.get(o..o + n).ok_or_else(|| format!("The VMD ends at byte {o} ({} bytes in total)", bytes.len()));
     let u32_at = |o: usize| take(o, 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
     let f32_at = |o: usize| take(o, 4).map(|b| f32::from_le_bytes(b.try_into().unwrap()));
     let new = bytes.starts_with(b"Vocaloid Motion Data 0002");
@@ -43,7 +43,7 @@ pub fn read(bytes: &[u8]) -> Result<Vmd, String> {
     let n = u32_at(o)? as usize;
     o += 4;
     if n > bytes.len() / 111 + 1 {
-        return Err(format!("VMD 说有 {n} 个骨的关键帧,文件放不下"));
+        return Err(format!("The VMD claims {n} bone keyframes, more than the file can hold"));
     }
     let mut bones = Vec::with_capacity(n);
     for _ in 0..n {

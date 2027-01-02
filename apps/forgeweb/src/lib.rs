@@ -66,14 +66,14 @@ pub extern "C" fn boot(ptr: *mut u8, len: usize) -> usize {
 #[unsafe(export_name = "forge_start")]
 pub extern "C" fn start(ptr: *mut u8, len: usize) -> usize {
     let ask = asked(ptr, len);
-    tell(RUN.with(|r| r.borrow_mut().as_mut().map_or_else(|| Err("还没有起好".into()), |run| run.start(&ask))))
+    tell(RUN.with(|r| r.borrow_mut().as_mut().map_or_else(|| Err("Not started yet".into()), |run| run.start(&ask))))
 }
 
 #[unsafe(export_name = "forge_link")]
 pub extern "C" fn link(ptr: *mut u8, len: usize) -> usize {
     let ask = asked(ptr, len);
     let (spec, from) = (ask["spec"].as_str().unwrap_or_default(), Path::new(ask["from"].as_str().unwrap_or_default()));
-    tell(engine_jsweb::with(|b| web::link(b, spec, from)).unwrap_or_else(|| Err("还没有起好".into())))
+    tell(engine_jsweb::with(|b| web::link(b, spec, from)).unwrap_or_else(|| Err("Not started yet".into())))
 }
 
 #[unsafe(export_name = "forge_linked")]
@@ -84,7 +84,7 @@ pub extern "C" fn linked() -> usize {
 #[unsafe(export_name = "forge_call")]
 pub extern "C" fn call(name: *mut u8, name_len: usize, args: *mut u8, args_len: usize) -> usize {
     let (name, args) = (text(name, name_len), text(args, args_len));
-    give(engine_jsweb::with(|b| b.call(&name, &args)).unwrap_or_else(|| json!({"err": {"code": "closed", "msg": "这一次已经跑完了"}}).to_string()))
+    give(engine_jsweb::with(|b| b.call(&name, &args)).unwrap_or_else(|| json!({"err": {"code": "closed", "msg": "This run has already finished"}}).to_string()))
 }
 
 #[unsafe(export_name = "forge_log")]

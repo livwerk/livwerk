@@ -32,7 +32,7 @@ fn arm_json(a: &Arm, acts: &[Act], users: &[String]) -> Value {
     let (solved, fk) = (a.solved(), a.fk_ok());
     let deform: Vec<usize> = (0..a.bones.len()).filter(|i| a.bones[*i].deform()).collect();
     let cons = tally(a.chans.iter().flatten().flat_map(|c| c.cons.iter().filter(|x| x.on()).map(|x| con_name(x.ty))));
-    let rot = tally(a.chans.iter().flatten().map(|c| match c.rotmode { 0 => "四元数", -1 => "轴角", _ => "欧拉" }));
+    let rot = tally(a.chans.iter().flatten().map(|c| match c.rotmode { 0 => "quaternion", -1 => "axis angle", _ => "Euler" }));
     let scale_modes = tally(a.bones.iter().filter(|x| x.inherit_scale != 0).map(|x| x.inherit_scale));
     json!({
         "object": a.ob_name, "data": a.data_name, "bones": a.bones.len(), "deform_bones": deform.len(),
@@ -45,7 +45,7 @@ fn arm_json(a: &Arm, acts: &[Act], users: &[String]) -> Value {
         "bbone": a.bones.iter().filter(|x| x.segments > 1).count(),
         "no_inherit_rotation": a.bones.iter().filter(|x| x.flag & blend_rig::BONE_HINGE != 0).count(),
         "no_local_location": a.bones.iter().filter(|x| x.flag & blend_rig::BONE_NO_LOCAL_LOCATION != 0).count(),
-        "inherit_scale_modes": scale_modes.into_iter().map(|(k, n)| (match k { 1 => "修切变", 2 => "平均", 3 => "不继承", 4 => "不继承(老)", 5 => "对齐", _ => "别的" }.to_string(), n)).collect::<BTreeMap<_, _>>(),
+        "inherit_scale_modes": scale_modes.into_iter().map(|(k, n)| (match k { 1 => "fix shear", 2 => "average", 3 => "none", 4 => "none (legacy)", 5 => "aligned", _ => "other" }.to_string(), n)).collect::<BTreeMap<_, _>>(),
         "rotation_modes": rot,
         "world": a.world.is_some(),
         "action": a.action.and_then(|(addr, slot)| acts.iter().find(|x| x.addr == addr).map(|x| json!({"name": x.name, "slot": slot}))),
@@ -61,10 +61,10 @@ fn act_json(a: &Act, arms: &[Arm]) -> Value {
         let kind = match bone_path(&c.path) {
             Some((name, prop)) => {
                 bones.insert(name);
-                if is_xform(prop) { format!("骨.{prop}") } else { "骨的别的属性".to_string() }
+                if is_xform(prop) { format!("bone.{prop}") } else { "another bone property".to_string() }
             }
-            None if matches!(c.path.as_str(), "location" | "rotation_euler" | "rotation_quaternion" | "scale") => format!("物体.{}", c.path),
-            None => "别的".to_string(),
+            None if matches!(c.path.as_str(), "location" | "rotation_euler" | "rotation_quaternion" | "scale") => format!("object.{}", c.path),
+            None => "other".to_string(),
         };
         *by_prop.entry(kind).or_insert(0) += 1;
         for k in &c.keys {
@@ -80,7 +80,7 @@ fn act_json(a: &Act, arms: &[Arm]) -> Value {
         "name": a.name, "layered": a.layered, "layers": a.layers, "strips": a.strips, "slots": a.slots.iter().map(|s| json!({"handle": s.0, "name": s.1})).collect::<Vec<_>>(),
         "curves": a.curves.len(), "by_property": by_prop, "bones": bones.len(),
         "frames": if lo <= hi { json!([lo, hi]) } else { Value::Null },
-        "keys": {"台阶": interp[0], "直线": interp[1], "贝塞尔": interp[2], "缓动型(按直线算)": interp[3]},
+        "keys": {"stepped": interp[0], "linear": interp[1], "Bezier": interp[2], "easing (treated as linear)": interp[3]},
         "sampled_curves": a.curves.iter().filter(|c| !c.samples.is_empty()).count(),
         "curves_with_modifiers": a.curves.iter().filter(|c| c.mods > 0).count(), "muted_curves": a.curves.iter().filter(|c| c.muted).count(),
         "assigned_to": assigned, "matches": guess.map(|g| json!({"armature": g.1, "bones": g.0})),
@@ -135,7 +135,7 @@ pub fn curves(b: &Blend, a: &Value) -> Result<Value, ApiError> {
     let name = crate::args::s(a, "action", "");
     let frames = crate::args::floats(a, "frames");
     let acts = blend_anim::actions(b)?;
-    let act = acts.iter().find(|x| x.name == name).ok_or_else(|| ApiError::not_found(format!("没有动作 {name}")).with("actions", acts.iter().map(|x| x.name.clone()).collect::<Vec<_>>()))?;
+    let act = acts.iter().find(|x| x.name == name).ok_or_else(|| ApiError::not_found(format!("No action {name}")).with("actions", acts.iter().map(|x| x.name.clone()).collect::<Vec<_>>()))?;
     let list: Vec<Value> = act
         .curves
         .iter()
@@ -147,13 +147,13 @@ pub fn curves(b: &Blend, a: &Value) -> Result<Value, ApiError> {
 pub fn poses(b: &Blend, a: &Value) -> Result<Value, ApiError> {
     let arms = blend_rig::armatures(b)?;
     let name = crate::args::s(a, "armature", "");
-    let arm = arms.iter().find(|x| x.ob_name == name).ok_or_else(|| ApiError::not_found(format!("没有骨架物体 {name}")).with("armatures", arms.iter().map(|x| x.ob_name.clone()).collect::<Vec<_>>()))?;
+    let arm = arms.iter().find(|x| x.ob_name == name).ok_or_else(|| ApiError::not_found(format!("No armature object {name}")).with("armatures", arms.iter().map(|x| x.ob_name.clone()).collect::<Vec<_>>()))?;
     let acts = blend_anim::actions(b)?;
     let an = crate::args::s(a, "action", "");
     let act = if an.is_empty() {
         arm.action.and_then(|x| acts.iter().find(|c| c.addr == x.0))
     } else {
-        Some(acts.iter().find(|c| c.name == an).ok_or_else(|| ApiError::not_found(format!("没有动作 {an}")))?)
+        Some(acts.iter().find(|c| c.name == an).ok_or_else(|| ApiError::not_found(format!("No action {an}")))?)
     };
     let slot = match (act, arm.action) {
         (Some(c), Some((addr, s))) if c.addr == addr && c.layered => Some(s),

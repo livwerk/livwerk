@@ -264,7 +264,7 @@ fn shader_colors(p: &Prim, mat: Option<&str>, out: &mut HashMap<String, [f32; 3]
 }
 
 pub fn read(bytes: &[u8], id: &str) -> Result<crate::glb_in::Loaded, ApiError> {
-    let text = std::str::from_utf8(bytes).map_err(|_| bad("USD 文本不是 UTF-8"))?;
+    let text = std::str::from_utf8(bytes).map_err(|_| bad("The USD text is not UTF-8"))?;
     let text = strip(text);
     let head = &text[..text.find("def ").unwrap_or(text.len())];
     let meta = |k: &str| head.split(k).nth(1).map(|x| x.split('\n').next().unwrap_or("").to_string());
@@ -280,7 +280,7 @@ pub fn read(bytes: &[u8], id: &str) -> Result<crate::glb_in::Loaded, ApiError> {
         walk(p, Xf::ID, &mut cx);
     }
     if cx.out.nt() == 0 {
-        return Err(bad("USD 里没有能读的 Mesh"));
+        return Err(bad("The USD has no readable Mesh"));
     }
     let mut m = cx.out;
     if cx.count > 0 {

@@ -3,13 +3,13 @@ use crate::img::Rgba;
 use basisu::{DecodeFlags, TargetFormat, Transcoder};
 
 fn bad(e: basisu::Error) -> String {
-    format!("Basis Universal 转不了:{e:?}")
+    format!("Cannot convert Basis Universal: {e:?}")
 }
 
 fn open(b: &[u8]) -> Result<Transcoder<'_>, String> {
     let t = Transcoder::new(b).map_err(bad)?;
     if t.is_video() || t.face_count() > 1 {
-        return Err("Basis Universal 只认平面贴图(不认视频、立方体贴图)".into());
+        return Err("Basis Universal is supported only for flat textures (no video or cube maps)".into());
     }
     Ok(t)
 }
@@ -23,7 +23,7 @@ pub(super) fn decode(b: &[u8]) -> Result<Rgba, String> {
     let (width, height) = t.base_dimensions();
     let data = t.transcode(0, TargetFormat::Rgba32, DecodeFlags::NONE).map_err(bad)?;
     if data.len() != (width * height * 4) as usize {
-        return Err(format!("Basis Universal 转出来 {} 字节,要 {}", data.len(), width * height * 4));
+        return Err(format!("Basis Universal gave {} bytes, expected {}", data.len(), width * height * 4));
     }
     Ok(Rgba { width, height, data })
 }

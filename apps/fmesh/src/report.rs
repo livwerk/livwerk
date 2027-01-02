@@ -29,7 +29,7 @@ pub fn same(a: &[u8], b: &[u8]) -> Result<(), String> {
     };
     let ((va, a), (vb, b)) = (bare(a)?, bare(b)?);
     println!("SAME 主版本 {va} 和 {vb}:解开后的顶点、索引、材质、贴图表、摆放{}", if a == b { "逐字节一样" } else { "不一样" });
-    if a == b { Ok(()) } else { Err("内容不一样".into()) }
+    if a == b { Ok(()) } else { Err("The contents differ".into()) }
 }
 
 pub fn fresh(b: &[u8], glb: &std::path::Path) -> Result<(), String> {
@@ -50,7 +50,7 @@ pub fn brief(path: &std::path::Path) -> Result<(), String> {
         parts.iter().map(|[mesh, _]| d.meshes[*mesh as usize].levels[0].triangles as u64).sum()
     }).collect();
     let placed = d.placed.iter().try_fold(0u64, |sum, p| sum.checked_add(per_proto[p.proto as usize]))
-        .ok_or_else(|| "摆放三角形总数溢出".to_string())?;
+        .ok_or_else(|| "Total of placed triangles overflows".to_string())?;
     let out = serde_json::json!({
         "path": path.to_string_lossy(), "major": d.major, "minor": d.minor, "bytes": d.bytes,
         "materials": d.mats.len(), "textures": d.texs.len(), "protos": d.protos.len(),
@@ -79,7 +79,7 @@ fn print_manifest(path: &std::path::Path, page: Option<(&str, usize, usize)>) ->
         let rows = if let Some((only, offset, limit)) = page {
             if only != name { return Ok(()); }
             let total = rows.len();
-            let tail = rows.get(offset..).ok_or_else(|| format!("--offset {offset} 超出 {name} 总数 {total}"))?;
+            let tail = rows.get(offset..).ok_or_else(|| format!("--offset {offset} is beyond {name}, which has {total}"))?;
             out["offset"] = json!(offset);
             out["total"] = json!(total);
             &tail[..limit.min(tail.len())]

@@ -62,10 +62,10 @@ pub fn read(bytes: &[u8], name: &str, split: bool) -> Result<Loaded, ApiError> {
     let tex_name = |i: usize| format!("{name}.tex{i}");
     for (i, t) in g.arr("textures").iter().enumerate() {
         let src = t["source"].as_u64().or_else(|| t["extensions"]["KHR_texture_basisu"]["source"].as_u64());
-        let img = src.and_then(|s| g.arr("images").get(s as usize)).ok_or_else(|| bad(format!("贴图 {i} 没有图")))?;
-        let view = img["bufferView"].as_u64().ok_or_else(|| bad(format!("贴图 {i} 的图不在文件里(只认内嵌的图)")))?;
+        let img = src.and_then(|s| g.arr("images").get(s as usize)).ok_or_else(|| bad(format!("Texture {i} has no image")))?;
+        let view = img["bufferView"].as_u64().ok_or_else(|| bad(format!("The image of texture {i} is not in the file (only embedded images are supported)")))?;
         let (data, _) = g.view(view as usize).map_err(bad)?;
-        let im = engine_assets::img::decode(data).map_err(|e| bad(format!("贴图 {i}:{e}")))?;
+        let im = engine_assets::img::decode(data).map_err(|e| bad(format!("Texture {i}: {e}")))?;
         out.texs.push((tex_name(i), Tex { w: im.width, h: im.height, px: im.data, srgb: srgb[i] }));
     }
     let mat_name = |i: usize| -> String {
@@ -195,11 +195,11 @@ pub fn read(bytes: &[u8], name: &str, split: bool) -> Result<Loaded, ApiError> {
                 continue;
             }
             if prim["mode"].as_u64().unwrap_or(4) != 4 {
-                return Err(bad(format!("节点 {ni} 的第 {} 份网格不是三角形列表", pi + 1)));
+                return Err(bad(format!("Node {ni}: mesh part {} is not a triangle list", pi + 1)));
             }
             let at = &prim["attributes"];
             let acc = |key: &str| at[key].as_u64().map(|i| i as usize);
-            let (_, pos) = g.floats(acc("POSITION").ok_or_else(|| bad("网格没有 POSITION"))?).map_err(bad)?;
+            let (_, pos) = g.floats(acc("POSITION").ok_or_else(|| bad("The mesh has no POSITION"))?).map_err(bad)?;
             let nv = pos.len() / 3;
             let nrm = match acc("NORMAL") {
                 Some(i) => Some(g.floats(i).map_err(bad)?.1),
@@ -223,7 +223,7 @@ pub fn read(bytes: &[u8], name: &str, split: bool) -> Result<Loaded, ApiError> {
                 None => (0..nv as u32).collect(),
             };
             if idx.iter().any(|i| *i as usize >= nv) {
-                return Err(bad("网格的索引越界"));
+                return Err(bad("Mesh index out of range"));
             }
             let mat = part.mat(&prim["material"].as_u64().map(|i| mat_name(i as usize)).unwrap_or_else(|| "default".into()));
             let base = part.nv() as u32;
@@ -296,7 +296,7 @@ pub fn read(bytes: &[u8], name: &str, split: bool) -> Result<Loaded, ApiError> {
             out.objs.push((format!("{name}.{nn}"), o));
         } else {
             if rig_name.is_some() && merged_rig.is_some() && merged_rig != rig_name {
-                out.notes.push("文件里有几副骨架,并成一个物体时只认第一副:要分开用 split".into());
+                out.notes.push("The file has several skeletons. Merged into one object, only the first is used; split keeps them apart".into());
             }
             merged_rig = merged_rig.or(rig_name);
             if spots.is_empty() { merged.append(&part, Xf::ID) } else { spots.into_iter().for_each(|x| merged.append(&part, x)) }
@@ -366,7 +366,7 @@ pub fn read(bytes: &[u8], name: &str, split: bool) -> Result<Loaded, ApiError> {
     out.objs.retain(|o| o.1.mesh.nt() > 0 || !o.1.mesh.pos.is_empty());
     out.extra = crate::glb_scene::read(&g, name, split, &world, &mut out.notes)?;
     if out.objs.iter().all(|o| o.1.mesh.nt() == 0) && out.extra.clouds.is_empty() {
-        return Err(bad("文件里没有网格"));
+        return Err(bad("The file has no mesh"));
     }
     Ok(out)
 }

@@ -64,13 +64,13 @@ pub fn register(reg: &mut Registry) {
 
     reg.command("film.shot", "拍一个镜头存成视频(shot(…) 用的)", |ctx, a| {
         let st = ctx.get::<Stage>();
-        let (set, view) = st.looks.get(args::u(&a["look"], "look", 0) as usize).cloned().ok_or_else(|| ApiError::bad_args("先 film.mark"))?;
+        let (set, view) = st.looks.get(args::u(&a["look"], "look", 0) as usize).cloned().ok_or_else(|| ApiError::bad_args("Run film.mark first"))?;
         crate::reel::shoot(st, (*set).clone(), view, &mark(&set), a)
     }).open().inner().readonly();
 
     reg.command("film.meter", "量一个镜头开头有多亮,几个镜头用同一个曝光基准(shot(…) 用的)", |ctx, a| {
         let st = ctx.get::<Stage>();
-        let (set, view) = st.looks.get(args::u(&a["look"], "look", 0) as usize).cloned().ok_or_else(|| ApiError::bad_args("先 film.mark"))?;
+        let (set, view) = st.looks.get(args::u(&a["look"], "look", 0) as usize).cloned().ok_or_else(|| ApiError::bad_args("Run film.mark first"))?;
         crate::reel::probe(st, (*set).clone(), view, a)
     }).open().inner().readonly();
 
@@ -80,7 +80,7 @@ pub fn register(reg: &mut Registry) {
         let path = args::path(a, "path")?;
         let l: Vec<Bit> = a["shots"].as_array().into_iter().flatten().map(|s| Bit { path: args::s(s, "path", "").into(), secs: args::f(s, "secs", 1.0), fade: args::f(s, "fade", 0.0), from: s["from"].as_f64().map(|x| x as f32) }).collect();
         if l.is_empty() {
-            return Err(args::bad("shots", "一个镜头也没有", &a["shots"]));
+            return Err(args::bad("shots", "No shots", &a["shots"]));
         }
         let s = &a["sound"];
         let sound = s["path"].as_str().map(|p| (p, args::f(s, "from", 0.0), args::f(s, "gain", 1.0)));

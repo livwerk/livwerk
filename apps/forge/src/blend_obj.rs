@@ -220,7 +220,7 @@ impl<'a> Scene<'a> {
                 Some(bm::mul(&pw, &t))
             }
             _ => {
-                self.odd.borrow_mut().insert(format!("{}(挂在父物体的顶点上)", o.name));
+                self.odd.borrow_mut().insert(format!("{} (parented to a vertex)", o.name));
                 None
             }
         }
@@ -236,7 +236,7 @@ impl<'a> Scene<'a> {
         let o = self.ob(addr)?;
         self.wbusy.borrow_mut().push(addr);
         if o.constraints > 0 {
-            self.odd.borrow_mut().insert(format!("{}(物体自己带约束,没算)", o.name));
+            self.odd.borrow_mut().insert(format!("{} (has constraints of its own, not evaluated)", o.name));
         }
         let local = self.local(addr, &o);
         let m = if o.parent != 0 { self.parent_mat(&o).map(|p| bm::mul(&bm::mul(&p, &o.parentinv), &local)) } else { Some(local) };

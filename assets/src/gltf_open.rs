@@ -47,7 +47,7 @@ fn put(bin: &mut Vec<u8>, bytes: &[u8]) -> Result<usize, String> {
         bin.push(0);
     }
     if bin.len() + bytes.len() > MOST {
-        return Err("解开之后超过 2 GB".into());
+        return Err("More than 2 GB after decompression".into());
     }
     bin.extend_from_slice(bytes);
     Ok(bin.len() - bytes.len())
@@ -58,13 +58,13 @@ fn meshopt(json: &mut Value, bin: &mut Cow<[u8]>) -> Result<(), String> {
     for i in 0..list(json, "bufferViews").len() {
         let Some(e) = find(&json["bufferViews"][i]) else { continue };
         if num(&e["buffer"]) != 0 {
-            return Err(format!("bufferView {i}:meshopt 压过的数据不在 GLB 自己的二进制块里"));
+            return Err(format!("bufferView {i}: its meshopt data is not in the binary chunk of the GLB"));
         }
         let (off, len, stride, count) = (num(&e["byteOffset"]), num(&e["byteLength"]), num(&e["byteStride"]), num(&e["count"]));
         if count.checked_mul(stride).is_none_or(|n| n > MOST) {
-            return Err(format!("bufferView {i}:解开之后太大"));
+            return Err(format!("bufferView {i}: too large after decompression"));
         }
-        let src = off.checked_add(len).and_then(|end| bin.get(off..end)).ok_or_else(|| format!("bufferView {i} 越界"))?;
+        let src = off.checked_add(len).and_then(|end| bin.get(off..end)).ok_or_else(|| format!("bufferView {i} is out of range"))?;
         let mode = e["mode"].as_str().unwrap_or("");
         let out = crate::meshopt_dec::decode(src, count, stride, mode, e["filter"].as_str().unwrap_or("NONE")).map_err(|e| format!("bufferView {i}:{e}"))?;
         let at = put(bin.to_mut(), &out)?;
@@ -90,26 +90,26 @@ fn packed(values: &[f32], ct: u64) -> Vec<u8> {
 
 fn draco_prim(json: &mut Value, bin: &mut Cow<[u8]>, prim: &mut Value) -> Result<(), String> {
     let e = prim["extensions"][DRACO].clone();
-    let v = list(json, "bufferViews").get(num(&e["bufferView"])).cloned().ok_or("Draco 的 bufferView 越界")?;
+    let v = list(json, "bufferViews").get(num(&e["bufferView"])).cloned().ok_or("Draco bufferView out of range")?;
     let (off, len) = (num(&v["byteOffset"]), num(&v["byteLength"]));
-    let src = off.checked_add(len).and_then(|end| bin.get(off..end)).ok_or("Draco 的数据越界")?;
+    let src = off.checked_add(len).and_then(|end| bin.get(off..end)).ok_or("Draco data out of range")?;
     let mut mesh = draco_core::Mesh::new();
-    draco_core::MeshDecoder::new().decode(&mut draco_core::DecoderBuffer::new(src), &mut mesh).map_err(|e| format!("Draco 解不开:{e}"))?;
+    draco_core::MeshDecoder::new().decode(&mut draco_core::DecoderBuffer::new(src), &mut mesh).map_err(|e| format!("Cannot decompress Draco: {e}"))?;
     let n = mesh.num_points();
     let mut add = |bin: &mut Cow<[u8]>, bytes: &[u8], count: usize, ct: u64, ty: &str, norm: bool| -> Result<usize, String> {
         let at = put(bin.to_mut(), bytes)?;
-        let doc = json.as_object_mut().ok_or("GLB 的 JSON 不是对象")?;
-        let views = doc.entry("bufferViews").or_insert(json!([])).as_array_mut().ok_or("bufferViews 不是数组")?;
+        let doc = json.as_object_mut().ok_or("The JSON of the GLB is not an object")?;
+        let views = doc.entry("bufferViews").or_insert(json!([])).as_array_mut().ok_or("bufferViews is not an array")?;
         views.push(json!({"buffer": 0, "byteOffset": at, "byteLength": bytes.len()}));
         let view = views.len() - 1;
-        let accs = doc.entry("accessors").or_insert(json!([])).as_array_mut().ok_or("accessors 不是数组")?;
+        let accs = doc.entry("accessors").or_insert(json!([])).as_array_mut().ok_or("accessors is not an array")?;
         accs.push(json!({"bufferView": view, "componentType": ct, "count": count, "type": ty, "normalized": norm}));
         Ok(accs.len() - 1)
     };
     for (name, id) in e["attributes"].as_object().into_iter().flatten() {
-        let a = mesh.attribute_by_unique_id(num(id) as u32).ok_or_else(|| format!("Draco 里没有属性 {name}"))?;
+        let a = mesh.attribute_by_unique_id(num(id) as u32).ok_or_else(|| format!("Draco has no attribute {name}"))?;
         let k = a.num_components() as usize;
-        let ty = ["SCALAR", "VEC2", "VEC3", "VEC4"].get(k.wrapping_sub(1)).ok_or_else(|| format!("Draco 的属性 {name} 有 {k} 个分量"))?;
+        let ty = ["SCALAR", "VEC2", "VEC3", "VEC4"].get(k.wrapping_sub(1)).ok_or_else(|| format!("Draco attribute {name} has {k} components"))?;
         use draco_core::DataType as D;
         let ct = match a.data_type() {
             D::Int8 => 5120,
@@ -133,7 +133,7 @@ fn draco(json: &mut Value, bin: &mut Cow<[u8]>) -> Result<(), String> {
         for p in 0..list(&json["meshes"][m], "primitives").len() {
             if json["meshes"][m]["primitives"][p]["extensions"][DRACO].is_object() {
                 let mut prim = json["meshes"][m]["primitives"][p].take();
-                draco_prim(json, bin, &mut prim).map_err(|e| format!("网格 {m} 第 {p} 份:{e}"))?;
+                draco_prim(json, bin, &mut prim).map_err(|e| format!("Mesh {m}, part {p}: {e}"))?;
                 json["meshes"][m]["primitives"][p] = prim;
             }
         }
@@ -144,7 +144,7 @@ fn draco(json: &mut Value, bin: &mut Cow<[u8]>) -> Result<(), String> {
 pub fn open<'a>(json: &mut Value, bin: &'a [u8]) -> Result<Cow<'a, [u8]>, String> {
     let strange: Vec<&str> = list(json, "extensionsRequired").iter().filter_map(Value::as_str).filter(|k| !READS.contains(k)).collect();
     if !strange.is_empty() {
-        return Err(format!("这份 GLB 必须要扩展 {} 才读得对,引擎还不认", strange.join("、")));
+        return Err(format!("This GLB requires extension {}, which is not supported yet", strange.join("、")));
     }
     let mut bin = Cow::Borrowed(bin);
     meshopt(json, &mut bin)?;

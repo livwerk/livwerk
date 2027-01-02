@@ -47,13 +47,13 @@ pub fn cubic_dense(times: &[f32], v: &[f32], nc: usize, rot: bool) -> (Vec<f32>,
 }
 
 fn track(g: &Glb, s: &Value, nc: Option<usize>, rot: bool, name: &str) -> Result<(Vec<f32>, Vec<f32>, bool), String> {
-    let (_, times) = g.floats(idx(&s["input"]).ok_or("动画 sampler 缺 input")?)?;
-    let (comps, values) = g.floats(idx(&s["output"]).ok_or("动画 sampler 缺 output")?)?;
+    let (_, times) = g.floats(idx(&s["input"]).ok_or("An animation sampler lacks input")?)?;
+    let (comps, values) = g.floats(idx(&s["output"]).ok_or("An animation sampler lacks output")?)?;
     let nc = nc.unwrap_or(comps);
     let interp = s["interpolation"].as_str().unwrap_or("LINEAR");
     let per = if interp == "CUBICSPLINE" { nc * 3 } else { nc };
     if times.is_empty() || nc == 0 || values.len() != times.len() * per {
-        return Err(format!("动画 {name}:键数和数值个数对不上"));
+        return Err(format!("Animation {name}: keys and values differ in number"));
     }
     if interp == "CUBICSPLINE" {
         let (t, v) = cubic_dense(&times, &values, nc, rot);
@@ -77,7 +77,7 @@ pub fn clips(g: &Glb, node_count: usize) -> Result<Vec<Clip>, String> {
         let (mut duration, mut channels, mut weights) = (0f32, Vec::new(), Vec::new());
         for ch in a["channels"].as_array().map(|v| v.as_slice()).unwrap_or(&[]) {
             let Some(node) = idx(&ch["target"]["node"]).filter(|n| *n < node_count) else { continue };
-            let s = samplers.get(idx(&ch["sampler"]).unwrap_or(usize::MAX)).ok_or("动画轨道的 sampler 越界")?;
+            let s = samplers.get(idx(&ch["sampler"]).unwrap_or(usize::MAX)).ok_or("The sampler of an animation channel is out of range")?;
             let path = match ch["target"]["path"].as_str() {
                 Some("translation") => ChannelPath::Translation,
                 Some("rotation") => ChannelPath::Rotation,
@@ -97,7 +97,7 @@ pub fn clips(g: &Glb, node_count: usize) -> Result<Vec<Clip>, String> {
             let (times, mut values, step) = track(g, s, None, path == ChannelPath::Rotation, &name)?;
             let nc = if path == ChannelPath::Rotation { 4 } else { 3 };
             if values.len() != times.len() * nc {
-                return Err(format!("动画 {name}:键数和数值个数对不上"));
+                return Err(format!("Animation {name}: keys and values differ in number"));
             }
             for v in values.chunks_exact_mut(nc) {
                 match path {

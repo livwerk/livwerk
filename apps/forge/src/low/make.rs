@@ -68,7 +68,7 @@ fn level(st: &Stage, o: &Order) -> Result<Made, ApiError> {
     let (name, size, off) = (o.name, o.size, o.want.off);
     let (list, gone) = gather(st, o.ids, &o.want);
     if list.is_empty() {
-        return Err(ApiError::bad_args("里面没有网格"));
+        return Err(ApiError::bad_args("It has no mesh"));
     }
     let shade = shades(&list);
     let reach = (o.wide * 0.3).min(0.25);
@@ -89,8 +89,8 @@ fn level(st: &Stage, o: &Order) -> Result<Made, ApiError> {
         let sheet = atlas::lay(&items, size, o.pad, o.want.texel).ok_or_else(|| {
             let mut most: Vec<(usize, &str)> = baked.iter().map(|i| (cuts[*i].low.sheets(), tail(&list[*i].name))).collect();
             most.sort_by(|a, b| b.0.cmp(&a.0));
-            ApiError::new("atlas", format!("{charts} 块贴图排不进 {size} 见方;最碎的是 {}", most.iter().take(4).map(|x| format!("{}({} 块)", x.1, x.0)).collect::<Vec<_>>().join("、")))
-        }.hint("加大 size,或减少部件"))?;
+            ApiError::new("atlas", format!("{charts} texture pieces do not fit into {size} pixels square; the most fragmented: {}", most.iter().take(4).map(|x| format!("{} ({} pieces)", x.1, x.0)).collect::<Vec<_>>().join("、")))
+        }.hint("Use a larger size or fewer parts"))?;
         let jobs: Vec<Job> = baked.iter().zip(&sheet.uv).map(|(i, uv)| Job { lump: &list[*i], low: &cuts[*i].low, uv }).collect();
         let how = How { size, pad: o.pad, rays: o.rays, off, deep: o.wide * 0.5, reach, texel: 1.0 / sheet.dense };
         let c = cast(st, &jobs, &sheet, &shade, &how);
@@ -133,7 +133,7 @@ fn make(st: &mut Stage, a: &Value) -> Result<(Value, Option<Stage>), ApiError> {
     for id in &ids {
         let o = &st.objs[id];
         if o.rig.is_some() || o.mesh.skinned() || !o.mesh.morphs.is_empty() {
-            return Err(ApiError::bad_args(format!("{id} 带骨架或形态键,做不了低模")).hint("先做低模,再绑骨架"));
+            return Err(ApiError::bad_args(format!("{id} has a skeleton or shape keys and cannot be reduced")).hint("Make the low-poly model first, then bind the skeleton"));
         }
     }
     let name = match args::s(a, "name", "") { "" => "low".to_string(), n => n.to_string() };
@@ -216,7 +216,7 @@ fn make(st: &mut Stage, a: &Value) -> Result<(Value, Option<Stage>), ApiError> {
 fn save(own: &Stage, dir: &Path, a: &Value, out: &mut Value) -> Result<(), ApiError> {
     let form = args::s(a, "format", "fmesh");
     if !["fmesh", "glb"].contains(&form) {
-        return Err(ApiError::bad_args(format!("format 不认识 {form}")).hint("写 fmesh 或 glb"));
+        return Err(ApiError::bad_args(format!("Unknown format {form}")).hint("Use fmesh or glb"));
     }
     crate::fence::write(dir)?;
     let solid = form == "fmesh";

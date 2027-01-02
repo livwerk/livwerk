@@ -73,7 +73,7 @@ pub fn rows<T: Send>(h: u32, threads: usize, f: &(dyn Fn(u32) -> T + Sync)) -> V
     #[cfg(not(target_arch = "wasm32"))]
     let mut parts: Vec<Vec<(u32, T)>> = std::thread::scope(|s| {
         let handles: Vec<_> = (0..threads).map(|_| s.spawn(work)).collect();
-        handles.into_iter().map(|t| t.join().expect("出图线程崩了")).collect()
+        handles.into_iter().map(|t| t.join().expect("a render thread crashed")).collect()
     });
     let mut all: Vec<(u32, T)> = parts.drain(..).flatten().collect();
     all.sort_by_key(|r| r.0);

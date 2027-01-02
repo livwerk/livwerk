@@ -16,18 +16,18 @@ pub fn unzstd(src: &[u8]) -> Result<Vec<u8>, ApiError> {
         match dec.init(&mut input) {
             Ok(()) => {}
             Err(FrameDecoderError::ReadFrameHeaderError(ReadFrameHeaderError::SkipFrame { length, .. })) => {
-                input = input.get(length as usize..).ok_or_else(|| bad("zstd 可跳过的帧比文件还长"))?;
+                input = input.get(length as usize..).ok_or_else(|| bad("A skippable zstd frame is longer than the file"))?;
                 continue;
             }
-            Err(e) => return Err(bad(format!("zstd 解不开:{e}"))),
+            Err(e) => return Err(bad(format!("Cannot decompress zstd: {e}"))),
         }
         loop {
-            dec.decode_blocks(&mut input, BlockDecodingStrategy::UptoBytes(1 << 20)).map_err(|e| bad(format!("zstd 解不开:{e}")))?;
+            dec.decode_blocks(&mut input, BlockDecodingStrategy::UptoBytes(1 << 20)).map_err(|e| bad(format!("Cannot decompress zstd: {e}")))?;
             if let Some(v) = dec.collect() {
                 out.extend_from_slice(&v);
             }
             if out.len() > MAX_BYTES {
-                return Err(bad(format!("解开后超过 {} GB,不读", MAX_BYTES >> 30)));
+                return Err(bad(format!("More than {} GB after decompression. Not read", MAX_BYTES >> 30)));
             }
             if dec.is_finished() {
                 if let Some(v) = dec.collect() {

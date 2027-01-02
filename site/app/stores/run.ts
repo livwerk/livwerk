@@ -35,7 +35,6 @@ export const useRun = defineStore('run', () => {
   const phase = ref<Mode | null>(null)
   const draftMs = shallowRef<RunResult['ms'] | null>(null)
   let session = 0
-  let language = 'en'
   let practice: Promise<unknown> | undefined
   const status = ref<ForgeStatus>({ stage: 'download', progress: 0 })
   const version = ref('')
@@ -79,7 +78,6 @@ export const useRun = defineStore('run', () => {
   async function boot(locale: string, warm?: ForgeRuntime | null) {
     if (runtime) return
     const mine = ++session
-    language = locale
     const host = warm ?? (await import('~/forge')).createForge({ locale })
     if (mine !== session) return host.dispose()
     runtime = host
@@ -159,7 +157,7 @@ export const useRun = defineStore('run', () => {
     if (!scope && !render && (!formal || villa.value)) {
       const controller = download = new AbortController()
       const { sampleOf } = await import('~/lib/viewer/sample')
-      const sample = await sampleOf(project, villa.value, language, controller.signal, p => { if (mine === turn) progress.value = p }).catch((e) => {
+      const sample = await sampleOf(project, villa.value, controller.signal, p => { if (mine === turn) progress.value = p }).catch((e) => {
         if (villa.value || controller.signal.aborted) throw e
         return null
       })
