@@ -78,7 +78,4 @@ impl Model {
         self
     }
 
-    pub fn instanced(&self) -> bool {
-        self.extras.inst.iter().any(|l| !l.is_empty())
-    }
 }

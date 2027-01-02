@@ -130,5 +130,5 @@
     return now;
   };
   K.actEnd = () => [...acts.values()].flat().reduce((m, a) => Math.max(m, Number.isFinite(a.len) ? a.at + a.len : a.at + a.every), 0);
-  Object.assign(K, { acts, box, restOf: rest, leans, ONE, affine: { point, then, undo }, sized: big, isPlain: plain });
+  Object.assign(K, { acts, box, restOf: rest, ONE, affine: { point, then, undo }, sized: big, isPlain: plain });
 })();

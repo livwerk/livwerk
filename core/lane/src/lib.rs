@@ -44,17 +44,6 @@ pub fn detach_streams() {
 
 pub struct Berth(());
 
-pub fn berth() -> Berth {
-    loop {
-        let n = BUSY.load(Ordering::Relaxed);
-        if n > 0 && os::room() < EACH * (n as u64 + 1) {
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        } else if BUSY.compare_exchange(n, n + 1, Ordering::Relaxed, Ordering::Relaxed).is_ok() {
-            return Berth(());
-        }
-    }
-}
-
 impl Drop for Berth {
     fn drop(&mut self) {
         BUSY.fetch_sub(1, Ordering::Relaxed);

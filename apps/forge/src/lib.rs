@@ -24,7 +24,7 @@ mod pack; mod paint; mod patch; mod panel; mod par; mod photo; mod pkg; mod pkgs
 mod quad; mod rain; mod ray; mod rays; mod reel; mod reel_cast; mod reel_keep; mod reel_post; mod tune; mod reel_fast; mod reel_clean; mod reel_hit; mod reel_draw; mod reel_out; mod reel_skin; mod reel_watch; mod refcam;
 mod relief; mod remesh; mod retarget; mod retopo; mod rewrite; mod rig; mod rigfit; mod rim; mod rims; mod rise; mod rmesh; mod route; mod route_room; mod rt_clean; mod rt_consist; mod rt_dump;
 mod rt_extract; mod rt_feat; mod rt_field; mod rt_finish; mod rt_graph; mod rt_opt; mod rt_pure; mod rt_smooth; mod rt_sym; mod rt_thin; mod rt_uv;
-mod runout; mod scene; mod script; mod sdf; mod sections; mod seen; mod sel; mod selcolor; mod selfhit; mod serve; mod sew; mod sew_panel;
+mod runout; mod scene; mod script; mod sdf; mod seen; mod sel; mod selcolor; mod selfhit; mod serve; mod sew; mod sew_panel;
 mod sew_sim; mod sha256; mod sheet; mod shade_memo; mod shelf; mod shell; mod sight; mod sim; mod sim_fill; mod sim_flow; mod sim_hits; mod sim_keep; mod sim_make; mod sim_rope; mod sim_soft; mod sim_step; mod sim_watch; mod simplify; mod simplify_uv;
 mod slice; mod sm; mod smoke; mod solid; mod space; mod splash; mod splat_ply; mod spray; mod stage; mod steps; mod still; mod stock_bake; mod stock_bark; mod stock_bed; mod stock_cast; mod stock_cut; mod stock_metal; mod stock_rock; mod stock_slab; mod stock_stone; mod stock_trowel; mod stock_wood; mod stone; mod stow; mod stroke; mod studio;
 mod surface; mod suv; mod suv_work; mod swe; mod sweep; mod talk; mod text3d; mod thaw; mod thin; mod thread; mod tnoise; mod toon; mod touch; mod tree; mod tree_light; mod trim; mod tree_mesh; mod tree_age; mod tide; mod sea;

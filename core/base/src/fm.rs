@@ -86,10 +86,6 @@ pub fn trunc(x: f64) -> f64 {
     x.trunc()
 }
 #[inline]
-pub fn truncf(x: f32) -> f32 {
-    x.trunc()
-}
-#[inline]
 pub fn round(x: f64) -> f64 {
     x.round_ties_even()
 }
@@ -176,14 +172,3 @@ pub fn sign(x: f64) -> i32 {
     }
 }
 
-#[inline]
-pub fn signf(x: f32) -> i32 {
-    debug_assert!(!x.is_nan(), "Math.Sign(NaN) 在 C# 里抛 ArithmeticException");
-    if x < 0.0 {
-        -1
-    } else if x > 0.0 {
-        1
-    } else {
-        0
-    }
-}

@@ -53,22 +53,6 @@ pub const TABLE: [f32; N * N] = [
     0.5453, 0.5032, 0.4617, 0.4217, 0.3852, 0.3533, 0.3250, 0.2993, 0.2757, 0.2537, 0.2330, 0.2133, 0.1944, 0.1762, 0.1586, 0.1414,
 ];
 
-pub fn integrate(nv: f32, rough: f32, steps: usize) -> f32 {
-    let n = [0.0, 1.0, 0.0];
-    let nv = nv.clamp(1e-4, 1.0);
-    let v = [fm::sqrtf(1.0 - nv * nv), nv, 0.0];
-    let mut e = 0f64;
-    for i in 0..steps {
-        let ct = (i as f32 + 0.5) / steps as f32;
-        let st = fm::sqrtf((1.0 - ct * ct).max(0.0));
-        for j in 0..steps {
-            let ph = (j as f32 + 0.5) / steps as f32 * 2.0 * fm::PIF;
-            e += fcos(n, v, [st * fm::cosf(ph), ct, st * fm::sinf(ph)], rough) as f64;
-        }
-    }
-    (e / steps as f64 * 2.0 * core::f64::consts::PI / steps as f64) as f32
-}
-
 pub fn albedo(nv: f32, rough: f32) -> f32 {
     let x = nv.clamp(0.0, 1.0) * (N - 1) as f32;
     let y = (rough.clamp(MIN_ROUGH, 1.0) - MIN_ROUGH) / (1.0 - MIN_ROUGH) * (N - 1) as f32;
@@ -78,11 +62,6 @@ pub fn albedo(nv: f32, rough: f32) -> f32 {
     let a = t(y0, x0) + (t(y0, x0 + 1) - t(y0, x0)) * fx;
     let b = t(y0 + 1, x0) + (t(y0 + 1, x0 + 1) - t(y0 + 1, x0)) * fx;
     a + (b - a) * fy
-}
-
-pub fn table_wgsl() -> String {
-    let rows: Vec<String> = (0..N).map(|r| (0..N).map(|c| format!("{:.4}", TABLE[r * N + c])).collect::<Vec<_>>().join(", ")).collect();
-    format!("const SHEEN_E: array<f32, {}> = array<f32, {}>(\n    {}\n);", N * N, N * N, rows.join(",\n    "))
 }
 
 pub fn scale(c: V3, nv: f32, rough: f32) -> f32 {

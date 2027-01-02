@@ -11,16 +11,6 @@
     "edit": "Edit & export",
     "source": "Source code of the car",
     "drag": "{name}, drag to change",
-    "sizes": {
-      "title": "Change one number and the rest follows",
-      "body": "Parts are placed by how they relate to each other. The legs go under the seat, the rungs run from one leg to the next. Nobody typed in where a rung ends, so a taller stool with six legs is the same file with two values changed.",
-      "alt": "Four stools of different heights with three to six legs, all built from one source file",
-      "caption": "One source file, four sets of parameters."
-    },
-    "registry": {
-      "title": "Try it without downloading anything.",
-      "body": "These two package names belong to the bundled example, not public npm downloads. Review third-party code and its dependencies before running it locally."
-    },
     "showcase": {
       "all": "View showcase"
     },

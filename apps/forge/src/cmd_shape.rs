@@ -73,36 +73,6 @@ pub fn shrinkwrap(m: &mut Mesh, xf: Xf, target: &[[V3; 3]], mode: &str, offset: 
 }
 
 pub fn register(reg: &mut Registry) {
-    reg.command("mesh.recipe", "按形体配方造(engine_assets::recipe —— 引擎的 object.load {recipe} 用的是同一份实现):一串 [步骤, {参数}] 的结果接进物体 id;配方里 mat 给的颜色记成材质的底色(没定过的材质)", |ctx, a| {
-        let id = args::s(a, "id", "").to_string();
-        if id.is_empty() {
-            return Err(args::bad("id", "must not be empty", &a["id"]));
-        }
-        let mut colors = Vec::new();
-        let m = engine_assets::recipe::mesh(&a["steps"], &mut colors).map_err(|e| engine_api::ApiError::bad_args(e).with("param", "steps"))?;
-        let st = stage(ctx);
-        for (name, c) in colors {
-            if !st.mats.contains_key(&name) {
-                let mut mat = st.mat(&name);
-                mat.base = c;
-                if c[3] < 1.0 {
-                    mat.alpha = crate::stage::Alpha::Blend;
-                }
-                st.mats.insert(name, mat);
-            }
-        }
-        let ob = st.objs.entry(id.clone()).or_insert_with(|| crate::stage::Obj::new(Mesh::new()));
-        ob.mesh.append(&m, args::place(a)?);
-        Ok(brief(&id, &ob.mesh))
-    })
-    .arg("id", "string", "接进哪个物体(没有就新建)")
-    .arg("steps", "[string, object][]", "配方:造形 box / sphere / cylinder / capsule / torus / plane / lathe / sweep / extrude,一组 group {steps},材质 mat,修改 subdivide / solidify / displace / relax / twist / taper / bend / bevel / lattice / mirror / array / move / normals / boolean")
-    .opt("at", "[number, number, number]", "[0, 0, 0]", "整份摆在哪")
-    .opt("rot", "[number, number, number]", "[0, 0, 0]", "整份转多少(度)")
-    .opt("scale", "number | [number, number, number]", "1", "整份放大多少")
-    .ret(RET)
-    .example(r#"{"id": "stool", "steps": [["mat", {"name": "wood", "color": [0.5, 0.3, 0.15]}], ["cylinder", {"r": 0.2, "h": 0.04, "at": [0, 0.45, 0]}], ["group", {"steps": [["cylinder", {"r": 0.02, "h": 0.45, "at": [0.12, 0.225, 0]}], ["array", {"count": 3, "rot": [0, 120, 0]}]]}], ["bevel", {"width": 0.004, "segments": 2}]]}"#);
-
     reg.command("mesh.bevel", "倒角:折角大于 angle 度的棱倒成 width 米宽的边;segments = 1 是斜切,多段是圆角。任意网格都行(不要求四边形)", |ctx, a| {
         let id = args::s(a, "id", "");
         let sel = crate::sel::need(stage(ctx), id, a)?;

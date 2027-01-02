@@ -1,7 +1,6 @@
 pub mod bevel;
 pub mod chan;
 pub mod check;
-pub mod csg;
 pub mod lattice;
 pub mod mesh;
 pub mod modify;
@@ -9,7 +8,6 @@ pub mod noise;
 pub mod normals;
 pub mod poly;
 pub mod prims;
-pub mod proc;
 pub mod select;
 pub mod select_ops;
 pub mod simplify;

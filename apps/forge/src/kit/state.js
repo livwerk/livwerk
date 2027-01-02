@@ -3,7 +3,7 @@
   const { Piece, Selection } = K;
   const FIELDS = ["left", "right", "up", "down", "front", "back", "spin", "lean", "grow", "glow", "hide"], usual = 0.6;
   let tape = null;
-  const wired = K.wired = new Set();
+  const wired = new Set();
   (K.keyed ??= []).push(wired);
   const free = (p) => {
     p.freed = true;
