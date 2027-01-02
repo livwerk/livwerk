@@ -3,7 +3,6 @@
   const { V, Fr, Piece, Spot, Point } = K;
   const SAVED = ["ids", "gone", "whole", "shared", "refs", "tags", "gear"];
   const deep = (p) => (K.sealed(p) ? [p] : [p, ...p.kids.flatMap(deep)]);
-  const within = (p) => (Object.getOwnPropertyDescriptor(p, "kids")?.get ? [] : p.kids.flatMap((k) => [k, ...within(k)]));
   K.tellOff = (name, a, who) => {
     try {
       return engine.call(name, a);
@@ -27,13 +26,13 @@
     const [quiet, shade, links, loaded, temps] = [K.quiet, K.shading, [...K.links], new Map(K.loaded), [...K.temps]];
     l.forEach((q) => SAVED.forEach((k) => { q[k] = undefined; }));
     if (copy) engine.call("__hold", "keep");
-    [K.quiet, K.shading, K.feeling] = [true, false, true];
+    [K.quiet, K.shading, K.feeling, K.leans] = [true, false, p, false];
     try {
       for (const [q, f] of put) {
         const { id } = q.spec, turned = [0, 1, 2].map((i) => f.m.map((c) => c[i]));
         for (const step of [{ at: V.mul(f.t, -1) }, { rot: Fr.euler(turned) }, { scale: Fr.placed(f, q.stretch).scale.map((k) => 1 / k) }]) engine.call("mesh.move", { id, ...step });
       }
-      K.raise(p, ({ ids, tags }) => engine.call("__feel", { op: "take", key, ids, names: tags.map(([r, rel]) => [r[0] + "|" + r[1] + "|" + r[2] + "#" + r[3], rel]), copy }));
+      return K.raise(p, ({ ids, tags }) => engine.call("__feel", { op: "take", key, slack: K.leans ? K.slackOf(p) : undefined, ids, names: tags.map(([r, rel]) => [r[0] + "|" + r[1] + "|" + r[2] + "#" + r[3], rel]), copy })).key;
     } finally {
       if (copy) {
         engine.call("__hold", "back");
@@ -42,14 +41,13 @@
       [K.quiet, K.shading, K.loaded, K.feeling] = [quiet, shade, loaded, false];
       K.links.splice(0, K.links.length, ...links);
       l.forEach((q, i) => SAVED.forEach((k, j) => { q[k] = was[i][j]; }));
-      l.filter((q) => K.sealed(q) && !q.ids).forEach((q) => within(q).forEach((k) => SAVED.forEach((f) => { k[f] = undefined; })));
     }
   };
   const bodyOf = (p) => {
     if (p.body?.stamp !== (p.stamp ?? 0) || !p.body) {
-      const t = K.glance(() => K.tell(p)), { key, ready } = engine.call("__feel", { op: "has", desc: t.desc, objs: t.objs, unit: K.sealed(p) && p.seal.query === t.desc ? p.seal.unit : undefined });
-      if (!ready) K.glance(() => raise(p, key));
-      p.body = { stamp: p.stamp ?? 0, key };
+      const t = K.glance(() => K.tell(p, "query")), has = (slack) => engine.call("__feel", { op: "has", desc: t.desc, objs: t.objs, slack });
+      const any = has(), found = any.leans ? has(K.glance(() => K.slackOf(p))) : any;
+      p.body = { stamp: p.stamp ?? 0, key: found.ready ? found.key : K.glance(() => raise(p, any.key)) };
     }
     if (p.body.epoch !== K.epoch) {
       const f = K.glance(() => p.world());

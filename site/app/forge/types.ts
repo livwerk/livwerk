@@ -14,7 +14,6 @@ export interface RunRequest {
   detail?: number | string
   render?: RenderMode
   preview?: boolean
-  cold?: boolean
   isolate?: string
 }
 

@@ -26,20 +26,3 @@ pub fn reads(key: u128, st: &Stage, logs: &[Log; 6]) -> (u128, Out) {
     put_h(id, &mut t);
     (id, t)
 }
-
-#[cfg(target_arch = "wasm32")]
-impl Keep {
-    pub fn hold(&self, key: u128, st: &Stage, logs: &[Log; 6], v: &Value, ms: f64) {
-        fn all<V: Digest + Clone>(l: &Log, s: &Shelf<V>, make: impl Fn(String, Held<V>) -> Put, out: &mut Vec<Put>) {
-            out.extend(l.wrote.iter().map(|n| make(n.clone(), s.peek(n).map(|x| (x.clone(), s.digest_of(n).unwrap_or_else(|| x.digest()))))));
-        }
-        let mut puts = Vec::new();
-        all(&logs[0], &st.objs, Put::Obj, &mut puts);
-        all(&logs[1], &st.mats, Put::Mat, &mut puts);
-        all(&logs[2], &st.texs, Put::Tex, &mut puts);
-        all(&logs[3], &st.tiles, Put::Tile, &mut puts);
-        let (id, mut t) = reads(key, st, logs);
-        BODY.put(id, Arc::new(Body { puts, told: v.clone(), ms: ms as f32 }));
-        self.trace(key, &mut t);
-    }
-}

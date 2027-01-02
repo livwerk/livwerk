@@ -109,7 +109,7 @@ impl Keep {
     pub fn open(dir: PathBuf) -> Option<Keep> {
         std::fs::create_dir_all(&dir).ok()?;
         let mut h = Hash::default();
-        h.text("local-2");
+        h.text("local-3");
         h.text(&crate::version::line(true));
         if let Some(m) = std::env::current_exe().ok().and_then(|p| std::fs::metadata(p).ok()) {
             h.word(m.len() as u32);
@@ -131,25 +131,18 @@ impl Keep {
 
     pub fn load(&self, key: u128, ext: &str) -> Option<Vec<u8>> {
         let p = self.at(key, ext);
-        let b = disk::read(&p).ok()?;
-        let (sum, body) = b.split_at_checked(16)?;
-        let mut h = Hash::default();
-        h.bytes(body);
-        if sum != h.end().to_le_bytes() {
-            disk::drop_file(&p);
+        let mut b = disk::read(&p).ok()?;
+        let size = b.len().checked_sub(8)?;
+        if b[size..] != (size as u64).to_le_bytes() {
             return None;
         }
         touch(&p);
-        Some(body.to_vec())
+        b.truncate(size);
+        Some(b)
     }
 
-    pub fn save(&self, key: u128, ext: &str, body: &[u8]) {
-        if cfg!(target_arch = "wasm32") && ["u", "h"].contains(&ext) {
-            return;
-        }
-        let mut h = Hash::default();
-        h.bytes(body);
-        self.write(&self.at(key, ext), &[&h.end().to_le_bytes(), body].concat());
+    pub fn save(&self, key: u128, ext: &str, body: &[u8]) -> bool {
+        disk::write(&self.at(key, ext), &[body, &(body.len() as u64).to_le_bytes()].concat())
     }
 
     pub fn feel(&mut self, c: Option<&Command>, name: &str, args: &Value) {
@@ -190,7 +183,7 @@ impl Keep {
     }
 
     fn traces(&self, key: u128) -> Vec<Trace> {
-        let Ok(b) = disk::read(&self.at(key, "t")) else { return Vec::new() };
+        let Some(b) = self.load(key, "t") else { return Vec::new() };
         let mut r = In(&b);
         let mut out = Vec::new();
         while let Some(n) = r.word() {
@@ -223,9 +216,7 @@ impl Keep {
             self.saved_ms += had.ms as f64;
             return Some(had.told.clone());
         }
-        let p = self.at(t.load, "b");
-        let b = disk::read(&p).ok()?;
-        touch(&p);
+        let b = self.load(t.load, "b")?;
         let mut r = In(&b);
         let ms = f32::get(&mut r)?;
         let v: Value = serde_json::from_str(&r.text()?).ok()?;
@@ -250,7 +241,6 @@ impl Keep {
             BODY.put(t.load, Arc::new(Body { puts: puts.clone(), told: v.clone(), ms }));
         }
         puts.into_iter().for_each(|x| x.lay(st));
-        touch(&p);
         self.hits += 1;
         self.saved_ms += ms as f64;
         Some(v)
@@ -259,10 +249,6 @@ impl Keep {
     pub fn store(&mut self, key: u128, st: &Stage, logs: [Log; 6], v: &Value, files: &[PathBuf], ms: f64) {
         if ms < LEAST_MS && v["rough"] != true || !logs[4].wrote.is_empty() || !logs[5].wrote.is_empty() {
             return;
-        }
-        #[cfg(target_arch = "wasm32")]
-        if files.is_empty() {
-            return self.hold(key, st, &logs, v, ms);
         }
         let mut o = Out::default();
         (ms as f32).put(&mut o);
@@ -276,6 +262,7 @@ impl Keep {
                     Some(x) => {
                         o.word(1);
                         x.put(o);
+                        put_h(s.digest_of(n).unwrap_or_default(), o);
                     }
                     None => o.word(0),
                 }
@@ -296,28 +283,16 @@ impl Keep {
             return;
         }
         let (id, mut t) = reads(key, st, &logs);
-        if !self.write(&self.at(id, "b"), &o.0) {
+        if !self.save(id, "b", &o.0) {
             return;
         }
-        self.trace(key, &mut t);
-    }
-
-    fn trace(&self, key: u128, t: &mut Out) {
-        let p = self.at(key, "t");
-        let old = disk::read(&p).unwrap_or_default();
         if self.traces(key).len() < TRACES {
-            t.0.extend_from_slice(&old);
+            t.0.extend(self.load(key, "t").unwrap_or_default());
         }
-        self.write(&p, &t.0);
-    }
-
-    fn write(&self, p: &Path, b: &[u8]) -> bool {
-        disk::write(p, b)
+        self.save(key, "t", &t.0);
     }
 
     pub fn tidy(&self, since: SystemTime) {
-        #[cfg(target_arch = "wasm32")]
-        disk::tidy(48_000_000);
         let Ok(l) = std::fs::read_dir(&self.dir) else { return };
         let mut all: Vec<(SystemTime, u64, PathBuf)> = l.flatten().filter_map(|e| {
             let m = e.metadata().ok()?;
@@ -364,9 +339,8 @@ pub fn trim() {
     BODY.trim(3);
 }
 
-fn held<V: Pack + Digest>(r: &mut In) -> Option<Held<V>> {
-    let v: Option<V> = Pack::get(r)?;
-    Some(v.map(|v| { let h = v.digest(); (v, h) }))
+fn held<V: Pack>(r: &mut In) -> Option<Held<V>> {
+    Some(if r.word()? == 0 { None } else { Some((V::get(r)?, get_h(r)?)) })
 }
 
 impl Put {

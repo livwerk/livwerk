@@ -63,10 +63,25 @@ pub(super) fn raw_xf(l: &[Xf]) -> Vec<u8> {
     f32s(&l.iter().flat_map(|x| [x.x, x.y, x.z, x.t]).flat_map(|v| [v[0], v[1], v[2], 0.0]).collect::<Vec<f32>>())
 }
 
+fn fits(sc: &Scene, lim: wgpu::Limits) -> Result<(), String> {
+    let most = (lim.max_storage_buffer_binding_size as u64).min(lim.max_buffer_size);
+    let size = |i: usize| { let (w, h) = sc.texs[i].size(); w as u64 * h as u64 * 4 };
+    let all: u64 = (0..sc.texs.len()).map(size).sum();
+    if all <= most {
+        return Ok(());
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut by: Vec<(u64, &str)> = sc.mats.iter().map(|m| ([m.base_tex, m.normal_tex, m.data_tex, m.emit_tex].into_iter().flatten().filter(|i| seen.insert(*i)).map(|i| size(i as usize)).sum(), m.name.as_str())).collect();
+    by.sort_by_key(|x| std::cmp::Reverse(x.0));
+    let big: Vec<String> = by.iter().take(5).map(|(n, name)| format!("{name} {} MB", n >> 20)).collect();
+    Err(format!("The textures of this scene need {} MB, and this graphics card takes at most {} MB. The largest materials: {}. Give them a smaller size in look({{ …, size: 1024 }}), or render a smaller picture", all >> 20, most >> 20, big.join(", ")))
+}
+
 impl Live {
     pub fn new(shot: &Shot, soup: &Soup, sc: &Scene, w: u32, h: u32) -> Result<Live, String> {
         let gpu = traced()?;
         let dev = &gpu.device;
+        fits(sc, dev.limits())?;
         let p: Packed = pack::pack(shot, soup, sc, w, h);
         let scope = dev.push_error_scope(wgpu::ErrorFilter::Validation);
         let pelt = if soup.coats.is_empty() && soup.hair.is_empty() { None } else { Some(Pelt::new(gpu, soup.coats, soup.hair)?) };

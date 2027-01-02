@@ -10,7 +10,7 @@ export const rug = (name, w, d, { color = "#d6cbb8", edge = "#b9ab93" } = {}) =>
     const x = (u - 0.5) * w, z = (0.5 - v) * d, rim = min(1, min(min(u, 1 - u) * w, min(v, 1 - v) * d) / 0.012), carve = 1 - 0.32 * smooth(0.012, 0.0, abs(((x + 0.35 * sin(z * 2.2)) % 0.36 + 0.36) % 0.36 - 0.18))
     return [x + 0.004 * (noise(z * 9, 3) - 0.5), high * Math.sqrt(rim) * carve + 0.0035 * (noise(x * 46, z * 46) - 0.5) * rim, z + 0.004 * (noise(x * 9, 7) - 0.5)]
   }, { uv: (u, v) => [u * w, v * d], color: (u, v) => { const x = (u - 0.5) * w, z = (0.5 - v) * d, k = 0.86 + 0.18 * fbm(x * 3, z * 3, 1, 3); return [k, k, k] } })
-  const yarn = look({ name: name + "Wool", color, rough: 0.96, sheen: 0.12, size: 2048, on: [{ noise: [4.1, 6], color: edge, mix: 0.55, bump: 1.4 }, { noise: 420, color: edge, mix: 0.18 }] })
+  const yarn = look({ name: name + "Wool", color, rough: 0.96, sheen: 0.12, tile: 0.63, size: 1024, on: [{ noise: [4.1, 6], color: edge, mix: 0.55, bump: 1.4 }, { noise: 420, color: edge, mix: 0.18 }] })
   const hem = tube("hem", { path: [[-w / 2, 0.004, -d / 2], [w / 2, 0.004, -d / 2], [w / 2, 0.004, d / 2], [-w / 2, 0.004, d / 2]], section: 0.0045, loop: true, curve: false, mat: fabric({ name: "hem", color: edge, thread: 2 }).cut() })
   return group(name, [skin("pile", top, yarn, 80), hem])
 }

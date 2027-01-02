@@ -144,7 +144,9 @@
     if (!bare) boxed(p, id, mat, true);
   };
 
+  const thin = (p) => p.own && (p.redo?.[0] === "mesh.plane" || p.redo?.[2]);
   const shape = (p, id, bare) => {
+    if (!bare && !K.feeling) K.ends(p).filter(thin).forEach((q) => call("mat.set", { name: K.matOf(q), two_sided: true }));
     if (organic(p)) {
       const f = p.world(), was = Object.getOwnPropertyDescriptor(p, "world");
       p.world = () => Fr.ID;
@@ -166,14 +168,13 @@
     if (p.kind === "mesh") {
       if (p.own) {
         if (p.redo) {
-          const [make, { cut, ...args }, single] = p.redo;
+          const [make, { cut, ...args }] = p.redo;
           if (cut === undefined && ["mesh.raw", "mesh.sweep", "mesh.loft", "mesh.plane"].includes(make)) {
             bake(p, id, mat, f, [[make, { ...args, id, mat }]], bare, Fr.placed(f, p.stretch));
           } else {
             bypass(p, id, mat, f, "special-mesh", bare);
             call(make, { id, mat, ...args, cut: K.cutOf(p, mat), ...Fr.placed(f, p.stretch) });
           }
-          if (make === "mesh.plane" || single) call("mat.set", { name: mat, two_sided: true });
           if (!bare && K.grained(mat) && !draped(p, id, f) && (args.uv || !dotted(id, mat))) {
             const along = p.opts.grain === "along", path = ["mesh.loft", "mesh.sweep"].includes(make);
             if (along && !path && !args.uv) throw new Error(K.say(p) + " cannot use grain: \"along\". Use loft or tube with section. For a custom solid, supply uv in meters to follow the UV layout");

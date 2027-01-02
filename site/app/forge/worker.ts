@@ -1,9 +1,9 @@
 import { init } from 'es-module-lexer'
 import { diff } from './blocks'
+import { Cache } from './cache'
 import { Fault, Graph } from './graph'
 import { Dead, Kernel } from './kernel'
 import type { Work, Failure, FromWorker, Outcome, Spot, ToWorker } from './protocol'
-import { mostKept } from './limits'
 import { type KitFile, Realm } from './realm'
 import { seal } from './seal'
 
@@ -58,11 +58,10 @@ async function open(message: ToWorker & { type: 'open' }): Promise<void> {
 
 let video = false
 let launched = 0
-let parallel = false
-function wake({ memory, mood, seed, shared, threads, tls }: ToWorker & { type: 'wake' }): void {
+let cache: ArrayBufferLike | undefined
+function wake({ mood, shared, threads, ...rest }: ToWorker & { type: 'wake' }): void {
   const from = tick()
-  parallel = !!shared
-  if (seed && shared) new Uint8Array(shared.buffer).set(new Uint8Array(seed.buffer))
+  cache = rest.cache
   realm = new Realm(kit, (level, line) => tell({ type: 'log', log: { run, level, text: line } }))
   kernel = new Kernel(
     module,
@@ -77,18 +76,17 @@ function wake({ memory, mood, seed, shared, threads, tls }: ToWorker & { type: '
         tell({ type: 'frame', data }, [data.rgb])
         return true
       },
+      cache: cache && new Cache(cache),
       scripts: code => realm.run(code),
       fault: (error) => (stack = text(error)),
       print: (fd, line) => {
         if (fd === 1) tell({ type: 'log', log: { run, level: 'log', text: line } })
       },
     },
-    memory, shared, tls !== undefined,
+    shared,
   )
-  if (tls !== undefined) kernel.tls = tls
   realm.kernel = kernel
   const ready = tick()
-  if (memory) tell({ type: 'back', memory }, [memory])
   seal(named)
   if (mood.off !== null) realm.vars.off = mood.off
   const got = kernel.boot({ threads, entry: `${ROOT}main.livwerk.js`, out: OUT, draft: mood.draft, detail: mood.detail, vars: {} })
@@ -122,7 +120,7 @@ async function script(ask: Work, lap: (name: string) => void): Promise<void> {
   const first = kernel.start({ entry, render: ask.render, vars: ask.vars, check: ask.check, sketch: ask.sketch, preview: ask.preview, isolate: ask.isolate, reuse: ask.preview && !ask.check ? ask.reuse.filter(key => key.startsWith('batch:')) : undefined })
   if (first.err !== undefined) throw new Fault('raw', { text: first.err }, { file: ask.entry })
   if (ask.render === 'image') realm.initialize()
-  graph = new Graph(kernel, entry, ask.invalid, undefined, ask.cold ? undefined : ask.scans)
+  graph = new Graph(kernel, entry, ask.invalid, undefined, ask.scans)
   const root = graph.build(first.ok.key, first.ok.text)
   tell({ type: 'stage', stage: 'script' })
   let begun = false
@@ -140,7 +138,7 @@ async function hunt(ask: Work): Promise<string | null> {
     if (kernel.boot({ threads: 1, entry: ROOT + ask.entry, out: OUT, draft: true, detail: null, vars: {}, gather: next.ask }).err !== undefined) return null
     let left: string | null = null
     try {
-      await script({ ...ask, render: undefined, cold: true }, () => undefined)
+      await script({ ...ask, render: undefined }, () => undefined)
       realm.run('end\n')
     } catch (error) {
       left = text(error)
@@ -258,10 +256,9 @@ async function go(ask: Work): Promise<void> {
   if (!outcome.failure) outcome.scans = graph?.fresh
   const transfer = outcome.glb ? [outcome.glb] : move
   for (const file of outcome.media ?? []) transfer.push(file.bytes)
-  tell({ type: 'done', outcome }, transfer)
-  const keep = !ask.cold && !outcome.failure && !kernel.dead && kernel.bytes <= mostKept
-  const memory = keep && !parallel ? kernel.fork() : null
-  tell({ type: 'kept', memory, tls: keep && parallel ? kernel.tls : undefined }, memory ? [memory] : [])
+  const own = cache instanceof ArrayBuffer ? cache : undefined
+  if (own) transfer.push(own)
+  tell({ type: 'done', outcome, cache: own }, transfer)
 }
 
 const take = (bytes: Uint8Array) => bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer as ArrayBuffer : bytes.slice().buffer
