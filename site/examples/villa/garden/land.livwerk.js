@@ -24,7 +24,7 @@ export const lawn = () => {
   const m = { pos: [], uv: [], color: null, tris: [] }, rocks = { pos: [], uv: [], color: null, tris: [] }
   const cell = (into, a, b, c, d) => { const n = into.pos.length; for (const [x, z] of [[a, d], [b, d], [b, c], [a, c]]) { into.pos.push([x, groundAt(x, z), z]); into.uv.push([x, z]) } into.tris.push(n, n + 1, n + 2, n, n + 2, n + 3) }
   for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) { const x = (xs[i] + xs[i + 1]) / 2, z = (zs[j] + zs[j + 1]) / 2; if (!covered(x, z)) cell(z - shoreAt(x) > 0.4 ? rocks : m, xs[i], xs[i + 1], zs[j], zs[j + 1]) }
-  const turf = look({ name: "turf", color: "#3a4622", rough: 0.98, tile: 9, size: 2048, on: [{ noise: 900, color: "#4d5328", mix: 0.7 }, { noise: 220, color: "#2c3819", mix: 0.6 }, { noise: 35, color: "#525c2c", mix: 0.5, bump: 8 }] })
+  const turf = look({ name: "turf", color: "#3a4622", rough: 0.98, tile: 5.2, size: 1024, on: [{ noise: 900, color: "#4d5328", mix: 0.7 }, { noise: 220, color: "#2c3819", mix: 0.6 }, { noise: 35, color: "#525c2c", mix: 0.5, bump: 8 }] })
   skin("cliffside", rocks, look({ name: "cliff", color: "#7d6a55", rough: 0.95, tile: 8, on: [{ noise: [900, 240], color: "#5d4d3d", mix: 0.6, bump: 40 }] }), 60)
   return skin("lawn", m, turf, 80)
 }
