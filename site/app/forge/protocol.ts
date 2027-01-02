@@ -21,6 +21,7 @@ export interface Ask extends Mood {
   vars: Record<string, ForgeVar>
   check: boolean
   sketch: boolean
+  bare?: boolean
 }
 
 export interface Block { key: string; bytes?: ArrayBuffer; length?: number }
