@@ -22,11 +22,13 @@ export class Dome {
 
   set(sky: Sky, size = this.size) {
     const same = this.heaven && sky.kind === 'air' && size[0] === this.size[0]
+    const resized = !!this.heaven && sky.kind === 'air'
     this.size = size
     if (same) return this.heaven!.set(sky as Air)
     this.clear()
     if (sky.kind === 'air') {
       this.heaven = new Heaven(this.device, sky, size, this.bolt)
+      if (resized) this.heaven.fill()
       this.scene.add(this.heaven.mesh)
       this.scene.environment = this.heaven.gpu.env
       this.scene.fogNode = this.heaven.haze()

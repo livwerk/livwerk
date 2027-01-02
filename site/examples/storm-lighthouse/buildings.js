@@ -3,7 +3,7 @@ import { box, cyl, group, lathe, plate, rod, torus } from "livwerk"
 const white = { color: "#dcd8cc", rough: 0.75 }, red = { color: "#9c2f22", rough: 0.55 }, iron = { color: "#23282b", metal: 0.7, rough: 0.5 }, stone = { color: "#77726a", rough: 0.95 }
 
 export function lighthouse(tall) {
-  const top = tall - 3.6, wide = (y) => 2.9 - y * 0.062, band = (from, to) => lathe("band", { profile: [[wide(from) + 0.02, from], [wide(to) + 0.02, to]], segs: 48, mat: red }).at([0, 0, 0])
+  const top = tall - 3.6, wide = (y) => 2.9 - y * 0.062, band = (from, to) => lathe("band", { profile: [[wide(from) + 0.03, from], [wide(to) + 0.03, to]], segs: 48, mat: red }).at([0, from, 0])
   return group("lighthouse", [
     cyl("plinth", { radius: 3.9, height: 1.3, mat: stone }).at([0, -0.6, 0]),
     lathe("tower", { profile: [[wide(0), 0], [wide(top * 0.5), top * 0.5], [wide(top), top]], segs: 48, mat: white }).at([0, 0, 0]),

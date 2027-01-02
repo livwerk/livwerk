@@ -18,6 +18,7 @@
     K.quiet = quiet;
     const p = K.make(name, "mesh", { id, box: [[-size / 2, (o.sea ?? 0) - tall * 0.5, -size / 2], [size / 2, (o.sea ?? 0) + tall * 1.3, size / 2]] }, { mat: { mat: "terrain" }, float: true, through: true, key, tags });
     p.own = true;
+    p.pin([0, 0, 0], { by: "origin" });
     const at = (x, z) => {
       const u = Math.min(n - 1.001, Math.max(0, (x + size / 2) / step)), v = Math.min(n - 1.001, Math.max(0, (z + size / 2) / step)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * n + i;
       return (level[k] * (1 - a) + level[k + 1] * a) * (1 - b) + (level[k + n] * (1 - a) + level[k + n + 1] * a) * b;

@@ -4,15 +4,15 @@ import { rocks, skerries } from "./stone.js"
 
 const P = params({
   storm: { value: 0.75, min: 0, max: 1, step: 0.05, note: "From a clear day to a full storm" },
-  hour: { value: 17.2, min: 0, max: 24, step: 0.1, note: "Time of day" },
+  hour: { value: 10, min: 0, max: 24, step: 0.1, note: "Time of day" },
   seed: { value: 4, min: 1, max: 99, step: 1, note: "Another headland" },
   tower: { value: 21, min: 12, max: 30, unit: "m", note: "Height of the tower" },
 })
 const storm = P.storm
-const at = [42, 30], home = [at[0] - 17, at[1] + 2]
+const at = [42, 30], home = [at[0] - 2, at[1] - 18]
 
 const isle = land("headland", {
-  shape: "cliffs", size: 220, cells: 420, height: 13, seed: P.seed, erode: 0.7, rough: 0.6,
+  shape: "cliffs", size: 220, cells: 420, height: 19, seed: P.seed, erode: 0.7, rough: 0.6,
   rock: "#4f4a46", grass: "#56642f", sand: "#8d8069",
   hold: [{ at, radius: 7, blend: 9 }, { at: home, radius: 7, blend: 7 }],
 })
@@ -25,7 +25,7 @@ const sky = air({
 
 const floor = isle.level(...at)
 lighthouse(P.tower).at([at[0], floor - 0.1, at[1]])
-keepers().at([home[0], isle.level(...home) - 0.1, home[1]], { spin: 20 })
+keepers().at([home[0], isle.level(...home) - 0.1, home[1]], { spin: -50 })
 rocks(isle, P.seed)
 skerries(isle, P.seed)
 

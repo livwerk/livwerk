@@ -147,7 +147,7 @@ fn dome(@builtin(global_invocation_id) id: vec3u) {
             g *= 0.52;
             o *= 0.34;
         }
-        let open = mix(0.34, 1.0, pow(h, 0.7)) * mix(1.0, 0.55, min(dens * 1.2, 1.0)) * mix(1.0, 0.3 + 0.7 * h * h, deck);
+        let open = mix(0.34, 1.0, pow(h, 0.7)) * mix(1.0, 0.55, min(dens * 1.2, 1.0)) * mix(1.0, (0.3 + 0.7 * h * h) * mix(1.5, 0.45, cover), deck);
         let src = beam * e * 2.1 + around * open * 0.95 + floor_glow * (1.0 - h) * 0.32 * (1.0 - 0.8 * deck);
         let k = dens * sig;
         let step = exp(-k * small);

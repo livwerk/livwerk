@@ -44,7 +44,7 @@ export interface Setting {
   thunder?: boolean
   hour?: number
   day?: number
-  rooms: { low: Triple; high: Triple } | null
+  rooms: { low: Triple; high: Triple; wall?: number } | null
   occlusion: { radius: number; thickness: number; amount: number }
   glow: { power: number; radius: number; from: number }
   mist: { density: number; reach: number; power: number }

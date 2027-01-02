@@ -15,7 +15,7 @@ shape   hills, island, valley, or cliffs: a plateau that drops into the sea
 size, height  in meters; cells  samples along one side, default 256
 erode   0 is smooth, 0.5 default, 1.5 is deeply cut; rough  from rolling 0 to ridged 1
 sea     water level, default 0; snow  height where snow begins
-hold    level places to build on: at, radius, blend, and y; without y the place keeps its average height
+hold    level places to build on: at, radius, blend, and y; without y the place keeps its height
 grass, rock, sand  colors
 
 Scatter trees or stones with crowd() at points you check with level and slope. In the realtime view real grass grows on the green parts, waves break along the shore, and rock and soil get fine detail up close.

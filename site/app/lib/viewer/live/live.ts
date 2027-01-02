@@ -64,6 +64,7 @@ export class Live {
   private coast: Coast | null = null
   private tides = 0
   ambient?: Ambient
+  private walls: T.Box3 | null = null
   disposed = false
   onTier?: (tier: Tier) => void
   onSetting?: () => void
@@ -156,6 +157,7 @@ export class Live {
   }
 
   enclose(box: T.Box3 | null) {
+    this.walls = box
     const can = this.setting.sky.kind === 'air' && this.grade.ambient
     if (!can) {
       if (this.ambient) this.post.rebuild()
@@ -204,7 +206,7 @@ export class Live {
     this.dome.set(this.setting.sky, this.grade.sky)
     this.flood()
     this.meadow(this.turf)
-    this.rooms()
+    this.enclose(this.walls)
     this.post.rebuild()
     this.fit()
     this.onTier?.(tier)

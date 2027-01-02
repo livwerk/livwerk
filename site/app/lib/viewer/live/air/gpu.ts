@@ -20,10 +20,10 @@ const turnAt = (k: number, side: number) => {
   return [x + side, y] as const
 }
 
-function wrap(texture: GPUTexture, mapping?: T.Texture['mapping']) {
+function wrap(texture: GPUTexture, mapping?: T.Texture['mapping'], filter: T.MagnificationTextureFilter = T.LinearFilter) {
   const t = new T.ExternalTexture(texture as unknown as ConstructorParameters<typeof T.ExternalTexture>[0])
   Object.assign(t, { image: { width: texture.width, height: texture.height }, type: T.HalfFloatType, colorSpace: T.NoColorSpace, generateMipmaps: false })
-  t.magFilter = t.minFilter = T.LinearFilter
+  t.magFilter = t.minFilter = filter
   t.wrapS = T.RepeatWrapping
   if (mapping) t.mapping = mapping
   return t
@@ -49,6 +49,7 @@ export class AirGPU {
   readonly sky: T.Texture
   readonly domes: [T.Texture, T.Texture]
   readonly env: T.Texture
+  readonly even: T.Texture
   readonly noise: T.Texture
   ready = false
 
@@ -61,9 +62,10 @@ export class AirGPU {
     const trans = make('air trans', 256, 64), multi = make('air multi', 32, 32), sky = make('air clear', 512, 256)
     const body = make('air body', SIDE, SIDE, 'rgba8unorm', SIDE), field = make('air field', FIELD, FIELD, 'rgba8unorm')
     const domes = [make('air dome 0', ...size), make('air dome 1', ...size)] as const, env = make('air env', ...ENV)
-    this.sky = wrap(sky)
-    this.domes = [wrap(domes[0]), wrap(domes[1])]
+    this.sky = wrap(sky, undefined, T.NearestFilter)
+    this.domes = [wrap(domes[0]), wrap(domes[1], undefined, T.NearestFilter)]
     this.env = wrap(env, T.EquirectangularReflectionMapping)
+    this.even = wrap(env, undefined, T.NearestFilter)
     this.noise = Object.assign(wrap(body), { isData3DTexture: true, image: { width: SIDE, height: SIDE, depth: SIDE }, type: T.UnsignedByteType, wrapR: T.RepeatWrapping, wrapT: T.RepeatWrapping })
     const sampler = (edge: GPUAddressMode) => device.createSampler({ addressModeU: edge, addressModeV: edge, addressModeW: edge, magFilter: 'linear', minFilter: 'linear' })
     const hold = sampler('clamp-to-edge'), around = sampler('repeat')

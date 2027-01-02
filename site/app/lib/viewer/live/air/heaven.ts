@@ -36,7 +36,7 @@ export class Heaven {
   constructor(device: GPUDevice, air: Air, size: [number, number], bolt: T.Node<'float'>) {
     this.gpu = new AirGPU(device, size)
     this.air = air
-    this.even = textureLoad(texture(this.gpu.env), ivec2(4, 0)).rgb as unknown as T.Node<'vec3'>
+    this.even = textureLoad(texture(this.gpu.even), ivec2(4, 0)).rgb as unknown as T.Node<'vec3'>
     const material = new T.NodeMaterial()
     Object.assign(material, { name: 'sky', depthTest: false, depthWrite: false, fog: false, lights: false })
     material.vertexNode = vec4(positionGeometry.xy, 0, 1)
@@ -67,8 +67,8 @@ export class Heaven {
   }
 
   haze() {
-    const { sky } = this.gpu
-    return haze({ color: output, p: positionWorld, eye: cameraPosition, clear_tex: texture(sky), samp: sampler(sky), haze: this.thick, fog: this.fog, sun: this.toward, beam: this.beam, even: this.even, over: this.over }) as unknown as T.Node<'vec4'>
+    const { sky, domes } = this.gpu
+    return haze({ color: output, p: positionWorld, eye: cameraPosition, clear_tex: texture(sky), samp: sampler(domes[0]), haze: this.thick, fog: this.fog, sun: this.toward, beam: this.beam, even: this.even, over: this.over }) as unknown as T.Node<'vec4'>
   }
 
   set(air: Air) {
@@ -85,6 +85,10 @@ export class Heaven {
     this.fog.value.set(air.fog.density, air.fog.base, Math.max(0.1, air.fog.height), this.fog.value.w)
     this.over.value = 1 - veiled(air.clouds)
     this.cover.value = air.clouds.cover > 0 ? 0.85 : 0
+  }
+
+  fill() {
+    for (let i = 0; i < 99 && !this.gpu.settled; i++) this.gpu.run(this.air, 0, false)
   }
 
   frame(camera: T.PerspectiveCamera, clock: number, moving: boolean) {

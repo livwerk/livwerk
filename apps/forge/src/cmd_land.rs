@@ -18,7 +18,7 @@ fn plan(a: &Value) -> Result<Plan, ApiError> {
 }
 
 pub fn register(reg: &mut Registry) {
-    cmd_mesh::placed(reg.command("mesh.land", "地形:起伏、水流侵蚀、按坡度和高度上色(岩石、草、沙、雪)。hold 是一串 [x, z, 半径, 过渡宽度, 高度],把那一块垫平;不写高度就取那一块的平均", |ctx, a| {
+    cmd_mesh::placed(reg.command("mesh.land", "地形:起伏、水流侵蚀、按坡度和高度上色(岩石、草、沙、雪)。hold 是一串 [x, z, 半径, 过渡宽度, 高度],把那一块垫平;不写高度就取那一块偏高的一侧", |ctx, a| {
         let p = plan(a)?;
         let mut h = raise(&p);
         let laid = if p.erode > 0.0 { wash(&mut h, &p) } else { vec![0.0; h.len()] };
@@ -29,11 +29,12 @@ pub fn register(reg: &mut Registry) {
             let v: Vec<f32> = k.as_array().into_iter().flatten().filter_map(|x| x.as_f64().map(|x| x as f32)).collect();
             let (x, z, r, soft, y) = match v[..] {
                 [x, z, r, soft] => {
-                    let near: Vec<f32> = h.iter().enumerate().filter(|(i, _)| { let q = at(*i); (q[0] - x).powi(2) + (q[1] - z).powi(2) <= r * r }).map(|(_, y)| *y).collect();
-                    (x, z, r, soft, near.iter().sum::<f32>() / near.len().max(1) as f32)
+                    let mut near: Vec<f32> = h.iter().enumerate().filter(|(i, _)| { let q = at(*i); (q[0] - x).powi(2) + (q[1] - z).powi(2) <= r * r }).map(|(_, y)| *y).collect();
+                    near.sort_by(f32::total_cmp);
+                    (x, z, r, soft, near.get(near.len() * 3 / 4).copied().unwrap_or(p.sea))
                 }
                 [x, z, r, soft, y] => (x, z, r, soft, y),
-                _ => return Err(args::bad("hold", "needs [x, z, radius, blend, height] entries; leave the height out to keep the local average", k)),
+                _ => return Err(args::bad("hold", "needs [x, z, radius, blend, height] entries; leave the height out to keep the local one", k)),
             };
             for (i, y0) in h.iter_mut().enumerate() {
                 let q = at(i);

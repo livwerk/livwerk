@@ -255,7 +255,7 @@ impl<'a> Clouds<'a> {
                 g *= 0.52;
                 o *= 0.34;
             }
-            let open = mix(0.34, 1.0, fm::powf(h, 0.7)) * mix(1.0, 0.55, (dens * 1.2).min(1.0)) * mix(1.0, 0.3 + 0.7 * h * h, deck);
+            let open = mix(0.34, 1.0, fm::powf(h, 0.7)) * mix(1.0, 0.55, (dens * 1.2).min(1.0)) * mix(1.0, (0.3 + 0.7 * h * h) * mix(1.5, 0.45, cover), deck);
             let step = fm::expf(-dens * sig * small);
             let take = through * (1.0 - step);
             (0..3).for_each(|k| light[k] += take * (beam[k] * e * 2.1 + around[k] * open * 0.95 + below[k] * (1.0 - h) * 0.32 * (1.0 - 0.8 * deck)));
