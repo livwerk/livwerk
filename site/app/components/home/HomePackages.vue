@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const parts = import.meta.glob<string>('../../../examples/two-makers/packages/tram/tram.livwerk.js', { eager: true, query: '?raw', import: 'default' })
+const parts = import.meta.glob<string>('../../../examples/platform-shelter/packages/tram/tram.livwerk.js', { eager: true, query: '?raw', import: 'default' })
 const code = Object.values(parts)[0]!.trim()
 const { t } = useI18n()
 const localePath = useLocalePath()

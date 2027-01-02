@@ -29,8 +29,13 @@ export const examples: ExampleInfo[] = Object.entries(sheets)
 export async function loadExample(id: string): Promise<Project | null> {
   const info = examples.find((e) => e.id === id)
   if (!info) return null
-  const head = `${root}${id}/`
-  const mine = Object.entries(sources).filter(([p]) => p.startsWith(head))
-  const files = Object.fromEntries(await Promise.all(mine.map(async ([p, get]) => [p.slice(head.length), await get()] as const)))
+  const read = async (folder: string, into = '') => Object.fromEntries(await Promise.all(Object.entries(sources).filter(([p]) => p.startsWith(root + folder)).map(async ([p, get]) => [into + p.slice((root + folder).length), await get()] as const)))
+  const files = await read(id + '/'), sheet = JSON.parse(files['package.json'] ?? '{}') as { workspaces?: string[] }
+  const shared = sheet.workspaces?.filter(w => w.startsWith('../')) ?? []
+  for (const from of shared) {
+    const folder = from.slice(3).replace(/\*$/, '')
+    Object.assign(files, await read(folder.replace(/\/?$/, '/'), 'packages/' + (from.endsWith('*') ? '' : folder.split('/').pop() + '/')))
+  }
+  if (shared.length) files['package.json'] = JSON.stringify({ ...sheet, workspaces: ['packages/*'] }, null, 2) + '\n'
   return { name: id, entry: info.entry, files, vars: {}, from: `example:${id}` }
 }
