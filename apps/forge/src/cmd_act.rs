@@ -129,24 +129,29 @@ pub fn register(reg: &mut Registry) {
         Ok(Value::Null)
     }).open().inner();
 
-    reg.command("clip.seat", "How one place on a bending surface moves at given moments, relative to rest", |ctx, a| {
+    reg.command("clip.seat", "How places on bending surfaces move at given moments, relative to rest", |ctx, a| {
         let st = ctx.get::<Stage>();
         let mix = Mixer::new(st, &a["plays"])?;
-        let ids = vec![args::s(a, "id", "").to_string()];
-        let near = crate::ride::patch(st, &ids[0], args::v3(a, "at", [0.0; 3])?)?;
-        let small = Stage { rigs: st.rigs.clone(), objs: [(ids[0].clone(), near.obj.clone())].into_iter().collect(), ..Stage::default() };
-        let seat = |pos: &[V3]| near.ride.at(pos, &near.ride.normals(pos))[0];
-        let rest: Vec<V3> = near.obj.mesh.pos.iter().map(|p| near.obj.xf.point(*p)).collect();
-        let back = seat(&rest).inverse().unwrap_or(Xf::ID);
-        let soft = st.motions.get(&ids[0]);
-        let rows = args::floats(a, "times").iter().map(|t| {
-            let pos = match soft.and_then(|m| m.shape(*t)) {
-                Some(p) => near.from.iter().map(|k| p[*k as usize]).collect(),
-                None => match crate::morph::posed_with(&small, &ids, &mix.poses(st, *t)?, &mix.face(st, *t)?).remove(&ids[0]) { Some(p) => p.0, None => return Ok(Xf::ID) },
-            };
-            Ok(seat(&pos).mul(back))
-        }).collect::<Result<Vec<Xf>, ApiError>>()?;
-        Ok(json!({"at": rows.iter().map(|x| [x.x, x.y, x.z, x.t].concat()).collect::<Vec<_>>()}))
+        let spots = a["spots"].as_array().into_iter().flatten().map(|s| {
+            let id = args::s(s, "id", "").to_string();
+            let near = crate::ride::patch(st, &id, args::v3(s, "at", [0.0; 3])?)?;
+            let small = Stage { rigs: st.rigs.clone(), objs: [(id.clone(), near.obj.clone())].into_iter().collect(), ..Stage::default() };
+            let rest: Vec<V3> = near.obj.mesh.pos.iter().map(|p| near.obj.xf.point(*p)).collect();
+            let back = near.seat(&rest).inverse().unwrap_or(Xf::ID);
+            Ok((id, near, small, back))
+        }).collect::<Result<Vec<_>, ApiError>>()?;
+        let times = args::floats(a, "times");
+        let rows = crate::par::rows(times.len() as u32, &|k| {
+            let t = times[k as usize];
+            let (poses, faces) = (mix.poses(st, t)?, mix.face(st, t)?);
+            Ok(spots.iter().map(|(id, near, small, back)| {
+                let soft = st.motions.get(id).and_then(|m| m.shape(t)).map(|p| near.from.iter().map(|k| p[*k as usize]).collect());
+                let pos = soft.or_else(|| crate::morph::posed_with(small, core::slice::from_ref(id), &poses, &faces).remove(id).map(|p| p.0));
+                let x = pos.map_or(Xf::ID, |p: Vec<V3>| near.seat(&p).mul(*back));
+                [x.x, x.y, x.z, x.t].concat()
+            }).collect::<Vec<_>>())
+        }).into_iter().collect::<Result<Vec<_>, ApiError>>()?;
+        Ok(json!({"at": rows}))
     }).open().inner().readonly();
 
     reg.command("clip.bones", "Where bones are at given moments, relative to rest", |ctx, a| {
@@ -155,10 +160,11 @@ pub fn register(reg: &mut Registry) {
         let name = args::s(a, "rig", "");
         let rig = st.rig(name)?;
         let who: Vec<usize> = args::strs(a, "bones").iter().filter_map(|b| rig.find(b)).collect();
-        let rows = args::floats(a, "times").iter().map(|t| {
-            let m = rig.skin_mats(&mix.pose(st, name, *t)?);
+        let times = args::floats(a, "times");
+        let rows = crate::par::rows(times.len() as u32, &|k| {
+            let m = rig.skin_mats(&mix.pose(st, name, times[k as usize])?);
             Ok(who.iter().map(|b| [m[*b].x, m[*b].y, m[*b].z, m[*b].t].concat()).collect::<Vec<_>>())
-        }).collect::<Result<Vec<_>, ApiError>>()?;
+        }).into_iter().collect::<Result<Vec<_>, ApiError>>()?;
         Ok(json!({"at": rows}))
     }).open().inner().readonly();
 }
