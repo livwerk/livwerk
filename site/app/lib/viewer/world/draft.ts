@@ -3,6 +3,11 @@ import type { Sketch } from './format'
 
 const DROP = 2
 
+export function rough({ n, high, size }: Sketch, x: number, z: number) {
+  const u = Math.min(n - 1e-3, Math.max(0, (size / 2 - x) * n / size)), v = Math.min(n - 1e-3, Math.max(0, (z + size / 2) * n / size)), s = u % 1, t = v % 1, k = (v | 0) * (n + 1) + (u | 0), l = k + n + 1
+  return ((high[k]! * (1 - s) + high[k + 1]! * s) * (1 - t) + (high[l]! * (1 - s) + high[l + 1]! * s) * t) / 10
+}
+
 export class Draft {
   readonly mesh: T.Mesh<T.BufferGeometry, T.MeshStandardNodeMaterial>
 
@@ -27,10 +32,7 @@ export class Draft {
   }
 
   ground(x: number, z: number) {
-    const { n, high, size } = this.sketch, u = (size / 2 - x) * n / size, v = (z + size / 2) * n / size, i = Math.floor(u), j = Math.floor(v)
-    if (i < 0 || j < 0 || i >= n || j >= n) return -Infinity
-    const at = (a: number, b: number) => high[(j + b) * (n + 1) + i + a]! / 10, s = u - i, t = v - j
-    return (at(0, 0) * (1 - s) + at(1, 0) * s) * (1 - t) + (at(0, 1) * (1 - s) + at(1, 1) * s) * t
+    return Math.max(Math.abs(x), Math.abs(z)) < this.sketch.size / 2 ? rough(this.sketch, x, z) : -Infinity
   }
 
   dispose() {

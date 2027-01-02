@@ -35,7 +35,7 @@ export interface WorldFile {
   format: string
   version: number
   source: string
-  world: { name: string; size: number; cell: number; step: number; top: number; seed: number; sea?: number; start?: { eye?: Point; look?: Point }; relief?: { cell: number; low: number[] }; sketch?: Sketch }
+  world: { name: string; size: number; cell: number; step: number; top: number; seed: number; sea?: number; start?: { eye?: Point; look?: Point }; sketch?: Sketch }
   files: [name: string, bytes: number, gpu: number, small?: string][]
   kinds: Record<string, KindInfo>
   tiles: TileInfo[]

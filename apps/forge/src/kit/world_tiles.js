@@ -19,7 +19,7 @@
   });
   const fits = (w, c, p, dice) => !(p.slope < c.slope[0] || p.slope > c.slope[1] || p.y < c.height[0] || p.y > c.height[1] || p.near() < c.clear)
     && !w.sites.some((s) => s.pad && long(s.x - p.x, s.z - p.z) < s.pad + c.clear) && (!c.where || dice < c.where(p));
-  const ROUNDS = 3, MELT = 3;
+  const ROUNDS = 3, MELT = 3, FINE = 640;
   const grown = (w, c, i, j) => {
     w.grown ??= new Map();
     const key = c.n + " " + i + " " + j, had = w.grown.get(key);
@@ -140,9 +140,10 @@
       (puts[kind] ??= []).push(...row);
       if (!l && w.insides[kind]) (puts[kind + " inside"] ??= []).push(...row);
     };
-    if (l >= MELT) for (const o of plan(w)) for (const t of sparse(w, o, box, l)) put(t.kind, t.row);
+    const covers = plan(w).filter((o) => o.gap[0] > S / FINE);
+    if (l >= MELT) for (const o of covers) for (const t of sparse(w, o, box, l)) put(t.kind, t.row);
     for (let b = j * k; b < (j + 1) * k; b++) for (let a = i * k; a < (i + 1) * k; a++) {
-      if (l < MELT) for (const o of plan(w)) for (const t of grown(w, o, a, b)) put(t.kind, t.row);
+      if (l < MELT) for (const o of covers) for (const t of grown(w, o, a, b)) put(t.kind, t.row);
       if (w.fill) put("cell " + a + " " + b, [w.from[0] + (a + 0.5) * w.cell, w.from[1] + (b + 0.5) * w.cell, 0, 1, 0, 0, 0, 0, 0]);
     }
     for (const s of w.sites) if (s.x >= box[0] && s.x < box[2] && s.z >= box[1] && s.z < box[3]) put(s.kind, [s.x, s.z, s.spin, s.scale, 0, 0, 0, 0, fine(s.y ?? land.height(s.x, s.z))]);
@@ -155,7 +156,6 @@
     return { ...head, h, c, ways, puts };
   };
 
-  const FINE = 640;
   const cut = (w, eyes, tau) => {
     const out = [], root = [w.top, 0, 0];
     const go = ([l, i, j]) => {
