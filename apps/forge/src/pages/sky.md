@@ -40,4 +40,4 @@ height   from trough to crest in meters, default from the wind
 length   longest wave in meters
 clarity  how many meters you can see into the water: 0.5 murky, 6 a clear coast, 25 a tropical reef
 fish, mantas  how many swim between the seabed and the surface, in the realtime view
-The model holds a still surface named "sea". The realtime view replaces it with moving water of the same height, length and direction, with foam, light patterns on the seabed and an underwater view when the camera dives.
+The model holds a still surface named "sea". The realtime view replaces it with moving water of the same height, length and direction, with foam, light patterns on the seabed and an underwater view when the camera dives. render() and films do the same, with breakers and spray where rock meets the water; without a graphics card the sea still moves but has no light shafts.
