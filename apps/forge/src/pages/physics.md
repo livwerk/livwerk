@@ -44,6 +44,7 @@ shot(3, { look: sheet, frame: "medium" })
 
 pin: "top" | "corners" | a spot, or a list of them. { spot, from, until, by } holds from one second to another; by: another piece that carries it.
 Cloth slides over moving pieces, characters and jelly, pushes back on falling ones, and keeps its layers apart.
+of: cotton linen silk satin wool denim velvet leather gives weight, stiffness and look; then it needs no go.
 cloth(name, { size, cell }): cell is the mesh step in meters. Layers stay about one cell apart, so a smaller cell folds thinner and costs more.
 
 ## jelly: soft solids that keep their volume

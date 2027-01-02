@@ -49,23 +49,23 @@
     return { all, spot: null };
   };
   const reach = (all, d) => all.reduce((m, p) => { const f = p.world(); return Math.max(m, V.dot(f.t, d) + f.s * p.sup(Fr.dirBack(f, d))); }, -Infinity);
-  K.angles = (from) => (Array.isArray(from) ? from : angles(from, "from"));
+  K.angles = (from, who = "from") => (Array.isArray(from) ? from : angles(from, who));
   const angles = (from, who) => {
     const NAMED = { front: [0, 0], left: [90, 0], right: [-90, 0], back: [180, 0], top: [0, 89] };
     if (from === undefined) return [25, 12];
     if (typeof from === "string") {
-      if (!NAMED[from]) throw new Error(who + " from must be front, left, right, back, top or angles in degrees like { left: 30, up: 10 }");
+      if (!NAMED[from]) throw new Error(who + " must be front, left, right, back, top or angles in degrees like { left: 30, up: 10 }");
       return NAMED[from];
     }
     let [az, el] = [0, 0];
-    for (const [k, , v] of K.wordsOf(from, who + " from")) {
+    const words = K.wordsOf(from, who), ahead = words.reduce((s, [k, , v]) => s + (k === "front" ? v : k === "back" ? -v : 0), 0);
+    for (const [k, , v] of words) {
       if (k === "left" || k === "ownRight") az += v;
       else if (k === "right" || k === "ownLeft") az -= v;
       else if (k === "up" || k === "top") el += v;
       else if (k === "down" || k === "bottom") el -= v;
-      else throw new Error(who + " from is relative to the front: { left: 30, up: 10 }. For a rear view use { left: 160 }");
     }
-    return [az, API.clamp(el, -89, 89)];
+    return [ahead ? API.atan2d(az, ahead) : az, API.clamp(el, -89, 89)];
   };
 
   const filled = ({ frame = "full" }, who) => {
@@ -74,7 +74,7 @@
     return fill;
   };
   const stateOf = (v, s, aspect, who) => {
-    const sub = subject(v.look), [az, el] = angles(v.from, who);
+    const sub = subject(v.look), [az, el] = angles(v.from, who + " from");
     const lead = sub.all[0], face = lead ? lead.world().m[2] : Z, turn = sub.all.length === 1 && V.len([face[0], 0, face[2]]) > 0.5 ? API.atan2d(face[0], face[2]) : 0;
     const a = az + turn, d = [API.sind(a) * API.cosd(el), API.sind(el), API.cosd(a) * API.cosd(el)];
     const right = V.norm(V.cross(Y, neg(d)), X), up = V.cross(neg(d), right);

@@ -22,7 +22,7 @@ shot(1.5, { look: [-0.05, 0.11, 0], eye: [-0.1, 0.32, 1], lens: 46 })
 ```
 
 ## moves: what moves by itself
-<!-- release; attach; drop; fall; falling; let go; throw; something falls down -->
+<!-- release; attach; drop; fall; falling; let go; throw; something falls down; start to fall when it is hit -->
 
 Cloth, ropes, soft parts and liquids follow physics from second 0. Hard parts stay, block others, and move only after release.
 1. While go or keys runs, the animation holds the part. Afterwards a hard part stays, a soft one is free.
@@ -32,7 +32,7 @@ at, since and until take seconds or a contact: { hit: [ball, floor] }.
 Cloth and soft parts are held by a whole side, attach(flag.left, pole), or a spot, attach(sheet.top.along(0.3), rail). along runs from 0 to 1 toward left, or toward front. rope.along(0.3) is a spot on a rope, which does not feel the weight. attach keeps the distance; snap: true pulls the part close.
 
 ## hands: push, grab, let go
-<!-- grab; push; pick up; carry; knock over; hit -->
+<!-- grab; push; pick up; carry; knock over; hit; ball rolls down a slope; ramp; tilted ramp; slope; knock over bottles; tip over; topple; domino; hit something and then it falls -->
 
 ```js
 import { attach, box, film, go, lathe, limb, release, shot } from "livwerk"
@@ -50,7 +50,8 @@ attach(lifted, hand, { since: 0.5, until: 1.5 })
 film({ size: [640, 360] })
 shot(2.4, { look: [0.2, 0.2, 0], eye: [0.1, 0.7, 1.5], lens: 38 })
 ```
-A pushed part must be released first. What moves others by go or keys never gives way.
+What should be pushed or tip over is released from the start: release([bottle, can]). Until then it is a fixed obstacle. What moves others by go or keys never gives way.
+A ramp is a plate with a triangular outline, or a box with lean: { right: 20 }, which is lower on the right. A released ball rolls down by itself.
 
 ## names: materials, and how to change one
 <!-- bounce; bouncy; slippery; breaks; shatter; fragile; density; names of materials -->

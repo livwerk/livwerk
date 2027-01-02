@@ -33,7 +33,7 @@ face(hero, { smile: 1 }, { at, for })                  shapes from livwerk.shape
 - Walking in place: move the piece with go at the speed clip.gait returns.
 
 ## act: look, reach, grab, wave, blink, jump, sway
-<!-- look at; reach for; wave; smile; blink -->
+<!-- look at; reach for; wave; smile; blink; tilt the head; nod; eyelids; close the eyes; turn the head -->
 
 ```
 hero.lookAt(cup, { at: 0.5, hold: 2 })         head and neck turn, bones called eye… first; most: 70 degrees

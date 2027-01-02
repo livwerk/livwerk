@@ -17,7 +17,7 @@ const fn t(what: &'static str, how: [&'static str; 4], why: &'static str) -> Tra
 const CLEAR: Trait = t("refraction", ["full", "full", "close", "close"], "web and other viewers bend what is on screen behind the first surface; nested glass and caustics need render()");
 const DEEP: Trait = t("depth color", ["full", "full", "close", "close"], "the tint uses the average thickness of the piece instead of the real light path");
 const FILM: Trait = t("bumpy clear coat", ["full", "full", "close", "close"], "the coat on top is drawn smooth");
-const THROUGH: Trait = t("light through the material", ["full", "full", "none", "close"], "the web view leaves it out; GLB stores KHR_materials_diffuse_transmission, which few viewers draw");
+const THROUGH: Trait = t("light through the material", ["full", "full", "close", "close"], "the web view shows it for the sun only; GLB stores KHR_materials_diffuse_transmission, which few viewers draw");
 const LAMP: Trait = t("light on nearby pieces", ["full", "full", "none", "none"], "the glow itself is kept, but it does not light its surroundings");
 const PAINT: Trait = t("procedural layers", ["full", "full", "baked", "baked"], "written as a texture; very large pieces get a coarser pattern");
 const STOCK: Trait = t("cut stock", ["full", "full", "baked", "baked"], "written as textures at export size");
@@ -100,10 +100,10 @@ pub fn report(st: &Stage, own: Option<&[String]>) -> Value {
 pub fn brief(st: &Stage) -> (Value, Value) {
     let Value::Array(mut l) = report(st, None) else { return (Value::Null, Value::Null) };
     l.retain(|j| j["changes"].as_array().is_some_and(|c| !c.is_empty()));
-    let weak = |c: &Value| ["web", "glb"].iter().any(|k| c[*k] == "close" || c[*k] == "none");
-    let odd: Vec<String> = l.iter().filter(|j| weak(j)).map(|j| {
+    let weak = |c: &Value| c["what"] != THROUGH.what && ["web", "glb"].iter().any(|k| c[*k] == "close" || c[*k] == "none");
+    let odd: Vec<String> = l.iter().filter_map(|j| {
         let what: Vec<&str> = j["changes"].as_array().into_iter().flatten().filter(|c| weak(c)).filter_map(|c| c["what"].as_str()).collect();
-        format!("{}: {}", j["material"].as_str().unwrap_or("?"), what.join(", "))
+        (!what.is_empty()).then(|| format!("{}: {}", j["material"].as_str().unwrap_or("?"), what.join(", ")))
     }).collect();
     let note = match odd.len() {
         0 => Value::Null,
