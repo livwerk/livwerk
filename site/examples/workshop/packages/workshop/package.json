@@ -19,6 +19,16 @@
     "./room": "./room.livwerk.js",
     "./house": "./house.livwerk.js",
     "./curtain": "./curtain.livwerk.js",
-    "./glass": "./glass.livwerk.js"
+    "./glass": "./glass.livwerk.js",
+    "./gear-box": "./gear-box.livwerk.js",
+    "./books": "./books.livwerk.js",
+    "./blocks": "./blocks.livwerk.js",
+    "./striker": "./striker.livwerk.js",
+    "./cushion": "./cushion.livwerk.js",
+    "./cord": "./cord.livwerk.js"
+  },
+  "dependencies": {
+    "@livwerk/clay": "^1.0.0",
+    "@livwerk/clockwork": "^1.0.0"
   }
 }
