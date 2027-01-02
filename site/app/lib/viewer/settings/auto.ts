@@ -22,7 +22,6 @@ export function auto(given: T.Box3 | undefined, mood: Mood, paper: { top: string
   const sun = { target: mid.toArray() as Triple, reach, depth: span * 5, follow: false, levels: 1, bias: span * 0.0006, normalBias: 1.6 }
   const common = {
     lamps: [],
-    bounce: { from: [1, 1, 1] as Triple, color: 0xffffff, power: 0 },
     turf: null,
     rooms: null,
     mist: { density: 0, reach: span * 8, power: 1 },
@@ -42,7 +41,6 @@ export function auto(given: T.Box3 | undefined, mood: Mood, paper: { top: string
     environment: paper.dark ? 0.6 : 0.58,
     sun: { ...sun, at: from(-1.1, 1.9, 1.05), color: 0xfff8ee, power: 2.9 },
     fill: { sky: 0xffffff, ground: 0xffffff, power: 0 },
-    haze: { color: 0xffffff, density: 0 },
     floor: { color: paper.dark ? 0x3c3f42 : 0xbcbab5, rough: 0.5, size: span * 3.2, at: base },
     glow: { power: 0.1, radius: 0.4, from: 1.2 },
     tone: 'neutral',
@@ -55,7 +53,6 @@ export function auto(given: T.Box3 | undefined, mood: Mood, paper: { top: string
     environment: 1.6,
     sun: { ...sun, at: from(1.2, 1.9, 1), color: 0xa9c1ff, power: 1.3, follow: true, levels: 2, reach: Math.max(reach, 3), depth: 60 },
     fill: { sky: 0x42598c, ground: 0x1a2236, power: 0.12 },
-    haze: { color: 0xffffff, density: 0 },
     floor: { color: 0xd5dcea, rough: 0.85, size: 24000, at: base },
     glow: { power: 0.6, radius: 0.6, from: 0.9 },
     tone: 'filmic',
@@ -71,7 +68,6 @@ export function auto(given: T.Box3 | undefined, mood: Mood, paper: { top: string
     adapt: { low: 0.8, high: 7, key: 0.17 },
     turf: { color: 0x6f8a3a, dry: 0xa39a55, height: 0.13, density: 0.95 },
     fill: { sky: 0xffffff, ground: 0xffffff, power: 0 },
-    haze: { color: 0xffffff, density: 0 },
     floor: { color: 0x4d5a2c, rough: 0.95, size: 24000, at: base },
     glow: { power: 0.14, radius: 0.35, from: 1.4 },
     tone: 'filmic',

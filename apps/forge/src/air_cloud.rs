@@ -208,6 +208,8 @@ impl<'a> Clouds<'a> {
         let b = r0 * d[1] as f64;
         let reach_to = |h: f32| (-b + (b * b - r0 * r0 + (r0 + h as f64).powi(2)).max(0.0).sqrt()) as f32;
         let (t0, t1, c) = (reach_to(a.base), reach_to(a.base + a.height), dot(d, sun));
+        let thick = ((a.cover - 0.55) / 0.4).clamp(0.0, 1.0) * a.density.min(1.0);
+        let deck = thick * thick * (3.0 - 2.0 * thick);
         let around = [[0.0, 1.0, 0.0], [0.894, 0.447, 0.0], [-0.894, 0.447, 0.0], [0.0, 0.447, 0.894], [0.0, 0.447, -0.894]].into_iter().fold([0f32; 3], |s, d| madd(s, self.sky.clear(d), 0.2));
         let see = self.sky.through(6360.0 + (a.base + a.height * 0.5) * 0.001, sun[1]);
         let beam: V3 = std::array::from_fn(|k| see[k] * a.power * a.tint[k]);
@@ -253,10 +255,10 @@ impl<'a> Clouds<'a> {
                 g *= 0.52;
                 o *= 0.34;
             }
-            let open = mix(0.34, 1.0, fm::powf(h, 0.7)) * mix(1.0, 0.55, (dens * 1.2).min(1.0));
+            let open = mix(0.34, 1.0, fm::powf(h, 0.7)) * mix(1.0, 0.55, (dens * 1.2).min(1.0)) * mix(1.0, (0.3 + 0.7 * h * h) * mix(1.5, 0.45, cover), deck);
             let step = fm::expf(-dens * sig * small);
             let take = through * (1.0 - step);
-            (0..3).for_each(|k| light[k] += take * (beam[k] * e * 2.1 + around[k] * open * 0.95 + below[k] * (1.0 - h) * 0.32));
+            (0..3).for_each(|k| light[k] += take * (beam[k] * e * 2.1 + around[k] * open * 0.95 + below[k] * (1.0 - h) * 0.32 * (1.0 - 0.8 * deck)));
             seen += take * t;
             mass += take;
             through *= step;
@@ -268,7 +270,7 @@ impl<'a> Clouds<'a> {
             let gone = smooth(45.0, 70.0, far);
             (0..3).for_each(|k| {
                 let fog = fm::expf(-([5.802e-3, 13.558e-3, 33.1e-3][k] * 0.9 + 4.44e-3 * a.haze * 1.5) * far);
-                light[k] = (light[k] * fog + clear[k] * (1.0 - fog) * mass) * (1.0 - gone);
+                light[k] = (light[k] * fog + clear[k] * (1.0 - fog) * mass * (1.0 - 0.6 * deck)) * (1.0 - gone);
             });
             through = mix(through, 1.0, gone);
         }

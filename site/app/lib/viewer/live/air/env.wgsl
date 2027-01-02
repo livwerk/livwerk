@@ -39,5 +39,13 @@ fn bake(@builtin(global_invocation_id) id: vec3u) {
         let below = U.air.z * (around / 8.0 + trans_at(RG + 0.01, sun.y) * U.sun.w * U.hue.rgb * max(sun.y, 0.0) * U.glow.y / PI);
         c = mix(below, seen(normalize(vec3f(d.x, 0.004, d.z))), smoothstep(-0.06, 0.0, d.y));
     }
+    if (id.y == 0u) {
+        c = vec3f(0.0);
+        for (var k = 0; k < 64; k++) {
+            let y = (f32(k) + 0.5) / 64.0;
+            let a = f32(k) * 2.39996323;
+            c += seen(vec3f(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))) * y / 32.0;
+        }
+    }
     textureStore(out_flat, vec2i(id.xy), vec4f(min(c, vec3f(6e4)), 1.0));
 }
