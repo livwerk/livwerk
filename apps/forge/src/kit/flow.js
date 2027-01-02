@@ -10,28 +10,27 @@
   };
 
   const WET = ["depth", "flow", "rough", "foam", "spray", "color", "clear", "chop", "ripple", "cell", "seed", "warm", "port", "mat", "white", "strand", "thread", "veil", "crumb", "gloom", "wake", "brim", "edge", "lift", "skip", "absorb", "scatter", "swell", "rim"];
-  const open = () => engine.call("__trial", null);
   API.water = (name, size, o = {}) => {
-    if (!open()) throw new Error("Flowing water is not available yet. For still water use slab(…).look({ color: \"#ffffff\", rough: 0.03, clear: 1, ior: 1.33 })");
     if (typeof name !== "string") return API.water("water", name, size);
     known(o, WET, "water");
     const [w, d] = Array.isArray(size) ? size : [size, size], id = K.fresh("_" + name);
     const p = K.make(name, "mesh", { id }, { mat: undefined });
     Object.assign(p, { own: true, redo: ["mesh.plane", { w, d, cuts: [8, 8] }], scan: true, afloat: true, pool: { ...o, size: [w, d] } });
-    const mat = K.unique("水");
+    const mat = K.unique("river water");
     p.opts.mat = { mat };
     p.pool.mat = mat;
     const quiet = K.quiet;
     K.quiet = true;
-    for (const [n, ior, thru] of [[mat, 1.33, 1], [mat + "珠", 1.2, 0.78]]) API.forge.call("mat.set", { name: n, color: "#ffffff", set: { "surf.rough": 0.03, "surf.transmit": thru, "surf.ior": ior } });
+    for (const [n, ior, thru] of [[mat, 1.33, 1], [mat + " drops", 1.2, 0.78]]) API.forge.call("mat.set", { name: n, color: "#ffffff", set: { "surf.rough": 0.03, "surf.transmit": thru, "surf.ior": ior } });
     K.quiet = quiet;
     waters.push(p);
+    rivers++;
     return p;
   };
 
   const SWIM = ["swim", "at", "for", "wave", "beat", "coil", "leap", "bob", "roll", "drift"];
   const LEAP = ["at", "up", "far", "spin", "deep", "air", "stiff", "stand"];
-  K.swims = (o) => o.swim !== undefined && open();
+  K.swims = (o) => o.swim !== undefined;
   K.launch = (list, o) => {
     known(o, SWIM, "go swim");
     for (const l of [].concat(o.leap ?? [])) known(l, LEAP, "swim leap");
@@ -111,6 +110,8 @@
     return { m: [X, Y, Z], t: V.sub(V.mix(k.pos[i], k.pos[i + 1], q - i), k.mid) };
   };
   K.swimming = (p) => swims.has(p);
+  let rivers = 0;
+  K.rivers = () => rivers > 0;
   K.flow = (total, draft) => {
     let marks = "";
     const bodies = [];

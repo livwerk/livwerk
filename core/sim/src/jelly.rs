@@ -214,7 +214,7 @@ impl Jelly {
         let (lo, hi) = self.bounds();
         let fast = self.v.iter().map(|v| len(*v)).fold(0.0, f32::max) * dt;
         let reach = self.lat.h * 0.5 + fast;
-        let near: Vec<u32> = (0..walls.len() as u32).filter(|k| *k != skip && at[*k as usize].live && {
+        let near: Vec<u32> = (0..walls.len() as u32).filter(|k| *k != skip && at[*k as usize].live && !walls[*k as usize].is_empty() && {
             let (l, h) = walls[*k as usize].bounds();
             let p = &at[*k as usize].next;
             let c: Vec<V3> = (0..8).map(|i| p.point([0, 1, 2].map(|a| if i >> a & 1 == 0 { l[a] } else { h[a] }))).collect();
