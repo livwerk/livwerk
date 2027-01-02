@@ -73,13 +73,13 @@
         "label": "Node.js",
         "platform": "npm · Node.js 22.13+",
         "head": "Add Livwerk to your project",
-        "body": "Run these commands beside main.livwerk.js. npm installs a native module for Windows x64 or Linux x64 (glibc 2.35+ and GLIBCXX_3.4.30). Keep optional dependencies enabled."
+        "body": "Run these commands beside main.livwerk.js. npm installs a native module for Windows x64 or Linux x64 (glibc 2.35+). Keep optional dependencies enabled."
       },
       "bun": {
         "label": "Bun",
         "platform": "Native · Windows or Linux x64",
         "head": "Use Bun as the runtime",
-        "body": "Install the CLI and run it with Bun. It loads the same native module as Node.js on Windows x64 or Linux x64 (glibc 2.35+ and GLIBCXX_3.4.30)."
+        "body": "Install the CLI and run it with Bun. It loads the same native module as Node.js on Windows x64 or Linux x64 (glibc 2.35+)."
       },
       "wasm": {
         "label": "WebAssembly",

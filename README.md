@@ -75,7 +75,7 @@ The [Playground](https://livwerk.org/playground) needs no installation. To work 
 | macOS 15+, Apple silicon, standalone | [Download the archive](https://github.com/livwerk/livwerk/releases/latest). This build is untested |
 | Browser apps | `npm install @livwerk/wasm` |
 
-The npm packages run on Windows x64 and Linux x64 (glibc 2.35+ and GLIBCXX_3.4.30).
+The npm packages run on Windows x64 and Linux x64 (glibc 2.35+).
 
 Try it from the root of this repository:
 
