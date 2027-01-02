@@ -28,7 +28,7 @@ Cloth, ropes, soft parts and liquids follow physics from second 0. Hard parts st
 1. While go or keys runs, the animation holds the part. Afterwards a hard part stays, a soft one is free.
 2. release(part, { at, push: { left: 1 }, turn: { left: 90 } }) lets go of the animation and of what the part was attached to. m/s; degrees per second, the top tips left. Joints stay.
 3. attach(cup, hand, { since: 1, until: 3 }): until works like release.
-at, since and until take seconds or a contact: { hit: [ball, floor] }.
+at, since and until take seconds or a contact: { hit: [ball, floor] }. A part let go by its own contact takes the blow: release(bottle, { at: { hit: [ball, bottle] } }).
 Cloth and soft parts are held by a whole side, attach(flag.left, pole), or a spot, attach(sheet.top.along(0.3), rail). along runs from 0 to 1 toward left, or toward front. rope.along(0.3) is a spot on a rope, which does not feel the weight. attach keeps the distance; snap: true pulls the part close.
 
 ## hands: push, grab, let go
