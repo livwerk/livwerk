@@ -56,7 +56,7 @@ pub fn register(reg: &mut Registry) {
         if fresh {
             let h = args::u(a, "size", 1024).clamp(64, 4096) as usize;
             let w = h * 2;
-            let px = crate::air_cloud::picture(&crate::air::Sky::new(air), w, h);
+            let px = crate::gpu::sky(&air, w, h).unwrap_or_else(|_| crate::air_cloud::picture(&crate::air::Sky::new(air), w, h));
             let mut out = format!("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {h} +X {w}\n").into_bytes();
             px.iter().for_each(|c| out.extend(rgbe(*c)));
             if let Some(dir) = path.parent() {

@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const { V, Fr, X, Y, Z, Piece } = K;
-  const NUM = ["length", "width", "density", "thick", "vary", "fluff", "frizz", "curl", "clump", "lean", "droop", "taper", "shade", "rough", "soft", "gloss", "gap", "seed", "stiff", "drag"];
+  const NUM = ["length", "width", "density", "thick", "vary", "fluff", "frizz", "curl", "clump", "wisps", "ruffle", "lean", "droop", "taper", "shade", "rough", "soft", "gloss", "gap", "seed", "stiff", "drag"];
   const FREE = ["color", "tip", "comb", "clear", "mask", "long", "paint", "wet", "sway", "name", "key", "tags"];
   const coats = [];
   const list = (x, who) => K.flat(x).map((p) => {

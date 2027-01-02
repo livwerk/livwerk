@@ -1,4 +1,5 @@
 const MIN_ALPHA: f32 = 1e-3;
+const BLUNT: f32 = 0.4;
 
 fn one_minus_cos(sin2: f32) -> f32 {
     let s = clamp(sin2, 0.0, 1.0);

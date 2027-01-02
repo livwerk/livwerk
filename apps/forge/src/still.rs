@@ -161,7 +161,7 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
     let size = args::floats(a, "size");
     let (w, h) = (size.first().map_or(1280, |x| *x as u32).clamp(8, 8192), size.get(1).map_or(720, |x| *x as u32).clamp(8, 8192));
     let mut set = setup(a, camera(a)?);
-    let furs = sc.comb(st, &posed, &[set.cam], h, 0.7);
+    let furs = sc.comb(st, &posed, &[set.cam], h);
     let (view, env) = crate::photo::View::light(&a["photo"])?.unzip();
     set.sky.map = env.map(std::sync::Arc::new);
     let view = view.filter(|_| args::b(&a["photo"], "show", true));
@@ -176,10 +176,11 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
         return Ok((img, json!({"device": "cpu", "size": [w, h], "tris": sc.tris(), "ms": r(t0.elapsed().as_secs_f64())})));
     }
     if crate::style::flat(&a["style"]) {
-        sc.sc.dress(&sc.coats);
-        let v = crate::style::View { sc: &sc.sc, set: &set, floor: if a["floor"].is_object() { ids.len() as u32 + 1 } else { u32::MAX }, size: (w, h), seed: args::u(a, "seed", 1), time: 0.0, at: None };
+        let card = crate::gpu::guard(|| Ok((crate::gpu::live(&Shot::new(&sc.sc, &set), &sc, &[], &[], &[], w, h)?, crate::gpu::describe()?))).ok();
+        if card.is_some() { sc.sc.stretch(&sc.coats) } else { sc.sc.dress(&sc.coats) }
+        let v = crate::style::View { card: card.as_ref().map(|c| &c.0), sc: &sc.sc, set: &set, floor: if a["floor"].is_object() { ids.len() as u32 + 1 } else { u32::MAX }, size: (w, h), seed: args::u(a, "seed", 1), time: 0.0, at: None };
         let crate::style::Drawn { rgb, told, .. } = crate::style::draw(&v, &a["style"], &mut Default::default());
-        return Ok((crate::style::picture(&rgb, w, h), json!({"device": "cpu", "size": [w, h], "tris": sc.tris(), "ms": r(t0.elapsed().as_secs_f64()), "changed": told})));
+        return Ok((crate::style::picture(&rgb, w, h), json!({"device": card.as_ref().map_or("cpu", |c| &c.1), "size": [w, h], "tris": sc.tris(), "ms": r(t0.elapsed().as_secs_f64()), "changed": told})));
     }
     let g = &a["glow"];
     let mut lights = lantern::find(&sc, args::f(g, "gain", 0.0), args::u(g, "most", 1600) as usize);

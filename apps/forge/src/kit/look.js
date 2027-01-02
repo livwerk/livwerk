@@ -75,7 +75,7 @@
     const px = spec.size ?? (K.near ? Math.min(2048, K.side ?? 2048) : undefined);
     const build = (name, layers, plain) => {
       const r = call("tex.surface", { id: name, over, bricks: extra.some((l) => l.edge !== undefined) || undefined, color: plain ? undefined : spec.color, plain, rough: spec.rough ?? (over ? undefined : PLAIN.rough), metal: spec.metal, tile: spec.tile, reach, seed: plain ? spec.seed ?? 1 : seed, near: K.near, size: draft ? 512 : px, layers: layers.map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => !PLACE.includes(k)))) });
-      for (const f of draft ? [] : r?.faint ?? []) engine.call("__warn", "“" + id + "” layer " + f.shape + " will fade. Each tile spans " + r.tile.map((x) => +x.toFixed(3)).join(" × ") + " m; features below " + +f.finest_mm.toFixed(2) + " mm are not visible. Use tile: " + +f.tile_m.toFixed(3) + (f.because === f.layer ? "" : " or reduce the " + f.because_shape + " layer"));
+      for (const f of draft || spec.kind ? [] : r?.faint ?? []) engine.call("__warn", "“" + id + "” layer " + f.shape + " will fade. Each tile spans " + r.tile.map((x) => +x.toFixed(3)).join(" × ") + " m; features below " + +f.finest_mm.toFixed(2) + " mm are not visible. Use tile: " + +f.tile_m.toFixed(3) + (f.because === f.layer ? "" : " or reduce the " + f.because_shape + " layer"));
       return r;
     };
     const { "surf.rough": rough, "surf.metal": metal, ...rest } = set, both = { kind: spec.strand ? "hair" : undefined, two_sided: spec.two_sided ?? (spec.strand || undefined), game: spec.game };

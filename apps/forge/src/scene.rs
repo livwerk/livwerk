@@ -283,8 +283,8 @@ impl RScene {
         RScene { soup, bvh, quad, sc, mat_names: skins.names, names: ids.to_vec(), spans, coats: Vec::new(), pelts: Vec::new(), each, lo, hi }
     }
 
-    pub fn comb(&mut self, st: &Stage, posed: &Posed, cams: &[engine_core_trace::Camera], h: u32, fine: f32) -> engine_api::Value {
-        let worn = crate::fur_cast::wear(std::mem::take(&mut self.pelts), cams, h, fine);
+    pub fn comb(&mut self, st: &Stage, posed: &Posed, cams: &[engine_core_trace::Camera], h: u32) -> engine_api::Value {
+        let worn = crate::fur_cast::wear(std::mem::take(&mut self.pelts), cams, h);
         self.coats = crate::fur_cast::coats(st, &worn, posed, &|_| Xf::ID, 0.0).into_iter().map(Arc::new).collect();
         crate::fur_cast::tell(&worn, &self.names)
     }

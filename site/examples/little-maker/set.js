@@ -1,4 +1,4 @@
-import { box, cyl, lathe, mm } from "livwerk"
+import { ball, box, lathe, mm, union } from "livwerk"
 import Clock from "../astronomical-clock/packages/clockwork/clock.livwerk.js"
 import Curtain from "../workshop/packages/workshop/curtain.livwerk.js"
 import Jar from "../workshop/packages/workshop/jar.livwerk.js"
@@ -8,7 +8,7 @@ import Shelf from "../workshop/packages/workshop/shelf.livwerk.js"
 import Workbench from "../workshop/packages/workshop/workbench.livwerk.js"
 import { Books, GearBox, velvet } from "./cast.js"
 
-export const PLACE = { books: [-0.195, 0, 0.035], box: [-0.52, 0, 0.12], arm: [0.2, 0, 0.03], glass: [0.372, 0.155, 0.055], show: [0.24, 0, 0.192], pad: [-0.3, 0, 0.27], socket: [-0.075, 0.257, 0.0073], crown: 0.474, sun: 0.5675, cord: [-0.33, 0.135, 0.22] }
+export const PLACE = { books: [-0.195, 0, 0.035], box: [-0.52, 0, 0.12], arm: [0.2, 0, 0.03], glass: [0.372, 0.155, 0.055], show: [0.325, 0, 0.212], pad: [-0.3, 0, 0.27], socket: [-0.075, 0.257, 0.0073], crown: 0.474, sun: 0.5675, cord: [-0.33, 0.135, 0.22] }
 
 const HOME = [-0.25, -0.9, 1.05], put = (x, y, z) => [x + HOME[0], y + HOME[1], z + HOME[2]], WALL = HOME[2] - 1.8
 export const LAMPS = [0.62, 0.02, -0.58].map((x, i) => [x, 1.7, -0.28 + 0.1 * (i % 2)])
@@ -28,6 +28,8 @@ export function Room({ lamps = 0 } = {}) {
   return { table, lights }
 }
 
+const WATER = { color: "#f2f9fb", rough: 0, clear: 1, ior: 1.33 }
+
 export const Flag = () => box("flag", { size: [1.5, 0.01, 1.1], mat: { color: "#222222", rough: 1 } }).center([0.75, 1.5, 0], { float: true, through: true })
 
 export const MORNING = { pitch: 34, yaw: 46, color: [1, 0.84, 0.62], intensity: 3.1, sky: [0.5, 0.6, 0.74], horizon: [0.95, 0.9, 0.8], ground: [0.24, 0.18, 0.12] }
@@ -38,4 +40,11 @@ export const Props = ({ books = true, box: crate = true } = {}) => ({ books: boo
 
 export const Drape = () => lathe("drape", { profile: [[0, 0.668], [0.03, 0.664], [0.085, 0.63], [0.112, 0.56], [0.13, 0.485], [0.158, 0.425], [0.154, 0.425], [0.126, 0.485], [0.108, 0.56], [0.08, 0.626], [0, 0.66]], curve: true, mat: velvet }).at([0, 0.445, -0.02], { float: true, through: true })
 
-export const WET = ([x, , z]) => cyl("puddle", { radius: 0.13, height: 0.0016, round: 0.0007, mat: { color: "#5a4436", rough: 0.02, coat: 1 } }).center([x + 0.02, 0.0008, z - 0.01], { through: true })
+export function Puddle([x, , z]) {
+  const blob = (r, a, far) => ball("pool", { radius: [r, 0.0035, r * 0.86] }).center([x + far * Math.cos(a), 0.0004, z + far * 0.8 * Math.sin(a)])
+  union("puddle", ...[[0.062, 0, 0], [0.04, 0.5, 0.062], [0.034, 1.5, 0.056], [0.045, 2.6, 0.06], [0.026, 3.5, 0.086], [0.036, 4.3, 0.062], [0.03, 5.4, 0.072], [0.016, 0.1, 0.108]].map((b) => blob(...b)), { blend: 0.016, mat: WATER, through: true, float: true })
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4 + 0.7, far = 0.115 + 0.05 * ((i * 5) % 7) / 6, r = 0.003 + 0.0045 * ((i * 3) % 5) / 4
+    ball("bead", { radius: [r, r * 0.45, r], mat: WATER }).center([x + far * Math.cos(a), r * 0.2, z + far * 0.8 * Math.sin(a)], { through: true, float: true })
+  }
+}

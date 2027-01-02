@@ -21,7 +21,7 @@
     ...Object.fromEntries(Object.keys(METALS).map((k) => [k, metallic(k)])),
     satin: cloth("satin", 0.33, 0.55, "#d8c3a0"),
     silk: cloth("silk", 0.42, 0.4, "#e4d6c6"),
-    velvet: ({ color = "#7a1428" } = {}) => ({ name: "velvet " + color, color: blend(color, "#000000", 0.72), rough: 1, sheen: blend(color, "#ffffff", 0.12) }),
+    velvet: ({ color = "#7a1428", deep = 0.72 } = {}) => ({ name: "velvet " + color, color: blend(color, "#000000", deep), rough: 1, sheen: blend(color, "#ffffff", 0.12) }),
     glass: ({ color = "#f4fbff", rough = 0.02 } = {}) => ({ name: "glass", color, clear: 1, ior: 1.5, rough }),
     frostedGlass: ({ color = "#eef5f7", rough = 0.42 } = {}) => ({ name: "frostedGlass", color, clear: 0.94, ior: 1.47, rough }),
     ceramic: ({ color = "#f1ece2", glaze = 0.8 } = {}) => ({ name: "ceramic", color, rough: +API.lerp(0.78, 0.3, glaze).toFixed(3), coat: +(glaze * 0.95).toFixed(3), coat_rough: +API.lerp(0.3, 0.04, glaze).toFixed(3) }),
@@ -31,7 +31,7 @@
     plastic: ({ color = "#d94b3a", rough = 0.36 } = {}) => ({ name: "plastic", color, rough, coat: 0.12 }),
     rubber: ({ color = "#232426", rough = 0.88 } = {}) => ({ name: "rubber", color, rough, sheen: 0.06 }),
   };
-  const HOW = ["color", "finish", "glaze", "rough", "temperature", "power", "weave", "alpha"];
+  const HOW = ["color", "finish", "glaze", "rough", "temperature", "power", "weave", "alpha", "deep"];
   API.mat = Object.freeze(Object.fromEntries(Object.entries(KINDS).map(([k, make]) => [k, (o = {}) => {
     K.known(K.isPlain(o) ? o : { "this argument format": 0 }, HOW, "mat." + k, "Use mat." + k + "({ color: \"#c9a56a\" }). Other options: " + HOW.slice(1).join(", "));
     const made = make(o);

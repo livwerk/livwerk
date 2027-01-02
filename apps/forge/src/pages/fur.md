@@ -19,14 +19,15 @@ Give the piece under the fur the color of the roots. One fur over several pieces
 ## shape: length, density, tufts, curls
 <!-- long hair; bald spot -->
 
-length  meters, default 7% of the size      width  strand thickness in meters
+length  meters, default 7% of the size      width  strand thickness in meters; more than 700,000 strands grow wider by themselves
 thick   1 is a full coat, 0.3 is sparse     density  strands per square centimeter instead
 vary    uneven length, 0 to 1               clump  strands gather into tufts, 0 to 1
 fluff   strands point every which way       frizz  small kinks          curl  spirals, 0 to 3
+wisps   a few long thin hairs that soften the outline, 0 to 1      ruffle  soft lumps and stray directions, 0 to 1
 comb    direction it lies in: "bottom", { back: 1 } or [x, y, z]
 lean    how flat it lies, 0 to 1            droop  how far it hangs     taper  thin tips
 
-Down: fluff 0.9, clump 0.25, lean 0.15. Plush: vary 0.1, clump 0.1, lean 0. Lamb: curl 1.6, clump 0.8.
+Chick down: fluff 0.9, frizz 1, vary 0.75, clump 0.25, lean 0.3, taper 0.4, wisps 0.7, ruffle 0.7, pale color and tip close together. Plush: vary 0.1, clump 0.1, lean 0. Lamb: curl 1.6, clump 0.8.
 
 ## color: roots, tips, patches, bare spots
 <!-- spots and stripes -->

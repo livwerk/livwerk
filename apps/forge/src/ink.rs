@@ -10,7 +10,7 @@ pub const DARK: [u8; 4] = [24, 27, 33, 255];
 pub const MARK: [u8; 4] = [255, 214, 64, 255];
 pub const PAPER: [u8; 4] = [238, 240, 243, 255];
 
-fn fonts() -> &'static [Font<'static>] {
+pub fn fonts() -> &'static [Font<'static>] {
     FONTS.get_or_init(|| [BYTES, engine_assets::font::FALLBACK].iter().filter_map(|b| Font::parse(b).ok()).collect())
 }
 
@@ -24,13 +24,21 @@ fn mix(img: &mut Tex, x: i32, y: i32, c: [u8; 4], a: f32) {
 }
 
 pub fn wide(text: &str, size: f32) -> f32 {
-    text.chars().map(|c| fonts().iter().find_map(|f| Some(f.glyph(c)).filter(|g| *g != 0).map(|g| f.advance(g) / f.upem)).unwrap_or(0.5) * size).sum()
+    wide_in(fonts(), text, size)
+}
+
+pub fn wide_in(fonts: &[Font], text: &str, size: f32) -> f32 {
+    text.chars().map(|c| fonts.iter().find_map(|f| Some(f.glyph(c)).filter(|g| *g != 0).map(|g| f.advance(g) / f.upem)).unwrap_or(0.5) * size).sum()
 }
 
 pub fn text(img: &mut Tex, x: f32, y: f32, size: f32, c: [u8; 4], s: &str) -> f32 {
+    text_in(fonts(), img, (x, y), size, c, s)
+}
+
+pub fn text_in(fonts: &[Font], img: &mut Tex, (x, y): (f32, f32), size: f32, c: [u8; 4], s: &str) -> f32 {
     let mut pen = x;
     for ch in s.chars() {
-        let Some((f, g)) = fonts().iter().find_map(|f| Some((f, f.glyph(ch))).filter(|x| x.1 != 0)) else {
+        let Some((f, g)) = fonts.iter().find_map(|f| Some((f, f.glyph(ch))).filter(|x| x.1 != 0)) else {
             pen += size * 0.5;
             continue;
         };
