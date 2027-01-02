@@ -18,11 +18,12 @@ pub struct Opts {
     pub fmesh: bool,
     pub plan_tune: bool,
     pub pack: bool,
+    pub model: bool,
 }
 
 impl Default for Opts {
     fn default() -> Opts {
-        Opts { sheet: true, check: true, views: Vec::new(), cell: 0, fmesh: false, plan_tune: false, pack: false }
+        Opts { sheet: true, check: true, views: Vec::new(), cell: 0, fmesh: false, plan_tune: false, pack: false, model: false }
     }
 }
 
@@ -237,29 +238,8 @@ fn write_all(core: &mut Core, dir: &Path, o: &Opts, report: &mut Value) -> Resul
         report["mark"] = mark(core);
     }
     clock.lap("mark");
-    let (glb, name) = if o.fmesh { (dir.join(OWN[4]), OWN[4]) } else { (dir.join(OWN[0]), OWN[0]) };
-    let mut told = report["mark"].clone();
-    if !o.fmesh { told["view"] = crate::hand_off::viewer(core); }
-    let save = || core.reg.call(&mut core.ctx, "file.save", &json!({"path": glb.display().to_string(), "compare": dir.join(OWN[3]).display().to_string(), "pack": o.pack, "textures": if o.pack { json!("jpg") } else { Value::Null }}));
-    let (done, stats) = output::capture(&glb, told.clone(), save);
-    let done = done?;
-    if let Some(t) = stats {
-        if !t.is_null() { report["textures"] = t; }
-    } else if !o.fmesh {
-        let b = std::fs::read(&glb).map_err(|e| crate::cmd_io::io_err("read file", &glb, e))?;
-        if let Some(t) = textures(&b) { report["textures"] = t; }
-        let (head, rest) = output::marked(&b, &told);
-        std::fs::write(&glb, [head.as_slice(), rest].concat()).map_err(|e| crate::cmd_io::io_err("write file", &glb, e))?;
-    }
-    let mb = done["bytes"].as_f64().unwrap_or(0.0) / 1e6;
-    for k in ["budget", "fmesh"].into_iter().filter(|k| done[*k].is_object()) {
-        report[k] = done[k].clone();
-    }
-    if done["budget"].is_null() && mb > 60.0 {
-        core.warn(format!("{name} is {mb:.0} MB, too large for mobile. Retry with --budget file=40"));
-    }
-    for n in ["engine_notes", "warnings"].iter().flat_map(|k| done[*k].as_array().into_iter().flatten()).filter_map(Value::as_str) {
-        core.warn(format!("{name}: {n}"));
+    if o.model || core.film.is_none() {
+        output::model(core, dir, o, report)?;
     }
     clock.lap("save");
     let back = crate::seen::see(core, dir, o, report, &mut clock)?;
