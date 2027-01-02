@@ -1,5 +1,5 @@
 use crate::guard::Watched;
-use crate::{Started, bridge, string, throw};
+use crate::{Started, bridge, string};
 
 pub(crate) fn say(scope: &v8::PinScope, text: &str) {
     match bridge(scope).try_borrow_mut() {

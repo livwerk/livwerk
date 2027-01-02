@@ -1,4 +1,4 @@
-use crate::bool_isect::{Bvh, Points, Soup, axis, bbox, cut_pair, to2};
+use crate::bool_isect::{Points, Soup, axis, bbox, cut_pair, to2};
 use engine_core_mesh::Mesh;
 use engine_core_mesh::v::*;
 
@@ -9,11 +9,12 @@ pub fn selfhits(m: &Mesh, limit: usize, show: usize) -> Option<(usize, Vec<V3>)>
     let (lo, hi) = m.bounds();
     let mut pts = Points::new((dist(lo, hi) as f64 * 1e-7).max(1e-12));
     let s = Soup::new(&mut pts, &m.pos, (0..m.nt()).map(|t| m.tri(t)));
-    let tree = Bvh::new(&pts, &s.tri);
+    let tree = crate::bool_isect::tree(&pts, &s.tri);
     let (mut count, mut at, mut hits) = (0usize, Vec::new(), Vec::new());
     for i in 0..s.tri.len() {
         let (blo, bhi) = bbox(&pts, s.tri[i]);
         tree.query(blo, bhi, &mut hits);
+        hits.sort_unstable();
         for &j in &hits {
             let j = j as usize;
             if j <= i || s.tri[i].iter().any(|x| s.tri[j].contains(x)) {

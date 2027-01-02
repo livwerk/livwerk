@@ -1,41 +1,14 @@
-pub type Q10 = [f64; 10];
+use engine_core_mesh::collapse::{Quad, plane, qadd};
 
 #[derive(Clone, Copy)]
 pub struct WQ {
-    pub q: Q10,
+    pub q: Quad,
     pub g: [[f64; 3]; 2],
     pub d: [f64; 2],
     pub w: f64,
 }
 
 pub const WQ0: WQ = WQ { q: [0.0; 10], g: [[0.0; 3]; 2], d: [0.0; 2], w: 0.0 };
-
-pub fn plane(n: [f64; 3], d: f64, w: f64) -> Q10 {
-    [n[0] * n[0] * w, n[0] * n[1] * w, n[0] * n[2] * w, n[0] * d * w, n[1] * n[1] * w, n[1] * n[2] * w, n[1] * d * w, n[2] * n[2] * w, n[2] * d * w, d * d * w]
-}
-
-pub fn qadd(a: &Q10, b: &Q10) -> Q10 {
-    core::array::from_fn(|i| a[i] + b[i])
-}
-
-pub fn qerr(q: &Q10, p: [f64; 3]) -> f64 {
-    let (x, y, z) = (p[0], p[1], p[2]);
-    (q[0] * x * x + 2.0 * q[1] * x * y + 2.0 * q[2] * x * z + 2.0 * q[3] * x + q[4] * y * y + 2.0 * q[5] * y * z + 2.0 * q[6] * y + q[7] * z * z + 2.0 * q[8] * z + q[9]).max(0.0)
-}
-
-pub fn qmin(q: &Q10) -> Option<[f64; 3]> {
-    let (a, b, c, d, e, f) = (q[0], q[1], q[2], q[4], q[5], q[7]);
-    let det = a * (d * f - e * e) - b * (b * f - e * c) + c * (b * e - d * c);
-    let scale = (a + d + f).abs();
-    if det.abs() < 1e-9 * scale * scale * scale || scale == 0.0 {
-        return None;
-    }
-    let (r0, r1, r2) = (-q[3], -q[6], -q[8]);
-    let x = (r0 * (d * f - e * e) - b * (r1 * f - e * r2) + c * (r1 * e - d * r2)) / det;
-    let y = (a * (r1 * f - e * r2) - r0 * (b * f - e * c) + c * (b * r2 - r1 * c)) / det;
-    let z = (a * (d * r2 - r1 * e) - b * (b * r2 - r1 * c) + r0 * (b * e - d * c)) / det;
-    Some([x, y, z])
-}
 
 pub fn wadd(a: &WQ, b: &WQ) -> WQ {
     WQ { q: qadd(&a.q, &b.q), g: core::array::from_fn(|j| core::array::from_fn(|k| a.g[j][k] + b.g[j][k])), d: [a.d[0] + b.d[0], a.d[1] + b.d[1]], w: a.w + b.w }
@@ -87,7 +60,7 @@ pub fn best_uv(x: &WQ, p: [f64; 3]) -> Option<[f64; 2]> {
     (x.w > 1e-30).then(|| [(dot3(x.g[0], p) + x.d[0]) / x.w, (dot3(x.g[1], p) + x.d[1]) / x.w])
 }
 
-pub fn reduced(x: &WQ) -> Q10 {
+pub fn reduced(x: &WQ) -> Quad {
     let mut q = x.q;
     if x.w > 1e-30 {
         for j in 0..2 {
