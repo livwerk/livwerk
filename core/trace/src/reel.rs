@@ -20,13 +20,13 @@ pub struct Tri {
     pub n: [[f32; 4]; 3],
 }
 
-#[derive(Clone, Copy)]
-pub struct Probe {
-    pub o: V3,
-    pub n: V3,
-    pub reach: f32,
-    pub phase: f32,
-    pub who: u32,
+pub struct Fluid {
+    pub x: Vec<V3>,
+    pub v: Vec<V3>,
+    pub size: Vec<f32>,
+    pub d: f32,
+    pub cell: f32,
+    pub tube: Vec<[[V3; 3]; 3]>,
 }
 
 pub const KEYS: usize = 3;

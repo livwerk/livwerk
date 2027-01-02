@@ -149,28 +149,20 @@ pub struct Samples<'a> {
 }
 
 impl Samples<'_> {
-    pub fn many(&self, l: &[(V3, V3)], cast: impl FnOnce(&[(V3, V3)]) -> Vec<f32>) -> Vec<f32> {
-        let Some(near) = self.area.near.as_ref().filter(|v| v.len() <= 512) else { return cast(l) };
-        let keys: Vec<u128> = l.iter().map(|(p, n)| {
-            let mut s = Hash::default();
-            p.put(&mut s);
-            n.put(&mut s);
-            for b in near {
-                if self.area.covers(*p, b) { wide(&mut s, b.2); }
-            }
-            s.end()
-        }).collect();
-        let mut out: Vec<Option<f32>> = keys.iter().map(|k| self.old.as_ref().and_then(|m| m.get(k)).copied()).collect();
-        let lost: Vec<usize> = (0..l.len()).filter(|i| out[*i].is_none()).collect();
-        let got = if lost.is_empty() { Vec::new() } else { cast(&lost.iter().map(|i| l[*i]).collect::<Vec<_>>()) };
-        lost.iter().zip(got).for_each(|(i, v)| out[*i] = Some(v));
-        keys.iter().zip(out).map(|(key, v)| {
-            let value = v.unwrap_or(0.0);
-            if let Ok(mut part) = self.next[*key as usize % 32].lock() {
-                if part.len() < 8192 { part.push((*key, value)); }
-            }
-            value
-        }).collect()
+    pub fn at(&self, p: V3, n: V3, cast: impl FnOnce() -> f32) -> f32 {
+        let Some(near) = self.area.near.as_ref().filter(|v| v.len() <= 512) else { return cast() };
+        let mut s = Hash::default();
+        p.put(&mut s);
+        n.put(&mut s);
+        for b in near {
+            if self.area.covers(p, b) { wide(&mut s, b.2); }
+        }
+        let key = s.end();
+        let value = self.old.as_ref().and_then(|m| m.get(&key)).copied().unwrap_or_else(cast);
+        if let Ok(mut part) = self.next[key as usize % 32].lock() {
+            if part.len() < 8192 { part.push((key, value)); }
+        }
+        value
     }
 
     pub fn save(self) {
@@ -188,10 +180,10 @@ impl Samples<'_> {
     }
 }
 
-pub fn touch(st: &Stage, id: &String, how: &str, boxes: impl Iterator<Item = Spot>) -> Option<Area> {
+pub fn touch(st: &Stage, id: &String, rays: u32, boxes: impl Iterator<Item = Spot>) -> Option<Area> {
     let mut s = Hash::default();
     s.text("contact-3");
-    s.text(how);
+    s.word(rays);
     let o = &st.objs[id];
     let (_, lo, hi, hash) = form(st, id, o);
     wide(&mut s, hash);

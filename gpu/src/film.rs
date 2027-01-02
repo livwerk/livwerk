@@ -94,6 +94,9 @@ impl Film {
         if let Some(p) = pts {
             keep(&mut me.pts, p, 0, p.size());
         }
+        if let Some(w) = live.way() {
+            keep(&mut me.flow, w, 0, w.size());
+        }
         gpu.queue.submit([enc.finish()]);
         Ok(())
     }
@@ -111,16 +114,11 @@ impl Film {
         let (_, (first, many), _) = live.shape();
         let me = &mut self.slots[slot];
         me.kinds = Some(kit::store(dev, "film.kinds", &u32s(step.kinds.iter().flatten().copied().collect::<Vec<u32>>().as_slice())));
-        me.flow = (!step.flow.is_empty()).then(|| {
-            let mut all = vec![[0f32; 4]; many as usize * 3];
-            for (t, v) in &step.flow {
-                let at = live.place(*t).checked_sub(first).filter(|k| *k < many);
-                if let Some(k) = at {
-                    (0..3).for_each(|j| all[k as usize * 3 + j] = [v[j][0], v[j][1], v[j][2], 0.0]);
-                }
-            }
-            kit::store(dev, "film.flow", &raw(all.into_iter()))
-        });
+        let flow = step.flow.iter().filter_map(|(t, v)| Some((live.place(*t).checked_sub(first).filter(|k| *k < many)? as u64, raw(v.iter().map(|v| [v[0], v[1], v[2], 0.0])))));
+        for (k, v) in flow {
+            let to = me.flow.get_or_insert_with(|| dev.create_buffer(&wgpu::BufferDescriptor { label: Some("film.past"), size: many as u64 * 48, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false }));
+            gpu.queue.write_buffer(to, k * 48, &v);
+        }
         let hairy = step.kinds.iter().any(|k| k[0] & 7 == COAT);
         let sky = &set.sky;
         let (top, low, kind) = match set.backdrop { Backdrop::Gradient(a, b) => (a, b, 0.0), Backdrop::Env => ([0.0; 3], [0.0; 3], 1.0) };
@@ -241,7 +239,7 @@ impl Film {
         let at = |b: &[u8], i: usize| f32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]]);
         let n = (self.size.0 * self.size.1) as usize;
         let alpha = (0..n).map(|i| kit::half(u16::from_le_bytes([c[i * 8 + 6], c[i * 8 + 7]]))).collect();
-        Ok(Frame { w: self.size.0, h: self.size.1, rgb: (0..n).map(|i| [at(&rgb, i * 4), at(&rgb, i * 4 + 1), at(&rgb, i * 4 + 2)]).collect(), alpha, albedo: Vec::new(), normal: Vec::new(), depth: (0..n).map(|i| at(&a, i * 4 + 3)).collect(), id: (0..n).map(|i| at(&b, i * 4 + 3).abs() as u32).collect(), spot: Vec::new(), pure: Vec::new() })
+        Ok(Frame { w: self.size.0, h: self.size.1, rgb: (0..n).map(|i| [at(&rgb, i * 4), at(&rgb, i * 4 + 1), at(&rgb, i * 4 + 2)]).collect(), alpha, albedo: Vec::new(), normal: Vec::new(), depth: (0..n).map(|i| at(&a, i * 4 + 3)).collect(), id: (0..n).map(|i| at(&b, i * 4 + 3).abs() as u32).collect() })
     }
 
     pub fn show(&self, slot: usize, d: &Display, cam: &Camera, auto: f32) -> Result<Shown, String> {

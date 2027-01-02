@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 pub use engine_core_trace::reel::Tri;
+use engine_core_trace::reel::Fluid;
 
 fn v4(v: V3) -> [f32; 4] {
     [v[0], v[1], v[2], 0.0]
@@ -50,6 +51,7 @@ pub struct Cast<'a> {
     played: f32,
     boxes: Vec<(V3, V3)>,
     pub worn: Vec<crate::fur_cast::Worn>,
+    pub flows: Vec<(usize, Fluid)>,
 }
 
 fn mix(a: &Xf, b: &Xf, k: f32) -> Xf {
@@ -113,7 +115,7 @@ impl<'a> Cast<'a> {
         }
         let skins = Skins::new(&mut sc, &ids, if drawn { &a["paints"] } else { &Value::Null });
         let draws = Draws::new(st, &ids, &a["draws"])?;
-        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, free, pools, sprays, wets, now: vec![Xf::ID; n], played: f32::NAN, boxes, worn: Vec::new() })
+        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, free, pools, sprays, wets, now: vec![Xf::ID; n], played: f32::NAN, boxes, worn: Vec::new(), flows: Vec::new() })
     }
 
     pub fn at(&self, t: f32) -> Vec<Xf> {
@@ -151,10 +153,6 @@ impl<'a> Cast<'a> {
         own && self.sc.spans[i].1 as usize == self.st.objs[&self.ids[i]].mesh.nt()
     }
 
-    pub fn streams(&self, t: f32) -> Vec<(usize, Vec<[V3; 3]>)> {
-        self.sprays.iter().filter_map(|(i, s)| Some((*i, s.pace(t)?))).collect()
-    }
-
     pub fn poured(&self, t: f32) -> BTreeMap<String, (Vec<V3>, Vec<V3>)> {
         self.sprays.iter().map(|(i, s)| {
             let l = s.place(t, 0.0, 0, self.st.objs[&self.ids[*i]].mesh.pos[0]);
@@ -183,20 +181,31 @@ impl<'a> Cast<'a> {
         soft.chain(self.draws.names().cloned()).collect()
     }
 
+    pub fn sink(&self, i: usize) -> V3 {
+        self.sc.soup.pos[self.sc.spans[i].0 as usize][0]
+    }
+
+    pub fn spill(&self, i: usize, t: f32) -> Vec<Tri> {
+        self.sprays.iter().filter(|s| s.0 == i).flat_map(|s| s.1.place(t, self.open, self.sc.spans[i].0, self.sink(i))).collect()
+    }
+
     pub fn step(&mut self, t: f32, bake: bool, eye: Option<(&Camera, f32)>) -> Result<(Vec<Xf>, bool, Vec<Tri>), ApiError> {
         let next = self.at(t);
         let changed = next != self.now;
         let fresh = self.played != t;
         let shapes = if fresh && bake { self.shapes(t)? } else { BTreeMap::new() };
         self.played = t;
-        let mut out = Vec::new();
+        let (mut out, mut flows) = (Vec::new(), Vec::new());
         for (i, p) in self.pools.iter().filter(|_| fresh) {
             let (pos, nrm) = p.skin(t, eye);
             let (m, first) = (&self.st.objs[&self.ids[*i]].mesh, self.sc.spans[*i].0);
             out.extend((0..m.nt()).map(|k| { let v = m.tri(k); Tri { at: first + k as u32, p: v.map(|j| pos[j]), n: v.map(|j| nrm[j]) } }));
         }
         for (i, s) in self.sprays.iter().filter(|_| fresh) {
-            out.extend(s.place(t, self.open, self.sc.spans[*i].0, self.sc.soup.pos[self.sc.spans[*i].0 as usize][0]));
+            match s.fluid(t).filter(|_| !bake) {
+                Some(f) => flows.push((*i, f)),
+                None => out.extend(s.place(t, self.open, self.sc.spans[*i].0, self.sink(*i))),
+            }
         }
         for (i, x) in next.iter().enumerate() {
             let own = shapes.get(&self.ids[i]);
@@ -223,6 +232,7 @@ impl<'a> Cast<'a> {
                 out.push(one);
             }
         }
+        self.flows = flows;
         self.now = next.clone();
         Ok((next, changed, out))
     }
@@ -328,7 +338,6 @@ pub struct Slow {
     still: Option<(Arc<Soup>, Tree, Vec<Tree>)>,
     tris: BTreeMap<u32, Own>,
     live: Vec<bool>,
-    own: Vec<u32>,
 }
 
 fn part(s: &Soup, keep: impl Fn(usize) -> bool, own: &BTreeMap<u32, Own>) -> Soup {
@@ -345,14 +354,7 @@ fn part(s: &Soup, keep: impl Fn(usize) -> bool, own: &BTreeMap<u32, Own>) -> Sou
 
 impl Slow {
     pub fn new(c: &Cast) -> Slow {
-        Slow { still: None, tris: BTreeMap::new(), live: c.live(), own: Vec::new() }
-    }
-
-    pub fn whole(&self, f: &mut engine_core_trace::Frame) {
-        for (s, id) in f.spot.iter_mut().zip(&f.id).filter(|(_, id)| **id > 0 && self.live.get(**id as usize - 1) == Some(&true)) {
-            s[0] = self.own.get(s[0] as usize).copied().unwrap_or(s[0]);
-            let _ = id;
-        }
+        Slow { still: None, tris: BTreeMap::new(), live: c.live() }
     }
 
     pub fn scene(&mut self, c: &Cast, new: &[Tri]) -> Scene {
@@ -369,9 +371,6 @@ impl Slow {
             blas.push(Blas { geo: still.clone(), bvh: tree.clone() });
         }
         if self.live.iter().any(|x| *x) {
-            if self.own.is_empty() {
-                self.own = (0..s.pos.len() as u32).filter(|g| self.live[s.obj[*g as usize] as usize]).collect();
-            }
             blas.push(Blas::new(Arc::new(part(s, |g| self.live[s.obj[g] as usize], &self.tris))));
         }
         let mut inst: Vec<Inst> = (0..blas.len()).map(|i| Inst::at(i as u32, IDENT, 0, [1.0; 3], 0)).collect();

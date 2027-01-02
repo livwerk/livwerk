@@ -4,7 +4,7 @@ use engine_core_mesh::Mesh;
 use engine_core_mesh::v::*;
 use engine_core_trace::bvh::{Bvh as Tree, recip};
 use engine_core_trace::scene::{inverse, xf_dir, xf_point};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 pub type Rows = [[f32; 4]; 3];
 
@@ -32,8 +32,7 @@ pub struct One {
 }
 
 pub struct Rays {
-    flat: OnceLock<Bvh>,
-    tris: Vec<[V3; 3]>,
+    flat: Bvh,
     top: Tree,
     pub list: Vec<One>,
     pub protos: Vec<Arc<Proto>>,
@@ -93,9 +92,8 @@ impl Around {
     }
 
     fn seal(self) -> Option<Near> {
-        let end = self.flat.len() as u32;
-        let rays = Rays { tris: self.flat, flat: OnceLock::new(), ..Rays::new(Bvh::build(&[]), end, self.protos, self.list, true) };
-        (end > 0 || !rays.list.is_empty()).then_some(Near { rays, own: self.own })
+        let rays = Rays::new(Bvh::build(&self.flat), self.flat.len() as u32, self.protos, self.list, true);
+        (!self.flat.is_empty() || !rays.list.is_empty()).then_some(Near { rays, own: self.own })
     }
 }
 
@@ -125,10 +123,6 @@ impl Near {
         self.rays.beyond(o, d, 0.0, reach, unit, &mut |t, _, _, _| self.who(t) != unit)
     }
 
-    pub fn parts(&self) -> (&[[V3; 3]], &[u32]) {
-        (&self.rays.tris, &self.own)
-    }
-
     pub fn some(&self, who: u32) -> bool {
         self.own.contains(&who) || self.rays.list.iter().any(|x| x.obj == who)
     }
@@ -145,11 +139,7 @@ impl Rays {
             let (lo, hi) = protos[x.proto as usize].bvh.bounds();
             placed_bounds(x.xf, lo, hi)
         }).collect();
-        Rays { flat: OnceLock::from(flat), tris: Vec::new(), top: Tree::build(&boxes), list, protos, end }
-    }
-
-    fn base(&self) -> &Bvh {
-        self.flat.get_or_init(|| Bvh::build(&self.tris))
+        Rays { flat, top: Tree::build(&boxes), list, protos, end }
     }
 
     pub fn one(proto: u32, xf: Xf, obj: u32, nth: u32) -> One {
@@ -166,7 +156,7 @@ impl Rays {
     }
 
     pub fn beyond(&self, o: V3, d: V3, tmin: f32, tmax: f32, skip: u32, accept: Take) -> Option<Hit> {
-        let mut best = self.base().closest(o, d, tmin, tmax, accept);
+        let mut best = self.flat.closest(o, d, tmin, tmax, accept);
         if self.list.is_empty() {
             return best;
         }
@@ -183,7 +173,7 @@ impl Rays {
     }
 
     pub fn first(&self, o: V3, d: V3, tmin: f32, tmax: f32, accept: Take) -> Option<Hit> {
-        let mut best = self.base().closest(o, d, tmin, tmax, accept);
+        let mut best = self.flat.closest(o, d, tmin, tmax, accept);
         self.top.walk_from(o, recip(d), tmin, best.map_or(tmax, |h| h.t), |i, far| {
             let x = &self.list[i as usize];
             let (b, p, q) = (&self.protos[x.proto as usize].bvh, xf_point(&x.inv, o), xf_dir(&x.inv, d));
@@ -195,7 +185,7 @@ impl Rays {
     }
 
     pub fn dark(&self, o: V3, d: V3, tmin: f32, tmax: f32, accept: Take) -> bool {
-        if self.base().blocked(o, d, tmin, tmax, accept) {
+        if self.flat.blocked(o, d, tmin, tmax, accept) {
             return true;
         }
         let mut shut = false;
@@ -213,7 +203,7 @@ impl Rays {
     }
 
     pub fn nearest(&self, p: V3, most: f32) -> Option<(u32, V3, f32)> {
-        self.base().nearest(p, most)
+        self.flat.nearest(p, most)
     }
 
     pub fn flat(&self, base: &Soup, eye: V3, room: usize) -> Soup {
@@ -257,7 +247,7 @@ impl Rays {
     }
 
     pub fn blocked(&self, o: V3, d: V3, tmin: f32, tmax: f32, accept: Take) -> bool {
-        if self.base().blocked(o, d, tmin, tmax, accept) {
+        if self.flat.blocked(o, d, tmin, tmax, accept) {
             return true;
         }
         let mut shut = false;

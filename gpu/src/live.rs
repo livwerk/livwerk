@@ -3,13 +3,13 @@ use super::pack::{self, Packed};
 use super::run::{device, traced};
 use super::{Needs, Soup, shader_source};
 use engine_core_mesh::v::*;
-use engine_core_trace::reel::{Blend, KEYS, Keys};
+use engine_core_trace::reel::KEYS;
 use engine_core_trace::{Frame, Scene, Shot};
 use std::sync::OnceLock;
 use wgpu::util::DeviceExt;
 
 static PIPES: [OnceLock<wgpu::ComputePipeline>; 16] = [const { OnceLock::new() }; 16];
-static POSE: OnceLock<wgpu::ComputePipeline> = OnceLock::new();
+pub(super) static POSE: OnceLock<wgpu::ComputePipeline> = OnceLock::new();
 const POSE_RUN: u32 = 256 * 60_000;
 const BAND_PX: u32 = 1 << 18;
 
@@ -20,35 +20,34 @@ struct Part {
 }
 
 pub struct Live {
-    w: u32,
-    h: u32,
-    bounds: (V3, V3),
-    bump: bool,
-    cuts: [u32; 4],
-    still: u32,
-    slot: Vec<u32>,
-    back: Vec<u32>,
-    furry: Vec<u32>,
-    params: wgpu::Buffer,
-    lamps: wgpu::Buffer,
-    mats: wgpu::Buffer,
-    pos: wgpu::Buffer,
-    env: wgpu::Buffer,
-    rest: [wgpu::Buffer; 2],
-    xf: wgpu::Buffer,
-    skin: wgpu::Buffer,
-    mix: wgpu::Buffer,
-    many: u32,
-    pose: Vec<(u32, wgpu::BindGroup)>,
-    accs: [wgpu::Buffer; 4],
-    parts: Vec<Part>,
-    tlas: wgpu::Tlas,
-    binds: Vec<(u32, wgpu::BindGroup)>,
-    pace: (usize, u32),
-    done: u32,
-    sea: Option<pack::Sea>,
-    pelt: Option<Pelt>,
-    kind: usize,
+    pub(super) w: u32,
+    pub(super) h: u32,
+    pub(super) bounds: (V3, V3),
+    pub(super) bump: bool,
+    pub(super) cuts: [u32; 4],
+    pub(super) still: u32,
+    pub(super) slot: Vec<u32>,
+    pub(super) params: wgpu::Buffer,
+    pub(super) lamps: wgpu::Buffer,
+    pub(super) mats: wgpu::Buffer,
+    pub(super) pos: wgpu::Buffer,
+    pub(super) env: wgpu::Buffer,
+    pub(super) rest: [wgpu::Buffer; 2],
+    pub(super) xf: wgpu::Buffer,
+    pub(super) skin: wgpu::Buffer,
+    pub(super) mix: wgpu::Buffer,
+    pub(super) many: u32,
+    pub(super) way: Option<wgpu::Buffer>,
+    pub(super) pose: Vec<(u32, wgpu::BindGroup)>,
+    pub(super) accs: [wgpu::Buffer; 4],
+    pub(super) parts: Vec<Part>,
+    pub(super) tlas: wgpu::Tlas,
+    pub(super) binds: Vec<(u32, wgpu::BindGroup)>,
+    pub(super) pace: (usize, u32),
+    pub(super) done: u32,
+    pub(super) sea: Option<pack::Sea>,
+    pub(super) pelt: Option<Pelt>,
+    pub(super) kind: usize,
 }
 
 pub fn u32s(v: &[u32]) -> Vec<u8> {
@@ -59,27 +58,8 @@ pub fn f32s(v: &[f32]) -> Vec<u8> {
     v.iter().flat_map(|x| x.to_le_bytes()).collect()
 }
 
-fn raw_xf(l: &[Xf]) -> Vec<u8> {
+pub(super) fn raw_xf(l: &[Xf]) -> Vec<u8> {
     f32s(&l.iter().flat_map(|x| [x.x, x.y, x.z, x.t]).flat_map(|v| [v[0], v[1], v[2], 0.0]).collect::<Vec<f32>>())
-}
-
-type Made<'a> = (&'a [wgpu::Buffer; 4], &'a wgpu::Buffer, u32);
-
-fn read_back(gpu: &crate::Gpu, src: &[wgpu::Buffer; 4]) -> Result<[Vec<u8>; 4], String> {
-    let mut enc = gpu.device.create_command_encoder(&Default::default());
-    let backs = src.each_ref().map(|s| {
-        let b = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("gpu_trace.back"), size: s.size(), usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false });
-        enc.copy_buffer_to_buffer(s, 0, &b, 0, s.size());
-        b
-    });
-    gpu.queue.submit([enc.finish()]);
-    backs.iter().for_each(|b| b.slice(..).map_async(wgpu::MapMode::Read, |_| {}));
-    gpu.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| format!("GPU wait failed: {e}"))?;
-    let mut out: [Vec<u8>; 4] = Default::default();
-    for (o, b) in out.iter_mut().zip(&backs) {
-        *o = b.slice(..).get_mapped_range().map_err(|e| format!("GPU readback failed: {e:?}"))?.to_vec();
-    }
-    Ok(out)
 }
 
 impl Live {
@@ -206,7 +186,7 @@ impl Live {
             let entries: Vec<wgpu::BindGroupEntry> = l.iter().enumerate().map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect();
             ((verts - still - k * POSE_RUN).min(POSE_RUN).div_ceil(256), dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("gpu_trace.pose"), layout: &mover.get_bind_group_layout(0), entries: &entries }))
         }).collect();
-        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, back: { let mut l = vec![0; p.slot.len()]; p.slot.iter().enumerate().for_each(|(t, s)| l[*s as usize] = t as u32); l }, furry: soup.coats.iter().map(|c| c.obj + 1).chain(soup.hair.iter().map(|h| h.0.obj + 1)).collect(), slot: p.slot, params, lamps, mats: bufs[3].clone(), pos, env: envs[0].clone(), rest, xf, skin, mix, many, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc), pelt, kind: needs.at() };
+        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, slot: p.slot, params, lamps, mats: bufs[3].clone(), pos, env: envs[0].clone(), rest, xf, skin, mix, many, way: None, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc), pelt, kind: needs.at() };
         live.build(gpu, false);
         crate::pipecache::flush();
         if let Some(e) = pollster::block_on(scope.pop()) {
@@ -215,7 +195,7 @@ impl Live {
         Ok(live)
     }
 
-    fn build(&self, gpu: &crate::Gpu, live: bool) {
+    pub(super) fn build(&self, gpu: &crate::Gpu, live: bool) {
         let todo: Vec<wgpu::BlasBuildEntry> = self.parts.iter().filter(|x| x.live || !live)
             .map(|x| {
                 let geos = x.geos.iter().map(|(start, size)| wgpu::BlasTriangleGeometry { size, vertex_buffer: &self.pos, first_vertex: start * 3, vertex_stride: 16, index_buffer: None, first_index: None, transform_buffer: None, transform_buffer_offset: None }).collect();
@@ -226,93 +206,6 @@ impl Live {
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         enc.build_acceleration_structures(&todo, [&self.tlas]);
         gpu.queue.submit([enc.finish()]);
-    }
-
-    pub fn keys(&mut self, l: &Keys) -> Result<(), String> {
-        let gpu = device()?;
-        for (k, v) in l.skins.iter().enumerate() {
-            gpu.queue.write_buffer(&self.skin, k as u64 * self.many as u64 * 32, &crate::film_kit::raw(v.iter().copied()));
-        }
-        if let Some(f) = &mut self.pelt {
-            l.poses.iter().enumerate().try_for_each(|(k, p)| f.key(gpu, k, p))?;
-        }
-        Ok(())
-    }
-
-    pub fn moved(&self, at: &[Xf], tris: &[crate::Tri], m: Blend) -> Result<(), String> {
-        let gpu = device()?;
-        if let Some(f) = &self.pelt {
-            f.pose(gpu, m);
-        }
-        gpu.queue.write_buffer(&self.mix, 0, &u32s(&[m.a as u32 * self.many, m.b as u32 * self.many, m.k.to_bits(), 0]));
-        gpu.queue.write_buffer(&self.xf, 0, &raw_xf(at)[..(at.len() * 64).min(self.xf.size() as usize)]);
-        let mut l: Vec<(u32, usize)> = tris.iter().enumerate().map(|(i, t)| (self.slot[t.at as usize], i)).collect();
-        l.sort_unstable();
-        let mut from = 0;
-        while from < l.len() {
-            let mut end = from + 1;
-            while end < l.len() && l[end].0 == l[end - 1].0 + 1 {
-                end += 1;
-            }
-            let flat = |f: &dyn Fn(usize) -> [[f32; 4]; 3]| -> Vec<u8> { l[from..end].iter().flat_map(|x| f(x.1)).flatten().flat_map(f32::to_le_bytes).collect() };
-            let off = (l[from].0 * 3 - self.still) as u64 * 16;
-            gpu.queue.write_buffer(&self.rest[0], off, &flat(&|i| tris[i].p));
-            gpu.queue.write_buffer(&self.rest[1], off, &flat(&|i| tris[i].n));
-            from = end;
-        }
-        let mut enc = gpu.device.create_command_encoder(&Default::default());
-        {
-            let mut pass = enc.begin_compute_pass(&Default::default());
-            pass.set_pipeline(POSE.get().ok_or("GPU rendering is not set up")?);
-            for (n, b) in &self.pose {
-                pass.set_bind_group(0, b, &[]);
-                pass.dispatch_workgroups(*n, 1, 1);
-            }
-        }
-        gpu.queue.submit([enc.finish()]);
-        self.build(gpu, self.parts.iter().any(|x| x.live));
-        Ok(())
-    }
-
-    pub fn shape(&self) -> (&wgpu::Buffer, (u32, u32), Option<&wgpu::Buffer>) {
-        (&self.pos, (self.cuts[0] + self.cuts[1], self.cuts[2] + self.cuts[3]), self.pelt.as_ref().map(Pelt::points))
-    }
-
-    pub fn coats(&self) -> Vec<(u32, [u32; 2])> {
-        self.pelt.iter().flat_map(Pelt::spots).collect()
-    }
-
-    pub fn taken(&self) -> Made<'_> {
-        (&self.accs, &self.env, self.done)
-    }
-
-    pub fn place(&self, tri: u32) -> u32 {
-        self.slot.get(tri as usize).copied().unwrap_or(u32::MAX)
-    }
-
-    pub fn light(&self) -> Result<Vec<[f32; 4]>, String> {
-        let gpu = device()?;
-        let k = 1.0 / self.done.max(1) as f32;
-        let b = crate::film_kit::fetch(gpu, &[&self.accs[0]])?;
-        let f = |b: &[u8]| f32::from_le_bytes([b[0], b[1], b[2], b[3]]) * k;
-        Ok(b[0].chunks_exact(16).map(|p| [f(p), f(&p[4..]), f(&p[8..]), f(&p[12..])]).collect())
-    }
-
-    pub fn aim(&self, shot: &Shot) -> Result<(), String> {
-        let gpu = device()?;
-        let w = pack::world(shot, self.bounds, self.bump, self.w, self.h, self.cuts, self.sea.as_ref());
-        gpu.queue.write_buffer(&self.params, 0, &u32s(&w.params));
-        let l = f32s(&w.lamps);
-        if l.len() as u64 == self.lamps.size() {
-            gpu.queue.write_buffer(&self.lamps, 0, &l);
-        }
-        Ok(())
-    }
-
-    pub fn repaint(&self, mats: &[engine_core_trace::Mat]) -> Result<(), String> {
-        let b = u32s(&pack::skins(mats).0);
-        device()?.queue.write_buffer(&self.mats, 0, &b[..b.len().min(self.mats.size() as usize)]);
-        Ok(())
     }
 
     pub fn clear(&mut self) -> Result<(), String> {
@@ -358,33 +251,10 @@ impl Live {
     }
 
     pub fn finish(&self) -> Result<Frame, String> {
-        let [rgb, alb, nrm, dep] = read_back(device()?, &self.accs)?;
-        let fl = |b: &[u8], i: usize| f32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]]);
-        let v3 = |b: &[u8], i: usize| [fl(b, i * 4), fl(b, i * 4 + 1), fl(b, i * 4 + 2)];
-        let k = 1.0 / self.done.max(1) as f32;
-        let w = self.w as usize;
-        let word = |i: usize| u32::from_le_bytes([dep[i * 4], dep[i * 4 + 1], dep[i * 4 + 2], dep[i * 4 + 3]]);
-        type Row = (Vec<V3>, Vec<f32>, Vec<V3>, Vec<V3>, Vec<f32>, Vec<(u32, [u32; 2], f32)>);
-        let rows: Vec<Row> = engine_core_trace::par::rows(self.h, 0, &|y| {
-            let l = y as usize * w..(y as usize + 1) * w;
-            (l.clone().map(|i| mul(v3(&rgb, i), k)).collect(), l.clone().map(|i| fl(&rgb, i * 4 + 3) * k).collect(), l.clone().map(|i| mul(v3(&alb, i), k)).collect(), l.clone().map(|i| norm(v3(&nrm, i))).collect(), l.clone().map(|i| fl(&dep, i * 4)).collect(), l.map(|i| {
-                let (id, t) = (word(i * 4 + 1), word(i * 4 + 2));
-                (id, [if self.furry.contains(&id) { t } else { self.back.get(t as usize).copied().unwrap_or(t) }, word(i * 4 + 3)], fl(&nrm, i * 4 + 3) * k)
-            }).collect())
-        });
-        let mut f = Frame { w: self.w, h: self.h, rgb: Vec::new(), alpha: Vec::new(), albedo: Vec::new(), normal: Vec::new(), depth: Vec::new(), id: Vec::new(), spot: Vec::new(), pure: Vec::new() };
-        for r in rows {
-            f.rgb.extend(r.0);
-            f.alpha.extend(r.1);
-            f.albedo.extend(r.2);
-            f.normal.extend(r.3);
-            f.depth.extend(r.4);
-            for (id, spot, pure) in r.5 {
-                f.id.push(id);
-                f.spot.push(spot);
-                f.pure.push(pure);
-            }
-        }
-        Ok(f)
+        let l = crate::film_kit::fetch(device()?, &self.accs.each_ref())?;
+        let (at, k) = (|b: &[u8], i: usize| f32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]]), 1.0 / self.done.max(1) as f32);
+        let v3 = |b: &[u8], i: usize| [at(b, i * 4), at(b, i * 4 + 1), at(b, i * 4 + 2)];
+        let n = (self.w * self.h) as usize;
+        Ok(Frame { w: self.w, h: self.h, rgb: (0..n).map(|i| mul(v3(&l[0], i), k)).collect(), alpha: (0..n).map(|i| at(&l[0], i * 4 + 3) * k).collect(), albedo: (0..n).map(|i| mul(v3(&l[1], i), k)).collect(), normal: (0..n).map(|i| norm(v3(&l[2], i))).collect(), depth: (0..n).map(|i| at(&l[3], i * 4)).collect(), id: (0..n).map(|i| at(&l[3], i * 4 + 1).to_bits()).collect() })
     }
 }

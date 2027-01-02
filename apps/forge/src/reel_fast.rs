@@ -42,10 +42,7 @@ impl Cast<'_> {
             }
         }
         self.loose().into_iter().for_each(|i| kinds[i as usize][0] |= LOST);
-        for (i, l) in self.streams(t) {
-            kinds[i][0] = kinds[i][0] & LIVE | FLOW;
-            flow.extend(l.into_iter().enumerate().map(|(k, v)| (self.sc.spans[i].0 + k as u32, v)));
-        }
+        self.flows.iter().for_each(|(i, _)| kinds[*i][0] = kinds[*i][0] & LIVE | FLOW);
         (kinds, flow)
     }
 }

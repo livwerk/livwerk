@@ -104,7 +104,7 @@ impl Look<'_> {
         self.took[0] += t0.elapsed().as_secs_f64();
         for (i, (t, cam)) in steps.iter().enumerate() {
             let t0 = Instant::now();
-            let (at, changed, tris): (Vec<Xf>, bool, Vec<Tri>) = self.cast.step(*t, matches!(self.rig, Rig::Slow(_)), Some((cam, self.size.0 as f32 / self.size.1 as f32)))?;
+            let (at, changed, mut tris): (Vec<Xf>, bool, Vec<Tri>) = self.cast.step(*t, matches!(self.rig, Rig::Slow(_)), Some((cam, self.size.0 as f32 / self.size.1 as f32)))?;
             self.took[0] += t0.elapsed().as_secs_f64();
             self.set.cam = *cam;
             self.set.time = *t;
@@ -114,7 +114,13 @@ impl Look<'_> {
             match &mut self.rig {
                 Rig::Fast(reel_fast::Rig { live: l, film, slot, .. }) => {
                     let t0 = Instant::now();
-                    if changed || !tris.is_empty() || !keys.is_empty() {
+                    for (i, f) in &self.cast.flows {
+                        let (first, slots) = self.cast.sc.spans[*i];
+                        if l.pour(first, slots, self.cast.sink(*i), f).is_err() {
+                            tris.extend(self.cast.spill(*i, *t));
+                        }
+                    }
+                    if changed || !tris.is_empty() || !keys.is_empty() || !self.cast.flows.is_empty() {
                         l.moved(&at, &tris, keys.at(*t)).map_err(oops)?;
                     }
                     if let Some(f) = film.as_mut().filter(|_| i == 0) {
@@ -136,11 +142,7 @@ impl Look<'_> {
         }
         match &self.rig {
             Rig::Fast(_) => Ok(None),
-            Rig::Slow(s) => {
-                let mut f = Frame::average(parts).expect("至少一步");
-                s.whole(&mut f);
-                Ok(Some(f))
-            }
+            Rig::Slow(_) => Ok(Frame::average(parts)),
         }
     }
 }

@@ -38,17 +38,7 @@ fn crowds(sc: &RScene) -> (Vec<livwerk_gpu::Kind<'_>>, Vec<livwerk_gpu::Copied>)
 }
 
 #[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
-pub use livwerk_gpu::{Field, Film, Live};
-
-#[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
-pub struct Field;
-
-#[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
-impl Field {
-    pub fn open(&self, _: Vec<engine_core_trace::reel::Probe>) -> Result<Vec<f32>, String> {
-        Err(NOT_BUILT.into())
-    }
-}
+pub use livwerk_gpu::{Film, Live};
 
 #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
 pub struct Live;
@@ -95,6 +85,9 @@ impl Live {
     pub fn keys(&mut self, _: &engine_core_trace::reel::Keys) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
+    pub fn pour(&mut self, _: u32, _: u32, _: engine_core_mesh::v::V3, _: &engine_core_trace::reel::Fluid) -> Result<(), String> {
+        Err(NOT_BUILT.into())
+    }
     pub fn light(&self) -> Result<Vec<[f32; 4]>, String> {
         Err(NOT_BUILT.into())
     }
@@ -121,22 +114,6 @@ pub fn live(shot: &Shot, sc: &RScene, hair: &[engine_core_trace::reel::Hair], pa
     #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
     {
         let _ = (shot, sc, hair, parts, moves, w, h);
-        Err(NOT_BUILT.into())
-    }
-}
-
-pub fn field(near: &crate::rays::Near, rays: u32, apart: bool) -> Result<Field, String> {
-    #[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
-    {
-        ready();
-        let (tris, owners) = near.parts();
-        let forms: Vec<&[[engine_core_mesh::v::V3; 3]]> = near.rays.protos.iter().map(|p| p.soup.pos.as_slice()).collect();
-        let list: Vec<livwerk_gpu::Copy3> = near.rays.list.iter().map(|x| livwerk_gpu::Copy3 { form: x.proto, xf: x.xf, who: x.obj }).collect();
-        Field::new(tris, owners, &forms, &list, rays, apart)
-    }
-    #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
-    {
-        let _ = (near, rays, apart);
         Err(NOT_BUILT.into())
     }
 }

@@ -68,11 +68,9 @@ fn splat(@builtin(global_invocation_id) id: vec3u) {
                 atomicAdd(&field[at + 2u], i32(round(way.y * g * ONE)));
                 atomicAdd(&field[at + 3u], i32(round(way.z * g * ONE)));
                 atomicAdd(&field[at + 4u], i32(round(p.w / u.size.x * g * ONE)));
-                if u.out.w != 0u {
-                    atomicAdd(&field[at + 5u], i32(round(v.x / u.size.w * g * ONE)));
-                    atomicAdd(&field[at + 6u], i32(round(v.y / u.size.w * g * ONE)));
-                    atomicAdd(&field[at + 7u], i32(round(v.z / u.size.w * g * ONE)));
-                }
+                atomicAdd(&field[at + 5u], i32(round(v.x / u.size.w * g * ONE)));
+                atomicAdd(&field[at + 6u], i32(round(v.y / u.size.w * g * ONE)));
+                atomicAdd(&field[at + 7u], i32(round(v.z / u.size.w * g * ONE)));
             }
         }
     }
@@ -99,9 +97,7 @@ fn resolve(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) n:
         v = vec3f(f32(atomicLoad(&field[at + 5u])), f32(atomicLoad(&field[at + 6u])), f32(atomicLoad(&field[at + 7u]))) / (ONE * w) * u.size.w;
     }
     far[to] = f;
-    if u.out.w != 0u {
-        pace[to] = vec2u(pack2x16float(v.xy), pack2x16float(vec2f(v.z, 0.0)));
-    }
+    pace[to] = vec2u(pack2x16float(v.xy), pack2x16float(vec2f(v.z, 0.0)));
 }
 
 fn node(b: u32, o: vec3i) -> u32 {
@@ -194,17 +190,15 @@ fn points(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) n: 
     }
     p /= m;
     pos[cells[i]] = vec4f((vec3f(blocks[b].xyz * B + o) + p) * u.size.y, 0.0);
-    if u.out.w != 0u {
-        var v = vec4f(0.0);
-        for (var k = 0u; k < 8u; k++) {
-            let q = node(b, o + corner(k));
-            if q != 0u && far[q - 1u] < u.size.x * 1.9 {
-                let w = mix(1.0 - p, p, vec3f(corner(k)));
-                v += vec4f(unpack2x16float(pace[q - 1u].x), unpack2x16float(pace[q - 1u].y).x, 1.0) * (w.x * w.y * w.z + 1e-5);
-            }
+    var v = vec4f(0.0);
+    for (var k = 0u; k < 8u; k++) {
+        let q = node(b, o + corner(k));
+        if q != 0u && far[q - 1u] < u.size.x * 1.9 {
+            let w = mix(1.0 - p, p, vec3f(corner(k)));
+            v += vec4f(unpack2x16float(pace[q - 1u].x), unpack2x16float(pace[q - 1u].y).x, 1.0) * (w.x * w.y * w.z + 1e-5);
         }
-        way[cells[i]] = vec4f(v.xyz / max(v.w, 1e-6), 0.0);
     }
+    way[cells[i]] = vec4f(v.xyz / max(v.w, 1e-6), 0.0);
 }
 
 @compute @workgroup_size(64)

@@ -1,4 +1,4 @@
-use super::live::{f32s, u32s};
+use super::live::u32s;
 use super::hair::{self, Comb};
 use engine_core_trace::comb::Pose;
 use engine_core_trace::reel::{Blend, Hair};
@@ -23,7 +23,6 @@ struct One {
     first: u32,
     obj: u32,
     segs: u32,
-    len: usize,
     strands: u32,
     index: u32,
     size: wgpu::BlasTriangleGeometrySizeDescriptor,
@@ -91,7 +90,7 @@ impl Pelt {
             let entries: Vec<wgpu::BindGroupEntry> = [&q, &pts, &verts].into_iter().enumerate().map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect();
             let size = wgpu::BlasTriangleGeometrySizeDescriptor { vertex_format: wgpu::VertexFormat::Float32x3, vertex_count: n as u32 * 4, index_format: Some(wgpu::IndexFormat::Uint32), index_count: Some(strands * c.segs * TRIS as u32 * 3), flags: wgpu::AccelerationStructureGeometryFlags::OPAQUE };
             let blas = dev.create_blas(&wgpu::CreateBlasDescriptor { label: Some("fur.blas"), flags: wgpu::AccelerationStructureFlags::PREFER_FAST_TRACE, update_mode: wgpu::AccelerationStructureUpdateMode::Build }, wgpu::BlasGeometrySizeDescriptors::Triangles { descriptors: vec![size.clone()] });
-            One { first, obj: c.obj, segs: c.segs, len: n, strands, index: from, size, blas, bind: dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("fur.pose"), layout: &pipe.get_bind_group_layout(0), entries: &entries }) }
+            One { first, obj: c.obj, segs: c.segs, strands, index: from, size, blas, bind: dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("fur.pose"), layout: &pipe.get_bind_group_layout(0), entries: &entries }) }
         }).collect();
         let mut me = Pelt { pts, verts, index: store("fur.index", &u32s(&index), wgpu::BufferUsages::BLAS_INPUT), tint, head: store("fur.head", &u32s(&head), none), list, comb };
         let poses: Vec<Pose> = hair.iter().map(|h| h.1.clone()).collect();
