@@ -313,6 +313,8 @@
   Piece.prototype.inner = function (name) {
     const l = inside(this), got = l.filter(([, n]) => n === name);
     if (got.length === 1) return got[0][0];
+    const same = got.length ? [] : l.filter(([k]) => k.name === name).map(([k]) => k);
+    if (same.length > 1 && same.slice(1).every((k) => inside(same[0]).some(([q]) => q === k))) return same[0];
     throw new Error(K.say(this) + ": " + (l.some(([k]) => k.name === name) ? "multiple matches for " + name + ". Specify one of: " : "no match for " + name + ". Available: ") + l.map(([, n]) => n).filter((n) => got.length || !l.some(([k]) => k.name === name) || n.startsWith(name + "#")).join(", "));
   };
   const sized = (p) => {
