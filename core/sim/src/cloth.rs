@@ -181,7 +181,8 @@ impl Cloth {
         }
         let at = |l: &[V3]| c.who.iter().zip(c.share).fold([0.0; 3], |a, (i, s)| madd(a, l[*i as usize], s));
         let (p, q) = (at(x), lerp(c.from, c.to, u));
-        let deep = thick - dot(sub(p, q), c.n);
+        let gap = dot(sub(p, q), c.n);
+        let deep = (thick - gap).max((thick + c.pad - gap) * 0.06);
         if deep <= 0.0 {
             return None;
         }
@@ -307,16 +308,25 @@ impl Cloth {
         touched
     }
 
+    pub fn soak(&mut self, dry: &Fabric, wet: f32) {
+        self.mass *= (1.0 + 1.2 * wet) * dry.weight / self.of.weight;
+        self.of = Fabric { stiff: dry.stiff * (1.0 - 0.8 * wet), weight: dry.weight * (1.0 + 1.2 * wet), thick: self.of.thick, grip: dry.grip * (1.0 + 0.9 * wet) };
+    }
+
     fn stirred(&self, walls: &[Wall], at: &[Place], leads: &[Place]) -> bool {
         if self.pins.iter().any(|p| p.on && p.lead.is_some_and(|k| leads[k as usize].now != leads[k as usize].next)) {
             return true;
         }
         let (lo, hi) = self.x.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, *p), vmax(h, *p)));
-        walls.iter().zip(at).filter(|(w, p)| !w.is_empty() && (w.bends() || p.now != p.next)).any(|(w, p)| {
+        walls.iter().zip(at).filter(|(w, p)| !w.limp && !w.is_empty() && (w.bends() || p.now != p.next)).any(|(w, p)| {
             let (l, h) = w.bounds();
             let (a, b) = (0..8).map(|i| p.next.point([0, 1, 2].map(|a| if i >> a & 1 == 0 { l[a] } else { h[a] }))).fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, p), vmax(h, p)));
             (0..3).all(|k| a[k] < hi[k] + 0.1 && b[k] > lo[k] - 0.1)
         })
+    }
+
+    pub fn mass(&self) -> f32 {
+        self.mass.max(1e-9)
     }
 
     pub fn longest(&self) -> f32 {

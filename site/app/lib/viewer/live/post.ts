@@ -5,9 +5,10 @@ import { focus, shutter } from './lens'
 import { meter } from './meter'
 import { mirror } from './mirror'
 import { mist } from './mist'
+import { under } from './ocean/under'
 import { type Color, type Frame, type Step, basic } from './steps'
 
-export const builtin: Record<string, Step> = { ...basic, mirror, mist, meter, focus, shutter }
+export const builtin: Record<string, Step> = { ...basic, mirror, mist, under, meter, focus, shutter }
 
 const clearOf = (node: (object: T.Object3D | null) => T.Node) => Fn((builder: T.NodeBuilder) => builder.material?.transparent ? vec4(0) : node(builder.object) as T.Node<'vec4'>)()
 const still = (o: T.Object3D | null) => o instanceof T.InstancedMesh ? !o.userData.moving : !!o?.userData.still

@@ -25,7 +25,11 @@ pub fn register(reg: &mut Registry) {
                 Keys::Flex(_) => {}
             }
         }
-        let shards: Vec<String> = done.shards.iter().map(|s| s.0.clone()).collect();
+        let shards: Vec<String> = done.shards.iter().map(|s| s.0.clone()).chain(done.pours.iter().map(|p| p.0.clone())).collect();
+        for (n, p) in &done.pours {
+            h.text(n);
+            p.frames.last().into_iter().flatten().flatten().for_each(|x| h.word(x.to_bits()));
+        }
         let mut tell = json!({"cached": found.cached, "ms": found.ms.round(), "shards": shards, "breaks": done.breaks, "calm": done.calm, "lost": done.lost, "told": done.told});
         if args::b(a, "probe", false) {
             return Ok(tell);
@@ -33,6 +37,15 @@ pub fn register(reg: &mut Registry) {
         for (n, o) in &done.shards {
             st.objs.insert(n.clone(), o.clone());
         }
+        for (n, p) in &done.pours {
+            let mat = a["pours"].as_array().into_iter().flatten().find(|x| x["id"] == n.as_str()).map_or("default", |x| args::s(x, "mat", "default"));
+            let sink = p.frames.iter().flatten().find(|x| x[0].is_finite()).map_or([0.0; 3], |x| *x);
+            st.objs.insert(n.clone(), crate::stage::Obj::new(p.mesh(mat, bake.then_some(secs), sink)));
+            if !bake {
+                st.sprays.insert(n.clone(), p.clone());
+            }
+        }
+        st.wets.extend(done.wets.iter().map(|(k, w)| (k.clone(), w.clone())));
         if bake {
             for (n, m) in &done.motions {
                 match &m.keys {
@@ -75,10 +88,19 @@ pub fn register(reg: &mut Registry) {
             o.realize();
             let (lo, hi) = o.bounds();
             let size = (o.mesh.volume().abs() as f32 * o.xf.det().abs()).max((hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2]) * 0.02);
-            let edge = engine_core_base::fm::powf(size / cells, 1.0 / 3.0) * 0.62 / engine_core_base::fm::powf(o.xf.det().abs().max(1e-9), 1.0 / 3.0);
+            let edge = if let Some(e) = a["edge"].as_f64() { e as f32 / engine_core_base::fm::powf(o.xf.det().abs().max(1e-9), 1.0 / 3.0) } else { engine_core_base::fm::powf(size / cells, 1.0 / 3.0) * 0.62 / engine_core_base::fm::powf(o.xf.det().abs().max(1e-9), 1.0 / 3.0) };
             crate::cmd_shade::refine(&mut o.mesh, edge, 90_000);
         }
         Ok(json!({"ids": ids}))
+    }).open().inner();
+    reg.command("sim.share", "倒出来的液体此刻有多少在某个物体的范围里(simulate 的 inside 用的)", |ctx, a| {
+        let Some(done) = crate::sim_keep::last() else { return Err(ApiError::bad_args("No simulation has run yet")) };
+        let id = args::s(a, "id", "");
+        let Some(p) = done.pours.iter().find(|p| p.0 == id) else { return Err(ApiError::not_found(format!("No liquid named {id}"))) };
+        let (lo, hi) = (args::v3(a, "low", [0.0; 3])?, args::v3(a, "high", [0.0; 3])?);
+        let (x, made) = (p.1.grains(args::f(a, "t", 0.0)).0, p.1.born.iter().filter(|b| **b <= args::f(a, "t", 0.0)).count());
+        let own = x.iter().filter(|q| (0..3).all(|k| q[k] >= lo[k] && q[k] <= hi[k])).count();
+        Ok(json!({"inside": own as f32 / made.max(1) as f32, "liters": own as f32 * p.1.grain.powi(3) * 1000.0}))
     }).open().inner();
     reg.command("sim.at", "刚才那次模拟里某个物体在某些时刻的位置、范围、速度(simulate 的 at 用的)", |ctx, a| {
         let Some(done) = crate::sim_keep::last() else { return Err(ApiError::bad_args("No simulation has run yet")) };

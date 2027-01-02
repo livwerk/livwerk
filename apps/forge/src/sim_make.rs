@@ -48,8 +48,36 @@ pub fn body_shape(l: Vec<(Pose, SharedShape)>, bounce: f32, grip: f32, heavy: f3
     ColliderBuilder::compound(flat).restitution(bounce).friction(grip).density(400.0 * heavy)
 }
 
+#[derive(Default)]
+struct Ring {
+    walls: Vec<Wall>,
+    rides: Vec<Ride>,
+    owners: Vec<Vec<(u32, String)>>,
+}
+
+impl Ring {
+    fn add(&mut self, wall: Wall, ride: Ride, owner: Vec<(u32, String)>) {
+        self.walls.push(wall);
+        self.rides.push(ride);
+        self.owners.push(owner);
+    }
+}
+
 fn soup(m: &Mesh) -> Vec<[V3; 3]> {
     (0..m.nt()).map(|t| m.tri_pos(t)).collect()
+}
+
+fn fluff(st: &Stage) -> BTreeMap<&str, f32> {
+    let mut out = BTreeMap::new();
+    for f in st.furs.values() {
+        let (high, mut from) = (f.depth(), 0);
+        for (id, n) in &f.on {
+            let own = &high[from.min(high.len())..(from + n).min(high.len())];
+            from += n;
+            out.insert(id.as_str(), own.iter().sum::<f32>() / own.len().max(1) as f32 * 0.5);
+        }
+    }
+    out
 }
 
 fn lead_of(cast: &Cast, lumps: &[Lump], leads: &mut Vec<Ride>, who: &str) -> u32 {
@@ -112,17 +140,25 @@ impl<'a> World<'a> {
         }
         let list: Vec<&Value> = a["cloths"].as_array().into_iter().flatten().collect();
         let cords: Vec<&Value> = a["ropes"].as_array().into_iter().flatten().collect();
-        let (with_soft, with_cloth) = (!list.is_empty() || !cords.is_empty(), list.iter().any(|c| c["jelly"] != true));
-        let (mut blobs, mut sheets, mut walls, mut rides, mut leads): (Vec<Blob>, Vec<Sheet>, Vec<Wall>, Vec<Ride>, Vec<Ride>) = Default::default();
+        let tanks: Vec<crate::sim_flow::Tank> = a["pours"].as_array().into_iter().flatten().map(crate::sim_flow::tank).collect();
+        let wet = !tanks.is_empty();
+        let (with_soft, seen) = (!list.is_empty() || !cords.is_empty() || wet, list.iter().any(|c| c["jelly"] != true) || !cords.is_empty() || wet || list.len() > 1);
+        let (mut blobs, mut sheets, mut ring, mut leads): (Vec<Blob>, Vec<Sheet>, Ring, Vec<Ride>) = Default::default();
+        let furry = fluff(st);
         if with_soft {
             for (k, l) in lumps.iter().enumerate() {
                 let l: &Lump = l;
-                walls.push(Wall::new(l.ids.iter().flat_map(|i| soup(&st.objs[i].whole())).collect(), l.grip));
-                rides.push(Ride::Lump(k));
+                let (mut all, mut owner) = (Vec::new(), Vec::new());
+                for i in &l.ids {
+                    owner.push((all.len() as u32, i.clone()));
+                    all.extend(soup(&st.objs[i].whole()));
+                }
+                let mut wall = Wall::new(all, l.grip);
+                wall.pad = l.ids.iter().filter_map(|i| furry.get(i.as_str()).copied()).fold(0.0, f32::max);
+                ring.add(wall, Ride::Lump(k), owner);
             }
             for (n, (m, _)) in &pieces {
-                walls.push(Wall::new(soup(m), 0.6));
-                rides.push(Ride::Shard(n.clone()));
+                ring.add(Wall::new(soup(m), 0.6), Ride::Shard(n.clone()), Vec::new());
             }
         }
         for c in list {
@@ -143,16 +179,22 @@ impl<'a> World<'a> {
                 let hold = held(&pos, &c["hold"]);
                 of.until = c["hold"].as_array().into_iter().flatten().filter_map(|h| h["until"].as_f64()).map(|x| x as f32).fold(f32::MAX, f32::min);
                 let jelly = Jelly::new(&pos, &tris, &hold.iter().map(|p| p.0).collect::<Vec<_>>(), Recipe { stiff, density: 1000.0 * heavy, grip, damp: args::f(c, "damp", 2.5).max(0.0), kick: c["spring"].as_f64().map(|x| x as f32), cells: args::u(c, "cells", 500).clamp(8, 6000) as usize });
-                if with_cloth {
-                    of.wall = Some(walls.len() as u32);
-                    walls.push(Wall::new(soup(&m), grip));
-                    rides.push(Ride::Still);
+                if seen {
+                    of.wall = Some(ring.walls.len() as u32);
+                    ring.add(Wall::bent(soup(&m), grip), Ride::Still, vec![(0, id.clone())]);
                 }
                 blobs.push(Blob { of, jelly });
             } else {
                 let pins = pins(&pos, &c["hold"], |who| Some(lead_of(&cast, &lumps, &mut leads, who)));
                 of.worst = [1.0, 0.0, 0.0];
-                sheets.push(Sheet { of, cloth: Cloth::new(pos, tris, pins, Fabric { stiff, weight: 0.22 * heavy, thick: args::f(c, "thick", 0.0), grip }) });
+                if wet {
+                    of.wall = Some(ring.walls.len() as u32);
+                    let mut wall = Wall::bent(soup(&m), grip);
+                    wall.limp = true;
+                    ring.add(wall, Ride::Still, vec![(0, id.clone())]);
+                }
+                let dry = Fabric { stiff, weight: 0.22 * heavy, thick: args::f(c, "thick", 0.0), grip };
+                sheets.push(Sheet { of, cloth: Cloth::new(pos, tris, pins, dry), dry, nodes: weld.rep.clone() });
             }
         }
         let mut ropes = Vec::new();
@@ -166,17 +208,18 @@ impl<'a> World<'a> {
         let secs = args::f(a, "secs", 4.0);
         let probe: Vec<Vec<Xf>> = (0..=24).map(|k| cast.at(secs * k as f32 / 24.0)).collect();
         let (mut verts, mut idx, mut low) = (Vec::new(), Vec::new(), 0f32);
-        let (mut movers, mut still, mut hits) = (Vec::new(), Vec::new(), Hits::default());
+        let (mut movers, mut still, mut plain, mut hits) = (Vec::new(), Vec::new(), Vec::new(), Hits::default());
         let bent = if with_soft { cast.shapes(0.0)? } else { BTreeMap::new() };
         for (i, id) in cast.ids.iter().enumerate() {
-            if taken.contains(id) {
+            if taken.contains(id) || st.pools.contains_key(id) || st.sprays.contains_key(id) || st.furs.contains_key(id) {
                 continue;
             }
             if let Some((p, _)) = bent.get(id) {
                 let m = &st.objs[id].mesh;
                 if m.nt() > 0 && p.len() == m.nv() {
-                    walls.push(Wall::bent((0..m.nt()).map(|k| m.tri(k).map(|v| p[v])).collect(), 1.0));
-                    rides.push(Ride::Flesh(i));
+                    let mut wall = Wall::bent((0..m.nt()).map(|k| m.tri(k).map(|v| p[v])).collect(), 1.0);
+                    wall.pad = furry.get(id.as_str()).copied().unwrap_or(0.0);
+                    ring.add(wall, Ride::Flesh(i), vec![(0, id.clone())]);
                 }
             }
             let o = &st.objs[id];
@@ -196,13 +239,19 @@ impl<'a> World<'a> {
                     hits.who.insert(c, Ride::Track(i));
                 }
                 if with_soft && !bent.contains_key(id) {
-                    walls.push(Wall::new(soup(&m), 1.0));
-                    rides.push(Ride::Track(i));
+                    let mut wall = Wall::new(soup(&m), 1.0);
+                    wall.pad = furry.get(id.as_str()).copied().unwrap_or(0.0);
+                    ring.add(wall, Ride::Track(i), vec![(0, id.clone())]);
                 }
             } else {
                 low = low.min(m.bounds().0[1]);
                 hits.still.push(i);
-                if with_soft && !bent.contains_key(id) {
+                if let Some(high) = furry.get(id.as_str()).filter(|_| with_soft && !bent.contains_key(id)) {
+                    let mut wall = Wall::new(soup(&m), 1.0);
+                    wall.pad = *high;
+                    ring.add(wall, Ride::Still, vec![(0, id.clone())]);
+                } else if with_soft && !bent.contains_key(id) {
+                    plain.push((still.len() as u32, id.clone()));
                     still.extend(soup(&m));
                 }
                 let base = verts.len() as u32;
@@ -211,8 +260,7 @@ impl<'a> World<'a> {
             }
         }
         if !still.is_empty() {
-            walls.push(Wall::new(still, 1.0));
-            rides.push(Ride::Still);
+            ring.add(Wall::new(still, 1.0), Ride::Still, plain);
         }
         let ground = (a["ground"] != false).then(|| args::f(a, "ground", low));
         if !idx.is_empty() && let Ok(c) = ColliderBuilder::trimesh(verts, idx) {
@@ -225,9 +273,18 @@ impl<'a> World<'a> {
         for (k, l) in lumps.iter().enumerate() {
             w.bodies[l.body].colliders().iter().for_each(|c| drop(hits.who.insert(*c, Ride::Lump(k))));
         }
+        for l in &ropes {
+            for e in l.rope.ends.iter().flatten() {
+                if let Ride::Lump(k) = leads[e.lead as usize] {
+                    w.bodies[lumps[k].body].set_angular_damping(2.0);
+                }
+            }
+        }
         size.sort_by(f32::total_cmp);
         let typical = size.get(size.len() / 2).copied().unwrap_or(1.0);
         w.integration_parameters.length_unit = (typical * 1.2).clamp(0.02, 1.0);
-        Ok(World { w, cast, lumps, blobs, sheets, ropes, walls, rides, leads, movers, pieces, bits: Vec::new(), air: Air { wind: num(a, "wind"), gust: args::f(a, "gust", 0.5), ground }, floor_grip: 1.0, hits })
+        let damps = a["wets"].as_array().into_iter().flatten().flat_map(|d| args::strs(d, "ids").into_iter().filter_map(|i| Some((i.clone(), crate::sim_flow::damp(d, st.objs.get(&i)?.mesh.nv()))))).collect();
+        let Ring { walls, rides, owners } = ring;
+        Ok(World { w, cast, lumps, blobs, sheets, ropes, tanks, damps, owners, walls, rides, leads, movers, pieces, bits: Vec::new(), air: Air { wind: num(a, "wind"), gust: args::f(a, "gust", 0.5), ground }, floor_grip: 1.0, hits })
     }
 }
