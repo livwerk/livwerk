@@ -34,8 +34,8 @@ world("isle", {
 ## options: ground, ways, kinds, cover, sites
 
 - ground.height(x, z); color(p) with p.y, p.slope in degrees, p.near("road") meters to the edge; look adds fine texture.
-- ways: type "road" levels the ground, "river" digs a bed and only runs downhill, "line" leaves it. kind + every sets posts or wall pieces along it, side offsets them.
-- kinds: models used many times, each built once. Origin on the ground. { make, inside }: inside is loaded only for a camera near the model. hinge and rail doors can be opened in the web viewer.
+- ways: type "road" levels the ground, "river" digs a bed and only runs downhill, "line" leaves it. kind + every sets posts or wall pieces along it, side offsets them. rough 0 to 0.4 frays the edges of a track.
+- kinds: models used many times, each built once. Origin on the ground. { make, inside }: inside is loaded only for a camera near the model. hinge and rail doors can be opened in the web viewer. Trees made with wind: true sway there.
 - cover: gap between neighbors, where(p) share 0 to 1, slope, height, clear of ways, avoid earlier covers, scale, lean, sink, follow.
 - sites: kind or make: () => parts, at [x, z]; pad flattens a circle, rim blends it.
 - fill(cell): parts for every cell, around the cell center at height 0; cell.rand(n), cell.height(x, z).

@@ -22,8 +22,10 @@ export class FileSource implements Source {
     return got
   }
 
-  async index(signal?: AbortSignal) {
-    return (await this.get('world.json', signal, 'no-cache')).json() as Promise<WorldFile>
+  private opening?: Promise<WorldFile>
+
+  index(signal?: AbortSignal) {
+    return this.opening ??= this.get('world.json', signal, 'no-cache').then(r => r.json() as Promise<WorldFile>)
   }
 
   async read(name: string, signal?: AbortSignal) {
