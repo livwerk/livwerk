@@ -664,7 +664,7 @@ interface LivwerkCommands {
       mat?: string;
       crease?: number;
     };
-    ret: {id: string, verts: number, tris: number, size: [number, number, number], cut_tris: number, touch: number, rims: number, missed?: string[], open?: {id: string, at: [number, number, number]}, solid: {closed: boolean, open_edges: number, nonmanifold_edges: number, degenerate: number, volume: number | null}};
+    ret: {id: string, verts: number, tris: number, size: [number, number, number], cut_tris: number, touch: number, rims: number, missed?: string[], solid: {closed: boolean, open_edges: number, nonmanifold_edges: number, degenerate: number, volume: number | null}};
   };
   "mesh.box": {
     args: {
@@ -992,16 +992,6 @@ interface LivwerkCommands {
   "mesh.realize": {
     args: {
       id: string;
-    };
-    ret: {id: string, verts: number, tris: number, size: [number, number, number]};
-  };
-  "mesh.recipe": {
-    args: {
-      id: string;
-      steps: [string, object][];
-      at?: [number, number, number];
-      rot?: [number, number, number];
-      scale?: number | [number, number, number];
     };
     ret: {id: string, verts: number, tris: number, size: [number, number, number]};
   };
@@ -2170,7 +2160,6 @@ interface Livwerk {
     rails(args: LivwerkArgs<"mesh.rails">): LivwerkRet<"mesh.rails">;
     raw(args: LivwerkArgs<"mesh.raw">): LivwerkRet<"mesh.raw">;
     realize(args: LivwerkArgs<"mesh.realize">): LivwerkRet<"mesh.realize">;
-    recipe(args: LivwerkArgs<"mesh.recipe">): LivwerkRet<"mesh.recipe">;
     relax(args: LivwerkArgs<"mesh.relax">): LivwerkRet<"mesh.relax">;
     retopo(args: LivwerkArgs<"mesh.retopo">): LivwerkRet<"mesh.retopo">;
     select(args: LivwerkArgs<"mesh.select">): LivwerkRet<"mesh.select">;
@@ -2340,7 +2329,7 @@ type Rim = [radius: number, height: number] | { radius: number; height: number; 
 type Hex = `#${string}` | [r: number, g: number, b: number];
 type MM = number | [number, number];
 interface Layer { noise?: MM; grid?: MM; drip?: MM; top?: number; foot?: number; hollow?: number; edge?: number; from?: Many<string | Piece>; off?: boolean; color?: Hex | Hex[]; mix?: number; bump?: number; rough?: number; metal?: number; amount?: number; gap?: number; shift?: number; vary?: number; turn?: number; seed?: number }
-interface Skin { name?: string; color?: Hex; metal?: number; rough?: number; coat?: number; coat_rough?: number; clear?: number; ior?: number; alpha?: number; sheen?: number | Hex; soft?: number; soft_color?: Hex; glow?: Hex | { color?: Hex; temperature?: number; power?: number }; strand?: boolean; two_sided?: boolean; on?: Layer | Layer[]; tile?: number; seed?: number; size?: number; each?: { color?: number; rough?: number }; game?: Record<string, number | number[]> }
+interface Skin { name?: string; color?: Hex; metal?: number; rough?: number; coat?: number; coat_rough?: number; clear?: number; ior?: number; alpha?: number; sheen?: number | Hex; soft?: number; soft_color?: Hex; glow?: number | true | Hex | { color?: Hex; temperature?: number; power?: number }; strand?: boolean; two_sided?: boolean; on?: Layer | Layer[]; tile?: number; seed?: number; size?: number; each?: { color?: number; rough?: number }; game?: Record<string, number | number[]> }
 interface Worn { readonly mat: string; with(o: Skin): Worn }
 type Look = Skin | { mat: string } | ((o?: object) => { mat: string }) | Stock<any, any> | Hewn;
 interface Hit { point: V3; normal: V3; distance: number; piece: string }
@@ -2663,7 +2652,7 @@ function cast(o?: CastSpec): Stock<CastSpec>;
 function porous(o?: PoreSpec): Stock<PoreSpec, SlabCutSpec>;
 interface MetalSpec { color?: Hex; patina?: Hex; feed?: number; line?: number; seed?: number }
 function metal(o?: MetalSpec): Stock<MetalSpec>;
-interface FabricSpec { name?: string; color?: Hex; thread?: number; weft?: Hex; twill?: number; gap?: number; slub?: number; bump?: number; metal?: number; game?: Record<string, number | number[]> }
+interface FabricSpec { name?: string; color?: Hex; thread?: number; weft?: Hex; twill?: number; gap?: number; slub?: number; bump?: number; metal?: number; soft?: number; game?: Record<string, number | number[]> }
 function fabric(o?: FabricSpec): Stock<FabricSpec, LaySpec>;
 interface HideSpec { name?: string; color?: Hex; grain?: number; bump?: number; vary?: number; game?: Record<string, number | number[]> }
 function hide(o?: HideSpec): Stock<HideSpec, {}>;

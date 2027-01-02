@@ -1,5 +1,5 @@
-help 100
-help guide 677
+help 113
+help guide 1247
 help shapes 185
 help shapes outline 265
 help shapes lathe 246
@@ -7,7 +7,7 @@ help shapes path 298
 help shapes text 95
 help shapes edit 95
 help placement 208
-help placement relation 324
+help placement relation 348
 help placement room 438
 help placement measure 170
 help repetition 243
@@ -15,11 +15,12 @@ help repetition circle 212
 help repetition rails 192
 help repetition surface 179
 help repetition crowd 296
-help materials 171
-help materials basic 129
-help materials layers 319
-help materials wood 404
-help materials glass 181
+help materials 183
+help materials basic 160
+help materials words 206
+help materials layers 430
+help materials wood 406
+help materials glass 187
 help booleans 166
 help booleans cut 322
 help booleans hollow 109
@@ -32,20 +33,34 @@ help surfaces surface 103
 help surfaces bend 208
 help surfaces free 157
 help joints 127
-help joints hinge 346
+help joints hinge 355
 help joints assemble 421
 help joints axes 459
 help joints pose 76
-help parts 177
-help parts parameters 173
-help parts files 503
-help parts derive 114
-help parts slots 139
-help packages 131
-help packages use 273
-help packages make 136
-help packages workspace 81
-help packages zip 59
+help parts 192
+help parts parameters 175
+help parts files 505
+help parts derive 117
+help parts goals 205
+help parts slots 162
+help packages 146
+help packages use 276
+help packages make 139
+help packages release 169
+help packages workspace 84
+help packages zip 62
+help interfaces 242
+help interfaces mount 383
+help interfaces opened 122
+help interfaces replace 252
+help interfaces weight 196
+help design 332
+help design revise 167
+help design goals 134
+help design check 104
+help design snapshot 151
+help design libraries 107
+help machines 227
 help export 139
 help export files 98
 help export budget 184
@@ -54,25 +69,77 @@ help export print 179
 help checking 140
 help checking issues 340
 help checking inspect 191
-help checking errors 260
+help checking errors 274
 help trees 517
 help buildings 151
 help buildings house 385
 help buildings ground 225
-help physics 443
-help film 447
+help worlds 215
+help worlds recipe 267
+help worlds options 338
+help worlds tiles 273
+help worlds camera 111
+help matter 448
+help matter moves 286
+help matter hands 409
+help matter names 380
+help physics 445
+help physics cloth 366
+help physics jelly 195
+help physics simulate 283
+help ropes 399
+help liquids 375
+help liquids pour 264
+help liquids fluid 397
+help liquids splash 103
+help liquids wet 117
+help liquids numbers 93
+help rivers 379
+help motion 328
+help motion go 198
+help motion turn 360
+help motion keys 274
+help motion carry 206
+help motion check 193
+help character 324
+help character play 314
+help character act 400
+help film 491
+help edit 329
+help edit sound 222
+help edit titles 209
+help styles 310
+help styles pack 335
+help styles shader 397
+help styles support 177
+help light 450
+help fur 358
+help fur shape 241
+help fur color 263
+help fur motion 92
+help fur wet 88
+help fur cost 89
+help sky 270
+help sky options 364
+help sky sea 230
+help land 406
+help land falls 54
+help land growth 132
 help sculpt 447
 help photo 236
-help assets 301
-help interact 223
+help assets 332
+help assets photo 157
+help assets convert 81
+help interact 476
 help cli 441
-help cli run 136
+help cli run 181
 help cli inspect 70
 help cli output 73
-help topics 261
-longest signature 405
-task: simple object 942
-task: furniture with doors 1231
-task: remix a package 1241
-task: organic figure 1371
-task: product for the web 1363
+help topics 401
+longest signature 461
+task: simple object 1247
+task: short film 1533
+task: furniture with doors 1602
+task: remix a package 1640
+task: organic figure 1941
+task: product for the web 1865

@@ -356,7 +356,7 @@ dependencies = [
 
 [[package]]
 name = "engine-api"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "serde_json",
  "zmij",
@@ -364,7 +364,7 @@ dependencies = [
 
 [[package]]
 name = "engine-assets"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "basisu",
  "draco-core",
@@ -382,25 +382,25 @@ dependencies = [
 
 [[package]]
 name = "engine-core-base"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "libm",
 ]
 
 [[package]]
 name = "engine-core-lane"
-version = "0.12.0"
+version = "0.13.0"
 
 [[package]]
 name = "engine-core-mesh"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "engine-core-base",
 ]
 
 [[package]]
 name = "engine-core-sim"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "engine-core-base",
  "engine-core-mesh",
@@ -409,7 +409,7 @@ dependencies = [
 
 [[package]]
 name = "engine-core-trace"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "engine-core-base",
  "engine-core-mesh",
@@ -418,7 +418,7 @@ dependencies = [
 
 [[package]]
 name = "engine-fmesh"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "engine-api",
  "engine-assets",
@@ -430,7 +430,7 @@ dependencies = [
 
 [[package]]
 name = "engine-forge"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "engine-api",
  "engine-assets",
@@ -455,7 +455,7 @@ dependencies = [
 
 [[package]]
 name = "engine-forge-mesh"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "engine-api",
  "engine-core-base",
@@ -465,11 +465,11 @@ dependencies = [
 
 [[package]]
 name = "engine-jsabi"
-version = "0.12.0"
+version = "0.13.0"
 
 [[package]]
 name = "engine-jshost"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "engine-jsabi",
  "v8",
@@ -477,7 +477,7 @@ dependencies = [
 
 [[package]]
 name = "engine-jsweb"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "engine-jsabi",
  "serde_json",
@@ -485,7 +485,7 @@ dependencies = [
 
 [[package]]
 name = "engine-uastc"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "basis-universal",
 ]
@@ -549,7 +549,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "forge-web"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "engine-core-trace",
  "engine-forge",
@@ -920,7 +920,7 @@ checksum = "4744e383959f0db86ede514b809b1c53251889093803c05267acc7d4e7030d70"
 
 [[package]]
 name = "livwerk-gpu"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "engine-core-base",
  "engine-core-mesh",
@@ -931,7 +931,7 @@ dependencies = [
 
 [[package]]
 name = "livwerk-node"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "engine-forge",
  "engine-jsweb",

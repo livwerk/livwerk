@@ -1,308 +1,40 @@
-export const size = 1129834;
+export const size = 1127140;
 export const create = (function() {
 "use strict";
-class EngineError extends Error {
-  constructor(code, message, command, err) {
-    super(`${command}:${message}`);
-    this.code = code;
-    this.command = command;
-    this.detail = message;
-    this.err = err ?? null;
-    this.ctx = err?.ctx;
-    this.hint = err?.hint;
-  }
-}
-
-const NEG0 = "\u0000-0\u0000";
-const NEG0_TEXT = JSON.stringify(NEG0);
-const keepNeg0 = (_, v) => (v === 0 && 1 / v < 0 ? NEG0 : v);
-const hasNeg0 = (v) => {
-  if (typeof v === "number") return v === 0 && 1 / v < 0;
-  if (v === null || typeof v !== "object") return false;
-  if (typeof v.toJSON === "function") return true;
-  if (Array.isArray(v)) {
-    for (let i = 0; i < v.length; i++) if (hasNeg0(v[i])) return true;
-    return false;
-  }
-  for (const k in v) if (hasNeg0(v[k])) return true;
-  return false;
-};
-const toArgs = (args) => {
-  if (args === undefined) return "null";
-  if (!hasNeg0(args)) return JSON.stringify(args);
-  const s = JSON.stringify(args, keepNeg0);
-  return s.includes(NEG0_TEXT) ? s.replaceAll(NEG0_TEXT, "-0.0") : s;
-};
-
-const MODES = ["ground", "air", "fly", "ride"];
-const fin = (x) => (Number.isFinite(x) ? x : null);
-const FAST = {
-  "player.info": {
-    paths: ["airtime", "intent.fly", "intent.jump", "intent.move", "intent.press", "intent.rise", "intent.sprint", "mode", "position", "pressed", "prev", "since", "speed", "velocity", "walk", "yaw"],
-    build(a, w) {
-      if (a[0] === 0) return null;
-      if ((w.pressed && a[15] > 0) || (w["intent.press"] && a[22] > 0)) return undefined;
-      const o = {};
-      if (w.airtime) o.airtime = fin(a[10]);
-      if (w.intent) {
-        const i = (o.intent = {});
-        if (w["intent.fly"]) i.fly = a[21];
-        if (w["intent.jump"]) i.jump = a[20];
-        if (w["intent.move"]) i.move = [fin(a[16]), fin(a[17])];
-        if (w["intent.rise"]) i.rise = fin(a[19]);
-        if (w["intent.sprint"]) i.sprint = a[18] === 1;
-      }
-      if (w.mode) o.mode = MODES[a[1]];
-      if (w.position) o.position = [fin(a[6]), fin(a[7]), fin(a[8])];
-      if (a[12] === 1 && w.prev) o.prev = MODES[a[14]];
-      if (a[12] === 1 && w.since) o.since = fin(a[13]);
-      if (w.speed) o.speed = fin(a[2]);
-      if (w.velocity) o.velocity = [fin(a[3]), fin(a[4]), fin(a[5])];
-      if (w.walk) o.walk = a[11] === 1;
-      if (w.yaw) o.yaw = fin(a[9]);
-      return o;
-    },
-  },
-};
-
-function makeScripts(native) {
-  let prof = null;
-  const tally = (map, key, ms, a = 0, b = 0) => {
-    const e = map.get(key) ?? [0, 0, 0, 0];
-    (e[0]++, (e[1] += ms), (e[2] += a), (e[3] += b));
-    map.set(key, e);
-  };
-  const profile = (on) => {
-    const out = prof && { calls: Object.fromEntries(prof.calls), runs: Object.fromEntries(prof.runs) };
-    if (on === true) prof = { calls: new Map(), runs: new Map() };
-    else if (on === false) prof = null;
-    return out;
-  };
-
-  let fast = false;
-  const pickFast = (on) => {
-    const was = fast;
-    if (typeof on === "boolean") fast = on;
-    return was;
-  };
-  const fastMemo = new Map();
-  const tryFast = (name, args, paths, t0) => {
-    let m = fastMemo.get(name);
-    if (!m) fastMemo.set(name, (m = { dead: false, wants: new Map() }));
-    if (m.dead || args === null || typeof args !== "object" || args.character === undefined) return undefined;
-    for (const k in args) if (k !== "character") return undefined;
-    const key = paths.join(",");
-    let w = m.wants.get(key);
-    if (w === undefined) {
-      const known = FAST[name].paths;
-      w = paths.every((p) => known.includes(p)) ? Object.fromEntries(paths.flatMap((p) => [[p, true], [p.split(".")[0], true]])) : null;
-      m.wants.set(key, w);
-    }
-    if (w === null) return undefined;
-    const json = toArgs(args);
-    let a;
-    try {
-      a = native.stepBulk(name, json, undefined);
-    } catch (e) {
-      if (!String(e?.message ?? e).includes("没有批量口")) throw e;
-      m.dead = true;
-      return undefined;
-    }
-    const got = a.length === 0 ? undefined : FAST[name].build(a, w);
-    if (prof) tally(prof.calls, (got === undefined ? "slow:" : "fast:") + name, native.now() - t0, json.length, a.byteLength);
-    return got;
-  };
-
-  let depth = 0;
-  const guard = (what) => {
-    if (depth > 0) throw new Error(`脚本系统里不能用 ${what}(引擎正在这一步中间):用系统函数拿到的 step.call`);
-  };
-
-  const systems = new Map();
-  const commands = new Map();
-  const sync = (what, r) => {
-    if (r instanceof Promise) throw new Error(`${what} 返回了 Promise:脚本系统和脚本命令的函数要是同步的`);
-    return r;
-  };
-  const raw = (name, json, paths, t0) => {
-    const got = native.stepCall(name, json, paths);
-    const res = JSON.parse(got);
-    if (prof) tally(prof.calls, name, native.now() - t0, json.length, got.length);
-    if (res.err) throw new EngineError(res.err.code, res.err.msg, name, res.err);
-    return res.ok;
-  };
-  const memos = new WeakMap();
-  const memoOf = (component) => {
-    const rev = native.stepRev(component);
-    if (rev === undefined) return null;
-    const slot = native.stepLocal(component, false);
-    let m = memos.get(slot);
-    if (!m || m.rev !== rev) memos.set(slot, (m = { rev, all: null, sent: new Map() }));
-    return m;
-  };
-  const step = {
-    dt: 0,
-    time: 0,
-    argsText: null,
-    call(name, args, text) {
-      const t0 = prof ? native.now() : 0;
-      const json = typeof text === "string" ? text : toArgs(args);
-      const mine = commands.get(name);
-      if (mine) {
-        const outer = step.argsText;
-        step.argsText = json;
-        try {
-          return sync(`脚本命令 ${name}`, mine(typeof text === "string" ? JSON.parse(text) : (args ?? null), step)) ?? null;
-        } finally {
-          step.argsText = outer;
-        }
-      }
-      return raw(name, json, undefined, t0);
-    },
-    pick(name, args, paths) {
-      if (commands.has(name)) return step.call(name, args);
-      let t0 = prof ? native.now() : 0;
-      if (fast && FAST[name]) {
-        const got = tryFast(name, args, paths, t0);
-        if (got !== undefined) return got;
-        if (prof) t0 = native.now();
-      }
-      return raw(name, toArgs(args), paths.join(","), t0);
-    },
-    states(component) {
-      const m = memoOf(component);
-      if (m?.all) return m.all;
-      const all = step.call("script.get", { component, all: true }).all ?? {};
-      if (m) m.all = all;
-      return all;
-    },
-    state: (component, entity = "world") => step.states(component)[entity] ?? null,
-    save(component, set, opts) {
-      const entity = opts?.entity ?? "world";
-      const m = memoOf(component);
-      const wrote = () => m && ([m.rev, m.all] = [native.stepRev(component), null]);
-      if (set === null) {
-        step.call("script.set", { component, entity, set: null });
-        m?.sent.clear();
-        wrote();
-        return true;
-      }
-      const todo = [];
-      const kinds = {};
-      for (const k in set) {
-        if (set[k] === undefined) continue;
-        const text = toArgs(set[k]);
-        const kind = opts?.num?.[k];
-        const key = entity + "\u0000" + k;
-        const was = m?.sent.get(key);
-        if (was && was[0] === text && was[1] === kind) continue;
-        todo.push([k, text, key, kind]);
-        if (kind !== undefined) kinds[k] = kind;
-      }
-      if (todo.length === 0) return false;
-      const fields = todo.map((t) => JSON.stringify(t[0]) + ":" + t[1]).join(",");
-      const num = Object.keys(kinds).length > 0 ? ',"num":' + JSON.stringify(kinds) : "";
-      try {
-        step.call("script.set", null, '{"component":' + JSON.stringify(component) + ',"entity":' + JSON.stringify(entity) + ',"set":{' + fields + "}" + num + "}");
-      } catch (e) {
-        m?.sent.clear();
-        throw e;
-      }
-      if (m) for (const t of todo) m.sent.set(t[2], [t[1], t[3]]);
-      wrote();
-      return true;
-    },
-    read(component, entity = "world") {
-      return step.call("state.read", { component, entity });
-    },
-    get(name, args) {
-      if (!prof) return native.stepBulk(String(name), toArgs(args), undefined);
-      const [t0, json] = [native.now(), toArgs(args)];
-      const got = native.stepBulk(String(name), json, undefined);
-      tally(prof.calls, "get:" + name, native.now() - t0, json.length, got.byteLength);
-      return got;
-    },
-    put(name, args, data) {
-      if (data === undefined || data === null) throw new Error(`step.put(${name}, 参数, 数):要交数(类型化数组)`);
-      if (!prof) return native.stepBulk(String(name), toArgs(args), data);
-      const [t0, json] = [native.now(), toArgs(args)];
-      const got = native.stepBulk(String(name), json, data);
-      tally(prof.calls, "put:" + name, native.now() - t0, json.length + data.byteLength, got.byteLength);
-      return got;
-    },
-    scratch: (component) => native.stepLocal(String(component), false),
-    keep: (component) => native.stepLocal(String(component), true),
-    fm: Object.fromEntries(native.mathNames().split(",").map((name, op) => [name, (x, y = 0) => native.stepMath(op, x, y)])),
-  };
-  const system = (spec, fn) => {
-    guard("engine.system");
-    if (typeof fn !== "function") throw new Error("engine.system(说明, 函数):第二个参数要是函数");
-    native.systemAdd(String(spec.phase), spec.order | 0, String(spec.name), spec.replace === true);
-    if (typeof spec.events === "string" && spec.events !== "" && typeof native.systemGate === "function") native.systemGate(String(spec.name), spec.events);
-    systems.set(String(spec.name), fn);
-  };
-  const state = (spec, onLoad) => {
-    guard("engine.state");
-    const load = typeof onLoad === "function";
-    native.stateAdd(JSON.stringify(load ? { ...spec, load: true } : spec));
-    if (load) commands.set("load:" + String(spec.name), (_args, step) => onLoad(step));
-  };
-  const command = (spec, fn) => {
-    guard("engine.command");
-    if (typeof fn !== "function") throw new Error("engine.command(说明, 函数):第二个参数要是函数");
-    native.commandAdd(JSON.stringify(spec));
-    commands.set(String(spec.name), fn);
-  };
-  const runSystem = (name, dt, time) => {
-    const fn = systems.get(name);
-    if (!fn) throw new Error(`没有脚本系统 ${name}(热更新以后没有重新登记?)`);
-    step.dt = dt;
-    step.time = time;
-    step.argsText = null;
-    const t0 = prof ? native.now() : 0;
-    depth++;
-    try {
-      sync(`脚本系统 ${name}`, fn(step));
-    } finally {
-      depth--;
-    }
-    if (prof) tally(prof.runs, name, native.now() - t0);
-  };
-  const runCommand = (name, argsJson, time) => {
-    try {
-      const fn = commands.get(name);
-      if (!fn) throw new Error(`没有脚本命令 ${name}(热更新以后没有重新登记?)`);
-      step.dt = 0;
-      step.time = time;
-      step.argsText = argsJson;
-      depth++;
-      try {
-        return JSON.stringify({ ok: sync(`脚本命令 ${name}`, fn(JSON.parse(argsJson), step)) ?? null });
-      } finally {
-        depth--;
-      }
-    } catch (e) {
-      const msg = e instanceof EngineError ? (e.command === name ? e.detail : e.message) : String(e?.message ?? e);
-      return JSON.stringify({ err: { code: e?.code ?? "script_error", msg, ctx: e?.ctx ?? undefined, hint: typeof e?.hint === "string" ? e.hint : undefined } });
-    }
-  };
-
-  const view = (spec, fn) => {
-    guard("engine.view");
-    if (typeof fn !== "function") throw new Error("engine.view(说明, 函数):第二个参数要是函数");
-    native.viewAdd(JSON.stringify(spec));
-    commands.set("view:" + String(spec.name), (args, step) => fn(step, args));
-  };
-  const clear = () => {
-    systems.clear();
-    commands.clear();
-    native.systemsClear();
-  };
-  return { step, system, state, command, view, runSystem, runCommand, clear, profile, pickFast, guard };
-}
-
 return (native, standardMath = Math) => {
   const Math = Object.create(Object.getPrototypeOf(standardMath), Object.getOwnPropertyDescriptors(standardMath));
+  class EngineError extends Error {
+    constructor(code, message, command, err) {
+      super(`${command}:${message}`);
+      this.code = code;
+      this.command = command;
+      this.detail = message;
+      this.err = err ?? null;
+      this.ctx = err?.ctx;
+      this.hint = err?.hint;
+    }
+  }
+
+  const NEG0 = "\u0000-0\u0000";
+  const NEG0_TEXT = JSON.stringify(NEG0);
+  const keepNeg0 = (_, v) => (v === 0 && 1 / v < 0 ? NEG0 : v);
+  const hasNeg0 = (v) => {
+    if (typeof v === "number") return v === 0 && 1 / v < 0;
+    if (v === null || typeof v !== "object") return false;
+    if (typeof v.toJSON === "function") return true;
+    if (Array.isArray(v)) {
+      for (let i = 0; i < v.length; i++) if (hasNeg0(v[i])) return true;
+      return false;
+    }
+    for (const k in v) if (hasNeg0(v[k])) return true;
+    return false;
+  };
+  const toArgs = (args) => {
+    if (args === undefined) return "null";
+    if (!hasNeg0(args)) return JSON.stringify(args);
+    const s = JSON.stringify(args, keepNeg0);
+    return s.includes(NEG0_TEXT) ? s.replaceAll(NEG0_TEXT, "-0.0") : s;
+  };
   const engine = {
     call(name, args) {
       if (name === "__vars" && native.vars) return native.vars;
@@ -574,7 +306,7 @@ return (native, standardMath = Math) => {
     return { ...fm };
   };
 })();
-K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count":[false,"n"],"dense":[false,"n"],"edge":[false,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"from":[false,"n"],"offset":[false,"n"],"path":[false,{"o":[{"l":"spiral"},{"l":"ring"},{"l":"edge"},{"a":{"t":["n","n","n"]}}]}],"spacing":[false,"n"],"start":[false,"n"],"to":[false,"n"],"turns":[false,"n"],"wave":[false,"n"],"waves":[false,"n"]},"own":[]},"around":{"at":0,"keys":{"count":[true,"n"],"from":[false,"n"],"radius":[false,{"o":["n","s"]}],"span":[false,"n"]},"own":["count","from","radius","span"]},"assemble":{"at":3,"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":[]},"ball":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,{"o":["n",{"t":["n","n","n"]}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["radius"],"shape":true},"bark":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flake":[false,"n"],"gap":[false,"n"],"green":[false,"n"],"grey":[false,"n"],"length":[false,"n"],"moss":[false,{"o":["%",{"t":["n","n","n"]}]}],"ridge":[false,"n"],"seed":[false,"n"]},"own":[]},"book":{"keys":{"band":[false,"*"],"bands":[false,"n"],"board":[false,"n"],"cover":[false,"*"],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[false,"n"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"pages":[false,"*"],"paper":[false,"n"],"print":[false,"fn"],"ribbon":[false,"*"],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"sheets":[false,"n"],"square":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"],"width":[false,"n"]},"own":["width","height","sheets","paper","board","round","square","bands","lift","ribbon","seed","print","cover","pages","band"],"shape":true},"box":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[true,{"o":["n",{"t":["n","n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["size"],"shape":true},"cast":{"at":0,"keys":{"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"cone":[false,"n"],"grit":[false,"n"],"leak":[false,"n"],"pit":[false,"n"],"pits":[false,"n"],"pock":[false,"n"],"seed":[false,"n"]},"own":[]},"chain":{"at":1,"keys":{"cut":[false,{"o":[{"m":{"at":[true,"n"],"chamfer":[false,"n"],"keep":[false,"b"],"round":[false,"n"],"skin":[false,"*"],"spots":[false,"*"],"where":[false,"n"]}},{"a":{"m":{"at":[true,"n"],"chamfer":[false,"n"],"keep":[false,"b"],"round":[false,"n"],"skin":[false,"*"],"spots":[false,"*"],"where":[false,"n"]}}}]}],"damp":[false,"n"],"from":[true,"*"],"grip":[false,"n"],"key":[false,{"o":["s","n"]}],"length":[false,"n"],"link":[false,"n"],"mat":[false,"*"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"slack":[false,"n"],"stiff":[false,"n"],"tags":[false,{"o":["s",{"a":"s"}]}],"to":[false,"*"],"wire":[false,"n"]},"own":["link","wire"]},"cloth":{"keys":{"cell":[false,"n"],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[true,{"o":["n",{"t":["n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["size","cell"],"shape":true},"cone":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"],"wet":[false,"n"]},"own":["radius","height","top"],"shape":true},"crumb":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"crust":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"fine":[false,"n"],"flour":[false,"n"],"hole":[false,"n"],"holes":[false,"n"],"seed":[false,"n"],"vein":[false,{"o":["%",{"t":["n","n","n"]}]}],"veins":[false,"n"]},"own":[]},"cyl":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"],"wet":[false,"n"]},"own":["radius","height","top"],"shape":true},"dent":{"keys":{"base":[true,"*"],"both":[false,"b"],"crease":[false,"n"],"depth":[false,{"o":["n",{"a":{"t":["n","n","n"]}}]}],"edges":[true,{"a":{"m":{"join":[false,{"o":[{"l":0.0},{"l":1.0},{"l":2.0},{"l":"open"}]}],"line":[true,{"a":{"t":["n","n"]}}]}}}],"float":[false,"b"],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["base","from","edges","depth","both"],"shape":true},"distribute":{"at":1,"keys":{"between":[true,{"t":["*","*"]}],"margin":[false,"n"],"mode":[false,{"o":[{"l":"equalGap"},{"l":"equalCenter"},{"l":"ends"}]}]},"own":["between","margin","mode"]},"dust":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"slope":[false,"n"]},"own":["amount","color","slope"]},"fabric":{"at":0,"keys":{"bump":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"game":[false,"*"],"gap":[false,"n"],"metal":[false,"n"],"name":[false,"s"],"slub":[false,"n"],"thread":[false,"n"],"twill":[false,"n"],"weft":[false,{"o":["%",{"t":["n","n","n"]}]}]},"own":[]},"faces":{"at":1,"keys":{"mm":[false,"n"],"tiled":[false,"b"],"width":[false,"n"]},"own":["mm","tiled","width"]},"fade":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"direction":[false,{"o":[{"l":"top"},{"l":"bottom"}]}],"reach":[false,"n"]},"own":["amount","color","direction","reach"]},"fill":{"keys":{"crease":[false,"n"],"edges":[true,{"a":"*"}],"face":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]}]}],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"smooth":[false,{"o":[{"l":0.0},{"l":1.0},{"l":2.0}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"wet":[false,"n"]},"own":["edges","smooth","thick","face"],"shape":true},"film":{"at":0,"keys":{"fps":[false,"n"],"hdr":[false,"b"],"shutter":[false,"n"],"size":[false,{"t":["n","n"]}],"sound":[false,{"o":["s",{"m":{"from":[false,"n"],"gain":[false,"n"],"path":[true,"s"]}}]}],"spp":[false,"n"]},"own":["fps","hdr","shutter","size","sound","spp"]},"fire":{"at":1,"keys":{"at":[false,"n"],"color":[false,"s"],"for":[false,"n"],"glow":[false,"n"],"heat":[false,"n"],"seed":[false,"n"],"size":[false,"n"],"smoke":[false,"n"]},"own":["at","color","for","glow","heat","seed","size","smoke"]},"fitInside":{"at":2,"keys":{"align":[false,{"m":{"back":[false,{"o":["n","%"]}],"down":[false,{"o":["n","%"]}],"front":[false,{"o":["n","%"]}],"left":[false,{"o":["n","%"]}],"ownLeft":[false,{"o":["n","%"]}],"ownRight":[false,{"o":["n","%"]}],"right":[false,{"o":["n","%"]}],"up":[false,{"o":["n","%"]}]}}],"padding":[false,"n"],"preserveRatio":[false,"b"]},"own":["align","padding","preserveRatio"]},"fluid":{"at":1,"keys":{"fill":[false,"n"],"fine":[false,"n"],"into":[false,{"m":{"name":[true,"s"]}}],"liquid":[false,{"o":[{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]},{"m":{"clarity":[false,"n"],"cling":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"kind":[false,{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]}],"mat":[false,"*"],"tension":[false,"n"],"viscosity":[false,"n"]}}]}],"name":[false,"s"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"seed":[false,"n"]},"own":["fill","fine","into","liquid","name","of","seed"]},"fruit":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lobes":[false,"n"],"many":[false,{"a":{"m":{"at":[false,{"t":["n","n","n"]}],"size":[false,"n"],"sun":[false,"n"],"up":[false,{"t":["n","n","n"]}]}}}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outline":[true,{"a":{"t":["n","n"]}}],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"sun":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"uneven":[false,"n"],"wet":[false,"n"]},"own":["outline","lobes","uneven","segs","seed","sun","crease","many"],"shape":true},"garden":{"at":2,"keys":{"area":[false,{"o":[{"a":{"t":["n","n"]}},{"a":{"a":{"t":["n","n"]}}}]}],"avoid":[false,"*"],"cell":[false,"n"],"clear":[false,"n"],"front":[false,{"o":[{"a":{"t":["n","n"]}},{"a":{"a":{"t":["n","n"]}}}]}],"full":[false,"n"],"lat":[false,"n"],"moist":[false,"n"],"north":[false,{"t":["n","n"]}],"on":[false,"*"],"path":[false,"s"],"sea":[false,"*"],"seed":[false,"n"],"spray":[false,"n"],"water":[false,"*"],"y":[false,"n"]},"own":["area","avoid","cell","clear","front","full","lat","moist","north","on","path","sea","seed","spray","water","y"]},"gem":{"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"crease":[false,"n"],"cut":[false,{"o":[{"l":"brilliant"},{"l":"emerald"},{"l":"princess"},{"l":"rose"}]}],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["radius","cut","color"],"shape":true},"group":{"at":2,"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"slots":[false,"*"],"spots":[false,"*"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["slots","spots"]},"hide":{"at":0,"keys":{"bump":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"game":[false,"*"],"grain":[false,"n"],"name":[false,"s"],"vary":[false,"n"]},"own":[]},"lathe":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"profile":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"height":[true,"n"],"radius":[true,"n"],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"smooth":[false,"b"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wave":[false,{"m":{"count":[true,"n"],"height":[false,"n"],"phase":[false,"n"],"radius":[false,"n"],"twist":[false,"n"]}}],"wet":[false,"n"]},"own":["profile","curve","smooth","wave"],"shape":true},"limb":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"o":[{"a":"*"},{"m":{"closed":[true,"b"],"length":[true,"n"],"normal":[true,{"t":["n","n","n"]}],"points":[true,{"a":{"t":["n","n","n"]}}],"rim":[true,{"a":{"t":["n","n","n"]}}],"span":[true,"n"]}}]}],"radius":[false,{"o":["n",{"a":"n"}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"]},"own":["path","radius"],"shape":true},"loaf":{"keys":{"crease":[false,"n"],"float":[false,"b"],"foot":[false,"n"],"from":[false,"n"],"full":[false,"n"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[false,"n"],"key":[false,{"o":["s","n"]}],"length":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"slashes":[false,{"a":{"m":{"depth":[false,"n"],"path":[true,{"a":{"t":["n","n"]}}],"width":[false,"n"]}}}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"to":[false,"n"],"uneven":[false,"n"],"wet":[false,"n"],"width":[false,"n"]},"own":["width","height","length","from","to","slashes","uneven","seed","full","segs","foot"],"shape":true},"loft":{"keys":{"caps":[false,"b"],"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"sections":[true,{"a":{"m":{"at":[true,"*"],"facing":[false,{"t":["n","n","n"]}],"point":[false,"b"],"scale":[false,{"o":["n",{"t":["n","n"]}]}],"section":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["*","*"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"turn":[false,"n"]}}}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"]},"own":["sections","curve","loop","caps","up"],"shape":true},"lowpoly":{"at":1,"keys":{"apart":[false,"*"],"bake":[false,"b"],"eye":[false,{"o":[{"t":["n","n","n"]},{"a":"*"}]}],"far":[false,"n"],"fill":[false,"n"],"format":[false,{"o":[{"l":"fmesh"},{"l":"glb"}]}],"mid":[false,"n"],"name":[false,"s"],"parts":[false,"*"],"size":[false,"n"],"textures":[false,{"o":[{"l":"bc7"},{"l":"ktx2"},{"l":"png"}]}],"tol":[false,"n"],"tris":[false,"n"]},"own":["apart","bake","eye","far","fill","format","mid","name","parts","size","textures","tol","tris"]},"metal":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"feed":[false,"n"],"line":[false,"n"],"patina":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"]},"own":[]},"moss":{"at":1,"keys":{"cover":[false,"n"],"depth":[false,"n"],"mat":[false,"*"],"name":[false,"s"],"patch":[false,"n"],"seed":[false,"n"],"steep":[false,"n"]},"own":["cover","depth","mat","name","patch","seed","steep"]},"panel":{"keys":{"base":[true,"*"],"crease":[false,"n"],"float":[false,"b"],"gap":[false,"n"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"hem":[false,"n"],"inside":[false,{"o":[{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}},{"a":{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}}}]}],"key":[false,{"o":["s","n"]}],"lip":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outside":[false,{"o":[{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}},{"a":{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}}}]}],"rim":[false,{"o":[{"l":true},{"m":{"hem":[false,"n"],"round":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"skin":[false,"*"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"wet":[false,"n"]},"own":["base","inside","outside","gap","hem","round","lip","thick","skin","rim"],"shape":true},"pattern":{"at":1,"keys":{"area":[false,{"t":["n","n"]}],"avoid":[false,"*"],"depth":[false,"n"],"layout":[false,{"o":[{"l":"grid"},{"l":"diamond"},{"l":"brick"},{"l":"row"},{"l":"ring"},{"l":"scatter"}]}],"margin":[false,"n"],"mat":[false,"*"],"mode":[false,{"o":[{"l":"print"},{"l":"emboss"},{"l":"engrave"},{"l":"inlay"},{"l":"cutout"},{"l":"decal"},{"l":"stitch"}]}],"motif":[false,"*"],"name":[false,"s"],"seed":[false,"n"],"size":[false,"n"],"spacing":[false,{"o":["n",{"t":["n","n"]}]}],"turn":[false,"n"]},"own":["area","avoid","depth","layout","margin","mat","mode","motif","name","seed","size","spacing","turn"]},"plaster":{"at":0,"keys":{"arc":[false,"n"],"blade":[false,"n"],"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"drag":[false,"n"],"seed":[false,"n"],"wave":[false,"n"]},"own":[]},"plate":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"holes":[false,{"a":{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}}],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outline":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["outline","depth","holes"],"shape":true},"porous":{"at":0,"keys":{"band":[false,"n"],"block":[false,{"t":["n","n","n"]}],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"flow":[false,"n"],"grit":[false,"n"],"holes":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"pore":[false,"n"],"seed":[false,"n"],"wave":[false,"n"]},"own":[]},"pour":{"at":1,"keys":{"at":[false,{"o":["n",{"m":{"from":[false,"n"],"hit":[true,{"t":["*","*"]}],"nth":[false,"n"]}}]}],"dir":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"fine":[false,"n"],"for":[false,"n"],"into":[false,{"m":{"name":[true,"s"]}}],"liquid":[false,{"o":[{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]},{"m":{"clarity":[false,"n"],"cling":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"kind":[false,{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]}],"mat":[false,"*"],"tension":[false,"n"],"viscosity":[false,"n"]}}]}],"liters":[false,"n"],"name":[false,"s"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[false,"n"],"rate":[false,"n"],"rough":[false,"n"],"seed":[false,"n"],"speed":[false,"n"]},"own":["at","dir","fine","for","into","liquid","liters","name","of","radius","rate","rough","seed","speed"]},"press":{"keys":{"cell":[false,"n"],"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,{"o":["n","fn"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outline":[true,{"a":{"t":["n","n"]}}],"rim":[false,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"step":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,{"o":["n","fn"]}],"through":[false,"b"],"wet":[false,"n"]},"own":["outline","thick","lift","rim","cell","step","curve"],"shape":true},"proportional":{"at":2,"keys":{"max":[false,"n"],"min":[false,"n"],"step":[false,"n"]},"own":["max","min","step"]},"render":{"at":1,"keys":{"back":[false,{"o":["%",{"t":["n","n","n"]}]}],"exposure":[false,"n"],"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"fog":[false,"n"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"glow":[false,"n"],"key":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"lens":[false,"n"],"light":[false,"n"],"look":[false,"*"],"name":[false,"s"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"size":[false,{"t":["n","n"]}],"sky":[false,"fn"],"snow":[false,"n"],"spp":[false,"n"]},"own":["back","exposure","fog","glow","key","light","name","size","sky","snow","spp"]},"ribbon":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"o":[{"a":"*"},{"m":{"closed":[true,"b"],"length":[true,"n"],"normal":[true,{"t":["n","n","n"]}],"points":[true,{"a":{"t":["n","n","n"]}}],"rim":[true,{"a":{"t":["n","n","n"]}}],"span":[true,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"segs":[false,"n"],"side":[false,{"t":["n","n","n"]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"],"width":[false,{"o":["n",{"a":"n"}]}]},"own":["path","width","thick","side"],"shape":true},"rind":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flesh":[false,{"o":["%",{"t":["n","n","n"]}]}],"green":[false,{"o":["%",{"t":["n","n","n"]}]}],"pit":[false,"n"],"pore":[false,"n"],"pores":[false,"n"],"scar":[false,"n"],"streak":[false,"n"],"tone":[false,"n"]},"own":[]},"rock":{"at":0,"keys":{"band":[false,"n"],"black":[false,"n"],"block":[false,{"t":["n","n","n"]}],"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"flow":[false,"n"],"grain":[false,"n"],"layer":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"rust":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"],"spot":[false,"n"],"spots":[false,"n"],"stain":[false,"n"],"white":[false,"n"]},"own":[]},"rod":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"],"wet":[false,"n"]},"own":["radius","height","top"],"shape":true},"rope":{"at":1,"keys":{"cut":[false,{"o":[{"m":{"at":[true,"n"],"chamfer":[false,"n"],"keep":[false,"b"],"round":[false,"n"],"skin":[false,"*"],"spots":[false,"*"],"where":[false,"n"]}},{"a":{"m":{"at":[true,"n"],"chamfer":[false,"n"],"keep":[false,"b"],"round":[false,"n"],"skin":[false,"*"],"spots":[false,"*"],"where":[false,"n"]}}}]}],"damp":[false,"n"],"from":[true,"*"],"grip":[false,"n"],"key":[false,{"o":["s","n"]}],"length":[false,"n"],"mat":[false,"*"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[false,"n"],"slack":[false,"n"],"stiff":[false,"n"],"tags":[false,{"o":["s",{"a":"s"}]}],"to":[false,"*"],"twist":[false,{"o":["b","n"]}]},"own":["radius","twist"]},"row":{"at":0,"keys":{"along":[false,"*"],"between":[false,{"t":["*","*"]}],"count":[false,"n"],"ends":[false,"*"],"face":[false,{"o":[{"l":"tangent"},{"l":"out"},{"l":"in"}]}],"gap":[false,"n"],"spacing":[false,"*"],"start":[false,"*"]},"own":["along","face","start","between","count","ends","gap"]},"scatter":{"at":0,"keys":{"apart":[false,"n"],"count":[true,"n"],"radius":[false,{"o":["n","s"]}],"seed":[false,"n"],"square":[false,"b"]},"own":["apart","count","radius","seed","square"]},"sheet":{"keys":{"both":[false,"b"],"crease":[false,"n"],"face":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]}]}],"fit":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"guides":[false,{"a":{"o":[{"a":"*"},{"m":{"fit":[false,"n"],"fold":[false,{"o":[{"l":true},{"m":{"from":[false,"n"],"round":[false,{"o":["n",{"a":"n"}]}],"to":[false,"n"]}}]}],"path":[true,{"a":"*"}]}}]}}],"key":[false,{"o":["s","n"]}],"lines":[true,{"a":{"o":[{"a":"*"},{"m":{"fit":[false,"n"],"fold":[false,{"o":[{"l":true},{"m":{"from":[false,"n"],"round":[false,{"o":["n",{"a":"n"}]}],"to":[false,"n"]}}]}],"path":[true,{"a":"*"}]}}]}}],"loop":[false,{"o":["b",{"t":["b","b"]}]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"weights":[false,{"a":{"a":"n"}}],"wet":[false,"n"]},"own":["lines","thick","weights","through","loop","fit","guides","both","face"],"shape":true},"shot":{"at":1,"keys":{"ease":[false,{"o":[{"l":"linear"},{"l":"in"},{"l":"out"},{"l":"inout"},{"l":"back"},{"l":"step"}]}],"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"fade":[false,"n"],"focus":[false,"*"],"follow":[false,"b"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"shake":[false,{"o":["b","n"]}],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"skip":[false,"b"],"sky":[false,"*"],"to":[false,{"o":[{"m":{"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}]}},{"a":{"m":{"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}]}}}]}]},"own":["ease","fade","follow","shake","skip","sky","to"]},"slab":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"holes":[false,{"a":{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}}],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outline":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["outline","depth","holes"],"shape":true},"smoke":{"at":1,"keys":{"at":[false,"n"],"color":[false,"s"],"for":[false,"n"],"seed":[false,"n"],"size":[false,"n"],"thick":[false,"n"]},"own":["at","color","for","seed","size","thick"]},"snow":{"at":1,"keys":{"against":[false,"*"],"bank":[false,"n"],"cell":[false,"n"],"cover":[false,"n"],"depth":[false,"n"],"least":[false,"n"],"lip":[false,"n"],"lumps":[false,"n"],"mat":[false,"*"],"melt":[false,"n"],"name":[false,"s"],"patch":[false,"n"],"press":[false,"*"],"seed":[false,"n"],"steep":[false,"n"]},"own":[]},"solid":{"keys":{"color":[false,{"a":{"o":[{"o":["%",{"t":["n","n","n"]}]},{"t":["n","n","n"]}]}}],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"nrm":[false,{"a":{"t":["n","n","n"]}}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"pos":[true,{"a":{"t":["n","n","n"]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"tris":[true,{"o":[{"a":{"t":["n","n","n"]}},{"a":"n"}]}],"uv":[false,{"a":{"t":["n","n"]}}],"wet":[false,"n"]},"own":[],"shape":true},"splash":{"at":1,"keys":{"at":[false,{"o":["n",{"m":{"from":[false,"n"],"hit":[true,{"t":["*","*"]}],"nth":[false,"n"]}}]}],"dir":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"fine":[false,"n"],"into":[false,{"m":{"name":[true,"s"]}}],"liquid":[false,{"o":[{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]},{"m":{"clarity":[false,"n"],"cling":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"kind":[false,{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]}],"mat":[false,"*"],"tension":[false,"n"],"viscosity":[false,"n"]}}]}],"liters":[false,"n"],"name":[false,"s"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"seed":[false,"n"],"speed":[false,"n"],"spread":[false,"n"],"volume":[false,"n"]},"own":["at","dir","fine","into","liquid","liters","name","of","seed","speed","spread","volume"]},"stone":{"at":0,"keys":{"block":[false,{"t":["n","n","n"]}],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"dye":[false,{"o":["%",{"t":["n","n","n"]}]}],"fan":[false,"n"],"fill":[false,"n"],"flow":[false,"n"],"gap":[false,"n"],"grit":[false,"n"],"hairs":[false,"n"],"net":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"rust":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"],"shard":[false,"n"],"strands":[false,"n"],"thread":[false,"n"],"twigs":[false,"n"],"vein":[false,"n"]},"own":[]},"surface":{"keys":{"cap":[false,"b"],"closeU":[false,"b"],"closeV":[false,"b"],"crease":[false,"n"],"float":[false,"b"],"fn":[true,"fn"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"u":[false,"n"],"v":[false,"n"],"wet":[false,"n"]},"own":["fn","u","v","closeU","closeV","cap","thick"],"shape":true},"sweep":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"path":[true,"*"],"profile":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},{"o":[{"l":"ogee"},{"l":"bead"},{"l":"cove"},{"l":"chamfer"},{"l":"bullnose"},{"l":"ovolo"},{"l":"astragal"},{"l":"step"},{"l":"fillet"},{"l":"scotia"}]}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[false,{"o":["n",{"t":["n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"]},"own":["path","profile","size","loop","up"],"shape":true},"torus":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"tube":[true,"n"],"wet":[false,"n"]},"own":["radius","tube"],"shape":true},"tube":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"o":[{"a":"*"},{"m":{"closed":[true,"b"],"length":[true,"n"],"normal":[true,{"t":["n","n","n"]}],"points":[true,{"a":{"t":["n","n","n"]}}],"rim":[true,{"a":{"t":["n","n","n"]}}],"span":[true,"n"]}}]}],"radius":[false,{"o":["n",{"a":"n"}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"scale":[false,{"o":["n",{"a":{"o":["n",{"t":["n","n"]}]}}]}],"section":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"to":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"twist":[false,"n"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"]},"own":["path","radius","loop","section","scale","twist","to"],"shape":true},"tune":{"at":1,"keys":{"max":[true,"n"],"min":[true,"n"],"step":[false,"n"],"value":[true,"n"]},"own":["max","min","step","value"]},"variation":{"at":0,"keys":{"color":[false,"n"],"position":[false,"n"],"rotation":[false,"n"],"roughness":[false,"n"],"scale":[false,"n"],"seed":[false,"n"]},"own":["color","position","rotation","roughness","scale","seed"]},"water":{"at":2,"keys":{"*":[false,"*"],"clear":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flow":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"foam":[false,"n"],"rough":[false,"n"],"seed":[false,"n"],"spray":[false,"n"]},"own":["clear","color","depth","flow","foam","rough","seed","spray"]},"wear":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"width":[false,"n"]},"own":["amount","color","width"]},"wet":{"at":1,"keys":{"amount":[false,"n"],"at":[false,"n"],"dry":[false,"n"],"soak":[false,"n"],"until":[false,"n"]},"own":["amount","at","dry","soak","until"]},"wind":{"at":0,"keys":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]},"own":[]},"wood":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"log":[false,"n"],"pore":[false,"n"],"ray":[false,"n"],"red":[false,"n"],"ring":[false,"n"],"seed":[false,"n"],"streak":[false,"n"],"vary":[false,"n"],"wave":[false,"n"]},"own":[]},"words":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"font":[false,"s"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"text":[true,"s"],"through":[false,"b"],"wet":[false,"n"]},"own":["text","size","depth","font"],"shape":true}};
+K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count":[false,"n"],"dense":[false,"n"],"edge":[false,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"from":[false,"n"],"offset":[false,"n"],"path":[false,{"o":[{"l":"spiral"},{"l":"ring"},{"l":"edge"},{"a":{"t":["n","n","n"]}}]}],"spacing":[false,"n"],"start":[false,"n"],"to":[false,"n"],"turns":[false,"n"],"wave":[false,"n"],"waves":[false,"n"]},"own":[]},"around":{"at":0,"keys":{"count":[true,"n"],"from":[false,"n"],"radius":[false,{"o":["n","s"]}],"span":[false,"n"]},"own":["count","from","radius","span"]},"assemble":{"at":3,"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":[]},"ball":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,{"o":["n",{"t":["n","n","n"]}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["radius"],"shape":true},"bark":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flake":[false,"n"],"gap":[false,"n"],"green":[false,"n"],"grey":[false,"n"],"length":[false,"n"],"moss":[false,{"o":["%",{"t":["n","n","n"]}]}],"ridge":[false,"n"],"seed":[false,"n"]},"own":[]},"book":{"keys":{"band":[false,"*"],"bands":[false,"n"],"board":[false,"n"],"cover":[false,"*"],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[false,"n"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"pages":[false,"*"],"paper":[false,"n"],"print":[false,"fn"],"ribbon":[false,"*"],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"sheets":[false,"n"],"square":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"],"width":[false,"n"]},"own":["width","height","sheets","paper","board","round","square","bands","lift","ribbon","seed","print","cover","pages","band"],"shape":true},"box":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[true,{"o":["n",{"t":["n","n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["size"],"shape":true},"cast":{"at":0,"keys":{"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"cone":[false,"n"],"grit":[false,"n"],"leak":[false,"n"],"pit":[false,"n"],"pits":[false,"n"],"pock":[false,"n"],"seed":[false,"n"]},"own":[]},"chain":{"at":1,"keys":{"cut":[false,{"o":[{"m":{"at":[true,"n"],"chamfer":[false,"n"],"keep":[false,"b"],"round":[false,"n"],"skin":[false,"*"],"spots":[false,"*"],"where":[false,"n"]}},{"a":{"m":{"at":[true,"n"],"chamfer":[false,"n"],"keep":[false,"b"],"round":[false,"n"],"skin":[false,"*"],"spots":[false,"*"],"where":[false,"n"]}}}]}],"damp":[false,"n"],"from":[true,"*"],"grip":[false,"n"],"key":[false,{"o":["s","n"]}],"length":[false,"n"],"link":[false,"n"],"mat":[false,"*"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"slack":[false,"n"],"stiff":[false,"n"],"tags":[false,{"o":["s",{"a":"s"}]}],"to":[false,"*"],"wire":[false,"n"]},"own":["link","wire"]},"cloth":{"keys":{"cell":[false,"n"],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[true,{"o":["n",{"t":["n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["size","cell"],"shape":true},"cone":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"],"wet":[false,"n"]},"own":["radius","height","top"],"shape":true},"crumb":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"crust":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"fine":[false,"n"],"flour":[false,"n"],"hole":[false,"n"],"holes":[false,"n"],"seed":[false,"n"],"vein":[false,{"o":["%",{"t":["n","n","n"]}]}],"veins":[false,"n"]},"own":[]},"cyl":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"],"wet":[false,"n"]},"own":["radius","height","top"],"shape":true},"dent":{"keys":{"base":[true,"*"],"both":[false,"b"],"crease":[false,"n"],"depth":[false,{"o":["n",{"a":{"t":["n","n","n"]}}]}],"edges":[true,{"a":{"m":{"join":[false,{"o":[{"l":0.0},{"l":1.0},{"l":2.0},{"l":"open"}]}],"line":[true,{"a":{"t":["n","n"]}}]}}}],"float":[false,"b"],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["base","from","edges","depth","both"],"shape":true},"distribute":{"at":1,"keys":{"between":[true,{"t":["*","*"]}],"margin":[false,"n"],"mode":[false,{"o":[{"l":"equalGap"},{"l":"equalCenter"},{"l":"ends"}]}]},"own":["between","margin","mode"]},"dust":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"slope":[false,"n"]},"own":["amount","color","slope"]},"fabric":{"at":0,"keys":{"bump":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"game":[false,"*"],"gap":[false,"n"],"metal":[false,"n"],"name":[false,"s"],"slub":[false,"n"],"soft":[false,"n"],"thread":[false,"n"],"twill":[false,"n"],"weft":[false,{"o":["%",{"t":["n","n","n"]}]}]},"own":[]},"faces":{"at":1,"keys":{"mm":[false,"n"],"tiled":[false,"b"],"width":[false,"n"]},"own":["mm","tiled","width"]},"fade":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"direction":[false,{"o":[{"l":"top"},{"l":"bottom"}]}],"reach":[false,"n"]},"own":["amount","color","direction","reach"]},"fill":{"keys":{"crease":[false,"n"],"edges":[true,{"a":"*"}],"face":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]}]}],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"smooth":[false,{"o":[{"l":0.0},{"l":1.0},{"l":2.0}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"wet":[false,"n"]},"own":["edges","smooth","thick","face"],"shape":true},"film":{"at":0,"keys":{"fps":[false,"n"],"hdr":[false,"b"],"shutter":[false,"n"],"size":[false,{"t":["n","n"]}],"sound":[false,{"o":["s",{"m":{"from":[false,"n"],"gain":[false,"n"],"path":[true,"s"]}}]}],"spp":[false,"n"]},"own":["fps","hdr","shutter","size","sound","spp"]},"fire":{"at":1,"keys":{"at":[false,"n"],"color":[false,"s"],"for":[false,"n"],"glow":[false,"n"],"heat":[false,"n"],"seed":[false,"n"],"size":[false,"n"],"smoke":[false,"n"]},"own":["at","color","for","glow","heat","seed","size","smoke"]},"fitInside":{"at":2,"keys":{"align":[false,{"m":{"back":[false,{"o":["n","%"]}],"down":[false,{"o":["n","%"]}],"front":[false,{"o":["n","%"]}],"left":[false,{"o":["n","%"]}],"ownLeft":[false,{"o":["n","%"]}],"ownRight":[false,{"o":["n","%"]}],"right":[false,{"o":["n","%"]}],"up":[false,{"o":["n","%"]}]}}],"padding":[false,"n"],"preserveRatio":[false,"b"]},"own":["align","padding","preserveRatio"]},"fluid":{"at":1,"keys":{"fill":[false,"n"],"fine":[false,"n"],"into":[false,{"m":{"name":[true,"s"]}}],"liquid":[false,{"o":[{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]},{"m":{"clarity":[false,"n"],"cling":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"kind":[false,{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]}],"mat":[false,"*"],"tension":[false,"n"],"viscosity":[false,"n"]}}]}],"name":[false,"s"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"seed":[false,"n"]},"own":["fill","fine","into","liquid","name","of","seed"]},"fruit":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lobes":[false,"n"],"many":[false,{"a":{"m":{"at":[false,{"t":["n","n","n"]}],"size":[false,"n"],"sun":[false,"n"],"up":[false,{"t":["n","n","n"]}]}}}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outline":[true,{"a":{"t":["n","n"]}}],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"sun":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"uneven":[false,"n"],"wet":[false,"n"]},"own":["outline","lobes","uneven","segs","seed","sun","crease","many"],"shape":true},"garden":{"at":2,"keys":{"area":[false,{"o":[{"a":{"t":["n","n"]}},{"a":{"a":{"t":["n","n"]}}}]}],"avoid":[false,"*"],"cell":[false,"n"],"clear":[false,"n"],"front":[false,{"o":[{"a":{"t":["n","n"]}},{"a":{"a":{"t":["n","n"]}}}]}],"full":[false,"n"],"lat":[false,"n"],"moist":[false,"n"],"north":[false,{"t":["n","n"]}],"on":[false,"*"],"path":[false,"s"],"sea":[false,"*"],"seed":[false,"n"],"spray":[false,"n"],"water":[false,"*"],"y":[false,"n"]},"own":["area","avoid","cell","clear","front","full","lat","moist","north","on","path","sea","seed","spray","water","y"]},"gem":{"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"crease":[false,"n"],"cut":[false,{"o":[{"l":"brilliant"},{"l":"emerald"},{"l":"princess"},{"l":"rose"}]}],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["radius","cut","color"],"shape":true},"group":{"at":2,"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"slots":[false,"*"],"spots":[false,"*"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["slots","spots"]},"hide":{"at":0,"keys":{"bump":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"game":[false,"*"],"grain":[false,"n"],"name":[false,"s"],"vary":[false,"n"]},"own":[]},"lathe":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"profile":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"height":[true,"n"],"radius":[true,"n"],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"smooth":[false,"b"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wave":[false,{"m":{"count":[true,"n"],"height":[false,"n"],"phase":[false,"n"],"radius":[false,"n"],"twist":[false,"n"]}}],"wet":[false,"n"]},"own":["profile","curve","smooth","wave"],"shape":true},"limb":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"o":[{"a":"*"},{"m":{"closed":[true,"b"],"length":[true,"n"],"normal":[true,{"t":["n","n","n"]}],"points":[true,{"a":{"t":["n","n","n"]}}],"rim":[true,{"a":{"t":["n","n","n"]}}],"span":[true,"n"]}}]}],"radius":[false,{"o":["n",{"a":"n"}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"]},"own":["path","radius"],"shape":true},"loaf":{"keys":{"crease":[false,"n"],"float":[false,"b"],"foot":[false,"n"],"from":[false,"n"],"full":[false,"n"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[false,"n"],"key":[false,{"o":["s","n"]}],"length":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"slashes":[false,{"a":{"m":{"depth":[false,"n"],"path":[true,{"a":{"t":["n","n"]}}],"width":[false,"n"]}}}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"to":[false,"n"],"uneven":[false,"n"],"wet":[false,"n"],"width":[false,"n"]},"own":["width","height","length","from","to","slashes","uneven","seed","full","segs","foot"],"shape":true},"loft":{"keys":{"caps":[false,"b"],"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"sections":[true,{"a":{"m":{"at":[true,"*"],"facing":[false,{"t":["n","n","n"]}],"point":[false,"b"],"scale":[false,{"o":["n",{"t":["n","n"]}]}],"section":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["*","*"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"turn":[false,"n"]}}}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"]},"own":["sections","curve","loop","caps","up"],"shape":true},"lowpoly":{"at":1,"keys":{"apart":[false,"*"],"bake":[false,"b"],"eye":[false,{"o":[{"t":["n","n","n"]},{"a":"*"}]}],"far":[false,"n"],"fill":[false,"n"],"format":[false,{"o":[{"l":"fmesh"},{"l":"glb"}]}],"mid":[false,"n"],"name":[false,"s"],"parts":[false,"*"],"size":[false,"n"],"textures":[false,{"o":[{"l":"bc7"},{"l":"ktx2"},{"l":"png"}]}],"tol":[false,"n"],"tris":[false,"n"]},"own":["apart","bake","eye","far","fill","format","mid","name","parts","size","textures","tol","tris"]},"metal":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"feed":[false,"n"],"line":[false,"n"],"patina":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"]},"own":[]},"moss":{"at":1,"keys":{"cover":[false,"n"],"depth":[false,"n"],"mat":[false,"*"],"name":[false,"s"],"patch":[false,"n"],"seed":[false,"n"],"steep":[false,"n"]},"own":["cover","depth","mat","name","patch","seed","steep"]},"panel":{"keys":{"base":[true,"*"],"crease":[false,"n"],"float":[false,"b"],"gap":[false,"n"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"hem":[false,"n"],"inside":[false,{"o":[{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}},{"a":{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}}}]}],"key":[false,{"o":["s","n"]}],"lip":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outside":[false,{"o":[{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}},{"a":{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}}}]}],"rim":[false,{"o":[{"l":true},{"m":{"hem":[false,"n"],"round":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"skin":[false,"*"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"wet":[false,"n"]},"own":["base","inside","outside","gap","hem","round","lip","thick","skin","rim"],"shape":true},"pattern":{"at":1,"keys":{"area":[false,{"t":["n","n"]}],"avoid":[false,"*"],"depth":[false,"n"],"layout":[false,{"o":[{"l":"grid"},{"l":"diamond"},{"l":"brick"},{"l":"row"},{"l":"ring"},{"l":"scatter"}]}],"margin":[false,"n"],"mat":[false,"*"],"mode":[false,{"o":[{"l":"print"},{"l":"emboss"},{"l":"engrave"},{"l":"inlay"},{"l":"cutout"},{"l":"decal"},{"l":"stitch"}]}],"motif":[false,"*"],"name":[false,"s"],"seed":[false,"n"],"size":[false,"n"],"spacing":[false,{"o":["n",{"t":["n","n"]}]}],"turn":[false,"n"]},"own":["area","avoid","depth","layout","margin","mat","mode","motif","name","seed","size","spacing","turn"]},"plaster":{"at":0,"keys":{"arc":[false,"n"],"blade":[false,"n"],"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"drag":[false,"n"],"seed":[false,"n"],"wave":[false,"n"]},"own":[]},"plate":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"holes":[false,{"a":{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}}],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outline":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["outline","depth","holes"],"shape":true},"porous":{"at":0,"keys":{"band":[false,"n"],"block":[false,{"t":["n","n","n"]}],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"flow":[false,"n"],"grit":[false,"n"],"holes":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"pore":[false,"n"],"seed":[false,"n"],"wave":[false,"n"]},"own":[]},"pour":{"at":1,"keys":{"at":[false,{"o":["n",{"m":{"from":[false,"n"],"hit":[true,{"t":["*","*"]}],"nth":[false,"n"]}}]}],"dir":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"fine":[false,"n"],"for":[false,"n"],"into":[false,{"m":{"name":[true,"s"]}}],"liquid":[false,{"o":[{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]},{"m":{"clarity":[false,"n"],"cling":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"kind":[false,{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]}],"mat":[false,"*"],"tension":[false,"n"],"viscosity":[false,"n"]}}]}],"liters":[false,"n"],"name":[false,"s"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[false,"n"],"rate":[false,"n"],"rough":[false,"n"],"seed":[false,"n"],"speed":[false,"n"]},"own":["at","dir","fine","for","into","liquid","liters","name","of","radius","rate","rough","seed","speed"]},"press":{"keys":{"cell":[false,"n"],"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,{"o":["n","fn"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outline":[true,{"a":{"t":["n","n"]}}],"rim":[false,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"step":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,{"o":["n","fn"]}],"through":[false,"b"],"wet":[false,"n"]},"own":["outline","thick","lift","rim","cell","step","curve"],"shape":true},"proportional":{"at":2,"keys":{"max":[false,"n"],"min":[false,"n"],"step":[false,"n"]},"own":["max","min","step"]},"render":{"at":1,"keys":{"back":[false,{"o":["%",{"t":["n","n","n"]}]}],"exposure":[false,"n"],"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"fog":[false,"n"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"glow":[false,"n"],"key":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"lens":[false,"n"],"light":[false,"n"],"look":[false,"*"],"name":[false,"s"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"size":[false,{"t":["n","n"]}],"sky":[false,"fn"],"snow":[false,"n"],"spp":[false,"n"]},"own":["back","exposure","fog","glow","key","light","name","size","sky","snow","spp"]},"ribbon":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"o":[{"a":"*"},{"m":{"closed":[true,"b"],"length":[true,"n"],"normal":[true,{"t":["n","n","n"]}],"points":[true,{"a":{"t":["n","n","n"]}}],"rim":[true,{"a":{"t":["n","n","n"]}}],"span":[true,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"segs":[false,"n"],"side":[false,{"t":["n","n","n"]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"],"width":[false,{"o":["n",{"a":"n"}]}]},"own":["path","width","thick","side"],"shape":true},"rind":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flesh":[false,{"o":["%",{"t":["n","n","n"]}]}],"green":[false,{"o":["%",{"t":["n","n","n"]}]}],"pit":[false,"n"],"pore":[false,"n"],"pores":[false,"n"],"scar":[false,"n"],"streak":[false,"n"],"tone":[false,"n"]},"own":[]},"rock":{"at":0,"keys":{"band":[false,"n"],"black":[false,"n"],"block":[false,{"t":["n","n","n"]}],"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"flow":[false,"n"],"grain":[false,"n"],"layer":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"rust":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"],"spot":[false,"n"],"spots":[false,"n"],"stain":[false,"n"],"white":[false,"n"]},"own":[]},"rod":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"],"wet":[false,"n"]},"own":["radius","height","top"],"shape":true},"rope":{"at":1,"keys":{"cut":[false,{"o":[{"m":{"at":[true,"n"],"chamfer":[false,"n"],"keep":[false,"b"],"round":[false,"n"],"skin":[false,"*"],"spots":[false,"*"],"where":[false,"n"]}},{"a":{"m":{"at":[true,"n"],"chamfer":[false,"n"],"keep":[false,"b"],"round":[false,"n"],"skin":[false,"*"],"spots":[false,"*"],"where":[false,"n"]}}}]}],"damp":[false,"n"],"from":[true,"*"],"grip":[false,"n"],"key":[false,{"o":["s","n"]}],"length":[false,"n"],"mat":[false,"*"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[false,"n"],"slack":[false,"n"],"stiff":[false,"n"],"tags":[false,{"o":["s",{"a":"s"}]}],"to":[false,"*"],"twist":[false,{"o":["b","n"]}]},"own":["radius","twist"]},"row":{"at":0,"keys":{"along":[false,"*"],"between":[false,{"t":["*","*"]}],"count":[false,"n"],"ends":[false,"*"],"face":[false,{"o":[{"l":"tangent"},{"l":"out"},{"l":"in"}]}],"gap":[false,"n"],"spacing":[false,"*"],"start":[false,"*"]},"own":["along","face","start","between","count","ends","gap"]},"scatter":{"at":0,"keys":{"apart":[false,"n"],"count":[true,"n"],"radius":[false,{"o":["n","s"]}],"seed":[false,"n"],"square":[false,"b"]},"own":["apart","count","radius","seed","square"]},"sheet":{"keys":{"both":[false,"b"],"crease":[false,"n"],"face":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]}]}],"fit":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"guides":[false,{"a":{"o":[{"a":"*"},{"m":{"fit":[false,"n"],"fold":[false,{"o":[{"l":true},{"m":{"from":[false,"n"],"round":[false,{"o":["n",{"a":"n"}]}],"to":[false,"n"]}}]}],"path":[true,{"a":"*"}]}}]}}],"key":[false,{"o":["s","n"]}],"lines":[true,{"a":{"o":[{"a":"*"},{"m":{"fit":[false,"n"],"fold":[false,{"o":[{"l":true},{"m":{"from":[false,"n"],"round":[false,{"o":["n",{"a":"n"}]}],"to":[false,"n"]}}]}],"path":[true,{"a":"*"}]}}]}}],"loop":[false,{"o":["b",{"t":["b","b"]}]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"weights":[false,{"a":{"a":"n"}}],"wet":[false,"n"]},"own":["lines","thick","weights","through","loop","fit","guides","both","face"],"shape":true},"shot":{"at":1,"keys":{"ease":[false,{"o":[{"l":"linear"},{"l":"in"},{"l":"out"},{"l":"inout"},{"l":"back"},{"l":"step"}]}],"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"fade":[false,"n"],"focus":[false,"*"],"follow":[false,"b"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"shake":[false,{"o":["b","n"]}],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"skip":[false,"b"],"sky":[false,"*"],"to":[false,{"o":[{"m":{"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}]}},{"a":{"m":{"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}]}}}]}]},"own":["ease","fade","follow","shake","skip","sky","to"]},"slab":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"holes":[false,{"a":{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}}],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outline":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["outline","depth","holes"],"shape":true},"smoke":{"at":1,"keys":{"at":[false,"n"],"color":[false,"s"],"for":[false,"n"],"seed":[false,"n"],"size":[false,"n"],"thick":[false,"n"]},"own":["at","color","for","seed","size","thick"]},"snow":{"at":1,"keys":{"against":[false,"*"],"bank":[false,"n"],"cell":[false,"n"],"cover":[false,"n"],"depth":[false,"n"],"least":[false,"n"],"lip":[false,"n"],"lumps":[false,"n"],"mat":[false,"*"],"melt":[false,"n"],"name":[false,"s"],"patch":[false,"n"],"press":[false,"*"],"seed":[false,"n"],"steep":[false,"n"]},"own":[]},"solid":{"keys":{"color":[false,{"a":{"o":[{"o":["%",{"t":["n","n","n"]}]},{"t":["n","n","n"]}]}}],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"nrm":[false,{"a":{"t":["n","n","n"]}}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"pos":[true,{"a":{"t":["n","n","n"]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"tris":[true,{"o":[{"a":{"t":["n","n","n"]}},{"a":"n"}]}],"uv":[false,{"a":{"t":["n","n"]}}],"wet":[false,"n"]},"own":[],"shape":true},"splash":{"at":1,"keys":{"at":[false,{"o":["n",{"m":{"from":[false,"n"],"hit":[true,{"t":["*","*"]}],"nth":[false,"n"]}}]}],"dir":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"fine":[false,"n"],"into":[false,{"m":{"name":[true,"s"]}}],"liquid":[false,{"o":[{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]},{"m":{"clarity":[false,"n"],"cling":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"kind":[false,{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]}],"mat":[false,"*"],"tension":[false,"n"],"viscosity":[false,"n"]}}]}],"liters":[false,"n"],"name":[false,"s"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"seed":[false,"n"],"speed":[false,"n"],"spread":[false,"n"],"volume":[false,"n"]},"own":["at","dir","fine","into","liquid","liters","name","of","seed","speed","spread","volume"]},"stone":{"at":0,"keys":{"block":[false,{"t":["n","n","n"]}],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"dye":[false,{"o":["%",{"t":["n","n","n"]}]}],"fan":[false,"n"],"fill":[false,"n"],"flow":[false,"n"],"gap":[false,"n"],"grit":[false,"n"],"hairs":[false,"n"],"net":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"rust":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"],"shard":[false,"n"],"strands":[false,"n"],"thread":[false,"n"],"twigs":[false,"n"],"vein":[false,"n"]},"own":[]},"surface":{"keys":{"cap":[false,"b"],"closeU":[false,"b"],"closeV":[false,"b"],"crease":[false,"n"],"float":[false,"b"],"fn":[true,"fn"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"u":[false,"n"],"v":[false,"n"],"wet":[false,"n"]},"own":["fn","u","v","closeU","closeV","cap","thick"],"shape":true},"sweep":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"path":[true,"*"],"profile":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},{"o":[{"l":"ogee"},{"l":"bead"},{"l":"cove"},{"l":"chamfer"},{"l":"bullnose"},{"l":"ovolo"},{"l":"astragal"},{"l":"step"},{"l":"fillet"},{"l":"scotia"}]}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[false,{"o":["n",{"t":["n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"]},"own":["path","profile","size","loop","up"],"shape":true},"torus":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"tube":[true,"n"],"wet":[false,"n"]},"own":["radius","tube"],"shape":true},"tube":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"o":[{"a":"*"},{"m":{"closed":[true,"b"],"length":[true,"n"],"normal":[true,{"t":["n","n","n"]}],"points":[true,{"a":{"t":["n","n","n"]}}],"rim":[true,{"a":{"t":["n","n","n"]}}],"span":[true,"n"]}}]}],"radius":[false,{"o":["n",{"a":"n"}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"scale":[false,{"o":["n",{"a":{"o":["n",{"t":["n","n"]}]}}]}],"section":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"to":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"twist":[false,"n"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"]},"own":["path","radius","loop","section","scale","twist","to"],"shape":true},"tune":{"at":1,"keys":{"max":[true,"n"],"min":[true,"n"],"step":[false,"n"],"value":[true,"n"]},"own":["max","min","step","value"]},"variation":{"at":0,"keys":{"color":[false,"n"],"position":[false,"n"],"rotation":[false,"n"],"roughness":[false,"n"],"scale":[false,"n"],"seed":[false,"n"]},"own":["color","position","rotation","roughness","scale","seed"]},"water":{"at":2,"keys":{"*":[false,"*"],"clear":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flow":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"foam":[false,"n"],"rough":[false,"n"],"seed":[false,"n"],"spray":[false,"n"]},"own":["clear","color","depth","flow","foam","rough","seed","spray"]},"wear":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"width":[false,"n"]},"own":["amount","color","width"]},"wet":{"at":1,"keys":{"amount":[false,"n"],"at":[false,"n"],"dry":[false,"n"],"soak":[false,"n"],"until":[false,"n"]},"own":["amount","at","dry","soak","until"]},"wind":{"at":0,"keys":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]},"own":[]},"wood":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"log":[false,"n"],"pore":[false,"n"],"ray":[false,"n"],"red":[false,"n"],"ring":[false,"n"],"seed":[false,"n"],"streak":[false,"n"],"vary":[false,"n"],"wave":[false,"n"]},"own":[]},"words":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"font":[false,"s"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"text":[true,"s"],"through":[false,"b"],"wet":[false,"n"]},"own":["text","size","depth","font"],"shape":true}};
 K.packs = {
  "realistic": {
   "api": 1,
@@ -675,7 +407,7 @@ K.matters = {
     "suede": { "like": "leather", "mat": "suede", "soft": 0.45, "grip": 0.7 },
     "paper": { "like": "cotton", "mat": "paper", "density": 800, "soft": 0.1, "grip": 0.35, "thin": 0.0001, "soak": 1 },
     "leaf": { "like": "paper", "skin": { "color": "#6f8a45", "rough": 0.7, "two_sided": true }, "soft": 0.4, "thin": 0.0002, "soak": 0 },
-    "hemp": { "skin": { "color": "#b79a6b", "rough": 0.9 }, "density": 900, "soft": 0.9, "grip": 0.6, "soak": 1 },
+    "hemp": { "skin": { "color": "#b79a6b", "rough": 0.9 }, "density": 900, "soft": 0.9, "grip": 0.6, "thin": 0.001, "soak": 1 },
     "water": { "skin": { "tint": "#f2fbff", "clarity": 1.2 }, "density": 1000, "viscosity": 0.001, "tension": 0.072, "cling": 1 },
     "tea": { "like": "water", "skin": { "tint": "#d98a3a", "clarity": 0.06 } },
     "wine": { "like": "water", "skin": { "tint": "#8c0f2a", "clarity": 0.012 } },
@@ -793,7 +525,8 @@ K.matters = {
   K.slackOf = (p) => {
     if (K.baring) return K.baring;
     const top = K.unit(p), u = top.unit || top.frozen ? top : p.parent ?? p, e = u.unit?.error;
-    return K.detail * (e ? e / 1000 : u.slack ??= API.clamp(Math.max(...K.guessed(() => u.extent)) * u.world().s * 0.00025, 0.00004, 0.001));
+    if (K.feeling && !K.within(u, K.feeling)) K.leans = true;
+    return K.detail * (e ? e / 1000 : API.clamp((u.slack ??= Math.max(...K.guessed(() => u.extent))) * u.world().s * 0.00025, 0.00004, 0.001));
   };
   K.bevel = (p, most, placing) => {
     const r = p.opts.round;
@@ -875,6 +608,7 @@ K.matters = {
   const links = [];
   let used = new Map();
   const say = (p) => "“" + p.name + "”";
+  K.sited = (e, { site }) => (e.sited ? e : Object.assign(e, { sited: true, stack: e + site.stack.slice(site.stack.indexOf("\n")) }));
 
   class Piece {
     constructor(name, kind, spec, opts = {}) {
@@ -932,8 +666,7 @@ K.matters = {
         if (!K.sealed(this) && this.opts.over) K.drape(this, f);
         return f;
       } catch (e) {
-        if (!e.sited) Object.assign(e, { sited: true, stack: e + this.site.stack.slice(this.site.stack.indexOf("\n")) });
-        throw e;
+        throw K.sited(e, this);
       } finally {
         this.busy = false;
         if (host) [host.fixed, this.parent] = [was, host];
@@ -1281,9 +1014,9 @@ K.matters = {
     if (!felt.has(key)) felt.set(key, call("sculpt.probe", ask).hits);
     return felt.get(key);
   };
-  const vec = (x, who) => {
+  const vec = (x, who, what = "a number or [width, height, depth] in meters") => {
     const v = typeof x === "number" ? [x, x, x] : x;
-    if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error(who + " expects a number or [width, height, depth] in meters");
+    if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error(who + " expects " + what + ", got " + JSON.stringify(x));
     return v;
   };
   const list = (x) => (Array.isArray(x) ? x : [x]);
@@ -1454,8 +1187,12 @@ K.matters = {
     return { at: V.mix(p[i], p[i + 1] ?? p[i], k), along: V.norm(V.sub(p[i + 1] ?? p[i], p[i])), r: r.length > 1 ? API.lerp(r[j], r[j + 1], q - j) : r[0] };
   };
 
+  K.points = (l, who) => l.forEach((p, i) => {
+    if (Array.isArray(p) && (p.length !== 3 || !p.every(Number.isFinite))) throw new Error(who + " point " + (i + 1) + " needs three numbers [x, y, z], got " + JSON.stringify(p));
+  });
   const pathOf = (piece, raw) => {
     let done = null;
+    K.points(raw, K.say(piece) + " path");
     piece.raw = raw;
     piece.resetPath = () => { done = null; };
     const pinned = raw.some((x) => !Array.isArray(x));
@@ -1464,7 +1201,7 @@ K.matters = {
     piece.path = () => {
       if (done) return done;
       const pts = raw.map((x) => {
-        if (Array.isArray(x)) return vec(x, K.say(piece) + " path");
+        if (Array.isArray(x)) return x;
         const a = K.spot(x, "mid0");
         return a.find(piece.parent).p;
       });
@@ -1639,8 +1376,9 @@ K.matters = {
   const ring = K.ring = (x, who) => (typeof x === "number" || Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === "number") ? x : soften(outline(x, who, () => { throw new Error(who + " expects [x, y] points"); }), true, who));
   K.allowed = known;
   const swept = (name, x, o) => {
-    const path = (Array.isArray(x) ? x : []).map((q) => q?.point ?? q).map((q) => (Array.isArray(q) && q.length === 3 && q.every(Number.isFinite) ? q : null));
-    if (path.length < 2 || path.includes(null)) throw new Error("A tube with section needs a path of [x, y, z] points. The section [[right, up], …] follows it. Set loop: true to close it");
+    const path = (Array.isArray(x) ? x : []).map((q) => q?.point ?? q);
+    K.points(path, "tube " + (name ?? "") + " path");
+    if (path.length < 2 || !path.every(Array.isArray)) throw new Error("A tube with section needs a path of [x, y, z] points. The section [[right, up], …] follows it. Set loop: true to close it");
     known("tube", name, o, ["section", "loop", "up", "radius", "scale", "twist", "to", "curve"]);
     const n = path.reduce((s, p, i) => V.add(s, V.cross(p, path[(i + 1) % path.length])), [0, 0, 0]), d = V.sub(path[1], path[0]);
     const flat = V.norm(n, Math.abs(d[1]) > 0.6 * V.len(d) ? [0, 0, 1] : [0, 1, 0]), k = [1, 2, 0].find((i) => Math.abs(flat[i]) > 0.3) ?? 1;
@@ -1654,12 +1392,14 @@ K.matters = {
     return Object.assign(p, { own: true, redo: ["mesh.sweep", how], asis: true });
   };
   const LONG = ["radius", "flat", "up", "curve", "sag", "over", "lift"];
-  const long = (title, own, spec) => list(title, own, (x, o, who, name) => {
-    const { r, w, t, ...more } = o;
+  const told = new Set();
+  const long = (title, own, usual, spec) => list(title, own, (x, o, who, name) => {
+    const { r, w, t, ...more } = o, [size] = own;
     if (r !== undefined || w !== undefined || t !== undefined) renamed(title, name, "path", own.includes("width") ? { width: w, thick: t, ...more } : { radius: r, ...more });
     if (!Array.isArray(x)) throw new Error(who + " expects [[x, y, z], …] (part locations or surface hits also accepted)");
+    if (o[size] === undefined && !told.has(who)) engine.call("__warn", told.add(who) && who + " has no " + size + ", so " + size + ": " + usual + " is used");
     const opts = { ...o };
-    return { kind: "limb", path: x, opts, spec: spec(o, opts) };
+    return { kind: "limb", path: x, opts, spec: spec({ ...o, [size]: o[size] ?? usual }, opts) };
   });
   K.files = new Set();
   const RAW = ["pos", "tris", "uv", "color", "crease", "nrm"];
@@ -1683,9 +1423,9 @@ K.matters = {
     const p = list("solid", [], (x) => ({ kind: "mesh", spec: { id: String(x) } }))(...a);
     return K.files.has(p.spec.id) ? Object.assign(p, { scan: true }) : p;
   };
-  const round = long("tube", LONG, (o, opts) => {
+  const round = long("tube", LONG, 0.01, (o, opts) => {
     opts.crisp = true;
-    return { r: o.radius ?? 0.01 };
+    return { r: o.radius };
   });
   const flat = (title) => list(title, ["depth", "holes"], (x, o, who, name) => {
     const { holes, ...more } = o, mend = (l) => renamed(title, name, l, { ...more, holes });
@@ -1723,13 +1463,13 @@ K.matters = {
     }),
     plate,
     slab: (...args) => slab(...args).lay("front"),
-    limb: long("limb", LONG, (o) => ({ r: o.radius ?? 0.05, flat: o.flat, up: o.up })),
+    limb: long("limb", LONG, 0.05, (o) => ({ r: o.radius, flat: o.flat, up: o.up })),
     tube: (...args) => {
       const [name, x, o] = typeof args[0] === "string" ? args : [null, ...args];
       return o?.section ? swept(name, x, o) : round(...args);
     },
-    ribbon: long("ribbon", ["width", "thick", "side", "up", "curve", "sag", "over", "lift"], (o, opts) => {
-      const w = [].concat(o.width ?? 0.03), t = o.thick ?? 0.003;
+    ribbon: long("ribbon", ["width", "thick", "side", "up", "curve", "sag", "over", "lift"], 0.03, (o, opts) => {
+      const w = [].concat(o.width), t = o.thick ?? 0.003;
       Object.assign(opts, { crisp: true, strip: true });
       return { r: w.map((v) => v / 2), flat: Math.min(1, t / Math.max(...w)), up: o.up, side: o.side };
     }),
@@ -1837,7 +1577,7 @@ K.matters = {
   const sunk = (me, o, d) => (o.sink === undefined || o.sink === false ? 0 : K.amount(o.sink === true ? "6%" : o.sink, heightOf(me, d) * me.size, K.say(me) + " sink"));
   const put = (me, x, o, by) => {
     if (!Array.isArray(x)) return me.pin(x, { by, ...o });
-    const p = K.vec(x, K.say(me) + " position");
+    const p = K.vec(x, K.say(me) + " position", "three numbers [x, y, z]");
     me.meant(o);
     Object.assign(me, { base: undefined, placement: undefined, placementData: undefined, wiring: undefined });
     return me.place((q) => pose(q, o, Y, Z, K.grip(q, o, () => (by === "center" ? q.mid : q.foot(Y))), p, [0, 0, 0]), "reposition");
@@ -1845,6 +1585,14 @@ K.matters = {
   const at = (x, dflt, o) => {
     const s = K.spot(x, dflt), more = rest(o);
     return Object.keys(more).length ? s.slide(more) : s;
+  };
+
+  const middle = (s, a, space) => {
+    if (!(s instanceof Spot) || a.line || s.turns.length || Object.keys(s.off).length) return a.p;
+    const q = s.piece, f = q.seen(space), side = V.flat(V.sub(Fr.point(f, q.mid), a.p), a.d), p = V.add(a.p, side), tall = heightOf(q, Fr.dirBack(f, a.d)) * 0.03, [u, , w] = Fr.basis(a.d, Math.abs(a.d[1]) > 0.9 ? Z : Y);
+    if (V.len(side) < 1e-5) return a.p;
+    const from = Fr.pointBack(f, V.sub(p, V.mul(a.d, tall * f.s))), rays = Array.from({ length: 8 }, (_, i) => [...from, ...Fr.dirBack(f, V.add(V.mul(u, API.cosd(i * 45)), V.mul(w, API.sind(i * 45))))]);
+    return K.castOn(q, rays).every(Boolean) ? p : a.p;
   };
 
   Object.assign(Piece.prototype, {
@@ -1866,11 +1614,10 @@ K.matters = {
       link(this, s.piece, { ...o, gap: 0 }, "hang");
       this.hung = true;
       return this.place((me) => {
-        const a = s.find(me.parent);
-        const mid = me.mid;
+        const a = s.find(me.parent), mid = me.mid;
         const top = K.grip(me, o, () => [mid[0], me.sup(Y), mid[2]]);
         const low = a.line ? a.r ?? 0 : 0;
-        return pose(me, o, Y, a.m[2], top, a.p, [0, -(o.gap ?? 0) - low * 0.6 + (typeof o.sink === "number" ? o.sink : 0), 0]);
+        return pose(me, o, Y, a.m[2], top, middle(s, a, me.parent), [0, -(o.gap ?? 0) - low * 0.6 + (typeof o.sink === "number" ? o.sink : 0), 0]);
       }, "reposition");
     },
     against(x, o = {}) {
@@ -2145,7 +1892,7 @@ K.matters = {
     if (odd) throw new Error(who + " does not recognize " + odd + ". Shapes: " + SHAPES.join(", ") + "; placement: " + PLACE.join(", ") + "; other options: " + LAYER.join(", ") + ", from, off");
     if (shape.length > 1 || !shape.length && !spots.length) throw new Error(who + " requires one shape (" + SHAPES.join(", ") + ") or a placement: top (angle from up in degrees), foot (mm from base), hollow (recess width) or edge (edge width)");
     const size = shape.length ? l[shape[0]] : undefined, nums = [].concat(size ?? 1);
-    if (nums.length > 2 || !nums.every((x) => x > 0)) throw new Error(who + " " + shape[0] + " expects millimeters or [width, length]");
+    if (nums.length > 2 || !nums.every((x, i) => x > 0 || i && x === 0 && shape[0] === "grid")) throw new Error(who + " " + shape[0] + " expects millimeters or [width, length]");
     for (const k of spots) if (!(Number.isFinite(l[k]) && l[k] > 0)) throw new Error(who + " " + k + " requires a positive number (" + (k === "top" ? "degrees" : "mm") + ")");
     if (l.from !== undefined && shape[0] !== "drip") throw new Error(who + ": from is for drip. Specify the parts whose edges the water drips from");
     const out = { shape: shape[0], size: nums };
@@ -2157,6 +1904,11 @@ K.matters = {
   const placed = (l) => PLACE.some((k) => l[k] !== undefined), tiled = (l) => TILE.includes(l.shape) && !placed(l);
   const lin = (c) => (typeof c === "string" ? [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2) : c);
   K.linear = (c, who) => lin(color(c, who));
+  const shine = (glow, own = "#ffffff") => {
+    if (Array.isArray(glow) && glow.length === 2) throw new Error("glow now takes named arguments. Use glow: " + K.lit({ color: glow[0], power: glow[1] }));
+    const { temperature, color: c = temperature ? K.kelvin(temperature) : own, power = 3 } = plain(glow) ? glow : { color: glow };
+    return lin(color(c, "glow")).map((x) => x * power);
+  };
   const hush = (fn) => {
     const quiet = K.quiet;
     K.quiet = true;
@@ -2186,9 +1938,7 @@ K.matters = {
     for (const [k, to] of Object.entries(TINT)) if (spec[k] !== undefined) set[to] = k === "sheen" && typeof spec[k] === "number" ? [spec[k], spec[k], spec[k]] : lin(color(spec[k], k));
     if (spec.aniso && flat.some((l) => ["weave", "fiber"].includes(l.shape))) set["surf.aniso_map"] = 1;
     if (spec.glow !== undefined) {
-      if (Array.isArray(spec.glow) && spec.glow.length === 2) throw new Error("glow now takes named arguments. Use glow: " + K.lit({ color: spec.glow[0], power: spec.glow[1] }));
-      const { temperature, color: c = temperature && K.kelvin(temperature), power = 3 } = plain(spec.glow) ? spec.glow : { color: spec.glow };
-      set["surf.emit_rgb"] = lin(color(c, "glow")).map((x) => x * power);
+      set["surf.emit_rgb"] = shine(spec.glow, spec.color);
     }
     for (const k of Object.keys(spec)) if (k.includes(".")) set[k] = spec[k];
     const px = spec.size ?? (K.near ? Math.min(2048, K.side ?? 2048) : undefined);
@@ -2275,6 +2025,7 @@ K.matters = {
   };
   const nameOf = (spec, over) => spec.name ?? [over, spec.kind, spec.image, typeof spec.color === "string" ? spec.color : "", ...(spec.kind ? [] : [].concat(spec.on ?? [])).map((l) => SHAPES.find((s) => l?.[s] !== undefined) ?? "")].filter(Boolean).join(" ");
   K.surface = (spec, over) => {
+    if (spec.stock && spec.how) throw new Error("A ready material cannot be spread with ...; give it options instead: mat.linen({ color: \"#ead9b8\" })");
     K.known(spec, [...SPEC, ...Object.keys(spec).filter((k) => k.includes("."))], "mat", "Options: " + SPEC.filter((k) => !["one", "kind", ...Object.keys(ONLY)].includes(k)).join(", "));
     if (spec.kind === undefined) {
       const no = Object.keys(ONLY).find((k) => spec[k] !== undefined);
@@ -2282,6 +2033,8 @@ K.matters = {
       [].concat(spec.on ?? []).forEach((l, i) => { open(l, i); layer(l, i); });
     }
     if (spec.color !== undefined) spec = { ...spec, color: color(spec.color, "mat") };
+    if (spec.glow === true || typeof spec.glow === "number") spec = { ...spec, glow: { color: spec.color ?? "#ffffff", power: spec.glow === true ? 3 : spec.glow } };
+    if (spec.glow !== undefined) shine(spec.glow, spec.color);
     if (spec.each !== undefined && !(plain(spec.each) && Object.entries(spec.each).every(([k, v]) => ["color", "rough"].includes(k) && v >= 0 && v < 1))) throw new Error("Use look each: { color: 0.1, rough: 0.1 } for per-part shade and roughness variation");
     const all = [].concat(spec.on ?? []);
     if (spec.game !== undefined && !(plain(spec.game) && Object.values(spec.game).every((v) => [v].flat().every(Number.isFinite)))) throw new Error("Use look game: { \"weave.size\": 0.0012 } with game shader parameter names and numeric values or arrays");
@@ -2296,7 +2049,7 @@ K.matters = {
     if (!made.has(key)) {
       const id = K.unique(nameOf(spec, over) || "料");
       const now = seen(id, spec), on = [].concat(now.on ?? []);
-      known.set(id, { made: [spec, over], spot: on.some((l) => l.grain !== undefined || l.crack !== undefined || l.cement !== undefined) && !on.some((l) => ["fiber", "weave", "grid"].some((s) => l[s] !== undefined)), pic: spec.image !== undefined, tex: textured(now, over), fit: true, run: over ? undefined : on.some((l) => l.fiber !== undefined) && !on.some((l) => l.weave !== undefined || l.grid !== undefined), foot: on.some((l) => l.foot !== undefined), grid: over ? undefined : on.map(layer).find((l) => l.shape === "grid" && tiled(l) && l.turn === undefined), own: spec.each && [spec, over] });
+      known.set(id, { made: [spec, over], spot: on.some((l) => l.grain !== undefined || l.crack !== undefined || l.cement !== undefined) && !on.some((l) => ["fiber", "weave", "grid"].some((s) => l[s] !== undefined)), pic: spec.image !== undefined, tex: textured(now, over), fit: true, run: over ? undefined : on.some((l) => l.fiber !== undefined) && !on.some((l) => l.weave !== undefined || l.grid !== undefined), foot: on.some((l) => l.foot !== undefined), grid: over ? undefined : on.map(layer).find((l) => l.shape === "grid" && l.size[1] !== 0 && tiled(l) && l.turn === undefined), own: spec.each && [spec, over] });
       waiting.set(id, { same: sharing(now, over), go: (reach) => paint(id, over, now, reach) });
       made.set(key, id);
     }
@@ -2330,6 +2083,7 @@ K.matters = {
     if (K.stockOf(m)) return K.clad(null, m).mat;
     if (typeof m === "function" && m.asMat) return m.asMat().mat;
     if (typeof m?.mat === "string") return m.mat;
+    if (plain(m) && "color" in m && m.color === undefined) throw new Error("mat color is undefined. Picking from a list? It may be shorter than the index: colors[i % colors.length]");
     if (plain(m)) return K.surface(m).mat;
     if (typeof m !== "string") throw new Error("Specify material as an object: " + HOW);
     if (!named(m)) words(m);
@@ -2657,7 +2411,7 @@ K.matters = {
     return now;
   };
   K.actEnd = () => [...acts.values()].flat().reduce((m, a) => Math.max(m, Number.isFinite(a.len) ? a.at + a.len : a.at + a.every), 0);
-  Object.assign(K, { acts, box, restOf: rest, leans, ONE, affine: { point, then, undo }, sized: big, isPlain: plain });
+  Object.assign(K, { acts, box, restOf: rest, ONE, affine: { point, then, undo }, sized: big, isPlain: plain });
 })();
 
 "use strict";
@@ -3068,7 +2822,10 @@ K.matters = {
       return { name, parent: b.on, head: where(b.at), ...(b.to !== undefined && { tail: where(b.to) }) };
     });
     call("rig.make", { id, bones: rows });
-    for (const [q, bone] of hold) holds.set(q, new K.Bone(who, bone, [0, 0, 0]));
+    for (const [q, bone] of hold) {
+      holds.set(q, new K.Bone(who, bone, [0, 0, 0]));
+      K.leavesOf(q).filter((x) => x.through).forEach((x) => { x.slight = true; });
+    }
     crew.set(who, { id, hold, wear, soft: API.clamp(o.soft ?? 0.5, 0, 1), info: call("clip.find", { ids: [], rig: id }) });
     fresh();
     return who;
@@ -3248,7 +3005,6 @@ K.matters = {
   K.rigged = (q) => { for (let p = q; p && crew.size + list.length; p = p.parent) if (crew.has(p) || list.some((x) => x.p === p)) return true; return false; };
   K.playEnd = () => list.reduce((m, x) => Math.max(m, x.end ?? x.to ?? x.at + (x.o.for ?? 1)), 0);
   K.walking = (p, a, b) => list.some((x) => x.kind === "play" && x.p === p && x.o.layer === undefined && x.at < b && (x.o.for === undefined || x.at + x.o.for > a));
-  K.castOf = (p) => { const q = owner(p), c = crew.get(q); return c && { who: q, ...c }; };
   const stamp = (t) => t.toFixed(5), thrown = new Map();
   K.simAt = (p, t) => {
     if (!thrown.has(p) || thrown.turn !== K.simmed) { if (thrown.turn !== K.simmed) thrown.clear(); thrown.turn = K.simmed; thrown.set(p, new Map()); }
@@ -3902,13 +3658,19 @@ K.matters = {
     const own = K.physicsSet(p);
     return { bounce: o.bounce ?? own?.bounce, grip: o.grip ?? own?.friction, heavy: o.heavy, mass: K.physicsOf(p).mass * (o.heavy ?? 1) };
   };
+  const blame = (fault, softened) => {
+    const [id, p] = [...softened].find(([x]) => fault.includes(" s: " + x + " ")) ?? [];
+    if (!p?.of) return "";
+    const why = K.say(p) + " is soft, of " + K.lit(p.of.name);
+    return p.ids?.includes(id) ? ". " + why : ". Cause: " + id + " hangs on or rests on " + K.say(p) + ", and " + why + ". Give " + K.say(p) + " a firm material";
+  };
   const run = (secs, bake, probe, keep) => {
     K.comb?.();
-    const bodies = [], cloths = [];
+    const bodies = [], cloths = [], softened = new Map();
     for (const { p, o } of list) {
       const ids = [...new Set(under(p))], who = K.say(p);
       if (!ids.length) throw new Error(who + " was not built and cannot fall");
-      if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip, damp: o.damp, spring: o.spring, bounce: o.bounce, cells: o.fine === undefined ? undefined : Math.round(500 * o.fine) });
+      if (o.cloth || o.jelly) for (const id of ids) softened.set(id, p), cloths.push({ id, jelly: !!o.jelly, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip, damp: o.damp, spring: o.spring, bounce: o.bounce, cells: o.fine === undefined ? undefined : Math.round(500 * o.fine) });
       else bodies.push({ ids, own: !!p.of, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), ...weight(p, o), pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
     }
     K.sweepUp();
@@ -3917,7 +3679,7 @@ K.matters = {
     const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, pours: K.tanked(secs), wets: K.dampen(cloths.map((c) => c.id)), ...K.sampled(0, secs, 60, true), wind: K.air?.wind, gust: K.air?.gust }));
     if (!probe && !keep) K.forget();
     API.forge.echo(r.cached ? "Physics: reused the saved " + secs.toFixed(1) + " s simulation" : "Physics: simulated " + secs.toFixed(1) + " s in " + (r.ms / 1000).toFixed(1) + " s");
-    if (r.told.fault) engine.call("__warn", "Physics stopped early. " + r.told.fault);
+    if (r.told.fault) engine.call("__warn", "Physics stopped early. " + r.told.fault + blame(r.told.fault, softened));
     K.wantsBreak = bodies.some((b) => b.pieces);
     if (r.lost.length) throw new Error("Physics simulation diverged: " + r.lost.slice(0, 5).join(", ") + " fell far away. Check for initial intersections or missing support below");
     return r;
@@ -4303,7 +4065,8 @@ K.matters = {
       marks += r.hash;
       drop.push(r.spray);
     }
-    return { mark: marks ? K.short(marks) : "", drop };
+    const sea = K.stir?.(!draft);
+    return { mark: marks + sea ? K.short(marks + sea) : "", drop, sea: !!sea };
   };
   K.short = (s) => {
     let a = 0x811c9dc5, b = 0x9e3779b9;
@@ -4345,7 +4108,7 @@ K.matters = {
   const aim = (sun, night, hour, rain) => {
     const { power, tint, ...way } = sun ?? {};
     K.known(sun ?? {}, SUN, "air sun");
-    const [azimuth, up] = Object.keys(way).length ? K.angles(way) : hour !== undefined ? clock(hour) : night ? [-40, 42] : [35, 38];
+    const [azimuth, up] = Object.keys(way).length ? K.angles(way, "air sun") : hour !== undefined ? clock(hour) : night ? [-40, 42] : [35, 38];
     return { azimuth, up, power: num(power, (night ? 0.5 : 5) * (1 - 0.6 * rain), 0, 100, "air sun power"), tint: tint === undefined ? (night ? [0.62, 0.76, 1] : [1, 1, 1]) : hue(tint, "air sun tint") };
   };
   const swell = (o, wind, speed) => {
@@ -4400,8 +4163,17 @@ K.matters = {
     K.quiet = quiet;
     const p = K.make("sea", "mesh", { id: raw, get box() { return [[-1, level - 1, -1], [1, level, 1]]; } }, { mat: { mat: "sea" }, float: true, through: true });
     p.own = true;
+    K.sea = { p, now };
     return p.pin([0, 0, 0], { by: "origin" });
   };
+  K.stir = (fine) => {
+    if (!K.sea?.p.ids) return "";
+    const { p, now } = K.sea;
+    API.forge.call("mat.set", { name: "sea spray", color: "#e9eff0", set: { "surf.rough": 0.6 } });
+    API.forge.call("sim.sea", { id: p.ids[0], air: now, fine });
+    return JSON.stringify([now.sea, now.wind]);
+  };
+  K.dry = () => K.sea?.p.ids && API.forge.call("sim.sea", { id: K.sea.p.ids[0], off: true });
   API.air = (o = {}) => {
     const now = read(o);
     API.forge.call("air.set", { air: now });
@@ -4442,6 +4214,7 @@ K.matters = {
     for (const p of K.cast(who, "sprout expects a tree: sprout(tree, { for: 6 })")) {
       const ages = K.facesOf(p).filter((n) => /^grow\d+$/.test(n)).sort((a, b) => a.slice(4) - b.slice(4)), when = (k) => at + secs * k / ages.length;
       if (!ages.length) throw new Error(K.say(p) + " has no ages to grow through. Build the tree with livwerk.mesh.tree({ …, grow: 8 })");
+      p.through = true;
       API.keys(p, { face: Object.fromEntries(ages.map((n, k) => [n, [...(k ? [[when(k - 1), 0]] : []), [when(k), 1], [when(k + 1), 0]]])) });
     }
     return who;
@@ -4523,23 +4296,23 @@ K.matters = {
     return { all, spot: null };
   };
   const reach = (all, d) => all.reduce((m, p) => { const f = p.world(); return Math.max(m, V.dot(f.t, d) + f.s * p.sup(Fr.dirBack(f, d))); }, -Infinity);
-  K.angles = (from) => (Array.isArray(from) ? from : angles(from, "from"));
+  K.angles = (from, who = "from") => (Array.isArray(from) ? from : angles(from, who));
   const angles = (from, who) => {
     const NAMED = { front: [0, 0], left: [90, 0], right: [-90, 0], back: [180, 0], top: [0, 89] };
     if (from === undefined) return [25, 12];
     if (typeof from === "string") {
-      if (!NAMED[from]) throw new Error(who + " from must be front, left, right, back, top or angles in degrees like { left: 30, up: 10 }");
+      if (!NAMED[from]) throw new Error(who + " must be front, left, right, back, top or angles in degrees like { left: 30, up: 10 }");
       return NAMED[from];
     }
     let [az, el] = [0, 0];
-    for (const [k, , v] of K.wordsOf(from, who + " from")) {
+    const words = K.wordsOf(from, who), ahead = words.reduce((s, [k, , v]) => s + (k === "front" ? v : k === "back" ? -v : 0), 0);
+    for (const [k, , v] of words) {
       if (k === "left" || k === "ownRight") az += v;
       else if (k === "right" || k === "ownLeft") az -= v;
       else if (k === "up" || k === "top") el += v;
       else if (k === "down" || k === "bottom") el -= v;
-      else throw new Error(who + " from is relative to the front: { left: 30, up: 10 }. For a rear view use { left: 160 }");
     }
-    return [az, API.clamp(el, -89, 89)];
+    return [ahead ? API.atan2d(az, ahead) : az, API.clamp(el, -89, 89)];
   };
 
   const filled = ({ frame = "full" }, who) => {
@@ -4548,7 +4321,7 @@ K.matters = {
     return fill;
   };
   const stateOf = (v, s, aspect, who) => {
-    const sub = subject(v.look), [az, el] = angles(v.from, who);
+    const sub = subject(v.look), [az, el] = angles(v.from, who + " from");
     const lead = sub.all[0], face = lead ? lead.world().m[2] : Z, turn = sub.all.length === 1 && V.len([face[0], 0, face[2]]) > 0.5 ? API.atan2d(face[0], face[2]) : 0;
     const a = az + turn, d = [API.sind(a) * API.cosd(el), API.sind(el), API.cosd(a) * API.cosd(el)];
     const right = V.norm(V.cross(Y, neg(d)), X), up = V.cross(neg(d), right);
@@ -4684,16 +4457,18 @@ K.matters = {
       const n = Math.max(1, Math.round(s.secs * fps)), { cam, sub } = eyesOf(s, i + 1, n, fps, size[0] / size[1]);
       const meter = ["cel", "paint"].includes(K.styleNow?.shade?.model) ? undefined : tone(s, i, cam);
       K.staged?.(cam, size);
-      const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, ...K.sampled(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: 3 } : K.wetting() ? { bounces: 14 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, ...(K.styleNow ? { style: K.styleNow } : {}), meter, fur: K.furMark() || undefined, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
+      const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, ...K.sampled(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: wet.sea ? 6 : 3 } : K.wetting() ? { bounces: 14 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, ...(K.styleNow ? { style: K.styleNow } : {}), meter, fur: K.furMark() || undefined, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
       device = r.device;
       if (r.resumed) API.forge.echo("Shot " + (i + 1) + ": went on after frame " + r.resumed + " of " + r.frames + " from the run that was stopped");
       if (r.device === "cpu" && K.rivers()) issues.push("Flowing water shows its color and foam only on a graphics card. On the CPU it stays dark");
+      if (r.device === "cpu" && wet.sea) issues.push("Light shafts, caustics and fine foam in the sea need a graphics card. On the CPU the sea moves but looks simpler");
       r.shown.forEach((id) => shown.add(id.split(".shard.")[0]));
       issues.push(...r.issues.map((x) => "Shot " + (i + 1) + ": " + x));
       done.push({ path: r.path, secs: r.secs, fade: only ? 0 : s.fade });
     });
     const moving = K.all.filter((p) => K.leaf(p) && p.ids && K.moves(p));
     if (!only && shown.size && moving.length && !moving.some((p) => p.ids.some((id) => shown.has(id)))) issues.push("nothing that moves is ever in the picture: " + [...new Set(moving.map((p) => p.name))].slice(0, 3).join(", ") + ". Point look at it");
+    K.dry?.();
     if (!done.length) {
       const drop = [...(sim?.shards ?? []), ...wet.drop];
       if (drop.length) API.forge.call("mesh.delete", { ids: drop });
@@ -4951,7 +4726,9 @@ K.matters = {
     if (env) Object.assign(set, { photo: { ...env, gain: env.gain * s.light, low: s.low }, lamps: (env.lamps ?? []).map((l) => ({ ...l, rgb: V.mul(l.rgb, s.light) })), ...(env.show && { floor: undefined, fog: undefined, back: undefined }) });
     const dir = (engine.call("__out", null) ?? ".").replace(/\\/g, "/");
     K.staged?.([cam], size);
+    K.stir?.(!draft);
     const got = API.forge.call("film.still", { path: (/^([/\\]|\w:)/.test(o.name ?? "") ? "" : dir + "/") + (o.name ?? "render" + (i || "")) + ".png", size, spp: draft ? 32 : o.spp ?? 256, cam, fur: K.furMark() || undefined, ...set });
+    K.dry?.();
     for (const x of got?.changed ?? []) engine.call("__warn", "render " + (own.style?.name ?? look) + ": " + x);
   };
   K.sight = (cam, [w, h]) => [...cam.slice(0, 3), h / 2 / cam[9], ...cam.slice(3, 6), Math.atan(cam[9] * Math.hypot(1, w / h))];
@@ -5122,7 +4899,9 @@ K.matters = {
     if (!bare) boxed(p, id, mat, true);
   };
 
+  const thin = (p) => p.own && (p.redo?.[0] === "mesh.plane" || p.redo?.[2]);
   const shape = (p, id, bare) => {
+    if (!bare && !K.feeling) K.ends(p).filter(thin).forEach((q) => call("mat.set", { name: K.matOf(q), two_sided: true }));
     if (organic(p)) {
       const f = p.world(), was = Object.getOwnPropertyDescriptor(p, "world");
       p.world = () => Fr.ID;
@@ -5144,14 +4923,13 @@ K.matters = {
     if (p.kind === "mesh") {
       if (p.own) {
         if (p.redo) {
-          const [make, { cut, ...args }, single] = p.redo;
+          const [make, { cut, ...args }] = p.redo;
           if (cut === undefined && ["mesh.raw", "mesh.sweep", "mesh.loft", "mesh.plane"].includes(make)) {
             bake(p, id, mat, f, [[make, { ...args, id, mat }]], bare, Fr.placed(f, p.stretch));
           } else {
             bypass(p, id, mat, f, "special-mesh", bare);
             call(make, { id, mat, ...args, cut: K.cutOf(p, mat), ...Fr.placed(f, p.stretch) });
           }
-          if (make === "mesh.plane" || single) call("mat.set", { name: mat, two_sided: true });
           if (!bare && K.grained(mat) && !draped(p, id, f) && (args.uv || !dotted(id, mat))) {
             const along = p.opts.grain === "along", path = ["mesh.loft", "mesh.sweep"].includes(make);
             if (along && !path && !args.uv) throw new Error(K.say(p) + " cannot use grain: \"along\". Use loft or tube with section. For a custom solid, supply uv in meters to follow the UV layout");
@@ -5239,12 +5017,22 @@ K.matters = {
   };
 
   K.hands = { build, twins, nameOf, one, form };
-  K.flush = () => {
+  const late = [];
+  const dress = () => {
+    const l = late.splice(0);
+    if (!l.length) return;
+    K.finish(l.flatMap((x) => x.roots).filter((p) => !p.hidden), l.flatMap((x) => x.singles));
+    K.clear();
+    const asked = engine.call("__asked", null);
+    if (K.worn.size && !asked.plain && !asked.world) (engine.call("stage.wear", { worn: [...K.worn].map(([mat, w]) => ({ mat, ...w })), eyes: K.eyes(), fine: K.fine }).told ?? []).forEach((t) => engine.call("__warn", t));
+  };
+  K.flush = (bare = K.testing) => {
     const was = K.tracing;
     try {
       K.tracing = !K.testing;
       if (K.tracing) K.indexPaths(K.roots());
       flush();
+      if (!bare) dress();
     } finally {
       K.tracing = was;
     }
@@ -5277,10 +5065,8 @@ K.matters = {
     const pairs = [...K.links.splice(0).map((l) => l.map(K.label)).filter(([a, b]) => a && b && a !== b), ...shut.flatMap((p) => p.seal.links.map((l) => head(p, l)))];
     const marked = (k) => [...open.filter((p) => p[k]).map(K.label).filter(Boolean), ...shut.flatMap((p) => head(p, p.seal[k + "s"]))];
     engine.call("stage.links", { pairs, float: marked("afloat"), scans: open.filter((p) => p.scan).flatMap(up), through: marked("through"), crews: marked("crew"), zones: [...open.filter((p) => !(p.whole && K.sealed(p)) && p.zones).flatMap((p) => p.zones.map((z) => K.zoned(p.world(), z, K.label(p)))), ...shut.flatMap((p) => (p.seal.zones ?? []).map((z) => K.zoned(p.world(), z, [K.label(p), z.who].filter(Boolean).join("."))))] });
-    K.finish(roots, singles);
+    if (!K.testing) late.push({ roots, singles });
     K.clear();
-    const asked = engine.call("__asked", null);
-    if (K.worn.size && !asked.plain && !asked.world) (engine.call("stage.wear", { worn: [...K.worn].map(([mat, w]) => ({ mat, ...w })), eyes: K.eyes(), fine: K.fine }).told ?? []).forEach((t) => engine.call("__warn", t));
   };
   Piece.prototype.build = function () {
     const was = K.tracing;
@@ -5310,7 +5096,7 @@ K.matters = {
     K.quiet = true;
     try {
       const a = swap(args);
-      if (FLUSH.test(name)) K.flush();
+      if (FLUSH.test(name)) K.flush(/^stage\b/.test(name));
       if (/^(film|view|print|clean|file\.save|bake\.grime)\b/.test(name)) K.season();
       return a;
     } finally {
@@ -5321,6 +5107,7 @@ K.matters = {
     const edits = engine.call("__unit", { op: "edits" });
     if (edits !== null) K.editScene(typeof edits === "string" ? JSON.parse(edits) : edits);
     K.tellNeeds();
+    K.glance(() => K.outsized());
     K.quiet = true;
     K.flush();
     if (engine.call("__out", null) || engine.call("__asked", null).render === false) K.season();
@@ -5455,8 +5242,9 @@ K.matters = {
     return p.kind !== "mesh" || !!p.redo;
   };
   const fit = (p) => !apart && (p.unit || p.frozen || p.twin && p.kind === "group" || K.crowded && !K.home && many(p)) && !p.hidden && free(p) && (K.fixed(p) ? !p.ids : every(p).every((q) => safe(q) && !q.ids && (q === p || !K.stirs(q, p))));
-  const tell = (u, cutting = false) => {
+  const tell = (u, how) => {
     const mats = new Set(), objs = [];
+    const cutting = how === "cut";
     let mono = cutting;
     const dress = (name) => {
       mats.add(name);
@@ -5497,7 +5285,7 @@ K.matters = {
     if (tint) erase(d);
     const looks = tint ? "mono" : names.map((m) => [m, K.grained(m), K.fitted(m), K.footAt(m), K.runs(m), K.pictured(m), K.speckled(m), K.specOf(m)]);
     const core = toArgs([d, looks, K.detail, K.facets]);
-    return { core, tint, desc: core + toArgs([K.shading !== false, !!K.live, !!K.feeling, K.gaming(), K.moves(u)]), mats: names, objs };
+    return { core, tint, desc: core + toArgs([K.shading !== false, !!K.live, !!K.feeling, K.gaming(), K.moves(u), how || !u.parent || u.unit || u.frozen ? 0 : K.slackOf(u)]), mats: names, objs };
   };
   K.tagsOf = (p) => {
     const out = [];
@@ -5507,6 +5295,7 @@ K.matters = {
 
   K.leaf = (p) => p.kind !== "group" || !!p.whole && K.sealed(p);
 
+  const within = (p) => (Object.getOwnPropertyDescriptor(p, "kids")?.get ? [] : p.kids.flatMap((k) => [k, ...within(k)]));
   let depth = 0;
   K.raise = (p, end) => {
     const keep = p.world, was = K.home, h = K.hands;
@@ -5522,7 +5311,7 @@ K.matters = {
       }));
     } finally {
       p.world = keep;
-      if (K.sealed(p)) every(p).slice(1).forEach((q) => Object.assign(q, { ids: null, gone: undefined, whole: undefined, shared: undefined, refs: undefined, tags: undefined, gear: undefined }));
+      within(p).forEach((q) => Object.assign(q, { ids: null, gone: undefined, whole: undefined, shared: undefined, refs: undefined, tags: undefined, gear: undefined }));
       K.home = was;
       depth = was ? depth : 0;
     }
@@ -5563,11 +5352,6 @@ K.matters = {
   const lay = ({ list: l, t }) => {
     const h = K.hands, found = engine.call("__unit", { op: "find", id: l[0].unit?.id ?? l[0].name, ...t, ...K.traceOf(l[0], K.tracing && !K.feeling ? l[0].local() : undefined, l), frozen: !!l[0].frozen || K.fixed(l[0]) });
     const { key, names, map: raw } = found.names ? found : make(l[0], found.key), map = JSON.parse(raw);
-    if (K.fixed(l[0]) && K.shading !== false && l[0].seal.unit !== key) {
-      l[0].seal.query = t.desc;
-      l[0].seal.unit = key;
-      K.dirty(l[0].seal);
-    }
     const one = l.length < 2 || K.moves(l[0]) || map.gear?.joints.length > 0 || K.gaming() && new Set(l.map(K.movers())).size > 1, out = [];
     const put = (more) => engine.call("__unit", { op: "put", key, ...more });
     const note = (p, ids) => {
@@ -5615,9 +5399,9 @@ K.matters = {
     const ids = [...new Set(roots.flatMap(down).filter((q) => !q.whole && !q.scan).flatMap((q) => q.ids ?? []))];
     if (!K.feeling) roots.forEach((p) => K.courses(down(p).filter((q) => !q.whole && !q.scan)));
     if (K.shading !== false && !K.live) {
-      const skip = thin(roots.flatMap((p) => p.whole && K.sealed(p) ? [p] : every(p)));
-      if (ids.length) K.shade({ ids, sparse: true, among: game ? ids : undefined, ...skip });
-      if (singles.length && !game) engine.call("stage.contact", { units: singles, ...skip });
+      const { skip: slight = [] } = thin(roots.flatMap((p) => p.whole && K.sealed(p) ? [p] : every(p))), skip = [...slight, ...K.unplaced()];
+      if (ids.length) K.shade({ ids, sparse: true, among: game ? ids : undefined, skip });
+      if (singles.length && !game) engine.call("stage.contact", { units: singles.filter((l) => !skip.includes(l[0])), skip });
     }
     K.joints = [];
     if (game) K.gears(K.roots());
@@ -5707,7 +5491,6 @@ K.matters = {
     return false;
   };
   const has = (p) => !!p.game || (K.sealed(p) ? p.seal.game : K.hinged(p) || p.kind === "group" && p.kids.some(has));
-  K.games = has;
   K.gaming = () => K.all.some((p) => p.game || p.unit?.game || (K.sealed(p) ? p.seal.game : K.hinged(p)));
 
   K.bindNote = (note, unit) => {
@@ -5991,7 +5774,7 @@ K.matters = {
     K.links.length = links;
     p.wires = wires;
     p.touched = false;
-    [p.seal, p.run] = [r, run];
+    [p.seal, p.run, p.site] = [r, run, new Error()];
     K.dirty(r);
     return p;
   };
@@ -6174,7 +5957,6 @@ K.matters = {
       const at = /\[[-\d., ]+\]/, said = [...whose].reverse().reduce((s, [n, k]) => s.replace(new RegExp(n + "(?!\\d)", "g"), K.say(k)), e.detail);
       fail(said.replace(at, (m) => where(JSON.parse(m))) + (more.round || more.chamfer ? " (cutter: " + many(rest.map((x) => whose.get(x))) + ")" : "") + (e.hint ? ". " + e.hint : ""));
     }
-    if (r.open) fail(K.say(whose.get(id)) + " is an open sheet with a boundary near " + where(r.open.at) + ". Give it thickness first");
     if (!r.tris) throw new Error(K.say(p) + " after " + SAY[more.op] + " has nothing left. Check the placement of " + many(rest.map((x) => whose.get(x))) + " in the scene");
     if (r.missed && !K.baring) engine.call("__warn", K.say(p) + " " + SAY[more.op] + ": " + many(r.missed.map((x) => whose.get(x))) + " did not intersect it; " + (more.op === "union" ? "the union still has separate pieces" : "nothing was removed"));
     call("mesh.delete", { ids: rest });
@@ -6213,12 +5995,14 @@ K.matters = {
       }
       const map = { tris: r.tris, volume: r.solid.volume, closed: r.solid.closed, touch: r.touch, box: bare ? engine.call("sculpt.probe", { ids: [id] }).bounds : undefined };
       return engine.call("__unit", { op: "keep", key, ids: [id], names: ["@"], map: JSON.stringify(map) });
+    } catch (e) {
+      throw K.sited(e, p);
     } finally {
       [K.baring, K.quiet] = was;
     }
   });
   const knit = (p, how, pose) => {
-    const t = K.tell(p, true), woven = t.mats.filter(K.grained), bare = how === 1 && !woven.length ? 0 : how, s = p.spec.steps.at(-1), fine = bare > 1 ? 0 : [[...new Set(all(p).map(K.slackOf))], all(p).map((k) => joints(p).get(k) ?? 0)], id = (p.real ?? p).name + " " + called(s.op) + " " + many(p.kids.slice(start(p, p.spec.steps.length - 1)));
+    const t = K.tell(p, "cut"), woven = t.mats.filter(K.grained), bare = how === 1 && !woven.length ? 0 : how, s = p.spec.steps.at(-1), fine = bare > 1 ? 0 : [[...new Set(all(p).map(K.slackOf))], all(p).map((k) => joints(p).get(k) ?? 0)], id = (p.real ?? p).name + " " + called(s.op) + " " + many(p.kids.slice(start(p, p.spec.steps.length - 1)));
     const had = engine.call("__unit", { op: "find", id, ...K.traceOf(p, pose, K.batch), step: p.spec.steps.length, mat: t.tint, hush: bare > 0, desc: toArgs(["csg", bare, fine, t.core]), mats: bare ? [] : woven, objs: t.objs });
     const k = had.names ? had : make(p, had.key, bare);
     if (bare < 2 && !costs.has(s)) costs.set(s, { ms: k.ms, kept: !!had.names });
@@ -7681,7 +7465,6 @@ K.matters = {
   const { V, Fr, Piece, Spot, Point } = K;
   const SAVED = ["ids", "gone", "whole", "shared", "refs", "tags", "gear"];
   const deep = (p) => (K.sealed(p) ? [p] : [p, ...p.kids.flatMap(deep)]);
-  const within = (p) => (Object.getOwnPropertyDescriptor(p, "kids")?.get ? [] : p.kids.flatMap((k) => [k, ...within(k)]));
   K.tellOff = (name, a, who) => {
     try {
       return engine.call(name, a);
@@ -7705,13 +7488,13 @@ K.matters = {
     const [quiet, shade, links, loaded, temps] = [K.quiet, K.shading, [...K.links], new Map(K.loaded), [...K.temps]];
     l.forEach((q) => SAVED.forEach((k) => { q[k] = undefined; }));
     if (copy) engine.call("__hold", "keep");
-    [K.quiet, K.shading, K.feeling] = [true, false, true];
+    [K.quiet, K.shading, K.feeling, K.leans] = [true, false, p, false];
     try {
       for (const [q, f] of put) {
         const { id } = q.spec, turned = [0, 1, 2].map((i) => f.m.map((c) => c[i]));
         for (const step of [{ at: V.mul(f.t, -1) }, { rot: Fr.euler(turned) }, { scale: Fr.placed(f, q.stretch).scale.map((k) => 1 / k) }]) engine.call("mesh.move", { id, ...step });
       }
-      K.raise(p, ({ ids, tags }) => engine.call("__feel", { op: "take", key, ids, names: tags.map(([r, rel]) => [r[0] + "|" + r[1] + "|" + r[2] + "#" + r[3], rel]), copy }));
+      return K.raise(p, ({ ids, tags }) => engine.call("__feel", { op: "take", key, slack: K.leans ? K.slackOf(p) : undefined, ids, names: tags.map(([r, rel]) => [r[0] + "|" + r[1] + "|" + r[2] + "#" + r[3], rel]), copy })).key;
     } finally {
       if (copy) {
         engine.call("__hold", "back");
@@ -7720,14 +7503,13 @@ K.matters = {
       [K.quiet, K.shading, K.loaded, K.feeling] = [quiet, shade, loaded, false];
       K.links.splice(0, K.links.length, ...links);
       l.forEach((q, i) => SAVED.forEach((k, j) => { q[k] = was[i][j]; }));
-      l.filter((q) => K.sealed(q) && !q.ids).forEach((q) => within(q).forEach((k) => SAVED.forEach((f) => { k[f] = undefined; })));
     }
   };
   const bodyOf = (p) => {
     if (p.body?.stamp !== (p.stamp ?? 0) || !p.body) {
-      const t = K.glance(() => K.tell(p)), { key, ready } = engine.call("__feel", { op: "has", desc: t.desc, objs: t.objs, unit: K.sealed(p) && p.seal.query === t.desc ? p.seal.unit : undefined });
-      if (!ready) K.glance(() => raise(p, key));
-      p.body = { stamp: p.stamp ?? 0, key };
+      const t = K.glance(() => K.tell(p, "query")), has = (slack) => engine.call("__feel", { op: "has", desc: t.desc, objs: t.objs, slack });
+      const any = has(), found = any.leans ? has(K.glance(() => K.slackOf(p))) : any;
+      p.body = { stamp: p.stamp ?? 0, key: found.ready ? found.key : K.glance(() => raise(p, any.key)) };
     }
     if (p.body.epoch !== K.epoch) {
       const f = K.glance(() => p.world());
@@ -9986,6 +9768,12 @@ K.matters = {
     return c.crowd;
   };
   K.crowds = new Set();
+  const laid = (p) => { for (let q = p; q; q = q.parent) if (q.ids) return true; return false; }, raw = (p) => p.spec?.id ?? [];
+  K.unplaced = () => [
+    ...[...K.crowds].flatMap((c) => c.ids),
+    ...waiting.flatMap((c) => c.list.flatMap(({ one }) => (typeof one === "string" ? one : [...(one.ids ?? []), ...K.leavesOf(one).flatMap((p) => p.ids ?? raw(p))]))),
+    ...[...new Set(K.all.flatMap(K.leavesOf))].filter((p) => p.kind === "mesh" && !laid(p)).flatMap(raw),
+  ];
   K.landed = (x) => {
     const i = waiting.findIndex((c) => c.crowd === x), quiet = K.quiet;
     if (i >= 0) {
@@ -9999,15 +9787,14 @@ K.matters = {
     return x.ids;
   };
   const flush = K.flush;
-  K.flush = () => {
-    flush();
+  K.flush = (bare) => {
+    flush(bare);
     if (!waiting.length && !molds.size) return;
     for (const c of waiting.splice(0)) {
       try {
         run(c);
       } catch (e) {
-        if (!e.sited) Object.assign(e, { sited: true, stack: e + c.site.stack.slice(c.site.stack.indexOf("\n")) });
-        throw e;
+        throw K.sited(e, c);
       }
     }
     const gone = [];
@@ -10032,7 +9819,7 @@ K.matters = {
     let r;
     K.quiet = true;
     try {
-      K.flush();
+      K.flush(true);
       const { area, on, front, water, sea, avoid, ...more } = o, near = (x) => (x === undefined ? undefined : banned(x, who));
       r = engine.call("scatter.garden", JSON.parse(JSON.stringify({ ...more, areas: rings(area), on: [].concat(on ?? []).flatMap(built), front: rings(front), water: near(water), sea: near(sea), avoid: near(avoid), plants: Object.entries(plants).map(([k, { plant, ...p }]) => ({ name: k, ...p })) })));
     } finally {
@@ -10336,8 +10123,9 @@ K.matters = {
       rained.clear();
     }
     if (K.live) return;
-    const ids = engine.call("stock.bake", {}).raw;
-    if (ids.length) API.forge.call("stock.bake", { ids, px: dot ? 1000 / dot : Math.min(1400, 1158 / (K.near ?? 1.2)) / rough, ...(rough > 1 || dot ? {} : { eyes: K.eyes() }), ...(rough > 1 ? { most: 1024 } : {}) });
+    const seen = K.shotEyes().length > 0 && !asked.model ? 4 : 1;
+    const list = engine.call("stock.plan", { px: dot ? 1000 / dot : Math.min(1400, 1158 / (K.near ?? 1.2)) / rough / seen, ...(rough > 1 || dot ? {} : { eyes: K.eyes() }), ...(rough > 1 ? { most: 1024 } : {}) });
+    for (const [id, size] of list) API.forge.call("stock.bake", { id, size });
   };
   API.faces = (list, { width: wide = 2, mm = 1, tiled = false } = {}) => {
     const rocks = new Map(), cells = [], at = [];
@@ -10649,14 +10437,14 @@ K.matters = {
   const LAY = ["to", "turn", "flip", "vee"];
 
   define("fabric", {
-    own: ["name", "color", "thread", "weft", "twill", "gap", "slub", "bump", "metal", "game"],
+    own: ["name", "color", "thread", "weft", "twill", "gap", "slub", "bump", "metal", "soft", "game"],
     base: { color: "#b9b2a6", thread: 1.6 },
     cut: LAY,
     data: (s) => s,
     lay: (how) => (Object.keys(how).length ? how : undefined),
     mat({ stock: { spec: s }, finish: { polish = 1 / 3, sheen, coat } }) {
       if (s.twill !== undefined && !(Number.isInteger(s.twill) && s.twill !== 0 && Math.abs(s.twill) <= 8)) throw new Error("fabric twill must be an integer: 2 for 2×2 twill, 1 for plain weave, negative for the opposite diagonal");
-      return K.surface({ kind: "fabric", name: s.name, color: s.color, metal: s.metal, rough: +(0.95 - 0.6 * polish).toFixed(3), sheen, ...(polish > 0.6 ? { aniso: +Math.min(1, polish).toFixed(3) } : {}), ...(coat ? { coat, coat_even: 1 } : {}), game: s.game, on: [{ weave: s.thread, twill: s.twill, gap: s.gap, vary: s.slub, color: s.weft, bump: s.bump }] }).mat;
+      return K.surface({ kind: "fabric", name: s.name, color: s.color, metal: s.metal, rough: +(0.95 - 0.6 * polish).toFixed(3), sheen, ...(polish > 0.6 ? { aniso: +Math.min(1, polish).toFixed(3) } : {}), ...(coat ? { coat, coat_even: 1 } : {}), ...(s.soft && { soft: s.soft, soft_color: s.color, two_sided: true }), game: s.game, on: [{ weave: s.thread, twill: s.twill, gap: s.gap, vary: s.slub, color: s.weft, bump: s.bump }] }).mat;
     },
     saw: () => {},
   });
@@ -10730,7 +10518,7 @@ K.matters = {
   const FIRST = { ball: "radius", box: "size", lathe: "profile", plate: "outline", slab: "outline", limb: "path", tube: "path", ribbon: "path", loft: "sections", sheet: "lines", fill: "edges", words: "text", cloth: "size", panel: "base", dent: "base", press: "outline", fruit: "outline" };
   K.first = FIRST;
   const fits = (t, v) => {
-    if (t === "*" || v === undefined) return true;
+    if (t === "*" || v === undefined || K.ghost && (v === K.ghost || Number.isNaN(v))) return true;
     if (t === "n") return typeof v === "number" && Number.isFinite(v);
     if (t === "s") return typeof v === "string";
     if (t === "b") return typeof v === "boolean";
@@ -10765,7 +10553,7 @@ K.matters = {
     return row[b.length];
   };
   const near = K.nearWord = (w, list) => {
-    const sorted = (s) => [...s.toLowerCase()].sort().join(""), [best] = list.map((x) => [sorted(w) === sorted(x) ? 1 : apart(w.toLowerCase(), x.toLowerCase()), x]).sort((a, b) => a[0] - b[0]);
+    const sorted = (s) => [...s.toLowerCase()].sort().join(""), [best] = list.map((x) => [sorted(w) === sorted(x) && [...w].filter((c, i) => c.toLowerCase() !== x[i].toLowerCase()).length < 3 ? 1 : apart(w.toLowerCase(), x.toLowerCase()), x]).sort((a, b) => a[0] - b[0]);
     return best && best[0] <= Math.max(1, Math.floor(w.length / 3)) ? best[1] : list.find((x) => x.length > 2 && (w.startsWith(x) || x.startsWith(w)));
   };
   K.like = (w, list) => { const l = near(w, list); return l && l !== w ? " (did you mean " + l + "?)" : ""; };
@@ -10773,7 +10561,7 @@ K.matters = {
     const odd = Object.keys(o ?? {}).filter((k) => !list.includes(k));
     if (odd.length) throw new Error(who + " does not recognize " + odd.map((k) => k + K.like(k, list)).join(", ") + ". " + options);
   };
-  const NOTE = { r: "radius", h: "height", w: "width", t: "thick", color: "mat: { color }", colour: "mat: { color }", rough: "mat: { rough }", metal: "mat: { metal }", material: "mat", position: "use .at([x, y, z]) for placement", at: "use .at([x, y, z]) for placement", rotation: "use spin or lean when placing", segments: "segs", bevel: "round", points: "path or outline", thickness: "thick or depth", closed: "loop", smooth: "curve: true" };
+  const NOTE = { r: "radius", h: "height", w: "width", t: "thick", color: "mat: { color }", colour: "mat: { color }", rough: "mat: { rough }", metal: "mat: { metal }", glow: "mat: { glow }", sheen: "mat: { sheen }", alpha: "mat: { alpha }", glass: "of: \"glass\"", material: "mat", position: "use .at([x, y, z]) for placement", at: "use .at([x, y, z]) for placement", rotation: "use spin or lean when placing", segments: "segs", bevel: "round", points: "path or outline", thickness: "thick or depth", closed: "loop", smooth: "curve: true" };
   K.vet = (title, name, o, skip = []) => {
     const def = defs[title];
     if (!def) return;
@@ -11039,7 +10827,6 @@ K.matters = {
     return { angle: good.angle, from: c, to: d };
   };
   K.mountSay = (pts, scale = 1) => ({ holes: pts.length, ...(pts.length > 1 && { spacing: spans(pts).slice(0, 28).map(([, , x]) => +(x * scale).toFixed(6)) }) });
-  K.isMount = (x) => x instanceof Spot && many(x.how);
 })();
 
 "use strict";
@@ -11697,7 +11484,7 @@ K.matters = {
     },
     linen: {
       own: ["color", "thread"],
-      make: ({ color = "#cfc3ac", thread = 0.7 }) => API.fabric({ color, thread, slub: 0.22, gap: num(thread * 0.12), weft: shade(color, 0.72) }).cut().polish(0.06),
+      make: ({ color = "#cfc3ac", thread = 0.7 }) => API.fabric({ color, thread, slub: 0.22, gap: num(thread * 0.12), weft: shade(color, 0.72), soft: 0.5 }).cut().polish(0.06),
     },
     denim: {
       own: ["color", "thread"],
@@ -11709,7 +11496,7 @@ K.matters = {
     },
     paper: {
       own: ["color"],
-      make: ({ color = "#efe8da" }) => surface("paper", { name: "paper " + color, color, rough: 0.96, soft: 0.25, soft_color: color, on: [{ noise: [3, 4], color: shade(color, 0.94), mix: 0.5, bump: 0.05 }, { noise: [0.4, 2.2], color: shade(color, 0.88), mix: 0.4, bump: 0.03 }] }),
+      make: ({ color = "#efe8da" }) => surface("paper", { name: "paper " + color, color, rough: 0.96, soft: 0.5, soft_color: color, two_sided: true, on: [{ noise: [3, 4], color: shade(color, 0.94), mix: 0.5, bump: 0.05 }, { noise: [0.4, 2.2], color: shade(color, 0.88), mix: 0.4, bump: 0.03 }] }),
     },
     carPaint: {
       own: ["color", "flake"],
@@ -11766,7 +11553,7 @@ K.matters = {
     if (finish !== "polished" && finish !== "satin") throw new Error("mat." + name + " finish must be polished, satin, brushed or aged");
     return { name, color, metal: 1, rough: rough ?? (finish === "satin" ? 0.36 : name === "chrome" ? 0.05 : 0.16), coat: finish === "satin" ? 0 : 0.15 };
   };
-  const cloth = (kind, rough, metal, usual) => ({ color = usual } = {}) => ({ kind, name: kind + " " + color, color, metal, rough, aniso: 0.9, sheen: 0.04 });
+  const cloth = (kind, rough, metal, usual) => ({ color = usual } = {}) => ({ kind, name: kind + " " + color, color, metal, rough, aniso: 0.9, sheen: 0.04, soft: 0.9, soft_color: color, two_sided: true });
   const KINDS = {
     ...Object.fromEntries(Object.keys(METALS).map((k) => [k, metallic(k)])),
     satin: cloth("satin", 0.33, 0.55, "#d8c3a0"),
@@ -11930,7 +11717,7 @@ K.matters = {
   const { Piece, Selection } = K;
   const FIELDS = ["left", "right", "up", "down", "front", "back", "spin", "lean", "grow", "glow", "hide"], usual = 0.6;
   let tape = null;
-  const wired = K.wired = new Set();
+  const wired = new Set();
   (K.keyed ??= []).push(wired);
   const free = (p) => {
     p.freed = true;
@@ -12104,7 +11891,7 @@ K.matters = {
     return out;
   };
   Piece.prototype.frame = function ({ at = [0, 0, 0], up = [0, 1, 0], front = [0, 0, 1] } = {}) {
-    const m = K.Fr.basis(K.vec(up, "frame up"), K.vec(front, "frame front")), t = K.vec(at, "frame at");
+    const m = K.Fr.basis(K.vec(up, "frame up"), K.vec(front, "frame front")), t = K.vec(at, "frame at", "three numbers [x, y, z]");
     return this.place((me) => ({ m, t, s: me.size, flip: me.flip }), "reposition");
   };
 })();
@@ -14293,6 +14080,21 @@ K.matters = {
     list.forEach((p) => { relate(p, "require", { name, tolerance }, refs); needs.push(p); });
     return who;
   };
+  const join = (a, b) => ({ lo: a.lo.map((v, i) => Math.min(v, b.lo[i])), hi: a.hi.map((v, i) => Math.max(v, b.hi[i])) }), wide = (b) => V.len(V.sub(b.hi, b.lo));
+  const swallows = (p, mid) => {
+    const [h] = K.castOn(p, [[...V.had(Fr.pointBack(p.world(), mid), p.stretch.map((k) => 1 / k)), 0, -1, 0]]);
+    return h && h.n[1] < 0 && K.matsOf(p).map(K.specOf).every((s) => !(s?.clear > 0.05) && (s?.alpha ?? 1) === 1);
+  };
+  K.outsized = (skip = () => false) => {
+    const all = K.roots().flatMap(K.leavesOf), l = all.filter((p) => !skip(p)).map((p) => { const b = K.box(p); return { p, b, size: wide(b) }; }).sort((a, b) => b.size - a.size), rest = [];
+    for (let i = l.length - 1; i > 0; i--) rest[i] = rest[i + 1] ? join(rest[i + 1], l[i].b) : l[i].b;
+    for (let k = 1; k < l.length && k <= all.length / 2; k++) {
+      const r = rest[k], whole = wide(r), big = l.slice(0, k), mid = V.mul(V.add(r.lo, r.hi), 0.5);
+      if (!(l[k - 1].size > whole * 12) || !big.every(({ p, b }) => !p.afloat && !p.through && [0, 1, 2].every((i) => b.lo[i] < r.hi[i] && b.hi[i] > r.lo[i]) && swallows(p, mid))) continue;
+      const { p, size } = big[0];
+      throw K.sited(new Error(K.say(p) + " is " + +size.toPrecision(3) + " m across, but the other " + (all.length - k) + " pieces together only " + +whole.toPrecision(3) + " m. Check its numbers, they are in meters"), p);
+    }
+  };
   K.tellNeeds = () => {
     if (!needs.length) return;
     const { issues } = K.verify([...new Set(needs)], { contact: false });
@@ -16466,8 +16268,8 @@ K.matters = {
   };
   const home = (w) => lay(w, [usual(w)], { tau: 2.5, most: 1.2e6 });
   const flush = K.flush;
-  K.flush = () => {
-    flush();
+  K.flush = (bare) => {
+    flush(bare);
     if (!K.worlds.length || asked() || K.testing) return;
     if (engine.call("__asked", null).web) return void engine.call("__world", { op: "here", worlds: K.worlds.map((w) => (w.drawn ??= w.sketch())) });
     for (const w of K.worlds) {
@@ -16530,10 +16332,14 @@ K.matters = {
     }
     return out;
   };
+  const nearby = (w) => {
+    const [x, , z] = w.start?.eye ?? [0, 0, 0], far = (s) => Math.hypot(s.x - x, s.z - z);
+    return [...new Set(w.sites.filter((s) => far(s) < 400).sort((a, b) => (b.pad > 0) - (a.pad > 0) || far(a) - far(b)).map((s) => s.kind))].slice(0, 4);
+  };
   K.worldAsk = ({ op, world, tiles, boxes: all }) => {
     const w = world == null ? K.worlds[0] : K.worlds.find((x) => x.name === world);
     if (!w) throw new Error("No world named " + world + ". Available: " + K.worlds.map((x) => x.name).join(", "));
-    if (op === "plan") return { name: w.name, size: w.size, cell: w.cell, step: w.step, top: w.top, seed: w.seed, sea: w.sea, start: w.start && { eye: w.start.eye, look: w.start.look }, kinds: Object.keys(w.kinds), sites: w.sites.filter((s) => s.make).map((s) => s.kind), fill: !!w.fill, texture: w.texture, sketch: w.sketch(), ...(all && { boxes: boxes(w) }) };
+    if (op === "plan") return { name: w.name, size: w.size, cell: w.cell, step: w.step, top: w.top, seed: w.seed, sea: w.sea, start: w.start && { eye: w.start.eye, look: w.start.look }, near: nearby(w), kinds: Object.keys(w.kinds), sites: w.sites.filter((s) => s.make).map((s) => s.kind), fill: !!w.fill, texture: w.texture, sketch: w.sketch(), ...(all && { boxes: boxes(w) }) };
     tell("tiles", tiles.map((t) => tile(w, ...t)), { world: w.name });
     return null;
   };
@@ -16637,50 +16443,77 @@ K.matters = {
 (() => {
   const asked = engine.call("__asked", null).gather;
   if (!asked) return;
-  const { Piece, Spot, Point } = K, found = [], lost = new Set(), adrift = new WeakSet(), SKIP = {}, until = performance.now() + 4000;
-  const WORDING = /does not recognize|has no option/;
-  const ghost = new Proxy(() => {}, {
-    get: (_, k) => (k === Symbol.toPrimitive ? () => NaN : k === Symbol.iterator ? () => Array(8).fill(ghost)[Symbol.iterator]() : k === "then" ? undefined : ghost),
-    apply: () => ghost, construct: () => ghost, set: () => true, getPrototypeOf: () => Piece.prototype,
+  const { Piece, Spot, Point } = K, found = [], lost = new Set(), adrift = new WeakSet(), stub = new WeakSet(), SKIP = {}, until = performance.now() + 4000;
+  const LONG = ["tube", "limb", "ribbon"], WORDING = /does not recognize|has no option/;
+  let inside = false, reads = 0;
+  const ghost = K.ghost = new Proxy(() => {}, {
+    get(_, k) {
+      if (++reads > 1e5 || performance.now() > until) throw SKIP;
+      return k === Symbol.toPrimitive ? () => NaN : k === Symbol.iterator ? () => Array(8).fill(ghost)[Symbol.iterator]() : k === "then" ? undefined : ghost;
+    },
+    apply: (_, __, args) => (lure(args), ghost), construct: () => ghost, set: () => true, getPrototypeOf: () => Piece.prototype,
   });
   const any = (x, test, deep = 0) => test(x) || deep < 4 && x !== ghost && (Array.isArray(x) || K.isPlain(x)) && Object.values(x).some((v) => any(v, test, deep + 1));
   const spoilt = (x) => x === ghost || found.length > 0 && Number.isNaN(x) || typeof x === "string" && lost.has(x);
   const loose = (x) => adrift.has(x instanceof Spot ? x.piece : x instanceof Piece ? x : SKIP);
-  const stub = new WeakSet(), made = (x, like) => { adrift.add(x); if (like) stub.add(x); return x; };
-  let inside = false;
+  const made = (x, like) => { adrift.add(x); if (like) stub.add(x); return x; };
+  const unknown = (e) => e instanceof Error && / is not (defined|a function)$/.test(e.message) && !e.stack.split("\n")[1].includes("engine:");
+  const outside = (f) => {
+    const was = inside;
+    inside = false;
+    try { return f(); } finally { inside = was; }
+  };
+  const lure = (args) => {
+    for (const f of args) if (typeof f === "function" && f !== ghost && !K.factoryModel(f)) {
+      try { outside(() => f(ghost, ghost, ghost, ghost)); } catch (e) { if (unknown(e)) throw e; }
+    }
+  };
+  const box = API.box, spare = (name) => made(box(name, { size: 0.1, mat: { color: "#888888" }, float: true, through: true }), true);
+  const swap = (x) => (x === ghost ? spare("unknown") : Array.isArray(x) ? x.map(swap) : x);
+  const words = (title, name, args) => {
+    const main = K.first[title], o = args.find((x, i) => i > 0 && K.isPlain(x)) ?? {};
+    try { K.vet(title, name, main && !(main in o) ? { [main]: ghost, ...o } : o); } catch (e) { found.push(e); }
+  };
   const guard = (fn, naming) => function (...args) {
     if (inside) return fn.apply(this, args);
     if (performance.now() > until) throw SKIP;
-    const name = naming && typeof args[0] === "string" ? args[0] : null, back = (e) => {
-      if (e && e !== SKIP && (WORDING.test(e.message) || ![this, ...args].some((x) => any(x, loose)))) found.push(e);
+    const shape = K.defs[naming]?.shape, name = naming && typeof args[0] === "string" ? args[0] : null, back = (e) => {
+      const own = e instanceof TypeError && e.stack.split("\n")[1]?.includes("engine:");
+      if (e && e !== SKIP && !(own && found.length) && (WORDING.test(e.message) || ![this, ...args].some((x) => any(x, loose)))) found.push(e);
       if (this instanceof Piece) {
         if (e) this.how = undefined;
         return made(this);
       }
-      if (!naming) return ghost;
-      if (e && e !== SKIP && K.defs[naming]?.shape) return made(spare(name ?? naming), true);
+      if (shape) {
+        const path = args.flatMap((x) => [x, x?.path]).find((x) => x !== ghost && Array.isArray(x)) ?? [];
+        try { K.points(path.filter((x) => !any(x, spoilt)), "“" + (name ?? naming) + "” path"); } catch (x) { if (LONG.includes(naming)) found.push(x); }
+        return spare(name ?? naming);
+      }
       if (name) lost.add(name);
       return ghost;
     };
-    if ((name ? args.slice(1) : args).some((x) => any(x, spoilt))) return back();
+    const bad = () => (name ? args.slice(1) : args).some((x) => any(x, spoilt));
+    if (bad()) {
+      lure(args);
+      if (shape) return words(naming, name, args), back();
+      args = args.map(swap);
+      if (bad()) return back();
+    }
     const call = (f) => (...l) => {
-      inside = false;
-      try {
-        const r = f(...l);
-        if (any(r, spoilt)) throw SKIP;
-        return r;
-      } finally {
-        inside = true;
-      }
+      const r = outside(() => f(...l));
+      if (any(r, spoilt)) throw SKIP;
+      return r;
     };
     inside = true;
+    const had = K.all.length;
     try {
       const r = fn.apply(this, args.map((x) => (typeof x === "function" && !K.factoryModel(x) ? call(x) : x)));
-      if (r === this && r.how) K.glance(() => r.world());
+      if (r === this && r?.how) K.glance(() => r.world());
       if (r instanceof Piece) return r !== this && [this, ...args].some((x) => any(x, loose)) ? made(r, stub.has(this) || args.some((x) => any(x, (y) => stub.has(y)))) : r;
       return stub.has(this) && !(r instanceof Spot) ? ghost : r;
     } catch (e) {
-      if (e instanceof Error && / is not (defined|a function)$/.test(e.message) && !e.stack.split("\n")[1].includes("engine:")) throw e;
+      if (unknown(e)) throw e;
+      K.all.slice(had).forEach((p) => adrift.add(p));
       return back(e);
     } finally {
       inside = false;
@@ -16694,7 +16527,6 @@ K.matters = {
     }
     return on;
   };
-  const box = API.box, spare = (name) => box(name, { size: 0.1, mat: { color: "#888888" }, float: true, through: true });
   for (const k of ["width", "height", "depth"]) {
     const was = Object.getOwnPropertyDescriptor(Piece.prototype, k)?.get;
     if (was) Object.defineProperty(Piece.prototype, k, { get() { return !inside && stub.has(this) ? ghost : was.call(this); }, configurable: true });
@@ -16703,12 +16535,14 @@ K.matters = {
   wrap(API, Object.getOwnPropertyNames(API), (k) => K.defs[k]?.shape || ["group", "rope", "chain", "pour", "splash"].includes(k));
   for (const k of ["settle", "simulate"]) API[k] = () => ghost;
   for (const c of [Piece, Spot, Point]) wrap(c.prototype, Object.getOwnPropertyNames(c.prototype));
-  for (const k of asked.names) {
-    API[k] ??= ghost;
+  for (const [k, like] of Object.entries(asked.names)) {
+    API[k] ??= like && API[like] || ghost;
     globalThis[k] ??= API[k];
   }
-  for (const k of asked.methods) Piece.prototype[k] ??= function () { return adrift.add(this), this; };
-  K.end = () => {};
+  for (const [k, like] of Object.entries(asked.methods)) Piece.prototype[k] ??= function (...args) { return like ? this[like](...args) : made(this); };
+  K.end = () => {
+    try { K.glance(() => K.outsized((p) => adrift.has(p))); } catch (e) { if (e.sited) found.push(e); }
+  };
   K.gathered = () => found.map((e) => e.stack || String(e));
 })();
 
