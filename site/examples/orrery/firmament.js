@@ -1,4 +1,5 @@
-import { pi, tau, seq, polar, blank, cast, skin, turn, band, rolled, stud, cap, offset, strip, star } from './turning.js'
+import { cast } from './cast.js'
+import { pi, tau, seq, polar, blank, skin, turn, band, rolled, stud, cap, offset, strip, star } from './turning.js'
 
 function moon(p, phase) {
   const night = blank(), crescent = blank(), gold = blank(), ticks = blank()

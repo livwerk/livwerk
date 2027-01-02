@@ -20,7 +20,8 @@ const links = computed(() => [
     <div class="page flex min-h-(--ui-header-height) flex-wrap items-center gap-x-4 lg:gap-x-8">
       <NuxtLink :to="localePath('/')" class="wide py-2 text-[1.35rem] font-bold text-highlighted"><img src="/mark.svg" width="30" height="30" alt="" class="me-2 inline-block align-middle" />{{ brand.name }}</NuxtLink>
       <nav :aria-label="t('nav.main')" class="order-last -mx-2 flex basis-full flex-wrap md:order-none md:basis-auto">
-        <NuxtLink v-for="l in links" :key="l.to" :to="l.to" class="flex min-h-10 items-center rounded-lg px-1.5 text-[0.81rem] min-[370px]:px-2 min-[370px]:text-sm md:px-3 md:text-[0.9375rem] text-muted hover:text-highlighted" :class="route.path.startsWith(l.to) && 'bg-elevated font-semibold text-highlighted!'">{{ l.label }}</NuxtLink>
+        <NuxtLink v-for="l in links" :key="l.to" :to="l.to" class="flex min-h-10 items-center rounded-lg px-1 text-[0.81rem] min-[370px]:px-1.5 min-[370px]:text-sm md:px-3 md:text-[0.9375rem] text-muted hover:text-highlighted" :class="route.path.startsWith(l.to) && 'bg-elevated font-semibold text-highlighted!'">{{ l.label }}</NuxtLink>
+        <a :href="brand.repo" class="flex min-h-10 items-center gap-2 rounded-lg px-1 text-muted hover:text-highlighted min-[370px]:px-1.5 md:px-3 md:text-[0.9375rem]" :aria-label="t('nav.github')"><GithubMark class="size-[1.15rem]" /><span class="hidden lg:inline">{{ t('nav.github') }}</span></a>
       </nav>
       <div class="ms-auto flex items-center gap-1">
         <UButton class="rounded-lg bg-muted" icon="i-lucide-search" size="md" :aria-label="t('search.open')" @click="search = true">

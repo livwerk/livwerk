@@ -1,0 +1,11 @@
+{
+  "name": "orrery",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "livwerk": {
+    "entry": "./main.livwerk.js"
+  }
+}
