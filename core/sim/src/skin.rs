@@ -23,7 +23,7 @@ struct Block {
     far: Vec<f32>,
 }
 
-pub fn wrap(x: &[V3], v: Option<&[V3]>, size: &[f32], d: f32, cell: f32) -> Sheet {
+pub fn wrap(x: &[V3], size: &[f32], d: f32, cell: f32) -> Sheet {
     let reach = d * 2.1;
     let key = |p: V3| p.map(|c| (c / cell).floor() as i32);
     let mut owns: BTreeMap<[i32; 3], Vec<u32>> = BTreeMap::new();
@@ -75,16 +75,7 @@ pub fn wrap(x: &[V3], v: Option<&[V3]>, size: &[f32], d: f32, cell: f32) -> Shee
         any.then_some(Block { at: *at, far })
     });
     let blocks: Vec<Block> = blocks.into_iter().flatten().collect();
-    let mut s = mesh(&blocks, cell);
-    if let Some(v) = v {
-        let grid = crate::grid::Grid::new(x, d * 1.5);
-        s.vel = s.pos.iter().map(|p| {
-            let (mut s, mut w) = ([0f32; 3], 0f32);
-            grid.near(*p, d * 1.5, |i| { let g = bump(dist(*p, x[i as usize]) / (d * 1.5)); s = madd(s, v[i as usize], g); w += g; });
-            if w > 1e-6 { mul(s, 1.0 / w) } else { [0.0; 3] }
-        }).collect();
-    }
-    s
+    mesh(&blocks, cell)
 }
 
 struct Patch {

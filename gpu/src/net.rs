@@ -1,4 +1,5 @@
 use super::run::device;
+use engine_core_mesh::v::V3;
 use std::collections::HashMap;
 use wgpu::util::DeviceExt;
 
@@ -166,4 +167,29 @@ impl Net {
         go(&self.store, &end, (w, h));
         Ok(())
     }
+}
+
+pub struct Still<'a> {
+    pub size: (u32, u32),
+    pub irr: &'a [V3],
+    pub normal: &'a [V3],
+    pub albedo: &'a [V3],
+    pub behind: &'a [V3],
+    pub scale: f32,
+}
+
+pub fn still(a: &Still) -> Result<Vec<V3>, String> {
+    let gpu = device()?;
+    let dev = &gpu.device;
+    let (w, h) = a.size;
+    let net = Net::new(w, h)?;
+    let held = |v: &[V3]| crate::film_kit::store(dev, "still", &crate::film_kit::raw(v.iter().map(|c| [c[0], c[1], c[2], 0.0])));
+    let (irr, nrm, alb, back) = (held(a.irr), held(a.normal), held(a.albedo), held(a.behind));
+    let out = dev.create_buffer(&wgpu::BufferDescriptor { label: Some("still.out"), size: (w * h) as u64 * 16, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC, mapped_at_creation: false });
+    let mut enc = dev.create_command_encoder(&Default::default());
+    net.run(&mut enc, &irr, &nrm, &alb, &back, a.scale, &out)?;
+    gpu.queue.submit([enc.finish()]);
+    let b = crate::film_kit::fetch(gpu, &[&out])?;
+    let f = |b: &[u8]| f32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+    Ok(b[0].chunks_exact(16).map(|p| [f(p), f(&p[4..]), f(&p[8..])]).collect())
 }
