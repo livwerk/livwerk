@@ -1,23 +1,12 @@
 use crate::args;
 use crate::bool_class::Op;
-use crate::bool_solid::SAME;
+use crate::boolean::{at, broken, torn};
 use crate::cmd_mesh::{brief, solid};
 use crate::csg::{Ask, Fail, run};
 use crate::stage::stage;
 use engine_api::{ApiError, Registry, Value, json};
 use engine_core_mesh::v::*;
-use engine_core_mesh::{Mesh, topo};
-
-fn torn(m: &Mesh) -> V3 {
-    let w = topo::weld(&m.pos, SAME);
-    let mut e: Vec<(u32, u32)> = (0..m.nt()).flat_map(|t| { let c = m.tri(t).map(|v| w.class[v]); [0, 1, 2].map(|k| (c[k].min(c[(k + 1) % 3]), c[k].max(c[(k + 1) % 3]))) }).collect();
-    e.sort_unstable();
-    e.chunk_by(|a, b| a == b).find(|l| l.len() != 2).map_or(m.bounds().0, |l| mul(add(m.pos[w.rep[l[0].0 as usize] as usize], m.pos[w.rep[l[0].1 as usize] as usize]), 0.5))
-}
-
-fn at(p: V3) -> String {
-    format!("[{:.4}, {:.4}, {:.4}]", p[0], p[1], p[2])
-}
+use engine_core_mesh::Mesh;
 
 fn fillet(ctx: &mut engine_api::Ctx, a: &Value) -> Result<Value, ApiError> {
     use crate::fillet::{Ground, along, chains, far};
@@ -95,11 +84,7 @@ pub fn register(reg: &mut Registry) {
             Ok(r) => r,
             Err(Fail::Open(0, p)) if ask.round + ask.chamfer == 0.0 => {
                 open = json!({"id": id, "at": p});
-                let mut m = ob.mesh.clone();
-                for b in &with {
-                    m = crate::boolean::boolean(&m, b, op, ask.crease.unwrap_or(40.0));
-                }
-                (m, Default::default())
+                (with.iter().fold(ob.mesh.clone(), |m, b| crate::boolean::sheets(&m, b, op, ask.crease.unwrap_or(40.0))), Default::default())
             }
             Err(Fail::Open(i, p)) => return Err(ApiError::new("open", format!("{} is not closed, so boolean operations fail: open edges near {}", who(i), at(p))).with("who", json!(i)).with("at", json!(p)).hint("Make it solid first: thicken sheets with mesh.solidify and close the outline")),
             Err(Fail::Rim(p)) => {
@@ -115,8 +100,7 @@ pub fn register(reg: &mut Registry) {
         }
         let shape = solid(&out);
         if open.is_null() && !out.idx.is_empty() && shape["closed"] != true {
-            let p = torn(&out);
-            return Err(ApiError::new("boolean", format!("{id} and {} do not give a closed result: broken near {}", names.join(", "), at(p))).with("at", json!(p)).hint("Move or scale one of them by more than 1 mm so they clearly intersect"));
+            return Err(broken(&format!("{id} with {}", names.join(", ")), &out, "Move or scale one of them by more than 1 mm so they clearly intersect"));
         }
         let ob = st.obj_mut(&id)?;
         ob.mesh = out;

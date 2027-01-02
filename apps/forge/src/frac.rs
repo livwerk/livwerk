@@ -1,4 +1,5 @@
 use crate::boolean::{Op, boolean};
+use engine_api::ApiError;
 use engine_core_base::fm;
 use engine_core_mesh::Mesh;
 use engine_core_mesh::noise::Rng;
@@ -103,7 +104,7 @@ fn seeds(m: &Mesh, n: usize, focus: Option<V3>, seed: u32) -> Vec<V3> {
     out
 }
 
-pub fn shatter(m: &Mesh, n: usize, focus: Option<V3>, seed: u32, inner: &str, tile: f32) -> Vec<Mesh> {
+pub fn shatter(id: &str, m: &Mesh, n: usize, focus: Option<V3>, seed: u32, inner: &str, tile: f32) -> Result<Vec<Mesh>, ApiError> {
     let (lo, hi) = m.bounds();
     let pad = dist(lo, hi) * 0.05 + 1e-3;
     let (lo, hi) = (sub(lo, [pad; 3]), add(hi, [pad * 1.013; 3]));
@@ -122,14 +123,14 @@ pub fn shatter(m: &Mesh, n: usize, focus: Option<V3>, seed: u32, inner: &str, ti
             faces = clip(faces, mul(add(p, q), 0.5), norm(sub(q, p)));
         }
         if faces.len() < 4 {
-            return Vec::new();
+            return Ok(Vec::new());
         }
-        let r = boolean(m, &solid(&faces, inner, tile), Op::Intersect, 30.0);
+        let r = boolean(&format!("Breaking {id}"), m, &solid(&faces, inner, tile), Op::Intersect, 30.0)?;
         if r.nt() == 0 {
-            return Vec::new();
+            return Ok(Vec::new());
         }
         let (part, k) = engine_core_mesh::select::parts(&r);
-        (0..k).map(|c| engine_core_mesh::select::take(&r, &part.iter().map(|x| *x as usize == c).collect::<Vec<bool>>())).filter(|s| s.volume().abs() > whole * 2e-5).collect::<Vec<Mesh>>()
+        Ok((0..k).map(|c| engine_core_mesh::select::take(&r, &part.iter().map(|x| *x as usize == c).collect::<Vec<bool>>())).filter(|s| s.volume().abs() > whole * 2e-5).collect::<Vec<Mesh>>())
     });
-    found.into_iter().flatten().collect()
+    Ok(found.into_iter().collect::<Result<Vec<_>, ApiError>>()?.concat())
 }
