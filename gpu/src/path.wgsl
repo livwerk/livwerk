@@ -287,7 +287,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
             }
             ss = clamp(m.e.z, 0.0, 1.0);
             at = s.p + ng * lift;
-            lo = Lobes(n, ng, -d, max(cos_in, 1e-4), fine, f0, p_spec, kd * (1.0 - ss), (1.0 - p_spec) * (1.0 - ss), sheen, sr, ks, m.g.w, m.f.w, s.p + ng * (-lift), side);
+            lo = Lobes(n, ng, -d, max(cos_in, 1e-4), fine, f0, p_spec, kd * (1.0 - ss), (1.0 - p_spec) * (1.0 - ss), sheen, sr, ks, m.g.w, m.f.w, s.p + ng * (-lift), side, m.f.xyz);
         }
         var tint = tone;
         var lost = false;
@@ -349,7 +349,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
                 let w = sheen_fcos(n, lo.v, d, lo.sr) * PI / (c * max(1.0 - p_spec, 1e-3) * max(1.0 - ss, 1e-3));
                 diffuse += lo.sheen * w;
             }
-            thr = thr * diffuse;
+            thr = thr * select(diffuse, diffuse * m.f.xyz, back);
             o = select(at, s.p + ng * (-lift), back);
             break;
         }

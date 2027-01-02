@@ -250,7 +250,7 @@ impl<'a> Shot<'a> {
             let p_spec = if se + de > 0.0 { (se / (se + de)).clamp(0.04, 1.0) } else { 1.0 };
             let ss = if m.sss > 0.0 { m.sss.min(1.0) } else { 0.0 };
             let at = madd(s.p, ng, lift);
-            let lo = Lobes { n, ng, v: mul(d, -1.0), nv: cos_in.max(1e-4), a: fine, side, wide, f0, p_spec, diff: mul(kd, 1.0 - ss), p_diff: (1.0 - p_spec) * (1.0 - ss), sheen: m.sheen, sr: m.sheen_rough, ks, env: m.env_gain, thin: m.thin, back: madd(s.p, ng, -lift), fur: None };
+            let lo = Lobes { n, ng, v: mul(d, -1.0), nv: cos_in.max(1e-4), a: fine, side, wide, f0, p_spec, diff: mul(kd, 1.0 - ss), p_diff: (1.0 - p_spec) * (1.0 - ss), sheen: m.sheen, sr: m.sheen_rough, ks, env: m.env_gain, thin: m.thin, tone: m.tone, back: madd(s.p, ng, -lift), fur: None };
             rgb = add(rgb, vmul3(thr, self.nee(at, &lo, true, r)));
             inside = None;
             if r.f32() < p_spec {
@@ -280,7 +280,7 @@ impl<'a> Shot<'a> {
                         let w = crate::sheen::fcos(n, lo.v, d, m.sheen_rough) * fm::PIF / (c * (1.0 - p_spec).max(1e-3) * (1.0 - ss).max(1e-3));
                         diffuse = add(diffuse, mul(m.sheen, w));
                     }
-                    thr = vmul3(thr, diffuse);
+                    thr = vmul3(thr, if back { vmul3(diffuse, m.tone) } else { diffuse });
                     o = if back { madd(s.p, ng, -lift) } else { at };
                     pm = lo.pdf(d);
                 }
