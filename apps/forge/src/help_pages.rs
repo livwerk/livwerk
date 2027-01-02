@@ -31,6 +31,7 @@ pub const PAGES: &[(&str, &str, u32)] = &[
     ("film", include_str!("pages/film.md"), PAGE),
     ("edit", include_str!("pages/edit.md"), PAGE),
     ("styles", include_str!("pages/styles.md"), PAGE),
+    ("light", include_str!("pages/light.md"), PAGE),
     ("fur", include_str!("pages/fur.md"), PAGE),
     ("sky", include_str!("pages/sky.md"), PAGE),
     ("land", include_str!("pages/land.md"), PAGE),
@@ -48,7 +49,7 @@ pub struct Part {
     pub text: &'static str,
 }
 
-fn wants(text: &'static str) -> (&'static str, &'static str) {
+fn cut(text: &'static str) -> (&'static str, &'static str) {
     text.strip_prefix("<!--").and_then(|t| t.split_once("-->\n")).map_or(("", text), |(w, t)| (w, t.trim_start()))
 }
 
@@ -60,7 +61,7 @@ static WANTS: LazyLock<BTreeMap<&str, String>> = LazyLock::new(|| {
     let own = [("commands", "groups"), ("all", "groups"), ("topic", "topics"), ("kit ware", "examples")].map(|(k, v)| (k, v.to_string()));
     let pages = PAGES.iter().flat_map(|p| {
         let at = |w: &'static str, to: String| phrases(w).map(move |k| (k, to.clone())).collect::<Vec<_>>();
-        at(wants(p.1).0, p.0.into()).into_iter().chain(parts(p.1).flat_map(move |s| at(s.wants, format!("{} {}", p.0, s.key))))
+        at(cut(p.1).0, p.0.into()).into_iter().chain(parts(p.1).flat_map(move |s| at(s.wants, format!("{} {}", p.0, s.key))))
     });
     pages.filter(|x| text(x.0).is_none()).chain(own).collect()
 });
@@ -69,25 +70,29 @@ pub fn alias(key: &str) -> &str {
     WANTS.get(key).map_or(key, String::as_str)
 }
 
+pub fn wants(word: &str) -> bool {
+    WANTS.contains_key(word) || text(word).is_some()
+}
+
 pub fn wanted() -> impl Iterator<Item = &'static str> {
     WANTS.keys().copied()
 }
 
 pub fn text(page: &str) -> Option<&'static str> {
-    PAGES.iter().find(|p| p.0 == page).map(|p| wants(p.1).1)
+    PAGES.iter().find(|p| p.0 == page).map(|p| cut(p.1).1)
 }
 
 pub fn parts(text: &'static str) -> impl Iterator<Item = Part> {
     text.split("\n## ").skip(1).filter_map(|s| {
         let (head, text) = s.split_once('\n')?;
         let (key, about) = head.split_once(": ")?;
-        let (wants, text) = wants(text);
+        let (wants, text) = cut(text);
         Some(Part { key, about, wants, text: text.trim() })
     })
 }
 
 fn head(text: &'static str) -> &'static str {
-    wants(text).1.split("\n## ").next().unwrap_or(text).trim_end()
+    cut(text).1.split("\n## ").next().unwrap_or(text).trim_end()
 }
 
 fn stem(w: &str) -> String {
@@ -108,7 +113,7 @@ pub fn seek(ask: &str) -> Vec<(String, &'static str)> {
     let ask: BTreeSet<String> = stems(ask).into_iter().collect();
     let units: Vec<(String, &str, Vec<Vec<String>>, BTreeSet<String>, BTreeSet<String>)> = PAGES.iter().flat_map(|p| {
         let title = head(p.1).lines().next().unwrap_or_default();
-        let lead = (p.0.to_string(), title.split_once(": ").map_or(title.trim_start_matches("# "), |x| x.1), wants(p.1).0, head(p.1));
+        let lead = (p.0.to_string(), title.split_once(": ").map_or(title.trim_start_matches("# "), |x| x.1), cut(p.1).0, head(p.1));
         [lead].into_iter().chain(parts(p.1).map(move |s| (format!("{} {}", p.0, s.key), s.about, s.wants, s.text)))
     }).map(|(key, about, wants, text)| {
         let title = stems(&format!("{key} {about}")).into_iter().collect();

@@ -36,7 +36,7 @@ livwerk.file.save({ path: "out/block.stl", units: "mm" })
 - Repeated pieces: `crowd` or `.instance()` before cutting detail.
 
 ## render: finished pictures
-<!-- rendering; picture; photo of the model; screenshot; image -->
+<!-- rendering; picture; photo of the model; screenshot; image; still picture; save one picture; single image; camera angle of a picture -->
 
 ```js
 import { lathe, render } from "livwerk"

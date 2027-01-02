@@ -1,4 +1,4 @@
-<!-- island; erosion; hills; mountain; valley; cliff; grass -->
+<!-- island; erosion; hills; mountain; valley; cliff; grass; meadow; field; grass field; green hills -->
 # Land: eroded hills, islands, valleys and cliffs
 
 land(name, options) makes one piece of ground with slopes cut by running water, and colors it: rock on steep faces, grass, sand near the sea, snow on top. For worlds of several kilometers use world() instead (help worlds).

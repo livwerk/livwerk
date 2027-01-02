@@ -16,7 +16,7 @@ type Rim = [radius: number, height: number] | { radius: number; height: number; 
 type Hex = `#${string}` | [r: number, g: number, b: number];
 type MM = number | [number, number];
 interface Layer { noise?: MM; grid?: MM; drip?: MM; top?: number; foot?: number; hollow?: number; edge?: number; from?: Many<string | Piece>; off?: boolean; color?: Hex | Hex[]; mix?: number; bump?: number; rough?: number; metal?: number; amount?: number; gap?: number; shift?: number; vary?: number; turn?: number; seed?: number }
-interface Skin { name?: string; color?: Hex; metal?: number; rough?: number; coat?: number; coat_rough?: number; clear?: number; ior?: number; alpha?: number; sheen?: number | Hex; soft?: number; soft_color?: Hex; glow?: Hex | { color?: Hex; temperature?: number; power?: number }; strand?: boolean; two_sided?: boolean; on?: Layer | Layer[]; tile?: number; seed?: number; size?: number; each?: { color?: number; rough?: number }; game?: Record<string, number | number[]> }
+interface Skin { name?: string; color?: Hex; metal?: number; rough?: number; coat?: number; coat_rough?: number; clear?: number; ior?: number; alpha?: number; sheen?: number | Hex; soft?: number; soft_color?: Hex; glow?: number | true | Hex | { color?: Hex; temperature?: number; power?: number }; strand?: boolean; two_sided?: boolean; on?: Layer | Layer[]; tile?: number; seed?: number; size?: number; each?: { color?: number; rough?: number }; game?: Record<string, number | number[]> }
 interface Worn { readonly mat: string; with(o: Skin): Worn }
 type Look = Skin | { mat: string } | ((o?: object) => { mat: string }) | Stock<any, any> | Hewn;
 interface Hit { point: V3; normal: V3; distance: number; piece: string }
@@ -339,7 +339,7 @@ declare function cast(o?: CastSpec): Stock<CastSpec>;
 declare function porous(o?: PoreSpec): Stock<PoreSpec, SlabCutSpec>;
 interface MetalSpec { color?: Hex; patina?: Hex; feed?: number; line?: number; seed?: number }
 declare function metal(o?: MetalSpec): Stock<MetalSpec>;
-interface FabricSpec { name?: string; color?: Hex; thread?: number; weft?: Hex; twill?: number; gap?: number; slub?: number; bump?: number; metal?: number; game?: Record<string, number | number[]> }
+interface FabricSpec { name?: string; color?: Hex; thread?: number; weft?: Hex; twill?: number; gap?: number; slub?: number; bump?: number; metal?: number; soft?: number; game?: Record<string, number | number[]> }
 declare function fabric(o?: FabricSpec): Stock<FabricSpec, LaySpec>;
 interface HideSpec { name?: string; color?: Hex; grain?: number; bump?: number; vary?: number; game?: Record<string, number | number[]> }
 declare function hide(o?: HideSpec): Stock<HideSpec, {}>;

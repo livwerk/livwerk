@@ -52,7 +52,7 @@ lathe("shade", { profile: [[0.05, 0.1], [0.09, 0], [0.087, 0], [0.047, 0.1], [0.
 ```
 
 ## path: pipes, cables, branches, ribbons
-<!-- pipe; cable; wire; branch; handle; noodle -->
+<!-- pipe; cable; wire; branch; handle; noodle; bar between two legs; join two pieces with a bar; stretcher; crossbar -->
 
 ```
 tube    sag: hang a two-point path. curve: false keeps corners. loop: true closes a path with a section
