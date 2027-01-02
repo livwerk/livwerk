@@ -49,23 +49,23 @@
     return { all, spot: null };
   };
   const reach = (all, d) => all.reduce((m, p) => { const f = p.world(); return Math.max(m, V.dot(f.t, d) + f.s * p.sup(Fr.dirBack(f, d))); }, -Infinity);
-  K.angles = (from) => (Array.isArray(from) ? from : angles(from, "from"));
+  K.angles = (from, who = "from") => (Array.isArray(from) ? from : angles(from, who));
   const angles = (from, who) => {
     const NAMED = { front: [0, 0], left: [90, 0], right: [-90, 0], back: [180, 0], top: [0, 89] };
     if (from === undefined) return [25, 12];
     if (typeof from === "string") {
-      if (!NAMED[from]) throw new Error(who + " from must be front, left, right, back, top or angles in degrees like { left: 30, up: 10 }");
+      if (!NAMED[from]) throw new Error(who + " must be front, left, right, back, top or angles in degrees like { left: 30, up: 10 }");
       return NAMED[from];
     }
     let [az, el] = [0, 0];
-    for (const [k, , v] of K.wordsOf(from, who + " from")) {
+    const words = K.wordsOf(from, who), ahead = words.reduce((s, [k, , v]) => s + (k === "front" ? v : k === "back" ? -v : 0), 0);
+    for (const [k, , v] of words) {
       if (k === "left" || k === "ownRight") az += v;
       else if (k === "right" || k === "ownLeft") az -= v;
       else if (k === "up" || k === "top") el += v;
       else if (k === "down" || k === "bottom") el -= v;
-      else throw new Error(who + " from is relative to the front: { left: 30, up: 10 }. For a rear view use { left: 160 }");
     }
-    return [az, API.clamp(el, -89, 89)];
+    return [ahead ? API.atan2d(az, ahead) : az, API.clamp(el, -89, 89)];
   };
 
   const filled = ({ frame = "full" }, who) => {
@@ -74,7 +74,7 @@
     return fill;
   };
   const stateOf = (v, s, aspect, who) => {
-    const sub = subject(v.look), [az, el] = angles(v.from, who);
+    const sub = subject(v.look), [az, el] = angles(v.from, who + " from");
     const lead = sub.all[0], face = lead ? lead.world().m[2] : Z, turn = sub.all.length === 1 && V.len([face[0], 0, face[2]]) > 0.5 ? API.atan2d(face[0], face[2]) : 0;
     const a = az + turn, d = [API.sind(a) * API.cosd(el), API.sind(el), API.cosd(a) * API.cosd(el)];
     const right = V.norm(V.cross(Y, neg(d)), X), up = V.cross(neg(d), right);
@@ -210,16 +210,18 @@
       const n = Math.max(1, Math.round(s.secs * fps)), { cam, sub } = eyesOf(s, i + 1, n, fps, size[0] / size[1]);
       const meter = ["cel", "paint"].includes(K.styleNow?.shade?.model) ? undefined : tone(s, i, cam);
       K.staged?.(cam, size);
-      const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, ...K.sampled(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: 3 } : K.wetting() ? { bounces: 14 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, ...(K.styleNow ? { style: K.styleNow } : {}), meter, fur: K.furMark() || undefined, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
+      const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, ...K.sampled(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: wet.sea ? 6 : 3 } : K.wetting() ? { bounces: 14 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, ...(K.styleNow ? { style: K.styleNow } : {}), meter, fur: K.furMark() || undefined, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
       device = r.device;
       if (r.resumed) API.forge.echo("Shot " + (i + 1) + ": went on after frame " + r.resumed + " of " + r.frames + " from the run that was stopped");
       if (r.device === "cpu" && K.rivers()) issues.push("Flowing water shows its color and foam only on a graphics card. On the CPU it stays dark");
+      if (r.device === "cpu" && wet.sea) issues.push("Light shafts, caustics and fine foam in the sea need a graphics card. On the CPU the sea moves but looks simpler");
       r.shown.forEach((id) => shown.add(id.split(".shard.")[0]));
       issues.push(...r.issues.map((x) => "Shot " + (i + 1) + ": " + x));
       done.push({ path: r.path, secs: r.secs, fade: only ? 0 : s.fade });
     });
     const moving = K.all.filter((p) => K.leaf(p) && p.ids && K.moves(p));
     if (!only && shown.size && moving.length && !moving.some((p) => p.ids.some((id) => shown.has(id)))) issues.push("nothing that moves is ever in the picture: " + [...new Set(moving.map((p) => p.name))].slice(0, 3).join(", ") + ". Point look at it");
+    K.dry?.();
     if (!done.length) {
       const drop = [...(sim?.shards ?? []), ...wet.drop];
       if (drop.length) API.forge.call("mesh.delete", { ids: drop });

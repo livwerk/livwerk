@@ -7,7 +7,7 @@ pub const TASKS: &[(&str, &[&str], u32)] = &[
     ("furniture with doors", &["guide", "joints hinge"], 1650),
     ("remix a package", &["guide", "packages use", "parts derive"], 1700),
     ("organic figure", &["guide", "booleans blend", "sculpt"], 1950),
-    ("product for the web", &["guide", "materials basic glass", "export files budget", ".state .toggle .onClick"], 1850),
+    ("product for the web", &["guide", "materials basic glass", "export files budget", ".state .toggle .onClick"], 1900),
 ];
 const LAST: &str = include_str!("pages/baseline.txt");
 

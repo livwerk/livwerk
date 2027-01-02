@@ -96,7 +96,7 @@
     },
     linen: {
       own: ["color", "thread"],
-      make: ({ color = "#cfc3ac", thread = 0.7 }) => API.fabric({ color, thread, slub: 0.22, gap: num(thread * 0.12), weft: shade(color, 0.72) }).cut().polish(0.06),
+      make: ({ color = "#cfc3ac", thread = 0.7 }) => API.fabric({ color, thread, slub: 0.22, gap: num(thread * 0.12), weft: shade(color, 0.72), soft: 0.5 }).cut().polish(0.06),
     },
     denim: {
       own: ["color", "thread"],
@@ -108,7 +108,7 @@
     },
     paper: {
       own: ["color"],
-      make: ({ color = "#efe8da" }) => surface("paper", { name: "paper " + color, color, rough: 0.96, soft: 0.25, soft_color: color, on: [{ noise: [3, 4], color: shade(color, 0.94), mix: 0.5, bump: 0.05 }, { noise: [0.4, 2.2], color: shade(color, 0.88), mix: 0.4, bump: 0.03 }] }),
+      make: ({ color = "#efe8da" }) => surface("paper", { name: "paper " + color, color, rough: 0.96, soft: 0.5, soft_color: color, two_sided: true, on: [{ noise: [3, 4], color: shade(color, 0.94), mix: 0.5, bump: 0.05 }, { noise: [0.4, 2.2], color: shade(color, 0.88), mix: 0.4, bump: 0.03 }] }),
     },
     carPaint: {
       own: ["color", "flake"],

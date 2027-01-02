@@ -16,7 +16,7 @@ In a film: shot(4, { sky, look: hut }). sky(false) keeps the light and hides the
 ## options: what each one does
 <!-- rain; storm; thunder; time of day; snow -->
 
-sun     direction like { left: 40, up: 28 } or { back: 60, up: 8 }; power, default 5; tint
+sun     direction like { left: 40, up: 28 } in degrees, or behind the scene, { back: 50, left: 35, up: 7 }; power, default 5; tint
 haze    1 is clean air, 4 is a hazy summer day
 clouds  cover from 0 to 1, or { cover, base, height, size, density, fray, veil, seed }; base and height in meters, veil is high thin cloud
 fog     thickness per meter at the ground, 0.02 is a light mist, or { density, base, height }; height is how fast it thins upward
@@ -40,4 +40,4 @@ height   from trough to crest in meters, default from the wind
 length   longest wave in meters
 clarity  how many meters you can see into the water: 0.5 murky, 6 a clear coast, 25 a tropical reef
 fish, mantas  how many swim between the seabed and the surface, in the realtime view
-The model holds a still surface named "sea". The realtime view replaces it with moving water of the same height, length and direction, with foam, light patterns on the seabed and an underwater view when the camera dives.
+The model holds a still surface named "sea". The realtime view replaces it with moving water of the same height, length and direction, with foam, light patterns on the seabed and an underwater view when the camera dives. render() and films do the same, with breakers and spray where rock meets the water; without a graphics card the sea still moves but has no light shafts.

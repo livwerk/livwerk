@@ -77,7 +77,7 @@ function wake({ memory, mood, seed, shared, threads, tls }: ToWorker & { type: '
         tell({ type: 'frame', data }, [data.rgb])
         return true
       },
-      scripts: realm.run,
+      scripts: code => realm.run(code),
       fault: (error) => (stack = text(error)),
       print: (fd, line) => {
         if (fd === 1) tell({ type: 'log', log: { run, level: 'log', text: line } })
@@ -129,6 +129,24 @@ async function script(ask: Work, lap: (name: string) => void): Promise<void> {
   await realm.connect(graph.scope, () => { begun = true })
   lap('link')
   await settled(import(/* @vite-ignore */ graph.gate(root)), () => begun)
+}
+
+async function hunt(ask: Work): Promise<string | null> {
+  let next = kernel.hunt({})
+  while (next?.ask) {
+    realm = new Realm(kit, () => undefined)
+    realm.kernel = kernel
+    Object.assign(realm.vars, ask.vars)
+    if (kernel.boot({ threads: 1, entry: ROOT + ask.entry, out: OUT, draft: true, detail: null, vars: {}, gather: next.ask }).err !== undefined) return null
+    let left: string | null = null
+    try {
+      await script({ ...ask, render: undefined, cold: true }, () => undefined)
+    } catch (error) {
+      left = text(error)
+    }
+    next = kernel.hunt({ left, found: realm.run('gathered\n') })
+  }
+  return next?.told ?? null
 }
 
 const failed = (error: unknown): Failure => {
@@ -189,6 +207,10 @@ async function go(ask: Work): Promise<void> {
     const said = outcome.report?.error as { code: string; msg: string; hint: string } | undefined
     if (bad && (bad.key !== 'raw' || !said)) outcome.failure = bad
     else if (said) outcome.failure = { ...(bad ?? failed(null)), key: 'raw', vars: { text: clean(said.msg), code: said.code }, hint: said.hint, at: bad?.at ?? where(stack) }
+    if (outcome.failure && bad) {
+      const told = await hunt(ask).catch(() => null), at = /^(?:\d+ problems\n)?(?:(\S+) )?line (\d+):/.exec(told ?? '')
+      if (told) outcome.failure = { ...outcome.failure, key: 'raw', vars: { text: told }, hint: '', at: at ? { file: at[1] ?? ask.entry, line: Number(at[2]) } : outcome.failure.at }
+    }
     if (!outcome.failure && (code !== 0 || !outcome.report)) throw new Error('Could not finish the build')
     if (!outcome.failure && ask.isolate) {
       const list = outcome.report?.objects as { id: string }[]

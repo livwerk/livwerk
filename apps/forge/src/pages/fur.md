@@ -1,4 +1,4 @@
-<!-- hair; plush; feathers; fluffy -->
+<!-- hair; plush; feathers; fluffy; furry animal; fur coat; cat; dog; whiskers -->
 # Fur: plush, down and animal coats
 
 fur(piece, options) grows real strands on a finished surface. Pictures and films render every strand with its own gloss, shine-through and shadow. Elsewhere it is a thin preview mesh. The coat follows its piece when it moves, bends or is animated.

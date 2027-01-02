@@ -52,7 +52,9 @@
     if (env) Object.assign(set, { photo: { ...env, gain: env.gain * s.light, low: s.low }, lamps: (env.lamps ?? []).map((l) => ({ ...l, rgb: V.mul(l.rgb, s.light) })), ...(env.show && { floor: undefined, fog: undefined, back: undefined }) });
     const dir = (engine.call("__out", null) ?? ".").replace(/\\/g, "/");
     K.staged?.([cam], size);
+    K.stir?.(!draft);
     const got = API.forge.call("film.still", { path: (/^([/\\]|\w:)/.test(o.name ?? "") ? "" : dir + "/") + (o.name ?? "render" + (i || "")) + ".png", size, spp: draft ? 32 : o.spp ?? 256, cam, fur: K.furMark() || undefined, ...set });
+    K.dry?.();
     for (const x of got?.changed ?? []) engine.call("__warn", "render " + (own.style?.name ?? look) + ": " + x);
   };
   K.sight = (cam, [w, h]) => [...cam.slice(0, 3), h / 2 / cam[9], ...cam.slice(3, 6), Math.atan(cam[9] * Math.hypot(1, w / h))];

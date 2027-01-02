@@ -57,15 +57,16 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
         }
         let hit = closest(o, d, 1e-4, far, true);
         if SEA && wet {
-            let len = min(select(14.0, hit.t, hit.found), 14.0);
+            let most = clamp(4.5 / max(dot(P.murk.xyz, vec3f(0.3333)), 0.02), 14.0, 160.0);
+            let len = min(select(most, hit.t, hit.found), most);
             rgb += thr * sea_glow(o, d, len);
             thr = thr * exp(-P.murk.xyz * len);
-            if !hit.found || hit.t > 14.0 {
+            if !hit.found || hit.t > most {
                 if bounce == 0u {
                     out.alpha = 1.0;
                     out.albedo = vec3f(1.0);
                     out.normal = -d;
-                    out.depth = 14.0;
+                    out.depth = most;
                 }
                 break;
             }
