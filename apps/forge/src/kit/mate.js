@@ -217,6 +217,10 @@
     const list = K.flat(parts), asm = K.make(name, "group", {}, o), l = K.flat(rules).map((r, i) => read(r, i, K.say(asm)));
     for (const r of l) if (r.kind === "fit" && typeof r.ends[0] === "function") list.push(r.ends[0] = K.fitMade(asm, r));
     asm.adopt(list, "assemble");
+    return bind(asm, l);
+  };
+  K.assembleOn = (asm, rules) => bind(asm, rules.map((r, i) => read(r, i, K.say(asm))));
+  const bind = (asm, l) => {
     const used = new Set(), fixed = new Set(l.filter((r) => r.kind === "fix").flatMap((r) => r.ends.map((p) => bodyOf(asm, p)))), values = {};
     for (const r of l) {
       if (!["hinge", "rail"].includes(r.kind) && !(r.kind === "fit" && r.range)) continue;
@@ -298,6 +302,32 @@
     return out.join("\n");
   };
 
+  K.mateChecks = (asm) => {
+    const now = calm(() => solve(asm)), { rules, from } = calm(() => pack(asm, now.start)), out = [];
+    from.forEach((rule, i) => {
+      const { a, b, gap = 0, what, value, inside } = rules[i];
+      const at = (e) => (e.body === undefined ? { p: e.p, d: e.d } : { p: Fr.point({ ...now.frames[e.body], s: 1, flip: false }, e.p), d: Fr.app(now.frames[e.body].m, e.d) });
+      const check = (what, actual, unit, expected = 0) => ({ what, expected, actual, error: Math.abs(actual - expected), unit, tolerance: unit === "deg" ? 0.01 : 1e-5 });
+      const checks = () => {
+        const x = at(a), y = at(b), d = V.sub(x.p, y.p), turn = API.acosd(API.clamp(Math.abs(V.dot(x.d, y.d)), 0, 1)), list = [];
+        if (["coaxial", "hinge"].includes(what)) list.push(check("axis angle", turn, "deg"), check("axis offset", V.len(V.flat(d, y.d)), "m"));
+        else if (what === "mate") list.push(check("face angle", turn, "deg"), check("face gap", V.dot(d, y.d), "m", gap));
+        else if (what === "pin") list.push(check("point offset", V.len(d), "m"));
+        else if (what === "on") list.push(check("seat gap", V.dot(d, y.d), "m", gap));
+        else if (what === "align") list.push(check("angle", turn, "deg"), a.kind === "line" ? check("axis offset", V.len(V.flat(d, y.d)), "m") : check("flush offset", Math.abs(V.dot(d, y.d)), "m", Math.abs(gap)));
+        else if (what === "angle") list.push(check("angle", API.acosd(API.clamp(V.dot(x.d, y.d), -1, 1)), "deg", Math.abs(((value + 180) % 360 + 360) % 360 - 180)));
+        else if (what === "distance") list.push(check("distance", b.kind === "face" ? Math.abs(V.dot(d, y.d)) : a.kind === "face" ? Math.abs(V.dot(d, x.d)) : a.kind === "line" && b.kind === "line" ? V.len(V.flat(d, y.d)) : b.kind === "line" ? V.len(V.flat(d, y.d)) : a.kind === "line" ? V.len(V.flat(d, x.d)) : V.len(d), "m", Math.abs(value)));
+        else if (what === "tangent") {
+          const flat = a.kind === "face" ? x : b.kind === "face" ? y : null, far = flat ? Math.abs(V.dot(d, flat.d)) : V.len(a.kind === "line" ? V.flat(d, x.d) : b.kind === "line" ? V.flat(d, y.d) : d);
+          list.push(check("touching distance", far, "m", (inside ? Math.abs(a.r - b.r) : (a.r ?? 0) + (b.r ?? 0)) + gap));
+        } else if (what === "rail" && a.kind === "line" && b.kind === "line") list.push(check("axis angle", turn, "deg"), check("axis offset", V.len(V.flat(d, y.d)), "m"));
+        if (rule.joint && rule.range) list.push({ ...K.rangeCheck(now.at.get(rule.name), ...rule.range, slid(rule) ? "m" : "deg"), tolerance: 1e-6 });
+        return list;
+      };
+      out.push({ rule, checks });
+    });
+    return out;
+  };
   const leadOf = (m, r) => { const g = r.name && m.rules.find((x) => x.kind === "gear" && x.ends[1] === r.name); return g ? { joint: g.ends[0], ratio: g.ratio } : undefined; };
   K.hinged = (p) => !!p.mated?.rules.some((r) => r.joint);
   K.jointed = (asm) => {

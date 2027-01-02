@@ -8,6 +8,7 @@ const tools = [
   { id: 'Preview', group: 'Build', label: 'Build & reuse' },
   { id: 'Scene', group: 'Build', label: 'Scene & focus' },
   { id: 'Edit', group: 'Design', label: 'Direct edit' },
+  { id: 'Design', group: 'Design', label: 'Design relations' },
   { id: 'Explore', group: 'Design', label: 'Parts & variants' },
   { id: 'Review', group: 'Review', label: 'Compare & profile' },
   { id: 'Guard', group: 'Review', label: 'Rules & protection' },
