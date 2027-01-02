@@ -263,7 +263,7 @@ pub fn run_with(st: &mut Stage, a: &Value, trails: &[(usize, f32, crate::drip::T
     }
     let covered = cov.iter().filter(|x| **x).count() as f32 / (n * n) as f32;
     let used = if peak > 0.0 { 4 } else { 3 };
-    crate::team::scope(|s| out[..used].iter_mut().for_each(|t| drop(s.spawn(|| dilate(t, &mut cov.clone(), 8)))));
+    crate::team::scope(|s| out[..used].iter_mut().for_each(|t| { s.spawn(|| dilate(t, &mut cov.clone(), 8)); }));
     let mut mt = Mat { base: [1.0; 4], base_tex: Some(format!("{into}.base")), normal_tex: Some(format!("{into}.normal")), data_tex: Some(format!("{into}.data")), ..Mat::default() };
     ["surf.rough_map", "surf.metal", "surf.normal"].iter().for_each(|k| mt.put(k, 1.0));
     let [b, nr, d, e] = out;
