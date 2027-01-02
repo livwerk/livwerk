@@ -72,7 +72,7 @@ impl Fur {
         let far = 2.0 * cgt / ctt;
         let through = absorb(color, bn).map(|s| fm::expf(-s * far));
         let fr = glass(ct * ce);
-        let shine = (fr * gloss * (1.0 + 1.8 * f.wet)).min(1.0);
+        let shine = (fr * gloss * (1.0 + 1.5 * f.wet)).min(1.0);
         let keep = (1.0 - fr) * (1.0 - fr);
         let a1 = through.map(|t| keep * t);
         let a2 = [0, 1, 2].map(|k| a1[k] * through[k] * fr);
