@@ -1,5 +1,6 @@
 use crate::fur::{Fur, KNOTS, Root};
 use crate::grow::rnd;
+use crate::ride::Ride;
 use engine_core_base::fm;
 use engine_core_mesh::v::*;
 use engine_core_mesh::{Attr, Mesh};
@@ -30,7 +31,7 @@ struct Comb<'a> {
     seats: Vec<Xf>,
     reins: Vec<Curve>,
     knots: Vec<([usize; 4], [f32; 4])>,
-    wet: f32,
+    wet: Vec<f32>,
 }
 
 fn many<T: Send>(n: usize, f: &(dyn Fn(usize) -> T + Sync)) -> Vec<T> {
@@ -40,7 +41,8 @@ fn many<T: Send>(n: usize, f: &(dyn Fn(usize) -> T + Sync)) -> Vec<T> {
 impl Comb<'_> {
     fn base(&self, k: usize, out: &mut Vec<V3>) {
         let (f, r, seat) = (self.f, &self.f.roots[k], &self.seats[k]);
-        let (w, dry) = (&f.want, 1.0 - self.wet);
+        let (w, wet) = (&f.want, self.wet[k]);
+        let dry = 1.0 - wet;
         let far = w.length * r.long;
         let whole = |j: usize| -> V3 {
             let (at, by) = &self.knots[j];
@@ -57,7 +59,7 @@ impl Comb<'_> {
         let b = cross(t, a);
         let q = |i: u32| rnd(w.seed ^ 0x3d1, k as u32 * 8 + i);
         let stray = if q(0) > 0.96 { 1.9 } else { 1.0 };
-        let (turn, off) = (2.0 * fm::PIF * q(1), w.fluff * (1.0 - 0.9 * self.wet) * 0.75 * fm::sqrtf(q(2)) * stray);
+        let (turn, off) = (2.0 * fm::PIF * q(1), w.fluff * (1.0 - 0.9 * wet) * 0.75 * fm::sqrtf(q(2)) * stray);
         let to = add(mul(a, off * fm::cosf(turn)), mul(b, off * fm::sinf(turn)));
         let (fa, fb) = (2.0 * fm::PIF * q(3), 2.0 * fm::PIF * q(4));
         let fuzz = far * w.frizz * (0.3 + 0.7 * dry) * 0.09;
@@ -121,22 +123,31 @@ impl Fur {
         out
     }
 
-    pub fn coat(&self, pos: &[V3], t: f32, lv: &Level, (mat, obj): (u32, u32)) -> Coat {
-        let (n, wet) = (lv.segs as usize + 1, self.want.wet_at(t).clamp(0.0, 1.0));
+    pub fn damp(&self, r: &Ride, i: usize, base: f32, soak: &[f32]) -> f32 {
+        if soak.is_empty() {
+            return base;
+        }
+        let a = &r.list[i];
+        let own: f32 = self.rest.tri(a.tri as usize).into_iter().zip(a.w).map(|(v, k)| soak.get(v).copied().unwrap_or(0.0) * k).sum();
+        base.max(own.clamp(0.0, 1.0))
+    }
+
+    pub fn coat(&self, pos: &[V3], t: f32, lv: &Level, (mat, obj): (u32, u32), soak: &[f32]) -> Coat {
+        let (n, base) = (lv.segs as usize + 1, self.want.wet_at(t).clamp(0.0, 1.0));
         let nrm = self.ride.normals(pos);
         let holds = self.reins.at(pos, &nrm);
         let reins = match &self.sway {
             Some(s) => s.at(t, &holds),
-            None => many(holds.len(), &|i| self.drift(&holds[i], i, wet)),
+            None => many(holds.len(), &|i| self.drift(&holds[i], i, self.damp(&self.reins, i, base, soak))),
         };
         let need = lv.count.max(self.clumps);
-        let c = Comb { f: self, seats: many(need, &|i| self.ride.seat(&self.ride.list[i], pos, &nrm)), reins, knots: blend(lv.segs), wet };
+        let c = Comb { f: self, seats: many(need, &|i| self.ride.seat(&self.ride.list[i], pos, &nrm)), reins, knots: blend(lv.segs), wet: many(need, &|i| self.damp(&self.ride, i, base, soak)) };
         let w = &self.want;
         let heads: Vec<V3> = many(self.herds, &|k| { let mut l = Vec::with_capacity(n); c.base(k, &mut l); l }).concat();
         let lead: Vec<V3> = many(self.clumps, &|k| {
             let mut l = Vec::with_capacity(n);
             c.base(k, &mut l);
-            let h = self.roots[k].herd as usize;
+            let (h, wet) = (self.roots[k].herd as usize, c.wet[k]);
             c.gather(&mut l, &self.roots[k], (&heads[h * n..(h + 1) * n], &self.roots[h]), 0.25 * w.clump + (0.9 - 0.25 * w.clump) * wet, 1.3 - 0.6 * wet);
             l
         }).concat();
@@ -148,7 +159,7 @@ impl Fur {
                 l.clear();
                 c.base(k, &mut l);
                 let r = &self.roots[k];
-                let h = r.clump as usize;
+                let (h, wet) = (r.clump as usize, c.wet[k]);
                 let own = (w.clump * (0.45 + 1.1 * rnd(w.seed ^ 0xa3, r.clump))).min(0.97);
                 let free = if rnd(w.seed ^ 0xa4, k as u32) > 0.95 { 0.15 } else { 1.0 };
                 c.gather(&mut l, r, (&lead[h * n..(h + 1) * n], &self.roots[h]), (own + (0.97 - own) * wet * 0.95) * (free + (1.0 - free) * wet), 1.15 - 0.55 * wet);
@@ -156,8 +167,7 @@ impl Fur {
             }
             out
         }).concat();
-        let damp = (wet * 255.0) as u8;
-        let tint = self.roots[..lv.count].iter().map(|r| r.tint).map(|[a, b]| [[a[0], a[1], a[2], 0], [b[0], b[1], b[2], damp]]).collect();
+        let tint = self.roots[..lv.count].iter().zip(&c.wet).map(|(r, w)| { let [a, b] = r.tint; [[a[0], a[1], a[2], 0], [b[0], b[1], b[2], (w * 255.0) as u8]] }).collect();
         Coat { segs: lv.segs, pts, tint, mat, obj, feel: w.feel }
     }
 }

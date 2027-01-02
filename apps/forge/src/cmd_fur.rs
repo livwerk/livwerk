@@ -113,7 +113,7 @@ pub fn register(reg: &mut Registry) {
         let g = Ground { on: on.iter().cloned().zip(l.iter().map(Mesh::nv)).collect(), marks, clear: Shy::new(&whole(st, &args::strs(a, "clear"))?), own: &own, rest };
         let f = grow(g, w, &mat).map_err(|e| ApiError::new("fur", e))?;
         let wide = (f.roots.len() as f32 / SHOWN).max(1.0);
-        let c = f.coat(&f.rest.pos, 0.0, &Level { count: (f.roots.len() as f32 / wide) as usize, wide: wide.min(9.0), segs: 3 }, (0, 0));
+        let c = f.coat(&f.rest.pos, 0.0, &Level { count: (f.roots.len() as f32 / wide) as usize, wide: wide.min(9.0), segs: 3 }, (0, 0), &[]);
         let m = ribbons(&c, &mat);
         let mut look = st.mat(&mat);
         (look.kind, look.two_sided, look.base) = ("hair".into(), true, [1.0; 4]);

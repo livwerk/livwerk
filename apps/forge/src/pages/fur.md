@@ -56,6 +56,7 @@ sway: false keeps the combed shape.
 ## wet: soaked fur
 
 wet: 0.8 darkens the fur, pulls it into points and lets it hang. In a film it can change: wet: [[0, 0], [1, 0], [1.3, 1], [6, 0.2]] as [seconds, amount].
+wet(body) from help liquids works too: poured or splashed water soaks the fur only where it lands.
 
 ## cost: strands and memory
 

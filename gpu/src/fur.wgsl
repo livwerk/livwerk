@@ -60,7 +60,7 @@ fn fur_surf(t: u32, u: f32, v: f32, who: u32) -> Surf {
     fiber = Fiber(norm_or(mix(fur_along(base, i, h.y), fur_along(base, i + 1u, h.y), k), Y3), p - mix(a.xyz, b.xyz, k), mix(a.w, b.w, k), cb.w, bitcast<vec4f>(fur_head[at + 2u]));
     var c = mix(ca * ca, cb.xyz * cb.xyz, up * (1.7 - 0.7 * up));
     if fiber.wet > 0.0 {
-        c = pow(max(c, vec3f(0.0)), vec3f(1.0 + 1.5 * fiber.wet)) * (1.0 - 0.3 * fiber.wet);
+        c = pow(max(c, vec3f(0.0)), vec3f(1.0 + 0.8 * fiber.wet)) * (1.0 - 0.38 * fiber.wet);
     }
     let ng = norm_or(cross(p1 - p0, p2 - p0), Y3);
     return Surf(p, ng, ng, vec2f(0.5, up), vec4f(c, 1.0), h.w, fur_head[at + 1u].x, t, who);
