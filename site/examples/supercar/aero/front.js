@@ -1,7 +1,7 @@
 import { both, box, cosd, cyl, group, plate, sheet, sind, tube } from "livwerk"
-import { arcCurve } from "../shape/math.js"
-import { steps, Z } from "../body/skins.js"
-import { honeycomb, slab2 } from "../body/honeycomb.js"
+import { arcCurve } from "@livwerk/bodywork/shape/math"
+import { steps, Z } from "@livwerk/bodywork/body/skins"
+import { honeycomb, slab2 } from "@livwerk/bodywork/body/honeycomb"
 
 const ease = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))

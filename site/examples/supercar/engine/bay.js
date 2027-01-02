@@ -1,5 +1,5 @@
 import { both, box, cosd, cyl, group, loft, panel, sheet, sind, tube, words } from "livwerk"
-import { steps, Z } from "../body/skins.js"
+import { steps, Z } from "@livwerk/bodywork/body/skins"
 
 const o = { float: true, through: true }
 export const engine = (m, deck) => {
