@@ -53,5 +53,5 @@
     K.stocks.fits(who, [size[0] * c + size[1] * s, size[0] * s + size[1] * c], kind.roll(this.stock.spec));
     return { size, cloth: this.stock.body(), mat: this.mat };
   };
-  for (const kind of ["weave", "hide"]) API[kind] = (o = {}) => { const odd = Object.keys(o).find((k) => !KINDS[kind].own.includes(k)); if (odd) throw new Error(kind + " does not recognize " + odd + ". Options: " + KINDS[kind].own.join(", ")); return new Stock(kind, { ...KINDS[kind].base, ...o }); };
+  for (const kind of ["weave", "hide"]) API[kind] = (o = {}) => { K.known(o, KINDS[kind].own, kind); return new Stock(kind, { ...KINDS[kind].base, ...o }); };
 })();

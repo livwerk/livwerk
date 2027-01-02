@@ -1,3 +1,4 @@
+<!-- building; architecture -->
 # Buildings, terrain, rocks
 
 Walls are boxes with named openings cut out; fit a window or door into each hole. A maker function receives the size of the opening.
@@ -8,6 +9,7 @@ stair: [lowerFloor, upperFloor.hole("stairwell")]
 route: [tank.hole("outlet"), drain.top], radius
 
 ## house: walls, windows, roofs, stairs, pipes
+<!-- house; wall; roof; stairs; window in a wall -->
 
 ```js
 import { assemble, box, look } from "livwerk"
@@ -34,6 +36,7 @@ More rules for assemble:
 - route: a pipe that goes around obstacles; loose: true allows diagonals.
 
 ## ground: rocks, terrain, wear, planting
+<!-- terrain; rocks; pebbles; garden; weathered stone -->
 
 Make two or three stone.rock seeds and scatter them with crowd:
 

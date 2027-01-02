@@ -16,8 +16,8 @@
     K.allowed("loft", name, o, ["curve", "loop", "caps", "up"]);
     if (!Array.isArray(cuts) || cuts.length < 2 || !cuts.every(plain)) throw new Error("Use loft(\"name\", [{ at: [x, y, z], section: ringOrRadius }, …]) with at least two sections");
     const sections = cuts.map((c, i) => {
-      const who = "loft “" + name + "” section " + (i + 1), odd = Object.keys(c).find((k) => !CUT.includes(k));
-      if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + CUT.join(", "));
+      const who = "loft “" + name + "” section " + (i + 1);
+      K.known(c, CUT, who);
       if (c.point && i > 0 && i < cuts.length - 1) throw new Error(who + ": point can collapse only the first or last section");
       return { ...c, at: point(c.at, who + " at"), section: c.point ? undefined : K.ring(c.section, who) };
     });
@@ -36,8 +36,8 @@
     return Object.assign(own(name, o, "mesh.kept", { key: got.key, sheet }, !thick), { spec: { id: K.fresh("_sheet"), box: got.box }, off: got.off });
   };
   const strand = (l, who, fit) => {
-    const path = Array.isArray(l) ? l : l?.path, f = Array.isArray(l) ? undefined : l?.fold === true ? {} : l?.fold || undefined, odd = Array.isArray(l) || !l ? undefined : Object.keys(l).find((k) => !["path", "fold", "fit"].includes(k)) ?? Object.keys(f ?? {}).find((k) => !["from", "to", "round"].includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Use { path: [point, …], fit: meters, fold: { from: 0.1, to: 0.7, round: 0.006 } }");
+    const path = Array.isArray(l) ? l : l?.path, f = Array.isArray(l) ? undefined : l?.fold === true ? {} : l?.fold || undefined;
+    if (!Array.isArray(l)) for (const [o, keys] of [[l, ["path", "fold", "fit"]], [f, ["from", "to", "round"]]]) K.known(o, keys, who, "Use { path: [point, …], fit: meters, fold: { from: 0.1, to: 0.7, round: 0.006 } }");
     if (!Array.isArray(path) || path.length < 4) throw new Error(who + " requires at least 4 points");
     return { p: path.map((p) => point(p, who)), fit: l.fit ?? fit, fold: f && { from: f.from ?? 0, to: f.to ?? 1, round: f.round ?? 0.003 } };
   };

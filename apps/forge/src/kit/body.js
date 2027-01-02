@@ -6,8 +6,7 @@
   const num = (x) => typeof x === "number" && Number.isFinite(x);
   const checked = K.physicsSpec = (o, who) => {
     if (!o || !K.record(o)) throw new Error(who + " expects { density: 650, friction: 0.5, bounce: 0.1 } or { mass: 2.4 }");
-    const odd = Object.keys(o).find((k) => !FIELDS.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: mass (kg), density (kg/m³), friction (0 ice … 1 rubber), bounce (0 … 1)");
+    K.known(o, FIELDS, who, "Options: mass (kg), density (kg/m³), friction (0 ice … 1 rubber), bounce (0 … 1)");
     for (const k of ["mass", "density"]) if (o[k] !== undefined && !(num(o[k]) && o[k] > 0)) throw new Error(who + " " + k + " must be a positive number of " + (k === "mass" ? "kilograms" : "kilograms per cubic meter") + ", got " + o[k]);
     if (o.mass !== undefined && o.density !== undefined) throw new Error(who + " takes mass or density, not both. Density follows the size of the part, mass is the weight at its natural size");
     if (o.friction !== undefined && !(num(o.friction) && o.friction >= 0 && o.friction <= 4)) throw new Error(who + " friction must be 0 … 4, got " + o.friction);

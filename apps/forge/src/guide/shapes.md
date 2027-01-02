@@ -1,3 +1,4 @@
+<!-- kit shapes; basic shapes; cube; sphere; cylinder; which shapes are there -->
 # Shapes
 
 ```
@@ -14,6 +15,7 @@ solid   your own triangles
 All take `mat round segs noise`.
 
 ## outline: flat outlines, rounded corners, holes
+<!-- flat shape; rounded rectangle; board with holes; sign; star -->
 
 - `plate`: +x is the front's left. `slab`: +z is toward the front. `depth` is centered on the drawing plane.
 - Coordinates stay as drawn until you place the piece.
@@ -33,6 +35,7 @@ plate("sign", { outline: [[-0.1, 0], [0.1, 0], [0.1, 0.08], [0, 0.12], [-0.1, 0.
 ```
 
 ## lathe: turned and hollow profiles
+<!-- vase; bottle; bowl; cup; wine glass; turned leg; lampshade -->
 
 - `curve: true` smooths the profile; `{ radius, height, round }` rounds one point.
 - Vessel: start and end on the axis.
@@ -49,6 +52,7 @@ lathe("shade", { profile: [[0.05, 0.1], [0.09, 0], [0.087, 0], [0.047, 0.1], [0.
 ```
 
 ## path: pipes, cables, branches, ribbons
+<!-- pipe; cable; wire; branch; handle; noodle -->
 
 ```
 tube    sag: hang a two-point path. curve: false keeps corners. loop: true closes a path with a section
@@ -71,11 +75,13 @@ limb("branch", { path: [b.along(0.6), [0.3, 0.34, 0], [0.38, 0.42, 0.03]], radiu
 Sweep an outline: `help surfaces sweep`.
 
 ## text: solid letters and raw meshes
+<!-- letters; write a word; logo; raw mesh; own triangles -->
 
 - `words(name, { text, size, depth })` stands upright; `size` is the letter height. Place with `.against(wall.front, { u: 0, v: 0.1 })`.
 - `solid(name, { pos: [[x, y, z]…], tris: [[a, b, c]…] })`: triangles counterclockwise seen from outside.
 
 ## edit: round, scale, mirror, copy a piece
+<!-- round the edges; bevel; scale; bigger; smaller; mirror; copy a piece; rotate; lay it down -->
 
 ```
 .round(0.01, "top")   only these edges: six sides or "upright"

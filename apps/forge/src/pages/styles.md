@@ -1,3 +1,4 @@
+<!-- style; anime; illustration; hand drawn; cartoon; comic; cel shading; sketch; painted; outline -->
 # Styles: realistic, anime, illustration, or your own
 
 One model, several looks. A style sets light, shading, lines, background and the finish of render() and film().
@@ -22,6 +23,7 @@ scene.styles()                                   every parameter, range and pres
 Without editing: `livwerk run model.livwerk.js --out out --render illustration`.
 
 ## pack: make and share a style
+<!-- my own style; share a style -->
 
 ```js
 import { ball, render, scene, style } from "livwerk"
@@ -53,6 +55,7 @@ presets  named sets of knobs or paths
 Exact fields: `help api StyleSpec StyleShade`.
 
 ## shader: WGSL in a pack
+<!-- shader; shaders; wgsl; custom effect -->
 
 Write one function; Livwerk adds bindings and entry point.
 
@@ -87,6 +90,7 @@ helpers  size() time() seed() key() luma(c) random(p) noise(p)
 `fallback` is required: "skip" or a built-in pass. It runs when there is no graphics card, the code does not compile, or it takes over 20 s, and the run says so.
 
 ## support: which renderer shows what
+<!-- looks different on the web -->
 
 `livwerk ask model.livwerk.js materials` lists each material for cpu, gpu, web and glb:
 

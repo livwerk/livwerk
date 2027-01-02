@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { uniform } from 'three/tsl'
+import { texture, uniform } from 'three/tsl'
 import { type Air, drift } from './air/air'
 import { Ambient } from './ambient/ambient'
 import { Hidden } from './batch/hidden'
@@ -25,6 +25,8 @@ export class Live {
   readonly scene = new T.Scene()
   readonly camera = new T.PerspectiveCamera(40, 1, 0.1, 1000)
   readonly clock = uniform(0)
+  readonly soft = new T.Scene()
+  readonly depth = texture(new T.DepthTexture(1, 1, T.FloatType))
   readonly looks: Looks
   readonly blocks: Blocks
   readonly post: Post
@@ -126,6 +128,7 @@ export class Live {
     this.camera.near = s.camera.near
     this.camera.far = s.camera.far
     this.dome.set(s.sky)
+    this.soft.fogNode = this.scene.fogNode
     this.flood()
     this.rooms()
     this.looks.use(this.looks.style)
@@ -233,6 +236,11 @@ export class Live {
     return import('./more')
   }
 
+  veil(mesh: T.Object3D) {
+    this.soft.add(mesh)
+    this.post.rebuild()
+  }
+
   compile(root: T.Object3D) {
     return this.post.compile(root)
   }
@@ -292,6 +300,7 @@ export class Live {
     this.before.value.copy(this.now.value)
     this.now.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)
     this.eye.position.setFromMatrixPosition(this.camera.matrixWorld)
+    this.ocean?.face(this.camera)
     this.eye.scale = this.host.clientHeight * this.renderer.getPixelRatio() / (2 * Math.tan(this.camera.fov * Math.PI / 360))
     this.eye.limit = this.grade.error
     this.blocks.group.updateMatrixWorld()

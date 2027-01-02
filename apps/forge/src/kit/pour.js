@@ -31,10 +31,6 @@
     toString() { return this.name; }
   }
   K.Liquid = Liquid;
-  const known = (o, l, who) => {
-    const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
-  };
   const into = (o, who, name, grain) => {
     if (o.into === undefined) return new Liquid(o.name ?? name, who, o.of ?? o.liquid, grain);
     if (!(o.into instanceof Liquid)) throw new Error(who + " into expects what an earlier pour or splash returned");
@@ -45,7 +41,7 @@
   const fine = (o, who) => { const f = o.fine ?? 1; if (!(f > 0.2 && f <= 4)) throw new Error(who + " fine must be between 0.2 and 4"); return f; };
   const POUR = ["at", "for", "of", "liters", "rate", "radius", "speed", "dir", "rough", "liquid", "into", "fine", "name", "seed"];
   API.pour = (where, o = {}) => {
-    known(o, POUR, "pour");
+    K.known(o, POUR, "pour");
     const at = o.at ?? 0, len = o.for ?? 2, radius = o.radius ?? 0.006, rate = o.liters === undefined ? o.rate ?? 0.08 : o.liters / len;
     if (!(K.isPlain(at) || at >= 0) || !(len > 0) || !(radius > 0) || !(rate > 0)) throw new Error("pour expects at and for in seconds, radius in meters and rate in liters per second: pour(jug.spout, { at: 1, for: 2, rate: 0.08, radius: 0.006 })");
     const spot = K.spot(where, "mid0"), f = spot.find(null), liters = rate * len;
@@ -59,7 +55,7 @@
   };
   const SPLASH = ["at", "of", "liters", "volume", "speed", "spread", "dir", "liquid", "into", "fine", "name", "seed"];
   API.splash = (where, o = {}) => {
-    known(o, SPLASH, "splash");
+    K.known(o, SPLASH, "splash");
     const volume = o.liters ?? o.volume ?? 0.05, speed = o.speed ?? 2, spread = o.spread ?? 0.5;
     if (!(volume > 0) || !(speed > 0) || !(spread >= 0 && spread <= 1)) throw new Error("splash expects volume in liters, speed in m/s and spread between 0 (straight up) and 1 (flat): splash(table.top, { at: 1, volume: 0.05, speed: 2, spread: 0.5 })");
     const spot = K.spot(where, "above"), f = spot.find(null), tank = into(o, "splash", "splash", API.clamp(Math.cbrt(volume / 1000 / 11000), 0.001, 0.008) / Math.cbrt(fine(o, "splash")));
@@ -71,7 +67,7 @@
   };
   const FLUID = ["fill", "of", "liquid", "into", "fine", "name", "seed"];
   API.fluid = (cup, o = {}) => {
-    known(o, FLUID, "fluid");
+    K.known(o, FLUID, "fluid");
     const fill = o.fill ?? 0.8, list = K.flat(typeof cup === "string" ? API.solid(cup) : cup);
     if (!list.length || list.some((p) => !(p instanceof Piece))) throw new Error("fluid expects the container first: fluid(cup, { fill: 0.8, liquid: \"tea\" })");
     if (!(fill > 0 && fill <= 1)) throw new Error("fluid fill is the share of the container, above 0 up to 1");
@@ -84,7 +80,7 @@
   };
   const WET = ["at", "amount", "until", "dry", "soak"];
   API.wet = (who, o = {}) => {
-    known(o, WET, "wet");
+    K.known(o, WET, "wet");
     const list = K.flat(typeof who === "string" ? API.solid(who) : who);
     if (!list.length || list.some((p) => !(p instanceof Piece))) throw new Error("wet expects a part or parts first: wet(shirt, { dry: 8 }) gets wet where liquid touches it, wet(shirt, { at: 1, amount: 1 }) all over");
     if (o.amount !== undefined && !(o.amount >= 0 && o.amount <= 1)) throw new Error("wet amount must be between 0 and 1");

@@ -1,3 +1,4 @@
+<!-- place; kit place; position; put one thing on another; move a piece; stack -->
 # Placement
 
 ```
@@ -14,6 +15,7 @@ a.shift({ up: 0.01 })       nudge afterwards
 ```
 
 ## relation: spots on round and flat faces, bridges
+<!-- spots; eyes on a head; something on a round surface -->
 
 - Curved things sink in slightly so they touch; `{ sink: 0 }` meets exactly.
 - `left`, `right`: the viewer's. A character's own: `ownLeft`, `ownRight`.
@@ -32,6 +34,7 @@ cone("nose", { radius: 0.022, height: 0.05, mat: { color: "#e0894f" } }).on(head
 ```
 
 ## room: shelves, drawers, cells between two sides
+<!-- rooms; shelves; bookcase; cabinet; divide a space; fit between two sides -->
 
 Do not subtract thicknesses by hand: take the room between facing sides, split it, build from its size.
 
@@ -62,6 +65,7 @@ width height depth size center
 Ready-made pieces in a row: `distribute([a, b, c], { between: [left.right, right.left] })`.
 
 ## measure: sizes, distances, ray hits
+<!-- measure; size of a piece; distance between pieces; where is a point -->
 
 ```
 width height depth

@@ -61,14 +61,19 @@ fn issues(report: &Value) -> (Vec<&Value>, bool) {
     (l().filter(|i| i.is_object()).collect(), l().any(Value::is_string))
 }
 
+fn filmed(report: &Value) -> Vec<&str> {
+    report["film"]["issues"].as_array().into_iter().flatten().filter_map(Value::as_str).collect()
+}
+
 fn head(report: &Value, failed: usize) -> String {
     let (l, more) = issues(report);
+    let n = l.len() + filmed(report).len();
     let mut out = Vec::new();
     if failed > 0 {
         out.push(self::failed(failed));
     }
-    if !l.is_empty() {
-        out.push(format!("{}{} issue{}", l.len(), if more { "+" } else { "" }, if l.len() > 1 { "s" } else { "" }));
+    if n > 0 {
+        out.push(format!("{n}{} issue{}", if more { "+" } else { "" }, if n > 1 { "s" } else { "" }));
     } else if !report["locked"].is_null() {
         out.push("locked parts changed".into());
     } else if failed == 0 {
@@ -85,7 +90,7 @@ fn head(report: &Value, failed: usize) -> String {
 pub fn tell(core: &Core, report: &Value, dir: &Path, src: &str) {
     let (l, _) = issues(report);
     let mut out = Vec::new();
-    if !core.quiet || !l.is_empty() {
+    if !core.quiet || !l.is_empty() || !filmed(report).is_empty() {
         out.push(head(report, core.failed_checks));
     }
     out.extend(l.iter().take(MOST).map(|i| flaw(i)));
@@ -94,6 +99,11 @@ pub fn tell(core: &Core, report: &Value, dir: &Path, src: &str) {
     }
     if !l.is_empty() {
         out.push(format!("Fixes: livwerk ask {src}"));
+    }
+    let film = filmed(report);
+    out.extend(film.iter().take(MOST).map(|t| format!("Film: {t}")));
+    if film.len() > MOST {
+        out.push(format!("… {} more in report.json", film.len() - MOST));
     }
     if !core.quiet {
         let warnings = report["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str).take(4);
@@ -116,7 +126,7 @@ pub fn digest(core: &Core, report: &Value, dir: Option<&Path>, code: i32) -> Val
         out["tris"] = report["tris"].clone();
         out["size"] = json!(report["size"].as_array().into_iter().flatten().filter_map(Value::as_f64).map(|x| (x * 1e4).round() / 1e4).collect::<Vec<_>>());
     }
-    for k in ["error", "kept", "changes", "warnings", "locked", "budget"] {
+    for k in ["error", "kept", "changes", "warnings", "locked", "budget", "film"] {
         let v = &report[k];
         if !v.is_null() && v.as_array().is_none_or(|l| !l.is_empty()) {
             out[k] = v.clone();

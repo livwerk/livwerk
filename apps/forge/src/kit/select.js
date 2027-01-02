@@ -71,8 +71,7 @@
     return own.mat === m || spec?.name === m || typeof spec?.color === "string" && spec.color.toLowerCase() === m.toLowerCase();
   };
   const byField = (q) => {
-    const odd = Object.keys(q).find((k) => !FIELDS.includes(k));
-    if (odd) throw new Error("Unknown select option " + odd + ". Options: " + FIELDS.join(", "));
+    K.known(q, FIELDS, "select");
     if (q.deep !== undefined && typeof q.deep !== "boolean") throw new Error("select deep must be true or false");
     for (const k of ["name", "kind", "part", "provide", "tag", "key"]) if (q[k] !== undefined && typeof q[k] !== "string") throw new Error("select " + k + " requires a word");
     const name = q.name === undefined ? null : glob(q.name), key = q.key === undefined ? null : glob(q.key);

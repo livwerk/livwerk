@@ -153,7 +153,7 @@ pub struct Stage {
     pub photos: BTreeMap<String, std::sync::Arc<crate::photo::Photo>>,
     pub motions: BTreeMap<String, std::sync::Arc<crate::motion::Motion>>,
     pub plumes: Vec<std::sync::Arc<crate::plume::Plume>>,
-    pub pools: BTreeMap<String, std::sync::Arc<crate::pool::Pool>>,
+    pub pools: BTreeMap<String, std::sync::Arc<dyn crate::pool::Water>>,
     pub sprays: BTreeMap<String, std::sync::Arc<dyn crate::pour::Flowing>>,
     pub wets: BTreeMap<String, std::sync::Arc<crate::pour::Wet>>,
     pub furs: BTreeMap<String, std::sync::Arc<crate::fur::Fur>>,

@@ -1,3 +1,4 @@
+<!-- interface; parts that fit each other -->
 # Interfaces: parts that fit, swap and upgrade
 
 ```
@@ -11,6 +12,7 @@ upgrade(chests, ChestV2)                                   all or none
 ```
 
 ## mount: several mounting holes
+<!-- mount; sockets; screw holes; attach a handle -->
 
 Both sides declare their holes; the real distances are compared, including `.grow`. Nothing is scaled or redrilled.
 
@@ -33,6 +35,7 @@ group("pull", [bar, ...posts], { mat: { color: "#d2a361", metal: 1, rough: 0.3 }
 - The part being attached names its side `plug`; otherwise `.connect(socket, { by: "name" })`.
 
 ## opened: doors and drawers, current state
+<!-- start with the door open -->
 
 A share of the travel, so it survives a new size: 0 closed, 1 fully open.
 
@@ -45,6 +48,7 @@ chest.joints()                       current degrees and meters
 ```
 
 ## replace: swap, resize, upgrade in place
+<!-- replace; upgrade; swap a placed part -->
 
 ```
 import CupPull from "./cup-pull.livwerk.js"
@@ -61,6 +65,7 @@ chest.changes()                      part, parameters, changes and open joints a
 - Replace before `go`, `render` and boolean cuts.
 
 ## weight: mass, friction, bounce
+<!-- mass of a piece; how heavy -->
 
 ```
 handle.physics({ mass: 0.12 })                        kilograms at natural size

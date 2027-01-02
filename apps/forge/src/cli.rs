@@ -369,7 +369,7 @@ pub fn main_with(argv: Vec<String>, extra: &[&dyn engine_api::Plugin]) -> i32 {
                 return inspection::dispatch(core, &src, &rest, out_path, &sight, preview, extra);
             }
             let look = out_path.is_some() && opts.check;
-            let res = env(core.clone()).and_then(|mut js| run_src(&mut js, &core, &src).map(|_| if look { let _ = js.action("lined", ""); }));
+            let res = env(core.clone()).and_then(|mut js| crate::gather::run(&mut js, &core, &src, extra).map(|_| if look { let _ = js.action("lined", ""); }));
             if let Some(dir) = &out_path {
                 noted(&core.borrow(), &src, res.is_ok());
                 if !as_json { placed(&core.borrow()); }

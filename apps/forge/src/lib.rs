@@ -16,7 +16,7 @@ mod cmd_morph2; mod cmd_pbr; mod cmd_pose; mod cmd_probe; mod cmd_reel; mod cmd_
 mod cmd_sculpt; mod cmd_sel; mod cmd_sew; mod cmd_shade; mod cmd_shape; mod cmd_sim; mod cmd_time; mod cmd_smoke; mod cmd_solid; mod cmd_stock; mod cmd_stone; mod cmd_tex;
 mod cmd_tree; mod cmd_uv; mod cmd_water; mod color; mod compare; mod course; mod crew; mod crowd; mod crowd_ban; mod crowd_land; mod csg; mod csg_rim; mod curvy; mod datatex; mod context; mod imprint; mod closeup; mod changes; mod locks; mod more; mod hand_off; mod extract; mod defs; mod relate; mod room_free; mod quality; mod glb_same; mod decim; mod decim_wide; mod dent; mod describe; mod digest; mod dim; mod draft; mod drape; mod drawing; mod drift; mod drift_form; mod drip; mod env; mod exr; mod facet_uv; mod fastuv;
 mod fair; mod fbx; mod fbx_mesh; mod fbx_node; mod fbx_tex; mod feel; mod fence; mod file_out; mod fill; mod fillet; mod fit; mod fit_grain; mod fit_img; mod fit_tex; mod flaw; mod flakes; mod flat; mod flex; mod flip; mod fmesh_out; mod folds; mod frac; mod fuse; mod garden; mod gap;
-mod glb_act; mod glb_bake; mod glb_chan; mod glb_gear; mod glb_in; mod glb_inst; mod glb_mat_ext; mod glb_out; mod glb_pack; mod glb_pic; mod glb_rig;
+mod gather; mod glb_act; mod glb_bake; mod glb_chan; mod glb_gear; mod glb_in; mod glb_inst; mod glb_mat_ext; mod glb_out; mod glb_pack; mod glb_pic; mod glb_rig;
 mod glb_scene; mod glb_uv; mod gltf_in; mod goals; mod grid; mod grow; 
 mod hand; mod heaven; mod hem; mod help; mod ik; mod imgfile;
 mod import; mod ink; mod inspect; mod kd; mod jslib; mod keep; mod kin; mod ktx; mod laid; mod lantern; mod layer_mask; mod lit; mod live; mod lock; mod lodgen; mod loft; mod low; mod lscm; mod manifold; mod mass; mod mate; mod mate_solve; mod mate_tell; mod mathop; mod measure; mod mip; mod mixer; mod model_in; mod morph; mod moss; mod motion; mod npz; mod obj; mod outro;
@@ -27,7 +27,7 @@ mod rt_extract; mod rt_feat; mod rt_field; mod rt_finish; mod rt_graph; mod rt_o
 mod runout; mod scene; mod script; mod sdf; mod sections; mod seen; mod sel; mod selcolor; mod selfhit; mod serve; mod sew; mod sew_panel;
 mod sew_sim; mod sha256; mod sheet; mod shade_memo; mod shelf; mod shell; mod sight; mod sim; mod sim_fill; mod sim_flow; mod sim_hits; mod sim_keep; mod sim_make; mod sim_rope; mod sim_soft; mod sim_step; mod sim_watch; mod simplify; mod simplify_uv;
 mod slice; mod sm; mod smoke; mod solid; mod space; mod splash; mod splat_ply; mod spray; mod stage; mod steps; mod still; mod stock_bake; mod stock_bark; mod stock_bed; mod stock_cast; mod stock_cut; mod stock_metal; mod stock_rock; mod stock_slab; mod stock_stone; mod stock_trowel; mod stock_wood; mod stone; mod stow; mod stroke; mod studio;
-mod surface; mod suv; mod suv_work; mod swe; mod sweep; mod talk; mod text3d; mod thaw; mod thin; mod thread; mod tnoise; mod toon; mod touch; mod tree; mod tree_light; mod trim; mod tree_mesh; mod tree_age;
+mod surface; mod suv; mod suv_work; mod swe; mod sweep; mod talk; mod text3d; mod thaw; mod thin; mod thread; mod tnoise; mod toon; mod touch; mod tree; mod tree_light; mod trim; mod tree_mesh; mod tree_age; mod tide; mod sea;
 mod ttf; mod turned; mod types; mod types_ts; mod unit; mod unwrap; mod usda; mod vary; mod version; mod view; mod visible; mod voice; mod vox; mod warp; mod way; mod wear; mod wear_size; mod weights; mod wtransfer; mod zone;
 mod disk; mod team; mod world;
 mod style; mod support; mod surface_more;
@@ -85,6 +85,7 @@ impl Plugin for ForgePlugin {
         cmd_fur::register(reg);
         cmd_air::register(reg);
         cmd_land::register(reg);
+        sea::register(reg);
         cmd_smoke::register(reg);
         cmd_water::register(reg);
         cmd_geo::register(reg);

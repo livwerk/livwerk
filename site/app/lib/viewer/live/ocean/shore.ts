@@ -9,7 +9,7 @@ export interface Coast {
   reach?: number
 }
 
-export interface Crag { x: number; y: number; z: number; outX: number; outZ: number; steep: number; far: number }
+export interface Crag { x: number; y: number; z: number; outX: number; outZ: number; steep: number; far: number; drop?: number }
 
 export class Shore {
   readonly map: T.DataTexture
