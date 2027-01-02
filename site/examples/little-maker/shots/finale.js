@@ -17,11 +17,11 @@ export const launch = {
   play() {
     Top().start()
     const pad = Pad({ at: PLACE.pad }), bird = Bird({ at: [px - 0.18, 0, pz + 0.03], spin: 90 })
-    bird.jump({ at: -0.3, height: 0.13, height: 0.13, to: { left: 0.18, up: 0.06, back: 0.03 }, squash: 0.22 })
+    go(bird, { at: 0.06, for: 0.54, hop: 0.13, to: { left: 0.18, up: 0.062, back: 0.03 }, ease: "linear" })
     go(pad, { jelly: true, stiff: 0.16, pin: "bottom" })
     go(bird, { at: 0.6, for: 0.16, to: { down: 0.034 }, ease: "out" })
     go(bird, { at: 0.76, for: 0.5, to: { up: 0.85, left: 0.1 }, ease: "out" })
-    keys(bird, { stretch: [[0.76, 1], [0.84, 1.35], [1.3, 1.2]] })
+    keys(bird, { stretch: [[0, 0.8], [0.1, 1.16], [0.3, 1], [0.58, 1.08], [0.74, 0.74], [0.84, 1.35], [1.3, 1.2]] })
     bird.flap(0.8, 3, 70)
     return { look: [px - 0.03, 0.12, pz], eye: [px + 0.1, 0.1, pz + 0.72], lens: 42, to: [{ look: [px, 0.125, pz] }, { look: [px + 0.03, 0.25, pz], eye: [px + 0.1, 0.07, pz + 0.74] }], sky: MORNING }
   },
@@ -73,7 +73,9 @@ export const dusk = {
     const { lights, start } = Top({ lamps: 8, open: 1, hour: 1, minute: 9 })
     start({ winding: 3.4, hours: 9, sky: 150, secs: 8 })
     lamp(lights, 3.1, 0.5)
-    keys("sun", { yaw: [[0, 46], [3, 74]], pitch: [[0, 34], [2, 13], [3, 1]], color: [[0, "#ffe9c8"], [1.6, "#ffc27a"], [2.5, "#ff7a3a"], [3, "#e0452a"]], power: [[0, 1], [2.1, 1], [2.7, 0.55], [3, 0]] })
+    livwerk.light.set({ name: "front", position: [0.3, 1.1, 1.1], radius: 0.15, range: 4, color: [1, 0.74, 0.48], intensity: 0.55 })
+    keys("front", { power: [[3.5, 0], [3.9, 0.7], [4.5, 1]] })
+    keys("sun", { yaw: [[0, 46], [3.1, 16]], pitch: [[0, 34], [1.6, 17], [3.1, 2]], color: [[0, "#ffe9c8"], [1.3, "#ffbe74"], [2.3, "#ff7430"], [3, "#d8381e"]], power: [[0, 1], [1.8, 1.15], [2.6, 0.8], [3.15, 0]] })
     keys("sky", { power: [[0, 1], [1.8, 0.8], [2.8, 0.2], [3.6, 0.11]], color: [[0, "#ffffff"], [1.8, "#ffe2c4"], [2.6, "#d9a3b4"], [3.4, "#6f8fd8"]] })
     const bird = Bird({ at: sun, spin: 0 })
     bird.lookAt([0.9, 0.75, 0.3], { at: 1.2, for: 0.4, hold: 1.3 })

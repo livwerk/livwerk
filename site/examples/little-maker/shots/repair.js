@@ -42,7 +42,7 @@ export const hole = {
     Drape()
     keys(clock, { joint: { [great]: [[0, 0], [0.1, 7], [0.24, -1.5], [0.32, 0], [0.62, 0], [0.72, 8], [0.88, -2], [0.97, 0], [1.2, 0], [1.29, 5], [1.42, 0]] } })
     const bird = Bird({ at: [-0.236, 0.105, 0.18], spin: 130 })
-    livwerk.light.set({ name: "socket_light", position: [-0.02, 0.5, 0.35], radius: 0.01, range: 1.5, color: [1, 0.86, 0.6], intensity: 3, cone: 5, target: [-0.075, 0.257, 0.01] })
+    livwerk.light.set({ name: "socket_light", position: [-0.02, 0.5, 0.35], radius: 0.01, range: 1.5, color: [1, 0.86, 0.6], intensity: 9, cone: 2.6, target: [-0.075, 0.257, 0.01] })
     keys("socket_light", { power: [[0, 0.5], [0.35, 0.5], [0.6, 1.3], [1.9, 1]] })
     bird.tilt({ at: 0.4, to: "right", hold: 0.5, deg: 28 })
     bird.lookAt([bx, 0, bz], { at: 1.3, for: 0.22, hold: 1, most: 85 })

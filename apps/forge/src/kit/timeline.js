@@ -48,7 +48,7 @@
   const pivot = (p, about) => (about === undefined ? (p.hung ? K.restOf(p).top : K.restOf(p).foot) : typeof about === "string" && K.restOf(p)[about] ? K.restOf(p)[about] : home(about));
 
   API.keys = (who, o, { ease, about } = {}) => {
-    if (typeof who === "string" && K.lampNamed(who)) {
+    if (typeof who === "string" && K.lampNamed(who, o)) {
       K.lampKeys(who, o, ease);
       return who;
     }
