@@ -273,9 +273,9 @@
     const ids = [...new Set(roots.flatMap(down).filter((q) => !q.whole && !q.scan).flatMap((q) => q.ids ?? []))];
     if (!K.feeling) roots.forEach((p) => K.courses(down(p).filter((q) => !q.whole && !q.scan)));
     if (K.shading !== false && !K.live) {
-      const skip = thin(roots.flatMap((p) => p.whole && K.sealed(p) ? [p] : every(p)));
-      if (ids.length) K.shade({ ids, sparse: true, among: game ? ids : undefined, ...skip });
-      if (singles.length && !game) engine.call("stage.contact", { units: singles, ...skip });
+      const { skip: slight = [] } = thin(roots.flatMap((p) => p.whole && K.sealed(p) ? [p] : every(p))), skip = [...slight, ...K.unplaced()];
+      if (ids.length) K.shade({ ids, sparse: true, among: game ? ids : undefined, skip });
+      if (singles.length && !game) engine.call("stage.contact", { units: singles.filter((l) => !skip.includes(l[0])), skip });
     }
     K.joints = [];
     if (game) K.gears(K.roots());

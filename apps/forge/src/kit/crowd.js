@@ -160,6 +160,12 @@
     return c.crowd;
   };
   K.crowds = new Set();
+  const laid = (p) => { for (let q = p; q; q = q.parent) if (q.ids) return true; return false; }, raw = (p) => p.spec?.id ?? [];
+  K.unplaced = () => [
+    ...[...K.crowds].flatMap((c) => c.ids),
+    ...waiting.flatMap((c) => c.list.flatMap(({ one }) => (typeof one === "string" ? one : [...(one.ids ?? []), ...K.leavesOf(one).flatMap((p) => p.ids ?? raw(p))]))),
+    ...[...new Set(K.all.flatMap(K.leavesOf))].filter((p) => p.kind === "mesh" && !laid(p)).flatMap(raw),
+  ];
   K.landed = (x) => {
     const i = waiting.findIndex((c) => c.crowd === x), quiet = K.quiet;
     if (i >= 0) {
@@ -173,8 +179,8 @@
     return x.ids;
   };
   const flush = K.flush;
-  K.flush = () => {
-    flush();
+  K.flush = (bare) => {
+    flush(bare);
     if (!waiting.length && !molds.size) return;
     for (const c of waiting.splice(0)) {
       try {
@@ -206,7 +212,7 @@
     let r;
     K.quiet = true;
     try {
-      K.flush();
+      K.flush(true);
       const { area, on, front, water, sea, avoid, ...more } = o, near = (x) => (x === undefined ? undefined : banned(x, who));
       r = engine.call("scatter.garden", JSON.parse(JSON.stringify({ ...more, areas: rings(area), on: [].concat(on ?? []).flatMap(built), front: rings(front), water: near(water), sea: near(sea), avoid: near(avoid), plants: Object.entries(plants).map(([k, { plant, ...p }]) => ({ name: k, ...p })) })));
     } finally {
