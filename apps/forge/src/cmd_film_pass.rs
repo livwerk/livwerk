@@ -23,7 +23,7 @@ pub fn passes(a: &Value, fr: &Frame) -> Result<Vec<(&'static str, Tex)>, ApiErro
                     let hsh = if fr.id[i] > 0 { engine_core_mesh::noise::hash3(fr.id[i] as i32, 3, 7, 1) | 0x40_4040 } else { 0 };
                     [(hsh & 255) as u8, ((hsh >> 8) & 255) as u8, ((hsh >> 16) & 255) as u8, 255]
                 }
-                _ => return Err(args::bad("passes", "里只认 albedo、normal、depth、id", &a["passes"])),
+                _ => return Err(args::bad("passes", "accepts only albedo, normal, depth, id", &a["passes"])),
             };
             t.px[i * 4..i * 4 + 4].copy_from_slice(&px);
         }
@@ -51,8 +51,8 @@ pub fn register_video(reg: &mut Registry) {
             .output();
         match res {
             Ok(o) if o.status.success() => Ok(json!({"path": path.display().to_string(), "bytes": std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0)})),
-            Ok(o) => Err(ApiError::new("io", format!("ffmpeg 没合成:{}", String::from_utf8_lossy(&o.stderr).chars().take(400).collect::<String>()))),
-            Err(e) => Err(ApiError::new("io", format!("起不来 ffmpeg:{e}")).hint("这台机器上没有 ffmpeg:把帧目录拿到有 ffmpeg 的机器上合(ffmpeg -framerate 24 -i f_%04d.png -c:v libx264 -pix_fmt yuv420p out.mp4)")),
+            Ok(o) => Err(ApiError::new("io", format!("ffmpeg could not join the frames: {}", String::from_utf8_lossy(&o.stderr).chars().take(400).collect::<String>()))),
+            Err(e) => Err(ApiError::new("io", format!("Cannot start ffmpeg: {e}")).hint("ffmpeg is not installed here. Take the frame directory to a machine that has it (ffmpeg -framerate 24 -i f_%04d.png -c:v libx264 -pix_fmt yuv420p out.mp4)")),
         }
     })
     .arg("dir", "string", "帧所在的目录")

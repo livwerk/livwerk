@@ -113,22 +113,22 @@ pub fn thinned(l: &[V2], e: f32) -> Vec<usize> {
 impl Ring {
     pub fn of(m: &Mesh, axis: Axis, tol: f32, fill: f32, fine: f32) -> Result<Ring, String> {
         let cuts = slices(m, &axis);
-        let g = Grid::new(&cuts, tol * 0.2, tol * 2.0, &shut(m)).ok_or("全在轴上")?;
+        let g = Grid::new(&cuts, tol * 0.2, tol * 2.0, &shut(m)).ok_or("everything lies on the axis")?;
         let share: Vec<f32> = crate::par::rows(g.h as u32, &|y| (0..g.w).map(|x| g.share(y as usize * g.w + x)).collect::<Vec<_>>()).concat();
         let on: Vec<bool> = share.iter().map(|s| *s >= 0.5).collect();
         let solid = on.iter().filter(|x| **x).count();
         if solid < 12 {
-            return Err("截面太薄或太空".into());
+            return Err("the section is too thin or too empty".into());
         }
         let (wide, thin) = (g.near(&on, true, tol), g.near(&on, false, tol));
         let out = (0..on.len()).filter(|i| !on[*i] && share[*i] > 0.03 && !wide[*i]).count();
         if out as f32 > solid as f32 * 0.006 + 2.0 {
-            return Err(format!("有东西伸出圆周({:.0}% 的截面)", out as f32 / solid as f32 * 100.0));
+            return Err(format!("something sticks out of the circle ({:.0}% of the section)", out as f32 / solid as f32 * 100.0));
         }
         let holes: Vec<usize> = (0..on.len()).filter(|i| on[*i] && share[*i] < 0.98 && !thin[*i]).collect();
         let big = holes.iter().filter(|i| g.gap(**i) > fill).count();
         if big as f32 > solid as f32 * 0.01 + 2.0 {
-            return Err(format!("有比 {:.0} 毫米大的缺口或孔", fill * 1000.0));
+            return Err(format!("a gap or hole wider than {:.0} mm", fill * 1000.0));
         }
         let mut loops = g.loops(&on);
         for l in &mut loops {
@@ -143,7 +143,7 @@ impl Ring {
             Line { beat: vec![0; pts.len()], pts, along, all }
         }).collect();
         if lines.is_empty() {
-            return Err("截面太薄或太空".into());
+            return Err("the section is too thin or too empty".into());
         }
         let big = lines.iter().flat_map(|l| &l.pts).fold(0f32, |m, p| m.max(p[0]));
         Ok(Ring { axis, loops: lines, big, filled: holes.len() as f32 / solid as f32, step: g.step, round: tol * 0.35, fine })

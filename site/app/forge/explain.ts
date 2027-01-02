@@ -23,7 +23,5 @@ export async function explain(failure: Failure, ask: Ask, voice: Voice): Promise
     const key: Key = /call stack|recursion/i.test(text) ? 'tooDeep' : /memory|allocation|unreachable executed: oom/i.test(text) ? 'noMemory' : 'crash'
     return { message: voice.say(key, { text }), hint: voice.say('crashHint'), ...at }
   }
-  const { translate } = voice
-  const vars = failure.key === 'raw' ? { text: translate(failure.vars.text ?? '') } : failure.vars
-  return { message: voice.say(failure.key as Key, vars), ...(failure.hint && { hint: translate(failure.hint) }), ...at }
+  return { message: voice.say(failure.key as Key, failure.vars), ...(failure.hint && { hint: failure.hint }), ...at }
 }

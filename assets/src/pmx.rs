@@ -81,14 +81,14 @@ pub fn load(bytes: &[u8]) -> Result<Model, String> {
         return build(&read(bytes)?, None);
     }
     let zip = Zip::open(bytes)?;
-    let pick = (0..zip.entries.len()).filter(|i| zip.entries[*i].name.to_lowercase().ends_with(".pmx")).max_by_key(|i| zip.read(*i).map_or(0, |b| b.len())).ok_or("ZIP 里没有 .pmx 文件")?;
+    let pick = (0..zip.entries.len()).filter(|i| zip.entries[*i].name.to_lowercase().ends_with(".pmx")).max_by_key(|i| zip.read(*i).map_or(0, |b| b.len())).ok_or("The ZIP has no .pmx file")?;
     build(&read(&zip.read(pick)?)?, Some((&zip, pick)))
 }
 
 fn build(pmx: &Pmx, zip: Option<(&Zip, usize)>) -> Result<Model, String> {
     let nb = pmx.bones.len();
     if nb == 0 || nb > u16::MAX as usize {
-        return Err(format!("PMX 的骨数 {nb} 不在 1 到 65535 之间"));
+        return Err(format!("The PMX has {nb} bones, which must be 1 to 65535"));
     }
     let bone_pos: Vec<Vec3> = pmx.bones.iter().map(|b| pos(b.pos)).collect();
     let nodes: Vec<Node> = pmx
@@ -121,7 +121,7 @@ fn build(pmx: &Pmx, zip: Option<(&Zip, usize)>) -> Result<Model, String> {
                     images.len() as i32 - 1
                 }
                 None => {
-                    notes.push(format!("贴图 {path} 没找到(只给了 .pmx,或 ZIP 里没有这个文件),用到它的材质按没有贴图画"));
+                    notes.push(format!("Texture {path} is missing (only the .pmx was given, or the ZIP lacks it). Materials that use it have no texture"));
                     -1
                 }
             }
@@ -133,12 +133,12 @@ fn build(pmx: &Pmx, zip: Option<(&Zip, usize)>) -> Result<Model, String> {
     let mut spheres: Vec<String> = Vec::new();
     let mut first = 0usize;
     for (mi, m) in pmx.mats.iter().enumerate() {
-        let idx = pmx.indices.get(first..first + m.count).ok_or_else(|| format!("PMX 材质 {} 的面超出了下标表", m.name))?;
+        let idx = pmx.indices.get(first..first + m.count).ok_or_else(|| format!("PMX material {}: faces beyond the index table", m.name))?;
         first += m.count;
         let mut part = MeshPart { name: m.name.clone(), node: 0, material: mi as i32, skin: 0, positions: Vec::new(), normals: Vec::new(), uvs: Vec::new(), joints: Vec::new(), weights: Vec::new(), indices: Vec::with_capacity(idx.len()), morphs: Vec::new(), morph_default: vec![0.0; pmx.morphs.len()], dirs: Vec::new(), colors: Vec::new() };
         let mut used: Vec<u32> = Vec::new();
         for &g in idx {
-            let v = pmx.verts.get(g as usize).ok_or_else(|| format!("PMX 材质 {} 的顶点号 {g} 越界", m.name))?;
+            let v = pmx.verts.get(g as usize).ok_or_else(|| format!("PMX material {}: vertex {g} out of range", m.name))?;
             if local[g as usize] == u32::MAX {
                 local[g as usize] = part.positions.len() as u32;
                 used.push(g);
@@ -174,7 +174,7 @@ fn build(pmx: &Pmx, zip: Option<(&Zip, usize)>) -> Result<Model, String> {
         if matches!(kind, "skin" | "face")
             && let Some(share) = im.as_ref().and_then(|im| skin_share(im, &part.uvs, &part.indices)).filter(|s| *s < SKIN_SHARE)
         {
-            notes.push(format!("材质 {} 名字像{},贴图上用到的那片只有 {:.0}% 是肤色:当布(要改用 material.set 的 kind)", m.name, if kind == "face" { "脸" } else { "皮肤" }, share * 100.0));
+            notes.push(format!("Material {} is named like {}, but only {:.0}% of the texture it uses is skin-colored: treated as cloth (change it with kind in material.set)", m.name, if kind == "face" { "face" } else { "skin" }, share * 100.0));
             kind = "cloth";
         }
         let mut params: Vec<(String, Vec<f32>)> = vec![(format!("kind:{kind}"), Vec::new())];
@@ -193,7 +193,7 @@ fn build(pmx: &Pmx, zip: Option<(&Zip, usize)>) -> Result<Model, String> {
             if i >= 0 {
                 map.push((name.to_string(), i as usize));
                 if name == "sphere" {
-                    spheres.push(format!("{}({},{})", m.name, images[i as usize].name, if m.sph_mode == 2 { "加" } else { "乘" }));
+                    spheres.push(format!("{}({},{})", m.name, images[i as usize].name, if m.sph_mode == 2 { "add" } else { "multiply" }));
                 }
             }
         }
@@ -203,9 +203,9 @@ fn build(pmx: &Pmx, zip: Option<(&Zip, usize)>) -> Result<Model, String> {
                 Some(Ok(bytes)) => {
                     images.push(Image { name: format!("{}.faceshade", m.name), mime: "image/png".into(), bytes: std::sync::Arc::new(bytes) });
                     map.push(("faceshade".to_string(), images.len() - 1));
-                    notes.push(format!("脸 {} 的阴影图:{}", m.name, if eyes.is_some() { "照眼睛骨的位置定形状" } else { "没找到眼睛骨,按脸的大小估" }));
+                    notes.push(format!("Shadow map of face {}: {}", m.name, if eyes.is_some() { "shaped by the eye bones" } else { "no eye bones found, estimated from the size of the face" }));
                 }
-                _ => notes.push(format!("脸 {} 量不出鼻尖和眼睛的位置,不画阴影图(脸上的明暗用抹平的法线)", m.name)),
+                _ => notes.push(format!("Face {}: cannot locate the nose tip and eyes, so no shadow map (shading uses smoothed normals)", m.name)),
             }
         }
         materials.push(Material { name: m.name.clone(), base_color: [1.0, 1.0, 1.0, m.diffuse[3].clamp(0.0, 1.0)], base_image, double_sided: m.flag & 1 != 0, alpha_mode: if blend { "BLEND" } else { "OPAQUE" }.to_string() });
@@ -216,19 +216,19 @@ fn build(pmx: &Pmx, zip: Option<(&Zip, usize)>) -> Result<Model, String> {
         }
     }
     if !spheres.is_empty() {
-        notes.push(format!("高光球图:{}", spheres.join("、")));
+        notes.push(format!("Sphere maps: {}", spheres.join("、")));
     }
     if pmx.other_morphs > 0 {
-        notes.push(format!("{} 个不是顶点位移的形态键(骨、材质、组合 …)没接", pmx.other_morphs));
+        notes.push(format!("{} shape keys that do not move vertices (bone, material, group …) were ignored", pmx.other_morphs));
     }
-    notes.push("MMD 的 IK 链要 rigik.attach 挂上才跑(MMD 原生的动作 VMD 用得着;通用动作库用重定向 clips.attach 的 mode = \"retarget\",直接给骨的旋转)".into());
+    notes.push("MMD IK chains run only after rigik.attach (needed by native VMD motions; for general motions use clips.attach with mode = \"retarget\", which gives the bone rotations directly)".into());
     if let Some(r) = &rig {
-        notes.push(format!("带骨的规矩:{} 对扭骨、{} 根跟着别的骨转的骨(付与);用 twist.attach 的 pairs = \"asset\"、mimic.attach 的 bones = \"asset\" 挂上", r.twists.len(), r.mimics.len()));
+        notes.push(format!("Bone rules included: {} twist pairs, {} bones that turn with another bone (append); use pairs = \"asset\" in twist.attach and bones = \"asset\" in mimic.attach", r.twists.len(), r.mimics.len()));
     }
     let sway = crate::pmx_phys::sway(&pmx);
     match (&sway, &pmx.phys_note) {
-        (Some(s), _) => notes.push(format!("带物理:{} 条会晃的骨链、{} 个碰撞体、{} 处横向的联系;用 jiggle.attach 的 set = \"asset\" 挂上(引擎用晃动来算,不跑 MMD 的刚体)", s.chains.len(), s.colliders.len(), s.links.len())),
-        (None, Some(e)) => notes.push(format!("刚体和关节那几段没读成({e}):没有晃动的提示")),
+        (Some(s), _) => notes.push(format!("Physics included: {} swinging chains, {} colliders, {} sideways links; use set = \"asset\" in jiggle.attach (the engine computes the swing and does not run MMD rigid bodies)", s.chains.len(), s.colliders.len(), s.links.len())),
+        (None, Some(e)) => notes.push(format!("The rigid bodies and joints could not be read ({e}): no swinging chains")),
         (None, None) => {}
     }
     let mut model = Model::new(nodes, parts);

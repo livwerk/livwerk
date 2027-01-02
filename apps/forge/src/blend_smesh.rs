@@ -24,13 +24,13 @@ type Layer<'a> = (String, i64, View<'a>, usize);
 
 fn rows<'a>(b: &'a Blend, addr: u64, ty: &str) -> Result<Option<(usize, usize, usize, &'a Struct)>, ApiError> {
     let Some(blk) = b.block_at(addr) else { return Ok(None) };
-    let st = &b.dna.structs[b.dna.find(ty).ok_or_else(|| bad(format!("这个版本没有结构 {ty}")))?];
+    let st = &b.dna.structs[b.dna.find(ty).ok_or_else(|| bad(format!("This version has no structure {ty}")))?];
     let step = st.size.max(1);
     Ok(Some((blk.start, step, blk.len / step, st)))
 }
 
 fn off(st: &Struct, name: &str, ty: &str) -> Result<usize, ApiError> {
-    st.field(name).map(|f| f.off).ok_or_else(|| bad(format!("{ty} 里没有字段 {name}")))
+    st.field(name).map(|f| f.off).ok_or_else(|| bad(format!("{ty} has no field {name}")))
 }
 
 fn u32_in(b: &Blend, d: &[u8], at: usize) -> u32 {
@@ -63,37 +63,37 @@ pub fn read(me: &View) -> Result<SMesh, ApiError> {
     if let Some(a) = attr::find(&attrs, POINT, "position", attr::FLOAT3) {
         out.pos = (0..nv).map(|i| a.f32s::<3>(i)).collect();
     } else if nv > 0 {
-        let (at, step, n, st) = rows(b, old_ptr(vl.iter().find(|l| l.1 == 0), "mvert")?, "MVert")?.ok_or_else(|| bad("网格没有顶点数据(position 层和 MVert 都没有)"))?;
+        let (at, step, n, st) = rows(b, old_ptr(vl.iter().find(|l| l.1 == 0), "mvert")?, "MVert")?.ok_or_else(|| bad("The mesh has no vertex data (neither a position layer nor MVert)"))?;
         let co = off(st, "co", "MVert")?;
         if n < nv {
-            return Err(bad("MVert 比顶点数短"));
+            return Err(bad("MVert is shorter than the vertex count"));
         }
         out.pos = (0..nv).map(|i| -> Result<[f32; 3], ApiError> { let p = at + i * step + co; Ok([b.f32_at(p)?, b.f32_at(p + 4)?, b.f32_at(p + 8)?]) }).collect::<Result<_, ApiError>>()?;
     }
     if let Some(a) = attr::find(&attrs, CORNER, ".corner_vert", attr::INT32) {
         out.cv = (0..nl).map(|i| a.u32(i)).collect();
     } else if nl > 0 {
-        let (at, step, n, st) = rows(b, old_ptr(ll.iter().find(|l| l.1 == 26), "mloop")?, "MLoop")?.ok_or_else(|| bad("网格没有角的顶点表(.corner_vert 层和 MLoop 都没有)"))?;
+        let (at, step, n, st) = rows(b, old_ptr(ll.iter().find(|l| l.1 == 26), "mloop")?, "MLoop")?.ok_or_else(|| bad("The mesh has no corner vertices (neither .corner_vert nor MLoop)"))?;
         let v = off(st, "v", "MLoop")?;
         if n < nl {
-            return Err(bad("MLoop 比角数短"));
+            return Err(bad("MLoop is shorter than the corner count"));
         }
         out.cv = (0..nl).map(|i| b.u32_at(at + i * step + v)).collect::<Result<_, ApiError>>()?;
     }
     if out.cv.iter().any(|v| *v as usize >= nv) {
-        return Err(bad("角的顶点号越界"));
+        return Err(bad("Corner vertex out of range"));
     }
     let offs = me.pick(&["poly_offset_indices", "face_offset_indices"]).map(|n| me.ptr(n)).transpose()?.filter(|p| *p != 0);
     out.mat = vec![0; nf];
     out.smooth = vec![true; nf];
     if let Some(p) = offs {
-        let d = b.bytes_at(p).filter(|d| d.len() >= (nf + 1) * 4).ok_or_else(|| bad("面的起点表比面数短"))?;
+        let d = b.bytes_at(p).filter(|d| d.len() >= (nf + 1) * 4).ok_or_else(|| bad("The face offsets are shorter than the face count"))?;
         out.faces = (0..nf).map(|f| { let (s, e) = (u32_in(b, d, 4 * f), u32_in(b, d, 4 * f + 4)); (s, e.saturating_sub(s)) }).collect();
     } else if nf > 0 {
-        let (at, step, n, st) = rows(b, old_ptr(pl.iter().find(|l| l.1 == 25), "mpoly")?, "MPoly")?.ok_or_else(|| bad("网格没有面的数据(起点表和 MPoly 都没有)"))?;
+        let (at, step, n, st) = rows(b, old_ptr(pl.iter().find(|l| l.1 == 25), "mpoly")?, "MPoly")?.ok_or_else(|| bad("The mesh has no face data (neither offsets nor MPoly)"))?;
         let (ls, tl) = (off(st, "loopstart", "MPoly")?, off(st, "totloop", "MPoly")?);
         if n < nf {
-            return Err(bad("MPoly 比面数短"));
+            return Err(bad("MPoly is shorter than the face count"));
         }
         out.faces = (0..nf).map(|f| -> Result<(u32, u32), ApiError> { Ok((b.u32_at(at + f * step + ls)?, b.u32_at(at + f * step + tl)?)) }).collect::<Result<_, ApiError>>()?;
         if let Some(mf) = st.field("mat_nr") {
@@ -104,7 +104,7 @@ pub fn read(me: &View) -> Result<SMesh, ApiError> {
         }
     }
     if out.faces.iter().any(|(s, n)| (*s as usize).checked_add(*n as usize).map_or(true, |e| e > nl)) {
-        return Err(bad("面的角越界"));
+        return Err(bad("Face corner out of range"));
     }
     if let Some(a) = attr::find(&attrs, FACE, "material_index", attr::INT32) {
         out.mat = (0..nf).map(|f| (a.u32(f) as i32).clamp(0, u16::MAX as i32) as u16).collect();
@@ -119,7 +119,7 @@ pub fn read(me: &View) -> Result<SMesh, ApiError> {
         if let Some((at, step, n, st)) = rows(b, l.2.ptr("data")?, "MLoopUV")? {
             let uv = off(st, "uv", "MLoopUV")?;
             if n < nl {
-                return Err(bad("MLoopUV 比角数短"));
+                return Err(bad("MLoopUV is shorter than the corner count"));
             }
             out.uv = Some((0..nl).map(|i| -> Result<[f32; 2], ApiError> { let p = at + i * step + uv; Ok([b.f32_at(p)?, b.f32_at(p + 4)?]) }).collect::<Result<_, ApiError>>()?);
         }
@@ -128,10 +128,10 @@ pub fn read(me: &View) -> Result<SMesh, ApiError> {
         out.auto_deg = Some(me.f32("smoothresh")?.to_degrees().clamp(0.0, 180.0));
     }
     if ll.iter().any(|l| l.1 == 41) || attr::find(&attrs, CORNER, "custom_normal", attr::INT16_2D).is_some() {
-        out.notes.push("带自定义法线(没认,法线按平滑 / 折角重算)".into());
+        out.notes.push("custom normals ignored (recomputed from smoothing and angle)".into());
     }
     if attr::find(&attrs, attr::EDGE, "sharp_edge", attr::BOOL).is_some() {
-        out.notes.push("带硬边标记(没认,法线按平滑 / 折角重算)".into());
+        out.notes.push("sharp edge marks ignored (normals recomputed from smoothing and angle)".into());
     }
     Ok(out)
 }

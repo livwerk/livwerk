@@ -47,17 +47,17 @@ pub fn cmd(ctx: &mut Ctx, a: &Value) -> Result<Value, ApiError> {
     let ob = st.obj_mut(id)?;
     let o = &a["ball"];
     if !(o.is_object() || o.as_bool() == Some(true)) {
-        return Err(args::bad("ball", "要是 true 或 {at?, drop?, fit?, mix?}", o));
+        return Err(args::bad("ball", "must be true or {at?, drop?, fit?, mix?}", o));
     }
     let num = |k: &str, d: f32, lo: f32, hi: f32| match o[k].as_f64().map(|x| x as f32) {
         None if o[k].is_null() => Ok(d),
         Some(x) if x >= lo && x <= hi => Ok(x),
-        _ => Err(args::bad("ball", format!("的 {k} 要是 {lo} … {hi} 的数"), o)),
+        _ => Err(args::bad("ball", format!("{k} must be a number from {lo} to {hi}"), o)),
     };
     let at = if o["at"].is_null() { None } else { Some(ob.xf.inverse().unwrap_or(Xf::ID).point(args::v3(o, "at", [0.0; 3])?)) };
     let b = Ball { at, drop: num("drop", 0.0, -8.0, 8.0)?, fit: num("fit", 1.0, 0.0, 2.0)?, mix: num("mix", 1.0, 0.0, 1.0)? };
     let done = ball(&mut ob.mesh, sel.as_ref().map(|s| s.tris.as_slice()), &b);
-    let (n, c, half) = done.ok_or_else(|| ApiError::new("bad_args", format!("物体 {id} 没有顶点")))?;
+    let (n, c, half) = done.ok_or_else(|| ApiError::new("bad_args", format!("Object {id} has no vertices")))?;
     let mut out = brief(id, &ob.mesh);
     out["ball"] = json!({"verts": n, "center": ob.xf.point(c), "half": half});
     if let Some(s) = &sel {
@@ -70,7 +70,7 @@ fn pivot(ctx: &mut Ctx, a: &Value) -> Result<Value, ApiError> {
     let id = args::s(a, "id", "");
     let ob = stage(ctx).obj_mut(id)?;
     if ob.rig.is_some() || ob.follow.is_some() {
-        return Err(args::bad("id", "是蒙皮的或跟着骨动的物体,原点挪不了", &a["id"]));
+        return Err(args::bad("id", "is skinned or follows a bone, so its origin cannot move", &a["id"]));
     }
     ob.mesh.transform(ob.xf);
     let (lo, hi) = ob.mesh.bounds();

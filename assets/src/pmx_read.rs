@@ -64,7 +64,7 @@ pub(crate) struct R<'a> {
 
 impl<'a> R<'a> {
     pub(crate) fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
-        let end = self.o.checked_add(n).filter(|e| *e <= self.b.len()).ok_or_else(|| format!("PMX 读到第 {} 字节处越界(文件共 {} 字节)", self.o, self.b.len()))?;
+        let end = self.o.checked_add(n).filter(|e| *e <= self.b.len()).ok_or_else(|| format!("The PMX ends at byte {} ({} bytes in total)", self.o, self.b.len()))?;
         let s = &self.b[self.o..end];
         self.o = end;
         Ok(s)
@@ -86,7 +86,7 @@ impl<'a> R<'a> {
         Ok(a)
     }
     pub(crate) fn len(&mut self) -> Result<usize, String> {
-        usize::try_from(self.i32()?).map_err(|_| "PMX 里有负的个数".to_string())
+        usize::try_from(self.i32()?).map_err(|_| "The PMX has a negative count".to_string())
     }
     pub(crate) fn str(&mut self) -> Result<String, String> {
         let n = self.len()?;
@@ -111,14 +111,14 @@ pub fn is_pmx(bytes: &[u8]) -> bool {
 
 pub fn read(bytes: &[u8]) -> Result<Pmx, String> {
     if !is_pmx(bytes) {
-        return Err("不是 PMX 文件(开头不是 \"PMX \")".into());
+        return Err("Not a PMX file (it does not start with \"PMX \")".into());
     }
     let mut r = R { b: bytes, o: 4, utf8: false };
     let ver = r.f32()?;
     let n = r.u8()? as usize;
     let g = r.take(n)?.to_vec();
     if n < 8 {
-        return Err(format!("PMX 文件头的全局项只有 {n} 个,至少要 8 个"));
+        return Err(format!("The PMX header has {n} globals, needs at least 8"));
     }
     let (add_uv, vi, ti, mi, bi, moi, ri) = (g[1] as usize, g[2], g[3], g[4], g[5], g[6], g[7]);
     r.utf8 = g[0] == 1;
@@ -149,7 +149,7 @@ pub fn read(bytes: &[u8]) -> Result<Pmx, String> {
                 }
                 w = r.fs::<4>()?;
             }
-            k => return Err(format!("PMX 顶点的蒙皮方式 {k} 不认识")),
+            k => return Err(format!("Unknown PMX skinning type {k}")),
         }
         r.f32()?;
         verts.push(Vert { p, n: nrm, uv, bones, w });
@@ -245,7 +245,7 @@ pub fn read(bytes: &[u8]) -> Result<Pmx, String> {
                     r.idx(ri, false)?;
                     r.take(25)?;
                 }
-                k => return Err(format!("PMX 形态键 {name} 的种类 {k} 不认识(文件版本 {ver})")),
+                k => return Err(format!("PMX shape key {name} has unknown type {k} (file version {ver})")),
             }
         }
         if kind == 1 {

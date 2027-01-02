@@ -25,11 +25,11 @@ pub fn decode(bytes: &[u8], path: &Path) -> Result<Img, String> {
 
 fn dds(b: &[u8]) -> Result<Img, String> {
     if b.len() < 128 || u32_at(b, 4) != 124 {
-        return Err("DDS 的文件头不全".into());
+        return Err("Incomplete DDS header".into());
     }
     let (h, w) = (u32_at(b, 12), u32_at(b, 16));
     if w == 0 || h == 0 || w > 16384 || h > 16384 {
-        return Err(format!("DDS 的尺寸不对({w} × {h})"));
+        return Err(format!("Invalid DDS size ({w} × {h})"));
     }
     let (flags, bits) = (u32_at(b, 80), u32_at(b, 88));
     let alpha = if flags & 1 != 0 { u32_at(b, 104) } else { 0 };
@@ -40,7 +40,7 @@ fn dds(b: &[u8]) -> Result<Img, String> {
         b"ATI1" | b"BC4U" => (139, &b[128..], false),
         b"ATI2" | b"BC5U" => (141, &b[128..], true),
         b"DX10" => {
-            let d = b.get(148..).ok_or("DDS 的 DX10 头不全")?;
+            let d = b.get(148..).ok_or("Incomplete DX10 header in the DDS")?;
             match u32_at(b, 128) {
                 71 | 72 => (131, d, false),
                 74 | 75 => (135, d, false),
@@ -51,12 +51,12 @@ fn dds(b: &[u8]) -> Result<Img, String> {
                 28 | 29 => return raw(d, w, h, 32, [0xff, 0xff00, 0xff_0000, 0xff00_0000]),
                 87 | 91 => return raw(d, w, h, 32, [0xff_0000, 0xff00, 0xff, 0xff00_0000]),
                 88 | 93 => return raw(d, w, h, 32, [0xff_0000, 0xff00, 0xff, 0]),
-                f => return Err(format!("DDS 的像素格式(DXGI {f})不认:认 BC1–5、BC7、RGBA8 / BGRA8")),
+                f => return Err(format!("DDS pixel format DXGI {f} is not supported. Supported: BC1–5, BC7, RGBA8 / BGRA8")),
             }
         }
         _ if flags & 0x40 != 0 => return raw(&b[128..], w, h, bits, [u32_at(b, 92), u32_at(b, 96), u32_at(b, 100), alpha]),
         _ if flags & 0x2_0000 != 0 => return raw(&b[128..], w, h, bits, [u32_at(b, 92), u32_at(b, 92), u32_at(b, 92), alpha]),
-        cc => return Err(format!("DDS 的压缩格式 {} 不认:认 DXT1 / 3 / 5、ATI1 / ATI2、DX10 头的 BC1–5 / BC7、不压的 RGB(A)", String::from_utf8_lossy(cc))),
+        cc => return Err(format!("DDS compression {} is not supported. Supported: DXT1 / 3 / 5, ATI1 / ATI2, BC1–5 / BC7 with a DX10 header, uncompressed RGB(A)", String::from_utf8_lossy(cc))),
     };
     let im = engine_assets::ktx2::decode_blocks(vk, w, h, data)?;
     Ok(Img { w, h, px: im.data, two_channel: two })
@@ -65,7 +65,7 @@ fn dds(b: &[u8]) -> Result<Img, String> {
 fn raw(d: &[u8], w: u32, h: u32, bits: u32, m: [u32; 4]) -> Result<Img, String> {
     let (bpp, n) = ((bits / 8) as usize, (w * h) as usize);
     if !(1..=4).contains(&bpp) || d.len() < n * bpp {
-        return Err(format!("DDS 的数据不够,或者位数不认({bits} 位)"));
+        return Err(format!("Too little DDS data, or unsupported depth ({bits} bits)"));
     }
     let ch = |v: u32, mask: u32, none: u8| -> u8 {
         if mask == 0 {
@@ -84,35 +84,35 @@ fn raw(d: &[u8], w: u32, h: u32, bits: u32, m: [u32; 4]) -> Result<Img, String> 
 
 fn tga(b: &[u8]) -> Result<Img, String> {
     if b.len() < 18 {
-        return Err("TGA 的文件头不全".into());
+        return Err("Incomplete TGA header".into());
     }
     let (idlen, cmap, kind, bits, desc) = (b[0] as usize, b[1], b[2], b[16], b[17]);
     let (w, h) = (u16::from_le_bytes([b[12], b[13]]) as usize, u16::from_le_bytes([b[14], b[15]]) as usize);
     let (bpp, gray) = ((bits / 8) as usize, matches!(kind, 3 | 11));
     if cmap != 0 || !matches!(kind, 2 | 3 | 10 | 11) || w == 0 || h == 0 || bits % 8 != 0 || !(if gray { bpp == 1 } else { bpp == 3 || bpp == 4 }) {
-        return Err(format!("这种 TGA 不认(类型 {kind}、{bits} 位、调色板 {cmap}):认真彩 24 / 32 位和 8 位灰度,带不带 RLE"));
+        return Err(format!("This TGA is not supported (type {kind}, {bits} bits, palette {cmap}). Supported: 24 / 32-bit true color and 8-bit gray, with or without RLE"));
     }
     let n = w * h;
-    let mut src = b.get(18 + idlen..).ok_or("TGA 的数据不够")?;
+    let mut src = b.get(18 + idlen..).ok_or("Too little TGA data")?;
     let mut raw: Vec<u8> = Vec::with_capacity(n * bpp);
     if kind >= 10 {
         while raw.len() < n * bpp {
-            let (&c, rest) = src.split_first().ok_or("TGA 的数据不够")?;
+            let (&c, rest) = src.split_first().ok_or("Too little TGA data")?;
             let cnt = (c & 0x7f) as usize + 1;
             if c & 0x80 != 0 {
-                let p = rest.get(..bpp).ok_or("TGA 的数据不够")?;
+                let p = rest.get(..bpp).ok_or("Too little TGA data")?;
                 for _ in 0..cnt {
                     raw.extend_from_slice(p);
                 }
                 src = &rest[bpp..];
             } else {
-                raw.extend_from_slice(rest.get(..cnt * bpp).ok_or("TGA 的数据不够")?);
+                raw.extend_from_slice(rest.get(..cnt * bpp).ok_or("Too little TGA data")?);
                 src = &rest[cnt * bpp..];
             }
         }
         raw.truncate(n * bpp);
     } else {
-        raw.extend_from_slice(src.get(..n * bpp).ok_or("TGA 的数据不够")?);
+        raw.extend_from_slice(src.get(..n * bpp).ok_or("Too little TGA data")?);
     }
     let (top, mirror, has_a) = (desc & 0x20 != 0, desc & 0x10 != 0, bpp == 4 && desc & 0x0f != 0);
     let mut px = vec![0u8; n * 4];

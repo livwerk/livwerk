@@ -33,11 +33,11 @@ pub(super) fn one(cx: &mut Ctx, m: &Value) -> One {
     let mut alpha_mode = m["alphaMode"].as_str().unwrap_or("OPAQUE").to_string();
     let ext = &m["extensions"];
     let opt = |cx: &mut Ctx, v: &Value, what: &str| if v.is_object() { cx.tex(v, what) } else { None };
-    let base = opt(cx, &pbr["baseColorTexture"], "底色贴图");
-    let normal = opt(cx, &m["normalTexture"], "法线贴图");
-    let mr = opt(cx, &pbr["metallicRoughnessTexture"], "粗糙金属贴图");
-    let occl = opt(cx, &m["occlusionTexture"], "遮蔽贴图");
-    let emit = opt(cx, &m["emissiveTexture"], "自发光贴图");
+    let base = opt(cx, &pbr["baseColorTexture"], "base color texture");
+    let normal = opt(cx, &m["normalTexture"], "normal texture");
+    let mr = opt(cx, &pbr["metallicRoughnessTexture"], "roughness and metal texture");
+    let occl = opt(cx, &m["occlusionTexture"], "occlusion texture");
+    let emit = opt(cx, &m["emissiveTexture"], "emission texture");
     let space = [base, normal, mr, occl, emit].into_iter().flatten().next().map_or((0, lt::IDENTITY), |t: Tex| (t.set, t.xf));
     let (mut maps, mut params): (Vec<(String, usize)>, Vec<(String, Vec<f32>)>) = (Vec::new(), Vec::new());
     let mut p = |k: &str, v: Vec<f32>| params.push((k.to_string(), v));
@@ -52,9 +52,9 @@ pub(super) fn one(cx: &mut Ctx, m: &Value) -> One {
     let ao = occl.map(|t| (t, num(&m["occlusionTexture"]["strength"], 1.0).clamp(0.0, 1.0)));
     let cc = &ext["KHR_materials_clearcoat"];
     let coat = num(&cc["clearcoatFactor"], 0.0);
-    let coat_tex = if coat > 0.0 { opt(cx, &cc["clearcoatTexture"], "清漆贴图") } else { None };
+    let coat_tex = if coat > 0.0 { opt(cx, &cc["clearcoatTexture"], "clearcoat texture") } else { None };
     let an = &ext["KHR_materials_anisotropy"];
-    let way = if coat_tex.is_none() && num(&an["anisotropyStrength"], 0.0) > 0.0 { opt(cx, &an["anisotropyTexture"], "各向异性贴图") } else { None };
+    let way = if coat_tex.is_none() && num(&an["anisotropyStrength"], 0.0) > 0.0 { opt(cx, &an["anisotropyTexture"], "anisotropy texture") } else { None };
     let orm = cx.orm(mr, ao, coat_tex.or(way), rough, space);
     if let Some(d) = orm {
         maps.push(("data".into(), d));
@@ -108,7 +108,7 @@ pub(super) fn one(cx: &mut Ctx, m: &Value) -> One {
     let mut base_image = base.map(|t| t.image);
     if transmission > 0.0 {
         alpha_mode = "BLEND".into();
-        if let Some(i) = opt(cx, &tr["transmissionTexture"], "透射贴图").and_then(|t| cx.alpha_map(base, t, transmission, space)) {
+        if let Some(i) = opt(cx, &tr["transmissionTexture"], "transmission texture").and_then(|t| cx.alpha_map(base, t, transmission, space)) {
             base_image = Some(i);
         }
     }
@@ -123,7 +123,7 @@ pub(super) fn one(cx: &mut Ctx, m: &Value) -> One {
         params.push(("surf.emit_rgb".into(), base_color[..3].to_vec()));
         params.push(("surf.tint".into(), vec![0.0; 3]));
     }
-    notes.into_iter().filter(|n| !flat || !n.starts_with("不受光")).for_each(|n| cx.note(n));
+    notes.into_iter().filter(|n| !flat || !n.starts_with("unlit")).for_each(|n| cx.note(n));
     let material = Material { name: cx.name.clone(), base_color, base_image: base_image.map_or(-1, |i| i as i32), double_sided: m["doubleSided"].as_bool().unwrap_or(false), alpha_mode };
     One { space, material, maps, params }
 }
@@ -139,7 +139,7 @@ pub fn ext_params(m: &Value) -> (Vec<(String, Vec<f32>)>, Vec<String>) {
         p("surf.coat_rough", vec![num(&cc["clearcoatRoughnessFactor"], 0.0).clamp(0.03, 1.0)]);
     }
     if ["clearcoatRoughnessTexture", "clearcoatNormalTexture"].iter().any(|k| cc[*k].is_object()) {
-        notes.push("清漆的粗糙度贴图、法线贴图没接(强度贴图接了):粗糙度按系数,法线同底下".into());
+        notes.push("clearcoat roughness and normal textures ignored (the strength texture is used): roughness is one value, normals follow the base".into());
     }
     let an = &ext["KHR_materials_anisotropy"];
     let strength = num(&an["anisotropyStrength"], 0.0).clamp(0.0, 1.0);
@@ -160,7 +160,7 @@ pub fn ext_params(m: &Value) -> (Vec<(String, Vec<f32>)>, Vec<String>) {
         if c != [1.0; 3] && deep > 0.0 {
             p("surf.tint", c.map(|x| engine_core_base::fm::powf(x.clamp(1e-4, 1.0), deep)).to_vec());
             if vol["thicknessTexture"].is_object() {
-                notes.push("体积(volume)的厚度贴图没接:整份材质按一个厚度算吸收".into());
+                notes.push("volume thickness texture ignored: one thickness is used for the whole material".into());
             }
         }
     }
@@ -171,7 +171,7 @@ pub fn ext_params(m: &Value) -> (Vec<(String, Vec<f32>)>, Vec<String>) {
     if ext["KHR_materials_ior"].is_object() || sp.is_object() {
         p("spec.strength", vec![(f0 / 0.04 * spec).clamp(0.0, 4.0)]);
         if f32s(&sp["specularColorFactor"], [1.0; 3]) != [1.0; 3] || sp["specularTexture"].is_object() || sp["specularColorTexture"].is_object() {
-            notes.push("镜面(specular)的颜色和贴图没接:只接了强度".into());
+            notes.push("specular color and textures ignored: only the strength is used".into());
         }
     }
     let dt = &ext["KHR_materials_diffuse_transmission"];
@@ -183,13 +183,13 @@ pub fn ext_params(m: &Value) -> (Vec<(String, Vec<f32>)>, Vec<String>) {
             p("surf.trans_color", c.to_vec());
         }
         if dt["diffuseTransmissionTexture"].is_object() || dt["diffuseTransmissionColorTexture"].is_object() {
-            notes.push("漫透射的贴图没接:整份材质按系数透".into());
+            notes.push("diffuse transmission texture ignored: one value is used for the whole material".into());
         }
     }
     if ext["KHR_materials_unlit"].is_object() {
         p("spec.strength", vec![0.0]);
         p("surf.emit", vec![1.0]);
-        notes.push("不受光(unlit)按\"关高光 + 自发光 = 底色\"近似:受光的漫射还在".into());
+        notes.push("unlit is approximated as \"no highlights + emission = base color\": diffuse light still shows".into());
     }
     let sh = &ext["KHR_materials_sheen"];
     if sh.is_object() {
@@ -198,12 +198,12 @@ pub fn ext_params(m: &Value) -> (Vec<(String, Vec<f32>)>, Vec<String>) {
             p("surf.sheen", c.to_vec());
             p("surf.sheen_rough", vec![num(&sh["sheenRoughnessFactor"], 0.0).clamp(0.07, 1.0)]);
             if sh["sheenColorTexture"].is_object() || sh["sheenRoughnessTexture"].is_object() {
-                notes.push("绒光的贴图没接:颜色、粗糙度按系数".into());
+                notes.push("sheen textures ignored: color and roughness are single values".into());
             }
         }
     }
     for k in ext.as_object().into_iter().flatten().map(|(k, _)| k.clone()).filter(|k| !KNOWN.contains(&k.as_str())) {
-        notes.push(format!("扩展 {k} 没接"));
+        notes.push(format!("extension {k} ignored"));
     }
     let own = &m["extras"]["std3d"];
     if let Some(k) = own["kind"].as_str() {

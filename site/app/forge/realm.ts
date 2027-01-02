@@ -81,7 +81,7 @@ export class Realm {
   private say(text: string): void {
     const level = LEVELS.find(([mark]) => text.startsWith(mark))
     if (level) this.log(level[1], text.slice(level[0].length))
-    else if (!text.startsWith('[脚本] 没人接的 Promise 出错')) this.log('log', text)
+    else if (!text.startsWith('[script] Unhandled Promise rejection')) this.log('log', text)
   }
 }
 

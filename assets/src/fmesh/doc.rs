@@ -86,7 +86,7 @@ fn textures_in(b: &[u8]) -> Result<Vec<TexRef>, Bad> {
             for f in &mut from {
                 let (tex, same, warp) = (r.u32()?, r.u8()? == 1, r.reals()?);
                 if tex != u32::MAX && tex >= at {
-                    return Err(Bad::broken("拼图用了排在后面的图"));
+                    return Err(Bad::broken("a combined texture uses one listed after it"));
                 }
                 *f = (tex != u32::MAX).then_some(From { tex, same, warp });
             }
@@ -95,7 +95,7 @@ fn textures_in(b: &[u8]) -> Result<Vec<TexRef>, Bad> {
             None
         };
         if size.iter().any(|x| *x == 0 || *x > 32_768) || !ext.chars().all(|c| c.is_ascii_alphanumeric()) {
-            return Err(Bad::broken("贴图表里有一张的尺寸或后缀不对"));
+            return Err(Bad::broken("a texture has an invalid size or extension"));
         }
         at += 1;
         Ok(TexRef { name, file, ext, id, sum, len, size, mix })
@@ -129,7 +129,7 @@ fn materials(doc: &Doc) -> Vec<u8> {
 
 fn materials_in(b: &[u8], texs: usize) -> Result<(Vec<MatRow>, Vec<String>), Bad> {
     let mut r = R::new(b);
-    let known = |t: u32| if (t as usize) < texs { Ok(t) } else { Err(Bad::broken("材质用了没有的贴图")) };
+    let known = |t: u32| if (t as usize) < texs { Ok(t) } else { Err(Bad::broken("a material uses a texture that does not exist")) };
     let mats = r.many(37, |r| {
         let (name, base_color, base, double_sided, alpha_mode) = (r.str()?, r.reals()?, r.u32()?, r.u8()? != 0, r.str()?);
         if base != u32::MAX {
@@ -175,7 +175,7 @@ fn scene_in(b: &[u8], doc: &mut Doc) -> Result<(), Bad> {
     doc.protos = r.many(8, |r| {
         Ok((r.str()?, r.many(8, |r| {
             let p = [r.u32()?, r.u32()?];
-            if p[0] < meshes && p[1] < mats { Ok(p) } else { Err(Bad::broken("原型用了没有的网格或材质")) }
+            if p[0] < meshes && p[1] < mats { Ok(p) } else { Err(Bad::broken("a prototype uses a mesh or material that does not exist")) }
         })?))
     })?;
     let protos = doc.protos.len() as u32;
@@ -183,13 +183,13 @@ fn scene_in(b: &[u8], doc: &mut Doc) -> Result<(), Bad> {
         let proto = r.u32()?;
         let xf = [r.reals()?, r.reals()?, r.reals()?];
         if proto >= protos {
-            return Err(Bad::broken("摆放用了没有的原型"));
+            return Err(Bad::broken("a placement uses a prototype that does not exist"));
         }
         Ok(Placed { proto, xf, color: r.take(4)?.try_into().unwrap() })
     })?;
     doc.lights = r.many(93, |r| {
         let (name, kind, local, color, [intensity, range, cone]) = (r.str()?, r.u8()?, Mat4::from_cols_array(&r.reals()?), r.reals()?, r.reals()?);
-        let kind = match kind { 0 => LightKind::Sun, 1 => LightKind::Point, 2 => LightKind::Spot, _ => return Err(Bad::broken("灯的种类不认")) };
+        let kind = match kind { 0 => LightKind::Sun, 1 => LightKind::Point, 2 => LightKind::Spot, _ => return Err(Bad::broken("unknown kind of light")) };
         Ok(AssetLight { name, node: usize::MAX, local, kind, color, intensity, range: Some(range).filter(|x| *x >= 0.0), cone })
     })?;
     r.end()
@@ -224,7 +224,7 @@ fn meshes_in(b: &[u8], file: usize) -> Result<Vec<Packed>, Bad> {
         let (flags, lo, hi, spread) = (r.u8()?, r.reals()?, r.reals()?, [r.f64()?, r.f64()?]);
         let errors = r.many(4, R::real)?;
         if errors.is_empty() || errors.len() > LEVELS || spread.iter().any(|x| !x.is_finite()) || (0..3).any(|k| lo[k] > hi[k]) {
-            return Err(Bad::broken("网格的级数或范围不对"));
+            return Err(Bad::broken("a mesh has an invalid number of levels or range"));
         }
         let own_uv2 = flags & 1 != 0;
         let chunks = r.many(69 + errors.len() * 8, |r| {
@@ -235,17 +235,17 @@ fn meshes_in(b: &[u8], file: usize) -> Result<Vec<Packed>, Bad> {
                 let (count, verts) = (r.u32()?, r.u32()?);
                 let shrinks = levels.last().is_none_or(|l: &Span| verts <= l.verts);
                 if count % 3 != 0 || verts as usize > n || !shrinks || k == 0 && verts as usize != n || count > 0 && verts == 0 {
-                    return Err(Bad::broken("有一块的分级不对"));
+                    return Err(Bad::broken("a chunk has invalid levels"));
                 }
                 levels.push(Span { first, count, verts });
-                first = first.checked_add(count).ok_or_else(|| Bad::broken("索引太多"))?;
+                first = first.checked_add(count).ok_or_else(|| Bad::broken("too many indices"))?;
             }
             let fits = (kind == RAW) == (grid[3] == 0.0) && grid[3] >= 0.0 && (kind == FINE) == (grid[6] > 0.0 && grid[7] > 0.0) && (kind == FINE || grid[6] == 0.0) && grid[8] == own_uv2 as u8 as f32;
             if ![RAW, FINE, WIDE].contains(&kind) || n == 0 || n > SHORT || !fits {
-                return Err(Bad::broken("有一块的排法不对"));
+                return Err(Bad::broken("a chunk has an invalid layout"));
             }
             room = room.checked_sub(offsets(kind, n, own_uv2)[6]).and_then(|left| left.checked_sub((first as usize).checked_mul(2)?))
-                .ok_or_else(|| Bad::broken("解开后大得不合理"))?;
+                .ok_or_else(|| Bad::broken("unreasonably large after decompression"))?;
             Ok(Chunk { kind, grid, ball, levels, n, ..Default::default() })
         })?;
         Ok(Packed { chunks, errors, own_uv2, made: flags & 2 != 0, bounds: (lo, hi), spread })
@@ -273,7 +273,7 @@ impl Doc {
     fn tables<B: AsRef<[u8]>>(list: &[Entry], file: usize, mut fetch: impl FnMut(&Entry) -> Result<B, Bad>) -> Result<Doc, Bad> {
         let mut need = |tag: &[u8; 4]| {
             let e = list.iter().find(|e| e.tag == *tag)
-                .ok_or_else(|| Bad::broken(format!("缺 {} 段", String::from_utf8_lossy(tag))))?;
+                .ok_or_else(|| Bad::broken(format!("section {} is missing", String::from_utf8_lossy(tag))))?;
             let data = fetch(e)?;
             e.check(data.as_ref())?;
             Ok::<B, Bad>(data)

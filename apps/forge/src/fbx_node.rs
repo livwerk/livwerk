@@ -78,7 +78,7 @@ struct R<'a> {
 
 impl<'a> R<'a> {
     fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
-        let s = self.b.get(self.i..self.i + n).ok_or("FBX 文件提前结束了")?;
+        let s = self.b.get(self.i..self.i + n).ok_or("The FBX file ends too early")?;
         self.i += n;
         Ok(s)
     }
@@ -93,9 +93,9 @@ impl<'a> R<'a> {
 fn array(r: &mut R, size: usize) -> Result<Vec<u8>, String> {
     let (n, enc, clen) = (r.u32()? as usize, r.u32()?, r.u32()? as usize);
     let raw = r.take(clen)?;
-    let data = if enc == 1 { miniz_oxide::inflate::decompress_to_vec_zlib(raw).map_err(|e| format!("FBX 的压缩数组解不开:{e:?}"))? } else { raw.to_vec() };
+    let data = if enc == 1 { miniz_oxide::inflate::decompress_to_vec_zlib(raw).map_err(|e| format!("Cannot decompress an FBX array: {e:?}"))? } else { raw.to_vec() };
     if data.len() < n * size {
-        return Err("FBX 的数组长度不对".into());
+        return Err("An FBX array has the wrong length".into());
     }
     Ok(data[..n * size].to_vec())
 }
@@ -123,13 +123,13 @@ fn prop(r: &mut R) -> Result<Prop, String> {
             let n = r.u32()? as usize;
             Prop::B(r.take(n)?.to_vec())
         }
-        x => return Err(format!("FBX 里有认不得的属性类型 {:?}", x as char)),
+        x => return Err(format!("Unknown FBX property type {:?}", x as char)),
     })
 }
 
 fn node(r: &mut R, wide: bool, depth: u32) -> Result<Option<Node>, String> {
     if depth > 64 {
-        return Err("FBX 的节点套得太深".into());
+        return Err("The FBX nodes are nested too deeply".into());
     }
     let (end, n, _len) = if wide { (r.u64()? as usize, r.u64()? as usize, r.u64()?) } else { (r.u32()? as usize, r.u32()? as usize, r.u32()? as u64) };
     let nl = r.take(1)?[0] as usize;
@@ -142,7 +142,7 @@ fn node(r: &mut R, wide: bool, depth: u32) -> Result<Option<Node>, String> {
         out.props.push(prop(r)?);
     }
     if end > r.b.len() {
-        return Err("FBX 的节点越界".into());
+        return Err("An FBX node runs out of range".into());
     }
     while r.i < end {
         match node(r, wide, depth + 1)? {
@@ -156,7 +156,7 @@ fn node(r: &mut R, wide: bool, depth: u32) -> Result<Option<Node>, String> {
 
 pub fn parse(b: &[u8]) -> Result<(u32, Node), String> {
     if !b.starts_with(b"Kaydara FBX Binary") || b.len() < 27 {
-        return Err("不是 FBX 二进制文件(文本格式的 FBX 不认)".into());
+        return Err("Not a binary FBX file (text FBX is not supported)".into());
     }
     let mut r = R { b, i: 23 };
     let ver = r.u32()?;

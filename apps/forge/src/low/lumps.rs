@@ -106,12 +106,12 @@ impl Lump {
 
     pub fn how(&self) -> String {
         match &self.shape {
-            Shape::Ring(r) => format!("旋转面{}", if r.filled > 0.002 { format!(",{:.0}% 的截面是沟和孔,交给贴图", r.filled * 100.0) } else { String::new() }),
-            Shape::Wedge(w) if w.copies.len() == 2 && w.copies[1].det() < 0.0 => "左右对称,做一半".into(),
-            Shape::Wedge(w) => format!("{} 重对称,做一瓣", w.copies.len()),
-            Shape::Plain(_) => "普通减面".into(),
-            Shape::Tiled => "平铺纹留着,只减面".into(),
-            Shape::Raw => "透明或发光,材质留着,只减面".into(),
+            Shape::Ring(r) => format!("turned surface{}", if r.filled > 0.002 { format!(", {:.0}% of its section is grooves and holes, left to the texture", r.filled * 100.0) } else { String::new() }),
+            Shape::Wedge(w) if w.copies.len() == 2 && w.copies[1].det() < 0.0 => "mirror symmetry, built from one half".into(),
+            Shape::Wedge(w) => format!("{}-fold symmetry, built from one segment", w.copies.len()),
+            Shape::Plain(_) => "reduced as usual".into(),
+            Shape::Tiled => "tiled pattern kept, only reduced".into(),
+            Shape::Raw => "transparent or glowing, material kept, only reduced".into(),
         }
     }
 }
@@ -121,7 +121,7 @@ pub fn tail(n: &str) -> &str {
 }
 
 fn ringed(m: &Mesh, d: &Dots, w: &Want) -> Result<Ring, String> {
-    let mut why = "没有一根轴能绕着转".to_string();
+    let mut why = "no axis to turn about".to_string();
     for a in Axis::guess(m, d) {
         match Ring::of(m, a, w.off, w.fill, w.texel * 4.0) {
             Ok(r) => return Ok(r),
@@ -240,7 +240,7 @@ pub fn gather(st: &Stage, ids: &[String], w: &Want) -> (Vec<Lump>, Vec<String>) 
     list.iter_mut().filter(|l| matches!(l.shape, Shape::Tiled)).for_each(|l| if let Some(m) = super::sparse::sparse(&l.hi, w.step) {
         l.loss = super::sparse::loss(&l.hi, w.step);
         l.hi = m;
-        l.note = "碎片太多,留一部分并放大".into();
+        l.note = "too many fragments, kept some and enlarged them".into();
     });
     let made = crate::par::rows(list.len() as u32, &|i| {
         let l = &list[i as usize];
@@ -272,8 +272,8 @@ pub fn gather(st: &Stage, ids: &[String], w: &Want) -> (Vec<Lump>, Vec<String>) 
         }
         let tree = Bvh::build(&tris);
         let tol = w.off * 0.4;
-        let told = |s: String| [if n > 0 { format!("填平 {n} 个小孔") } else { String::new() }, if clad { "细条太密,包一层皮再减".into() } else { String::new() }, if loss > 0.0 { "碎片太多,留一部分并放大".into() } else { String::new() }, s].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(";");
-        let odd = |x: f32| if x > 0.003 { format!("有 {:.1}% 的面不合对称,照对称做", x * 100.0) } else { String::new() };
+        let told = |s: String| [if n > 0 { format!("filled {n} small holes") } else { String::new() }, if clad { "thin strips too dense, wrapped before reducing".into() } else { String::new() }, if loss > 0.0 { "too many fragments, kept some and enlarged them".into() } else { String::new() }, s].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(";");
+        let odd = |x: f32| if x > 0.003 { format!("{:.1}% of the faces break the symmetry, built as symmetric", x * 100.0) } else { String::new() };
         let even = |x: &Xf| !loose || super::spin::agree(&Bvh::build(&soup(&l.skin)), &skin.each(400), x, tol) > 0.0;
         if m.nt() >= 24 {
             for a in Axis::guess(&m, &d) {
@@ -294,7 +294,7 @@ pub fn gather(st: &Stage, ids: &[String], w: &Want) -> (Vec<Lump>, Vec<String>) 
             }
         }
         let e = ringed(&l.hi, &d, w).err().unwrap_or_default();
-        Some((Shape::Plain(melt::core(&m)), told(format!("没认出对称:{e}")), true, (Truth::of(&m, w.off, w.texel), most, loss)))
+        Some((Shape::Plain(melt::core(&m)), told(format!("no symmetry found: {e}")), true, (Truth::of(&m, w.off, w.texel), most, loss)))
     });
     for (l, s) in list.iter_mut().zip(made) {
         if let Some((s, n, even, (truth, most, loss))) = s {

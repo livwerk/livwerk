@@ -58,7 +58,7 @@ export function useLesson(id: string, section: string) {
 
   async function show() {
     const [found, { sampleOf }] = await Promise.all([open(), import('~/lib/viewer/sample')])
-    const sample = await sampleOf(found, false, locale.value, leaving.signal, () => {})
+    const sample = await sampleOf(found, false, leaving.signal, () => {})
     if (gone || !sample) return
     sheet.value = { params: sample.report.params, lines: sample.report.lines }
     model.value = sample.glb

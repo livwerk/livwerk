@@ -57,7 +57,7 @@ fn color(v: &Value, what: &str) -> Result<Option<[f32; 3]>, ApiError> {
     let c: Vec<f32> = v.as_array().into_iter().flatten().filter_map(Value::as_f64).filter(|x| x.is_finite() && *x >= 0.0).map(|x| x as f32).collect();
     match (v.as_array().map(Vec::len), c.len()) {
         (Some(3), 3) => Ok(Some([c[0], c[1], c[2]])),
-        _ => Err(ApiError::bad_args(format!("{what} 要是三个不小于 0 的数 [r, g, b](线性颜色)")).with("given", v.clone())),
+        _ => Err(ApiError::bad_args(format!("{what} must be three numbers [r, g, b], 0 or more (linear color)")).with("given", v.clone())),
     }
 }
 
@@ -88,7 +88,7 @@ pub(crate) fn cmd_set(ctx: &mut Ctx, args: &Value) -> Result<Value, ApiError> {
         return Ok(now.json(shape));
     };
     if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
-        return Err(ApiError::bad_args("灯的名字只用字母、数字、_ 和 -").with("given", name));
+        return Err(ApiError::bad_args("Light names use only letters, digits, _ and -").with("given", name));
     }
     if args["remove"].as_bool() == Some(true) {
         (l.shape.remove(name), l.local.remove(name));
@@ -137,7 +137,7 @@ fn cmd_rig(ctx: &mut Ctx, args: &Value) -> Result<Value, ApiError> {
     let name = args["name"].as_str().unwrap_or("");
     let Some(rig) = RIGS.iter().find(|r| r.0 == name) else {
         let have: Vec<Value> = RIGS.iter().map(|r| json!({ "name": r.0, "doc": r.1 })).collect();
-        return Err(ApiError::not_found(format!("没有叫 {name} 的布光")).with("rigs", have));
+        return Err(ApiError::not_found(format!("No lighting named {name}")).with("rigs", have));
     };
     let yaw = args["yaw"].as_f64().filter(|x| x.is_finite()).map_or_else(|| ctx.get::<crate::runtime::View>().yaw, |x| x as f32);
     let l = ctx.get_mut::<Lights>();

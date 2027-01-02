@@ -87,35 +87,35 @@ impl Blend {
         let compressed = bytes.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]);
         let data = if compressed { crate::blend_unz::unzstd(bytes)? } else { bytes.to_vec() };
         if !data.starts_with(b"BLENDER") || data.len() < 12 {
-            return Err(bad("不是 .blend(开头不是 BLENDER)"));
+            return Err(bad("Not a .blend file (it does not start with BLENDER)"));
         }
         let num = |r: std::ops::Range<usize>| data.get(r).filter(|s| s.iter().all(u8::is_ascii_digit)).and_then(|s| std::str::from_utf8(s).ok()).and_then(|s| s.parse::<u32>().ok());
         let (pc, ec) = (data[7], data[8]);
         let (format, ptr8, le, version) = if pc.is_ascii_digit() {
             if num(7..9) != Some(17) || data.get(9) != Some(&b'-') || num(10..12) != Some(1) || data.get(12) != Some(&b'v') {
-                return Err(bad("文件头是比 Blender 5.x 更新的格式,还不认").hint("这份 livwerk 认到 5.0 起的 17 字节文件头(格式版本 01)"));
+                return Err(bad("The file header is newer than Blender 5.x and not supported yet").hint("This livwerk reads the 17-byte header used since 5.0 (format version 01)"));
             }
-            (1, true, true, num(13..17).ok_or_else(|| bad("文件头里的版本认不出"))?)
+            (1, true, true, num(13..17).ok_or_else(|| bad("Unknown version in the file header"))?)
         } else {
             let ptr8 = match pc {
                 b'-' => true,
                 b'_' => false,
-                _ => return Err(bad("文件头里的指针长度认不出")),
+                _ => return Err(bad("Unknown pointer size in the file header")),
             };
             let le = match ec {
                 b'v' => true,
                 b'V' => false,
-                _ => return Err(bad("文件头里的字节序认不出")),
+                _ => return Err(bad("Unknown byte order in the file header")),
             };
-            (0, ptr8, le, num(9..12).ok_or_else(|| bad("文件头里的版本认不出"))?)
+            (0, ptr8, le, num(9..12).ok_or_else(|| bad("Unknown version in the file header"))?)
         };
         let mut b = Blend { data, ptr8, le, version, compressed, format, dup_addr: 0, dup_differ: 0, dups: HashMap::new(), blocks: Vec::new(), by_addr: HashMap::new(), by_start: HashMap::new(), dna: Dna::default() };
         b.read_blocks()?;
-        let dna = b.blocks.iter().find(|k| &k.code == b"DNA1").copied().ok_or_else(|| bad("没有结构描述(DNA1 块)"))?;
+        let dna = b.blocks.iter().find(|k| &k.code == b"DNA1").copied().ok_or_else(|| bad("The structure description (DNA1 block) is missing"))?;
         b.dna = b.read_dna(dna.start, dna.start + dna.len)?;
         for blk in &b.blocks {
             if blk.sdna >= b.dna.structs.len() && &blk.code != b"DNA1" && &blk.code != b"ENDB" {
-                return Err(bad(format!("数据块的结构号 {} 超出结构描述", blk.sdna)));
+                return Err(bad(format!("Data block uses structure {}, which the description does not have", blk.sdna)));
             }
         }
         Ok(b)
@@ -127,12 +127,12 @@ impl Blend {
         let mut at = if large { 17usize } else { 12 };
         loop {
             if at + head > self.data.len() {
-                return Err(bad("文件在数据块中间断了(没有 ENDB)"));
+                return Err(bad("The file ends inside a data block (no ENDB)"));
             }
             let code: [u8; 4] = self.data[at..at + 4].try_into().unwrap_or([0; 4]);
             let (len, old, sdna, nr);
             if large {
-                let pos = |x: u64| usize::try_from(x as i64).map_err(|_| bad("数据块的长度或个数是负的"));
+                let pos = |x: u64| usize::try_from(x as i64).map_err(|_| bad("A data block has a negative length or count"));
                 sdna = self.u32_at(at + 4)? as usize;
                 old = self.u64_at(at + 8)?;
                 len = pos(self.u64_at(at + 16)?)?;
@@ -148,7 +148,7 @@ impl Blend {
             if &code == b"ENDB" {
                 break;
             }
-            let end = start.checked_add(len).filter(|e| *e <= self.data.len()).ok_or_else(|| bad("数据块比文件还长"))?;
+            let end = start.checked_add(len).filter(|e| *e <= self.data.len()).ok_or_else(|| bad("A data block is longer than the file"))?;
             let idx = self.blocks.len();
             let owner = if &code == b"DATA" { self.blocks.last().map_or(idx, |k| k.owner) } else { idx };
             self.blocks.push(Block { code, old, sdna, nr, start, len, owner });
@@ -191,7 +191,7 @@ impl Blend {
 
     fn read_dna(&self, mut at: usize, end: usize) -> Result<Dna, ApiError> {
         let tag = |at: usize, t: &[u8]| -> Result<(), ApiError> {
-            (self.data.get(at..at + 4) == Some(t)).then_some(()).ok_or_else(|| bad(format!("结构描述里缺 {}", String::from_utf8_lossy(t))))
+            (self.data.get(at..at + 4) == Some(t)).then_some(()).ok_or_else(|| bad(format!("The structure description lacks {}", String::from_utf8_lossy(t))))
         };
         let base = at;
         let align = |x: usize| base + ((x - base + 3) & !3);
@@ -238,16 +238,16 @@ impl Blend {
             for _ in 0..nf {
                 let (fty, fname) = (self.u16_at(at)? as usize, self.u16_at(at + 2)? as usize);
                 at += 4;
-                let raw = names.get(fname).ok_or_else(|| bad("结构描述里字段名号越界"))?;
-                let tl = *dna.tlen.get(fty).ok_or_else(|| bad("结构描述里类型号越界"))?;
+                let raw = names.get(fname).ok_or_else(|| bad("Field name index out of range in the structure description"))?;
+                let tl = *dna.tlen.get(fty).ok_or_else(|| bad("Type index out of range in the structure description"))?;
                 let (name, ptr, count) = parse_name(raw);
-                let size = if ptr { psize } else { tl }.checked_mul(count).ok_or_else(|| bad("字段太大"))?;
+                let size = if ptr { psize } else { tl }.checked_mul(count).ok_or_else(|| bad("Field too large"))?;
                 fields.push(Field { name, ty: fty, ptr, count, off, size });
                 off += size;
             }
-            let want = *dna.tlen.get(ty).ok_or_else(|| bad("结构描述里类型号越界"))?;
+            let want = *dna.tlen.get(ty).ok_or_else(|| bad("Type index out of range in the structure description"))?;
             if off != want {
-                return Err(bad(format!("结构 {} 的字段加起来 {off} 字节,类型表里写的 {want}", dna.types.get(ty).map_or("?", String::as_str))));
+                return Err(bad(format!("The fields of structure {} add up to {off} bytes, but the type table says {want}", dna.types.get(ty).map_or("?", String::as_str))));
             }
             let idx = dna.structs.len();
             dna.by_type.insert(dna.types[ty].clone(), idx);
@@ -257,21 +257,21 @@ impl Blend {
     }
 
     fn cstr_at(&self, at: usize, end: usize) -> Result<String, ApiError> {
-        let s = self.data.get(at..end.min(self.data.len())).ok_or_else(|| bad("结构描述越界"))?;
-        let n = s.iter().position(|c| *c == 0).ok_or_else(|| bad("结构描述里的字符串没结尾"))?;
+        let s = self.data.get(at..end.min(self.data.len())).ok_or_else(|| bad("The structure description runs out of range"))?;
+        let n = s.iter().position(|c| *c == 0).ok_or_else(|| bad("Unterminated string in the structure description"))?;
         Ok(String::from_utf8_lossy(&s[..n]).into_owned())
     }
 
     pub fn u16_at(&self, at: usize) -> Result<u16, ApiError> {
-        let b: [u8; 2] = self.data.get(at..at + 2).and_then(|s| s.try_into().ok()).ok_or_else(|| bad("读越界"))?;
+        let b: [u8; 2] = self.data.get(at..at + 2).and_then(|s| s.try_into().ok()).ok_or_else(|| bad("Read out of range"))?;
         Ok(if self.le { u16::from_le_bytes(b) } else { u16::from_be_bytes(b) })
     }
     pub fn u32_at(&self, at: usize) -> Result<u32, ApiError> {
-        let b: [u8; 4] = self.data.get(at..at + 4).and_then(|s| s.try_into().ok()).ok_or_else(|| bad("读越界"))?;
+        let b: [u8; 4] = self.data.get(at..at + 4).and_then(|s| s.try_into().ok()).ok_or_else(|| bad("Read out of range"))?;
         Ok(if self.le { u32::from_le_bytes(b) } else { u32::from_be_bytes(b) })
     }
     pub fn u64_at(&self, at: usize) -> Result<u64, ApiError> {
-        let b: [u8; 8] = self.data.get(at..at + 8).and_then(|s| s.try_into().ok()).ok_or_else(|| bad("读越界"))?;
+        let b: [u8; 8] = self.data.get(at..at + 8).and_then(|s| s.try_into().ok()).ok_or_else(|| bad("Read out of range"))?;
         Ok(if self.le { u64::from_le_bytes(b) } else { u64::from_be_bytes(b) })
     }
     pub fn f32_at(&self, at: usize) -> Result<f32, ApiError> {
@@ -297,16 +297,16 @@ impl Blend {
         let st = &self.dna.structs[blk.sdna];
         let at = blk.start + k * st.size;
         if k >= blk.nr || at + st.size > blk.start + blk.len {
-            return Err(bad("数据块里的元素越界"));
+            return Err(bad("Element out of range in a data block"));
         }
         Ok(View { b: self, st: blk.sdna, at })
     }
 
     pub fn view_as(&self, addr: u64, ty: &str) -> Result<Option<View<'_>>, ApiError> {
         let Some(blk) = self.block_at(addr) else { return Ok(None) };
-        let st = self.dna.find(ty).ok_or_else(|| bad(format!("这个版本没有结构 {ty}")))?;
+        let st = self.dna.find(ty).ok_or_else(|| bad(format!("This version has no structure {ty}")))?;
         if self.dna.structs[st].size > blk.len {
-            return Err(bad(format!("{ty} 比它所在的数据块还大")));
+            return Err(bad(format!("{ty} is larger than the data block that holds it")));
         }
         Ok(Some(View { b: self, st, at: blk.start }))
     }

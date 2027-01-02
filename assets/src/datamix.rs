@@ -48,7 +48,7 @@ pub fn pack(size: (u32, u32), rough: f32, metal: f32, strength: f32, slots: &[Op
 }
 
 fn word(b: &[u8], at: usize) -> Result<u32, String> {
-    b.get(at..at + 4).map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]])).ok_or_else(|| "数据图配方不完整".to_string())
+    b.get(at..at + 4).map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]])).ok_or_else(|| "Incomplete data texture recipe".to_string())
 }
 
 pub struct Open<'a> {
@@ -64,7 +64,7 @@ pub fn open(b: &[u8]) -> Result<Open<'_>, String> {
     let mut blobs = Vec::new();
     for k in 0..n {
         let len = word(b, BLOBS + 4 + k * 4)? as usize;
-        blobs.push(b.get(at..at + len).ok_or("数据图配方不完整")?);
+        blobs.push(b.get(at..at + len).ok_or("Incomplete data texture recipe")?);
         at += len;
     }
     let mut slots = [None, None, None];
@@ -93,7 +93,7 @@ pub fn decode(b: &[u8]) -> Result<Rgba, String> {
     let mut raw = Vec::with_capacity(n);
     for k in 0..n {
         let len = word(b, BLOBS + 4 + k * 4)? as usize;
-        raw.push(img::decode(b.get(at..at + len).ok_or("数据图配方不完整")?).ok().map(Rc::new));
+        raw.push(img::decode(b.get(at..at + len).ok_or("Incomplete data texture recipe")?).ok().map(Rc::new));
         at += len;
     }
     let mut got: [Option<Rc<Rgba>>; 3] = [None, None, None];

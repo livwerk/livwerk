@@ -83,7 +83,7 @@ fn v3(a: &[f32]) -> [f32; 3] {
 
 fn walk(v: &View, parent: i32, out: &mut Vec<BBone>) -> Result<(), ApiError> {
     if out.len() > 50_000 {
-        return Err(bad("骨架的骨超过 5 万根(或者骨树成了环)"));
+        return Err(bad("The armature has more than 50,000 bones (or a loop)"));
     }
     let i = out.len() as i32;
     out.push(BBone {
@@ -267,6 +267,6 @@ pub fn con_name(ty: i64) -> &'static str {
         1 => "Child Of", 2 => "Track To", 3 => "IK", 4 => "Follow Path", 5 => "Limit Rotation", 6 => "Limit Location", 7 => "Limit Scale", 8 => "Copy Rotation",
         9 => "Copy Location", 10 => "Copy Scale", 12 => "Action", 13 => "Locked Track", 14 => "Limit Distance", 15 => "Stretch To", 16 => "Floor", 18 => "Clamp To",
         19 => "Transformation", 20 => "Shrinkwrap", 21 => "Damped Track", 22 => "Spline IK", 23 => "Copy Transforms", 24 => "Maintain Volume", 25 => "Pivot", 30 => "Armature",
-        _ => "其他",
+        _ => "other",
     }
 }

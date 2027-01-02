@@ -70,7 +70,7 @@ pub(crate) fn read_rig(g: &Glb, skin: &Value, world: &dyn Fn(usize) -> Xf, paren
         }
         let pb = if up == usize::MAX { -1 } else { map[members.iter().position(|j| *j == up).unwrap_or(0)] as i32 };
         let (t, r, s) = q::decompose(flip(local)).unwrap_or_else(|| {
-            notes.push(format!("骨 {} 的静止变换带切变或镜像,只取了平移", nodes[node]["name"].as_str().unwrap_or("?")));
+            notes.push(format!("Bone {} is sheared or mirrored at rest. Only its translation was used", nodes[node]["name"].as_str().unwrap_or("?")));
             (flip(local).t, q::QID, [1.0; 3])
         });
         let name = nodes[node]["name"].as_str().map(str::to_string).unwrap_or_else(|| if k < joints.len() { format!("joint{k}") } else { format!("node{node}") });

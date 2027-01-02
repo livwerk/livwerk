@@ -66,7 +66,7 @@ impl<'a> Pictures<'a> {
         } else if !uri.is_empty() && self.pictures.is_some_and(|d| d.join(&uri).is_file()) {
             t.file = uri;
         } else {
-            let to = tex::stored(self.out.parent().ok_or("没有输出目录")?, &t);
+            let to = tex::stored(self.out.parent().ok_or("No output directory")?, &t);
             if !to.is_file() {
                 std::fs::create_dir_all(&self.out).and_then(|_| std::fs::write(&to, &**self.raw.images[i].bytes)).map_err(|e| format!("{}:{e}", to.display()))?;
             }

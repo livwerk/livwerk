@@ -10,7 +10,7 @@ fn names_or_all(a: &Value, have: &[String]) -> Result<Vec<String>, ApiError> {
     let n = args::strs(a, "names");
     for x in &n {
         if !have.contains(x) {
-            return Err(ApiError::not_found(format!("没有形态键 {x}")).with("have", have.to_vec()));
+            return Err(ApiError::not_found(format!("No shape key {x}")).with("have", have.to_vec()));
         }
     }
     Ok(if n.is_empty() { have.to_vec() } else { n })
@@ -81,10 +81,10 @@ pub fn register(reg: &mut Registry) {
         let pick = names_or_all(a, &have)?;
         let rename = a["rename"].as_str();
         if rename.is_some() && pick.len() != 1 {
-            return Err(args::bad("rename", "只能给一个键改名(names 写一个)", &a["rename"]));
+            return Err(args::bad("rename", "Only one key can be renamed at a time (one entry in names)", &a["rename"]));
         }
         if let Some(r) = rename.filter(|r| have.iter().any(|h| h == r)) {
-            return Err(args::bad("rename", format!("{r} 已经有了"), &a["rename"]));
+            return Err(args::bad("rename", format!("{r} already exists"), &a["rename"]));
         }
         for k in ob.mesh.morphs.iter_mut().filter(|k| pick.contains(&k.name)) {
             if a["weight"].is_number() {
@@ -145,10 +145,10 @@ pub fn register(reg: &mut Registry) {
         let st = stage(ctx);
         let id = args::s(a, "id", "");
         let ob = st.obj_mut(id)?;
-        let map = a["weights"].as_object().ok_or_else(|| args::bad("weights", "要写成 {键名: 权重}", &a["weights"]))?;
+        let map = a["weights"].as_object().ok_or_else(|| args::bad("weights", "must be {key: weight}", &a["weights"]))?;
         let mut w = vec![0f32; ob.mesh.morphs.len()];
         for (k, v) in map {
-            let i = ob.mesh.morph(k).ok_or_else(|| ApiError::not_found(format!("没有形态键 {k}")))?;
+            let i = ob.mesh.morph(k).ok_or_else(|| ApiError::not_found(format!("No shape key {k}")))?;
             w[i] = v.as_f64().unwrap_or(0.0) as f32;
         }
         ob.mesh.apply_morphs(&w);
@@ -167,16 +167,16 @@ pub fn register(reg: &mut Registry) {
         let st = stage(ctx);
         let (id, obj) = (args::s(a, "id", ""), args::s(a, "obj", ""));
         let m = &st.obj(obj)?.mesh;
-        let keys = a["keys"].as_object().filter(|k| !k.is_empty()).ok_or_else(|| args::bad("keys", "要写成 {键名: [[时刻, 权重], …]}", &a["keys"]))?;
+        let keys = a["keys"].as_object().filter(|k| !k.is_empty()).ok_or_else(|| args::bad("keys", "must be {key: [[time, weight], …]}", &a["keys"]))?;
         let mut names: Vec<String> = Vec::new();
         let mut times: Vec<f32> = Vec::new();
         for (k, v) in keys {
             if m.morph(k).is_none() {
-                return Err(ApiError::not_found(format!("物体 {obj} 没有形态键 {k}")).with("have", m.morphs.iter().map(|x| x.name.as_str()).collect::<Vec<_>>()));
+                return Err(ApiError::not_found(format!("Object {obj} has no shape key {k}")).with("have", m.morphs.iter().map(|x| x.name.as_str()).collect::<Vec<_>>()));
             }
             names.push(k.clone());
             for p in v.as_array().into_iter().flatten() {
-                times.push(p[0].as_f64().ok_or_else(|| args::bad("keys", format!("{k} 的关键帧要写成 [时刻, 权重]"), p))? as f32);
+                times.push(p[0].as_f64().ok_or_else(|| args::bad("keys", format!("keyframes of {k} must be [time, weight]"), p))? as f32);
             }
         }
         times.sort_by(f32::total_cmp);

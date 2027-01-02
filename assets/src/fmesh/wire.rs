@@ -76,7 +76,7 @@ impl<'a> R<'a> {
         R { b, at: 0 }
     }
     pub fn take(&mut self, n: usize) -> Result<&'a [u8], Bad> {
-        let s = self.at.checked_add(n).and_then(|e| self.b.get(self.at..e)).ok_or_else(|| Bad::broken("数据不够长"))?;
+        let s = self.at.checked_add(n).and_then(|e| self.b.get(self.at..e)).ok_or_else(|| Bad::broken("too little data"))?;
         self.at += n;
         Ok(s)
     }
@@ -93,7 +93,7 @@ impl<'a> R<'a> {
         Ok(u64::from_le_bytes(self.take(8)?.try_into().unwrap()))
     }
     pub fn size(&mut self) -> Result<usize, Bad> {
-        usize::try_from(self.u64()?).map_err(|_| Bad::broken("长度太大"))
+        usize::try_from(self.u64()?).map_err(|_| Bad::broken("length too large"))
     }
     pub fn f32(&mut self) -> Result<f32, Bad> {
         Ok(f32::from_bits(self.u32()?))
@@ -102,7 +102,7 @@ impl<'a> R<'a> {
         Ok(f64::from_bits(self.u64()?))
     }
     pub fn real(&mut self) -> Result<f32, Bad> {
-        Some(self.f32()?).filter(|x| x.is_finite()).ok_or_else(|| Bad::broken("有不是有限的数"))
+        Some(self.f32()?).filter(|x| x.is_finite()).ok_or_else(|| Bad::broken("a number is not finite"))
     }
     pub fn reals<const N: usize>(&mut self) -> Result<[f32; N], Bad> {
         let mut out = [0.0; N];
@@ -113,16 +113,16 @@ impl<'a> R<'a> {
     }
     pub fn str(&mut self) -> Result<String, Bad> {
         let n = self.u32()? as usize;
-        String::from_utf8(self.take(n)?.to_vec()).map_err(|_| Bad::broken("名字不是 UTF-8"))
+        String::from_utf8(self.take(n)?.to_vec()).map_err(|_| Bad::broken("a name is not UTF-8"))
     }
     pub fn many<T>(&mut self, least: usize, mut f: impl FnMut(&mut Self) -> Result<T, Bad>) -> Result<Vec<T>, Bad> {
         let n = self.u32()? as usize;
         if n.saturating_mul(least) > self.b.len() - self.at {
-            return Err(Bad::broken("个数比剩下的数据还多"));
+            return Err(Bad::broken("a count is larger than the data left"));
         }
         (0..n).map(|_| f(self)).collect()
     }
     pub fn end(&self) -> Result<(), Bad> {
-        if self.at == self.b.len() { Ok(()) } else { Err(Bad::broken("段的末尾多出数据")) }
+        if self.at == self.b.len() { Ok(()) } else { Err(Bad::broken("extra data at the end of a section")) }
     }
 }

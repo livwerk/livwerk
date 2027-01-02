@@ -159,7 +159,7 @@ export const useRun = defineStore('run', () => {
     if (!scope && !render && (!formal || villa.value)) {
       const controller = download = new AbortController()
       const { sampleOf } = await import('~/lib/viewer/sample')
-      const sample = await sampleOf(project, villa.value, language, controller.signal, p => { if (mine === turn) progress.value = p }).catch((e) => {
+      const sample = await sampleOf(project, villa.value, controller.signal, p => { if (mine === turn) progress.value = p }).catch((e) => {
         if (villa.value || controller.signal.aborted) throw e
         return null
       })

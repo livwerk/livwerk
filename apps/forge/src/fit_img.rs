@@ -107,7 +107,7 @@ pub fn photo(t: &Tex, most: u32, outline: &[V2]) -> Result<Shape2, String> {
     keep_big(&mut on, w, h);
     let n = on.iter().filter(|x| **x).count();
     if n * 100 < w * h * 2 || n * 100 > w * h * 92 {
-        return Err(format!("从照片里分不出主体(只认出 {}% 的画面):背景太花。给 --outline \"x,y x,y …\" 沿主体的轮廓描一圈(照片上的像素,左上角 0,0),或者先抠成透明底的 PNG", n * 100 / (w * h)));
+        return Err(format!("The subject does not stand out in the photo (only {}% of the picture was recognized): the background is too busy. Trace it with --outline \"x,y x,y …\" (pixels, top left is 0,0), or use a PNG with a transparent background", n * 100 / (w * h)));
     }
     let g = |x: usize, y: usize| col[y * w + x];
     let mut sharp = vec![0f32; w * h];

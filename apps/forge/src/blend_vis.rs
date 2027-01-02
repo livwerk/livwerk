@@ -16,12 +16,12 @@ struct Walk {
 fn walk(b: &Blend, lc: &View, hide: Option<String>, w: &mut Walk) -> Result<(), ApiError> {
     w.steps += 1;
     if w.steps > 100_000 {
-        return Err(ApiError::new("bad_file", "集合树太大或成了环"));
+        return Err(ApiError::new("bad_file", "The collection tree is too large or loops"));
     }
     let Some(coll) = lc.deref("collection", "Collection")? else { return Ok(()) };
     let name = id_name(&coll).unwrap_or_default();
-    let hide = hide.or_else(|| (coll.int("flag").unwrap_or(0) & COLLECTION_HIDE_RENDER != 0).then(|| format!("集合 {name} 关了渲染")));
-    let off = if lc.int("flag")? & LAYER_COLLECTION_EXCLUDE != 0 { Some(format!("集合 {name} 在视图层里排除了")) } else { hide.clone() };
+    let hide = hide.or_else(|| (coll.int("flag").unwrap_or(0) & COLLECTION_HIDE_RENDER != 0).then(|| format!("collection {name} is off for renders")));
+    let off = if lc.int("flag")? & LAYER_COLLECTION_EXCLUDE != 0 { Some(format!("collection {name} is excluded from the view layer")) } else { hide.clone() };
     for co in coll.list("gobject", "CollectionObject", 10_000_000)? {
         let ob = co.ptr("ob")?;
         match &off {
@@ -64,9 +64,9 @@ pub fn hidden(b: &Blend) -> Result<Option<HashMap<u64, String>>, ApiError> {
         let ob = b.view(k, 0)?;
         let own = ob.pick(&["visibility_flag", "restrictflag"]).map(|f| ob.int(f)).transpose()?.is_some_and(|f| f & OB_HIDE_RENDER != 0);
         if own {
-            out.insert(k.old, "物体自己关了渲染".to_string());
+            out.insert(k.old, "the object is off for renders".to_string());
         } else if !w.seen.contains(&k.old) {
-            out.insert(k.old, w.reason.get(&k.old).cloned().unwrap_or_else(|| "不在当前场景的集合里".to_string()));
+            out.insert(k.old, w.reason.get(&k.old).cloned().unwrap_or_else(|| "not in a collection of the current scene".to_string()));
         }
     }
     Ok(Some(out))

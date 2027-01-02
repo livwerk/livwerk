@@ -43,11 +43,11 @@ impl StaticMesh {
     pub fn with_sway(mut self, sway: &[SwayVertex]) -> Result<StaticMesh, String> {
         let n = self.vertex_count();
         if sway.len() != n {
-            return Err(format!("静态网格:摆动数据有 {} 份,顶点有 {n} 个(要一样多)", sway.len()));
+            return Err(format!("Static mesh: {} sway entries, but {n} vertices (same number needed)", sway.len()));
         }
         for (i, s) in sway.iter().enumerate() {
             if !(s.branch_len > 0.0 && s.leaf_len > 0.0 && s.phase.is_finite()) || s.level > 2 {
-                return Err(format!("静态网格:第 {i} 个顶点的摆动数据不对(level 0 … 2,枝长、叶长要大于 0):{s:?}"));
+                return Err(format!("Static mesh: vertex {i} has invalid sway data (level 0 … 2, branch and leaf length above 0): {s:?}"));
             }
             let packed = s.pack(self.position(i));
             self.set_extra(i, packed as i16);

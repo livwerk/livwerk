@@ -63,7 +63,7 @@ pub(crate) fn fit(all: &mut [Job], top: u32) -> Vec<String> {
     let mut told = Vec::new();
     let short: Vec<&Job> = all.iter().filter(|j| j.want > top as f32 * 1.4 && j.size == top).collect();
     if !short.is_empty() {
-        told.push(format!("贴图到了上限 {top} 像素,近看会糊,拆成几件就清楚:{}", short.iter().take(4).map(|j| format!("{}(离镜头 {:.1} 米,要 {:.0})", j.ids[0], j.near, j.want)).collect::<Vec<_>>().join("、")));
+        told.push(format!("Textures reached the limit of {top} pixels and look blurred up close. Split these into several parts: {}", short.iter().take(4).map(|j| format!("{} ({:.1} m from the camera, needs {:.0})", j.ids[0], j.near, j.want)).collect::<Vec<_>>().join("、")));
     }
     let bytes = |s: u32| s as u64 * s as u64 * 16;
     let (mut sum, mut cut) = (all.iter().map(|j| bytes(j.size)).sum::<u64>(), 0);
@@ -75,7 +75,7 @@ pub(crate) fn fit(all: &mut [Job], top: u32) -> Vec<String> {
         cut += 1;
     }
     if cut > 0 {
-        told.push(format!("旧化的贴图一共要 {:.1} GB,超出 {:.0} GB,把最不吃亏的减半了 {cut} 次", whole as f64 / 1e9, ROOM as f64 / 1e9));
+        told.push(format!("Aged textures need {:.1} GB, over the limit of {:.0} GB. The least visible were halved {cut} times", whole as f64 / 1e9, ROOM as f64 / 1e9));
     }
     told
 }

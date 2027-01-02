@@ -11,7 +11,7 @@ use engine_core_mesh::v::*;
 use std::collections::BTreeMap;
 
 fn keys(v: &Value, what: &str) -> Result<Vec<(f32, V3)>, ApiError> {
-    let bad = || args::bad("keys", format!("里的 {what} 要写成 [[时刻, [x, y, z]], …]"), v);
+    let bad = || args::bad("keys", format!("{what} must be [[time, [x, y, z]], …]"), v);
     let mut out = Vec::new();
     for k in v.as_array().ok_or_else(bad)? {
         let t = k[0].as_f64().ok_or_else(bad)? as f32;
@@ -77,11 +77,11 @@ pub fn register(reg: &mut Registry) {
         let rig = st.rig(&rn)?;
         let (ease, fps) = (args::s(a, "ease", "inout"), args::f(a, "fps", 30.0).clamp(1.0, 240.0));
         if !["linear", "in", "out", "inout", "back", "step", "spline"].contains(&ease) {
-            return Err(args::bad("ease", "要是 linear、in、out、inout、back、step 或 spline", &a["ease"]));
+            return Err(args::bad("ease", "must be linear, in, out, inout, back, step or spline", &a["ease"]));
         }
         let mut clip = Clip { rig: rn.clone(), ..Clip::default() };
-        for (bone, v) in a["keys"].as_object().ok_or_else(|| args::bad("keys", "要是 {骨名: {rot / pos / scale: 关键帧}}", &a["keys"]))? {
-            let b = rig.find(bone).ok_or_else(|| ApiError::not_found(format!("骨架 {rn} 里没有骨 {bone}")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()))?;
+        for (bone, v) in a["keys"].as_object().ok_or_else(|| args::bad("keys", "must be {bone: {rot / pos / scale: keyframes}}", &a["keys"]))? {
+            let b = rig.find(bone).ok_or_else(|| ApiError::not_found(format!("Skeleton {rn} has no bone {bone}")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()))?;
             let rest = &rig.bones[b];
             for (what, chan) in [("rot", Chan::R), ("pos", Chan::T), ("scale", Chan::S)] {
                 if v[what].is_null() {
@@ -125,8 +125,8 @@ pub fn register(reg: &mut Registry) {
         let n = (dur * fps).ceil().max(2.0) as usize;
         let mut clip = st.clips.get(id).filter(|c| args::b(a, "add", false) && c.rig == rn).cloned().unwrap_or(Clip { rig: rn.clone(), duration: dur, ..Clip::default() });
         clip.duration = clip.duration.max(dur);
-        for (bone, v) in a["bones"].as_object().ok_or_else(|| args::bad("bones", "要是 {骨名: {axis, deg, cycles?, phase?, offset?}}", &a["bones"]))? {
-            let b = rig.find(bone).ok_or_else(|| ApiError::not_found(format!("骨架 {rn} 里没有骨 {bone}")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()))?;
+        for (bone, v) in a["bones"].as_object().ok_or_else(|| args::bad("bones", "must be {bone: {axis, deg, cycles?, phase?, offset?}}", &a["bones"]))? {
+            let b = rig.find(bone).ok_or_else(|| ApiError::not_found(format!("Skeleton {rn} has no bone {bone}")).with("bones", rig.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>()))?;
             let (axis, deg, cycles, phase, offset) = (args::v3(v, "axis", Z)?, args::f(v, "deg", 15.0), args::f(v, "cycles", 1.0), args::f(v, "phase", 0.0), args::f(v, "offset", 0.0));
             let mut tr = Track { bone: bone.clone(), chan: Chan::R, times: Vec::new(), vals: Vec::new(), step: false };
             for i in 0..=n {
@@ -158,7 +158,7 @@ pub fn register(reg: &mut Registry) {
         let rig = if clip.rig.is_empty() { None } else { Some(st.rig(&clip.rig)?) };
         let ids = if rig.is_none() && args::strs(a, "ids").is_empty() { clip.morph.iter().map(|t| t.obj.clone()).collect() } else { bound(st, &args::strs(a, "ids"), &clip.rig)? };
         if ids.is_empty() {
-            return Err(ApiError::bad_args(format!("没有物体绑在骨架 {} 上", clip.rig)).hint("先 rig.skin 或 rig.attach"));
+            return Err(ApiError::bad_args(format!("No object is bound to skeleton {}", clip.rig)).hint("Run rig.skin or rig.attach first"));
         }
         let frames = args::u(a, "frames", 6).clamp(1, 64);
         let (cell, aa) = (args::u(a, "cell", 320).clamp(32, 1024), args::u(a, "aa", 2));

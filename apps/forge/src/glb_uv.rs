@@ -49,7 +49,7 @@ pub fn material(g: &Glb, i: usize, m: &Value, name: &str, texs: &mut Vec<(String
                 ao_uv2 = true;
                 return Some(own);
             }
-            notes.push(format!("材质 {who} 的 {} 贴图用的是另一套 UV:没接", SLOTS[k]));
+            notes.push(format!("Material {who}: the {} texture uses another UV set and was ignored", SLOTS[k]));
             return None;
         }
         let Some(back) = lt::inverse(&space.xf) else { return Some(own) };
@@ -57,7 +57,7 @@ pub fn material(g: &Glb, i: usize, m: &Value, name: &str, texs: &mut Vec<(String
         let im = lt::resample(&Rgba { width: src.w, height: src.h, data: src.px }, &lt::then(&back, &s.xf), src.w, src.h);
         let made = format!("{own}.m{i}.{}", SLOTS[k]);
         texs.push((made.clone(), Tex { w: im.width, h: im.height, px: im.data, srgb: src.srgb }));
-        notes.push(format!("材质 {who} 的 {} 贴图和底色贴图的 UV 变换不一样:重采样到底色的那一套", SLOTS[k]));
+        notes.push(format!("Material {who}: the {} texture has another UV transform than the base color. Resampled to match it", SLOTS[k]));
         Some(made)
     });
     Used { space, names, ao_uv2 }

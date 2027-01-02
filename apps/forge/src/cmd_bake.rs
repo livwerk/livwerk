@@ -12,10 +12,10 @@ fn prep(st: &Stage, id: &str, a: &Value) -> Result<(Mesh, Vec<V2>, bool), ApiErr
         "uv" => false,
         "uv2" => true,
         "auto" => !m.uv2.is_empty(),
-        _ => return Err(args::bad("uv", "只能是 \"uv\"、\"uv2\" 或 \"auto\"", &a["uv"])),
+        _ => return Err(args::bad("uv", "must be \"uv\", \"uv2\" or \"auto\"", &a["uv"])),
     };
     if uv2 && m.uv2.is_empty() {
-        return Err(ApiError::bad_args(format!("物体 {id} 没有第 2 套 UV")).hint("先 uv.unwrap {into: \"uv2\"}"));
+        return Err(ApiError::bad_args(format!("Object {id} has no second UV set")).hint("Run uv.unwrap {into: \"uv2\"} first"));
     }
     let uvs = if uv2 { m.uv2.clone() } else { m.uv.clone() };
     Ok((m, uvs, uv2))
@@ -84,7 +84,7 @@ fn bake_project(ctx: &mut Ctx, a: &Value) -> Result<Value, ApiError> {
     let st = stage(ctx);
     let id = args::s(a, "id", "").to_string();
     let (m, uvs, _) = prep(st, &id, &json!({"uv": "uv"}))?;
-    let vs = a["views"].as_array().filter(|v| !v.is_empty()).ok_or_else(|| ApiError::bad_args("要给 views(几张带相机的图)"))?;
+    let vs = a["views"].as_array().filter(|v| !v.is_empty()).ok_or_else(|| ApiError::bad_args("needs views: pictures with cameras"))?;
     let mut views = Vec::new();
     for (k, v) in vs.iter().enumerate() {
         if let Some(n) = v["ref"].as_str() {
@@ -100,7 +100,7 @@ fn bake_project(ctx: &mut Ctx, a: &Value) -> Result<Value, ApiError> {
         let depth = if v["depth"].is_string() {
             let r: Vec<f32> = v["depth_range"].as_array().map(|x| x.iter().filter_map(|n| n.as_f64()).map(|n| n as f32).collect()).unwrap_or_default();
             if r.len() != 2 || r[1] <= r[0] {
-                return Err(args::bad("depth_range", "要给 [近, 远](深度图的口径)", &v["depth_range"]));
+                return Err(args::bad("depth_range", "needs [near, far], the range of the depth picture", &v["depth_range"]));
             }
             Some(crate::project::depth_map(&load("depth")?, r[0], r[1], args::f(v, "edge", 0.03)))
         } else {
@@ -135,7 +135,7 @@ fn bake_relief(ctx: &mut Ctx, a: &Value) -> Result<Value, ApiError> {
     let tname = match args::s(a, "tex", "") { "" => format!("{id}.proj"), s => s.to_string() };
     let base = st.tex(&tname)?.clone();
     if base.w != base.h {
-        return Err(ApiError::bad_args(format!("贴图 {tname} 是 {} × {}:要方的(和展 UV 时的 size 一样)", base.w, base.h)));
+        return Err(ApiError::bad_args(format!("Texture {tname} is {} × {}: it must be square, the size used to unwrap", base.w, base.h)));
     }
     let o = crate::relief::Opts { radius: args::u(a, "radius", 8).clamp(1, 256), strength: args::f(a, "strength", 2.0).max(0.0), invert: args::b(a, "invert", false), pad: args::u(a, "pad", 8) };
     let r = crate::relief::relief(&m, &uvs, &base, &o);
@@ -225,7 +225,7 @@ pub fn register(reg: &mut Registry) {
             done.push(new);
         }
         if done.is_empty() {
-            return Err(ApiError::bad_args(format!("物体 {id} 的材质都没有程序纹样或层")).hint("mat.set {pattern: {...}} 或 {layers: [...]} 才有可烘的"));
+            return Err(ApiError::bad_args(format!("No material of object {id} has a pattern or layers")).hint("mat.set {pattern: {...}} or {layers: [...]} gives something to bake"));
         }
         st.obj_mut(&id)?.mesh = mesh;
         Ok(json!({"id": id, "mats": done, "size": [size, size]}))
@@ -243,13 +243,13 @@ pub fn register(reg: &mut Registry) {
         let path = args::path(a, "path")?;
         let ktx = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("ktx2"));
         let bytes = if ktx {
-            let f = match args::s(a, "format", "bc7") { "bc7" => crate::ktx::Format::Bc7, "rgba8" => crate::ktx::Format::Rgba8, "uastc" => crate::ktx::Format::Uastc, _ => return Err(args::bad("format", "只能是 bc7、uastc 或 rgba8", &a["format"])) };
+            let f = match args::s(a, "format", "bc7") { "bc7" => crate::ktx::Format::Bc7, "rgba8" => crate::ktx::Format::Rgba8, "uastc" => crate::ktx::Format::Uastc, _ => return Err(args::bad("format", "must be bc7, uastc or rgba8", &a["format"])) };
             crate::ktx::write(t, f, args::b(a, "mips", true), args::b(a, "zlib", true)).map_err(|e| ApiError::new("internal", e))?
         } else {
             engine_assets::img::encode_png(&engine_assets::img::Rgba { width: t.w, height: t.h, data: t.px.clone() }).map_err(|e| ApiError::new("internal", e))?
         };
         crate::cmd_io::write_file(&path, &bytes)?;
-        let back = engine_assets::img::decode(&bytes).map_err(|e| ApiError::new("internal", format!("存出去的图引擎解不开:{e}")))?;
+        let back = engine_assets::img::decode(&bytes).map_err(|e| ApiError::new("internal", format!("The saved image cannot be read back: {e}")))?;
         let mse = back.data.iter().zip(&t.px).map(|(x, y)| (*x as f64 - *y as f64).powi(2)).sum::<f64>() / t.px.len().max(1) as f64;
         let psnr = if mse > 0.0 { 10.0 * (255.0f64 * 255.0 / mse).log10() } else { 99.0 };
         Ok(json!({"id": id, "path": path.display().to_string(), "bytes": bytes.len(), "psnr_db": psnr}))

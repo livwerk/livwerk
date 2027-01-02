@@ -49,7 +49,7 @@ fn open(codec: u32, stride: usize, n: usize, b: &[u8]) -> Result<Vec<u8>, String
             out.chunks_exact_mut(2).zip(ix).for_each(|(o, i)| o.copy_from_slice(&i.to_le_bytes()));
             out
         }
-        _ => return Err("压缩方式不认".into()),
+        _ => return Err("unknown compression".into()),
     })
 }
 
@@ -103,16 +103,16 @@ impl<'a> Blocks<'a> {
         let (stride, per, count, blocks) = (r.u32()? as usize, r.u32()? as usize, r.size()?, r.u32()? as usize);
         r.u32()?;
         if stride != want || per == 0 || per * stride > 2 * BLOCK || count > u32::MAX as usize || blocks != count.div_ceil(per) {
-            return Err(Bad::broken("分块表不对"));
+            return Err(Bad::broken("invalid block table"));
         }
-        let mut at = blocks.checked_mul(ROW).map(|n| (HEAD + n).next_multiple_of(ALIGN)).filter(|n| *n <= s.len()).ok_or_else(|| Bad::broken("分块表越界"))?;
+        let mut at = blocks.checked_mul(ROW).map(|n| (HEAD + n).next_multiple_of(ALIGN)).filter(|n| *n <= s.len()).ok_or_else(|| Bad::broken("block table out of range"))?;
         let mut rows = Vec::with_capacity(blocks);
         for k in 0..blocks {
             let (len, codec, sum) = (r.u32()? as usize, r.u32()?, r.u64()?);
             let n = per.min(count - k * per);
-            let b = s.get(at..at.saturating_add(len)).ok_or_else(|| Bad::broken("有一块越界"))?;
+            let b = s.get(at..at.saturating_add(len)).ok_or_else(|| Bad::broken("a block is out of range"))?;
             if codec == PLAIN && len != n * stride || codec > INDEX || (codec == INDEX) != (codec != PLAIN && stride == 2) {
-                return Err(Bad::broken("有一块的压缩方式不对"));
+                return Err(Bad::broken("a block has an unknown compression"));
             }
             rows.push(Row { codec, n, sum, b });
             at += len;
@@ -123,14 +123,14 @@ impl<'a> Blocks<'a> {
     fn one(&self, k: usize) -> Result<Cow<'a, [u8]>, Bad> {
         let r = &self.rows[k];
         if hash(r.b) != r.sum {
-            return Err(Bad::broken(format!("第 {k} 块校验不对")));
+            return Err(Bad::broken(format!("block {k}: checksum mismatch")));
         }
         let out = if r.codec == PLAIN {
             Cow::Borrowed(r.b)
         } else {
-            Cow::Owned(open(r.codec, self.stride, r.n, r.b).map_err(|e| Bad::broken(format!("第 {k} 块解不开({e})")))?)
+            Cow::Owned(open(r.codec, self.stride, r.n, r.b).map_err(|e| Bad::broken(format!("block {k}: cannot decompress ({e})")))?)
         };
-        if out.len() == r.n * self.stride { Ok(out) } else { Err(Bad::broken(format!("第 {k} 块长度不对"))) }
+        if out.len() == r.n * self.stride { Ok(out) } else { Err(Bad::broken(format!("block {k}: wrong length"))) }
     }
 
     fn decoded(&self) -> impl Iterator<Item = Result<Cow<'a, [u8]>, Bad>> + '_ {
@@ -150,7 +150,7 @@ impl<'a> Blocks<'a> {
             let mut src = &block[..];
             while !src.is_empty() {
                 if dst.is_empty() {
-                    dst = targets.find(|s| !s.is_empty()).ok_or_else(|| Bad::broken("分块数据太长"))?;
+                    dst = targets.find(|s| !s.is_empty()).ok_or_else(|| Bad::broken("block data too long"))?;
                 }
                 let n = src.len().min(dst.len());
                 let (part, rest) = std::mem::take(&mut dst).split_at_mut(n);
@@ -160,7 +160,7 @@ impl<'a> Blocks<'a> {
             }
         }
         if !dst.is_empty() || targets.any(|s| !s.is_empty()) {
-            return Err(Bad::broken("分块数据不够长"));
+            return Err(Bad::broken("block data too short"));
         }
         Ok(())
     }

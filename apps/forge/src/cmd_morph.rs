@@ -8,7 +8,7 @@ use engine_core_mesh::v::*;
 use engine_core_mesh::Mesh;
 
 fn strokes(v: &Value) -> Result<Vec<Brush>, ApiError> {
-    let list = v.as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("brush", "要是至少一笔的列表", v))?;
+    let list = v.as_array().filter(|l| !l.is_empty()).ok_or_else(|| args::bad("brush", "must be a list with at least one stroke", v))?;
     let mut out = Vec::new();
     for s in list {
         let at = args::v3(s, "at", [0.0; 3])?;
@@ -17,7 +17,7 @@ fn strokes(v: &Value) -> Result<Vec<Brush>, ApiError> {
             "grab" => Brush::Grab { at, radius, offset: args::v3(s, "offset", [0.0; 3])? },
             "inflate" => Brush::Inflate { at, radius, amount: args::f(s, "amount", 0.005) },
             "scale" => Brush::Scale { at, radius, by: args::v3(s, "by", [1.0; 3])? },
-            k => return Err(args::bad("brush", format!("里的 kind {k} 不认得(grab / inflate / scale)"), s)),
+            k => return Err(args::bad("brush", format!("has unknown kind {k} (grab / inflate / scale)"), s)),
         });
     }
     Ok(out)
@@ -42,12 +42,12 @@ fn axis(a: &Value) -> Result<usize, ApiError> {
         "x" => Ok(0),
         "y" => Ok(1),
         "z" => Ok(2),
-        _ => Err(args::bad("axis", "只能是 x / y / z", &a["axis"])),
+        _ => Err(args::bad("axis", "must be x, y or z", &a["axis"])),
     }
 }
 
 fn need<'a>(m: &'a Mesh, id: &str, name: &str) -> Result<usize, ApiError> {
-    m.morph(name).ok_or_else(|| ApiError::not_found(format!("物体 {id} 没有形态键 {name}")).with("have", m.morphs.iter().map(|k| k.name.as_str()).collect::<Vec<_>>()))
+    m.morph(name).ok_or_else(|| ApiError::not_found(format!("Object {id} has no shape key {name}")).with("have", m.morphs.iter().map(|k| k.name.as_str()).collect::<Vec<_>>()))
 }
 
 pub fn register(reg: &mut Registry) {
@@ -55,20 +55,20 @@ pub fn register(reg: &mut Registry) {
         let st = stage(ctx);
         let (id, name) = (args::s(a, "id", ""), args::s(a, "name", ""));
         if name.is_empty() {
-            return Err(args::bad("name", "要给形态键起个名字", &a["name"]));
+            return Err(args::bad("name", "Give the shape key a name", &a["name"]));
         }
         let dpos = if let Some(t) = a["target"].as_str() {
             let (tm, txf) = { let o = st.obj(t)?; (o.mesh.clone(), o.xf) };
             let ob = st.obj(id)?;
             if tm.nv() != ob.mesh.nv() || tm.idx != ob.mesh.idx {
-                return Err(ApiError::bad_args(format!("{t} 和 {id} 的拓扑不同(顶点 {} 对 {}、三角形 {} 对 {})", tm.nv(), ob.mesh.nv(), tm.nt(), ob.mesh.nt())).hint("target 要从 id 用 mesh.copy 复制出来,只用不改拓扑的命令改"));
+                return Err(ApiError::bad_args(format!("{t} and {id} have different topology (vertices {} and {}, triangles {} and {})", tm.nv(), ob.mesh.nv(), tm.nt(), ob.mesh.nt())).hint("Copy target from id with mesh.copy and change it only with commands that keep the topology"));
             }
             let inv = ob.xf.inverse().unwrap_or(Xf::ID);
             tm.pos.iter().zip(&ob.mesh.pos).map(|(q, p)| sub(inv.point(txf.point(*q)), *p)).collect()
         } else if a["brush"].is_array() {
             morph::brush(&st.obj(id)?.mesh, &strokes(&a["brush"])?)
         } else {
-            return Err(ApiError::bad_args("shapekey.make 要给 target(同拓扑的物体)或 brush(笔刷)"));
+            return Err(ApiError::bad_args("shapekey.make needs target (an object of the same topology) or brush"));
         };
         let ob = st.obj_mut(id)?;
         let mut mo = Morph { name: name.to_string(), dpos, dnrm: Vec::new(), weight: args::f(a, "weight", 0.0) };
@@ -98,7 +98,7 @@ pub fn register(reg: &mut Registry) {
         let names = args::strs(a, "names");
         let mut src = st.obj(from)?.mesh.clone();
         if src.morphs.is_empty() {
-            return Err(ApiError::bad_args(format!("物体 {from} 没有形态键")));
+            return Err(ApiError::bad_args(format!("Object {from} has no shape keys")));
         }
         let sxf = st.obj(from)?.xf;
         src.transform(sxf);

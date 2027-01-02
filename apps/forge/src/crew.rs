@@ -36,7 +36,7 @@ impl Crew {
         drop(done);
         let mut l: Vec<(usize, T)> = back.iter().collect();
         l.sort_by_key(|x| x.0);
-        assert_eq!(l.len(), parts, "算水的线程崩了");
+        assert_eq!(l.len(), parts, "the water thread crashed");
         l.into_iter().map(|x| x.1).collect()
     }
 }

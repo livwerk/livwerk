@@ -15,7 +15,7 @@ pub fn register(reg: &mut Registry) {
         let rig = st.rig(&rn)?.clone();
         let legs = a["legs"].as_array().cloned().unwrap_or_default();
         let ls = crate::cmd_anim::limbs_pub(&rig, a, "legs")?;
-        let root = rig.find(args::s(a, "root", "")).ok_or_else(|| ApiError::not_found(format!("骨架里没有根骨 {}", args::s(a, "root", ""))).hint("root 给髋 / 骨盆那根骨"))?;
+        let root = rig.find(args::s(a, "root", "")).ok_or_else(|| ApiError::not_found(format!("The skeleton has no root bone {}", args::s(a, "root", ""))).hint("root is the hip or pelvis bone"))?;
         let (cycle, stride, lift, duty) = (args::pos(a, "cycle", 1.0)?, args::f(a, "stride", 0.3), args::f(a, "lift", 0.06), args::f(a, "duty", 0.6).clamp(0.2, 0.9));
         let (bob, bob_n) = (args::f(a, "bob", 0.015), args::u(a, "bob_freq", 2).max(1) as f32);
         let dir = norm_or(args::v3(a, "dir", [0.0, 0.0, 1.0])?, Z);
@@ -165,15 +165,15 @@ pub fn register(reg: &mut Registry) {
         let map: Vec<(String, String)> = a["map"].as_object().map(|m| m.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string())).collect()).unwrap_or_default();
         for (s, d) in &map {
             if src.find(s).is_none() || dst.find(d).is_none() {
-                return Err(args::bad("map", format!("里 {s} → {d}:{} 没有这根骨", if src.find(s).is_none() { "源骨架" } else { "目标骨架" }), &a["map"]));
+                return Err(args::bad("map", format!("{s} → {d}: {} has no such bone", if src.find(s).is_none() { "the source skeleton" } else { "the target skeleton" }), &a["map"]));
             }
         }
         let pairs = crate::retarget::pairs(&src, &dst, &map);
         if pairs.is_empty() {
-            return Err(ApiError::bad_args("两副骨架一根骨也没配上").hint("给 map:{源骨名: 目标骨名}"));
+            return Err(ApiError::bad_args("No bone of the two skeletons matches").hint("Give map: {source bone: target bone}"));
         }
         let root = match a["root"].as_array() {
-            Some(r) if r.len() == 2 => Some((src.find(r[0].as_str().unwrap_or("")).ok_or_else(|| args::bad("root", "的源根骨不在源骨架里", &a["root"]))?, dst.find(r[1].as_str().unwrap_or("")).ok_or_else(|| args::bad("root", "的目标根骨不在目标骨架里", &a["root"]))?)),
+            Some(r) if r.len() == 2 => Some((src.find(r[0].as_str().unwrap_or("")).ok_or_else(|| args::bad("root", "names a root bone the source skeleton lacks", &a["root"]))?, dst.find(r[1].as_str().unwrap_or("")).ok_or_else(|| args::bad("root", "names a root bone the target skeleton lacks", &a["root"]))?)),
             _ => None,
         };
         let scale = a["scale"].as_f64().map(|x| x as f32);
@@ -207,13 +207,13 @@ pub fn register(reg: &mut Registry) {
             let name = a["map"][v.to_string()].as_str().map(str::to_string).or_else(|| [v.to_string(), format!("mouth_{v}"), format!("vowel_{v}"), v.to_uppercase().to_string()].into_iter().find(|n| m.morph(n).is_some()));
             if let Some(n) = name {
                 if m.morph(&n).is_none() {
-                    return Err(ApiError::not_found(format!("物体 {obj} 没有形态键 {n}")).with("have", m.morphs.iter().map(|x| x.name.as_str()).collect::<Vec<_>>()));
+                    return Err(ApiError::not_found(format!("Object {obj} has no shape key {n}")).with("have", m.morphs.iter().map(|x| x.name.as_str()).collect::<Vec<_>>()));
                 }
                 map.push((v, n));
             }
         }
         if map.is_empty() {
-            return Err(ApiError::bad_args(format!("物体 {obj} 上找不到口型的形态键")).hint("给 map:{a: 键名, i: …, u: …, e: …, o: …}"));
+            return Err(ApiError::bad_args(format!("Object {obj} has no mouth shape keys")).hint("Give map: {a: key name, i: …, u: …, e: …, o: …}"));
         }
         let (rate, start, attack) = (args::pos(a, "rate", 6.0)?, args::f(a, "start", 0.0), args::f(a, "attack", 0.05).max(0.0));
         let mut segs: Vec<(f32, f32, char)> = Vec::new();
@@ -250,7 +250,7 @@ pub fn register(reg: &mut Registry) {
             }
         }
         if segs.is_empty() {
-            return Err(ApiError::bad_args("台词里没有念得出的字").hint("给 text(台词)或 timeline([[时刻, 元音], …])"));
+            return Err(ApiError::bad_args("The line has no words that can be spoken").hint("Give text (the line) or timeline ([[time, vowel], …])"));
         }
         let end = segs.iter().map(|s| s.1).fold(0f32, f32::max) + attack + 0.05;
         let fps = args::f(a, "fps", 60.0).clamp(10.0, 240.0);

@@ -70,7 +70,7 @@ pub fn norm(path: &str) -> String {
 
 impl<'a> Zip<'a> {
     pub fn open(bytes: &'a [u8]) -> Result<Zip<'a>, String> {
-        let bad = || "ZIP 文件坏了或不是这里认的那种(加密、分卷、ZIP64 不认)".to_string();
+        let bad = || "The ZIP is damaged or not supported (encrypted, split and ZIP64 files are not)".to_string();
         let end = (0..bytes.len().saturating_sub(21)).rev().take(70000).find(|o| bytes[*o..].starts_with(b"PK\x05\x06")).ok_or_else(bad)?;
         let (count, mut o) = (u16_at(bytes, end + 10).ok_or_else(bad)?, u32_at(bytes, end + 16).ok_or_else(bad)?);
         let mut entries = Vec::with_capacity(count);
@@ -98,14 +98,14 @@ impl<'a> Zip<'a> {
 
     pub fn read(&self, i: usize) -> Result<Vec<u8>, String> {
         let e = &self.entries[i];
-        let bad = || format!("ZIP 里的 {} 读不出来", e.name);
+        let bad = || format!("Cannot read {} in the ZIP", e.name);
         let (nlen, elen) = (u16_at(self.bytes, e.local + 26).ok_or_else(bad)?, u16_at(self.bytes, e.local + 28).ok_or_else(bad)?);
         let at = e.local + 30 + nlen + elen;
         let data = self.bytes.get(at..at + e.csize).ok_or_else(bad)?;
         match e.method {
             0 => Ok(data.to_vec()),
             8 => miniz_oxide::inflate::decompress_to_vec_with_limit(data, e.usize_.max(1)).map_err(|_| bad()),
-            m => Err(format!("ZIP 里的 {} 用的压缩方式 {m} 不认(只认存储和 deflate)", e.name)),
+            m => Err(format!("{} in the ZIP uses compression {m}, which is not supported (only stored and deflate)", e.name)),
         }
     }
 
