@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import { Fn, attribute, bumpMap, cameraPosition, float, materialColor, materialRoughness, max, mix, mx_noise_float, normalWorld, normalWorldGeometry, output, positionGeometry, positionLocal, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
+import { falling } from './fall'
 import type { Live } from './live'
 import { sunlit } from './shadow'
 
@@ -21,12 +22,16 @@ function once<X extends T.Node>(live: Live, key: string, make: () => X): X {
 }
 
 export function natural(source: T.Material, mesh: T.Mesh, live: Live): T.Material | undefined {
-  const sway = !!mesh.geometry.attributes._sway, leaf = through(source), { heaven } = live, rain = !!live.setting.rain && !source.transparent, soil = source.name === 'terrain'
-  if (!sway && !(leaf && heaven) && !rain && !soil) return undefined
+  const sway = !!mesh.geometry.attributes._sway, leaf = through(source), { heaven } = live, rain = !!live.setting.rain && !source.transparent, soil = source.name === 'terrain', fall = source.name === 'waterfall'
+  if (!sway && !(leaf && heaven) && !rain && !soil && !fall) return undefined
   const library = live.renderer.library as unknown as { fromMaterial(m: T.Material): T.MeshStandardNodeMaterial | null }
   const made = library.fromMaterial(source)
   if (!made) return undefined
   made.name = source.name
+  if (fall) {
+    falling(made, live)
+    return made
+  }
   if (sway) {
     const wind = live.wind, t = live.clock.mul(wind.w) as unknown as Num, way = vec3(wind.x, 0, wind.y)
     made.positionNode = once(live, 'sway', () => Fn(() => {

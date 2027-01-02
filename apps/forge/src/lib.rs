@@ -27,7 +27,7 @@ mod rt_extract; mod rt_feat; mod rt_field; mod rt_finish; mod rt_graph; mod rt_o
 mod runout; mod scene; mod script; mod sdf; mod sections; mod seen; mod sel; mod selcolor; mod selfhit; mod serve; mod sew; mod sew_panel;
 mod sew_sim; mod sha256; mod sheet; mod shade_memo; mod shelf; mod shell; mod sight; mod sim; mod sim_fill; mod sim_flow; mod sim_hits; mod sim_keep; mod sim_make; mod sim_rope; mod sim_soft; mod sim_step; mod sim_watch; mod simplify; mod simplify_uv;
 mod slice; mod sm; mod smoke; mod solid; mod space; mod splash; mod splat_ply; mod spray; mod stage; mod steps; mod still; mod stock_bake; mod stock_bark; mod stock_bed; mod stock_cast; mod stock_cut; mod stock_metal; mod stock_rock; mod stock_slab; mod stock_stone; mod stock_trowel; mod stock_wood; mod stone; mod stroke; mod studio;
-mod surface; mod suv; mod suv_work; mod swe; mod sweep; mod talk; mod text3d; mod thaw; mod thin; mod thread; mod tnoise; mod toon; mod touch; mod tree; mod tree_light; mod trim; mod tree_mesh;
+mod surface; mod suv; mod suv_work; mod swe; mod sweep; mod talk; mod text3d; mod thaw; mod thin; mod thread; mod tnoise; mod toon; mod touch; mod tree; mod tree_age; mod tree_light; mod trim; mod tree_mesh;
 mod ttf; mod turned; mod types; mod types_ts; mod unit; mod unwrap; mod usda; mod vary; mod version; mod view; mod visible; mod voice; mod vox; mod warp; mod way; mod wear; mod wear_size; mod weights; mod wtransfer; mod zone;
 mod disk; mod team; mod world;
 mod style; mod support; mod surface_more;
