@@ -30,6 +30,25 @@ pour(from, { at, for, rate, radius, … }) returns the liquid. from is a spot on
 
 clarity is the depth in meters at which a clear liquid shows its full color. viscosity in Pa s: water 0.001, honey 9.
 
+## fluid: a filled container
+
+```js
+import { box, film, fluid, go, lathe, mat, shot } from "livwerk"
+
+box("table", { size: [0.5, 0.03, 0.3], mat: { color: "#7d5a42", rough: 0.4 } }).at([0, -0.03, 0])
+const glass = lathe("glass", { profile: [[0, 0], [0.03, 0], [0.038, 0.095], [0.0355, 0.095], [0.028, 0.006], [0, 0.006]], mat: mat.glass() }).center([0, 0.0475, 0])
+const cork = box("cork", { size: 0.018, mat: { color: "#c9975c", rough: 0.8 } }).center([0.005, 0.085, 0], { float: true })
+fluid(glass, { fill: 0.7, liquid: "tea" })
+go(cork, { fall: true })
+go(glass, { at: 1, for: 0.4, lean: { left: 95 }, about: [0.034, 0, 0] })
+film({ size: [640, 360] })
+shot(2.4, { look: glass, from: { left: 15, up: 18 }, frame: 0.5 })
+```
+
+fluid(container, { fill, liquid, into, fine }): fill is the share up to the brim. The container is a piece or a group of panes; it may have holes, be plugged, move and tip.
+Falling pieces float or sink by their weight: piece.physics({ density }) or the usual weight of their material. Liquid presses on them, on cloth and on jelly.
+Thick liquids flow slower, but honey stays runnier than the real one.
+
 ## splash: a burst
 
 splash(spot, { at, volume, speed, spread, dir, liquid, into, fine })
@@ -44,24 +63,7 @@ wet(piece, { dry, soak, amount, at, until })
   wet(shirt, { at: 1, amount: 0.8 })  all over from second 1, without any liquid
 Wet cloth gets heavier, limper and clings. Pieces without wet() stay dry. Fur has its own: help fur wet.
 
-## river: open water with currents, foam and swimmers
-
-```js
-import { ball, box, film, go, limb, shot, water } from "livwerk"
-
-const bed = box("bed", { size: [5, 0.1, 3.4], mat: { color: "#6b6250", rough: 0.95 } }).center([0, -0.55, 0])
-ball("stone", { radius: [0.3, 0.2, 0.25], mat: { color: "#7d7a72", rough: 0.9 } }).center([-0.8, -0.2, 0.2], { float: true })
-water("river", [4.8, 3], { depth: 0.5, flow: { right: 0.9 }, rough: 0.5 })
-const fish = limb("fish", { path: [[0, -0.12, -0.25], [0, -0.1, 0], [0, -0.12, 0.3]], radius: [0.03, 0.06, 0.03], mat: { color: "#c76a3a", rough: 0.35 } })
-go(fish, { swim: { left: 1.2 }, leap: { at: 1, up: 0.35, far: 0.6 } })
-film({ size: [640, 360] })
-shot(2.4, { look: [0, 0, 0], eye: [1.6, 1.5, 3.2], lens: 30 })
-```
-
-water(name, [x, z], { depth, flow, rough, foam, color, clear }) lies at height 0 or where .center puts it; what stands in it parts the current. Films only, and it needs a graphics card.
-go(piece, { swim: { left: 1 } | [spots], for, wave, beat, leap: { at, up, far, spin } }) bends the piece along its way.
-
 ## numbers: how much, how long
 
 const run = simulate(3); run.of(tea) gives liters and the time of first contact, run.inside(tea, cup, 2) the share inside a piece at second 2.
-Cost grows with liters / grain³: 0.2 liters take roughly 4 to 15 s per second of film.
+Time per second of film on a laptop: a cup about 5 s, an aquarium of 7 liters about 40 s, both several times more while other programs compute.

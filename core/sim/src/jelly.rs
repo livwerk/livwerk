@@ -23,6 +23,7 @@ pub struct Jelly {
     feel: Vec<Bind>,
     pub x: Vec<V3>,
     pub v: Vec<V3>,
+    press: Vec<V3>,
     w: Vec<f32>,
     turn: Vec<Turn>,
     held: Vec<bool>,
@@ -35,6 +36,9 @@ pub struct Jelly {
     deep: Vec<(f32, f32)>,
     pub rest_volume: f32,
 }
+
+#[path = "jelly_push.rs"]
+mod push;
 
 pub struct Hit {
     pub wall: u32,
@@ -89,22 +93,11 @@ impl Jelly {
         let mut fixed = vec![false; n];
         held.iter().flat_map(|i| &skin[*i]).filter(|b| b.1 > 0.2).for_each(|b| fixed[b.0 as usize] = true);
         let volume = lat.volume;
-        Jelly { k: young * lat.h * 0.5, bulk: young * 18.0, thick: (lat.h * 0.04).clamp(0.0004, 0.002), turn: vec![[0.0, 0.0, 0.0, 1.0]; lat.cells.len()], x: lat.rest.clone(), v: vec![[0.0; 3]; n], w, held: fixed, grip: r.grip, damp: r.damp, kick: r.kick, deep: Vec::new(), rest_volume: volume, lat, skin, feel }
+        Jelly { k: young * lat.h * 0.5, bulk: young * 18.0, thick: (lat.h * 0.04).clamp(0.0004, 0.002), turn: vec![[0.0, 0.0, 0.0, 1.0]; lat.cells.len()], x: lat.rest.clone(), v: vec![[0.0; 3]; n], press: vec![[0.0; 3]; n], w, held: fixed, grip: r.grip, damp: r.damp, kick: r.kick, deep: Vec::new(), rest_volume: volume, lat, skin, feel }
     }
 
     pub fn count(&self) -> [usize; 3] {
         [self.lat.cells.len(), self.lat.rest.len(), self.feel.len()]
-    }
-
-    pub fn nudge(&mut self, who: [(u32, f32); 3], push: V3) {
-        for (k, s) in who {
-            for (i, w) in &self.skin[k as usize] {
-                let i = *i as usize;
-                if !self.held[i] {
-                    self.v[i] = madd(self.v[i], push, s * w * self.w[i]);
-                }
-            }
-        }
     }
 
     pub fn pace(&self) -> V3 {
@@ -345,31 +338,6 @@ impl Jelly {
         self.feel = feel;
         self.lift(&sums, whose, bodies, &start);
         sums.iter().enumerate().filter(|x| x.1.0 > 0.0).map(|(k, s)| Hit { wall: k as u32, at: mul(s.1, 1.0 / s.0), n: norm_or(s.2, Y), push: s.0 }).collect()
-    }
-
-    fn lift(&mut self, sums: &[(f32, V3, V3)], whose: &[Option<usize>], bodies: &mut [Body], start: &[Xf]) {
-        let Some(high) = self.kick else { return };
-        for (w, k) in whose.iter().enumerate().filter_map(|(w, k)| Some((w, (*k)?))) {
-            let (low, top) = self.deep[w];
-            let b = &mut bodies[k];
-            let y = b.middle(&b.pose)[1];
-            if top == 0.0 && low == 0.0 {
-                if sums[w].0 > 0.0 && b.v[1] < -0.3 {
-                    self.deep[w] = (y, b.middle(&start[k])[1]);
-                }
-                continue;
-            }
-            if y < low {
-                self.deep[w].0 = y;
-            } else if b.v[1] > 0.0 && top - low > 1e-4 {
-                let part = ((y - low) / (top - low)).clamp(0.0, 1.0);
-                let full = fm::sqrtf(2.0 * 9.81 * (high - (y - top).max(0.0)).max(0.0));
-                b.v[1] = if part < 1.0 { b.v[1].max(full * fm::sqrtf(part)) } else { full };
-                if part >= 1.0 && sums[w].0 <= 0.0 {
-                    self.deep[w] = (0.0, 0.0);
-                }
-            }
-        }
     }
 
     pub fn volume(&self) -> f32 {

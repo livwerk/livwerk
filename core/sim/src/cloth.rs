@@ -42,6 +42,7 @@ pub struct Cloth {
     pub stretch: f32,
     pub back: Vec<(V3, V3)>,
     quiet: f32,
+    press: Vec<V3>,
     beat: u32,
     knots: Vec<Layer>,
 }
@@ -110,7 +111,7 @@ impl Cloth {
         let area: f32 = tris.iter().map(|t| len(cross(sub(rest[t[1] as usize], rest[t[0] as usize]), sub(rest[t[2] as usize], rest[t[0] as usize]))) * 0.5).sum();
         of.thick = of.thick.max(edge * 0.12).max(0.0015);
         let n = rest.len();
-        Cloth { x: rest.clone(), v: vec![[0.0; 3]; n], fixed: vec![false; n], leash: Vec::new(), pins, mass: of.weight * area / n.max(1) as f32, of, edge, landed: false, stretch: 1.0, back: Vec::new(), quiet: 0.0, beat: 0, knots: Vec::new(), pull, fold, rest, tris }
+        Cloth { x: rest.clone(), v: vec![[0.0; 3]; n], fixed: vec![false; n], leash: Vec::new(), pins, mass: of.weight * area / n.max(1) as f32, of, edge, landed: false, stretch: 1.0, back: Vec::new(), quiet: 0.0, press: Vec::new(), beat: 0, knots: Vec::new(), pull, fold, rest, tris }
     }
 
     pub fn carry(&mut self, now: &Xf, next: &Xf, dt: f32) {
@@ -329,15 +330,19 @@ impl Cloth {
     }
 
     pub fn nudge(&mut self, who: [(u32, f32); 3], push: V3) {
-        for (i, s) in who {
-            let i = i as usize;
-            if !self.fixed[i] {
-                let by = mul(push, s / self.mass.max(1e-9));
-                let most = (len(self.v[i]) * 0.5 + 0.25) / len(by).max(1e-9);
-                self.v[i] = madd(self.v[i], by, most.min(1.0));
+        self.press.resize(self.x.len(), [0.0; 3]);
+        who.iter().for_each(|(i, s)| self.press[*i as usize] = madd(self.press[*i as usize], push, s / self.mass.max(1e-9)));
+    }
+
+    pub fn yield_now(&mut self) {
+        for (i, by) in self.press.iter_mut().enumerate() {
+            let l = len(*by);
+            if l > 0.0 && !self.fixed[i] {
+                self.v[i] = madd(self.v[i], *by, (0.3 / l).min(1.0));
+                self.quiet = 0.0;
             }
+            *by = [0.0; 3];
         }
-        self.quiet = 0.0;
     }
 
     pub fn mass(&self) -> f32 {

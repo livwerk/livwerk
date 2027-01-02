@@ -152,6 +152,8 @@ impl World<'_> {
                 b.jelly.nudge([0, 1, 2].map(|i| (b.of.class[v[i]], share[i])), k.push);
             }
         }
+        self.sheets.iter_mut().for_each(|s| s.cloth.yield_now());
+        self.blobs.iter_mut().for_each(|b| b.jelly.yield_now());
     }
 
     pub fn soak(&mut self, t: f32) {
