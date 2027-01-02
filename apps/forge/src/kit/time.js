@@ -2,7 +2,7 @@
 (() => {
   const { V, Fr, Piece, X, Y, Z } = K;
   const six = (v) => (Array.isArray(v) ? v.map(six) : typeof v === "number" ? +v.toFixed(4) : v), ms = (t) => +t.toFixed(3);
-  const find = (x) => (x instanceof Piece ? x : API.scene.get(x)), ids = (p) => K.leavesOf(p).flatMap((q) => q.ids ?? []), label = (p) => K.label(p) ?? p.name;
+  const find = (x) => (x instanceof Piece ? x : API.scene.get(x)), ids = K.idsOf = (p) => { const l = K.leavesOf(p).flatMap((q) => q.ids ?? []); return l.length ? l : [K.label(p) ?? p.name]; }, label = (p) => K.label(p) ?? p.name;
   const range = (o) => {
     const from = o.from ?? 0, to = o.to ?? K.span ?? 0;
     if (!(to > from)) throw new Error(K.acting() ? "from and to must be seconds with from before to, got " + from + " and " + to : "Nothing moves in this scene. Add go, keys, play or another animation first");

@@ -3,7 +3,7 @@
   const { V } = K;
   const TOP = ["sun", "haze", "ozone", "ground", "stars", "night", "clouds", "fog", "wind", "sea"];
   const SUN = ["left", "right", "up", "down", "front", "back", "power", "tint"], CLOUDS = ["cover", "base", "height", "size", "density", "fray", "veil", "seed"], FOG = ["density", "base", "height", "patch"];
-  const SEA = ["level", "height", "length", "chop", "foam", "tint", "clarity", "seed"];
+  const SEA = ["level", "height", "length", "chop", "foam", "tint", "clarity", "seed", "fish", "mantas"];
   const CLEAR = { cover: 0.38, base: 900, height: 1100, size: 2400, density: 1, fray: 0.35, veil: 0.35, seed: 0 }, MIST = { density: 0, base: 0, height: 12, patch: 0.5 };
   const say = (o, keys, who) => { const odd = Object.keys(o).find((k) => !keys.includes(k)); if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + keys.join(", ")); };
   const num = (v, d, lo, hi, who) => {
@@ -52,7 +52,7 @@
       clouds: group(o.clouds, "cover", night ? { ...CLEAR, cover: 0.22, veil: 0.2 } : CLEAR, CLOUDS, "air clouds", { cover: [0, 1], veil: [0, 1], fray: [0, 2], density: [0, 10] }),
       fog: group(o.fog, "density", MIST, FOG, "air fog", { base: [-1e5, 1e5], density: [0, 5], patch: [0, 1] }),
       wind: { from: Math.round(Math.atan2(-blow[0], -blow[2]) * 180 / Math.PI * 100) / 100, speed: Math.round(speed * 100) / 100, gust: K.air?.gust ?? 0.4 },
-      sea: sea && { level: num(sea.level, 0, -1e5, 1e5, "air sea level"), chop: num(sea.chop, 0.8, 0, 2, "air sea chop"), foam: num(sea.foam, 0.5, 0, 2, "air sea foam"), tint: hue(sea.tint ?? "#0d3d4a", "air sea tint"), clarity: num(sea.clarity, 6, 0.05, 100, "air sea clarity"), waves: swell(sea, blow, speed) },
+      sea: sea && { level: num(sea.level, 0, -1e5, 1e5, "air sea level"), chop: num(sea.chop, 0.8, 0, 2, "air sea chop"), foam: num(sea.foam, 0.5, 0, 2, "air sea foam"), tint: hue(sea.tint ?? "#0d3d4a", "air sea tint"), clarity: num(sea.clarity, 6, 0.05, 100, "air sea clarity"), fish: num(sea.fish, 0, 0, 4000, "air sea fish"), mantas: num(sea.mantas, 0, 0, 12, "air sea mantas"), waves: swell(sea, blow, speed) },
     };
   };
   const dome = (now) => {
@@ -71,12 +71,12 @@
     const id = (j, i) => 1 + j * many + i % many;
     for (let i = 0; i < many; i++) tris.push(0, id(0, i), id(0, i + 1));
     for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < many; i++) tris.push(...(j % 2 ? [id(j, i), id(j + 1, i + 1), id(j, i + 1), id(j, i), id(j + 1, i), id(j + 1, i + 1)] : [id(j, i), id(j + 1, i), id(j, i + 1), id(j + 1, i), id(j + 1, i + 1), id(j, i + 1)]));
-    const raw = K.fresh("_sea"), quiet = K.quiet;
+    const color = "#" + tint.map((c) => Math.round(Math.pow(c, 1 / 2.2) * 255).toString(16).padStart(2, "0")).join(""), raw = K.fresh("_sea"), quiet = K.quiet;
     K.quiet = true;
-    API.forge.call("mesh.raw", { id: raw, pos, tris, crease: 180 });
+    API.forge.call("mat.set", { name: "sea", color, set: { "surf.rough": 0.05 } });
+    API.forge.call("mesh.raw", { id: raw, pos, tris, crease: 180, mat: "sea" });
     K.quiet = quiet;
-    const color = "#" + tint.map((c) => Math.round(Math.pow(c, 1 / 2.2) * 255).toString(16).padStart(2, "0")).join("");
-    const p = K.make("sea", "mesh", { id: raw, get box() { return [[-1, level - 1, -1], [1, level, 1]]; } }, { mat: { color, rough: 0.05, coat: 1 }, float: true, through: true });
+    const p = K.make("sea", "mesh", { id: raw, get box() { return [[-1, level - 1, -1], [1, level, 1]]; } }, { mat: { mat: "sea" }, float: true, through: true });
     p.own = true;
     return p;
   };

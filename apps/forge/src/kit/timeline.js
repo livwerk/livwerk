@@ -253,7 +253,7 @@
   K.tracks = (from, to, fps) => {
     const times = grid(from, to, fps), l = movers().filter((p) => !swum(p)), rows = l.map(() => []);
     K.warm(times);
-    for (const t of times) l.forEach((p, i) => { const d = K.delta(p, t); rows[i].push([...d.m[0], ...d.m[1], ...d.m[2], ...d.t].map(six)); });
+    times.forEach((t, k) => { l.forEach((p, i) => { const d = K.delta(p, t); rows[i].push([...d.m[0], ...d.m[1], ...d.m[2], ...d.t].map(six)); }); if (!k) K.warm(times); });
     return l.flatMap((p, i) => {
       const keys = rows[i], same = keys.every((k) => k.every((x, j) => x === keys[0][j]));
       if (same && keys[0].every((x, j) => x === REST[j])) return [];

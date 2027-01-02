@@ -6,7 +6,12 @@
   const say = (p, what) => K.say(p) + " " + what;
   const plain = (r) => r.replace(/\.[lr]$/, "");
   const bones = (p, who) => { const l = K.bonesOf(p, who); return { l, by: new Map(l.map((b) => [b.name, b])), kids: (n) => l.filter((b) => b.in === n), role: (r) => l.find((b) => b.role === r) }; };
+  const BEAK = /^(beak|bill|mouth|snout|muzzle|jaw)/i;
   const limb = (b, end) => {
+    if (BEAK.test(end)) {
+      const head = b.role("head")?.name ?? b.by.get(end).in, low = b.role("hips")?.name ?? b.l.find((q) => !q.in).name;
+      return { bone: end, chain: low === head ? [head] : [low, head], tip: true, root: low, bow: true };
+    }
     const up = [];
     for (let q = b.by.get(b.by.get(end).in); q && up.length < 2; q = b.by.get(q.in)) {
       if (TORSO.includes(plain(q.role)) || b.kids(q.name).length > 2) break;
@@ -17,8 +22,13 @@
   const handOf = (p, side, who) => {
     const b = bones(p, who), want = side ?? "R";
     if (b.by.has(want)) return want;
+    if (want === "mouth") {
+      const jaw = b.l.find((q) => BEAK.test(q.name));
+      if (jaw) return jaw.name;
+      throw new Error(say(p, who) + " with the mouth needs a bone for it, from the head to the tip: beak: { on: \"head\", at: [0, 0.16, 0.05], to: [0, 0.155, 0.08], hold: beak }. Bones: " + b.l.map((x) => x.name).join(", "));
+    }
     const s = { R: ".r", L: ".l", right: ".r", left: ".l" }[want];
-    if (!s) throw new Error(say(p, who) + " hand expects \"R\", \"L\" or a bone name, got " + JSON.stringify(side) + ". Bones: " + b.l.map((x) => x.name).join(", "));
+    if (!s) throw new Error(say(p, who) + " hand expects \"R\", \"L\", \"mouth\" or a bone name, got " + JSON.stringify(side) + ". Bones: " + b.l.map((x) => x.name).join(", "));
     const hit = ["hand", "lowerarm", "upperarm", "wing"].map((r) => b.role(r + s)).find(Boolean);
     if (!hit) throw new Error(say(p, who) + " finds no " + (s === ".r" ? "right" : "left") + " hand. Name the bone: hand: \"" + b.l.at(-1).name + "\". Bones: " + b.l.map((x) => x.name).join(", "));
     return hit.name;
@@ -39,6 +49,7 @@
     for (let i = 0; i <= n; i++) {
       const t = from + i / FPS, q = Math.min(t, freeze), world = V.add(Array.isArray(x) ? x : K.nowAt(x, q), lift);
       rows.push(point(undo(K.delta(p, t)), world).map((v) => +v.toFixed(5)));
+      if (!i && !Array.isArray(x)) K.warm(Array.from({ length: n + 1 }, (_, j) => Math.min(from + j / FPS, freeze)));
     }
     return { from, fps: FPS, set: { p: rows } };
   };
@@ -58,8 +69,10 @@
         const { lo, hi } = K.box(g.x), way = V.sub(K.nowAt(p.bone(g.limb.root, 0), g.at), K.nowAt(g.x, g.at));
         return V.mul(V.norm(way), Math.min(...V.sub(hi, lo)) * 0.42);
       }, row = (g, x, freeze) => ({ kind: "goal", rig: c.id, ...g.limb, root: root?.name, pull: g.pull, pole: g.pole, at: g.at, end: g.at + g.len, hold: g.hold, fade: [g.fade ?? g.len, g.back], ease: g.ease, ...track(p, x, g.at, until(g), freeze, Array.isArray(x) ? undefined : skin(g)) });
+      const bows = reach.filter((g) => g.limb.bow), hands = reach.filter((g) => !g.limb.bow);
+      if (bows.length) put(bows.map((g) => row(g, g.x, g.freeze)));
       if (pins.length) put(pins.map((g) => row(g, K.nowAt(p.bone(g.limb.bone), g.at))));
-      if (reach.length) put(reach.map((g) => row(g, g.x, g.freeze)));
+      if (hands.length) put(hands.map((g) => row(g, g.x, g.freeze)));
       const gaze = looks.filter((g) => g.p === p);
       if (gaze.length) put(gaze.flatMap((g) => g.sets.map((s) => ({ kind: "look", rig: c.id, bones: s.bones, most: s.most, front: g.front, at: g.at, end: g.at + g.len, hold: g.hold, fade: [g.len * s.quick, g.back], ease: g.ease, ...track(p, g.x, g.at, until(g)) }))));
       const loose = springs.filter((g) => g.p === p);
