@@ -179,7 +179,7 @@ pub fn guard<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     std::panic::set_hook(hook);
     r.unwrap_or_else(|p| {
         let why = p.downcast_ref::<String>().map(String::as_str).or(p.downcast_ref::<&str>().copied()).unwrap_or("no details");
-        let e = format!("GPU rendering failed (out of memory or driver reset). The rest of this run uses the CPU: {}", why.lines().next().unwrap_or_default());
+        let e = format!("GPU rendering failed. The rest of this run uses the CPU: {}", why.split_whitespace().collect::<Vec<_>>().join(" "));
         let _ = DEAD.set(e.clone());
         Err(e)
     })
