@@ -15,7 +15,7 @@ impl World<'_> {
             let i = &m.effective_world_inv_inertia;
             let (v, w) = (v3(b.linvel()), v3(b.angvel()));
             let pose = self.whole(h, c);
-            l.push(Body { pose, was: pose, mid: add(c, v3(b.local_center_of_mass())), v, w, start: (v, w), light: m.local_mprops.inv_mass, turn: [[i.m11, i.m12, i.m13], [i.m12, i.m22, i.m23], [i.m13, i.m23, i.m33]] });
+            l.push(Body { pose, was: pose, mid: add(c, v3(b.local_center_of_mass())), v, w, start: (v, w), light: m.local_mprops.inv_mass, held: false, turn: [[i.m11, i.m12, i.m13], [i.m12, i.m22, i.m23], [i.m13, i.m23, i.m33]] });
             who.push(h);
             Some(l.len() - 1)
         }).collect();
@@ -73,7 +73,11 @@ impl World<'_> {
             b.of.worst = [b.of.worst[0].min(v), b.of.worst[1].max(v), 0.0];
         }
         if !self.tanks.is_empty() {
+            for (b, h) in bodies.iter_mut().zip(&who) {
+                b.held = self.hits.rests(*h, b.start.0);
+            }
             self.flow(t, &at, &whose, &mut bodies, &first);
+            bodies.iter_mut().for_each(|b| b.held = false);
         }
         bodies.iter_mut().for_each(|b| b.drift(DT));
         self.tug(&mut bodies, &whose, next);

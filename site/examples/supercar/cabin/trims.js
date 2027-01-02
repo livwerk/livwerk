@@ -1,5 +1,5 @@
 import { both, box, cosd, group, loft, plate, rod, sind, slab, tube, words } from "livwerk"
-import { Z, steps } from "../body/skins.js"
+import { Z, steps } from "@livwerk/bodywork/body/skins"
 import { DRIVE, FLOOR } from "./layout.js"
 
 const o = { float: true, through: true }

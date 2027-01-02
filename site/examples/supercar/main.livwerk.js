@@ -1,6 +1,6 @@
 import { budget, detail, params } from "livwerk"
 import { aero, chassis, doors, hoods, interior } from "./car.js"
-import { wheels } from "./wheel/index.js"
+import { wheels } from "./wheels.js"
 
 const P = params({
   spokes: { value: 10, min: 5, max: 14, step: 1, note: "Spokes per wheel" },

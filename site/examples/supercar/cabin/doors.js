@@ -1,6 +1,6 @@
 import { assemble, box, cyl, group, panel, plate, sheet, tube } from "livwerk"
 import { AXIS, skinX, LOOP, inward, nook, doorThick, duck, sunk } from "./layout.js"
-import { Z, steps } from "../body/skins.js"
+import { Z, steps } from "@livwerk/bodywork/body/skins"
 import { sew } from "./dash.js"
 
 const o = { float: true, through: true }

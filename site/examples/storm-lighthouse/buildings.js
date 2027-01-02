@@ -1,4 +1,4 @@
-import { box, cyl, group, lathe, plate, rod, torus } from "livwerk"
+import { box, cyl, go, group, lathe, look, plate, rod, solid, torus } from "livwerk"
 
 const white = { color: "#dcd8cc", rough: 0.75 }, red = { color: "#9c2f22", rough: 0.55 }, iron = { color: "#23282b", metal: 0.7, rough: 0.5 }, stone = { color: "#77726a", rough: 0.95 }
 
@@ -19,6 +19,21 @@ export function lighthouse(tall) {
     box("door", { size: [1, 2.1, 0.3], round: 0, mat: { color: "#2e4a45", rough: 0.5 } }).at([0, 0.65, wide(0) - 0.05]),
     ...[0.32, 0.52, 0.72].map((k, i) => box("window", { size: [0.5, 0.9, 0.3], round: 0, mat: { color: "#ffd58a", glow: { color: "#ffc978", power: 5 } } }).at([wide(top * k) * Math.sin(i * 1.1 + 0.5) * 0.98, top * k, wide(top * k) * Math.cos(i * 1.1 + 0.5) * 0.98], { spin: (i * 1.1 + 0.5) * 180 / Math.PI })),
   ], { float: true, through: true })
+}
+
+export function beam(far = 70) {
+  const rows = 12, segs = 28
+  const shells = [[1, 1, 0.005], [0.8, 0.9, 0.007], [0.62, 0.8, 0.01], [0.46, 0.7, 0.014], [0.32, 0.6, 0.02], [0.2, 0.5, 0.03], [0.1, 0.4, 0.05]].map(([long, thick, alpha]) => {
+    const pos = [], uv = [], tris = []
+    for (const way of [1, -1]) for (let j = 0; j <= rows; j++) for (let i = 0; i <= segs; i++) {
+      const t = j / rows, a = i / segs * 2 * Math.PI, r = 0.3 + 4.2 * t * long * thick, n = pos.length
+      pos.push([way * (1 + far * t * long), r * Math.sin(a), r * Math.cos(a)])
+      uv.push([i / segs, t])
+      if (i < segs && j < rows) tris.push(n, n + segs + 1, n + segs + 2, n, n + segs + 2, n + 1)
+    }
+    return solid("beam", { pos, uv, tris, crease: 180 }, { mat: look({ name: "light beam", color: "#fff0c8", rough: 1, alpha, glow: { color: "#ffe7b0", power: 0.3 }, two_sided: true }) }).pin([0, 0, 0], { by: "origin" })
+  })
+  return go(group("beams", shells, { float: true, through: true }), { spin: 360, every: 14, about: "center" })
 }
 
 export function keepers() {

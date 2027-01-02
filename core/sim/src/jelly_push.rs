@@ -32,25 +32,42 @@ impl Jelly {
     }
 
     pub(super) fn lift(&mut self, sums: &[(f32, V3, V3)], whose: &[Option<usize>], bodies: &mut [Body], start: &[Xf]) {
-        let Some(high) = self.kick else { return };
+        if self.kick.or(self.bounce).is_none() {
+            return;
+        }
+        if let Some(give) = self.bounce {
+            let (pace, [was, hit]) = (self.pace()[1], self.fall);
+            let down = sums.iter().enumerate().any(|(w, s)| s.0 > 0.0 && whose.get(w).copied().flatten().is_none());
+            self.fall = match (down, hit > 0.0) {
+                (true, false) => [pace, (-was).max(0.0)],
+                (true, true) if pace.abs() < 0.03 => [pace, 0.0],
+                (false, true) => {
+                    self.v.iter_mut().for_each(|v| v[1] += give * hit - pace);
+                    [give * hit, 0.0]
+                }
+                _ => [pace, hit],
+            };
+        }
         for (w, k) in whose.iter().enumerate().filter_map(|(w, k)| Some((w, (*k)?))) {
-            let (low, top) = self.deep[w];
+            let [low, top, high] = self.deep[w];
             let b = &mut bodies[k];
             let y = b.middle(&b.pose)[1];
             if top == 0.0 && low == 0.0 {
                 if sums[w].0 > 0.0 && b.v[1] < -0.3 {
-                    self.deep[w] = (y, b.middle(&start[k])[1]);
+                    let fast = b.start.0[1] * self.bounce.unwrap_or(0.0);
+                    self.deep[w] = [y, b.middle(&start[k])[1], self.kick.unwrap_or(fast * fast / 19.62)];
                 }
                 continue;
             }
             if y < low {
-                self.deep[w].0 = y;
+                self.deep[w][0] = y;
             } else if b.v[1] > 0.0 && top - low > 1e-4 {
                 let part = ((y - low) / (top - low)).clamp(0.0, 1.0);
                 let full = fm::sqrtf(2.0 * 9.81 * (high - (y - top).max(0.0)).max(0.0));
-                b.v[1] = if part < 1.0 { b.v[1].max(full * fm::sqrtf(part)) } else { full };
+                let pace = if part < 1.0 { full * fm::sqrtf(part) } else { full };
+                b.v[1] = if self.kick.is_none() { b.v[1].min(pace.max(0.06)) } else if part < 1.0 { b.v[1].max(pace) } else { pace };
                 if part >= 1.0 && sums[w].0 <= 0.0 {
-                    self.deep[w] = (0.0, 0.0);
+                    self.deep[w] = [0.0; 3];
                 }
             }
         }

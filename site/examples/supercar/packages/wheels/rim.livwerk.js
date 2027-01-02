@@ -1,22 +1,26 @@
 import { clamp, cosd, cyl, group, lathe, lerp, loft, look, sind, torus } from "livwerk"
-import { spline } from "../shape/math.js"
+import { spline } from "@livwerk/bodywork/shape/math"
+import { sizes } from "./tread.js"
 
 export const part = {
   name: "Forged rim",
+  provide: "vehicle.rim",
   error: 0.08,
   tags: ["wheel", "rim"],
   note: "Axle along up, outer face up, origin at the wheel center",
   params: {
-    axle: { value: "front", of: ["front", "rear"] },
+    rim: sizes.rim,
+    rimWidth: sizes.rimWidth,
+    dish: { value: 0.044, min: 0, max: 0.11, unit: "m", note: "How far the hub sits behind the edge" },
     spokes: { value: 10, min: 5, max: 14, step: 1, note: "Spokes per wheel" },
     accent: { value: "#e9540a", role: "accent", note: "Center lock color" },
   },
+  physics: { density: 2700 },
 }
 
 const mm = (v) => v / 1000
 const through = { float: true, through: true }
 
-const sizes = { front: { seat: 254, half: 114.3, face: 117, dish: 44 }, rear: { seat: 266.7, half: 152.4, face: 155, dish: 66 } }
 const stations = [
   [58, 43, 30, 0], [82, 32, 31, 0], [110, 24, 32, 0.8], [150, 19, 31, 1], [190, 18.8, 28.5, 1], [214, 21, 28, 0.6], [236, 29, 29.5, 0],
   [246, 40, 31, 0], [251, 56, 33.5, 0],
@@ -28,8 +32,8 @@ const shape = (r) => {
   return [r, w, d, clamp(groove, 0, 1)]
 }
 
-export default ({ axle, spokes, accent }) => {
-  const { seat: R, half: H, face: F, dish: D } = sizes[axle]
+export default ({ rim, rimWidth, dish, spokes, accent }) => {
+  const R = rim * 12.7, H = rimWidth * 12.7, F = Math.round(H + 2.65), D = dish * 1000
   const satin = look({ name: "forged", color: "#6b6e73", metal: 1, rough: 0.38, on: [{ noise: 5, rough: 0.46, mix: 0.35 }] })
   const machined = look({ name: "machined", color: "#a9adb2", metal: 1, rough: 0.26 })
   const barrel = look({ name: "barrel", color: "#3b3d41", metal: 1, rough: 0.4 })
@@ -116,7 +120,7 @@ export default ({ axle, spokes, accent }) => {
     [mm((R - 26) * sind(18)), mm(H - 44), mm((R - 26) * cosd(18))],
     through,
   )
-  return group(axle + " rim", [
+  return group("rim", [
     turned("barrel", [...outside, ...inside, P(R + 2, H + 4), outside[0]], 128).look(barrel), turned("rim lip", lip, 128).look(machined),
     turned("hub", hub, 64).look(satin), star, bolts, group("center lock", lock, { mat: orange, ...through }),
     group("center cap", cap, { mat: dark, ...through }), valve.look(dark),

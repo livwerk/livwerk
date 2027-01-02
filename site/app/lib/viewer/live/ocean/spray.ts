@@ -23,7 +23,7 @@ export class Spray {
     const material = new T.NodeMaterial()
     Object.assign(material, { name: 'spray', transparent: true, depthWrite: false, lights: false, side: T.DoubleSide })
     const base = attribute<'vec4'>('base', 'vec4'), way = attribute<'vec4'>('way', 'vec4'), shape = uniform(form), corner = positionGeometry.xy
-    const light = vec3(heaven.beam as unknown as T.Node<'vec3'>).mul(0.2).add(heaven.even.mul(0.8))
+    const light = vec3(heaven.beam as unknown as T.Node<'vec3'>).mul(0.14).add(heaven.even.mul(0.75))
     material.positionNode = place({ base, way, k: way.w, corner, time: live.clock, form: shape, right: cameraWorldMatrix.mul(uniform(new T.Vector4(1, 0, 0, 0))).xyz, up: cameraWorldMatrix.mul(uniform(new T.Vector4(0, 1, 0, 0))).xyz }) as unknown as T.Node<'vec3'>
     material.colorNode = tone({ base: varying(base), k: varying(way.w), corner: varying(corner), time: live.clock, form: shape, light }) as unknown as T.Node<'vec4'>
     this.mesh = new T.Mesh(g, material)

@@ -161,6 +161,7 @@ impl Liquid {
         if self.x.is_empty() {
             return false;
         }
+        let load = self.load(walls, guests);
         for s in 0..subs {
             if self.x.is_empty() {
                 break;
@@ -179,6 +180,7 @@ impl Liquid {
             self.crew.cost[wide as usize] = t.elapsed().as_secs_f64() / self.x.len().max(1) as f64;
             self.crew.beat += 1;
         }
+        self.unload(&load, dt, guests.bodies);
         true
     }
 
