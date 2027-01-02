@@ -23,6 +23,7 @@
   K.madeOf = (p, { of, ...o }) => {
     const m = p.of = K.stuff(of, K.say(p));
     if (m.viscosity !== undefined) throw new Error(K.say(p) + " cannot be made of " + m.name + ", a liquid. Use pour, splash or fluid(cup, { of: \"" + m.name + "\" })");
+    if (m.soft >= SOFT) p.afloat = true;
     p.phys = Object.freeze({ density: m.density, friction: m.grip, bounce: m.bounce ?? 0 });
     return { ...o, mat: o.mat ?? m.look() };
   };
@@ -43,8 +44,9 @@
     return l.length > 0 && l.length === K.leavesOf(p).length;
   };
   K.tie = (spot, by, since, until) => {
-    if (!soft(spot.piece)) return null;
-    const t = { p: spot.piece, spot, by: by.piece ?? by, since, until };
+    const [p] = K.leavesOf(spot.piece);
+    if (!soft(p)) return null;
+    const t = { p, spot, by: by.piece ?? by, since, until };
     ties.push(t);
     return t;
   };

@@ -65,6 +65,7 @@
       if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip, damp: o.damp, spring: o.spring, cells: o.fine === undefined ? undefined : Math.round(500 * o.fine) });
       else bodies.push({ ids, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), ...weight(p, o), pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
     }
+    K.sweepUp();
     const clean = (x) => JSON.parse(JSON.stringify(x)), ropes = K.lines(), soft = cloths.filter((c) => c.jelly);
     for (const c of soft) API.forge.call("sim.dice", clean({ ids: [c.id], cells: c.cells }));
     const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, pours: K.tanked(secs), wets: K.dampen(cloths.map((c) => c.id)), ...K.sampled(0, secs, 60, true), wind: K.air?.wind, gust: K.air?.gust }));
@@ -77,9 +78,10 @@
   };
   K.waiting = gather;
   K.forget = () => { if (list.some((x) => x.live)) K.spend(); list.splice(0); };
-  K.simulate = (secs, keep) => {
+  K.simulate = (secs, keep, probe) => {
     if (!gather() && !K.lines().length && !K.wetting()) return null;
-    const all = [...list], r = run(secs, false, false, keep);
+    const all = [...list], r = run(secs, false, probe, keep);
+    if (probe) return r;
     const solid = all.filter(({ o }) => !o.cloth && !o.jelly);
     K.simmed = new Map(solid.map(({ p }) => [p, under(p)[0]]));
     K.simStart = new Map(solid.map(({ p, o }) => [p, o.at ?? 0]));
@@ -125,7 +127,7 @@
     K.flush();
     try {
       K.tried = secs;
-      if (K.hitsLeft()) K.unfold(secs);
+      if (K.hitsLeft()) K.unfold(secs, true);
       gather();
       return report(run(secs, false, true));
     } finally {
@@ -136,7 +138,7 @@
     if (!gather() && !K.cords.length && !K.wetting()) throw new Error("settle requires a prior go(part, { fall: true }) to let falling parts come to rest");
     K.quiet = true;
     K.flush();
-    if (K.hitsLeft()) K.unfold(secs);
+    if (K.hitsLeft()) K.unfold(secs, true);
     gather();
     const r = run(secs, true);
     K.quiet = false;
@@ -148,6 +150,6 @@
     const id = K.fresh("_" + name);
     const sheet = { w, d, cuts: [Math.max(2, Math.round(w / cell)), Math.max(2, Math.round(d / cell))] };
     const p = K.make(name, "mesh", { id }, o);
-    return Object.assign(p, { own: true, woven: true, redo: ["mesh.plane", sheet] });
+    return Object.assign(p, { own: true, woven: true, afloat: p.afloat || !!p.of, redo: ["mesh.plane", sheet] });
   };
 })();

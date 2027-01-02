@@ -107,15 +107,18 @@
   }));
   const soaked = () => {
     const named = new Set(damps.flatMap((d) => d.list.flatMap(K.leavesOf)));
-    return K.drinks().filter((p) => p.opts.wet > 0 || tanks.length && !named.has(p)).map((p) => ({ list: [p], o: p.opts.wet > 0 ? { at: 0, amount: p.opts.wet } : {} }));
+    return K.drinks().filter((p) => p.opts.wet > 0 || tanks.length && !named.has(p)).map((p) => ({ list: [p], o: { edge: Math.max(0.012, ...p.bounds().size.map((x) => x / 100)), ...(p.opts.wet > 0 && { at: 0, amount: p.opts.wet }) } }));
   };
   K.damped = () => [...damps, ...soaked()].map(({ list, o }) => {
     const ids = [...new Set(list.flatMap((p) => K.leavesOf(p)).flatMap((q) => q.ids ?? []))];
     return { ids, hand: o.amount !== undefined && !(tanks.length && o.at === undefined), ...o };
   });
   K.dampen = (woven) => {
-    const l = K.damped(), ids = l.flatMap((x) => x.ids).filter((id) => !woven.includes(id));
-    if (ids.length) API.forge.call("sim.dice", clean({ ids, edge: 0.012 }));
+    const l = K.damped();
+    for (const { ids, edge = 0.012 } of l) {
+      const left = ids.filter((id) => !woven.includes(id));
+      if (left.length) API.forge.call("sim.dice", clean({ ids: left, edge }));
+    }
     return l;
   };
 })();

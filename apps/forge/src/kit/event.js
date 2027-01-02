@@ -43,16 +43,18 @@
     API.event(at, ({ time }) => { set(time); K.turnover(); });
   };
   K.hitsLeft = () => waiting.length > 0;
-  K.unfold = (total) => {
+  K.unfold = (total, probe) => {
     if (!waiting.length) return K.simulate(total);
-    let sim = K.simulate(total, true), mark = K.mark();
-    const again = () => { if (mark !== K.mark()) { sim = K.simulate(total, true) ?? sim; mark = K.mark(); } };
+    let sim = K.simulate(total, true, probe), mark = K.mark();
+    const again = () => { if (mark !== K.mark()) { sim = K.simulate(total, true, probe) ?? sim; mark = K.mark(); } };
     runHits(({ two: [a, b], from, nth }) => {
       again();
-      return from >= total ? null : engine.call("clip.hit", { a: K.idsOf(a), b: K.idsOf(b), start: from, to: total, nth, ...K.sampled(0, total, 60) });
+      const [l, m] = [a, b].map(K.idsOf), met = sim?.told.hits.filter((h) => h.t >= from && (l.includes(h.a) && m.includes(h.b) || l.includes(h.b) && m.includes(h.a)))[nth - 1];
+      const seen = met && { time: met.t, point: met.at };
+      return from >= total ? null : probe && seen || engine.call("clip.hit", { a: l, b: m, start: from, to: total, nth, ...K.sampled(0, total, 60) }) || seen;
     });
     again();
-    K.forget();
+    if (!probe) K.forget();
     return sim;
   };
 })();

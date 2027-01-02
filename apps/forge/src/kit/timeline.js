@@ -131,7 +131,10 @@
   };
   API.release = (who, o = {}) => {
     K.known(o, ["at", "fall", "coast", "push", "turn", "bounce", "grip", "heavy"], "release");
-    if (K.isPlain(o.at)) return API.event(o.at, () => API.release(who, { ...o, at: 0 })), who;
+    if (K.isPlain(o.at)) {
+      K.cast(who, "release expects a part: release(cup, { at: 3 })").forEach((p) => { p.afloat = true; });
+      return API.event(o.at, () => API.release(who, { ...o, at: 0 })), who;
+    }
     const at = when(o, "release"), { fall = true, coast = 0.3, ...more } = o;
     for (const p of K.cast(who, "release expects a part: release(cup, { at: 3 })")) {
       if (K.letGo(p, { ...more, at })) continue;
