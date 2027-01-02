@@ -35,7 +35,7 @@ pub const PAGES: &[(&str, &str, u32)] = &[
 ];
 
 pub const ALIAS: &[(&str, &str)] = &[
-    ("pour", "liquids pour"), ("splash", "liquids splash"), ("wet", "liquids wet"), ("liquid", "liquids"), ("water", "liquids"),
+    ("pour", "liquids pour"), ("splash", "liquids splash"), ("wet", "liquids wet"), ("liquid", "liquids"), ("water", "liquids river"), ("swim", "liquids river"), ("river", "liquids river"),
     ("rope", "ropes"), ("chain", "ropes"), ("cloth", "physics cloth"), ("jelly", "physics jelly"), ("simulate", "physics simulate"),
     ("start", "guide"), ("livwerk", "guide"), ("kit", "guide"), ("kit all", "guide"), ("api", "guide"),
     ("kit shapes", "shapes"), ("kit place", "placement"), ("place", "placement"), ("rooms", "placement room"), ("spots", "placement relation"), ("measure", "placement measure"),

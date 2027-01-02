@@ -85,9 +85,7 @@ impl Plugin for ForgePlugin {
         cmd_fur::register(reg);
         cmd_air::register(reg);
         cmd_smoke::register(reg);
-        if trial() {
-            cmd_water::register(reg);
-        }
+        cmd_water::register(reg);
         cmd_geo::register(reg);
         cmd_sew::register(reg);
         cmd_cloth::register(reg);
@@ -127,9 +125,6 @@ pub(crate) fn temp() -> std::path::PathBuf {
     if cfg!(target_arch = "wasm32") { "/tmp".into() } else { std::env::temp_dir() }
 }
 
-pub(crate) fn trial() -> bool {
-    crate::setting("TRIAL").is_some()
-}
 
 pub fn boot() -> (Registry, Ctx) {
     boot_with(&[])

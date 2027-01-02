@@ -20,3 +20,4 @@ type LiquidSpec = Brew | { kind?: Brew; color?: Hex; clarity?: number; viscosity
 declare function pour(from: Where, o?: { at?: Time; for?: Time; rate?: number; radius?: number; speed?: number; dir?: Words; rough?: number; liquid?: LiquidSpec; into?: Liquid; fine?: number; name?: string; seed?: number }): Liquid;
 declare function splash(at: Where, o?: { at?: Time; volume?: number; speed?: number; spread?: number; dir?: Words; liquid?: LiquidSpec; into?: Liquid; fine?: number; name?: string; seed?: number }): Liquid;
 declare function wet<T extends Many<Piece> | string>(who: T, o?: { at?: Time; until?: Time; amount?: number; dry?: Time; soak?: Time }): T;
+declare function water(name: string, size: number | [number, number], o?: { depth?: number; flow?: Words; rough?: number; foam?: number; spray?: number; color?: Hex; clear?: number; seed?: number; [more: string]: unknown }): Piece;
