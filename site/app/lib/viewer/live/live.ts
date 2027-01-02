@@ -11,6 +11,7 @@ import { Post } from './post'
 import type { Setting } from './setting'
 import { merge } from './setting'
 import { Ocean } from './ocean/ocean'
+import type { Cloud } from './splats'
 import type { Coast } from './ocean/shore'
 import { jig } from './shadow'
 import { Dome } from './sky'
@@ -25,6 +26,7 @@ export class Live {
   readonly scene = new T.Scene()
   readonly camera = new T.PerspectiveCamera(40, 1, 0.1, 1000)
   readonly clock = uniform(0)
+  readonly past = uniform(0)
   readonly soft = new T.Scene()
   readonly depth = texture(new T.DepthTexture(1, 1, T.FloatType))
   readonly looks: Looks
@@ -57,6 +59,7 @@ export class Live {
   private turf: Turf | null = null
   private grown?: Meadow
   ocean?: Ocean
+  cloud?: Cloud
   private weather?: Weather
   readonly wind = uniform(new T.Vector4(0.7, 0.7, 1, 1))
   readonly wet = uniform(0)
@@ -232,10 +235,6 @@ export class Live {
     if (box && this.ambient?.box.intersectsBox(box)) this.ambient.renew()
   }
 
-  more() {
-    return import('./more')
-  }
-
   veil(mesh: T.Object3D) {
     this.soft.add(mesh)
     this.post.rebuild()
@@ -277,6 +276,7 @@ export class Live {
     const dt = Math.min((now - this.last) / 1000, 0.1)
     if (this.flying < 2) {
       this.last = now
+      this.past.value = this.clock.value
       if (this.playing) this.clock.value += dt
       try {
         if (this.ticks.run(dt, this.clock.value)) this.due = this.grade.settle
@@ -297,6 +297,7 @@ export class Live {
     this.renderer.updateFrame()
     jig.value = (jig.value + 1) % 64
     this.camera.updateMatrixWorld()
+    if (this.cloud) return this.renderer.render(this.cloud.scene, this.camera)
     this.before.value.copy(this.now.value)
     this.now.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)
     this.eye.position.setFromMatrixPosition(this.camera.matrixWorld)

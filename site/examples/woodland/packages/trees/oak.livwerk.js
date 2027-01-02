@@ -9,7 +9,7 @@ export const part = {
   ...WOOD,
 }
 
-export default ({ height: h, seed, lush, detail, wide }) => {
+export default ({ height: h, seed, lush, detail, wide, ages }) => {
   const { roll, both, between } = chance(seed), fork = between(0.24, 0.31), lean = [both(0.02), both(0.02)], top = [lean[0] * h, fork * h, lean[1] * h]
   const stems = [{ path: [[0, -0.5, 0], [0, 0, 0], [lean[0] * 0.3 * h, fork * 0.5 * h, lean[1] * 0.4 * h], top, [lean[0] * 1.4 * h + both(0.05) * h, 0.62 * h, lean[1] * 1.4 * h + both(0.05) * h]] }], crown = []
   const limbs = 6, start = roll() * 360
@@ -21,7 +21,7 @@ export default ({ height: h, seed, lush, detail, wide }) => {
   }
   for (let i = 0; i < 5; i++) crown.push({ at: [top[0] + sind(i * 137) * 0.1 * h * (i > 0), (0.9 - 0.035 * i) * h, top[2] + cosd(i * 137) * 0.13 * h * (i > 0)], size: [0.16 * h, 0.075 * h, 0.16 * h], hollow: 0.3 })
   return grow("oak", {
-    seed, height: h, detail, lush, stems, crown, points: 3000, base: 0.041 * h, flare: 0.45, lobes: 0.07, wander: 0.42, sag: 0.05, power: 2.3, thin: 0.011,
+    seed, height: h, detail, lush, ages, stems, crown, points: 3000, base: 0.041 * h, flare: 0.45, lobes: 0.07, wander: 0.42, sag: 0.05, power: 2.3, thin: 0.011,
     bark: bark({ color: "#7b6b57", dark: "#2c241c", ridge: 42, depth: 14, green: 0.25, grey: 0.4 }).cut({ mm: 2.2 }).mat, tint: { base: [1, 1, 1], mottle: 0.25 },
     leaf: { many: 12500, scale: 0.86, under: 0.03, up: 0.35, spread: 1.1 },
   })
