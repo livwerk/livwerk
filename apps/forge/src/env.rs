@@ -103,6 +103,7 @@ const KIT: &[(&str, &str)] = &[
     ("opening.js", include_str!("kit/opening.js")),
     ("axle.js", include_str!("kit/axle.js")),
     ("body.js", include_str!("kit/body.js")),
+    ("of.js", include_str!("kit/of.js")),
     ("operate.js", include_str!("kit/operate.js")),
     ("goals.js", include_str!("kit/goals.js")),
     ("graft.js", include_str!("kit/graft.js")),
@@ -123,6 +124,7 @@ pub fn env(core: Rc<RefCell<Core>>) -> Result<Js, String> {
     source.push_str(include_str!("script.js"));
     source.push_str(&format!("K.defs = {};\n", crate::defs::text()));
     source.push_str(&format!("K.packs = {};\n", include_str!("kit/styles.json").trim_end()));
+    source.push_str(&format!("K.matters = {};\n", include_str!("kit/matters.json").trim_end()));
     let dev = crate::setting("KIT").and_then(|v| v.into_string().ok());
     for (name, src) in KIT {
         let own = dev.as_ref().and_then(|d| std::fs::read_to_string(Path::new(d).join(name)).ok());
