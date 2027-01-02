@@ -112,7 +112,8 @@ impl<'a> Shot<'a> {
                         rgb = add(rgb, vmul3(thr, self.setup.backdrop.at(&self.setup.sky, d, (1.0 - sy) * 0.5)));
                     }
                 } else if seek && self.backdrop {
-                    rgb = add(rgb, vmul3(thr, self.setup.backdrop.at(&self.setup.sky, d, (1.0 - sy) * 0.5)));
+                    let rise = dot(d, cam.up) / (dot(d, cam.fwd).max(0.05) * cam.tan_half);
+                    rgb = add(rgb, vmul3(thr, self.setup.backdrop.at(&self.setup.sky, d, (0.5 - rise * 0.5).clamp(0.0, 1.0))));
                 } else {
                     let wenv = match &self.setup.sky.map {
                         Some(_) if veil == 2 => 0.0,
