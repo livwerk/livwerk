@@ -2,6 +2,7 @@
 (() => {
   const host = (name, args) => engine.call("__" + name, args);
   const fm = {};
+  Error.stackTraceLimit = 24;
   host("math_names").forEach((n, i) => {
     fm[n] = (x, y = 0) => {
       const r = host("math", [i, x, y]);

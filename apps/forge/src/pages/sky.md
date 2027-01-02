@@ -1,3 +1,4 @@
+<!-- air; weather; sun; clouds; fog; mist; outside light; sunset; night; stars -->
 # Sky: sun, clouds, haze, wind and sea from one description
 
 air(options) describes the weather once. Pictures and films light the scene with it, and the exported GLB carries it, so the realtime view in the Playground shows the same sun, clouds, fog, wind and waves.
@@ -13,6 +14,7 @@ render("architecture", { sky, look: hut, from: { left: 30, up: 6 } })
 In a film: shot(4, { sky, look: hut }). sky(false) keeps the light and hides the sky behind the scene. Do not combine sky with key: the sun is the key light.
 
 ## options: what each one does
+<!-- rain; storm; thunder; time of day; snow -->
 
 sun     direction like { left: 40, up: 28 } or { back: 60, up: 8 }; power, default 5; tint
 haze    1 is clean air, 4 is a hazy summer day
@@ -31,6 +33,7 @@ A low sun turns warm by itself: up: 6 is a sunset.
 Pictures and films use sun, haze, clouds, ground and stars. Fog and moving clouds show in the realtime view only.
 
 ## sea: an endless water surface with waves
+<!-- sea; ocean; deep sea; underwater; waves; coral reef; beach -->
 
 air({ sea: true }) puts water at height 0 and returns waves that fit the wind. Settings: sea: { level: -2, height: 0.8, length: 30, chop, foam, tint, clarity, seed }.
 height   from trough to crest in meters, default from the wind

@@ -1,3 +1,4 @@
+<!-- import; flags; commands line; options of the command -->
 # Command line
 
 <file>: script, folder, package, zip, or - for standard input.
@@ -22,6 +23,7 @@ fit and extract need the standalone CLI.
 Exit codes: 0 done, 1 error, 3 a check called by the script failed.
 
 ## run: speed, pictures, budget
+<!-- run; faster preview; draft -->
 
 livwerk run <file> [--out dir] [--var name=value]
 --draft          coarse and fast
@@ -34,6 +36,7 @@ livwerk run <file> [--out dir] [--var name=value]
 --trust          lift the limits on foreign code
 
 ## inspect: views, sections, close-ups
+<!-- close-up from the shell -->
 
 livwerk inspect <file> [piece] --out x.png
 --show persp,explode,depth,normal,wire,zebra
@@ -41,6 +44,7 @@ livwerk inspect <file> [piece] --out x.png
 --focus name --views 4   --smallest 5   --contacts   --closeups 0
 
 ## output: --json, --quiet, --trace
+<!-- trace; json output; quiet -->
 
 default   one line of totals, main issues, file paths
 --json    one final JSON summary on standard output; script logs go to standard error

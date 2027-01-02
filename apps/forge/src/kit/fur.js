@@ -15,9 +15,9 @@
     return [lo, hi];
   };
   API.fur = (on, o = {}) => {
-    const hosts = list(on, "fur"), who = "fur", odd = Object.keys(o).find((k) => !NUM.includes(k) && !FREE.includes(k));
+    const hosts = list(on, "fur"), who = "fur";
     if (!hosts.length) throw new Error("fur expects a part first: fur(body, { length: 0.012, color: \"#e8a153\", tip: \"#fff0bd\" })");
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + [...NUM, ...FREE].join(", "));
+    K.known(o, [...NUM, ...FREE], who);
     for (const k of NUM) if (o[k] !== undefined && !(Number.isFinite(o[k]) && o[k] >= 0)) throw new Error(who + " " + k + " must be a number of at least 0, got " + K.lit(o[k]));
     for (const k of ["mask", "long", "paint"]) if (o[k] !== undefined && typeof o[k] !== "function") throw new Error(who + " " + k + " expects a function of a point on the surface: " + k + ": ({ at, to }) => " + { mask: "at[1] > 0 ? 1 : 0", long: "1 + at[1]", paint: "at[1] > 0.02 ? \"#f08a3c\" : undefined" }[k]);
     const wet = o.wet === undefined || Number.isFinite(o.wet) ? o.wet : o.wet.map?.((k) => [].concat(k).map(Number));

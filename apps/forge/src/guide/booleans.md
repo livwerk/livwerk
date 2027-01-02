@@ -1,3 +1,4 @@
+<!-- boolean; combine shapes -->
 # Booleans
 
 ```
@@ -10,6 +11,7 @@ union("name", a, b, options)   as functions too
 Options: `round` rounds the new edge (on a union, fills the corner), `chamfer` bevels it, `skin` is the look of cut faces, `blend` (union only) melts shapes together over that many meters.
 
 ## cut: holes, bores, bolt circles
+<!-- make a hole; cut out; engrave; slot; drill -->
 
 ```js
 import { around, cyl, look } from "livwerk"
@@ -30,6 +32,7 @@ flange
 - Cutters keep their names: `flange.hole("bolt hole#3")` has an axis, `radius` and `depth` for joints; `flange.inner("bolt hole#3").set({ radius: 0.01 })` resizes it.
 
 ## hollow: trays and boxes
+<!-- hollow out; shell; box with thin walls; container -->
 
 ```js
 import { box } from "livwerk"
@@ -40,10 +43,12 @@ tray.subtract(box("cavity", { size: [0.3 - 2 * t, 0.2, 0.2 - 2 * t], round: 0.00
 ```
 
 ## fillet: round an existing edge
+<!-- soften an inner corner -->
 
 `body.fillet(0.006, [0.1, 0.2, 0.05])` rounds the edge nearest that point. Plain box or cylinder: `round` in its options, or `.round(0.006, "top")`.
 
 ## blend: melt shapes for creatures, clay, snow
+<!-- melt shapes together; smooth union; clay -->
 
 ```js
 import { ball, both, limb, look, union } from "livwerk"

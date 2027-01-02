@@ -1,3 +1,4 @@
+<!-- liquid; drink; spill -->
 # Liquids: pour, splash, get wet
 
 ```js
@@ -17,6 +18,7 @@ Real volume moving in real time: it fills cups, runs over edges, spreads on the 
 settle(seconds) works too: the model keeps the liquid as it lies.
 
 ## pour: a stream
+<!-- pour; tea; stream from a jug; tap -->
 
 pour(from, { at, for, rate, radius, … }) returns the liquid. from is a spot on a piece (the stream follows it) or a point.
   of           the liquid, same as liquid: of: "tea"; liters: 0.1 is the whole amount, instead of rate
@@ -32,6 +34,7 @@ pour(from, { at, for, rate, radius, … }) returns the liquid. from is a spot on
 clarity is the depth in meters at which a clear liquid shows its full color. viscosity in Pa s: water 0.001, honey 9.
 
 ## fluid: a filled container
+<!-- fluid; aquarium; fill a glass; something floats; sinks -->
 
 ```js
 import { box, film, fluid, go, lathe, mat, shot } from "livwerk"
@@ -51,12 +54,14 @@ Falling pieces float or sink by their weight: piece.physics({ density }) or the 
 Thick liquids flow slower, but honey stays runnier than the real one.
 
 ## splash: a burst
+<!-- splash; drops; something falls into water -->
 
 splash(spot, { at, volume, speed, spread, dir, liquid, into, fine })
   volume 0.05  liters       speed 2  m/s       spread 0.5  0 straight up, 1 flat
 Use it where something drops in, or where a wave hits. event({ hit: [cup, table] }, ({ time, point }) => splash(point, { at: time })) times it by contact.
 
 ## wet: soaked surfaces
+<!-- wet; soaked; rain on a surface -->
 
 wet(piece, { dry, soak, amount, at, until })
   wet(shirt)                          darker and glossy wherever liquid touches it
@@ -65,6 +70,7 @@ wet(piece, { dry, soak, amount, at, until })
 Wet cloth gets heavier, limper and clings. Pieces without wet() stay dry. Fur has its own: help fur wet.
 
 ## numbers: how much, how long
+<!-- how much liquid; how long does it take -->
 
 const run = simulate(3); run.of(tea) gives liters and the time of first contact, run.inside(tea, cup, 2) the share inside a piece at second 2.
 Time per second of film on a laptop: a cup about 5 s, an aquarium of 7 liters about 40 s, both several times more while other programs compute.

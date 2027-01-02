@@ -156,14 +156,13 @@
   };
   const nameOf = (spec, over) => spec.name ?? [over, spec.kind, spec.image, typeof spec.color === "string" ? spec.color : "", ...(spec.kind ? [] : [].concat(spec.on ?? [])).map((l) => SHAPES.find((s) => l?.[s] !== undefined) ?? "")].filter(Boolean).join(" ");
   K.surface = (spec, over) => {
-    const odd = Object.keys(spec).find((k) => !SPEC.includes(k) && !k.includes("."));
-    if (odd) throw new Error("Unknown look option " + odd + ". Options: " + SPEC.filter((k) => !["one", "kind", ...Object.keys(ONLY)].includes(k)).join(", "));
+    K.known(spec, [...SPEC, ...Object.keys(spec).filter((k) => k.includes("."))], "mat", "Options: " + SPEC.filter((k) => !["one", "kind", ...Object.keys(ONLY)].includes(k)).join(", "));
     if (spec.kind === undefined) {
       const no = Object.keys(ONLY).find((k) => spec[k] !== undefined);
       if (no) throw new Error("look does not support " + no + ": " + ONLY[no]);
-      [].concat(spec.on ?? []).forEach(open);
+      [].concat(spec.on ?? []).forEach((l, i) => { open(l, i); layer(l, i); });
     }
-    if (spec.color !== undefined && color(spec.color, "look") !== spec.color) spec = { ...spec, color: color(spec.color, "look") };
+    if (spec.color !== undefined) spec = { ...spec, color: color(spec.color, "mat") };
     if (spec.each !== undefined && !(plain(spec.each) && Object.entries(spec.each).every(([k, v]) => ["color", "rough"].includes(k) && v >= 0 && v < 1))) throw new Error("Use look each: { color: 0.1, rough: 0.1 } for per-part shade and roughness variation");
     const all = [].concat(spec.on ?? []);
     if (spec.game !== undefined && !(plain(spec.game) && Object.values(spec.game).every((v) => [v].flat().every(Number.isFinite)))) throw new Error("Use look game: { \"weave.size\": 0.0012 } with game shader parameter names and numeric values or arrays");

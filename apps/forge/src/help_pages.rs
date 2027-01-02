@@ -1,4 +1,6 @@
 use super::{GUIDE, PAGE};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::LazyLock;
 
 pub const PAGES: &[(&str, &str, u32)] = &[
     ("guide", include_str!("guide/guide.md"), GUIDE),
@@ -39,44 +41,88 @@ pub const PAGES: &[(&str, &str, u32)] = &[
     ("cli", include_str!("pages/cli.md"), PAGE),
 ];
 
-pub const ALIAS: &[(&str, &str)] = &[
-    ("pour", "liquids pour"), ("fluid", "liquids fluid"), ("aquarium", "liquids fluid"), ("splash", "liquids splash"), ("wet", "liquids wet"), ("liquid", "liquids"), ("water", "rivers"), ("swim", "rivers"), ("river", "rivers"), ("brook", "rivers"),
-    ("of", "matter"), ("made of", "matter"), ("rope", "ropes"), ("chain", "ropes"), ("cloth", "physics cloth"), ("jelly", "physics jelly"), ("simulate", "physics simulate"),
-    ("start", "guide"), ("livwerk", "guide"), ("kit", "guide"), ("kit all", "guide"), ("api", "guide"),
-    ("kit shapes", "shapes"), ("kit place", "placement"), ("place", "placement"), ("rooms", "placement room"), ("spots", "placement relation"), ("measure", "placement measure"),
-    ("kit repeat", "repetition"), ("repeat", "repetition"), ("kit look", "materials basic"), ("material", "materials"), ("looks", "materials"), ("kit stock", "materials wood"), ("stock", "materials wood"), ("kit ware", "examples"),
-    ("boolean", "booleans"), ("kit curvy", "surfaces"), ("curvy", "surfaces"), ("kit assemble", "joints assemble"), ("game", "joints hinge"), ("joint", "joints"), ("mechanisms", "joints assemble"), ("door", "joints hinge"), ("doors", "joints hinge"), ("drawers", "joints hinge"),
-    ("part", "parts"), ("parameters", "parts parameters"), ("vary", "parts parameters"), ("project", "parts files"), ("script", "parts files"), ("derive", "parts derive"), ("slots", "parts slots"), ("goals", "parts goals"), ("release", "matter moves"), ("attach", "matter moves"), ("grab", "matter hands"), ("publish", "packages release"), ("gears", "machines"), ("wheel", "machines"), ("axle", "machines"), ("drives", "machines"), ("button", "interact"), ("relations", "design"), ("revise", "design revise"), ("snapshot", "design snapshot"), ("restore", "design snapshot"), ("furniture", "design libraries"), ("machine", "design libraries"), ("interface", "interfaces"), ("mount", "interfaces mount"), ("sockets", "interfaces mount"), ("replace", "interfaces replace"), ("upgrade", "interfaces replace"), ("package", "packages"), ("npm", "packages"), ("lock", "packages use"), ("pack", "packages zip"),
-    ("budgets", "export budget"), ("report", "export budget"), ("rendering", "export render"), ("printing", "export print"),
-    ("inspect", "checking inspect"), ("steps", "checking inspect"), ("ask", "checking"), ("check", "checking"), ("finish", "checking"), ("errors", "checking errors"), ("error", "checking errors"), ("troubleshooting", "checking errors"),
-    ("air", "sky"), ("island", "land"), ("erosion", "land"), ("waterfall", "land falls"), ("growth", "land growth"), ("sprout", "land growth"), ("hills", "land"), ("clouds", "sky"), ("sun", "sky"), ("sea", "sky sea"), ("ocean", "sky sea"), ("fog", "sky"), ("tree", "trees"), ("style", "styles"), ("anime", "styles"), ("illustration", "styles"), ("shader", "styles shader"), ("shaders", "styles shader"), ("hair", "fur"), ("plush", "fur"), ("feathers", "fur"), ("building", "buildings"), ("terrain", "buildings ground"), ("world", "worlds"), ("tiles", "worlds tiles"), ("streaming", "worlds tiles"), ("organic", "sculpt"), ("sculpting", "sculpt"), ("fit", "photo"), ("asset", "assets"), ("texture", "assets photo"), ("convert", "assets convert"), ("state", "interact"), ("sound", "edit sound"), ("music", "edit sound"), ("title", "edit titles"), ("subtitles", "edit titles"), ("grade", "edit titles"), ("animation", "motion"), ("animate", "motion"), ("timeline", "motion check"), ("characters", "character"), ("bones", "character"), ("skeleton", "character"),
-    ("import", "cli"), ("run", "cli run"), ("flags", "cli"), ("trace", "cli output"), ("commands", "groups"), ("all", "groups"), ("topic", "topics"),
-];
-
 pub struct Part {
     pub key: &'static str,
     pub about: &'static str,
+    pub wants: &'static str,
     pub text: &'static str,
 }
 
+fn wants(text: &'static str) -> (&'static str, &'static str) {
+    text.strip_prefix("<!--").and_then(|t| t.split_once("-->\n")).map_or(("", text), |(w, t)| (w, t.trim_start()))
+}
+
+fn phrases(l: &'static str) -> impl Iterator<Item = &'static str> {
+    l.split(';').map(str::trim).filter(|w| !w.is_empty())
+}
+
+static WANTS: LazyLock<BTreeMap<&str, String>> = LazyLock::new(|| {
+    let own = [("commands", "groups"), ("all", "groups"), ("topic", "topics"), ("kit ware", "examples")].map(|(k, v)| (k, v.to_string()));
+    let pages = PAGES.iter().flat_map(|p| {
+        let at = |w: &'static str, to: String| phrases(w).map(move |k| (k, to.clone())).collect::<Vec<_>>();
+        at(wants(p.1).0, p.0.into()).into_iter().chain(parts(p.1).flat_map(move |s| at(s.wants, format!("{} {}", p.0, s.key))))
+    });
+    pages.filter(|x| text(x.0).is_none()).chain(own).collect()
+});
+
 pub fn alias(key: &str) -> &str {
-    ALIAS.iter().find(|a| a.0 == key).map_or(key, |a| a.1)
+    WANTS.get(key).map_or(key, String::as_str)
+}
+
+pub fn wanted() -> impl Iterator<Item = &'static str> {
+    WANTS.keys().copied()
 }
 
 pub fn text(page: &str) -> Option<&'static str> {
-    PAGES.iter().find(|p| p.0 == page).map(|p| p.1)
+    PAGES.iter().find(|p| p.0 == page).map(|p| wants(p.1).1)
 }
 
 pub fn parts(text: &'static str) -> impl Iterator<Item = Part> {
     text.split("\n## ").skip(1).filter_map(|s| {
         let (head, text) = s.split_once('\n')?;
         let (key, about) = head.split_once(": ")?;
-        Some(Part { key, about, text: text.trim() })
+        let (wants, text) = wants(text);
+        Some(Part { key, about, wants, text: text.trim() })
     })
 }
 
 fn head(text: &'static str) -> &'static str {
-    text.split("\n## ").next().unwrap_or(text).trim_end()
+    wants(text).1.split("\n## ").next().unwrap_or(text).trim_end()
+}
+
+fn stem(w: &str) -> String {
+    let w = w.to_lowercase();
+    let mut s = ["ing", "ed", "es", "s"].iter().find_map(|e| w.strip_suffix(e).filter(|r| r.len() > 2 && !r.ends_with('s'))).unwrap_or(&w).trim_end_matches('e').to_string();
+    if s.len() > 3 && s.as_bytes()[s.len() - 1] == s.as_bytes()[s.len() - 2] {
+        s.pop();
+    }
+    s
+}
+
+fn stems(text: &str) -> Vec<String> {
+    const IDLE: &str = " a an the i my me you it its is are be to in on at of off and or for with that this how do does can some want make build create add put get use need what when into from like have so not one two ";
+    text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty() && !IDLE.contains(&format!(" {} ", w.to_lowercase()))).map(stem).collect()
+}
+
+pub fn seek(ask: &str) -> Vec<(String, &'static str)> {
+    let ask: BTreeSet<String> = stems(ask).into_iter().collect();
+    let units: Vec<(String, &str, Vec<Vec<String>>, BTreeSet<String>, BTreeSet<String>)> = PAGES.iter().flat_map(|p| {
+        let title = head(p.1).lines().next().unwrap_or_default();
+        let lead = (p.0.to_string(), title.split_once(": ").map_or(title.trim_start_matches("# "), |x| x.1), wants(p.1).0, head(p.1));
+        [lead].into_iter().chain(parts(p.1).map(move |s| (format!("{} {}", p.0, s.key), s.about, s.wants, s.text)))
+    }).map(|(key, about, wants, text)| {
+        let title = stems(&format!("{key} {about}")).into_iter().collect();
+        (key, about, phrases(wants).map(stems).collect(), title, stems(text).into_iter().collect())
+    }).collect();
+    let mut all: Vec<(f32, String, &str)> = units.iter().filter_map(|(key, about, wants, title, text)| {
+        let rare = |w: &String| (units.len() as f32 / units.iter().filter(|u| u.3.contains(w) || u.4.contains(w) || u.2.iter().flatten().any(|x| x == w)).count().max(1) as f32).ln() + 0.3;
+        let hit = |l: &Vec<String>| { let n = l.iter().filter(|w| ask.contains(*w)).count(); l.iter().filter(|w| ask.contains(*w)).map(rare).sum::<f32>() * n as f32 / l.len().max(1) as f32 };
+        let (want, name) = (wants.iter().map(hit).fold(0.0, f32::max), ask.iter().filter(|w| title.contains(*w)).map(rare).sum::<f32>());
+        (want + name > 0.0).then(|| (want * 4.0 + name * 2.0 + ask.iter().filter(|w| text.contains(*w)).map(rare).sum::<f32>() * 0.5, key.clone(), *about))
+    }).collect();
+    all.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let least = all.first().map_or(0.0, |x| x.0 * 0.4);
+    all.into_iter().take_while(|x| x.0 >= least).take(4).map(|x| (x.1, x.2)).collect()
 }
 
 pub fn front(page: &str) -> Option<String> {
@@ -96,19 +142,16 @@ fn usage(command: &str) -> Option<&'static str> {
 
 fn part(page: &str, key: &str) -> Option<&'static str> {
     let text = text(page)?;
-    if key == "full" {
-        return Some(text);
-    }
     parts(text).find(|p| p.key == key).map(|p| p.text).or_else(|| usage(key).filter(|_| page == "cli"))
 }
 
 pub fn has(page: &str, key: &str) -> bool {
-    part(page, key).is_some()
+    key == "full" && text(page).is_some() || part(page, key).is_some()
 }
 
 pub fn sections(page: &str, keys: &[&str]) -> Option<String> {
     if keys.contains(&"full") {
-        return text(page).map(String::from);
+        return text(page).map(|t| t.lines().filter(|l| !l.starts_with("<!--")).map(|l| format!("{l}\n")).collect());
     }
     let mut out: Vec<&str> = Vec::new();
     for s in keys.iter().filter_map(|k| part(page, k)) {
@@ -134,7 +177,7 @@ pub fn sample(words: &[&str]) -> Option<String> {
 pub fn topics() -> String {
     let rows: String = PAGES.iter().filter(|p| p.0 != "guide").map(|p| {
         let keys: Vec<&str> = parts(p.1).map(|s| s.key).collect();
-        let about = if keys.is_empty() { p.1.lines().next().and_then(|l| l.split_once(": ")).map_or(String::new(), |x| x.1.into()) } else { keys.join(" ") };
+        let about = if keys.is_empty() { head(p.1).lines().next().and_then(|l| l.split_once(": ")).map_or(String::new(), |x| x.1.into()) } else { keys.join(" ") };
         format!("{}: {about}\n", p.0)
     }).collect();
     format!("livwerk help <page> [section]\n\n{rows}\nSeveral at once: help joints hinge pose. Whole page: help joints full.\nExact signature: help api film. Low-level commands: help commands, help mesh.tree.\n")

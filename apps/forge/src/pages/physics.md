@@ -1,3 +1,4 @@
+<!-- simulation; collapse; pile of things; settle; wind -->
 # Physics: falling, breaking, cloth, jelly
 
 Mark what moves with go, then settle(seconds); the model keeps the final state. Or write shot(…) and the film shows it move. Pieces without go are fixed obstacles. Shorter: of, help matter.
@@ -27,6 +28,7 @@ wind({ left: 4 }) blows on cloth and ropes. Ropes and chains: help ropes.
 The motion is saved: a new camera, light, color or material reuses it, and the run says so.
 
 ## cloth: pins, letting go, grabbing
+<!-- cloth; flag; curtain; tablecloth; towel; clothes -->
 
 ```js
 import { box, cloth, cyl, film, go, shot } from "livwerk"
@@ -45,6 +47,7 @@ Cloth slides over moving pieces, characters and jelly, pushes back on falling on
 cloth(name, { size, cell }): cell is the mesh step in meters. Layers stay about one cell apart, so a smaller cell folds thinner and costs more.
 
 ## jelly: soft solids that keep their volume
+<!-- jelly; pudding; wobble; rubber; squishy -->
 
 ```js
 import { ball, cyl, go, settle } from "livwerk"
@@ -63,6 +66,7 @@ settle(1)
   pin          holds a side; until lets go
 
 ## simulate: numbers instead of pictures
+<!-- simulate; when does it land; speed of an impact -->
 
 ```js
 import { box, cloth, go, simulate } from "livwerk"

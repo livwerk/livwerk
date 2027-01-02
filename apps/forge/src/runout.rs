@@ -25,6 +25,16 @@ impl Default for Opts {
     }
 }
 
+pub fn said(core: &Core, text: &str) -> (ApiError, Option<String>) {
+    let at = place_of(text).map(|p| p.trim_start_matches("at ").to_string()).or_else(|| {
+        let (path, row) = text.rsplit_once("\n(at ")?.1.trim_end_matches(')').rsplit_once(" line ")?;
+        Some(format!("{} line {row}", path.rsplit(['/', '\\']).next()?))
+    });
+    let hit = core.last_err.as_ref().filter(|e| text.contains(&e.msg));
+    let head = text.lines().take_while(|l| !["at ", "Hint:", "Context:", "(at "].iter().any(|s| l.trim_start().starts_with(s))).collect::<Vec<_>>().join("\n");
+    (ApiError::new(hit.map_or("script_error", |e| e.code), clipped(head.trim_start_matches("Error: "))).hint(hit.map_or(String::new(), |e| e.hint.clone())), at)
+}
+
 fn place_of(text: &str) -> Option<String> {
     let mut l = crate::jslib::spots(text).filter(|x| !x.1.contains("livwerk-query-"));
     Some(match l.next()? {
@@ -34,17 +44,16 @@ fn place_of(text: &str) -> Option<String> {
 }
 
 pub fn told(core: &Core, text: &str) -> ApiError {
+    if let Some(e) = &core.told {
+        return e.clone();
+    }
     if !core.libs.missing.is_empty() {
         return ApiError::new("missing", format!("Missing {}", core.libs.lacking())).hint("Place parts in parts/<name>.livwerk.js and assets in assets/<name>/ with asset.json alongside the script, or specify --parts and --assets");
     }
-    let hit = core.last_err.as_ref().filter(|e| text.contains(&e.msg));
-    let head = text.lines().take_while(|l| !l.trim_start().starts_with("at ") && !l.trim_start().starts_with("Hint:") && !l.trim_start().starts_with("Context:")).collect::<Vec<_>>().join("\n");
-    let text = place_of(text).map_or(head.clone(), |p| format!("{head} ({p})"));
-    let old = text.contains("Material cannot be a string") || text.contains("材质不能写成一句话") || text.contains("tex.pbr");
-    let text = if old { text + &worded(core) } else { text };
-    let hint = hit.map(|e| e.hint.clone()).filter(|h| !h.is_empty()).unwrap_or_else(|| if head.contains("help ") { String::new() } else { page_of(&head) });
-    let text = clipped(text.trim_start_matches("Error: "));
-    ApiError::new(hit.map_or("script_error", |e| e.code), text).hint(hint)
+    let (e, at) = said(core, text);
+    let hint = if !e.hint.is_empty() { e.hint.clone() } else if e.msg.contains("help ") { String::new() } else { page_of(&format!("Error: {}", e.msg)) };
+    let msg = at.map_or(e.msg.clone(), |p| format!("{} ({}{p})", e.msg, if p.starts_with("in library") { "" } else { "at " }));
+    ApiError::new(e.code, msg).hint(hint)
 }
 
 fn clipped(s: &str) -> String {
@@ -75,16 +84,6 @@ fn page_of(msg: &str) -> String {
     ];
     let own = msg.strip_prefix("Error: ").unwrap_or("").to_ascii_lowercase();
     PAGES.iter().find(|(_, l)| !own.is_empty() && l.iter().any(|w| own.contains(w))).map_or(String::new(), |(p, _)| format!("See livwerk help {p}"))
-}
-
-fn worded(core: &Core) -> String {
-    let marks = ["look(\"", "look('", "look(`", "mat: \"", "mat: '", "tex.pbr("];
-    let l: Vec<String> = core.libs.sources.keys().filter_map(|p| {
-        let text = std::fs::read_to_string(p).ok()?;
-        let rows: Vec<String> = text.lines().enumerate().filter(|(_, l)| marks.iter().any(|m| l.contains(m))).map(|(i, _)| (i + 1).to_string()).collect();
-        (!rows.is_empty()).then(|| format!("{} line(s) {}", p.file_name().unwrap_or_default().to_string_lossy(), rows.join(", ")))
-    }).collect();
-    if l.is_empty() { String::new() } else { format!(". Other material strings: {}", l.join("; ")) }
 }
 
 fn objects(st: &Stage) -> (Vec<Value>, usize, Value) {

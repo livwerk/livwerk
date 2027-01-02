@@ -1,3 +1,4 @@
+<!-- of; made of; real materials; weight; heavy; soft -->
 # Matter: say what a part is made of
 
 mat is a look. of is the real thing, with weight, softness and grip.
@@ -21,6 +22,7 @@ shot(1.5, { look: [-0.05, 0.11, 0], eye: [-0.1, 0.32, 1], lens: 46 })
 ```
 
 ## moves: what moves by itself
+<!-- release; attach; drop; fall; falling; let go; throw; something falls down -->
 
 Cloth, ropes, soft parts and liquids follow physics from second 0. Hard parts stay, block others, and move only after release.
 1. While go or keys runs, the animation holds the part. Afterwards a hard part stays, a soft one is free.
@@ -30,6 +32,7 @@ at, since and until take seconds or a contact: { hit: [ball, floor] }.
 Cloth and soft parts are held by a whole side, attach(flag.left, pole), or a spot, attach(sheet.top.along(0.3), rail). along runs from 0 to 1 toward left, or toward front. rope.along(0.3) is a spot on a rope, which does not feel the weight. attach keeps the distance; snap: true pulls the part close.
 
 ## hands: push, grab, let go
+<!-- grab; push; pick up; carry; knock over; hit -->
 
 ```js
 import { attach, box, film, go, lathe, limb, release, shot } from "livwerk"
@@ -50,6 +53,7 @@ shot(2.4, { look: [0.2, 0.2, 0], eye: [0.1, 0.7, 1.5], lens: 38 })
 A pushed part must be released first. What moves others by go or keys never gives way.
 
 ## names: materials, and how to change one
+<!-- bounce; bouncy; slippery; breaks; shatter; fragile; density; names of materials -->
 
 of: "oak", or only what differs: of: { like: "pine", density: 240, color: "#c9975c" }. mat beside of changes only the look: { of: "rubber", mat: mat.gold() }.
 Hard: wood oak walnut maple pine cherry mahogany teak ash birch ebony cork stone marble granite concrete terrazzo terracotta ceramic glass frostedGlass gem pearl steel chrome carPaint gold silver brass copper plastic rubber bone wax ice

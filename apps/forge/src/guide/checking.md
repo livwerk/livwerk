@@ -1,3 +1,4 @@
+<!-- ask; check; finish; is my model right -->
 # Checking
 
 ```sh
@@ -9,6 +10,7 @@ livwerk inspect model.livwerk.js cup --out cup.png
 Run after each change, fix, then look at the sheet: the check does not know what the model should look like.
 
 ## issues: what each kind means, how to fix it
+<!-- floating; intersection; overlap; pieces go through each other; hovering -->
 
 ```json
 [{"n":1,"kind":"Floating","who":"cup","with":"top","gap":0.03,"line":"table.livwerk.js:4","fix":"shift({ down: 0.03 })"}]
@@ -30,6 +32,7 @@ Run after each change, fix, then look at the sheet: the check does not know what
 Pieces in one group may intersect unreported. Prefer a real relation over `float` or `through`: those only silence the check.
 
 ## inspect: close-ups, sections, picking, history
+<!-- inspect; steps; look closer; section; go back to an earlier version; undo -->
 
 ```sh
 livwerk inspect model.livwerk.js --out check.png                 # numbers match "n"
@@ -44,12 +47,13 @@ livwerk back model.livwerk.js good                               # restore the l
 A rail that reaches only one of its two posts passes the check. Look.
 
 ## errors: when the script stops
+<!-- errors; error; troubleshooting; the script stops -->
 
 | Message | Do |
 | --- | --- |
 | `box is not defined. Add: import …` | Import it in the named file |
-| `has no option sise. Did you mean size?` | Use a listed option |
-| `look color must be "#c9a56a"` | No color names such as `"red"` |
+| `does not recognize lft (did you mean left?)` | All mistakes come at once, each with its line; fix them together |
+| `mat color must be "#c9a56a"` | No color names such as `"red"` |
 | `offset from center is 0.200 m, beyond the edge` | Use a percentage |
 | `has no endpoints` | `.tip .root .along` need a long piece; use `.top` or `.front.slide(…)` |
 | `already belongs to` | One group per piece |

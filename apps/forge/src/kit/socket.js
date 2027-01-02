@@ -57,8 +57,7 @@
         const s = this.spot(name);
         return s instanceof Socket ? s : new Socket(this, name, { at: s });
       }
-      const odd = !K.record(o) ? "this argument format" : Object.keys(o).find((k) => !OWN.includes(k));
-      if (odd) throw new Error(who + " does not recognize " + odd + ". Use { at: position, facing: \"left\", size: [min, max], depth: insertionDepth, turn: [min, max] }");
+      K.known(K.record(o) ? o : { "this argument format": 0 }, OWN, who, "Use { at: position, facing: \"left\", size: [min, max], depth: insertionDepth, turn: [min, max] }");
       const mount = K.mountPlan(o, who);
       if (o.at === undefined && !mount.holes) throw new Error(who + " requires at: a point [x, y, z] or a location like body.left");
       const at = o.at === undefined ? undefined : K.spot(o.at, "above"), way = o.facing === undefined ? Array.isArray(o.at ?? o.holes[0]) ? Y : undefined : facing(o.facing, who);
@@ -69,8 +68,7 @@
     connect(to, o = {}) {
       const s = to instanceof Socket ? to : to instanceof Spot ? new Socket(to.piece, "this location", { at: to }) : null;
       if (!s) throw new Error(K.say(this) + " connect requires a socket: wheel.connect(car.socket(\"frontLeft\"))");
-      const odd = Object.keys(o).find((k) => !["by", "spin", "depth", "gap", "float", "through"].includes(k));
-      if (odd) throw new Error(K.say(this) + " connect does not recognize " + odd + ". Options: by (insertion point on this part), spin (degrees around socket), depth, gap");
+      K.known(o, ["by", "spin", "depth", "gap", "float", "through"], K.say(this) + " connect", "Options: by (insertion point on this part), spin (degrees around socket), depth, gap");
       const { size, turn, depth, gap, by } = s.how, spin = o.spin ?? 0, where = K.say(s.piece) + " socket " + s.name;
       if (turn && !(spin >= turn[0] && spin <= turn[1])) throw new Error(where + " allows rotation of " + turn.join(" … ") + " degrees, got " + spin);
       if (o.depth !== undefined && !(o.depth >= 0 && (!depth || o.depth <= depth))) throw new Error(where + " allows insertion up to " + depth + " m, got " + o.depth);

@@ -1,3 +1,4 @@
+<!-- kit curvy; curvy; curved surface -->
 # Surfaces
 
 ```
@@ -11,6 +12,7 @@ panel     panel with a gap and folded rim, cut from a base surface
 ```
 
 ## loft: connect cross-sections
+<!-- shape through several sections; hull; nose of a plane; car body -->
 
 ```js
 import { cosd, loft, sind } from "livwerk"
@@ -30,6 +32,7 @@ loft("vase", { sections: [
 A section is an outline or a radius, the same number of points in each. `at` may follow any path. `point: true` ends in a tip.
 
 ## sweep: one outline along a path, frames
+<!-- moulding; picture frame; same profile along a path -->
 
 ```js
 import { tube } from "livwerk"
@@ -44,6 +47,7 @@ tube("frame", {
 `curve: false` keeps corners. `scale`, `twist` and `to` change the section along the way.
 
 ## surface: a function of u and v
+<!-- wavy sheet; surface from a formula -->
 
 ```js
 import { sind, surface } from "livwerk"
@@ -55,6 +59,7 @@ surface("sail", { fn: (u, v) => [u - 0.5, v, 0.15 * sind(180 * u) * sind(180 * v
 `u`, `v`: 0 to 1. `closeU: true` for a tube-like surface.
 
 ## bend: bend, twist, taper, wrap finished pieces
+<!-- bend; twist; wrap around -->
 
 ```js
 import { box, cyl, words } from "livwerk"
@@ -67,6 +72,7 @@ box("blade", { size: [0.03, 0.3, 0.006], mat: { color: "#9aa4aa", metal: 1, roug
 `.bend({ front: 35 })`, `.twist(60)`, `.taper(0.5)` are totals over the whole length. `.wrap` lays a flat piece onto a curved one and keeps its size.
 
 ## free: sheet, fill, panel, contour
+<!-- patch between curves -->
 
 ```
 sheet(name, { lines: rows of points, thick })

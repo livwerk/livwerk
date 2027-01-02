@@ -13,7 +13,7 @@
     const { like, ...own } = typeof x === "string" ? { like: x } : K.isPlain(x) ? x : {};
     if (!Object.hasOwn(rows, like)) {
       const close = typeof like === "string" && K.nearWord(like, Object.keys(rows));
-      throw new Error(who + " of expects the name of a material, or one to start from and what differs: of: { like: \"rubber\", density: 900 }, got " + K.lit(x) + (close ? ". Did you mean " + close + "?" : "") + " Known: " + Object.keys(rows).join(", "));
+      throw new Error(who + " of expects the name of a material, or one to start from and what differs: of: { like: \"rubber\", density: 900 }, got " + K.lit(x) + ". " + (close ? "Did you mean " + close + "? All names: help matter names" : "Known: " + Object.keys(rows).join(", ")));
     }
     const early = Object.keys(own).find((k) => later.includes(k)), { mat, skin, ...base } = row(rows[like]), nums = { ...base }, look = {};
     if (early) throw new Error(who + " of: " + early + " is not simulated yet. Leave it out");

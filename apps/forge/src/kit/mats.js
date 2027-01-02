@@ -33,8 +33,7 @@
   };
   const HOW = ["color", "finish", "glaze", "rough", "temperature", "power", "weave", "alpha"];
   API.mat = Object.freeze(Object.fromEntries(Object.entries(KINDS).map(([k, make]) => [k, (o = {}) => {
-    const odd = !K.isPlain(o) ? "this argument format" : Object.keys(o).find((x) => !HOW.includes(x));
-    if (odd) throw new Error("mat." + k + " does not recognize " + odd + ". Use mat." + k + "({ color: \"#c9a56a\" }). Other options: " + HOW.slice(1).join(", "));
+    K.known(K.isPlain(o) ? o : { "this argument format": 0 }, HOW, "mat." + k, "Use mat." + k + "({ color: \"#c9a56a\" }). Other options: " + HOW.slice(1).join(", "));
     const made = make(o);
     return o.alpha === undefined || K.stockOf(made) ? made : { ...made, alpha: o.alpha };
   }]).concat(Object.entries(K.matter))));

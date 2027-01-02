@@ -8,7 +8,7 @@ pub use find::page_for;
 pub use pages::{PAGES, plain};
 
 pub const TOP: u32 = 140;
-pub const GUIDE: u32 = 800;
+pub const GUIDE: u32 = 1250;
 pub const PAGE: u32 = 1500;
 pub const FRONT: u32 = 450;
 pub const SECTION: u32 = 520;
@@ -152,6 +152,14 @@ fn examples(reg: &Registry, names: &[&str]) -> Result<String, ApiError> {
     Ok(out.join("\n\n"))
 }
 
+fn sought(reg: &Registry, words: &[&str]) -> Option<String> {
+    let found = pages::seek(&words.join(" "));
+    let (best, rest) = found.split_first()?;
+    let more: String = rest.iter().map(|(k, a)| format!("  help {k}  {a}\n")).collect();
+    let text = help(reg, &best.0.split(' ').collect::<Vec<_>>()).ok()?;
+    Some(format!("help {}\n\n{}\n{}", best.0, text.split("\n\nAlso: help ").next().unwrap_or(&text).trim_end(), if more.is_empty() { more } else { format!("\nClose to it:\n{more}") }))
+}
+
 pub fn help(reg: &Registry, topic: &[&str]) -> Result<String, ApiError> {
     let key = topic.join(" ");
     let key = pages::alias(&key);
@@ -168,7 +176,7 @@ pub fn help(reg: &Registry, topic: &[&str]) -> Result<String, ApiError> {
         all => (false, all),
     };
     if let [names @ .., "example"] = words && !names.is_empty() {
-        return examples(reg, names);
+        return examples(reg, names).or_else(|e| sought(reg, &words).ok_or(e));
     }
     if let [name, rest @ ..] = words && !rest.is_empty() && let Some(c) = crate::studio::info(reg, name) {
         if rest == ["full"] {
@@ -177,6 +185,11 @@ pub fn help(reg: &Registry, topic: &[&str]) -> Result<String, ApiError> {
         if rest.iter().all(|n| crate::studio::params(c).iter().any(|p| p.name == *n)) {
             return Ok(crate::studio::params(c).iter().filter(|p| rest.contains(&p.name)).map(|p| param(c, p, true)).collect());
         }
+    }
+    let known = |t: &str| pages::text(pages::alias(t).split(' ').next().unwrap_or(t)).is_some() || crate::studio::info(reg, t.strip_prefix("livwerk.").unwrap_or(t)).is_some() || crate::types::signatures_for(reg, &[t]).is_ok() || group(reg, t).is_some();
+    let words: Vec<&str> = words.iter().map(|t| t.split_once('.').filter(|x| !known(t) && known(x.0)).map_or(*t, |x| x.0)).collect();
+    if !exact && !words.iter().enumerate().all(|(i, t)| known(t) || i > 0 && pages::has(pages::alias(words[i - 1]).split(' ').next().unwrap_or_default(), t)) && let Some(s) = sought(reg, &words) {
+        return Ok(s);
     }
     let (mut out, mut names, mut lost) = (Vec::<String>::new(), Vec::new(), Vec::new());
     let mut rest = words.iter().copied().peekable();
@@ -191,7 +204,8 @@ pub fn help(reg: &Registry, topic: &[&str]) -> Result<String, ApiError> {
         } else if crate::studio::info(reg, t).is_none() && crate::types::signatures_for(reg, &[t]).is_ok() {
             names.push(t);
         } else {
-            match answer(reg, t) {
+            let own = format!(".{t}");
+            match answer(reg, t).or_else(|| answer(reg, &own)) {
                 Some(s) => out.push(s),
                 None => lost.push(find::missing(reg, t, None)),
             }

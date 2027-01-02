@@ -114,6 +114,7 @@ const KIT: &[(&str, &str)] = &[
     ("world_tiles.js", include_str!("kit/world_tiles.js")),
     ("unsaved.js", include_str!("kit/unsaved.js")),
     ("last.js", include_str!("kit/last.js")),
+    ("gather.js", include_str!("kit/gather.js")),
 ];
 
 pub fn env(core: Rc<RefCell<Core>>) -> Result<Js, String> {
