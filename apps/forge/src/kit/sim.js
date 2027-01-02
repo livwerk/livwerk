@@ -49,6 +49,7 @@
     return { bounce: o.bounce ?? own?.bounce, grip: o.grip ?? own?.friction, heavy: o.heavy, mass: K.weighed(p) ? K.physicsOf(p).mass * (o.heavy ?? 1) : undefined };
   };
   const run = (secs, bake, probe) => {
+    K.comb?.();
     const bodies = [], cloths = [];
     for (const { p, o } of list) {
       const ids = [...new Set(under(p))], who = K.say(p);
@@ -58,7 +59,7 @@
     }
     const clean = (x) => JSON.parse(JSON.stringify(x)), ropes = K.lines(), soft = cloths.filter((c) => c.jelly);
     for (const c of soft) API.forge.call("sim.dice", clean({ ids: [c.id], cells: c.cells }));
-    const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, ...K.sampled(0, secs, 60, true), wind: K.air?.wind, gust: K.air?.gust }));
+    const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, pours: K.tanked(secs), wets: K.dampen(cloths.map((c) => c.id)), ...K.sampled(0, secs, 60, true), wind: K.air?.wind, gust: K.air?.gust }));
     if (!probe) list.splice(0);
     API.forge.echo(r.cached ? "Physics: reused the saved " + secs.toFixed(1) + " s simulation" : "Physics: simulated " + secs.toFixed(1) + " s in " + (r.ms / 1000).toFixed(1) + " s");
     if (r.told.fault) engine.call("__warn", "Physics stopped early. " + r.told.fault);
@@ -69,7 +70,7 @@
   K.waiting = () => list.length > 0;
   K.forget = () => list.splice(0);
   K.simulate = (secs, keep) => {
-    if (!list.length && !K.lines().length) return null;
+    if (!list.length && !K.lines().length && !K.wetting()) return null;
     const all = [...list], r = run(secs, false);
     const solid = all.filter(({ o }) => !o.cloth && !o.jelly);
     K.simmed = new Map(solid.map(({ p }) => [p, under(p)[0]]));
@@ -97,16 +98,21 @@
     const r = API.forge.call("sim.smoke", JSON.parse(JSON.stringify({ fire, path, secs: total, size: size ?? (fire ? 0.4 : 0.5), from, to: len === undefined ? undefined : (from ?? 0) + len, wind: K.air?.wind, fine: engine.call("__draft", null) ? 0.62 : 1, ...rest })));
     return r.hash;
   }).join("");
-  const nameOf = (x) => (typeof x === "string" ? [x] : K.flat(x).flatMap((p) => K.leavesOf(p).flatMap((q) => q.ids ?? [])));
+  const nameOf = (x) => (typeof x === "string" ? [x] : x instanceof K.Liquid ? [x.id] : K.flat(x).flatMap((p) => K.leavesOf(p).flatMap((q) => q.ids ?? [])));
   const report = (r) => {
     const among = (id, x) => { const l = nameOf(x); return l.includes(id) || l.some((n) => id.startsWith(n + ".shard.")); };
     const parts = (x) => nameOf(x).map((id) => r.told.soft[id]).filter(Boolean);
     const at = (x, t) => { const l = API.forge.call("sim.at", { ids: nameOf(x), times: [].concat(t) }); return Array.isArray(t) ? l : l[0]; };
     const hits = (a, b) => r.told.hits.filter((h) => (a === undefined || among(h.a, a) && (b === undefined || among(h.b, b)) || among(h.b, a) && (b === undefined || among(h.a, b)))).map((h) => ({ time: h.t, a: h.a, b: h.b, at: h.at, normal: h.n, velocity: h.v, speed: h.speed, impulse: h.push }));
-    return { fault: r.told.fault ?? null, calm: r.calm, cached: r.cached, ms: r.ms, breaks: r.breaks, hits, at, of: (x) => parts(x)[0] ?? null, landed: (x) => parts(x)[0]?.landed ?? hits(x)[0]?.time ?? null };
+    const inside = (liquid, who, t = K.tried) => {
+      const l = K.flat(who).map(K.box), d = liquid instanceof K.Liquid ? liquid.grain : 0;
+      if (!d) throw new Error("inside expects what pour or splash returned, then a part: run.inside(water, cup, 2)");
+      return API.forge.call("sim.share", { id: liquid.id, t, low: [0, 1, 2].map((k) => Math.min(...l.map((b) => b.lo[k])) - d), high: [0, 1, 2].map((k) => Math.max(...l.map((b) => b.hi[k])) + d) }).inside;
+    };
+    return { inside, fault: r.told.fault ?? null, calm: r.calm, cached: r.cached, ms: r.ms, cost: r.told.cost, breaks: r.breaks, hits, at, of: (x) => parts(x)[0] ?? null, landed: (x) => parts(x)[0]?.landed ?? hits(x)[0]?.time ?? null };
   };
   API.simulate = (secs = 4) => {
-    if (!list.length && !K.cords.length) throw new Error("simulate requires a prior go(part, { fall: true }), cloth or jelly, or a rope");
+    if (!list.length && !K.cords.length && !K.wetting()) throw new Error("simulate requires a prior go(part, { fall: true }), cloth or jelly, a rope, pour or splash");
     const quiet = K.quiet;
     K.quiet = true;
     K.flush();
@@ -118,7 +124,7 @@
     }
   };
   API.settle = (secs = K.tried ?? 4) => {
-    if (!list.length && !K.cords.length) throw new Error("settle requires a prior go(part, { fall: true }) to let falling parts come to rest");
+    if (!list.length && !K.cords.length && !K.wetting()) throw new Error("settle requires a prior go(part, { fall: true }) to let falling parts come to rest");
     K.quiet = true;
     K.flush();
     const r = run(secs, true);

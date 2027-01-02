@@ -192,7 +192,6 @@ impl Core {
             "commands" => json!(crate::studio::commands(&self.reg).map(|c| c.name).collect::<Vec<_>>()),
             "draft" => json!(self.draft),
             "preview" => json!(self.preview),
-            "trial" => json!(crate::trial()),
             "out" => json!(self.out),
             "only" => json!(self.only),
             "bare" => json!(self.bare),

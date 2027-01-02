@@ -1,6 +1,8 @@
 use crate::args;
 use crate::motion::{GONE, Keys, Motion};
 use crate::reel_cast::Cast;
+use crate::pour::{Pour, Wet};
+use crate::sim_flow::{Damp, Tank};
 use crate::sim_hits::Hits;
 use crate::sim_rope::Line;
 use crate::sim_soft::Soft;
@@ -9,7 +11,7 @@ use crate::stage::Obj;
 use engine_api::{Value, json};
 use engine_core_mesh::Mesh;
 use engine_core_mesh::v::*;
-use engine_core_sim::cloth::{Air, Cloth};
+use engine_core_sim::cloth::{Air, Cloth, Fabric};
 use engine_core_sim::jelly::Jelly;
 use engine_core_sim::wall::{Place, Wall};
 use rapier3d::prelude::*;
@@ -64,6 +66,8 @@ pub struct Blob {
 pub struct Sheet {
     pub of: Soft,
     pub cloth: Cloth,
+    pub dry: Fabric,
+    pub nodes: Vec<u32>,
 }
 
 #[derive(Clone)]
@@ -82,6 +86,8 @@ pub struct Done {
     pub calm: bool,
     pub lost: Vec<String>,
     pub told: Value,
+    pub pours: Vec<(String, Arc<Pour>)>,
+    pub wets: BTreeMap<String, Arc<Wet>>,
 }
 
 pub fn num(a: &Value, k: &str) -> V3 {
@@ -95,6 +101,9 @@ pub struct World<'a> {
     pub blobs: Vec<Blob>,
     pub sheets: Vec<Sheet>,
     pub ropes: Vec<Line>,
+    pub tanks: Vec<Tank>,
+    pub damps: BTreeMap<String, Damp>,
+    pub owners: Vec<Vec<(u32, String)>>,
     pub walls: Vec<Wall>,
     pub rides: Vec<Ride>,
     pub leads: Vec<Ride>,
@@ -191,6 +200,7 @@ impl World<'_> {
         let mut now = self.cast.at(0.0);
         self.warm(&now);
         let mut guard = Guard::default();
+        let mut cost = [0f64; 5];
         for f in 0..frames {
             for l in &self.lumps {
                 let x = if l.broke.is_some() { GONE } else { self.whole(l.body, l.centre) };
@@ -203,6 +213,7 @@ impl World<'_> {
                 let x = b.jelly.shape();
                 soft.entry(b.of.id.clone()).or_default().push(b.of.class.iter().map(|k| x[*k as usize]).collect());
             }
+            self.tanks.iter_mut().for_each(Tank::keep);
             for l in &mut self.ropes {
                 soft.entry(l.of.id.clone()).or_default().push(l.shape());
             }
@@ -220,26 +231,37 @@ impl World<'_> {
             if f + 1 == frames || guard.broken() {
                 break;
             }
+            if f % 6 == 0 && !self.damps.is_empty() {
+                self.soak(t);
+            }
             for k in 0..EVERY {
                 let t = (f * EVERY + k) as f32 * DT;
+                let mut clock = std::time::Instant::now();
+                let mut lap = |k: usize| { cost[k] += clock.elapsed().as_secs_f64(); clock = std::time::Instant::now(); };
                 let next = self.cast.at(t + DT);
                 self.flesh(t + DT);
-                let before: Vec<Xf> = if self.sheets.is_empty() && self.ropes.is_empty() { Vec::new() } else { self.rides.iter().map(|r| self.pose(r, &now)).collect() };
+                let before: Vec<Xf> = if self.sheets.is_empty() && self.ropes.is_empty() && self.tanks.is_empty() { Vec::new() } else { self.rides.iter().map(|r| self.pose(r, &now)).collect() };
                 let tied: Vec<Xf> = self.leads.iter().map(|r| self.pose(r, &now)).collect();
+                lap(0);
                 self.drive(t + DT, &next);
                 self.wobble(t, &now, &next);
+                lap(1);
                 self.hits.before(&self.w, &self.lumps, &self.bits);
                 self.w.step();
                 self.hits.after(t + DT, &self.w, &self.cast, &self.lumps);
                 self.burst(t + DT);
+                lap(2);
                 self.drape(t, &before, &tied, &now, &next);
+                lap(3);
+                self.flow(t, &before, &next);
+                lap(4);
                 now = next;
             }
         }
-        self.finish(fps, keys, soft, guard)
+        self.finish(fps, keys, soft, guard, cost)
     }
 
-    fn finish(mut self, fps: f32, mut keys: BTreeMap<String, Vec<Xf>>, soft: BTreeMap<String, Vec<Vec<V3>>>, guard: Guard) -> Done {
+    fn finish(mut self, fps: f32, mut keys: BTreeMap<String, Vec<Xf>>, soft: BTreeMap<String, Vec<Vec<V3>>>, guard: Guard, cost: [f64; 5]) -> Done {
         let slow = |h: RigidBodyHandle| { let b = &self.w.bodies[h]; len(v3(b.linvel())) < 0.06 };
         let calm = self.lumps.iter().filter(|l| l.live && l.broke.is_none()).all(|l| slow(l.body)) && self.bits.iter().all(|b| slow(b.2));
         let lost = keys.iter().filter(|(_, l)| l.last().is_some_and(|x| *x != GONE && (!x.t[1].is_finite() || x.t[1] < -40.0))).map(|(k, _)| k.clone()).chain(soft.iter().filter(|(_, l)| l.last().is_some_and(|x| x.iter().any(|p| !p[1].is_finite() || p[1] < -40.0))).map(|(k, _)| k.clone())).collect();
@@ -258,12 +280,17 @@ impl World<'_> {
             let [cells, nodes, feelers] = b.jelly.count();
             told.insert(b.of.id.clone(), json!({"kind": "jelly", "landed": time(b.of.landed), "still": time(b.of.calm), "volume": [r(b.of.worst[0]), r(b.of.worst[1])], "cells": cells, "nodes": nodes, "feelers": feelers}));
         }
+        for k in &self.tanks {
+            told.insert(k.id.clone(), k.tell());
+        }
+        let wets = self.dried();
+        let pours = std::mem::take(&mut self.tanks).into_iter().map(|k| k.finish(fps)).collect();
         for l in &self.ropes {
             told.insert(l.of.id.clone(), json!({"kind": "rope", "length": r(l.rope.of.length), "stretch": r(l.rope.worst), "taut": r(l.taut), "pull": r(l.of.worst[2]), "pieces": l.rope.parts.len()}));
         }
         for s in &self.sheets {
             told.insert(s.of.id.clone(), json!({"kind": "cloth", "landed": time(s.of.landed), "still": time(s.of.calm), "stretch": r(s.of.worst[0]), "deep": r(s.of.worst[1]), "crossings": engine_core_sim::cloth_feel::crossings(&s.cloth)}));
         }
-        Done { motions, shards, breaks: self.lumps.iter().filter_map(|l| Some((l.ids[0].clone(), l.broke?))).collect(), calm, lost, told: json!({"soft": told, "hits": self.hits.out, "fault": guard.faults.first().map(|f| f.say())}) }
+        Done { motions, shards, breaks: self.lumps.iter().filter_map(|l| Some((l.ids[0].clone(), l.broke?))).collect(), calm, lost, told: json!({"cost": cost.map(|x| (x * 100.0).round() / 100.0), "soft": told, "hits": self.hits.out, "fault": guard.faults.first().map(|f| f.say())}), pours, wets }
     }
 }
