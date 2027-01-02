@@ -1,6 +1,6 @@
 # Matter: say what a part is made of
 
-mat is only a look. of is the real thing: look, weight, softness, grip and breaking.
+mat is a look. of is the real thing, with weight, softness and grip.
 
 ```js
 import { attach, ball, box, cloth, cyl, film, fluid, go, lathe, limb, mat, release, shot } from "livwerk"
