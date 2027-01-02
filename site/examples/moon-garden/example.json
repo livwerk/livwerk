@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 25,
+  "tags": [
+    "nature",
+    "modules",
+    "night"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Moonlit garden",
+      "blurb": "Stone and paper lanterns, a pond with carp, an arched bridge and a cherry tree in blossom. The package also grows monstera, ferns and palms."
+    }
+  }
+}
