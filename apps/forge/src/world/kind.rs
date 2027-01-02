@@ -266,7 +266,7 @@ impl Kind {
         let mut k = Kind { mats: names.mats, texs: names.texs, moves, interact, sway, ..Kind::default() };
         if quick && whole.nt() > 0 {
             k.mats.insert(FAR.into(), far(false));
-            k.lods = vec![Lod { mesh: body, err: 0.0 }, Lod { mesh: crude, err: 1.0 }];
+            k.lods = vec![Lod { mesh: body, err: 0.0 }, Lod { mesh: crude, err: 2.0 }];
         } else if whole.nt() > 0 {
             k.levels(whole);
             if body.nt() > 0 {

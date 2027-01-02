@@ -54,10 +54,10 @@ export function auto(given: T.Box3 | undefined, mood: Mood, paper: { top: string
     environment: 2.8,
     sun: { ...sun, at: from(1.2, 1.9, 1), color: 0xa9c1ff, power: 2.6, follow: true, levels: 2, reach: Math.max(reach, 3), depth: 60 },
     fill: { sky: 0x42598c, ground: 0x1a2236, power: 0.6 },
-    ...(snow ? { floor: { ...grass.floor, color: 0xd5dcea, rough: 0.85 } } : grass),
-    glow: { power: 0.6, radius: 0.6, from: 0.9 },
+    ...(snow ? { floor: { ...grass.floor, color: 0xa9b4c9, rough: 0.85 } } : grass),
+    glow: { power: 0.3, radius: 0.35, from: 1.1 },
     tone: 'filmic',
-    exposure: 2.2,
+    exposure: 2.7,
   }
   return {
     ...common,
