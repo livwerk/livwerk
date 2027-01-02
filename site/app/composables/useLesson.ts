@@ -48,6 +48,7 @@ export function useLesson(id: string, section: string) {
   let opening: Promise<Project> | undefined
   let again = false
   let gone = false
+  const leaving = new AbortController()
 
   const open = () => (opening ??= import('~/lib/examples').then(async ({ loadExample }) => {
     const found = await loadExample(id)
@@ -56,13 +57,11 @@ export function useLesson(id: string, section: string) {
   }))
 
   async function show() {
-    const [bytes, info] = await Promise.all([
-      fetch(`/hero/${id}.glb`).then((r) => (r.ok ? r.arrayBuffer() : null)),
-      fetch(`/hero/${id}.json`).then((r) => (r.ok ? (r.json() as Promise<LessonSheet>) : null)),
-    ])
-    if (gone || !bytes || !info) return
-    sheet.value = info
-    model.value = bytes
+    const [found, { sampleOf }] = await Promise.all([open(), import('~/lib/viewer/sample')])
+    const sample = await sampleOf(found, false, locale.value, leaving.signal, () => {})
+    if (gone || !sample) return
+    sheet.value = { params: sample.report.params, lines: sample.report.lines }
+    model.value = sample.glb
   }
 
   async function wake() {
@@ -125,6 +124,7 @@ export function useLesson(id: string, section: string) {
 
   onBeforeUnmount(() => {
     gone = true
+    leaving.abort()
     detach?.()
     runtime?.dispose()
   })

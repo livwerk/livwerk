@@ -1,4 +1,4 @@
-export const size = 651317;
+export const size = 1129834;
 export const create = (function() {
 "use strict";
 class EngineError extends Error {
@@ -324,11 +324,13 @@ return (native, standardMath = Math) => {
       case "has": return Object.hasOwn(API, args[0]) ? "1" : "";
       case "missed": return String(K.missed?.() ?? "");
       case "end": K.end(); break;
+      case "gathered": return JSON.stringify(K.gathered());
       case "lined": K.lined(); break;
       case "season": K.season(); break;
       case "extract": return JSON.stringify(K.extractCode(...args));
       case "preview": return JSON.stringify(K.preview(...args));
       case "lookUp": return JSON.stringify(K.lookUp(...args));
+      case "world": return JSON.stringify(K.worldAsk(args));
       default: throw new Error("Unknown model operation: " + command);
     }
     return "";
@@ -425,6 +427,7 @@ return (native, standardMath = Math) => {
 (() => {
   const host = (name, args) => engine.call("__" + name, args);
   const fm = {};
+  Error.stackTraceLimit = 24;
   host("math_names").forEach((n, i) => {
     fm[n] = (x, y = 0) => {
       const r = host("math", [i, x, y]);
@@ -571,7 +574,122 @@ return (native, standardMath = Math) => {
     return { ...fm };
   };
 })();
-K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count":[false,"n"],"dense":[false,"n"],"edge":[false,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"from":[false,"n"],"offset":[false,"n"],"path":[false,{"o":[{"l":"spiral"},{"l":"ring"},{"l":"edge"},{"a":{"t":["n","n","n"]}}]}],"spacing":[false,"n"],"start":[false,"n"],"to":[false,"n"],"turns":[false,"n"],"wave":[false,"n"],"waves":[false,"n"]},"own":[]},"around":{"at":0,"keys":{"count":[true,"n"],"from":[false,"n"],"radius":[false,{"o":["n","s"]}],"span":[false,"n"]},"own":["count","from","radius","span"]},"assemble":{"at":3,"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":[]},"ball":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,{"o":["n",{"t":["n","n","n"]}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["radius"],"shape":true},"bark":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flake":[false,"n"],"gap":[false,"n"],"green":[false,"n"],"grey":[false,"n"],"length":[false,"n"],"moss":[false,{"o":["%",{"t":["n","n","n"]}]}],"ridge":[false,"n"],"seed":[false,"n"]},"own":[]},"book":{"keys":{"band":[false,"*"],"bands":[false,"n"],"board":[false,"n"],"cover":[false,"*"],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[false,"n"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"pages":[false,"*"],"paper":[false,"n"],"print":[false,"fn"],"ribbon":[false,"*"],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"sheets":[false,"n"],"square":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"width":[false,"n"]},"own":["width","height","sheets","paper","board","round","square","bands","lift","ribbon","seed","print","cover","pages","band"],"shape":true},"box":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[true,{"o":["n",{"t":["n","n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["size"],"shape":true},"cast":{"at":0,"keys":{"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"cone":[false,"n"],"grit":[false,"n"],"leak":[false,"n"],"pit":[false,"n"],"pits":[false,"n"],"pock":[false,"n"],"seed":[false,"n"]},"own":[]},"cloth":{"keys":{"cell":[false,"n"],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[true,{"o":["n",{"t":["n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["size","cell"],"shape":true},"cone":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"]},"own":["radius","height","top"],"shape":true},"crumb":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"crust":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"fine":[false,"n"],"flour":[false,"n"],"hole":[false,"n"],"holes":[false,"n"],"seed":[false,"n"],"vein":[false,{"o":["%",{"t":["n","n","n"]}]}],"veins":[false,"n"]},"own":[]},"cyl":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"]},"own":["radius","height","top"],"shape":true},"dent":{"keys":{"base":[true,"*"],"both":[false,"b"],"crease":[false,"n"],"depth":[false,{"o":["n",{"a":{"t":["n","n","n"]}}]}],"edges":[true,{"a":{"m":{"join":[false,{"o":[{"l":0.0},{"l":1.0},{"l":2.0},{"l":"open"}]}],"line":[true,{"a":{"t":["n","n"]}}]}}}],"float":[false,"b"],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["base","from","edges","depth","both"],"shape":true},"distribute":{"at":1,"keys":{"between":[true,{"t":["*","*"]}],"margin":[false,"n"],"mode":[false,{"o":[{"l":"equalGap"},{"l":"equalCenter"},{"l":"ends"}]}]},"own":["between","margin","mode"]},"dust":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"slope":[false,"n"]},"own":["amount","color","slope"]},"fabric":{"at":0,"keys":{"bump":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"game":[false,"*"],"gap":[false,"n"],"metal":[false,"n"],"name":[false,"s"],"slub":[false,"n"],"thread":[false,"n"],"twill":[false,"n"],"weft":[false,{"o":["%",{"t":["n","n","n"]}]}]},"own":[]},"faces":{"at":1,"keys":{"mm":[false,"n"],"tiled":[false,"b"],"width":[false,"n"]},"own":["mm","tiled","width"]},"fade":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"direction":[false,{"o":[{"l":"top"},{"l":"bottom"}]}],"reach":[false,"n"]},"own":["amount","color","direction","reach"]},"fill":{"keys":{"crease":[false,"n"],"edges":[true,{"a":"*"}],"face":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]}]}],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"smooth":[false,{"o":[{"l":0.0},{"l":1.0},{"l":2.0}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"]},"own":["edges","smooth","thick","face"],"shape":true},"film":{"at":0,"keys":{"fps":[false,"n"],"hdr":[false,"b"],"shutter":[false,"n"],"size":[false,{"t":["n","n"]}],"sound":[false,{"o":["s",{"m":{"from":[false,"n"],"gain":[false,"n"],"path":[true,"s"]}}]}],"spp":[false,"n"]},"own":["fps","hdr","shutter","size","sound","spp"]},"fire":{"at":1,"keys":{"at":[false,"n"],"color":[false,"s"],"for":[false,"n"],"glow":[false,"n"],"heat":[false,"n"],"seed":[false,"n"],"size":[false,"n"],"smoke":[false,"n"]},"own":["at","color","for","glow","heat","seed","size","smoke"]},"fitInside":{"at":2,"keys":{"align":[false,{"m":{"back":[false,{"o":["n","%"]}],"down":[false,{"o":["n","%"]}],"front":[false,{"o":["n","%"]}],"left":[false,{"o":["n","%"]}],"ownLeft":[false,{"o":["n","%"]}],"ownRight":[false,{"o":["n","%"]}],"right":[false,{"o":["n","%"]}],"up":[false,{"o":["n","%"]}]}}],"padding":[false,"n"],"preserveRatio":[false,"b"]},"own":["align","padding","preserveRatio"]},"fruit":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lobes":[false,"n"],"many":[false,{"a":{"m":{"at":[false,{"t":["n","n","n"]}],"size":[false,"n"],"sun":[false,"n"],"up":[false,{"t":["n","n","n"]}]}}}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outline":[true,{"a":{"t":["n","n"]}}],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"sun":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"uneven":[false,"n"]},"own":["outline","lobes","uneven","segs","seed","sun","crease","many"],"shape":true},"garden":{"at":2,"keys":{"area":[false,{"o":[{"a":{"t":["n","n"]}},{"a":{"a":{"t":["n","n"]}}}]}],"avoid":[false,"*"],"cell":[false,"n"],"clear":[false,"n"],"front":[false,{"o":[{"a":{"t":["n","n"]}},{"a":{"a":{"t":["n","n"]}}}]}],"full":[false,"n"],"lat":[false,"n"],"moist":[false,"n"],"north":[false,{"t":["n","n"]}],"on":[false,"*"],"path":[false,"s"],"sea":[false,"*"],"seed":[false,"n"],"spray":[false,"n"],"water":[false,"*"],"y":[false,"n"]},"own":["area","avoid","cell","clear","front","full","lat","moist","north","on","path","sea","seed","spray","water","y"]},"gem":{"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"crease":[false,"n"],"cut":[false,{"o":[{"l":"brilliant"},{"l":"emerald"},{"l":"princess"},{"l":"rose"}]}],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["radius","cut","color"],"shape":true},"go":{"at":1,"keys":{"*":[false,"*"],"at":[false,"n"],"ease":[false,{"o":[{"l":"linear"},{"l":"in"},{"l":"out"},{"l":"inout"},{"l":"back"},{"l":"step"}]}],"for":[false,"n"]},"own":["at","ease","for"]},"group":{"at":2,"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"slots":[false,"*"],"spots":[false,"*"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["slots","spots"]},"hide":{"at":0,"keys":{"bump":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"game":[false,"*"],"grain":[false,"n"],"name":[false,"s"],"vary":[false,"n"]},"own":[]},"lathe":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"profile":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"height":[true,"n"],"radius":[true,"n"],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"smooth":[false,"b"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wave":[false,{"m":{"count":[true,"n"],"height":[false,"n"],"phase":[false,"n"],"radius":[false,"n"],"twist":[false,"n"]}}]},"own":["profile","curve","smooth","wave"],"shape":true},"limb":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"a":"*"}],"radius":[false,{"o":["n",{"a":"n"}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}]},"own":["path","radius"],"shape":true},"loaf":{"keys":{"crease":[false,"n"],"float":[false,"b"],"foot":[false,"n"],"from":[false,"n"],"full":[false,"n"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[false,"n"],"key":[false,{"o":["s","n"]}],"length":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"slashes":[false,{"a":{"m":{"depth":[false,"n"],"path":[true,{"a":{"t":["n","n"]}}],"width":[false,"n"]}}}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"to":[false,"n"],"uneven":[false,"n"],"width":[false,"n"]},"own":["width","height","length","from","to","slashes","uneven","seed","full","segs","foot"],"shape":true},"loft":{"keys":{"caps":[false,"b"],"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"sections":[true,{"a":{"m":{"at":[true,"*"],"facing":[false,{"t":["n","n","n"]}],"point":[false,"b"],"scale":[false,{"o":["n",{"t":["n","n"]}]}],"section":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["*","*"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"turn":[false,"n"]}}}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}]},"own":["sections","curve","loop","caps","up"],"shape":true},"lowpoly":{"at":1,"keys":{"apart":[false,"*"],"bake":[false,"b"],"eye":[false,{"o":[{"t":["n","n","n"]},{"a":"*"}]}],"far":[false,"n"],"fill":[false,"n"],"format":[false,{"o":[{"l":"fmesh"},{"l":"glb"}]}],"mid":[false,"n"],"name":[false,"s"],"parts":[false,"*"],"size":[false,"n"],"textures":[false,{"o":[{"l":"bc7"},{"l":"ktx2"},{"l":"png"}]}],"tol":[false,"n"],"tris":[false,"n"]},"own":["apart","bake","eye","far","fill","format","mid","name","parts","size","textures","tol","tris"]},"metal":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"feed":[false,"n"],"line":[false,"n"],"patina":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"]},"own":[]},"moss":{"at":1,"keys":{"cover":[false,"n"],"depth":[false,"n"],"mat":[false,"*"],"name":[false,"s"],"patch":[false,"n"],"seed":[false,"n"],"steep":[false,"n"]},"own":["cover","depth","mat","name","patch","seed","steep"]},"panel":{"keys":{"base":[true,"*"],"crease":[false,"n"],"float":[false,"b"],"gap":[false,"n"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"hem":[false,"n"],"inside":[false,{"o":[{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}},{"a":{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}}}]}],"key":[false,{"o":["s","n"]}],"lip":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outside":[false,{"o":[{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}},{"a":{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}}}]}],"rim":[false,{"o":[{"l":true},{"m":{"hem":[false,"n"],"round":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"skin":[false,"*"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"]},"own":["base","inside","outside","gap","hem","round","lip","thick","skin","rim"],"shape":true},"pattern":{"at":1,"keys":{"area":[false,{"t":["n","n"]}],"avoid":[false,"*"],"depth":[false,"n"],"layout":[false,{"o":[{"l":"grid"},{"l":"diamond"},{"l":"brick"},{"l":"row"},{"l":"ring"},{"l":"scatter"}]}],"margin":[false,"n"],"mat":[false,"*"],"mode":[false,{"o":[{"l":"print"},{"l":"emboss"},{"l":"engrave"},{"l":"inlay"},{"l":"cutout"},{"l":"decal"},{"l":"stitch"}]}],"motif":[false,"*"],"name":[false,"s"],"seed":[false,"n"],"size":[false,"n"],"spacing":[false,{"o":["n",{"t":["n","n"]}]}],"turn":[false,"n"]},"own":["area","avoid","depth","layout","margin","mat","mode","motif","name","seed","size","spacing","turn"]},"plaster":{"at":0,"keys":{"arc":[false,"n"],"blade":[false,"n"],"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"drag":[false,"n"],"seed":[false,"n"],"wave":[false,"n"]},"own":[]},"plate":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"holes":[false,{"a":{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}}],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outline":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["outline","depth","holes"],"shape":true},"porous":{"at":0,"keys":{"band":[false,"n"],"block":[false,{"t":["n","n","n"]}],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"flow":[false,"n"],"grit":[false,"n"],"holes":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"pore":[false,"n"],"seed":[false,"n"],"wave":[false,"n"]},"own":[]},"press":{"keys":{"cell":[false,"n"],"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,{"o":["n","fn"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outline":[true,{"a":{"t":["n","n"]}}],"rim":[false,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"step":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,{"o":["n","fn"]}],"through":[false,"b"]},"own":["outline","thick","lift","rim","cell","step","curve"],"shape":true},"proportional":{"at":2,"keys":{"max":[false,"n"],"min":[false,"n"],"step":[false,"n"]},"own":["max","min","step"]},"render":{"at":1,"keys":{"back":[false,{"o":["%",{"t":["n","n","n"]}]}],"exposure":[false,"n"],"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"fog":[false,"n"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"glow":[false,"n"],"key":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"lens":[false,"n"],"light":[false,"n"],"look":[false,"*"],"name":[false,"s"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"size":[false,{"t":["n","n"]}],"sky":[false,"fn"],"snow":[false,"n"],"spp":[false,"n"]},"own":["back","exposure","fog","glow","key","light","name","size","sky","snow","spp"]},"ribbon":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"a":"*"}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"segs":[false,"n"],"side":[false,{"t":["n","n","n"]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"width":[false,{"o":["n",{"a":"n"}]}]},"own":["path","width","thick","side"],"shape":true},"rind":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flesh":[false,{"o":["%",{"t":["n","n","n"]}]}],"green":[false,{"o":["%",{"t":["n","n","n"]}]}],"pit":[false,"n"],"pore":[false,"n"],"pores":[false,"n"],"scar":[false,"n"],"streak":[false,"n"],"tone":[false,"n"]},"own":[]},"rock":{"at":0,"keys":{"band":[false,"n"],"black":[false,"n"],"block":[false,{"t":["n","n","n"]}],"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"flow":[false,"n"],"grain":[false,"n"],"layer":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"rust":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"],"spot":[false,"n"],"spots":[false,"n"],"stain":[false,"n"],"white":[false,"n"]},"own":[]},"rod":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"]},"own":["radius","height","top"],"shape":true},"row":{"at":0,"keys":{"along":[false,"*"],"between":[false,{"t":["*","*"]}],"count":[false,"n"],"ends":[false,"*"],"face":[false,{"o":[{"l":"tangent"},{"l":"out"},{"l":"in"}]}],"gap":[false,"n"],"spacing":[false,"*"],"start":[false,"*"]},"own":["along","face","start","between","count","ends","gap"]},"scatter":{"at":0,"keys":{"apart":[false,"n"],"count":[true,"n"],"radius":[false,{"o":["n","s"]}],"seed":[false,"n"],"square":[false,"b"]},"own":["apart","count","radius","seed","square"]},"sheet":{"keys":{"both":[false,"b"],"crease":[false,"n"],"face":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]}]}],"fit":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"guides":[false,{"a":{"o":[{"a":"*"},{"m":{"fit":[false,"n"],"fold":[false,{"o":[{"l":true},{"m":{"from":[false,"n"],"round":[false,{"o":["n",{"a":"n"}]}],"to":[false,"n"]}}]}],"path":[true,{"a":"*"}]}}]}}],"key":[false,{"o":["s","n"]}],"lines":[true,{"a":{"o":[{"a":"*"},{"m":{"fit":[false,"n"],"fold":[false,{"o":[{"l":true},{"m":{"from":[false,"n"],"round":[false,{"o":["n",{"a":"n"}]}],"to":[false,"n"]}}]}],"path":[true,{"a":"*"}]}}]}}],"loop":[false,{"o":["b",{"t":["b","b"]}]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"weights":[false,{"a":{"a":"n"}}]},"own":["lines","thick","weights","through","loop","fit","guides","both","face"],"shape":true},"shot":{"at":1,"keys":{"ease":[false,{"o":[{"l":"linear"},{"l":"in"},{"l":"out"},{"l":"inout"},{"l":"back"},{"l":"step"}]}],"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"fade":[false,"n"],"focus":[false,"*"],"follow":[false,"b"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"shake":[false,{"o":["b","n"]}],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"sky":[false,"*"],"to":[false,{"o":[{"m":{"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}]}},{"a":{"m":{"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}]}}}]}]},"own":["ease","fade","follow","shake","sky","to"]},"slab":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"holes":[false,{"a":{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}}],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"outline":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"]},"own":["outline","depth","holes"],"shape":true},"smoke":{"at":1,"keys":{"at":[false,"n"],"color":[false,"s"],"for":[false,"n"],"seed":[false,"n"],"size":[false,"n"],"thick":[false,"n"]},"own":["at","color","for","seed","size","thick"]},"snow":{"at":1,"keys":{"against":[false,"*"],"bank":[false,"n"],"cell":[false,"n"],"cover":[false,"n"],"depth":[false,"n"],"least":[false,"n"],"lip":[false,"n"],"lumps":[false,"n"],"mat":[false,"*"],"melt":[false,"n"],"name":[false,"s"],"patch":[false,"n"],"press":[false,"*"],"seed":[false,"n"],"steep":[false,"n"]},"own":[]},"solid":{"keys":{"color":[false,{"a":{"o":[{"o":["%",{"t":["n","n","n"]}]},{"t":["n","n","n"]}]}}],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"nrm":[false,{"a":{"t":["n","n","n"]}}],"pos":[true,{"a":{"t":["n","n","n"]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"tris":[true,{"o":[{"a":{"t":["n","n","n"]}},{"a":"n"}]}],"uv":[false,{"a":{"t":["n","n"]}}]},"own":[],"shape":true},"stone":{"at":0,"keys":{"block":[false,{"t":["n","n","n"]}],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"dye":[false,{"o":["%",{"t":["n","n","n"]}]}],"fan":[false,"n"],"fill":[false,"n"],"flow":[false,"n"],"gap":[false,"n"],"grit":[false,"n"],"hairs":[false,"n"],"net":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"rust":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"],"shard":[false,"n"],"strands":[false,"n"],"thread":[false,"n"],"twigs":[false,"n"],"vein":[false,"n"]},"own":[]},"surface":{"keys":{"cap":[false,"b"],"closeU":[false,"b"],"closeV":[false,"b"],"crease":[false,"n"],"float":[false,"b"],"fn":[true,"fn"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"u":[false,"n"],"v":[false,"n"]},"own":["fn","u","v","closeU","closeV","cap","thick"],"shape":true},"sweep":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"path":[true,"*"],"profile":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},{"o":[{"l":"ogee"},{"l":"bead"},{"l":"cove"},{"l":"chamfer"},{"l":"bullnose"},{"l":"ovolo"},{"l":"astragal"},{"l":"step"},{"l":"fillet"},{"l":"scotia"}]}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[false,{"o":["n",{"t":["n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}]},"own":["path","profile","size","loop","up"],"shape":true},"torus":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"tube":[true,"n"]},"own":["radius","tube"],"shape":true},"tube":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"a":"*"}],"radius":[false,{"o":["n",{"a":"n"}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"scale":[false,{"o":["n",{"a":{"o":["n",{"t":["n","n"]}]}}]}],"section":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"to":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"twist":[false,"n"],"up":[false,{"t":["n","n","n"]}]},"own":["path","radius","loop","section","scale","twist","to"],"shape":true},"tune":{"at":1,"keys":{"max":[true,"n"],"min":[true,"n"],"step":[false,"n"],"value":[true,"n"]},"own":["max","min","step","value"]},"variation":{"at":0,"keys":{"color":[false,"n"],"position":[false,"n"],"rotation":[false,"n"],"roughness":[false,"n"],"scale":[false,"n"],"seed":[false,"n"]},"own":["color","position","rotation","roughness","scale","seed"]},"wear":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"width":[false,"n"]},"own":["amount","color","width"]},"wind":{"at":0,"keys":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]},"own":[]},"wood":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"log":[false,"n"],"pore":[false,"n"],"red":[false,"n"],"ring":[false,"n"],"seed":[false,"n"],"streak":[false,"n"],"vary":[false,"n"],"wave":[false,"n"]},"own":[]},"words":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"font":[false,"s"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"text":[true,"s"],"through":[false,"b"]},"own":["text","size","depth","font"],"shape":true}};
+K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count":[false,"n"],"dense":[false,"n"],"edge":[false,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"from":[false,"n"],"offset":[false,"n"],"path":[false,{"o":[{"l":"spiral"},{"l":"ring"},{"l":"edge"},{"a":{"t":["n","n","n"]}}]}],"spacing":[false,"n"],"start":[false,"n"],"to":[false,"n"],"turns":[false,"n"],"wave":[false,"n"],"waves":[false,"n"]},"own":[]},"around":{"at":0,"keys":{"count":[true,"n"],"from":[false,"n"],"radius":[false,{"o":["n","s"]}],"span":[false,"n"]},"own":["count","from","radius","span"]},"assemble":{"at":3,"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":[]},"ball":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,{"o":["n",{"t":["n","n","n"]}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["radius"],"shape":true},"bark":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flake":[false,"n"],"gap":[false,"n"],"green":[false,"n"],"grey":[false,"n"],"length":[false,"n"],"moss":[false,{"o":["%",{"t":["n","n","n"]}]}],"ridge":[false,"n"],"seed":[false,"n"]},"own":[]},"book":{"keys":{"band":[false,"*"],"bands":[false,"n"],"board":[false,"n"],"cover":[false,"*"],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[false,"n"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"pages":[false,"*"],"paper":[false,"n"],"print":[false,"fn"],"ribbon":[false,"*"],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"sheets":[false,"n"],"square":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"],"width":[false,"n"]},"own":["width","height","sheets","paper","board","round","square","bands","lift","ribbon","seed","print","cover","pages","band"],"shape":true},"box":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[true,{"o":["n",{"t":["n","n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["size"],"shape":true},"cast":{"at":0,"keys":{"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"cone":[false,"n"],"grit":[false,"n"],"leak":[false,"n"],"pit":[false,"n"],"pits":[false,"n"],"pock":[false,"n"],"seed":[false,"n"]},"own":[]},"chain":{"at":1,"keys":{"cut":[false,{"o":[{"m":{"at":[true,"n"],"chamfer":[false,"n"],"keep":[false,"b"],"round":[false,"n"],"skin":[false,"*"],"spots":[false,"*"],"where":[false,"n"]}},{"a":{"m":{"at":[true,"n"],"chamfer":[false,"n"],"keep":[false,"b"],"round":[false,"n"],"skin":[false,"*"],"spots":[false,"*"],"where":[false,"n"]}}}]}],"damp":[false,"n"],"from":[true,"*"],"grip":[false,"n"],"key":[false,{"o":["s","n"]}],"length":[false,"n"],"link":[false,"n"],"mat":[false,"*"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"slack":[false,"n"],"stiff":[false,"n"],"tags":[false,{"o":["s",{"a":"s"}]}],"to":[false,"*"],"wire":[false,"n"]},"own":["link","wire"]},"cloth":{"keys":{"cell":[false,"n"],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[true,{"o":["n",{"t":["n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["size","cell"],"shape":true},"cone":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"],"wet":[false,"n"]},"own":["radius","height","top"],"shape":true},"crumb":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"crust":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"fine":[false,"n"],"flour":[false,"n"],"hole":[false,"n"],"holes":[false,"n"],"seed":[false,"n"],"vein":[false,{"o":["%",{"t":["n","n","n"]}]}],"veins":[false,"n"]},"own":[]},"cyl":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"],"wet":[false,"n"]},"own":["radius","height","top"],"shape":true},"dent":{"keys":{"base":[true,"*"],"both":[false,"b"],"crease":[false,"n"],"depth":[false,{"o":["n",{"a":{"t":["n","n","n"]}}]}],"edges":[true,{"a":{"m":{"join":[false,{"o":[{"l":0.0},{"l":1.0},{"l":2.0},{"l":"open"}]}],"line":[true,{"a":{"t":["n","n"]}}]}}}],"float":[false,"b"],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["base","from","edges","depth","both"],"shape":true},"distribute":{"at":1,"keys":{"between":[true,{"t":["*","*"]}],"margin":[false,"n"],"mode":[false,{"o":[{"l":"equalGap"},{"l":"equalCenter"},{"l":"ends"}]}]},"own":["between","margin","mode"]},"dust":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"slope":[false,"n"]},"own":["amount","color","slope"]},"fabric":{"at":0,"keys":{"bump":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"game":[false,"*"],"gap":[false,"n"],"metal":[false,"n"],"name":[false,"s"],"slub":[false,"n"],"thread":[false,"n"],"twill":[false,"n"],"weft":[false,{"o":["%",{"t":["n","n","n"]}]}]},"own":[]},"faces":{"at":1,"keys":{"mm":[false,"n"],"tiled":[false,"b"],"width":[false,"n"]},"own":["mm","tiled","width"]},"fade":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"direction":[false,{"o":[{"l":"top"},{"l":"bottom"}]}],"reach":[false,"n"]},"own":["amount","color","direction","reach"]},"fill":{"keys":{"crease":[false,"n"],"edges":[true,{"a":"*"}],"face":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]}]}],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"smooth":[false,{"o":[{"l":0.0},{"l":1.0},{"l":2.0}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"wet":[false,"n"]},"own":["edges","smooth","thick","face"],"shape":true},"film":{"at":0,"keys":{"fps":[false,"n"],"hdr":[false,"b"],"shutter":[false,"n"],"size":[false,{"t":["n","n"]}],"sound":[false,{"o":["s",{"m":{"from":[false,"n"],"gain":[false,"n"],"path":[true,"s"]}}]}],"spp":[false,"n"]},"own":["fps","hdr","shutter","size","sound","spp"]},"fire":{"at":1,"keys":{"at":[false,"n"],"color":[false,"s"],"for":[false,"n"],"glow":[false,"n"],"heat":[false,"n"],"seed":[false,"n"],"size":[false,"n"],"smoke":[false,"n"]},"own":["at","color","for","glow","heat","seed","size","smoke"]},"fitInside":{"at":2,"keys":{"align":[false,{"m":{"back":[false,{"o":["n","%"]}],"down":[false,{"o":["n","%"]}],"front":[false,{"o":["n","%"]}],"left":[false,{"o":["n","%"]}],"ownLeft":[false,{"o":["n","%"]}],"ownRight":[false,{"o":["n","%"]}],"right":[false,{"o":["n","%"]}],"up":[false,{"o":["n","%"]}]}}],"padding":[false,"n"],"preserveRatio":[false,"b"]},"own":["align","padding","preserveRatio"]},"fluid":{"at":1,"keys":{"fill":[false,"n"],"fine":[false,"n"],"into":[false,{"m":{"name":[true,"s"]}}],"liquid":[false,{"o":[{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]},{"m":{"clarity":[false,"n"],"cling":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"kind":[false,{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]}],"mat":[false,"*"],"tension":[false,"n"],"viscosity":[false,"n"]}}]}],"name":[false,"s"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"seed":[false,"n"]},"own":["fill","fine","into","liquid","name","of","seed"]},"fruit":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lobes":[false,"n"],"many":[false,{"a":{"m":{"at":[false,{"t":["n","n","n"]}],"size":[false,"n"],"sun":[false,"n"],"up":[false,{"t":["n","n","n"]}]}}}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outline":[true,{"a":{"t":["n","n"]}}],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"sun":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"uneven":[false,"n"],"wet":[false,"n"]},"own":["outline","lobes","uneven","segs","seed","sun","crease","many"],"shape":true},"garden":{"at":2,"keys":{"area":[false,{"o":[{"a":{"t":["n","n"]}},{"a":{"a":{"t":["n","n"]}}}]}],"avoid":[false,"*"],"cell":[false,"n"],"clear":[false,"n"],"front":[false,{"o":[{"a":{"t":["n","n"]}},{"a":{"a":{"t":["n","n"]}}}]}],"full":[false,"n"],"lat":[false,"n"],"moist":[false,"n"],"north":[false,{"t":["n","n"]}],"on":[false,"*"],"path":[false,"s"],"sea":[false,"*"],"seed":[false,"n"],"spray":[false,"n"],"water":[false,"*"],"y":[false,"n"]},"own":["area","avoid","cell","clear","front","full","lat","moist","north","on","path","sea","seed","spray","water","y"]},"gem":{"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"crease":[false,"n"],"cut":[false,{"o":[{"l":"brilliant"},{"l":"emerald"},{"l":"princess"},{"l":"rose"}]}],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["radius","cut","color"],"shape":true},"group":{"at":2,"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"slots":[false,"*"],"spots":[false,"*"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["slots","spots"]},"hide":{"at":0,"keys":{"bump":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"game":[false,"*"],"grain":[false,"n"],"name":[false,"s"],"vary":[false,"n"]},"own":[]},"lathe":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"profile":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"height":[true,"n"],"radius":[true,"n"],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"smooth":[false,"b"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wave":[false,{"m":{"count":[true,"n"],"height":[false,"n"],"phase":[false,"n"],"radius":[false,"n"],"twist":[false,"n"]}}],"wet":[false,"n"]},"own":["profile","curve","smooth","wave"],"shape":true},"limb":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"o":[{"a":"*"},{"m":{"closed":[true,"b"],"length":[true,"n"],"normal":[true,{"t":["n","n","n"]}],"points":[true,{"a":{"t":["n","n","n"]}}],"rim":[true,{"a":{"t":["n","n","n"]}}],"span":[true,"n"]}}]}],"radius":[false,{"o":["n",{"a":"n"}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"]},"own":["path","radius"],"shape":true},"loaf":{"keys":{"crease":[false,"n"],"float":[false,"b"],"foot":[false,"n"],"from":[false,"n"],"full":[false,"n"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[false,"n"],"key":[false,{"o":["s","n"]}],"length":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"seed":[false,"n"],"segs":[false,"n"],"slashes":[false,{"a":{"m":{"depth":[false,"n"],"path":[true,{"a":{"t":["n","n"]}}],"width":[false,"n"]}}}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"to":[false,"n"],"uneven":[false,"n"],"wet":[false,"n"],"width":[false,"n"]},"own":["width","height","length","from","to","slashes","uneven","seed","full","segs","foot"],"shape":true},"loft":{"keys":{"caps":[false,"b"],"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"sections":[true,{"a":{"m":{"at":[true,"*"],"facing":[false,{"t":["n","n","n"]}],"point":[false,"b"],"scale":[false,{"o":["n",{"t":["n","n"]}]}],"section":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["*","*"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"turn":[false,"n"]}}}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"]},"own":["sections","curve","loop","caps","up"],"shape":true},"lowpoly":{"at":1,"keys":{"apart":[false,"*"],"bake":[false,"b"],"eye":[false,{"o":[{"t":["n","n","n"]},{"a":"*"}]}],"far":[false,"n"],"fill":[false,"n"],"format":[false,{"o":[{"l":"fmesh"},{"l":"glb"}]}],"mid":[false,"n"],"name":[false,"s"],"parts":[false,"*"],"size":[false,"n"],"textures":[false,{"o":[{"l":"bc7"},{"l":"ktx2"},{"l":"png"}]}],"tol":[false,"n"],"tris":[false,"n"]},"own":["apart","bake","eye","far","fill","format","mid","name","parts","size","textures","tol","tris"]},"metal":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"feed":[false,"n"],"line":[false,"n"],"patina":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"]},"own":[]},"moss":{"at":1,"keys":{"cover":[false,"n"],"depth":[false,"n"],"mat":[false,"*"],"name":[false,"s"],"patch":[false,"n"],"seed":[false,"n"],"steep":[false,"n"]},"own":["cover","depth","mat","name","patch","seed","steep"]},"panel":{"keys":{"base":[true,"*"],"crease":[false,"n"],"float":[false,"b"],"gap":[false,"n"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"hem":[false,"n"],"inside":[false,{"o":[{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}},{"a":{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}}}]}],"key":[false,{"o":["s","n"]}],"lip":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outside":[false,{"o":[{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}},{"a":{"m":{"at":[false,{"t":["n","n"]}],"both":[false,"b"],"curve":[false,"b"],"duct":[false,{"m":{"scale":[false,"n"],"to":[true,{"o":[{"t":["n","n","n"]},{"a":{"t":["n","n","n"]}}]}]}}],"from":[true,{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]}],"gap":[false,"n"],"hem":[false,"n"],"line":[true,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"lip":[false,"n"],"round":[false,"n"],"through":[false,"b"]}}}]}],"rim":[false,{"o":[{"l":true},{"m":{"hem":[false,"n"],"round":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"skin":[false,"*"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"wet":[false,"n"]},"own":["base","inside","outside","gap","hem","round","lip","thick","skin","rim"],"shape":true},"pattern":{"at":1,"keys":{"area":[false,{"t":["n","n"]}],"avoid":[false,"*"],"depth":[false,"n"],"layout":[false,{"o":[{"l":"grid"},{"l":"diamond"},{"l":"brick"},{"l":"row"},{"l":"ring"},{"l":"scatter"}]}],"margin":[false,"n"],"mat":[false,"*"],"mode":[false,{"o":[{"l":"print"},{"l":"emboss"},{"l":"engrave"},{"l":"inlay"},{"l":"cutout"},{"l":"decal"},{"l":"stitch"}]}],"motif":[false,"*"],"name":[false,"s"],"seed":[false,"n"],"size":[false,"n"],"spacing":[false,{"o":["n",{"t":["n","n"]}]}],"turn":[false,"n"]},"own":["area","avoid","depth","layout","margin","mat","mode","motif","name","seed","size","spacing","turn"]},"plaster":{"at":0,"keys":{"arc":[false,"n"],"blade":[false,"n"],"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"drag":[false,"n"],"seed":[false,"n"],"wave":[false,"n"]},"own":[]},"plate":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"holes":[false,{"a":{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}}],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outline":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["outline","depth","holes"],"shape":true},"porous":{"at":0,"keys":{"band":[false,"n"],"block":[false,{"t":["n","n","n"]}],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"flow":[false,"n"],"grit":[false,"n"],"holes":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"pore":[false,"n"],"seed":[false,"n"],"wave":[false,"n"]},"own":[]},"pour":{"at":1,"keys":{"at":[false,{"o":["n",{"m":{"from":[false,"n"],"hit":[true,{"t":["*","*"]}],"nth":[false,"n"]}}]}],"dir":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"fine":[false,"n"],"for":[false,"n"],"into":[false,{"m":{"name":[true,"s"]}}],"liquid":[false,{"o":[{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]},{"m":{"clarity":[false,"n"],"cling":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"kind":[false,{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]}],"mat":[false,"*"],"tension":[false,"n"],"viscosity":[false,"n"]}}]}],"liters":[false,"n"],"name":[false,"s"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[false,"n"],"rate":[false,"n"],"rough":[false,"n"],"seed":[false,"n"],"speed":[false,"n"]},"own":["at","dir","fine","for","into","liquid","liters","name","of","radius","rate","rough","seed","speed"]},"press":{"keys":{"cell":[false,"n"],"crease":[false,"n"],"curve":[false,"b"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,{"o":["n","fn"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outline":[true,{"a":{"t":["n","n"]}}],"rim":[false,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"step":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,{"o":["n","fn"]}],"through":[false,"b"],"wet":[false,"n"]},"own":["outline","thick","lift","rim","cell","step","curve"],"shape":true},"proportional":{"at":2,"keys":{"max":[false,"n"],"min":[false,"n"],"step":[false,"n"]},"own":["max","min","step"]},"render":{"at":1,"keys":{"back":[false,{"o":["%",{"t":["n","n","n"]}]}],"exposure":[false,"n"],"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"fog":[false,"n"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"glow":[false,"n"],"key":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"lens":[false,"n"],"light":[false,"n"],"look":[false,"*"],"name":[false,"s"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"size":[false,{"t":["n","n"]}],"sky":[false,"fn"],"snow":[false,"n"],"spp":[false,"n"]},"own":["back","exposure","fog","glow","key","light","name","size","sky","snow","spp"]},"ribbon":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"o":[{"a":"*"},{"m":{"closed":[true,"b"],"length":[true,"n"],"normal":[true,{"t":["n","n","n"]}],"points":[true,{"a":{"t":["n","n","n"]}}],"rim":[true,{"a":{"t":["n","n","n"]}}],"span":[true,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"segs":[false,"n"],"side":[false,{"t":["n","n","n"]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"],"width":[false,{"o":["n",{"a":"n"}]}]},"own":["path","width","thick","side"],"shape":true},"rind":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flesh":[false,{"o":["%",{"t":["n","n","n"]}]}],"green":[false,{"o":["%",{"t":["n","n","n"]}]}],"pit":[false,"n"],"pore":[false,"n"],"pores":[false,"n"],"scar":[false,"n"],"streak":[false,"n"],"tone":[false,"n"]},"own":[]},"rock":{"at":0,"keys":{"band":[false,"n"],"black":[false,"n"],"block":[false,{"t":["n","n","n"]}],"cloud":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"flow":[false,"n"],"grain":[false,"n"],"layer":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"rust":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"],"spot":[false,"n"],"spots":[false,"n"],"stain":[false,"n"],"white":[false,"n"]},"own":[]},"rod":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"height":[true,"n"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"top":[false,"n"],"wet":[false,"n"]},"own":["radius","height","top"],"shape":true},"rope":{"at":1,"keys":{"cut":[false,{"o":[{"m":{"at":[true,"n"],"chamfer":[false,"n"],"keep":[false,"b"],"round":[false,"n"],"skin":[false,"*"],"spots":[false,"*"],"where":[false,"n"]}},{"a":{"m":{"at":[true,"n"],"chamfer":[false,"n"],"keep":[false,"b"],"round":[false,"n"],"skin":[false,"*"],"spots":[false,"*"],"where":[false,"n"]}}}]}],"damp":[false,"n"],"from":[true,"*"],"grip":[false,"n"],"key":[false,{"o":["s","n"]}],"length":[false,"n"],"mat":[false,"*"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[false,"n"],"slack":[false,"n"],"stiff":[false,"n"],"tags":[false,{"o":["s",{"a":"s"}]}],"to":[false,"*"],"twist":[false,{"o":["b","n"]}]},"own":["radius","twist"]},"row":{"at":0,"keys":{"along":[false,"*"],"between":[false,{"t":["*","*"]}],"count":[false,"n"],"ends":[false,"*"],"face":[false,{"o":[{"l":"tangent"},{"l":"out"},{"l":"in"}]}],"gap":[false,"n"],"spacing":[false,"*"],"start":[false,"*"]},"own":["along","face","start","between","count","ends","gap"]},"scatter":{"at":0,"keys":{"apart":[false,"n"],"count":[true,"n"],"radius":[false,{"o":["n","s"]}],"seed":[false,"n"],"square":[false,"b"]},"own":["apart","count","radius","seed","square"]},"sheet":{"keys":{"both":[false,"b"],"crease":[false,"n"],"face":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]}]}],"fit":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"guides":[false,{"a":{"o":[{"a":"*"},{"m":{"fit":[false,"n"],"fold":[false,{"o":[{"l":true},{"m":{"from":[false,"n"],"round":[false,{"o":["n",{"a":"n"}]}],"to":[false,"n"]}}]}],"path":[true,{"a":"*"}]}}]}}],"key":[false,{"o":["s","n"]}],"lines":[true,{"a":{"o":[{"a":"*"},{"m":{"fit":[false,"n"],"fold":[false,{"o":[{"l":true},{"m":{"from":[false,"n"],"round":[false,{"o":["n",{"a":"n"}]}],"to":[false,"n"]}}]}],"path":[true,{"a":"*"}]}}]}}],"loop":[false,{"o":["b",{"t":["b","b"]}]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"weights":[false,{"a":{"a":"n"}}],"wet":[false,"n"]},"own":["lines","thick","weights","through","loop","fit","guides","both","face"],"shape":true},"shot":{"at":1,"keys":{"ease":[false,{"o":[{"l":"linear"},{"l":"in"},{"l":"out"},{"l":"inout"},{"l":"back"},{"l":"step"}]}],"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"fade":[false,"n"],"focus":[false,"*"],"follow":[false,"b"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"shake":[false,{"o":["b","n"]}],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"skip":[false,"b"],"sky":[false,"*"],"to":[false,{"o":[{"m":{"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}]}},{"a":{"m":{"eye":[false,{"t":["n","n","n"]}],"f":[false,"n"],"focus":[false,"*"],"frame":[false,{"o":[{"l":"wide"},{"l":"full"},{"l":"medium"},{"l":"close"},{"l":"detail"},"n"]}],"from":[false,{"o":[{"l":"front"},{"l":"left"},{"l":"right"},{"l":"back"},{"l":"top"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}],"lens":[false,"n"],"look":[false,"*"],"roll":[false,"n"],"side":[false,{"o":[{"l":"left"},{"l":"right"},{"l":"up"},{"l":"down"},{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}]}]}}}]}]},"own":["ease","fade","follow","shake","skip","sky","to"]},"slab":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"holes":[false,{"a":{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}}],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"outline":[true,{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"wet":[false,"n"]},"own":["outline","depth","holes"],"shape":true},"smoke":{"at":1,"keys":{"at":[false,"n"],"color":[false,"s"],"for":[false,"n"],"seed":[false,"n"],"size":[false,"n"],"thick":[false,"n"]},"own":["at","color","for","seed","size","thick"]},"snow":{"at":1,"keys":{"against":[false,"*"],"bank":[false,"n"],"cell":[false,"n"],"cover":[false,"n"],"depth":[false,"n"],"least":[false,"n"],"lip":[false,"n"],"lumps":[false,"n"],"mat":[false,"*"],"melt":[false,"n"],"name":[false,"s"],"patch":[false,"n"],"press":[false,"*"],"seed":[false,"n"],"steep":[false,"n"]},"own":[]},"solid":{"keys":{"color":[false,{"a":{"o":[{"o":["%",{"t":["n","n","n"]}]},{"t":["n","n","n"]}]}}],"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"nrm":[false,{"a":{"t":["n","n","n"]}}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"pos":[true,{"a":{"t":["n","n","n"]}}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"tris":[true,{"o":[{"a":{"t":["n","n","n"]}},{"a":"n"}]}],"uv":[false,{"a":{"t":["n","n"]}}],"wet":[false,"n"]},"own":[],"shape":true},"splash":{"at":1,"keys":{"at":[false,{"o":["n",{"m":{"from":[false,"n"],"hit":[true,{"t":["*","*"]}],"nth":[false,"n"]}}]}],"dir":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"fine":[false,"n"],"into":[false,{"m":{"name":[true,"s"]}}],"liquid":[false,{"o":[{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]},{"m":{"clarity":[false,"n"],"cling":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"kind":[false,{"o":[{"l":"water"},{"l":"tea"},{"l":"wine"},{"l":"juice"},{"l":"milk"},{"l":"oil"},{"l":"honey"},{"l":"chocolate"},{"l":"paint"}]}],"mat":[false,"*"],"tension":[false,"n"],"viscosity":[false,"n"]}}]}],"liters":[false,"n"],"name":[false,"s"],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"seed":[false,"n"],"speed":[false,"n"],"spread":[false,"n"],"volume":[false,"n"]},"own":["at","dir","fine","into","liquid","liters","name","of","seed","speed","spread","volume"]},"stone":{"at":0,"keys":{"block":[false,{"t":["n","n","n"]}],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"dark":[false,{"o":["%",{"t":["n","n","n"]}]}],"dye":[false,{"o":["%",{"t":["n","n","n"]}]}],"fan":[false,"n"],"fill":[false,"n"],"flow":[false,"n"],"gap":[false,"n"],"grit":[false,"n"],"hairs":[false,"n"],"net":[false,"n"],"pale":[false,{"o":["%",{"t":["n","n","n"]}]}],"rust":[false,{"o":["%",{"t":["n","n","n"]}]}],"seed":[false,"n"],"shard":[false,"n"],"strands":[false,"n"],"thread":[false,"n"],"twigs":[false,"n"],"vein":[false,"n"]},"own":[]},"surface":{"keys":{"cap":[false,"b"],"closeU":[false,"b"],"closeV":[false,"b"],"crease":[false,"n"],"float":[false,"b"],"fn":[true,"fn"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"thick":[false,"n"],"through":[false,"b"],"u":[false,"n"],"v":[false,"n"],"wet":[false,"n"]},"own":["fn","u","v","closeU","closeV","cap","thick"],"shape":true},"sweep":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"path":[true,"*"],"profile":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},{"o":[{"l":"ogee"},{"l":"bead"},{"l":"cove"},{"l":"chamfer"},{"l":"bullnose"},{"l":"ovolo"},{"l":"astragal"},{"l":"step"},{"l":"fillet"},{"l":"scotia"}]}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[false,{"o":["n",{"t":["n","n"]}]}],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"]},"own":["path","profile","size","loop","up"],"shape":true},"torus":{"keys":{"crease":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"radius":[true,"n"],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"tube":[true,"n"],"wet":[false,"n"]},"own":["radius","tube"],"shape":true},"tube":{"keys":{"crease":[false,"n"],"curve":[false,"b"],"flat":[false,"n"],"float":[false,"b"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"lift":[false,"n"],"loop":[false,"b"],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"over":[false,"*"],"path":[true,{"o":[{"a":"*"},{"m":{"closed":[true,"b"],"length":[true,"n"],"normal":[true,{"t":["n","n","n"]}],"points":[true,{"a":{"t":["n","n","n"]}}],"rim":[true,{"a":{"t":["n","n","n"]}}],"span":[true,"n"]}}]}],"radius":[false,{"o":["n",{"a":"n"}]}],"round":[false,{"o":["n",{"l":false}]}],"sag":[false,"n"],"scale":[false,{"o":["n",{"a":{"o":["n",{"t":["n","n"]}]}}]}],"section":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"segs":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"through":[false,"b"],"to":[false,{"o":[{"a":{"o":[{"t":["n","n"]},{"m":{"at":[true,{"t":["n","n"]}],"round":[false,"n"]}}]}},"n",{"t":["n","n"]}]}],"twist":[false,"n"],"up":[false,{"t":["n","n","n"]}],"wet":[false,"n"]},"own":["path","radius","loop","section","scale","twist","to"],"shape":true},"tune":{"at":1,"keys":{"max":[true,"n"],"min":[true,"n"],"step":[false,"n"],"value":[true,"n"]},"own":["max","min","step","value"]},"variation":{"at":0,"keys":{"color":[false,"n"],"position":[false,"n"],"rotation":[false,"n"],"roughness":[false,"n"],"scale":[false,"n"],"seed":[false,"n"]},"own":["color","position","rotation","roughness","scale","seed"]},"water":{"at":2,"keys":{"*":[false,"*"],"clear":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"depth":[false,"n"],"flow":[false,{"m":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]}}],"foam":[false,"n"],"rough":[false,"n"],"seed":[false,"n"],"spray":[false,"n"]},"own":["clear","color","depth","flow","foam","rough","seed","spray"]},"wear":{"at":1,"keys":{"amount":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"width":[false,"n"]},"own":["amount","color","width"]},"wet":{"at":1,"keys":{"amount":[false,"n"],"at":[false,"n"],"dry":[false,"n"],"soak":[false,"n"],"until":[false,"n"]},"own":["amount","at","dry","soak","until"]},"wind":{"at":0,"keys":{"back":[false,"n"],"down":[false,"n"],"front":[false,"n"],"left":[false,"n"],"ownLeft":[false,"n"],"ownRight":[false,"n"],"right":[false,"n"],"up":[false,"n"]},"own":[]},"wood":{"at":0,"keys":{"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"contrast":[false,"n"],"log":[false,"n"],"pore":[false,"n"],"ray":[false,"n"],"red":[false,"n"],"ring":[false,"n"],"seed":[false,"n"],"streak":[false,"n"],"vary":[false,"n"],"wave":[false,"n"]},"own":[]},"words":{"keys":{"crease":[false,"n"],"depth":[false,"n"],"float":[false,"b"],"font":[false,"s"],"grain":[false,{"o":[{"o":[{"l":"top"},{"l":"bottom"},{"l":"left"},{"l":"right"},{"l":"front"},{"l":"back"}]},{"t":["n","n","n"]},{"l":"along"}]}],"grow":[false,"*"],"key":[false,{"o":["s","n"]}],"mat":[false,"*"],"noise":[false,{"o":["n",{"m":{"amount":[true,"n"],"freq":[false,"n"],"octaves":[false,"n"],"seed":[false,"n"]}}]}],"of":[false,{"o":["s",{"m":{"*":[false,"*"],"bounce":[false,"n"],"breaks":[false,"n"],"clarity":[false,"n"],"color":[false,{"o":["%",{"t":["n","n","n"]}]}],"density":[false,"n"],"grip":[false,"n"],"like":[true,"s"],"soak":[false,"n"],"soft":[false,"n"],"tension":[false,"n"],"thin":[false,"n"],"viscosity":[false,"n"]}}]}],"round":[false,{"o":["n",{"l":false}]}],"segs":[false,"n"],"size":[false,"n"],"sym":[false,"*"],"tags":[false,{"o":["s",{"a":"s"}]}],"text":[true,"s"],"through":[false,"b"],"wet":[false,"n"]},"own":["text","size","depth","font"],"shape":true}};
+K.packs = {
+ "realistic": {
+  "api": 1,
+  "title": "Realistic",
+  "note": "path traced, large soft key, shallow focus, film response",
+  "light": {"lamps": [{"from": {"left": 58, "up": 38}, "color": "#ffe6c8", "power": 3.1, "size": 13, "focus": 0.5}, {"from": {"right": 128, "up": 28}, "color": "#a9c4f0", "power": 1.5, "size": 16, "aspect": 1.6}, {"from": {"right": 50, "up": 16}, "color": "#8fa6c6", "power": 0.14, "size": 36}], "sky": {"top": "#59616e", "horizon": "#4a4744", "ground": "#2b2826", "strength": 0.62}, "floor": {"color": "#5d564f", "rough": 0.42, "shine": 0.7}, "back": {"top": "#26262a", "horizon": "#575049"}, "fog": 0.5, "blur": 0.012, "lens": 70, "glow": 3.4, "display": {"exposure": 0.95, "contrast": 1.36, "white": 12, "saturation": 1.1, "bloom": 0.05, "vignette": 0.3, "grain": 0.05}},
+  "shade": {"model": "trace"},
+  "params": {"warmth": {"value": 0, "min": -1, "max": 1, "note": "cool to warm", "to": "light.display.temp"}, "blur": {"value": 0.012, "min": 0, "max": 0.1, "note": "depth of field", "to": "light.blur"}, "exposure": {"value": 0.95, "min": 0.1, "max": 4, "to": "light.display.exposure"}},
+  "presets": {"daylight": {"light.sky.strength": 1.6, "light.back.top": "#8fb0d0", "light.back.horizon": "#dfe6ea", "light.floor.color": "#b9b4aa", "exposure": 0.62}}
+ },
+ "anime": {
+  "api": 1,
+  "title": "Anime",
+  "note": "flat light and shade with a hard edge, colored ink lines, painted sky",
+  "light": {"lamps": [{"from": {"left": 46, "up": 48}, "color": "#fff4e0", "power": 2, "size": 1}]},
+  "shade": {"model": "cel", "tones": 3, "simplify": 5, "chroma": 1.18, "light": 0.04, "gloss": 1, "metal": 1, "rim": 0.6, "rim_width": 3, "rim_color": "#fffaf0", "edge_warmth": 0.6},
+  "shadow": {"color": "#5b57d6", "tint": 0.42, "dark": 0.74, "deep": 0.82, "edge": 0.1, "soft": 0.012, "contact": 0.5, "reach": 0.1},
+  "line": {"width": 2.3, "color": "#1c1626", "inner": 0.55, "crease": 40, "wobble": 0.28, "light": 0.7, "trace": 0.6},
+  "back": {"top": "#3f8fe0", "horizon": "#cfeefa", "floor": "#f6efe2", "clouds": 0.8, "cloud": "#ffffff", "cloud_shade": "#b9d6f2", "pool": 1.5, "pool_shade": 0.3, "pool_turn": 24},
+  "post": [{"pass": "bloom", "amount": 0.28, "at": 0.72, "radius": 16}, {"pass": "grade", "shadows": "#3c4ac8", "highlights": "#ffe2b0", "split": 0.06, "contrast": 1.02}],
+  "params": {"line": {"value": 2.3, "min": 0, "max": 8, "note": "ink line width in pixels at 720p", "to": "line.width"}, "shade": {"value": 0.7, "min": 0.3, "max": 1, "note": "brightness of the shaded side", "to": "shadow.dark"}, "clouds": {"value": 0.8, "min": 0, "max": 1, "to": "back.clouds"}, "windowlight": {"value": 0.3, "min": 0, "max": 1, "note": "shade around the window light on the floor; 0 removes it", "to": "back.pool_shade"}, "glow": {"value": 0.28, "min": 0, "max": 1, "to": "post.bloom.amount"}},
+  "presets": {"dusk": {"back.top": "#4a4a9e", "back.horizon": "#ffb98a", "back.floor": "#f0c8a8", "back.cloud": "#ffd9b8", "back.cloud_shade": "#b277a8", "shadow.color": "#5a2f8a", "shadow.tint": 0.5, "shade": 0.58, "glow": 0.45, "light.lamps": [{"from": {"left": 78, "up": 20}, "color": "#ffc890", "power": 2, "size": 1}]}, "plain": {"clouds": 0, "back.top": "#f4f1ea", "back.horizon": "#f4f1ea", "back.floor": "#f4f1ea", "back.pool": 0}}
+ },
+ "illustration": {
+  "api": 1,
+  "title": "Illustration",
+  "note": "gouache strokes over a loose wash on toothed paper, pencil contours",
+  "light": {"lamps": [{"from": {"left": 52, "up": 46}, "color": "#fff0d8", "power": 2, "size": 8}]},
+  "shade": {"model": "paint", "tones": 5, "simplify": 3, "chroma": 1.06, "steps": 3, "warm": "#f2c883", "unify": 0.08, "brush": 1, "detail": 1, "jitter": 1, "hold": 3},
+  "shadow": {"color": "#4d5386", "dark": 0.44, "strength": 0.72, "spread": 0.09, "reach": 0.3},
+  "line": {"width": 1.7, "color": "#3a2a2b", "inner": 0.7, "crease": 34, "wobble": 0.6, "light": 0.9, "strength": 0.8, "loose": 1},
+  "back": {"paper": "#f3ead9", "wash": "#b9d0cc", "wash2": "#eccba0", "strength": 0.75, "room": 1.35, "grain": 1, "tooth": 1},
+  "params": {"brush": {"value": 1, "min": 0.3, "max": 3, "note": "stroke size", "to": "shade.brush"}, "detail": {"value": 1, "min": 0, "max": 2, "note": "how much is worked out with the small brush", "to": "shade.detail"}, "pencil": {"value": 0.8, "min": 0, "max": 1, "to": "line.strength"}, "wash": {"value": 0.75, "min": 0, "max": 1, "note": "strength of the background wash", "to": "back.strength"}},
+  "presets": {"sketch": {"wash": 0.35, "detail": 0.2, "brush": 1.6, "pencil": 1, "line.loose": 2.2}, "night": {"back.wash": "#4f6a9a", "back.wash2": "#6a5a8e", "shadow.color": "#2b3160", "shade.warm": "#b8c4f0", "wash": 1}}
+ }
+};
+K.matters = {
+  "numbers": {
+    "density": [10, 23000, "kg/m³", "cork 240, water 1000, steel 7850"],
+    "soft": [0, 1, "", "stone 0, eraser 0.3, jelly 0.7; cloth: canvas 0.2, silk 0.9"],
+    "grip": [0, 2, "", "ice 0.03, wood 0.4, rubber 0.9"],
+    "bounce": [0, 0.98, "", "clay 0, wood 0.3, a bouncy ball 0.9"],
+    "breaks": [0.1, 100, "m/s", "glass 2, ceramic 2.5, stone 9"],
+    "soak": [0, 30, "times its own weight of water", "glass 0, wood 0.2, towel 4"],
+    "thin": [0.00005, 0.02, "m, for cloth", "silk 0.0002, cotton 0.0005, leather 0.0015"],
+    "viscosity": [0.0001, 1000, "Pa s", "water 0.001, oil 0.08, honey 9"],
+    "tension": [0, 0.5, "N/m", "soap 0.025, water 0.072"],
+    "cling": [0, 4, "", "water 1, honey 2"]
+  },
+  "later": ["returns", "dents", "tears", "sticks", "packs", "grain", "melts", "cooks", "burns", "oily"],
+  "rows": {
+    "wood": { "mat": "oak", "density": 650, "grip": 0.4, "bounce": 0.3, "soak": 0.2 },
+    "oak": { "like": "wood", "density": 720 },
+    "walnut": { "like": "wood", "mat": "walnut", "density": 640 },
+    "maple": { "like": "wood", "mat": "maple", "density": 700 },
+    "pine": { "like": "wood", "mat": "pine", "density": 500 },
+    "cherry": { "like": "wood", "mat": "cherry", "density": 580 },
+    "mahogany": { "like": "wood", "mat": "mahogany", "density": 600 },
+    "teak": { "like": "wood", "mat": "teak" },
+    "ash": { "like": "wood", "mat": "ash", "density": 690 },
+    "birch": { "like": "wood", "mat": "birch" },
+    "ebony": { "like": "wood", "mat": "ebony", "density": 1100 },
+    "cork": { "skin": { "color": "#c9975c", "rough": 0.9 }, "density": 240, "grip": 0.6, "bounce": 0.4 },
+    "stone": { "mat": "stone", "density": 2600, "grip": 0.6, "bounce": 0.2, "breaks": 9, "soak": 0.03 },
+    "marble": { "like": "stone", "mat": "marble", "density": 2700, "grip": 0.4 },
+    "granite": { "like": "stone", "mat": "granite", "with": { "grain": 8 }, "density": 2700, "grip": 0.45 },
+    "concrete": { "like": "stone", "mat": "concrete", "density": 2300 },
+    "terrazzo": { "like": "stone", "mat": "terrazzo", "density": 2400, "grip": 0.4 },
+    "terracotta": { "like": "ceramic", "mat": "terracotta", "density": 1900, "grip": 0.5, "soak": 0.1 },
+    "ceramic": { "mat": "ceramic", "density": 2400, "grip": 0.35, "bounce": 0.2, "breaks": 2.5 },
+    "glass": { "mat": "glass", "density": 2500, "grip": 0.3, "bounce": 0.2, "breaks": 2 },
+    "frostedGlass": { "like": "glass", "mat": "frostedGlass" },
+    "gem": { "mat": "gem", "density": 3500, "grip": 0.2, "bounce": 0.4 },
+    "pearl": { "mat": "pearl", "density": 2700, "grip": 0.2, "bounce": 0.5 },
+    "steel": { "mat": "steel", "density": 7850, "grip": 0.35, "bounce": 0.3 },
+    "chrome": { "like": "steel", "mat": "chrome", "grip": 0.25 },
+    "carPaint": { "like": "steel", "mat": "carPaint" },
+    "gold": { "like": "steel", "mat": "gold", "density": 19300, "bounce": 0.1 },
+    "silver": { "like": "steel", "mat": "silver", "density": 10500, "bounce": 0.1 },
+    "brass": { "like": "steel", "mat": "brass", "density": 8500 },
+    "copper": { "like": "steel", "mat": "copper", "density": 8900, "bounce": 0.2 },
+    "plastic": { "mat": "plastic", "density": 1100, "grip": 0.35, "bounce": 0.4 },
+    "bone": { "skin": { "color": "#e9dfc8", "rough": 0.55 }, "density": 1800, "grip": 0.4, "bounce": 0.3 },
+    "wax": { "skin": { "color": "#efe4cc", "rough": 0.5, "soft": 1 }, "density": 900, "grip": 0.3, "bounce": 0.1 },
+    "ice": { "mat": "ice", "density": 917, "grip": 0.03, "bounce": 0.2, "breaks": 3 },
+    "rubber": { "mat": "rubber", "density": 1100, "soft": 0.3, "grip": 0.9, "bounce": 0.8 },
+    "foam": { "skin": { "color": "#e8e2cf", "rough": 1 }, "density": 40, "soft": 0.75, "grip": 0.7, "bounce": 0.2, "soak": 20 },
+    "jelly": { "mat": "jelly", "density": 1050, "soft": 0.7, "grip": 0.4, "bounce": 0.25 },
+    "flesh": { "skin": { "color": "#d99a80", "rough": 0.6, "soft": 0.6 }, "density": 1050, "soft": 0.6, "grip": 0.6, "bounce": 0.15, "soak": 0.05 },
+    "cotton": { "mat": "linen", "density": 400, "soft": 0.7, "grip": 0.5, "thin": 0.0005, "soak": 4 },
+    "linen": { "like": "cotton", "soft": 0.6 },
+    "denim": { "like": "cotton", "mat": "denim", "soft": 0.4, "thin": 0.001 },
+    "wool": { "like": "cotton", "mat": "wool", "density": 300, "thin": 0.001 },
+    "silk": { "like": "cotton", "mat": "silk", "soft": 0.9, "grip": 0.25, "thin": 0.0002, "soak": 1 },
+    "satin": { "like": "silk", "mat": "satin", "soft": 0.85 },
+    "velvet": { "like": "cotton", "mat": "velvet", "with": { "deep": 0.5 }, "density": 350, "soft": 0.75, "grip": 0.6, "thin": 0.001 },
+    "leather": { "like": "cotton", "mat": "leather", "density": 900, "soft": 0.3, "thin": 0.0015, "soak": 0.5 },
+    "suede": { "like": "leather", "mat": "suede", "soft": 0.45, "grip": 0.7 },
+    "paper": { "like": "cotton", "mat": "paper", "density": 800, "soft": 0.1, "grip": 0.35, "thin": 0.0001, "soak": 1 },
+    "leaf": { "like": "paper", "skin": { "color": "#6f8a45", "rough": 0.7, "two_sided": true }, "soft": 0.4, "thin": 0.0002, "soak": 0 },
+    "hemp": { "skin": { "color": "#b79a6b", "rough": 0.9 }, "density": 900, "soft": 0.9, "grip": 0.6, "soak": 1 },
+    "water": { "skin": { "tint": "#f2fbff", "clarity": 1.2 }, "density": 1000, "viscosity": 0.001, "tension": 0.072, "cling": 1 },
+    "tea": { "like": "water", "skin": { "tint": "#d98a3a", "clarity": 0.06 } },
+    "wine": { "like": "water", "skin": { "tint": "#8c0f2a", "clarity": 0.012 } },
+    "juice": { "like": "water", "skin": { "color": "#f29a1f", "rough": 0.12, "soft": 1.2, "soft_color": "#ffb13d", "coat": 1 }, "viscosity": 0.003 },
+    "milk": { "like": "water", "skin": { "color": "#f7f1e4", "rough": 0.15, "soft": 1.2, "soft_color": "#fff0d8", "coat": 1 }, "density": 1030, "viscosity": 0.002, "tension": 0.05 },
+    "soap": { "like": "water", "skin": { "tint": "#eef6f4", "clarity": 0.4 }, "tension": 0.025 },
+    "oil": { "like": "water", "skin": { "tint": "#e3b53a", "clarity": 0.05, "ior": 1.47 }, "density": 920, "viscosity": 0.08, "tension": 0.032 },
+    "honey": { "like": "water", "skin": { "tint": "#d98a14", "clarity": 0.018, "ior": 1.49 }, "density": 1420, "viscosity": 9, "tension": 0.07, "cling": 2 },
+    "chocolate": { "like": "water", "skin": { "color": "#3a1c0f", "rough": 0.2, "coat": 0.8 }, "density": 1200, "viscosity": 2.5, "tension": 0.05, "cling": 1.6 },
+    "paint": { "like": "water", "skin": { "color": "#2f6fb0", "rough": 0.18, "coat": 1 }, "density": 1300, "viscosity": 0.6, "tension": 0.035, "cling": 1.6 },
+    "ink": { "like": "water", "skin": { "tint": "#101a3a", "clarity": 0.002 } },
+    "glue": { "like": "water", "skin": { "color": "#f2efe6", "rough": 0.2, "coat": 1 }, "density": 1100, "viscosity": 5, "cling": 2 }
+  }
+};
 "use strict";
 (() => {
   const V = {
@@ -635,7 +753,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   const WORDS = { left: X, right: [-1, 0, 0], up: Y, top: Y, down: [0, -1, 0], bottom: [0, -1, 0], front: Z, back: [0, 0, -1], ownLeft: [-1, 0, 0], ownRight: X };
   const wordsOf = (o, who, skip = []) => Object.entries(o ?? {}).filter(([k, v]) => v !== undefined && !skip.includes(k)).map(([k, v]) => {
-    if (!WORDS[k]) throw new Error(who + " does not recognize " + k + ". Directions: left, right, up, down, front, back (as seen facing the part). Use ownLeft and ownRight for the character's left and right");
+    if (!WORDS[k]) throw new Error(who + " does not recognize " + k + K.like(k, Object.keys(WORDS)) + ". Directions: left, right, up, down, front, back (as seen facing the part). Use ownLeft and ownRight for the character's left and right");
     return [k, WORDS[k], v];
   });
   const amount = (v, half, who) => {
@@ -764,6 +882,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       this.kind = kind;
       this.spec = spec;
       if (opts.key !== undefined || opts.tags !== undefined) opts = K.identify(this, opts);
+      if (opts.of !== undefined) opts = K.madeOf(this, opts);
       this.opts = opts.mat != null ? { ...opts, mat: K.worned(this, opts.mat) } : opts;
       this.stretch = [1, 1, 1];
       this.size = 1;
@@ -796,6 +915,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       return this;
     }
     local() {
+      if (this.due) K.settle(this);
       if (this.fixed) return this.fixed;
       if (this.busy) throw new Error(say(this) + " has a circular placement dependency");
       this.busy = true;
@@ -833,9 +953,10 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       };
       const [f, top] = up(this, (q) => over.has(q));
       if (top === space) return f;
-      return Fr.then(Fr.inv(top ? up(space, (q) => q === top)[0] : space.world()), f);
+      return Fr.then(Fr.inv(up(space, (q) => q === top)[0]), f);
     }
     sup(d) {
+      if (this.due) K.settle(this);
       return K.tab(this, K.guess ? "g" : "s", d, (p) => p.wide(d));
     }
     wide(d) {
@@ -863,7 +984,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     }
     adopt(list, who) {
       for (const k of K.flat(list)) {
-        if (!(k instanceof Piece)) throw new Error(who + " accepts only parts");
+        if (!(k instanceof Piece)) throw new Error(who + " accepts only parts" + (K.recipeOf(k) ? ", but this is a " + K.recipeOf(k).title + " recipe. Place it first: recipe.between(a, b), recipe.support(at), or region.fit(recipe)" : ""));
         if (k.parent) throw new Error(say(k) + " already belongs to " + say(k.parent) + ". A part can belong to only one group");
         if (k.fixed && !k.parent) k.fixed = null;
         k.parent = this;
@@ -885,7 +1006,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       if (this.ids) throw new Error(say(this) + " is already built. Set the material before building");
       K.touch(this);
       K.wear(this, mat);
-      if (this.shell || this.spec.chain) this.kids[0].look(K.stockOf(mat) ? this.opts.mat : mat);
+      if (this.husk || this.spec.chain) this.kids[0].look(K.stockOf(mat) ? this.opts.mat : mat);
       return this;
     }
     noise(o) {
@@ -900,7 +1021,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
         this.opts.round = r;
         return this;
       }
-      const core = this.shell ? this.kids[0] : this, back = (d) => (this.shell ? Fr.dirBack(core.local(), d) : d);
+      const core = this.husk ? this.kids[0] : this, back = (d) => (this.husk ? Fr.dirBack(core.local(), d) : d);
       if (!["box", "extrude", "cylinder"].includes(core.kind)) throw new Error(say(this) + " cannot select edges: only box, cyl, cone, plate and slab accept a second round argument");
       const all = [].concat(where), odd = all.find((w) => w !== "upright" && !WORDS[w]);
       if (odd) throw new Error(say(this) + " round does not recognize " + odd + ". Use \"top\", \"bottom\", \"front\", \"back\", \"left\" or \"right\" for edges around a face, \"upright\" for vertical edges, or a list like [\"top\", \"upright\"]");
@@ -917,8 +1038,9 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
         if (opts !== undefined) {
           const value = opts?.value, unit = what === "rail" ? " m" : " degrees";
           if (!opts || typeof opts !== "object" || Array.isArray(opts) || !Number.isFinite(value) || !(range[0] <= value && value <= range[1])) throw new Error(say(this) + " " + what + " expects {value: initialValue} as the third argument, in the range " + range.join(" … ") + unit);
-          if (this.seal || K.under(this) || this.held || this.mated || this.guest || this.flip) throw new Error(say(this) + " " + what + ": initial position requires an unsealed, unassembled, unmirrored standalone part");
+          if (this.held || this.mated || this.guest) throw new Error(say(this) + " " + what + ": initial position requires a part outside assemble");
           joint.value = value;
+          if (value !== API.clamp(0, ...range)) this.afloat = true;
           joint.range = [range[0], range[1]];
         }
       }
@@ -966,7 +1088,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       if (o) return K.identify(this.clone(name), o, true);
       if (K.sealed(this)) return Object.assign(K.again(this), { name: name ?? this.name, key: undefined, frozen: this.frozen, tagged: this.tagged, size: this.size, flip: this.flip, how: this.how, nudges: [...this.nudges], afloat: this.afloat, through: this.through });
       const c = new Piece(name ?? this.name, this.kind, this.spec, { ...this.opts });
-      Object.assign(c, { frozen: this.frozen, stretch: this.stretch, size: this.size, flip: this.flip, how: this.how, nudges: [...this.nudges], path: this.path, soft: this.soft, game: this.game, unit: this.unit, own: this.own, redo: this.redo, asis: this.asis, scan: this.scan, taken: this.taken, stood: this.stood, raw: this.raw, born: this.born, afloat: this.afloat, through: this.through, crew: this.crew, zones: this.zones, laid: this.laid, tagged: this.tagged, wiring: this.wiring, born: this.born });
+      Object.assign(c, { frozen: this.frozen, stretch: this.stretch, size: this.size, flip: this.flip, how: this.how, nudges: [...this.nudges], path: this.path, soft: this.soft, game: this.game, unit: this.unit, own: this.own, redo: this.redo, asis: this.asis, scan: this.scan, taken: this.taken, stood: this.stood, raw: this.raw, born: this.born, afloat: this.afloat, through: this.through, crew: this.crew, zones: this.zones, laid: this.laid, tagged: this.tagged, wiring: this.wiring, born: this.born, ...(this.of && { of: this.of, phys: this.phys, woven: this.woven }) });
       if (this.kids.length) {
         const map = new Map();
         for (const k of this.kids) {
@@ -977,6 +1099,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
           d.how = () => f;
           d.nudges = [];
           d.size = 1;
+          d.rest = f.s;
           d.flip = false;
           map.set(k, d);
           d.parent = c;
@@ -1007,6 +1130,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     find(space) {
       const p = this.piece;
       if (this.end !== undefined) return this.onPath(space);
+      if (!this.sky && !this.turns.length && !Object.keys(this.off).length && K.featured(p)) return K.onPlane(this, space);
       const f = p.seen(space);
       let d = this.sky ? Fr.dirBack(f, Y) : this.d;
       for (const [a, deg] of this.turns) {
@@ -1021,9 +1145,9 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     }
     onPath(space) {
       let p = this.piece;
-      while (p.shell) p = p.kids[0];
+      while (p.husk) p = p.kids[0];
       p = K.core(p);
-      if (K.warped(this.piece)) throw new Error(say(this.piece) + ": tip, root and along are unreliable after bending or wrapping. Use surface or closestPoint");
+      if (K.bent(this.piece)) throw new Error(say(this.piece) + ": tip, root and along are unreliable after bending or wrapping. Use surface or closestPoint");
       const f = p.seen(space), { at, along, r } = K.walk(p, this.end);
       const dir = V.norm(Fr.dir(f, along));
       return { p: Fr.point(f, at), n: this.end >= 1 ? dir : this.end <= 0 ? neg(dir) : Y, m: [Fr.dir(f, X), Fr.dir(f, Y), Fr.dir(f, Z)], who: p, r: r * f.s, line: true };
@@ -1277,15 +1401,16 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return [one];
   };
 
+  K.castOn = (whole, rays) => {
+    const piece = K.now(whole);
+    const ask = piece.kind === "mesh" && piece.stretch.every((k) => k === 1) ? { ids: [K.source(piece)], rays } : K.crisp(piece) ? { ids: [K.bare(piece)], rays } : { parts: K.parts(piece, Fr.ID).map((p) => ({ ...p, mat: undefined })), blend: K.blendOf(piece), rays };
+    return K.feel(ask).map((h) => h && { p: h.slice(0, 3), n: h.slice(3, 6) });
+  };
   K.probe = (piece, d, off, asked) => K.tab(piece, asked ? "P" : "p", [d, off], (p) => seekOn(p, d, off, asked));
   const seekOn = (whole, d, off, asked) => {
     const piece = K.now(whole), mid = piece.mid;
     const start = (o) => V.add(V.add(mid, o), V.mul(d, piece.sup(d) - V.dot(mid, d) + 0.05 * (piece.sup(d) + piece.sup(neg(d))) + 0.001));
-    const cast = (os) => {
-      const rays = os.map((o) => [...start(o), ...neg(d)]);
-      const ask = piece.kind === "mesh" && piece.stretch.every((k) => k === 1) ? { ids: [K.source(piece)], rays } : K.crisp(piece) ? { ids: [K.bare(piece)], rays } : { parts: K.parts(piece, Fr.ID).map((p) => ({ ...p, mat: undefined })), blend: K.blendOf(piece), rays };
-      return K.feel(ask).map((h) => h && { p: h.slice(0, 3), n: h.slice(3) });
-    };
+    const cast = (os) => K.castOn(piece, os.map((o) => [...start(o), ...neg(d)]));
     const [one] = cast([off]);
     if (one && !(asked && V.dot(one.n, d) < 0.9995 && V.dot(one.n, d) > 0.2)) return one;
     const [, u, w] = Fr.basis(d, Math.abs(d[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0]).map((_, i, m) => m[[1, 0, 2][i]]);
@@ -1332,7 +1457,9 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const pathOf = (piece, raw) => {
     let done = null;
     piece.raw = raw;
+    piece.resetPath = () => { done = null; };
     const pinned = raw.some((x) => !Array.isArray(x));
+    if (pinned) K.depend(piece, raw.filter((x) => !Array.isArray(x)));
     piece.pinned = pinned;
     piece.path = () => {
       if (done) return done;
@@ -1358,7 +1485,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   K.drape = (piece, f) => {
     const who = K.flat(piece.opts.over);
-    who.forEach((w) => K.links.push([piece, w]));
+    who.forEach((w) => { K.links.push([piece, w]); K.depend(piece, w); });
     const drawn = piece.drawn ??= piece.path;
     const space = piece.parent, gap = piece.opts.lift ?? (piece.spec.flat ?? 1) * most(list(piece.spec.r), (r) => r) + 0.001;
     const gapped = [], step = most(list(piece.spec.r), (r) => r) * 0.6;
@@ -1411,8 +1538,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   const known = (title, name, o, own) => {
     if (K.defs?.[title]) return;
-    const odd = Object.keys(o).find((k) => !COMMON.includes(k) && !own.includes(k));
-    if (odd) throw new Error(title + (name ? " " + name : "") + " does not recognize " + odd + ". Options: " + [...own, ...COMMON].join(", "));
+    K.known(o, [...own, ...COMMON], title + (name ? " " + name : ""));
   };
   const positive = (v, who) => {
     if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;
@@ -1611,7 +1737,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   });
   API.words = (name, str, o = {}) => {
     const id = K.fresh("_" + name);
-    const how = { text: str, size: o.size ?? 0.1, depth: o.depth ?? 0.02, font: o.font, align: "center" };
+    const how = { text: str, size: o.size ?? 0.1, depth: o.depth ?? 0.02, font: o.font, align: "center", steps: K.detail > 1 ? Math.max(2, Math.round(6 / Math.sqrt(K.detail))) : undefined };
     return Object.assign(new Piece(name, "mesh", { id }, o), { own: true, redo: ["mesh.text", how] });
   };
 })();
@@ -1687,7 +1813,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const space = piece.parent;
     const a = spot.find(space);
     a.space = space;
-    if (spot.sky && !o.follow && !spot.turns.length && !Object.keys(spot.off).length) a.n = Y;
+    const level = () => ["box", "extrude", "cylinder"].includes(K.core(spot.piece).kind) && V.dot(new Spot(spot.piece, Y, { sky: true }).find(space).n, Y) > 0.999;
+    if (spot.sky && !o.follow && !spot.turns.length && (!Object.keys(spot.off).length || V.dot(a.n, Y) < 0.999 && level())) a.n = Y;
     const n = a.n, flatTop = (V.dot(n, Y) > 0.82 || a.line) && !o.follow;
     const y = flatTop && !(spot instanceof ContourPoint) ? Y : n;
     let z = flatTop || spot instanceof ContourPoint ? a.m[2] : V.flat(neg(Y), n);
@@ -1712,6 +1839,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (!Array.isArray(x)) return me.pin(x, { by, ...o });
     const p = K.vec(x, K.say(me) + " position");
     me.meant(o);
+    Object.assign(me, { base: undefined, placement: undefined, placementData: undefined, wiring: undefined });
     return me.place((q) => pose(q, o, Y, Z, K.grip(q, o, () => (by === "center" ? q.mid : q.foot(Y))), p, [0, 0, 0]), "reposition");
   };
   const at = (x, dflt, o) => {
@@ -1793,7 +1921,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       this.open("move");
       const v = K.offset(o, () => 0, K.say(this) + " shift");
       K.touch(this.parent);
-      this.nudges.push((f) => ({ ...f, t: V.add(f.t, v) }));
+      this.nudges.push(Object.assign((f) => ({ ...f, t: V.add(f.t, v) }), { data: { shift: o } }));
       return this;
     },
     lay(to, spin = 0) {
@@ -1803,7 +1931,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const m = Fr.basis(d, Math.abs(d[1]) > 0.9 ? Z : [0, -1, 0]);
       this.how = (_, f) => ({ ...f, m: spin ? Fr.basis(d, V.turn(m[2], d, spin)) : m });
       const g = K.make(this.name, "group", { blend: 0 }, {}).adopt([this], "lay");
-      g.shell = true;
+      g.husk = true;
       g.laid = m;
       return g;
     },
@@ -1843,25 +1971,33 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   }
   API.ground = Object.freeze({ toString: () => "ground" });
   const groupSlots = new WeakMap();
+  (K.keyed ??= []).push(Object.assign(groupSlots, { carry() {} }));
   K.groupSlot = (child) => groupSlots.get(child);
   API.group = (name, list, o = {}) => {
     if (typeof name !== "string") throw new Error("group expects a name first: group(\"hat\", [brim, crown])");
-    const { spots, slots, ...opts } = o, p = K.make(name, "group", {}, opts).adopt(list, "group");
-    if (!p.kids.length) throw new Error("group(\"" + name + "\") contains no parts");
-    if (slots !== undefined) {
-      if (!slots || typeof slots !== "object" || !(K.record(slots) || Object.getPrototypeOf(slots) === null))
-        throw new Error("Use group slots like { handle: pull }");
-      const names = new Map();
-      for (const [key, child] of Object.entries(slots)) {
-        if (!key.trim()) throw new Error("Group slot names cannot be empty");
-        if (!(child instanceof Piece) || child.parent !== p || !p.kids.includes(child))
-          throw new Error("group slots." + key + " requires a direct child of this group");
-        if (names.has(child)) throw new Error("A group part cannot have both slots " + names.get(child) + " and " + key);
-        names.set(child, key);
-      }
-      for (const [child, key] of names) groupSlots.set(child, { name: key, kids: p.kids });
+    const { spots, slots, ...opts } = o, p = K.make(name, "group", {}, opts), at = K.all.length - 1;
+    try {
+      p.adopt(list, "group");
+    } catch (e) {
+      K.all.splice(at, 1);
+      throw e;
     }
+    if (!p.kids.length) throw new Error("group(\"" + name + "\") contains no parts");
+    if (slots !== undefined) K.slotGroup(p, slots);
     return K.hooks(p, spots);
+  };
+  K.slotGroup = (p, slots) => {
+    if (!slots || typeof slots !== "object" || !(K.record(slots) || Object.getPrototypeOf(slots) === null))
+      throw new Error("Use group slots like { handle: pull }");
+    const names = new Map();
+    for (const [key, child] of Object.entries(slots)) {
+      if (!key.trim()) throw new Error("Group slot names cannot be empty");
+      if (!(child instanceof Piece) || child.parent !== p || !p.kids.includes(child))
+        throw new Error("group slots." + key + " requires a direct child of this group");
+      if (names.has(child)) throw new Error("A group part cannot have both slots " + names.get(child) + " and " + key);
+      names.set(child, key);
+    }
+    for (const [child, key] of names) groupSlots.set(child, { name: key, kids: p.kids });
   };
   API.both = (fn) => {
     const one = (side) => {
@@ -1876,8 +2012,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const spread = (title, own, o, fn, old) => {
     if (typeof o === "number") K.renamed(title, null, old, "(at, i) => …");
     if (typeof fn !== "function" || !o || typeof o !== "object") throw new Error(title + " expects " + title + "(" + K.lit(old) + ", (at, i) => part)");
-    const odd = Object.keys(o).find((k) => !own.includes(k));
-    if (odd) throw new Error(title + " does not recognize " + odd + ". Options: " + own.join(", "));
+    K.known(o, own, title);
     if (!(Number.isInteger(o.count) && o.count >= 0)) throw new Error(title + " count must be an integer (number of instances)");
     return o;
   };
@@ -1921,13 +2056,14 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       throw new Error("Interior row points have no surface and cannot use turn");
     }
   }
+  Object.assign(K, { RowPoint, ContourPoint, Inner });
   const rowPath = (x, label) => {
     const who = "row between " + label;
     if (x instanceof Piece) {
       let p = x;
-      while (p.shell) p = p.kids[0];
+      while (p.husk) p = p.kids[0];
       p = K.core(p);
-      if (K.warped(x) || (!p.path && p.kind !== "cylinder" && !K.longBoxes.has(p))) throw new Error(who + " must be an elongated part supporting along");
+      if (K.bent(x) || (!p.path && p.kind !== "cylinder" && !K.longBoxes.has(p))) throw new Error(who + " must be an elongated part supporting along");
       return (t) => x.along(t);
     }
     if (!Array.isArray(x) || x.length !== 2 || x[0] === undefined || x[1] === undefined) throw new Error(who + " must be [start, end] or an elongated part supporting along");
@@ -1983,7 +2119,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 
 "use strict";
 (() => {
-  const INNER = { weave: "For fabric use part.material = fabric({ thread: 1.6 }).cut()", fiber: "Use wood({ … }).cut(), bark({ … }).cut() or metal({ … }).cut().brush() for brushed metal. For other streaks use noise: [width, length]", grain: "Use hide({ grain: 1.4 }).cut() for leather or rock({ grain: 2 }).cut() for stone. For other spots use noise", crack: "Use bark({ … }).cut() for bark or rock({ … }).cut() for stone" }, OPEN = ["noise", "grid"], TILE = [...OPEN, ...Object.keys(INNER)], SHAPES = [...OPEN, "drip"], PLACE = ["top", "foot", "hollow", "edge"];
+  const INNER = { weave: "For fabric use part.material = fabric({ thread: 1.6 }).cut()", fiber: "Use wood({ … }).cut(), bark({ … }).cut() or metal({ … }).cut().brush() for brushed metal. For other streaks use noise: [width, length]", grain: "Use hide({ grain: 1.4 }).cut() for leather or rock({ grain: 2 }).cut() for stone. For other spots use noise", crack: "Use bark({ … }).cut() for bark or rock({ … }).cut() for stone", hide: "Use hide({ grain: 1.4 }).cut() or mat.leather() for leather", cement: "Use mat.concrete() for concrete", ripple: "Use mat.water({ ripple: 0.5 }) for water" }, OPEN = ["noise", "grid"], TILE = [...OPEN, ...Object.keys(INNER)], SHAPES = [...OPEN, "drip"], PLACE = ["top", "foot", "hollow", "edge"];
   const WHOLE = { metal: "surf.metal", rough: "surf.rough", coat: "surf.coat", coat_rough: "surf.coat_rough", clear: "surf.transmit", ior: "surf.ior", soft: "surf.trans", aniso: "surf.aniso", coat_even: "surf.coat_even" }, TINT = { sheen: "surf.sheen", soft_color: "surf.trans_color" };
   const SPEC = ["name", "color", ...Object.keys(WHOLE), ...Object.keys(TINT), "alpha", "glow", "strand", "two_sided", "image", "on", "tile", "seed", "size", "each", "one", "game", "kind"], ONLY = { aniso: "For elongated highlights use metal({ … }).cut().brush() or fabric({ … }).cut().polish(0.9)", coat_even: "For an even clear coat use fabric({ … }).cut().coat()", twill: "Use fabric({ twill: 2 }) for twill" }, LAYER = ["color", "mix", "bump", "rough", "metal", "amount", "gap", "shift", "twill", "vary", "turn", "seed"];
   const PLAIN = { name: "默认", color: "#b9bab6", rough: 0.55 };
@@ -2020,6 +2156,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   const placed = (l) => PLACE.some((k) => l[k] !== undefined), tiled = (l) => TILE.includes(l.shape) && !placed(l);
   const lin = (c) => (typeof c === "string" ? [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2) : c);
+  K.linear = (c, who) => lin(color(c, who));
   const hush = (fn) => {
     const quiet = K.quiet;
     K.quiet = true;
@@ -2057,7 +2194,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const px = spec.size ?? (K.near ? Math.min(2048, K.side ?? 2048) : undefined);
     const build = (name, layers, plain) => {
       const r = call("tex.surface", { id: name, over, bricks: extra.some((l) => l.edge !== undefined) || undefined, color: plain ? undefined : spec.color, plain, rough: spec.rough ?? (over ? undefined : PLAIN.rough), metal: spec.metal, tile: spec.tile, reach, seed: plain ? spec.seed ?? 1 : seed, near: K.near, size: draft ? 512 : px, layers: layers.map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => !PLACE.includes(k)))) });
-      for (const f of draft ? [] : r?.faint ?? []) engine.call("__warn", "“" + id + "” layer " + f.shape + " will fade. Each tile spans " + r.tile.map((x) => +x.toFixed(3)).join(" × ") + " m; features below " + +f.finest_mm.toFixed(2) + " mm are not visible. Use tile: " + +f.tile_m.toFixed(3) + (f.because === f.layer ? "" : " or reduce the " + f.because_shape + " layer"));
+      for (const f of draft || spec.kind ? [] : r?.faint ?? []) engine.call("__warn", "“" + id + "” layer " + f.shape + " will fade. Each tile spans " + r.tile.map((x) => +x.toFixed(3)).join(" × ") + " m; features below " + +f.finest_mm.toFixed(2) + " mm are not visible. Use tile: " + +f.tile_m.toFixed(3) + (f.because === f.layer ? "" : " or reduce the " + f.because_shape + " layer"));
       return r;
     };
     const { "surf.rough": rough, "surf.metal": metal, ...rest } = set, both = { kind: spec.strand ? "hair" : undefined, two_sided: spec.two_sided ?? (spec.strand || undefined), game: spec.game };
@@ -2121,7 +2258,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (K.worn.has(from)) K.worn.set(id, K.worn.get(from));
   };
   const which = (p) => {
-    while (p.parent && (p.parent.kind === "csg" || p.parent.shell)) p = p.parent;
+    while (p.parent && (p.parent.kind === "csg" || p.parent.husk)) p = p.parent;
     const had = turns.get(p);
     if (had?.parent === p.parent) return had.k;
     let s = "";
@@ -2138,14 +2275,13 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   const nameOf = (spec, over) => spec.name ?? [over, spec.kind, spec.image, typeof spec.color === "string" ? spec.color : "", ...(spec.kind ? [] : [].concat(spec.on ?? [])).map((l) => SHAPES.find((s) => l?.[s] !== undefined) ?? "")].filter(Boolean).join(" ");
   K.surface = (spec, over) => {
-    const odd = Object.keys(spec).find((k) => !SPEC.includes(k) && !k.includes("."));
-    if (odd) throw new Error("Unknown look option " + odd + ". Options: " + SPEC.filter((k) => !["one", "kind", ...Object.keys(ONLY)].includes(k)).join(", "));
+    K.known(spec, [...SPEC, ...Object.keys(spec).filter((k) => k.includes("."))], "mat", "Options: " + SPEC.filter((k) => !["one", "kind", ...Object.keys(ONLY)].includes(k)).join(", "));
     if (spec.kind === undefined) {
       const no = Object.keys(ONLY).find((k) => spec[k] !== undefined);
       if (no) throw new Error("look does not support " + no + ": " + ONLY[no]);
-      [].concat(spec.on ?? []).forEach(open);
+      [].concat(spec.on ?? []).forEach((l, i) => { open(l, i); layer(l, i); });
     }
-    if (spec.color !== undefined && color(spec.color, "look") !== spec.color) spec = { ...spec, color: color(spec.color, "look") };
+    if (spec.color !== undefined) spec = { ...spec, color: color(spec.color, "mat") };
     if (spec.each !== undefined && !(plain(spec.each) && Object.entries(spec.each).every(([k, v]) => ["color", "rough"].includes(k) && v >= 0 && v < 1))) throw new Error("Use look each: { color: 0.1, rough: 0.1 } for per-part shade and roughness variation");
     const all = [].concat(spec.on ?? []);
     if (spec.game !== undefined && !(plain(spec.game) && Object.values(spec.game).every((v) => [v].flat().every(Number.isFinite)))) throw new Error("Use look game: { \"weave.size\": 0.0012 } with game shader parameter names and numeric values or arrays");
@@ -2160,7 +2296,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (!made.has(key)) {
       const id = K.unique(nameOf(spec, over) || "料");
       const now = seen(id, spec), on = [].concat(now.on ?? []);
-      known.set(id, { made: [spec, over], spot: on.some((l) => l.grain !== undefined || l.crack !== undefined) && !on.some((l) => ["fiber", "weave", "grid"].some((s) => l[s] !== undefined)), pic: spec.image !== undefined, tex: textured(now, over), fit: true, run: over ? undefined : on.some((l) => l.fiber !== undefined) && !on.some((l) => l.weave !== undefined || l.grid !== undefined), foot: on.some((l) => l.foot !== undefined), grid: over ? undefined : on.map(layer).find((l) => l.shape === "grid" && tiled(l) && l.turn === undefined), own: spec.each && [spec, over] });
+      known.set(id, { made: [spec, over], spot: on.some((l) => l.grain !== undefined || l.crack !== undefined || l.cement !== undefined) && !on.some((l) => ["fiber", "weave", "grid"].some((s) => l[s] !== undefined)), pic: spec.image !== undefined, tex: textured(now, over), fit: true, run: over ? undefined : on.some((l) => l.fiber !== undefined) && !on.some((l) => l.weave !== undefined || l.grid !== undefined), foot: on.some((l) => l.foot !== undefined), grid: over ? undefined : on.map(layer).find((l) => l.shape === "grid" && tiled(l) && l.turn === undefined), own: spec.each && [spec, over] });
       waiting.set(id, { same: sharing(now, over), go: (reach) => paint(id, over, now, reach) });
       made.set(key, id);
     }
@@ -2314,10 +2450,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 
 "use strict";
 (() => {
-  const { V, Fr, X, Y, Z, Piece, Spot, Point } = K;
-  const ONE = Object.freeze({ m: [X, Y, Z], t: [0, 0, 0] });
-  const point = (a, p) => V.add(a.t, Fr.app(a.m, p));
-  const then = (a, b) => ({ m: b.m.map((c) => Fr.app(a.m, c)), t: point(a, b.t) });
+  const { V } = K;
   const EASE = {
     linear: (p) => p,
     in: (p) => p * p,
@@ -2331,34 +2464,126 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (!EASE[name]) throw new Error(who + " ease must be " + Object.keys(EASE).join(", ") + ", got " + name);
     return EASE[name];
   };
-  const KEYS = ["at", "for", "to", "hop", "hops", "spin", "lean", "grow", "roll", "pop", "hide", "every", "about", "ease"];
+  const mix = (a, b, k) => (Array.isArray(a) ? a.map((x, i) => x + (b[i] - x) * k) : a + (b - a) * k);
+  const tangents = (l) => l.map((k, i) => {
+    const z = (j) => {
+      if (!i || i === l.length - 1) return 0;
+      const at = (q) => (Array.isArray(q.v) ? q.v[j] : q.v), [a, b, c] = [at(l[i - 1]), at(k), at(l[i + 1])];
+      return (b - a) * (c - b) <= 0 ? 0 : (c - a) / Math.max(1e-6, l[i + 1].t - l[i - 1].t);
+    };
+    return Array.isArray(k.v) ? k.v.map((_, j) => z(j)) : z(0);
+  });
+  K.ramp = (raw, who, ease = "spline", read = (v) => v) => {
+    if (!Array.isArray(raw) || !raw.length || raw.some((k) => !Array.isArray(k) || k.length !== 2 || !Number.isFinite(k[0]))) throw new Error(who + " expects moments and values: [[0, 0], [1.5, 1]] (seconds first), got " + JSON.stringify(raw));
+    if (ease !== "spline") K.ease(ease, who);
+    const l = raw.map(([t, v]) => ({ t: t + K.since, v: read(v) })).sort((a, b) => a.t - b.t), twin = l.findIndex((k, i) => i && k.t === l[i - 1].t);
+    if (twin > 0) throw new Error(who + " has two values at " + +(l[twin].t - K.since).toFixed(3) + " s. Move one of them; for a jump use ease: \"step\"");
+    const flat = l.map((k) => [k.v].flat(3).length);
+    if (flat.some((n) => n !== flat[0])) throw new Error(who + " mixes values of different sizes. Use the same form at every moment");
+    const soft = ease === "spline" && l.length > 2, tan = soft && tangents(l), f = ease === "spline" ? EASE.inout : EASE[ease];
+    const at = (t) => {
+      if (t <= l[0].t) return l[0].v;
+      const i = l.findIndex((k) => k.t > t);
+      if (i < 0) return l.at(-1).v;
+      const [a, b] = [l[i - 1], l[i]], span = b.t - a.t, u = (t - a.t) / span;
+      if (!soft) return mix(a.v, b.v, f(u));
+      const u2 = u * u, u3 = u2 * u, one = (p, m, q, n) => (2 * u3 - 3 * u2 + 1) * p + (u3 - 2 * u2 + u) * span * m + (3 * u2 - 2 * u3) * q + (u3 - u2) * span * n;
+      return Array.isArray(a.v) ? a.v.map((_, j) => one(a.v[j], tan[i - 1][j], b.v[j], tan[i][j])) : one(a.v, tan[i - 1], b.v, tan[i]);
+    };
+    return Object.assign(at, { from: l[0].t, to: l.at(-1).t });
+  };
+  K.dense = (f, step = 1 / 30) => {
+    const n = Math.max(1, Math.ceil((f.to - f.from) / step - 1e-9));
+    return f.to > f.from ? Array.from({ length: n + 1 }, (_, i) => { const t = f.from + (f.to - f.from) * i / n; return [t, f(t)]; }) : [[f.from, f(f.from)]];
+  };
+
+  K.way = (x, who) => {
+    let pts;
+    if (x instanceof K.Piece) {
+      let p = x;
+      while (p.husk) p = p.kids[0];
+      if (!p.path) throw new Error(who + " path expects points or a long piece such as tube or limb. " + K.say(x) + " has no path");
+      const f = p.world();
+      pts = p.path().map((q) => K.Fr.point(f, q));
+    } else {
+      if (!Array.isArray(x) || x.length < 2) throw new Error(who + " path expects at least two points: [[0, 0, 0], [1, 0, 0]], or a tube");
+      const l = x.map((q) => K.glance(() => K.spot(q, "above").find(null).p));
+      pts = l.length > 2 ? K.curve(l) : l;
+    }
+    const sum = [0];
+    for (let i = 1; i < pts.length; i++) sum.push(sum[i - 1] + V.len(V.sub(pts[i], pts[i - 1])));
+    const long = sum.at(-1), round = V.len(V.sub(pts[0], pts.at(-1))) < long * 1e-3;
+    if (!(long > 1e-9)) throw new Error(who + " path has no length: all its points coincide");
+    const spot = (s) => {
+      let lo = 0, hi = sum.length - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (sum[m] <= s) lo = m; else hi = m; }
+      return V.mix(pts[lo], pts[hi], (s - sum[lo]) / Math.max(1e-12, sum[hi] - sum[lo]));
+    };
+    const wrap = (s) => (round ? ((s % long) + long) % long : API.clamp(s, 0, long));
+    return { long, round, at: (s) => spot(wrap(s)), dir(s) { const h = long * 0.004, a = round ? s - h : Math.max(0, Math.min(s, long) - h), b = round ? s + h : Math.min(long, Math.max(0, s) + h); return V.norm(V.sub(spot(wrap(b)), spot(wrap(a)))); } };
+  };
+  K.since = 0;
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, X, Y, Z, Piece } = K;
+  const ONE = Object.freeze({ m: [X, Y, Z], t: [0, 0, 0] });
+  const point = (a, p) => V.add(a.t, Fr.app(a.m, p));
+  const then = (a, b) => (a === ONE ? b : b === ONE ? a : { m: b.m.map((c) => Fr.app(a.m, c)), t: point(a, b.t) });
+  const undo = (a) => {
+    const [x, y, z] = a.m, d = V.dot(x, V.cross(y, z)), r = [V.cross(y, z), V.cross(z, x), V.cross(x, y)].map((v) => V.mul(v, 1 / (Math.abs(d) > 1e-18 ? d : 1e-18)));
+    const m = [0, 1, 2].map((i) => [r[0][i], r[1][i], r[2][i]]);
+    return { m, t: V.mul(Fr.app(m, a.t), -1) };
+  };
+  const KEYS = ["at", "for", "to", "hop", "hops", "spin", "lean", "grow", "roll", "pop", "hide", "path", "face", "orbit", "joint", "open", "every", "stagger", "about", "ease"];
   const acts = new Map();
   const plain = (x) => x && K.record(x);
+  K.cast = (who, use) => {
+    const own = typeof who === "string" ? K.all.filter((p) => p.name === who && !p.hidden) : [], list = K.flat(own.length === 1 ? own : typeof who === "string" ? API.solid(who) : who);
+    if (!list.length || list.some((p) => !(p instanceof Piece))) throw new Error(use);
+    for (const p of list) for (let q = p.parent; q; q = q.parent) if (q.kind === "csg") throw new Error(K.say(p) + " is already merged into or subtracted from " + K.say(q) + " and cannot move separately. Move " + K.say(q) + " instead");
+    return list;
+  };
+  const big = (g, who) => {
+    const v = typeof g === "number" ? [g, g, g] : g;
+    if (!Array.isArray(v) || v.length !== 3 || !v.every((x) => Number.isFinite(x) && x >= 0)) throw new Error(who + " grow expects a factor like 1.2 or [width, height, depth] factors like [1.2, 0.8, 1.2], got " + JSON.stringify(g));
+    return v;
+  };
 
   API.go = (who, o = {}) => {
-    const list = K.flat(typeof who === "string" ? API.solid(who) : who);
-    if (!list.length || list.some((p) => !(p instanceof Piece))) throw new Error("go expects a part, parts or object name first: go(hat, { at: 1, for: 0.5, to: { up: 0.3 } })");
+    if (K.physical(o) && K.softOnly(who)) return API.release(who, { at: o.at, push: o.push, turn: o.turn });
+    if (K.isPlain(o.at)) return K.freeing(o.at, () => API.go(who, { ...o, at: 0 }), K.physical(o) && K.cast(who)), who;
+    const list = K.cast(who, "go expects a part, parts or object name first: go(hat, { at: 1, for: 0.5, to: { up: 0.3 } })");
     list.forEach((p) => K.touch(p.parent));
+    K.turnover();
+    const later = K.since ? { ...o, at: (o.at ?? 0) + K.since } : o;
     if (K.swims(o)) {
-      K.launch(list, o);
+      K.launch(list, later);
       return who;
     }
     if (K.physical(o)) {
-      K.drop(list, o);
+      K.drop(list, later);
       return who;
     }
-    const odd = Object.keys(o).find((k) => !KEYS.includes(k));
-    if (odd) throw new Error("Unknown go option " + odd + ". Options: " + KEYS.join(", "));
-    for (const p of list) {
-      for (let q = p.parent; q; q = q.parent) if (q.kind === "csg") throw new Error(K.say(p) + " is already merged into or subtracted from " + K.say(q) + " and cannot move separately. Move " + K.say(q) + " instead");
-      const at = o.at ?? 0, len = o.for ?? (o.pop || o.hide ? 0.45 : o.every ? Infinity : 1);
-      if (!Number.isFinite(at) || !(len > 0)) throw new Error("go at and for must be seconds (for must be positive)");
-      if (o.to || o.pop) p.afloat = true;
+    K.known(o, KEYS, "go");
+    list.forEach((p, i) => {
+      const at = (o.at ?? 0) + K.since + i * (o.stagger ?? 0), len = o.for ?? (o.pop || o.hide ? 0.45 : o.every ? Infinity : 1), say = K.say(p) + " go";
+      if (!Number.isFinite(at) || !(len > 0)) throw new Error("go at, for and stagger must be seconds (for must be positive)");
+      if (o.every !== undefined && !(o.every > 0)) throw new Error(say + " every expects seconds per repetition, got " + JSON.stringify(o.every));
+      if (o.orbit !== undefined && (!Number.isFinite(o.orbit) || o.about === undefined)) throw new Error(say + " orbit expects degrees and what to circle: { orbit: 360, about: sun, every: 8 }");
+      if (o.to || o.pop || o.path || o.orbit) p.afloat = true;
+      const a = { ...o, at, len, ease: K.ease(o.ease ?? (o.pop ? "back" : o.path && o.every ? "linear" : undefined), "go") };
+      if (o.grow !== undefined) a.grow = big(o.grow, say);
+      if (o.path !== undefined) a.way = K.way(o.path, say);
+      if (o.joint !== undefined) K.jointGo(p, o.joint, a);
+      if (o.open !== undefined) K.jointOpen(p, o.open, a);
+      if ((o.joint ?? o.open) !== undefined && !KEYS.some((k) => !["at", "for", "joint", "open", "every", "stagger", "ease"].includes(k) && o[k] !== undefined)) return;
       const l = acts.get(p) ?? [];
-      l.push({ ...o, at, len, ease: K.ease(o.ease ?? (o.pop ? "back" : undefined), "go") });
+      l.push(a);
       l.sort((a, b) => a.at - b.at);
       acts.set(p, l);
-    }
+    });
     return who;
   };
 
@@ -2371,107 +2596,1276 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const rest = (p) => {
     if (!spots.has(p)) {
       const { lo, hi } = box(p), mid = V.mul(V.add(lo, hi), 0.5);
-      spots.set(p, { center: mid, foot: [mid[0], lo[1], mid[2]], top: [mid[0], hi[1], mid[2]], r: (hi[1] - lo[1]) / 2 });
+      spots.set(p, { center: mid, foot: [mid[0], lo[1], mid[2]], top: [mid[0], hi[1], mid[2]], r: (hi[1] - lo[1]) / 2, front: V.norm(p.world().m[2]) });
     }
     return spots.get(p);
   };
+  const spotted = (p, x) => (typeof x === "string" && rest(p)[x] ? rest(p)[x] : K.spot(x, "mid0").find(null).p);
   const pivotOf = (p, a) => {
     const r = rest(p);
-    if (a.about !== undefined) return typeof a.about === "string" && r[a.about] ? r[a.about] : K.spot(a.about, "mid0").find(null).p;
+    if (a.way) return r.foot;
+    if (a.about !== undefined && a.orbit === undefined) return spotted(p, a.about);
     return a.roll || a.spin !== undefined && a.lean === undefined ? r.center : p.hung ? r.top : r.foot;
   };
-  const offsetOf = (p, a) => {
-    if (a.to === undefined) return [0, 0, 0];
-    if (plain(a.to)) return K.offset(a.to, () => 0, K.say(p) + " to");
-    return V.sub(K.spot(a.to, "above").find(null).p, rest(p).foot);
-  };
+  const yaw = (d) => API.atan2d(d[0], d[2]);
 
-  const own = (p, t) => {
-    let now = ONE;
-    for (const a of acts.get(p) ?? []) {
-      const early = t < a.at;
-      if (early && !a.pop) continue;
-      const u = early ? 0 : Math.min(1, (t - a.at) / a.len);
-      let k = a.ease(u), turn = k;
-      if (a.every) {
-        const s = t - a.at, fade = Math.min(1, s / Math.min(a.every, 1)) * (Number.isFinite(a.len) ? API.clamp((a.at + a.len - t) / Math.min(a.every, 1), 0, 1) : 1);
-        k = API.sind(360 * s / a.every) * fade;
-        turn = s / a.every;
-      }
-      const c = point(now, a.pivot ??= pivotOf(p, a));
-      let m = [X, Y, Z], off = V.mul(a.off ??= offsetOf(p, a), k);
-      const rot = (axis, deg) => { m = m.map((v) => V.turn(v, axis, deg)); };
-      if (a.spin) rot(Y, a.spin * turn);
-      if (a.lean) for (const [, d, v] of K.wordsOf(a.lean, K.say(p) + " lean")) rot(V.norm(V.cross(Y, d)), Number(v) * k);
-      if (a.roll) {
-        const flat = [off[0], 0, off[2]], l = V.len(flat);
-        if (l > 1e-9) rot(V.cross(Y, V.norm(flat)), l / Math.max(1e-6, rest(p).r) * 180 / Math.PI);
-      }
-      if (a.hop) {
-        const h = u >= 1 ? 0 : (u * (a.hops ?? 1)) % 1;
-        off = V.add(off, [0, a.hop * 4 * h * (1 - h), 0]);
-      }
-      const size = (a.pop ? Math.max(0.0005, early ? 0 : k) : 1) * (a.hide ? Math.max(0.0005, 1 - k) : 1) * (a.grow !== undefined ? 1 + (a.grow - 1) * k : 1);
-      if (size !== 1) m = m.map((v) => V.mul(v, size));
-      now = then({ m, t: V.add(V.sub(c, Fr.app(m, c)), off) }, now);
+  K.shaped = (now, pivot, { off = [0, 0, 0], spin = 0, turns = [], size }) => {
+    const c = point(now, pivot);
+    let m = size ? [[size[0], 0, 0], [0, size[1], 0], [0, 0, size[2]]] : [X, Y, Z];
+    if (spin) m = m.map((v) => V.turn(v, Y, spin));
+    for (const [axis, deg] of turns) m = m.map((v) => V.turn(v, axis, deg));
+    return then({ m, t: V.add(V.sub(c, Fr.app(m, c)), off) }, now);
+  };
+  const leans = (p, o, k = 1) => (o ? K.wordsOf(o, K.say(p) + " lean").map(([, d, v]) => [V.norm(V.cross(Y, d)), Number(v) * k]) : []);
+
+  const step = (p, a, t, now) => {
+    const early = t < a.at;
+    if (early && !a.pop) return now;
+    const u = early ? 0 : Math.min(1, (t - a.at) / a.len);
+    let k = a.ease(u), turn = k;
+    if (a.every) {
+      const s = t - a.at, fade = Math.min(1, s / Math.min(a.every, 1)) * (Number.isFinite(a.len) ? API.clamp((a.at + a.len - t) / Math.min(a.every, 1), 0, 1) : 1);
+      k = API.sind(360 * s / a.every) * fade;
+      turn = Math.min(s, a.len) / a.every;
     }
+    const pivot = a.pivot ??= pivotOf(p, a), turns = leans(p, a.lean, k);
+    let off = [0, 0, 0], spin = (a.spin ?? 0) * turn;
+    if (a.to !== undefined) off = V.mul(plain(a.to) ? a.off ??= K.offset(a.to, () => 0, K.say(p) + " to") : V.sub(a.goal ??= K.spot(a.to, "above").find(null).p, point(now, rest(p).foot)), k);
+    if (a.way) {
+      const lap = a.every ? (a.way.round ? turn : 1 - Math.abs(1 - (turn * 2) % 2)) : k, s = (a.way.round && lap >= 1 && !a.every ? 1 - 1e-9 : lap) * a.way.long;
+      off = V.add(off, V.sub(a.way.at(s), point(now, pivot)));
+      const d = V.mul(a.way.dir(s), a.every && !a.way.round && (turn * 2) % 2 > 1 ? -1 : 1);
+      if (a.face !== false && Math.hypot(d[0], d[2]) > 0.05) spin += yaw(d) - yaw(Fr.app(now.m, rest(p).front));
+    }
+    if (a.orbit !== undefined) {
+      const mid = (q) => (typeof a.about === "string" && rest(p)[a.about] ? rest(p)[a.about] : K.nowAt(a.about, q)), c = mid(t), here = point(now, pivot);
+      off = V.add(off, V.sub(V.add(c, V.turn(V.sub(here, a.hub ??= mid(a.at)), Y, a.orbit * turn)), here));
+    }
+    if (a.roll) {
+      const flat = [off[0], 0, off[2]], l = V.len(flat);
+      if (l > 1e-9) turns.push([V.cross(Y, V.norm(flat)), l / Math.max(1e-6, rest(p).r) * 180 / Math.PI]);
+    }
+    if (a.hop) {
+      const h = u >= 1 ? 0 : (u * (a.hops ?? 1)) % 1;
+      off = V.add(off, [0, a.hop * 4 * h * (1 - h), 0]);
+    }
+    const one = (a.pop ? Math.max(0.0005, early ? 0 : k) : 1) * (a.hide ? Math.max(0.0005, 1 - k) : 1), size = a.grow || one !== 1 ? (a.grow ?? [1, 1, 1]).map((g) => one * (1 + (g - 1) * k)) : undefined;
+    return K.shaped(now, pivot, { off, spin, turns, size });
+  };
+  K.acted = (p, t, now) => {
+    for (const a of acts.get(p) ?? []) now = step(p, a, t, now);
     return now;
   };
-  const carrier = (p) => (p.base && p.base.parent === p.parent ? p.base : p.parent ?? p.base);
-  K.carrier = carrier;
-  K.moves = (p) => {
-    for (let q = p, i = 0; q && i < 64; q = carrier(q), i++) if (acts.has(q) || q.sim || q.freed || K.swimming(q)) return true;
-    return false;
+  K.actEnd = () => [...acts.values()].flat().reduce((m, a) => Math.max(m, Number.isFinite(a.len) ? a.at + a.len : a.at + a.every), 0);
+  Object.assign(K, { acts, box, restOf: rest, leans, ONE, affine: { point, then, undo }, sized: big, isPlain: plain });
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, X, Y, Z, Piece, Spot, Point, ONE, acts } = K, { point, then, undo } = K.affine;
+  const MOVE = ["to", "spin", "lean", "grow", "stretch", "hide", "about"], SKIN = K.SKIN = ["color", "rough", "metal", "glow"];
+  const keyed = new Map(), lives = new Map(), rides = new Map();
+  let turn = 0, memo = new Map();
+  K.turnover = () => { turn++; memo = new Map(); };
+  K.mark = () => turn;
+  K.settleRides = () => { turn++; memo = new Map(); };
+  const push = (m, p, x) => { m.set(p, [...(m.get(p) ?? []), x]); K.turnover(); };
+
+  class Bone extends Point {
+    constructor(piece, bone, p) {
+      super(p);
+      Object.assign(this, { piece, bone });
+    }
+    slide(o) {
+      return new Bone(this.piece, this.bone, V.add(this.p, K.offset(o, () => 0, this.bone, this.n)));
+    }
+  }
+  K.Bone = Bone;
+  const refAt = (x, t) => { const seat = K.seatOf(x); return seat ? K.seatAt(seat, t) : stiffAt(x, t); };
+  const stiffAt = (x, t) => (x instanceof Bone ? then(K.delta(x.piece, t), K.boneAt(x.piece, x.bone, t)) : x instanceof Piece ? K.delta(x, t) : x?.piece instanceof Piece ? K.delta(x.piece, t) : ONE);
+  const home = (x) => (x instanceof Point ? x.find(null).p : x instanceof Piece ? K.restOf(x).center : K.spot(x, "mid0").find(null).p);
+  K.nowAt = (x, t) => point(refAt(x, t), home(x));
+
+  const flag = (v) => (v === true ? 1 : v === false ? 0 : v);
+  const reader = {
+    to: (p, v) => (K.isPlain(v) ? K.offset(v, () => 0, K.say(p) + " keys to") : V.sub(K.spot(v, "above").find(null).p, K.restOf(p).foot)),
+    spin: (p, v) => Number(v),
+    lean: (p, v) => K.wordsOf(v, K.say(p) + " keys lean").reduce((s, [, d, x]) => V.add(s, V.mul(d, Number(x))), [0, 0, 0]),
+    grow: (p, v) => K.sized(v, K.say(p) + " keys"),
+    stretch: (p, v) => { if (!(v > 0)) throw new Error(K.say(p) + " stretch expects a factor: 1.2 is taller and thinner, 0.8 flatter and wider, got " + JSON.stringify(v)); return Number(v); },
+    hide: (p, v) => Number(flag(v)),
   };
-  K.stirs = (p, top) => {
-    for (let q = p, i = 0; q && q !== top && i < 64; q = carrier(q), i++) if (acts.has(q) || q.sim || q.freed || K.swimming(q)) return true;
-    return false;
+  const tint = (c, who) => K.linear(c, who);
+  const skins = {
+    color: (p, v) => tint(v, K.say(p) + " keys"),
+    rough: (p, v) => Number(v),
+    metal: (p, v) => Number(v),
+    glow: (p, v) => (v === 0 || v === false ? [0, 0, 0] : V.mul(tint(v.color ?? (v.temperature ? K.kelvin(v.temperature) : v), K.say(p) + " keys glow"), v.power ?? 3)),
   };
+  K.shapedBy = (p, r, now) => {
+    if (r.stretch !== undefined) { const w = 1 / Math.sqrt(r.stretch), g = r.grow ?? [1, 1, 1]; r = { ...r, grow: [g[0] * w, g[1] * r.stretch, g[2] * w] }; }
+    const size = r.hide ? (r.grow ?? [1, 1, 1]).map((g) => g * Math.max(0.0005, 1 - r.hide)) : r.grow, tip = r.lean && V.len(r.lean);
+    return K.shaped(now, r.pivot, { off: r.to, spin: r.spin, turns: tip ? [[V.norm(V.cross(Y, V.norm(r.lean)), X), tip]] : [], size });
+  };
+  const pivot = (p, about) => (about === undefined ? (p.hung ? K.restOf(p).top : K.restOf(p).foot) : typeof about === "string" && K.restOf(p)[about] ? K.restOf(p)[about] : home(about));
+
+  API.keys = (who, o, { ease, about } = {}) => {
+    if (typeof who === "string" && K.lampNamed(who, o)) {
+      K.lampKeys(who, o, ease);
+      return who;
+    }
+    const list = K.cast(who, "keys expects a part, parts, an object name or a light first: keys(ball, { to: [[0, { up: 0 }], [1, { up: 0.5 }]] })");
+    if (!o || !K.isPlain(o)) throw new Error("keys expects properties with moments: keys(ball, { grow: [[0, 1], [0.2, [1.2, 0.8, 1.2]]] })");
+    K.known(o, [...Object.keys(reader), ...SKIN, "joint", "face"], "keys");
+    const { joint, face, ...rest } = o;
+    for (const p of list) {
+      K.touch(p.parent);
+      const made = Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, K.ramp(v, K.say(p) + " keys " + k, ease, (x) => (reader[k] ?? skins[k])(p, x))]));
+      const many = Object.values(made), moves = Object.keys(made).some((k) => MOVE.includes(k));
+      if (moves) p.afloat = true;
+      if (many.length) push(keyed, p, { made, moves, about, to: Math.max(...many.map((f) => f.to)) });
+      if (face) K.faceKeys(p, face, ease);
+      if (joint) K.jointKeys(p, joint, ease);
+    }
+    return who;
+  };
+  API.animate = (who, fn) => {
+    if (typeof fn !== "function") throw new Error("animate expects a part and a function of time: animate(boat, (t) => ({ to: { up: 0.02 * Math.sin(t * 2) } }))");
+    const list = K.cast(who, "animate expects a part, parts or object name first: animate(boat, (t) => ({ spin: t * 30 }))");
+    list.forEach((p, i) => {
+      const say = K.say(p) + " animate", call = (t) => {
+        const r = fn(t, i);
+        if (!r || !K.isPlain(r)) throw new Error(say + " must return properties such as { spin: 30 }, got " + JSON.stringify(r) + " at " + t.toFixed(3) + " s");
+        K.known(r, [...MOVE, ...SKIN], say);
+        return r;
+      };
+      const [a, , b] = [call(0.5), call(0), call(0.5)].map((x) => JSON.stringify(x));
+      if (a !== b) throw new Error(say + " gave two different answers for 0.5 s. Frames are computed in any order, so use only the time passed in, not counters or earlier frames");
+      K.touch(p.parent);
+      p.afloat = true;
+      push(lives, p, { at: K.since, moves: MOVE.some((k) => call(0.5)[k] !== undefined), skin: SKIN.filter((k) => call(0.5)[k] !== undefined), call });
+    });
+    return who;
+  };
+  const live = (p, a, t, now) => {
+    const r = a.call(t - a.at), at = pivot(p, r.about);
+    return K.shapedBy(p, { pivot: at, ...Object.fromEntries(Object.entries(r).filter(([k]) => reader[k]).map(([k, v]) => [k, reader[k](p, v)])) }, now);
+  };
+  const own = (p, t) => {
+    let now = K.jointAt(p, t);
+    for (const k of keyed.get(p) ?? []) if (k.moves) now = K.shapedBy(p, { pivot: k.pivot ??= pivot(p, k.about), ...Object.fromEntries(Object.entries(k.made).filter(([n]) => reader[n]).map(([n, f]) => [n, f(t)])) }, now);
+    now = K.acted(p, t, now);
+    for (const a of lives.get(p) ?? []) if (a.moves && t >= a.at) now = live(p, a, t, now);
+    return now;
+  };
+
+  const ride = (p, r) => {
+    K.touch(p.parent);
+    p.afloat = true;
+    const l = rides.get(p) ?? [], same = l.find((x) => x.at === r.at);
+    if (same) throw new Error(K.say(p) + " is given two carriers at " + (r.at - K.since) + " s. Keep one of attach, follow or release");
+    rides.set(p, [...l, r].sort((a, b) => a.at - b.at));
+    K.turnover();
+  };
+  const when = (o, who) => {
+    const at = (o.at ?? 0) + K.since;
+    if (!Number.isFinite(at)) throw new Error(who + " at must be seconds");
+    return at;
+  };
+  const target = (x, who) => {
+    if (x instanceof Piece || x instanceof Bone || x instanceof Spot || x?.piece instanceof Piece) return x;
+    throw new Error(who + " expects a part, a location on it (hand.front) or a bone (hero.bone(\"handR\")), got " + (Array.isArray(x) ? JSON.stringify(x) : String(x)));
+  };
+  const among = (p, x) => { for (let q = x.piece ?? x; q; q = q.parent) if (q === p) throw new Error(K.say(p) + " cannot be attached to itself or to a part inside it"); };
+  API.attach = (who, to, o = {}) => {
+    K.known(o, ["at", "since", "until", "snap", "ease"], "attach");
+    if (K.isPlain(o.since)) return API.event(o.since, () => API.attach(who, to, { ...o, since: 0 })), who;
+    const grip = who instanceof Spot || who?.piece instanceof Piece ? who : null, list = K.cast(grip ? grip.piece : who, "attach expects a part, then what carries it: attach(cup, hero.bone(\"handR\"), { at: 1 })"), ref = target(to, "attach");
+    const since = when({ at: o.since ?? o.at }, "attach"), tie = grip && K.fasten(grip, ref, since);
+    if (tie) return K.onset(o.until, (t) => { tie.until = t; }, grip.piece), who;
+    for (const p of list) {
+      among(p, ref);
+      if (K.stirsWith(ref, p)) throw new Error("attach would make " + K.say(p) + " carry itself: what it is attached to already rides on it");
+      ride(p, { kind: "attach", at: since, ref, grip, snap: o.snap === true ? 0.2 : o.snap ?? 0, ease: K.ease(o.ease, "attach") });
+    }
+    if (o.until !== undefined) API.release(list, { at: o.until });
+    return who;
+  };
+  API.release = (who, o = {}) => {
+    o = Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+    K.known(o, ["at", "fall", "coast", "push", "turn", "bounce", "grip", "heavy"], "release");
+    if (K.isPlain(o.at)) {
+      K.cast(who, "release expects a part: release(cup, { at: 3 })").forEach((p) => { p.afloat = true; K.letGo(p, { at: 1e9 }); });
+      return K.freeing(o.at, () => API.release(who, { ...o, at: 0 }), K.cast(who)), who;
+    }
+    const at = when(o, "release"), { fall = true, coast = 0.3, ...more } = o;
+    for (const p of K.cast(who, "release expects a part: release(cup, { at: 3 })")) {
+      if (K.letGo(p, { ...more, at })) continue;
+      ride(p, { kind: "release", at, coast: fall ? 0 : coast });
+      if (fall) K.drop([p], { ...more, fall: true, at });
+    }
+    return who;
+  };
+  API.follow = (who, to, o = {}) => {
+    if (Array.isArray(to) && !(to[0] instanceof Piece) || to instanceof Piece && ["limb", "tube"].includes(K.core(to).kind) && !K.moves(to)) return API.go(who, { path: to, ...o });
+    K.known(o, ["at", "lag", "face"], "follow");
+    const ref = target(to, "follow"), lag = o.lag ?? 0.15;
+    if (!(lag >= 0)) throw new Error("follow lag is how many seconds it trails behind, got " + JSON.stringify(o.lag));
+    for (const p of K.cast(who, "follow expects a part, then what to follow: follow(bee, flower, { lag: 0.3 })")) {
+      among(p, ref);
+      ride(p, { kind: "follow", at: when(o, "follow"), ref, lag, face: o.face });
+    }
+    return who;
+  };
+
+  const late = (f, t, from, lag) => {
+    if (!(lag > 1e-4)) return f(t);
+    const n = 24, w = Array.from({ length: n }, (_, i) => { const u = (i + 0.5) / n * 6; return [u * lag / 2, u * Math.exp(-u)]; }), sum = w.reduce((s, x) => s + x[1], 0);
+    return w.reduce((s, [d, k]) => V.add(s, V.mul(f(Math.max(from, t - d)), k / sum)), [0, 0, 0]);
+  };
+  K.late = late;
+  const carried = (p, t) => {
+    const bone = K.heldBy(p);
+    if (bone) return refAt(bone, t);
+    const up = carrier(p);
+    return up && K.moves(up) ? K.delta(up, t) : ONE;
+  };
+  const hold = (p, x) => {
+    if (x instanceof Bone) return K.restOf(p).center;
+    if (x instanceof Piece) return K.restOf(p).foot;
+    const { lo, hi } = K.box(p), n = V.norm(x.find(null).n), c = K.restOf(p).center;
+    return V.sub(c, V.mul(n, [0, 1, 2].reduce((s, k) => s + Math.abs(n[k]) * (hi[k] - lo[k]) / 2, 0)));
+  };
+  const leg = (p, l, i, t) => {
+    if (i < 0) return carried(p, t);
+    const r = l[i];
+    if (r.turn !== turn && r.ref instanceof Piece) r.on = K.onSkin(r.ref, K.restOf(p).center);
+    const ref = r.on ?? r.ref;
+    if (r.turn !== turn) Object.assign(r, { turn, was: leg(p, l, i - 1, r.at), mine: null });
+    if (r.kind === "attach") {
+      const back = r.back = r.mine ? r.back : undo(refAt(ref, r.at));
+      r.mine ??= { d: r.snap > 0 || r.grip ? V.sub(home(r.ref), point(back, point(then(r.was, own(p, r.at)), r.grip ? home(r.grip) : hold(p, r.ref)))) : null };
+      const held = then(back, r.was), d = (r.snap > 0 || r.grip) && r.mine.d;
+      return then(refAt(ref, t), d ? then({ m: [X, Y, Z], t: V.mul(d, r.snap > 0 ? r.ease(Math.min(1, (t - r.at) / r.snap)) : 1) }, held) : held);
+    }
+    const c = K.restOf(p).center, spot = (q, j) => point(then(leg(p, l, j, q), own(p, q)), c);
+    if (r.kind === "release") {
+      if (!r.coast) return r.was;
+      r.mine ??= V.mul(V.sub(spot(r.at, i - 1), spot(Math.max(0, r.at - 1 / 60), i - 1)), 60);
+      return then({ m: [X, Y, Z], t: V.mul(r.mine, r.coast * (1 - Math.exp(-(t - r.at) / r.coast))) }, r.was);
+    }
+    const f = (q) => K.nowAt(ref, q), d = V.sub(late(f, t, r.at, r.lag), f(r.at));
+    let out = then({ m: [X, Y, Z], t: d }, r.was);
+    if (r.face) {
+      const here = point(then(out, own(p, t)), c), look = V.sub(f(t), here), front = Fr.app(then(r.was, own(p, t)).m, K.restOf(p).front), part = Math.min(1, (t - r.at) / 0.4);
+      if (Math.hypot(look[0], look[2]) > 1e-3) {
+        const deg = ((API.atan2d(look[0], look[2]) - API.atan2d(front[0], front[2]) + 540) % 360 - 180) * part, m = [X, Y, Z].map((v) => V.turn(v, Y, deg));
+        out = then({ m, t: V.sub(here, Fr.app(m, here)) }, out);
+      }
+    }
+    return out;
+  };
+  K.rideOf = (p) => rides.has(p);
+  K.heldUntil = (p) => {
+    let end = 0;
+    for (let q = p; q; q = q.parent) {
+      const last = rides.get(q)?.at(-1);
+      end = Math.max(end, ...(acts.get(q) ?? []).map((a) => a.at + a.len), ...(keyed.get(q) ?? []).filter((k) => k.moves).map((k) => k.to), lives.has(q) || last && last.kind !== "release" ? Infinity : last?.at ?? 0);
+    }
+    return end;
+  };
+  const based = (p, t) => {
+    const l = rides.get(p);
+    if (!l) return carried(p, t);
+    let i = l.length - 1;
+    while (i >= 0 && l[i].at > t) i--;
+    return leg(p, l, i, t);
+  };
+
+  const carrier = K.carrier = (p) => (p.base && p.base.parent === p.parent ? p.base : p.parent ?? p.base);
+  const busy = K.busy = (q) => acts.has(q) || q.sim || rides.has(q) || K.swimming(q) || lives.has(q) || keyed.has(q) || K.swings(q) || K.drawn(q) || K.melts(q);
+  const walks = K.walks = (q) => busy(q) || K.rigged(q);
+  const alone = (q) => q.freed || walks(q);
+  const up = function* (p, top) { for (let q = p, i = 0; q && q !== top && i < 64; q = carrier(q), i++) yield q; };
+  K.moves = (p) => { for (const q of up(p)) if (alone(q)) return true; return false; };
+  K.stirs = (p, top) => { for (const q of up(p, top)) if (alone(q)) return true; return false; };
+  K.stirsWith = (x, p) => {
+    const seen = new Set(), go = (q) => { for (; q && !seen.has(q); q = carrier(q)) { if (q === p) return true; seen.add(q); for (const r of rides.get(q) ?? []) if (r.ref && go(r.ref.piece ?? r.ref)) return true; } return false; };
+    return go(x.piece ?? x);
+  };
+  K.painted = (p) => keyed.get(p)?.some((k) => SKIN.some((s) => k.made[s])) || lives.get(p)?.some((a) => a.skin.length) || false;
   K.delta = (p, t) => {
-    const up = carrier(p), mine = K.swimming(p) ? K.swimAt(p, t) : acts.has(p) ? own(p, t) : ONE;
-    const base = up && K.moves(up) ? K.delta(up, t) : ONE;
-    return base === ONE ? mine : mine === ONE ? base : then(base, mine);
+    const had = !K.baking && memo.get(p);
+    if (had && had.t === t) return had.d;
+    const sim = p.sim && K.simmed?.has(p) && t >= K.simStart.get(p) && K.simAt(p, t), d = sim || then(based(p, t), K.swimming(p) ? K.swimAt(p, t) : own(p, t));
+    if (!K.baking) memo.set(p, { t, d });
+    return d;
   };
   K.moved = (p, t, q) => point(K.delta(p, t), q);
-  K.box = box;
-  K.acting = () => acts.size > 0;
+  K.skinned = (p, t) => {
+    const out = {};
+    for (const q of [...up(p)].reverse()) {
+      for (const k of keyed.get(q) ?? []) for (const s of SKIN) if (k.made[s]) out[s] = k.made[s](t);
+      for (const a of lives.get(q) ?? []) if (a.skin.length && t >= a.at) { const r = a.call(t - a.at); for (const s of a.skin) if (r[s] !== undefined) out[s] = skins[s](q, r[s]); }
+    }
+    return out;
+  };
+  K.acting = () => acts.size > 0 || keyed.size > 0 || lives.size > 0 || rides.size > 0 || K.jointEnd() > 0 || K.drawEnd() > 0 || K.meltEnd() > 0 || K.playing();
+  K.lasts = () => Math.max(K.actEnd(), K.playEnd(), K.jointEnd(), K.lampEnd(), K.drawEnd(), K.meltEnd(), ...[...keyed.values()].flat().map((k) => k.to), ...[...rides.values()].flat().map((r) => r.at), lives.size ? 4 : 0);
 
+  const told = (o, skip = ["at", "for", "len", "ease", "off", "way", "hub", "goal", "pivot", "turn"]) => JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && !skip.includes(k))), (k, v) => (v instanceof Piece ? v.name : v instanceof Spot ? K.labelOf(v) : typeof v === "function" ? undefined : v)));
+  K.diary = () => [
+    ...[...acts].flatMap(([who, l]) => l.map((a) => ({ who, what: "go", at: a.at, ...(Number.isFinite(a.len) && { to: a.at + a.len }), ...told(a) }))),
+    ...[...keyed].flatMap(([who, l]) => l.map((k) => ({ who, what: "keys", at: Math.min(...Object.values(k.made).map((f) => f.from)), to: k.to, keys: Object.keys(k.made) }))),
+    ...[...lives].flatMap(([who, l]) => l.map((a) => ({ who, what: "animate", at: a.at }))),
+    ...[...rides].flatMap(([who, l]) => l.map((r, i) => ({ who, what: r.kind, at: r.at, ...(l[i + 1] && { to: l[i + 1].at }), ...(r.ref && { on: r.ref.bone ?? (r.ref.piece ?? r.ref).name }) }))),
+    ...K.playList(), ...K.drawList(), ...K.meltList(),
+  ];
   const swum = (p) => {
     for (let q = p; q; q = q.parent) if (K.swimming(q)) return true;
     return false;
   };
   const leaves = (p) => (K.leaf(p) ? [p] : p.kids.flatMap(leaves));
+  const six = (x) => Math.round(x * 1e6) / 1e6, REST = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+  const movers = () => K.all.filter((p) => K.leaf(p) && p.ids && K.moves(p));
+  const grid = (from, to, fps) => Array.from({ length: Math.max(1, Math.round((to - from) * fps)) + 1 }, (_, i) => from + i / fps);
+  const single = (p) => { if (p.shared) throw new Error(K.say(p) + " has been batched with identical parts and cannot move separately. Use go before rendering"); };
   K.tracks = (from, to, fps) => {
-    const n = Math.max(1, Math.round((to - from) * fps)), out = [];
-    for (const p of K.all) {
-      if (!K.leaf(p) || !p.ids || !K.moves(p) || swum(p)) continue;
-      const keys = Array.from({ length: n + 1 }, (_, i) => { const d = K.delta(p, from + i / fps); return [...d.m[0], ...d.m[1], ...d.m[2], ...d.t].map((x) => Math.round(x * 1e6) / 1e6); });
-      const same = keys.every((k) => k.every((x, i) => x === keys[0][i]));
-      if (same && keys[0].every((x, i) => x === [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0][i])) continue;
-      if (p.shared) throw new Error(K.say(p) + " has been batched with identical parts and cannot move separately. Use go before rendering");
-      out.push({ ids: p.ids, from, fps, m: same ? [keys[0]] : keys });
+    const times = grid(from, to, fps), l = movers().filter((p) => !swum(p)), rows = l.map(() => []);
+    K.warm(times);
+    times.forEach((t, k) => { l.forEach((p, i) => { const d = K.delta(p, t); rows[i].push([...d.m[0], ...d.m[1], ...d.m[2], ...d.t].map(six)); }); if (!k) K.warm(times); });
+    return l.flatMap((p, i) => {
+      const keys = rows[i], same = keys.every((k) => k.every((x, j) => x === keys[0][j]));
+      if (same && keys[0].every((x, j) => x === REST[j])) return [];
+      single(p);
+      return [{ ids: p.ids, from, fps, m: same ? [keys[0]] : keys }];
+    });
+  };
+  K.paints = (from, to, fps) => movers().filter((p) => [...up(p)].some(K.painted)).map((p) => {
+    single(p);
+    const rows = grid(from, to, fps).map((t) => K.skinned(p, t)), set = Object.fromEntries(SKIN.filter((s) => rows.some((r) => r[s] !== undefined)).map((s) => { const first = rows.find((r) => r[s] !== undefined)[s]; return [s, rows.map((r) => [r[s] ?? first].flat().map(six))]; }));
+    return { ids: p.ids, from, fps, set };
+  });
+  K.leavesOf = leaves;
+})();
+
+"use strict";
+(() => {
+  const { ONE } = K, { then } = K.affine;
+  const moves = new Map(), solved = new Map(), STEP = 1 / 30;
+  const named = (p, want) => {
+    const l = K.jointsIn(p), names = l.map((j) => j.name).join(", ");
+    if (!l.length) throw new Error(K.say(p) + " has no joints. Add .hinge(\"left\", [0, 100]) or .rail(\"front\", [0, 0.3]), or build it with assemble");
+    if (K.isPlain(want)) return Object.entries(want).flatMap(([n, v]) => K.pickJoints(p, l, n).map((j) => [j, v]));
+    const mine = l.filter((j) => j.piece === p && j.joint === undefined), only = mine.length === 1 ? mine : l.filter((j) => !j.driven);
+    if (only.length !== 1) throw new Error(K.say(p) + " has " + l.length + " joints. Say which one: joint: { " + l[0].name + ": " + JSON.stringify(want) + " }. Available: " + names);
+    return [[only[0], want]];
+  };
+  const fits = (j, v, at) => {
+    if (!Number.isFinite(v) || v < j.range[0] - 1e-6 || v > j.range[1] + 1e-6) throw new Error("Joint " + j.name + " goes from " + j.range.join(" to ") + " " + j.unit + ", got " + v + (at === undefined ? "" : " at " + +at.toFixed(3) + " s"));
+    return v;
+  };
+  const put = (j, x) => {
+    const p = j.piece, key = j.joint ?? "." + j.kind;
+    K.touch(p);
+    const at = moves.get(p) ?? new Map();
+    at.set(key, { j, l: [...(at.get(key)?.l ?? []), x].sort((a, b) => a.at - b.at) });
+    moves.set(p, at);
+    solved.delete(p);
+    K.turnover();
+    for (const [q, ratio] of j.joint === undefined ? K.followers(p) : []) {
+      const { keys } = x;
+      put({ piece: q, name: q.name, kind: "hinge", value: q.game.hinge.value ?? 0, range: [-Infinity, Infinity] }, { ...x, ...(x.to !== undefined && { to: x.to * ratio }), ...(keys && { keys: (t) => keys(t) * ratio }) });
+    }
+  };
+  K.jointGo = (p, want, a) => named(p, want).forEach(([j, v]) => put(j, { at: a.at, len: a.len, every: a.every, ease: a.ease, to: fits(j, v) }));
+  K.jointOpen = (p, want, a) => {
+    const list = K.isPlain(want) ? named(p, want) : K.jointsIn(p).filter((j) => !j.driven && !j.press).map((j) => [j, want]);
+    if (!list.length) named(p, want);
+    for (const [j, share] of list) {
+      if (!Number.isFinite(share) || share < -1 || share > 1) throw new Error(K.say(p) + " open expects a share from 0 (closed) to 1 (fully open), got " + share + ". For " + j.unit + " use joint: { " + JSON.stringify(j.name) + ": " + share + " }");
+      put(j, { at: a.at, len: a.len, every: a.every, ease: a.ease, to: K.openValue(j, share) });
+    }
+  };
+  K.jointKeys = (p, want, ease) => {
+    for (const [j, l] of Array.isArray(want) ? named(p, 0).map(([j]) => [j, want]) : named(p, want)) {
+      const f = K.ramp(l, "Joint " + j.name, ease, Number);
+      l.forEach(([t, v]) => fits(j, v, t));
+      put(j, { at: f.from, len: f.to - f.from, keys: f });
+    }
+  };
+  const value = ({ j, l }, t) => l.reduce((v, x) => {
+    if (x.keys) return t < x.at ? v : x.keys(t);
+    if (t < x.at) return v;
+    if (x.every) return v + (x.to - v) * (0.5 - 0.5 * API.cosd(360 * Math.min(t - x.at, x.len) / x.every));
+    return v + (x.to - v) * x.ease(Math.min(1, (t - x.at) / x.len));
+  }, j.value);
+  const clamp = (m, t) => API.clamp(value(m, t), ...m.j.range);
+  const same = (a, b) => Object.keys(a).every((k) => Math.abs(a[k] - b[k]) < 1e-7);
+  const frames = (asm, t) => {
+    if (!solved.has(asm)) { const poser = K.glance(() => K.poser(asm)); solved.set(asm, { poser, steps: [{ values: null, frames: poser.frames }] }); }
+    const s = solved.get(asm), now = (q) => Object.fromEntries([...moves.get(asm)].map(([k, m]) => [k, clamp(m, q)]));
+    const solve = (values, from, q) => {
+      if (from.values && same(values, from.values)) return from;
+      const got = K.glance(() => s.poser.at(values, from.frames));
+      if (!got) throw new Error(K.say(asm) + " cannot take these joint values together at " + q.toFixed(3) + " s: " + Object.entries(values).map(([k, v]) => k + " " + +v.toFixed(3)).join(", ") + ". Change one of them or move the joints one after another");
+      return { values, frames: got };
+    };
+    const n = Math.max(0, Math.floor(t / STEP + 1e-6));
+    while (s.steps.length <= n + 1) s.steps.push(solve(now((s.steps.length - 1) * STEP), s.steps.at(-1), (s.steps.length - 1) * STEP));
+    return solve(now(t), s.steps[n + 1], t);
+  };
+  const shift = new WeakMap();
+  const asmAt = (asm, t) => {
+    const f = frames(asm, t);
+    if (!shift.has(f)) shift.set(f, solved.get(asm).poser.move(f.frames));
+    return shift.get(f);
+  };
+  K.swings = (q) => moves.has(q) && !K.hinged(q) || !!q.parent && moves.has(q.parent) && K.hinged(q.parent);
+  K.jointAt = (p, t) => {
+    let out = ONE;
+    const asm = p.parent;
+    if (asm && moves.has(asm) && K.hinged(asm)) { const f = asmAt(asm, t)[asm.kids.indexOf(p)]; out = { m: f.m, t: f.t }; }
+    for (const [key, m] of moves.get(p) ?? []) {
+      if (key !== m.j.joint) for (const [, d] of K.jointMoves(m.j, clamp(m, t))) out = then(out, d);
     }
     return out;
   };
-  K.leavesOf = leaves;
-  K.isPlain = plain;
+  K.jointNow = (p, t) => Object.fromEntries(K.jointsIn(p).map((j) => { const m = moves.get(j.piece)?.get(j.joint ?? "." + j.kind); return [j.name, m ? clamp(m, t) : j.value]; }));
+  K.jointEnd = () => [...moves.values()].flatMap((m) => [...m.values()]).flatMap((m) => m.l).reduce((m, x) => Math.max(m, Number.isFinite(x.len) ? x.at + x.len : x.at + x.every), 0);
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, Piece, Spot, Point } = K;
+  const crew = new Map(), list = [], BONE = ["at", "on", "to", "hold"];
+  const holds = new Map();
+  let turn = 0, baked = null, poses = new Map(), wanted = new Map();
+  const call = (n, a) => K.tellOff(n, JSON.parse(JSON.stringify(a)));
+  const where = (x) => K.glance(() => K.spot(x, "mid0").find(null).p);
+  const spec = (p) => (p.kind === "mesh" && !p.own ? [p.spec.id] : p.kind === "mesh" && p.spec?.id && p.scan ? [p.spec.id] : []);
+  const sources = (p) => K.leavesOf(p).flatMap((q) => q.ids ?? spec(q));
+  const fresh = () => { baked = null; turn++; K.turnover(); };
+
+  API.rig = (who, bones, o = {}) => {
+    const USE = "rig expects a part and its bones, parents first: rig(body, { hips: [0, 0.5, 0], head: { on: \"hips\", at: [0, 0.9, 0] } })";
+    if (!(who instanceof Piece) || !K.isPlain(bones) || !Object.keys(bones).length) throw new Error(USE);
+    K.known(o, ["soft", "wear"], "rig");
+    const wear = K.flat(o.wear).flatMap(K.leavesOf);
+    for (const q of wear) if (!K.within(q, who)) throw new Error("rig wear expects parts inside " + K.say(who) + ", such as a shirt over the body, got " + K.say(q));
+    if (crew.has(who)) throw new Error(K.say(who) + " already has bones");
+    K.touch(who);
+    const id = K.unique("rig." + who.name), names = Object.keys(bones), hold = [], rows = names.map((name, i) => {
+      const raw = bones[name], b = K.isPlain(raw) && !raw.point ? raw : { at: raw };
+      K.known(b, BONE, "rig bone " + name);
+      if (b.at === undefined) throw new Error("rig bone " + name + " needs at: where the joint is");
+      if (i && b.on === undefined) throw new Error("rig bone " + name + " needs on: the bone it grows from, e.g. { on: \"" + names[0] + "\", at: … }");
+      if (b.on !== undefined && !names.slice(0, i).includes(b.on)) throw new Error("rig bone " + name + " is on " + b.on + ", which " + (names.includes(b.on) ? "comes later. List parents first" : "does not exist. Bones so far: " + names.slice(0, i).join(", ")));
+      for (const q of K.flat(b.hold)) {
+        if (!(q instanceof Piece)) throw new Error("rig bone " + name + " hold expects parts that ride on the bone without bending");
+        hold.push([q, name]);
+      }
+      return { name, parent: b.on, head: where(b.at), ...(b.to !== undefined && { tail: where(b.to) }) };
+    });
+    call("rig.make", { id, bones: rows });
+    for (const [q, bone] of hold) holds.set(q, new K.Bone(who, bone, [0, 0, 0]));
+    crew.set(who, { id, hold, wear, soft: API.clamp(o.soft ?? 0.5, 0, 1), info: call("clip.find", { ids: [], rig: id }) });
+    fresh();
+    return who;
+  };
+  const owner = (p) => { for (let q = p; q; q = q.parent) if (crew.has(q)) return q; return p; };
+  const info = (p) => {
+    const c = crew.get(p);
+    if (c?.info) return c.info;
+    const r = call("clip.find", { ids: sources(p) });
+    if (r.rigs.length > 1) throw new Error(K.say(p) + " contains " + r.rigs.length + " characters. Name one of them");
+    if (r.rig) crew.set(p, { id: null, from: r.rig, hold: [], info: r });
+    return r;
+  };
+  const boned = (p, who) => {
+    const r = info(p);
+    if (!r.rig) throw new Error(K.say(p) + " has no bones, so " + who + " cannot move it. Add them with rig(…), or import a model that has a skeleton");
+    return r;
+  };
+  const near = (l, n) => l.filter((x) => x.toLowerCase().includes(n.toLowerCase()) || n.toLowerCase().includes(x.toLowerCase()));
+  const check = (p, n, who) => {
+    const all = boned(p, who).bones.map((b) => b.name);
+    if (!all.includes(n)) throw new Error(K.say(p) + " has no bone " + n + ". " + (near(all, n).length ? "Did you mean " + near(all, n).slice(0, 3).join(" or ") + "?" : "Bones: " + all.join(", ")));
+    return n;
+  };
+  Piece.prototype.bone = function (name, along = 1) {
+    if (!(along >= 0 && along <= 1)) throw new Error(K.say(this) + " bone expects how far along it, 0 (the joint) to 1 (the tip), got " + JSON.stringify(along));
+    const p = owner(this), b = boned(p, "bone").bones.find((x) => x.name === check(p, name, "bone")), k = crew.get(p).from ? K.glance(() => p.world()) : null, at = V.mix(b.head, b.tail, along);
+    return new K.Bone(p, name, k ? Fr.point(k, at) : at);
+  };
+
+  const COMMON = ["at", "for", "hold", "fade", "layer", "ease", "weight"], PLAY = [...COMMON, "loop", "speed", "from", "bones", "add", "by"];
+  const time = (v, who, zero) => {
+    if (!Number.isFinite(v) || v < 0 || !zero && v === 0) throw new Error(who + " must be " + (zero ? "zero or more" : "positive") + " seconds, got " + JSON.stringify(v));
+    return v;
+  };
+  const base = (p, o, who) => ({ p, at: (o.at === undefined ? 0 : time(o.at, who + " at", true)) + K.since, o, ease: o.ease });
+  const one = (who, use) => {
+    const l = K.cast(who, use);
+    return [...new Set(l.map(owner))];
+  };
+  API.play = (who, clip, o = {}) => {
+    K.known(o, PLAY, "play");
+    for (const p of one(who, "play expects a character, then a clip name: play(hero, \"walk\", { loop: true })")) {
+      const tree = K.isPlain(clip), say = K.say(p) + " play";
+      if (!tree && typeof clip !== "string") throw new Error(say + " expects a clip name, or clips by value: { 0: \"idle\", 1: \"walk\", 3: \"run\" } with by: [[0, 0], [2, 3]]");
+      if (tree && (o.by === undefined || Object.keys(clip).length < 2 || Object.keys(clip).some((k) => !Number.isFinite(+k)))) throw new Error(say + " blends clips by value: play(hero, { 0: \"idle\", 1: \"walk\" }, { by: [[0, 0], [2, 1]] })");
+      const all = (tree ? Object.entries(clip).map(([k, n]) => [+k, n]).sort((a, b) => a[0] - b[0]) : [[0, clip]]).map(([k, n]) => [k, n, call("clip.find", { ids: sources(p), rig: info(p).rig ?? undefined, name: n }).clip]);
+      if (all.some((c) => c[2].bones.length)) boned(p, "play");
+      const bones = o.bones === undefined ? undefined : K.flat(o.bones).map((n) => check(p, n, "play bones"));
+      for (const k of ["for", "fade"]) if (o[k] !== undefined) time(o[k], say + " " + k, k === "fade");
+      if (o.speed !== undefined && !(Number.isFinite(o.speed) && o.speed)) throw new Error(say + " speed is a factor like 1.5, or -1 to play backwards");
+      list.push({ kind: "play", ...base(p, o, say), clips: all, tree, bones, by: tree ? (typeof o.by === "number" ? [[0, o.by]] : K.dense(K.ramp(o.by, say + " by", o.ease))) : undefined });
+    }
+    fresh();
+    return who;
+  };
+  API.pose = (who, bones, o = {}) => {
+    K.known(o, COMMON, "pose");
+    if (!K.isPlain(bones) || !Object.keys(bones).length) throw new Error("pose expects bones and where they swing: pose(hero, { armR: { up: 60 }, head: { spin: 20 } }, { at: 1, for: 0.4 })");
+    for (const p of one(who, "pose expects a character first: pose(hero, { head: { front: 20 } })")) {
+      const set = Object.fromEntries(Object.entries(bones).map(([n, v]) => {
+        const say = K.say(p) + " pose " + check(p, n, "pose");
+        if (!K.isPlain(v)) throw new Error(say + " expects { front: 30, spin: 10 } in degrees");
+        const { spin, shift, grow, ...words } = v;
+        return [n, { spin: spin === undefined && !Object.keys(words).length ? undefined : spin ?? 0, turn: K.wordsOf(words, say).map(([word, to, deg]) => ({ word, to, deg: Number(deg) })), shift: shift && K.offset(shift, () => 0, say + " shift"), grow: grow === undefined ? undefined : K.sized(grow, say) }];
+      }).map(([n, v]) => [n, v.turn.length || v.spin !== undefined ? v : { ...v, turn: undefined }]));
+      list.push({ kind: "pose", ...base(p, o, "pose"), set });
+    }
+    fresh();
+    return who;
+  };
+  const faced = (p, names, who) => {
+    const all = call("clip.find", { ids: sources(p) }).faces, odd = names.find((n) => !all.includes(n));
+    if (odd) throw new Error(K.say(p) + " has no face shape " + odd + (all.length ? ". Available: " + all.join(", ") : ". Make one first: livwerk.shapekey.make({ id: head, name: \"" + odd + "\", brush: [ … ] })"));
+  };
+  API.face = (who, set, o = {}) => {
+    K.known(o, COMMON, "face");
+    if (!K.isPlain(set) || !Object.values(set).every(Number.isFinite)) throw new Error("face expects shapes and how much, 0 to 1: face(hero, { smile: 1 }, { at: 1, for: 0.3 })");
+    for (const p of one(who, "face expects a character first: face(hero, { smile: 1 })")) {
+      faced(p, Object.keys(set), "face");
+      list.push({ kind: "face", ...base(p, o, "face"), keys: Object.fromEntries(Object.entries(set).map(([n, v]) => [n, [[0, v]]])) });
+    }
+    fresh();
+    return who;
+  };
+  K.faceKeys = (p, set, ease) => {
+    const q = owner(p), f = Object.entries(set).map(([n, l]) => [n, K.ramp(l, K.say(p) + " keys face " + n, ease, Number)]), from = Math.min(...f.map(([, g]) => g.from));
+    faced(q, Object.keys(set), "keys");
+    list.push({ kind: "keys", p: q, at: from, o: {}, to: Math.max(...f.map(([, g]) => g.to)), keys: Object.fromEntries(f.map(([n, g]) => [n, K.dense(g).map(([t, v]) => [t - from, v])])) });
+    fresh();
+  };
+
+  const bind = (p, c) => {
+    if (c.ready) return;
+    c.ready = true;
+    const held = new Set(c.hold.flatMap(([q]) => K.leavesOf(q).flatMap((x) => x.ids ?? []))), rides = (q) => { for (let x = q; x && x !== p; x = x.parent) if (K.rideOf(x)) return true; return false; }, later = new Set(c.wear), skin = [];
+    for (const q of K.leavesOf(p)) if (!later.has(q) && !rides(q)) for (const id of q.ids ?? []) {
+      if (c.from) {
+        c.id ??= K.unique("rig." + p.name);
+        c.place = Fr.placed(q.world(), q.stretch);
+        call("clip.wear", { id, rig: c.from, into: c.id, ...c.place });
+      } else if (!held.has(id) && skin.push([q, id])) call("rig.skin", { id, rig: c.id, thick: true, falloff: API.lerp(10, 2, c.soft), diffuse: Math.round(API.lerp(0, 6, c.soft)), smooth: Math.round(API.lerp(2, 18, c.soft)) });
+    }
+    for (const q of later) for (const id of q.ids ?? []) {
+      const mid = K.box(q), far = ([x]) => { const b = K.box(x); return [0, 1, 2].reduce((s, k) => s + Math.abs(b.lo[k] + b.hi[k] - mid.lo[k] - mid.hi[k]) - (b.hi[k] - b.lo[k]), 0); }, from = skin.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
+      if (!from) throw new Error("rig wear needs a body under " + K.say(q) + " to copy its bending from. Leave at least one part out of wear and hold");
+      const r = call("rig.copy", { from: from[1], id });
+      if (r.farthest_mm > 60) engine.call("__warn", K.say(q) + " is up to " + (r.farthest_mm / 10).toFixed(1) + " cm away from " + K.say(from[0]) + ", which it bends with. Fit it closer, or rig wear may pull it oddly");
+    }
+  };
+  const fitted = new Map();
+  const clipFor = (p, c, clip) => {
+    if (!clip.bones.length || clip.rig === c.id) return { id: clip.id };
+    const key = clip.id + ">" + c.id;
+    if (fitted.has(key)) return fitted.get(key);
+    const id = K.unique("~" + key);
+    let keyed;
+    if (clip.rig === c.from) call("clip.shift", { id, from: clip.id, rig: c.id, ...c.place });
+    else {
+      const r = call("clip.retarget", { id, from: clip.id, to: c.id });
+      keyed = r.pairs.filter(([s]) => clip.bones.includes(s)).map(([, d]) => d);
+      const lost = clip.bones.filter((b) => !r.pairs.some(([s]) => s === b));
+      if (lost.length) engine.call("__warn", K.say(p) + " play " + clip.id + ": no matching bone for " + lost.slice(0, 6).join(", ") + (lost.length > 6 ? " …" : "") + ", so those parts stay still");
+    }
+    fitted.set(key, { id, keyed });
+    return fitted.get(key);
+  };
+  const bake = () => {
+    for (const [p, c] of crew) bind(p, c);
+    const layers = new Map(), out = [], first = new Set();
+    for (const x of list) if (x.kind === "play" && x.o.layer !== undefined && !layers.has(x.o.layer)) layers.set(x.o.layer, layers.size + 10);
+    [...list].sort((a, b) => a.at - b.at).forEach((x, i) => {
+      const { p, o, at } = x, c = crew.get(p), ids = K.leavesOf(p).flatMap((q) => q.ids ?? []), row = { ids, rig: c?.id, at, ease: o.ease === "spline" ? undefined : o.ease, weight: o.weight === undefined || typeof o.weight === "number" ? o.weight : K.dense(K.ramp(o.weight, "weight", "spline", Number)) };
+      if (x.kind === "raw") {
+        const { at: _, ...more } = x.row(c);
+        Object.assign(row, { layer: 1500, add: true, own: true }, more);
+        x.end = row.end;
+      } else if (x.kind === "play") {
+        const low = o.layer === undefined, slot = p.name + "|" + (o.layer ?? "") + K.all.indexOf(p), lead = low && !first.has(slot) && !o.add, { secs } = x.clips[0][2], once = (secs - (o.from ?? 0)) / Math.abs(o.speed ?? 1), fade = o.fade ?? 0.25;
+        first.add(slot);
+        const end = o.for !== undefined ? at + o.for : o.loop === true || x.tree ? undefined : at + once * (typeof o.loop === "number" ? o.loop : 1);
+        Object.assign(row, { layer: o.add && low ? 1500 : low ? 0 : layers.get(o.layer), end, hold: o.hold ?? (low && !o.add), fade: [o.fade === undefined && lead ? 0 : fade, fade], loop: !!o.loop || x.tree, speed: o.speed, from: o.from, add: o.add, bones: x.bones && wing(p, x.bones) });
+        x.end = end ?? at + secs;
+        if (x.tree) Object.assign(row, { by: x.by, tree: x.clips.map(([k, , clip]) => [k, clipFor(p, c, clip).id]) });
+        else {
+          const { id, keyed } = clipFor(p, c, x.clips[0][2]);
+          row.clip = id;
+          if (keyed && (!low || o.add)) row.bones = row.bones ? row.bones.filter((b) => keyed.includes(b)) : keyed;
+        }
+      } else if (x.kind === "pose") {
+        x.clip ??= (() => { const id = K.unique("~pose"); call("clip.hold", { id, rig: c.id, bones: x.set }); return id; })();
+        const len = o.for ?? 0.4;
+        Object.assign(row, { clip: x.clip, layer: 1000, own: true, end: at + len, hold: o.hold ?? true, fade: [len, o.fade ?? len] });
+        x.end = at + len;
+      } else {
+        x.clip ??= (() => {
+          const id = K.unique("~face");
+          for (const obj of ids) { const have = call("clip.find", { ids: [obj] }).faces, keys = Object.entries(x.keys).filter(([n]) => have.includes(n)); if (keys.length) call("clip.morph", { id, obj, add: true, keys: Object.fromEntries(keys) }); }
+          return id;
+        })();
+        const len = x.kind === "keys" ? 0 : o.for ?? 0.2;
+        Object.assign(row, { clip: x.clip, rig: "", layer: x.kind === "keys" ? 2000 : 1001, own: true, end: x.to ?? at + len, hold: o.hold ?? true, fade: [len, o.fade ?? len] });
+        x.end = x.to ?? at + len;
+      }
+      if (row.hold === false) row.hold = 0;
+      out.push(row);
+    });
+    return JSON.parse(JSON.stringify(out));
+  };
+  const wing = (p, names) => {
+    const l = boned(p, "play").bones, on = new Set(names);
+    for (const b of l) if (on.has(b.in)) on.add(b.name);
+    return [...on];
+  };
+  K.playing = () => list.length > 0;
+  K.playList = () => K.baseRows() && list.filter((x) => x.kind !== "raw").map((x) => ({ who: x.p, what: x.kind, at: x.at, ...(Number.isFinite(x.end) && x.o.loop !== true && { to: x.end }), ...(x.clips && { clip: x.clips.map((c) => c[1]).join(", ") }), ...(x.set && { bones: Object.keys(x.set) }), ...(x.keys && { shapes: Object.keys(x.keys) }), ...(x.o.layer && { layer: x.o.layer }), ...(x.o.loop && { loop: x.o.loop }) }));
+  K.rigged = (q) => { for (let p = q; p && crew.size + list.length; p = p.parent) if (crew.has(p) || list.some((x) => x.p === p)) return true; return false; };
+  K.playEnd = () => list.reduce((m, x) => Math.max(m, x.end ?? x.to ?? x.at + (x.o.for ?? 1)), 0);
+  K.walking = (p, a, b) => list.some((x) => x.kind === "play" && x.p === p && x.o.layer === undefined && x.at < b && (x.o.for === undefined || x.at + x.o.for > a));
+  K.castOf = (p) => { const q = owner(p), c = crew.get(q); return c && { who: q, ...c }; };
+  const stamp = (t) => t.toFixed(5), thrown = new Map();
+  K.simAt = (p, t) => {
+    if (!thrown.has(p) || thrown.turn !== K.simmed) { if (thrown.turn !== K.simmed) thrown.clear(); thrown.turn = K.simmed; thrown.set(p, new Map()); }
+    const own = thrown.get(p), id = K.simmed.get(p);
+    if (!own.has(stamp(t))) drift([t], p, id, own);
+    return own.get(stamp(t));
+  };
+  const drift = (times, p, id, own) => engine.call("clip.motion", { ids: [id], times })[0]?.forEach((m, i) => own.set(stamp(times[i]), { m: [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)], t: m.slice(9) }));
+  const seat = (key) => poses.get(key) ?? poses.set(key, new Map()).get(key);
+  const look = (key, rows, rig, times) => {
+    const names = [...(wanted.get(rig) ?? [])], own = seat(key), need = names.length ? times.filter((t) => !own.has(stamp(t))) : [];
+    if (need.length) call("clip.bones", { plays: rows, rig, bones: names, times: need }).at.forEach((row, i) => own.set(stamp(need[i]), new Map(row.map((m, j) => [names[j], { m: [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)], t: m.slice(9) }]))));
+    return own;
+  };
+  K.warm = (times) => {
+    for (const [p, own] of thrown) { const need = times.filter((t) => !own.has(stamp(t))); if (need.length && K.simmed.has(p)) drift(need, p, K.simmed.get(p), own); }
+    for (const [p, c] of crew) if (c.id && wanted.has(c.id)) { const { level, rows } = K.rowsFor(p); look(c.id + level, rows, c.id, times); }
+  };
+  K.boneAt = (p, bone, t) => {
+    if (poses.turn !== turn) { poses = new Map(); poses.turn = turn; }
+    K.baseRows();
+    const rig = crew.get(p).id;
+    if (!wanted.get(rig)?.has(bone)) { wanted.set(rig, new Set([...(wanted.get(rig) ?? []), bone])); poses = new Map(); poses.turn = turn; }
+    const { level, rows } = K.rowsFor(p);
+    return look(rig + level, rows, rig, [t]).get(stamp(t)).get(bone);
+  };
+  K.baseRows = () => {
+    if (baked) return baked;
+    K.rowing = true;
+    try { baked = bake(); } finally { K.rowing = false; }
+    for (const c of crew.values()) if (c.id) wanted.set(c.id, new Set([...(wanted.get(c.id) ?? []), ...c.hold.map(([, b]) => b)]));
+    return baked;
+  };
+  K.heldBy = (q) => holds.get(q);
+  K.heldIds = () => [...crew.values()].flatMap((c) => c.hold.flatMap(([q, bone]) => K.leavesOf(q).filter((x) => { for (let y = x; y && y !== q.parent; y = y.parent) if (K.busy(y)) return false; return K.carrier(x) === x.parent || K.within(x, q); }).flatMap((x) => (x.ids ?? []).map((id) => [id, c.id, bone]))));
+  Object.assign(K, { crew, ownerOf: owner, bonesOf: (p, who) => boned(p, who).bones, facesOf: (p) => call("clip.find", { ids: sources(p) }).faces, actsOn: (x) => { list.push(x); fresh(); }, renew: fresh, turnOf: () => turn, poseClip: (rig, bones) => { const id = K.unique("~pose"); call("clip.hold", { id, rig, bones }); return id; } });
+})();
+
+"use strict";
+(() => {
+  const list = [];
+  const READ = {
+    power: (v, who) => { if (!(v >= 0)) throw new Error(who + " expects a factor: 1 is the light as set, 0 is off"); return v; },
+    color: (v, who) => K.linear(v, who), yaw: Number, pitch: Number,
+    at: (v) => K.spot(v, "mid0").find(null).p,
+  };
+  const names = () => engine.call("clip.lamps", {}).lamps;
+  K.lampNamed = (n, o) => n === "sky" || n === "sun" || names().includes(n) && (o?.power !== undefined || !K.all.some((p) => p.name === n));
+  K.lampKeys = (who, o, ease) => {
+    const say = "keys " + who;
+    if (!K.isPlain(o)) throw new Error(say + " expects { power: [[0, 0], [1, 1]] }");
+    K.known(o, who === "sky" ? ["power", "color"] : Object.keys(READ), say);
+    const made = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, K.ramp(v, say + " " + k, ease, (x) => READ[k](x, say + " " + k))]));
+    list.push({ who, made, to: Math.max(...Object.values(made).map((f) => f.to)) });
+  };
+  K.lampEnd = () => list.reduce((m, x) => Math.max(m, x.to), 0);
+  K.sampled = (from, to, fps, still) => {
+    const some = (k, l) => (l.length ? { [k]: l } : {});
+    return { tracks: K.tracks(from, to, fps), ...(!still && K.simFree?.length ? { free: K.simFree } : {}), ...some("plays", K.plays()), ...some("draws", K.draws(from, to, fps)), ...(still ? {} : { ...some("paints", K.paints(from, to, fps)), ...some("lights", K.lights(from, to, fps)) }) };
+  };
+  const shade = K.shade;
+  K.shade = (a) => {
+    const top = (p) => { let hit = null; for (let q = p, i = 0; q && i < 64; q = K.carrier(q), i++) if (K.walks(q)) hit = q; return hit; }, loose = (p, q) => { for (let x = p, i = 0; x && x !== q && i < 64; x = K.carrier(x), i++) if (K.busy(x)) return true; return false; }, by = new Map(), apart = new Set(), still = [];
+    for (const p of K.all) for (const id of K.leaf(p) ? p.ids ?? [] : []) { const q = top(p); if (!q) { still.push(id); continue; } by.set(id, q); if (loose(p, q) || K.playing() && K.facesOf(p).length) apart.add(id); }
+    if (!by.size) return shade(a);
+    const groups = new Map();
+    for (const id of a.ids) { const q = by.get(id) ?? null; groups.set(q, [...(groups.get(q) ?? []), id]); }
+    for (const [q, ids] of groups) shade({ ...a, ids, among: q ? [...ids.filter((id) => !apart.has(id)), "~"] : a.among ? a.among.filter((id) => !by.has(id)) : [...new Set(still)] });
+  };
+  K.lights = (from, to, fps) => {
+    if (!list.length) return [];
+    const all = names(), n = Math.max(1, Math.round((to - from) * fps));
+    return list.map(({ who, made }) => {
+      const k = all.indexOf(who);
+      if (who !== "sky" && k < 0) throw new Error("keys: the light " + who + " is gone. Lights: sky, " + all.join(", "));
+      return { who: who === "sky" ? -1 : k, from, fps, set: Object.fromEntries(Object.entries(made).map(([p, f]) => [p, Array.from({ length: n + 1 }, (_, i) => [f(from + i / fps)].flat().map((x) => Math.round(x * 1e6) / 1e6))])) };
+    });
+  };
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, X, Y, Z, Piece } = K, { point, undo } = K.affine;
+  const TORSO = ["hips", "spine", "chest", "upperchest", "neck", "head", "shoulder", "root"], FPS = 60;
+  const goals = [], looks = [], springs = [];
+  const say = (p, what) => K.say(p) + " " + what;
+  const plain = (r) => r.replace(/\.[lr]$/, "");
+  const bones = (p, who) => { const l = K.bonesOf(p, who); return { l, by: new Map(l.map((b) => [b.name, b])), kids: (n) => l.filter((b) => b.in === n), role: (r) => l.find((b) => b.role === r) }; };
+  const BEAK = /^(beak|bill|mouth|snout|muzzle|jaw)/i;
+  const limb = (b, end) => {
+    if (BEAK.test(end)) {
+      const head = b.role("head")?.name ?? b.by.get(end).in, low = b.role("hips")?.name ?? b.l.find((q) => !q.in).name;
+      return { bone: end, chain: low === head ? [head] : [low, head], tip: true, root: low, bow: true };
+    }
+    const up = [];
+    for (let q = b.by.get(b.by.get(end).in); q && up.length < 2; q = b.by.get(q.in)) {
+      if (TORSO.includes(plain(q.role)) || b.kids(q.name).length > 2) break;
+      if (!/twist|roll/i.test(q.name)) up.push(q.name);
+    }
+    return { bone: end, bones: up.length, tip: up.length < 2, root: up.at(-1) ?? end };
+  };
+  const handOf = (p, side, who) => {
+    const b = bones(p, who), want = side ?? "R";
+    if (b.by.has(want)) return want;
+    if (want === "mouth") {
+      const jaw = b.l.find((q) => BEAK.test(q.name));
+      if (jaw) return jaw.name;
+      throw new Error(say(p, who) + " with the mouth needs a bone for it, from the head to the tip: beak: { on: \"head\", at: [0, 0.16, 0.05], to: [0, 0.155, 0.08], hold: beak }. Bones: " + b.l.map((x) => x.name).join(", "));
+    }
+    const s = { R: ".r", L: ".l", right: ".r", left: ".l" }[want];
+    if (!s) throw new Error(say(p, who) + " hand expects \"R\", \"L\", \"mouth\" or a bone name, got " + JSON.stringify(side) + ". Bones: " + b.l.map((x) => x.name).join(", "));
+    const hit = ["hand", "lowerarm", "upperarm", "wing"].map((r) => b.role(r + s)).find(Boolean);
+    if (!hit) throw new Error(say(p, who) + " finds no " + (s === ".r" ? "right" : "left") + " hand. Name the bone: hand: \"" + b.l.at(-1).name + "\". Bones: " + b.l.map((x) => x.name).join(", "));
+    return hit.name;
+  };
+  const time = (o, who, secs) => {
+    const at = (o.at ?? 0) + K.since, len = o.for ?? secs;
+    if (!Number.isFinite(at) || !(len > 0)) throw new Error(who + " at and for must be seconds (for must be positive)");
+    return { at, len };
+  };
+  const held = (o, d) => (o.hold === undefined ? d : o.hold === false ? 0 : o.hold);
+  const aim = (x, who) => {
+    if (typeof x === "string") x = API.scene.get(x);
+    if (Array.isArray(x) ? x.length === 3 && x.every(Number.isFinite) : x instanceof Piece || x instanceof K.Spot || x instanceof K.Point) return x;
+    throw new Error(who + " expects a part, a location or a point [x, y, z], got " + JSON.stringify(x));
+  };
+  const track = (p, x, from, to, freeze = to, lift = [0, 0, 0]) => {
+    const n = Math.max(1, Math.ceil((to - from) * FPS)), rows = [];
+    for (let i = 0; i <= n; i++) {
+      const t = from + i / FPS, q = Math.min(t, freeze), world = V.add(Array.isArray(x) ? x : K.nowAt(x, q), lift);
+      rows.push(point(undo(K.delta(p, t)), world).map((v) => +v.toFixed(5)));
+      if (!i && !Array.isArray(x)) K.warm(Array.from({ length: n + 1 }, (_, j) => Math.min(from + j / FPS, freeze)));
+    }
+    return { from, fps: FPS, set: { p: rows } };
+  };
+  const until = (x) => (x.hold === true ? Math.max(K.span || 0, K.lasts(), x.at + x.len) : x.at + x.len + x.hold + x.back);
+
+  const ready = new Map(), doing = new Set();
+  let mark = -1;
+  const fresh = () => { if (mark !== K.turnOf()) { mark = K.turnOf(); ready.clear(); } };
+  const bake = (p, c) => {
+    const base = K.baseRows().filter((r) => r.rig === c.id), stages = [base], put = (more) => { stages.push([...stages.at(-1), ...more]); ready.set(p, { stages, done: false }); };
+    ready.set(p, { stages, done: false });
+    K.baking = (K.baking ?? 0) + 1;
+    try {
+      const mine = goals.filter((g) => g.p === p), root = K.bonesOf(p, "reach").find((b) => b.role === "hips") ?? K.bonesOf(p, "reach").find((b) => !b.in);
+      const pins = mine.filter((g) => g.x === "here"), reach = mine.filter((g) => g.x !== "here"), skin = (g) => {
+        if (!(g.x instanceof Piece)) return [0, 0, 0];
+        const { lo, hi } = K.box(g.x), way = V.sub(K.nowAt(p.bone(g.limb.root, 0), g.at), K.nowAt(g.x, g.at));
+        return V.mul(V.norm(way), Math.min(...V.sub(hi, lo)) * 0.42);
+      }, row = (g, x, freeze) => ({ kind: "goal", rig: c.id, ...g.limb, root: root?.name, pull: g.pull, pole: g.pole, at: g.at, end: g.at + g.len, hold: g.hold, fade: [g.fade ?? g.len, g.back], ease: g.ease, ...track(p, x, g.at, until(g), freeze, Array.isArray(x) ? undefined : skin(g)) });
+      const bows = reach.filter((g) => g.limb.bow), hands = reach.filter((g) => !g.limb.bow);
+      if (bows.length) put(bows.map((g) => row(g, g.x, g.freeze)));
+      if (pins.length) put(pins.map((g) => row(g, K.nowAt(p.bone(g.limb.bone), g.at))));
+      if (hands.length) put(hands.map((g) => row(g, g.x, g.freeze)));
+      const gaze = looks.filter((g) => g.p === p);
+      if (gaze.length) put(gaze.flatMap((g) => g.sets.map((s) => ({ kind: "look", rig: c.id, bones: s.bones, most: s.most, front: g.front, at: g.at, end: g.at + g.len, hold: g.hold, fade: [g.len * s.quick, g.back], ease: g.ease, ...track(p, g.x, g.at, until(g)) }))));
+      const loose = springs.filter((g) => g.p === p);
+      if (loose.length) {
+        const to = Math.max(K.span || 0, K.lasts()), n = Math.ceil(to * FPS), moves = K.moves(p) ? { from: 0, fps: FPS, set: { m: Array.from({ length: n + 1 }, (_, i) => { const d = K.delta(p, i / FPS); return [...d.m.flat(), ...d.t].map((v) => +v.toFixed(5)); }) } } : {};
+        put(loose.map((g) => ({ kind: "spring", rig: c.id, ...g.how, ...moves })));
+      }
+      ready.get(p).done = true;
+    } finally {
+      K.baking--;
+      if (!K.baking) K.settleRides();
+    }
+  };
+  K.rowsFor = (p) => {
+    fresh();
+    const c = K.crew.get(p);
+    if (!ready.has(p)) bake(p, c);
+    const { stages } = ready.get(p);
+    return { level: "@" + (stages.length - 1), rows: stages.at(-1) };
+  };
+  K.plays = () => {
+    fresh();
+    const base = K.baseRows();
+    return [...base, ...[...K.crew].filter(([, c]) => c.id).flatMap(([p]) => { const { rows } = K.rowsFor(p); return rows.filter((r) => ["goal", "look", "spring"].includes(r.kind)); })];
+  };
+  const add = (l, x) => { l.push(x); K.renew(); };
+  const one = (q, who) => { const p = K.ownerOf(q); K.bonesOf(p, who); return p; };
+
+  Object.assign(Piece.prototype, {
+    reach(to, o = {}) {
+      K.known(o, ["at", "for", "hand", "hold", "back", "pull", "pole", "ease"], "reach");
+      const p = one(this, "reach"), x = to === "here" ? to : aim(to, say(p, "reach")), { at, len } = time(o, say(p, "reach"), 0.5);
+      for (const h of [].concat(o.hand ?? "R")) add(goals, { p, x, limb: limb(bones(p, "reach"), handOf(p, h, "reach")), at, len, fade: x === "here" ? 0 : undefined, hold: held(o, true), back: o.back ?? (x === "here" ? 0.15 : 0.4), pull: o.pull ?? (x === "here" ? 1 : 0), pole: o.pole && V.norm(K.offset(o.pole, () => 0, "reach pole")), ease: o.ease, freeze: o.freeze });
+      return this;
+    },
+    lookAt(to, o = {}) {
+      K.known(o, ["at", "for", "hold", "back", "most", "ease"], "lookAt");
+      const p = one(this, "lookAt"), b = bones(p, "lookAt"), who = say(p, "lookAt"), head = b.role("head");
+      if (!head) throw new Error(who + " needs a bone called head. Bones: " + b.l.map((q) => q.name).join(", "));
+      const neck = b.by.get(head.in), most = o.most ?? 70, sets = [{ bones: [...(neck && ["neck", "chest", "upperchest"].includes(plain(neck.role)) ? [[neck.name, plain(neck.role) === "neck" ? 0.35 : 0.15]] : []), [head.name, 1]], most, quick: 1 }], eyes = b.l.filter((q) => /^eye/.test(q.role));
+      for (const e of eyes) sets.push({ bones: [[e.name, 1]], most: 28, quick: 0.3 });
+      const { at, len } = time(o, who, 0.35);
+      add(looks, { p, x: aim(to, who), sets, front: p.world().m[2], at, len, hold: held(o, true), back: o.back ?? 0.35, ease: o.ease });
+      return this;
+    },
+    sway(names, o = {}) {
+      K.known(o, ["beat", "damp", "most", "amount"], "sway");
+      const p = one(this, "sway"), b = bones(p, "sway");
+      for (const n of [].concat(names)) {
+        if (!b.by.has(n)) throw new Error(say(p, "sway") + " has no bone " + n + ". Bones: " + b.l.map((q) => q.name).join(", "));
+        const chain = [n];
+        for (let k = b.kids(n); k.length === 1; k = b.kids(chain.at(-1))) chain.push(k[0].name);
+        add(springs, { p, how: { bones: chain, beat: o.beat ?? 2.8, damp: o.damp ?? 0.35, most: o.most ?? 40, weight: o.amount ?? 1 } });
+      }
+      return this;
+    },
+  });
+  K.lastGoal = () => goals.at(-1);
+  K.freezeLast = (t, prey) => { Object.assign(goals.at(-1), { freeze: t, prey }); K.renew(); };
+  K.shortfalls = () => goals.filter((g) => g.prey).flatMap((g) => {
+    const t = g.freeze, far = K.meet(g.p, g.prey, t).gap;
+    return far > 0.01 ? [t.toFixed(2) + " s: " + g.limb.bone + " of " + g.p.name + " stops " + (far * 100).toFixed(1) + " cm short of " + g.prey.name + ". Bring them closer together, or raise pull toward 1 so the body leans in"] : [];
+  });
+  Object.assign(K, { bodyBones: bones, handOf, limbOf: limb, whenOf: time });
+})();
+
+"use strict";
+(() => {
+  const { V, X, Y, Z, Piece } = K;
+  const say = (p, what) => K.say(p) + " " + what;
+  const sideOf = (b, name) => { const x = b.by.get(name).head[0], mid = (b.role("hips") ?? b.l[0]).head[0]; return x >= mid ? 1 : -1; };
+  const faceOf = (p, want) => K.facesOf(p).filter((n) => want.test(n));
+  const parts = (p) => K.crew.get(p)?.hold.flatMap(([q]) => (q.kind === "group" ? [q, ...q.kids] : [q])) ?? [];
+  const held = (v, d) => (v === undefined ? d : v === false ? 0 : v);
+
+  const upperOf = (p, b, hand) => K.limbOf(b, hand).root;
+  const arms = (p, b) => ["R", "L"].map((s) => { try { return K.handOf(p, s, "jump"); } catch { return null; } }).filter((h) => h && !["hips", "chest"].includes(h)).map((h) => upperOf(p, b, h));
+  const swing = (p, at, to, turns, weight) => {
+    let made;
+    K.actsOn({ kind: "raw", p, at, o: {}, row: (c) => ({ clip: made ??= K.poseClip(c.id, turns), end: to, hold: 0, weight }) });
+  };
+  const limber = (p, { at, up, down, k, ready }) => {
+    const b = K.bodyBones(p, "jump"), hips = b.role("hips"), feet = b.l.filter((q) => /^foot/.test(q.role)).map((q) => q.name), end = down + 0.5;
+    if (hips && feet.length) {
+      const deep = k * 0.8 * (hips.head[1] - Math.min(...feet.map((n) => b.by.get(n).head[1]))), low = (d) => [0, 1, 2].map((i) => (i === 1 ? -d : 0));
+      for (const [from, foot, most, gone] of [[at, at + ready * 0.72, 1, up + 0.03], [down, down + 0.1, 1.15, down + 0.42]]) {
+        K.actsOn({ kind: "pose", p, at: from, o: { for: foot - from, hold: 0.02, fade: gone - foot - 0.02 }, set: { [hips.name]: { shift: low(deep * most) } } });
+        p.reach("here", { at: Math.max(from, from === at ? at : down), hand: feet, for: 0.02, hold: (from === at ? up - 0.03 : gone) - from - 0.02, back: 0.06 });
+      }
+    }
+    const turns = Object.fromEntries(arms(p, b).map((n) => [n, { about: Z, deg: 42 * sideOf(b, n) }]));
+    if (Object.keys(turns).length) swing(p, at, end, turns, K.dense(K.ramp([[at, 0], [at + ready * 0.75, -0.45], [up + 0.1, 0.9], [(up + down) / 2 + 0.05, 1], [down + 0.1, -0.35], [down + 0.3, 0.12], [end, 0]], "jump", "spline", Number)));
+  };
+  const carried = new Map();
+
+  Object.assign(Piece.prototype, {
+    wave(o = {}) {
+      K.known(o, ["at", "for", "hand", "times", "wide"], "wave");
+      const p = K.ownerOf(this), b = K.bodyBones(p, "wave"), hand = K.handOf(p, o.hand, "wave"), { bones, root } = K.limbOf(b, hand), chain = [hand];
+      for (let i = 0; i < bones; i++) chain.unshift(b.by.get(chain[0]).in);
+      const upper = root, fore = chain.length > 2 ? chain[1] : hand, s = sideOf(b, hand), { at } = K.whenOf(o, "wave", 0.35), rise = 0.35, times = o.times ?? 3, beat = 0.42, long = o.for ?? times * beat, pose = { [upper]: { aim: V.norm([s, 0.25, 0.2]) } };
+      if (fore !== upper) {
+        const u = b.by.get(upper), way = V.norm(V.sub(u.tail, u.head)), axis = V.cross(way, pose[upper].aim), deg = API.acosd(API.clamp(V.dot(way, pose[upper].aim), -1, 1));
+        pose[fore] = { aim: V.turn(V.norm([s * 0.3, 1, 0.1]), V.norm(axis), -deg) };
+      }
+      const was = K.since;
+      K.since = 0;
+      try {
+        K.actsOn({ kind: "pose", p, at, o: { for: rise, hold: long, fade: 0.45 }, set: pose });
+      } finally {
+        K.since = was;
+      }
+      const end = at + rise * 1.6 + long, n = Math.ceil((long + rise) * 30), beats = (lag) => Array.from({ length: n + 1 }, (_, i) => { const t = i / 30, k = Math.min(1, t / 0.2) * API.clamp((long + rise - t) / 0.25, 0, 1); return [at + rise * 0.6 + t, k * API.sind(360 * t / beat - lag)]; });
+      swing(p, at + rise * 0.6, end, { [fore === upper ? upper : fore]: { about: Z, deg: o.wide ?? 26 } }, beats(0));
+      const chest = b.role("chest") ?? b.role("spine"), rest = arms(p, b).filter((n) => n !== upper);
+      const sway = { ...(chest && chest.name !== upper && { [chest.name]: { about: Z, deg: 2.5 } }), ...Object.fromEntries(rest.map((n) => [n, { about: Z, deg: 6 }])) };
+      if (Object.keys(sway).length) swing(p, at + rise * 0.6, end, sway, beats(50));
+      return this;
+    },
+    blink(o = {}) {
+      K.known(o, ["at", "times", "every", "until"], "blink");
+      const p = K.ownerOf(this), { at } = K.whenOf(o, "blink", 1), shapes = faceOf(p, /blink|(eye|lid).*clos|clos.*(eye|lid)/i), eyes = parts(p).filter((q) => /^(eye|lid)/i.test(q.name)), starts = [];
+      if (!shapes.length && !eyes.length) throw new Error(say(p, "blink") + " finds no eyes. Make a face shape called blink, or name the eye parts eye and put them in hold: of the head bone. Shapes: " + (K.facesOf(p).join(", ") || "none"));
+      const many = o.every ? Math.max(1, Math.floor(((o.until ?? 60) - at) / o.every)) : o.times ?? 1;
+      for (let i = 0; i < many; i++) starts.push(at + (o.every ? i * o.every + (API.rand(i * 7.3 + K.all.indexOf(p)) - 0.5) * o.every * 0.35 * (i ? 1 : 0) : i * 0.28));
+      const was = K.since;
+      K.since = 0;
+      try {
+        const keys = (open, shut) => starts.sort((a, b) => a - b).flatMap((t) => [[t, open], [t + 0.07, shut], [t + 0.11, shut], [t + 0.2, open]]);
+        if (shapes.length) API.keys(p, { face: Object.fromEntries(shapes.map((n) => [n, keys(0, 1)])) }, { ease: "inout" });
+        else for (const q of eyes) API.keys(q, { grow: keys([1, 1, 1], [1.08, 0.1, 1]) }, { ease: "inout", about: "center" });
+      } finally {
+        K.since = was;
+      }
+      return this;
+    },
+    smile(o = {}) {
+      K.known(o, ["at", "for", "hold", "amount", "fade"], "smile");
+      const p = K.ownerOf(this), shapes = faceOf(p, /smile|happy|joy/i);
+      if (!shapes.length) throw new Error(say(p, "smile") + " finds no face shape called smile. Make one: livwerk.shapekey.make({ id: mouth, name: \"smile\", brush: [{ kind: \"grab\", at: [0.03, 0.5, 0.1], radius: 0.03, offset: [0, 0.01, 0] }] }). Shapes: " + (K.facesOf(p).join(", ") || "none"));
+      const { amount = 1, ...how } = o;
+      API.face(p, Object.fromEntries(shapes.map((n) => [n, amount])), { for: 0.3, ...how });
+      return this;
+    },
+    jump(o = {}) {
+      K.known(o, ["at", "height", "to", "spin", "squash"], "jump");
+      const p = K.crew.size ? K.ownerOf(this) : this, { at } = K.whenOf(o, "jump", 1), { lo, hi } = K.box(p), tall = hi[1] - lo[1], h = o.height ?? tall * 0.5, k = o.squash ?? 0.2, ready = 0.36, air = API.clamp(2 * Math.sqrt(2 * h / 9.81) * Math.max(1, Math.sqrt(0.5 / tall)), 0.28, 1.2), up = at + ready, down = up + air;
+      if (!(h > 0)) throw new Error(say(p, "jump") + " height must be meters above zero, got " + JSON.stringify(o.height));
+      const was = K.since;
+      K.since = 0;
+      try {
+        API.keys(p, { stretch: [[at, 1], [at + ready * 0.72, 1 - k * 0.7], [up + 0.04, 1 + k * 0.9], [up + air * 0.5, 1], [down - 0.03, 1 + k * 0.6], [down + 0.09, 1 - k * 0.9], [down + 0.28, 1 + k * 0.2], [down + 0.46, 1]] });
+        if (K.crew.has(p) && k > 0) limber(p, { at, up, down, k, ready });
+        API.go(p, { at: up, for: air, hop: h, ease: "linear", ...(o.to !== undefined && { to: o.to }), ...(o.spin !== undefined && { spin: o.spin }) });
+      } finally {
+        K.since = was;
+      }
+      return this;
+    },
+    grab(what, o = {}) {
+      K.known(o, ["at", "for", "hand", "back", "pull", "carry"], "grab");
+      const p = K.ownerOf(this), x = typeof what === "string" ? API.scene.get(what) : what, q = x instanceof Piece ? x : x?.piece;
+      if (!(q instanceof Piece)) throw new Error(say(p, "grab") + " expects a part or a location on it: hero.grab(cup, { at: 1 })");
+      const { at, len } = K.whenOf(o, "grab", 0.5), hand = K.handOf(p, o.hand, "grab"), was = K.since;
+      K.since = 0;
+      try {
+        const pull = o.pull ?? 1, feet = K.bodyBones(p, "grab").l.filter((b) => /^foot/.test(b.role)).map((b) => b.name);
+        if (pull && feet.length && !K.walking(p, at, at + len)) p.reach("here", { at, hand: feet, hold: len + 0.1, back: o.back ?? 0.5 });
+        p.reach(x, { at, for: len, hand, hold: 0.08, back: o.back ?? 0.5, pull });
+        K.freezeLast(at + len - 1e-4, q);
+        API.attach(q, p.bone(hand), { at: at + len });
+        const b = K.bodyBones(p, "grab"), chest = b.role("chest") ?? b.role("spine") ?? b.role("hips");
+        if (chest && o.carry !== false && !K.limbOf(b, hand).bow) {
+          const { lo, hi } = K.box(p), up = b.by.get(K.limbOf(b, hand).root).head, arm = V.len(V.sub(b.by.get(hand).tail, up)), s = sideOf(b, hand);
+          p.reach(p.bone(chest.name, 0).slide({ [s > 0 ? "left" : "right"]: Math.abs(up[0] - chest.head[0]) + arm * 0.25, up: up[1] - chest.head[1] - arm * 0.35, front: Math.max(hi[2] - chest.head[2], 0) * 0.5 + arm * 0.45 }), { at: at + len + 0.08, for: o.back ?? 0.5, hand, hold: true });
+          carried.set(q, K.lastGoal());
+        }
+      } finally {
+        K.since = was;
+      }
+      return this;
+    },
+    tilt(o = {}) {
+      K.known(o, ["at", "for", "hold", "back", "to", "deg"], "tilt");
+      const p = K.ownerOf(this), b = K.bodyBones(p, "tilt"), { at, len } = K.whenOf(o, "tilt", 0.18), head = b.role("head"), to = o.to ?? "left", deg = o.deg ?? 24;
+      if (!head) throw new Error(say(p, "tilt") + " needs a bone called head. Bones: " + b.l.map((q) => q.name).join(", "));
+      if (to !== "left" && to !== "right") throw new Error(say(p, "tilt") + " to must be \"left\" or \"right\", got " + JSON.stringify(to));
+      swing(p, at, at + len + held(o.hold, 0.9) + (o.back ?? 0.22), { [head.name]: { about: p.world().m[2], deg: to === "left" ? -deg : deg } }, K.dense(K.ramp([[at, 0], [at + len, 1], [at + len + held(o.hold, 0.9), 1], [at + len + held(o.hold, 0.9) + (o.back ?? 0.22), 0]].filter((k, i, l) => !i || k[0] > l[i - 1][0]).map(([t, v]) => [t - K.since, v]), "tilt", "inout", Number), 1 / 60));
+      return this;
+    },
+    shake(o = {}) {
+      K.known(o, ["at", "for", "deg", "beat"], "shake");
+      const p = K.ownerOf(this), b = K.bodyBones(p, "shake"), { at, len } = K.whenOf(o, "shake", 0.8), deg = o.deg ?? 20, beat = o.beat ?? 0.14, n = Math.ceil(len * 120), feet = b.l.filter((q) => /^foot/.test(q.role)).map((q) => q.name);
+      if (!(deg > 0) || !(beat > 0)) throw new Error(say(p, "shake") + " deg and beat must be positive: shake({ at: 1, deg: 20, beat: 0.14 })");
+      const was = K.since;
+      K.since = 0;
+      try {
+        if (feet.length && !K.walking(p, at, at + len)) p.reach("here", { at, hand: feet, for: 0.02, hold: len, back: 0.1 });
+        [["hips", 0.45, 0], ["chest", 0.55, 60], ["head", 1, 130]].forEach(([role, share, lag]) => {
+          const q = b.role(role);
+          if (!q) return;
+          const wave = Array.from({ length: n + 1 }, (_, i) => { const t = i / 120, u = t / len; return [at + t, API.sind(API.clamp(u, 0, 1) * 180) ** 0.7 * API.sind(360 * t / beat - lag)]; });
+          swing(p, at, at + len, { [q.name]: { about: Y, deg: deg * share } }, wave);
+        });
+      } finally {
+        K.since = was;
+      }
+      return this;
+    },
+    peck(what, o = {}) {
+      K.known(o, ["at", "times", "beat", "hand"], "peck");
+      const p = K.ownerOf(this), { at } = K.whenOf(o, "peck", 1), times = o.times ?? 2, beat = o.beat ?? 0.42, hand = K.handOf(p, o.hand ?? "mouth", "peck"), feet = K.bodyBones(p, "peck").l.filter((q) => /^foot/.test(q.role)).map((q) => q.name), was = K.since;
+      if (!(times >= 1) || !(beat > 0.1)) throw new Error(say(p, "peck") + " times must be 1 or more and beat above 0.1 seconds");
+      K.since = 0;
+      try {
+        if (feet.length) p.reach("here", { at, hand: feet, for: 0.02, hold: times * beat, back: 0.15 });
+        for (let i = 0; i < times; i++) p.reach(what, { at: at + i * beat, for: beat * 0.38, hand, hold: 0.02, back: beat * 0.55, pull: 1, ease: "in" });
+      } finally {
+        K.since = was;
+      }
+      return this;
+    },
+    release(what, o = {}) {
+      if (!(what instanceof Piece)) throw new Error(K.say(this) + " release expects the part it holds: hero.release(cup, { at: 3 })");
+      const goal = carried.get(what);
+      if (goal) { goal.hold = Math.max(0, (o.at ?? 0) + K.since - goal.at - goal.len); carried.delete(what); K.renew(); }
+      API.release(what, o);
+      return this;
+    },
+  });
+})();
+
+"use strict";
+(() => {
+  const { Piece } = K;
+  const waiting = [];
+  const run = (fn, at, info) => {
+    const was = K.since;
+    K.since = at;
+    try {
+      fn(info);
+    } finally {
+      K.since = was;
+    }
+  };
+  const LEAD = 1 / 60;
+  const event = (when, fn, frees) => {
+    if (typeof fn !== "function") throw new Error("event expects a moment and what happens then, with at counted from that moment: event(2, () => go(ball, { at: 0, to: { up: 1 } }))");
+    if (typeof when === "number" || K.isPlain(when) && when.at !== undefined && when.hit === undefined) {
+      const at = (typeof when === "number" ? when : when.at) + K.since;
+      if (!Number.isFinite(at)) throw new Error("event expects seconds, got " + JSON.stringify(when));
+      return void run(fn, at, { time: at });
+    }
+    if (!K.isPlain(when) || when.hit === undefined) throw new Error("event expects seconds, or two parts that touch: event({ hit: [ball, floor] }, ({ time, point }) => …)");
+    K.known(when, ["hit", "from", "nth"], "event");
+    const two = [].concat(when.hit).map((x) => (typeof x === "string" ? API.solid(x) : x));
+    if (two.length !== 2 || two.some((p) => !(p instanceof Piece))) throw new Error("event hit expects two parts: { hit: [ball, floor] }");
+    waiting.push({ two, fn, from: (when.from ?? 0) + K.since, nth: when.nth ?? 1, lead: frees && K.flat(frees).some((p) => two.some((q) => K.idsOf(p).some((id) => K.idsOf(q).includes(id)))) ? LEAD : 0, name: two.map(K.say).join(" and ") });
+  };
+  API.event = (when, fn) => event(when, fn);
+  K.freeing = event;
+  const runHits = (find) => {
+    for (let round = 0; waiting.length; round++) {
+      if (round > 64) throw new Error("event: more than 64 collisions triggered one after another. Check for two events that trigger each other");
+      const hits = waiting.map((w) => ({ w, hit: find(w) })).filter((x) => x.hit).sort((a, b) => a.hit.time - b.hit.time);
+      if (!hits.length) {
+        for (const w of waiting.splice(0)) engine.call("__warn", "event: " + w.name + " never touched" + (w.nth > 1 ? " " + w.nth + " times" : "") + ", so nothing was triggered");
+        return;
+      }
+      const { w, hit } = hits[0];
+      waiting.splice(waiting.indexOf(w), 1);
+      run(w.fn, w.lead ? Math.max(w.from, Math.min(hit.time, hit.met ?? hit.time) - w.lead) : hit.time, hit);
+    }
+  };
+  K.onset = (at, set, frees) => {
+    if (!K.isPlain(at)) return set(at);
+    set(1e9);
+    event(at, () => { set(K.since); K.turnover(); }, frees);
+  };
+  K.hitsLeft = () => waiting.length > 0;
+  K.unfold = (total, probe) => {
+    if (!waiting.length) return K.simulate(total);
+    let sim = K.simulate(total, true, probe), mark = K.mark();
+    const again = () => { if (mark !== K.mark()) { sim = K.simulate(total, true, probe) ?? sim; mark = K.mark(); } };
+    runHits(({ two: [a, b], from, nth }) => {
+      again();
+      const [l, m] = [a, b].map(K.idsOf), met = sim?.told.hits.filter((h) => h.t >= from && (l.includes(h.a) && m.includes(h.b) || l.includes(h.b) && m.includes(h.a)))[nth - 1];
+      const seen = met && { time: met.t, point: met.at };
+      if (from >= total) return null;
+      const hit = probe && seen || engine.call("clip.hit", { a: l, b: m, start: from, to: total, nth, ...K.sampled(0, total, 60) }) || seen;
+      return hit && { ...hit, met: seen?.time };
+    });
+    again();
+    if (!probe) K.forget();
+    return sim;
+  };
+})();
+
+"use strict";
+(() => {
+  const { Fr } = K;
+  const list = new Map();
+  const pathOf = (p) => {
+    let q = p;
+    while (q.husk) q = q.kids[0];
+    if (!q.path || q.kind !== "limb" && !q.pinned) return null;
+    const f = q.world(), pts = q.path().map((x) => Fr.point(f, x)), step = Math.max(1, Math.floor(pts.length / 400));
+    return pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
+  };
+  const long = (pts) => pts.reduce((s, q, i) => s + (i ? K.V.len(K.V.sub(q, pts[i - 1])) : 0), 0);
+  API.draw = (who, o = {}) => {
+    K.known(o, ["at", "for", "ease", "from"], "draw");
+    const all = K.cast(who, "draw expects a tube, limb or any part: draw(line, { at: 0.5, for: 2 })"), from = o.from ?? "bottom", at = (o.at ?? 0) + K.since, secs = o.for ?? 1.5;
+    if (!K.WORDS[from]) throw new Error("draw from must be a side such as bottom, left or front, got " + JSON.stringify(from));
+    if (!Number.isFinite(at) || !(secs > 0)) throw new Error("draw at and for must be seconds (for must be positive)");
+    const ease = K.ease(o.ease ?? (all.length > 1 ? "linear" : undefined), "draw"), parts = all.flatMap(K.leavesOf).map((p) => { K.touch(p); const path = pathOf(p); return { p, path, size: path ? long(path) : K.box(p).hi[1] - K.box(p).lo[1] }; }), whole = parts.reduce((s, x) => s + x.size, 0);
+    let done = 0;
+    for (const x of parts) {
+      const a = done / whole, b = (done += x.size) / whole;
+      list.set(x.p, { ...x, at, to: at + secs, axis: K.V.mul(K.WORDS[from], -1), k: (t) => API.clamp((ease(API.clamp((t - at) / secs, 0, 1)) - a) / (b - a), 0, 1) });
+    }
+    K.turnover();
+    return who;
+  };
+  K.drawn = (q) => list.has(q);
+  K.drawEnd = () => [...list.values()].reduce((m, x) => Math.max(m, x.to), 0);
+  K.drawList = () => [...list.values()].map((x) => ({ who: x.p, what: "draw", at: x.at, to: x.to }));
+  K.draws = (from, to, fps) => [...list.values()].filter((x) => x.p.ids).map((x) => ({
+    ids: x.p.ids, from, fps, ...(x.path ? { path: x.path, tip: Math.max(...[].concat(K.core(x.p).spec.r ?? 0.005)) * 1.6 } : { axis: x.axis }),
+    set: { k: Array.from({ length: Math.max(1, Math.round((to - from) * fps)) + 1 }, (_, i) => [Math.round(x.k(from + i / fps) * 1e6) / 1e6]) },
+  }));
+})();
+
+"use strict";
+(() => {
+  const { Fr, Piece, Point, ONE } = K, { then } = K.affine, stamp = (t) => t.toFixed(5);
+  class Seat extends Point {
+    constructor(piece, p, n) {
+      super(p, n);
+      this.piece = piece;
+    }
+  }
+  const spots = new WeakMap(), known = new Map();
+  let seen = new Map(), turn = -1;
+  const held = (q, p) => { for (let x = q; x; x = x.parent) { if (K.heldBy(x) || K.rideOf(x)) return true; if (x === p) break; } return false; };
+  const faces = (q) => K.baseRows().filter((r) => !r.rig && q.ids?.some((id) => r.ids?.includes(id)));
+  const soft = (q) => K.simSoft?.has(q);
+  const bends = (q) => {
+    if (soft(q)) return true;
+    if (K.rowing || !K.playing() && !K.crew.size) return false;
+    const rows = K.baseRows(), p = K.ownerOf(q);
+    return rows.length > 0 && (!!K.crew.get(p)?.id && !held(q, p) || faces(q).length > 0);
+  };
+  const gap = (q, at) => { const { lo, hi } = K.box(q); return at.reduce((s, v, k) => s + Math.max(lo[k] - v, v - hi[k], 0) ** 2, 0); };
+  K.onSkin = (piece, at, n) => {
+    const l = K.leavesOf(piece).filter((q) => q.ids && !q.hidden && bends(q));
+    return l.length ? new Seat(l.reduce((a, b) => (gap(b, at) < gap(a, at) ? b : a)), at, n) : null;
+  };
+  K.seatOf = (x) => {
+    if (x instanceof Seat) return x;
+    if (!x?.piece || x instanceof Piece || x instanceof K.Bone) return null;
+    const had = spots.get(x);
+    if (had && had.turn === K.turnOf()) return had.seat;
+    const { p, n } = x.find(null), seat = K.onSkin(x.piece, p, n);
+    spots.set(x, { turn: K.turnOf(), seat });
+    return seat;
+  };
+  const put = (own, times, rows, i) => rows.forEach((r, k) => { const m = r[i]; own.set(stamp(times[k]), { m: [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)], t: m.slice(9) }); });
+  const ask = (list, times) => {
+    if (turn !== K.turnOf()) { turn = K.turnOf(); seen = new Map(); }
+    const calls = new Map(), out = list.map((x) => {
+      const q = x.piece, p = K.ownerOf(q), id = q.ids[0], { level, rows } = K.crew.get(p)?.id && !held(q, p) ? K.rowsFor(p) : { level: "", rows: [] }, key = id + level + x.p, own = seen.get(key) ?? seen.set(key, new Map()).get(key), need = times.filter((t) => !own.has(stamp(t)));
+      known.set(id + x.p, x);
+      if (!need.length) return own;
+      const face = faces(q), name = (level && K.crew.get(p).id + level) + (face.length ? id : "") + need.length + stamp(need[0]), call = calls.get(name) ?? calls.set(name, { spots: [], into: [], rows: [...rows, ...face], need }).get(name);
+      if (!call.into.includes(own)) { call.into.push(own); call.spots.push({ id, at: x.p }); }
+      return own;
+    });
+    for (const { spots, into, rows, need } of calls.values()) { const { at } = engine.call("clip.seat", { spots, plays: JSON.parse(JSON.stringify(rows)), times: need }); into.forEach((own, i) => put(own, need, at, i)); }
+    return out;
+  };
+  K.seatAt = (x, t) => { const d = ask([x], [t])[0].get(stamp(t)); return soft(x.piece) ? d : then(K.delta(x.piece, t), d ?? ONE); };
+  const warm = K.warm;
+  K.warm = (times) => { warm(times); if (known.size) ask([...known.values()], times); };
+})();
+
+"use strict";
+(() => {
+  const { V, Piece } = K, { then } = K.affine, USE = "become expects a piece and what it turns into: become(ball, star, { at: 1, for: 0.8 })";
+  const shown = new Map(), clays = new Map();
+  const note = (p, t, on) => shown.set(p, [...(shown.get(p) ?? []), { t, on }].sort((a, b) => a.t - b.t));
+  const away = (p, t) => {
+    const l = shown.get(p), k = l.findLastIndex((x) => x.t <= t);
+    return k < 0 ? l[0].on : !l[k].on;
+  };
+  const tiny = (p, t, now) => K.shaped(now, K.restOf(p).foot, { size: [0.0005, 0.0005, 0.0005] });
+  const plain = K.delta;
+  const blend = (a, b, k) => ({ m: a.m.map((v, i) => V.add(V.mul(v, 1 - k), V.mul(b.m[i], k))), t: V.add(V.mul(a.t, 1 - k), V.mul(b.t, k)) });
+  K.delta = (p, t) => {
+    const c = clays.get(p);
+    if (c) {
+      if (t < c.at || t >= c.to) return K.shaped({ m: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0, 0, 0] }, c.core, { size: [0.02, 0.02, 0.02] });
+      const big = K.shaped({ m: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0, 0, 0] }, c.core, { size: [c.grow, c.grow, c.grow] });
+      return then(blend(plain(c.a, c.at), plain(c.b, c.to), c.ease((t - c.at) / (c.to - c.at))), big);
+    }
+    return shown.has(p) && away(p, t) ? tiny(p, t, plain(p, t)) : plain(p, t);
+  };
+  K.melts = (p) => clays.has(p) || shown.has(p);
+  K.meltEnd = () => [...clays.values()].reduce((m, c) => Math.max(m, c.to), 0);
+  K.meltList = () => [...new Map([...clays.values()].map((c) => [c.a.name + c.at, c])).values()].map((c) => ({ who: c.a, what: "become", at: c.at, to: c.to, into: c.b.name }));
+  API.become = (from, into, o = {}) => {
+    K.known(o, ["at", "for", "ease", "fine"], "become");
+    const [[a], [b]] = [from, into].map((x) => { const l = K.cast(x, USE); if (l.length !== 1) throw new Error(USE + ". Group several pieces first"); return l; });
+    if (a === b) throw new Error("become needs two different pieces, got " + K.say(a) + " twice");
+    const at = (o.at ?? 0) + K.since, secs = o.for ?? 1, fine = o.fine ?? 1;
+    if (!Number.isFinite(at) || !(secs > 0)) throw new Error("become at and for must be seconds (for must be positive)");
+    const clash = [...clays.values()].find((c) => c.a === a && c.to > at && c.at < at + secs);
+    if (clash) throw new Error(K.say(a) + " already turns into " + K.say(clash.b) + " from " + clash.at + " to " + clash.to + " s. Start the next one after it");
+    for (const p of [a, b]) K.touch(p);
+    const [x, y] = [a, b].map((p) => K.leavesOf(p).filter((q) => !q.hidden).flatMap((q) => K.flat(q.build()))), ease = o.ease ?? "inout";
+    K.ready(null, [a, b].flatMap(K.leavesOf).flatMap((q) => K.matsOf(q)));
+    const r = API.forge.call("clip.clay", { id: K.unique("clay." + a.name), from: x, to: y, levels: Math.max(1, Math.min(4, Math.round(2 + fine))) }), curve = K.ease(ease, "become");
+    [a, b].forEach((p, i) => { if (r.off[i] > r.size[i] * 0.02) engine.call("__warn", "The clay between " + K.say(a) + " and " + K.say(b) + " cannot follow parts of " + K.say(p) + ": off by " + (r.off[i] * 100).toFixed(1) + " cm. Thin or hollow parts are covered over. Use a fuller shape or shorten for"); });
+    note(a, at, false);
+    note(b, at + secs, true);
+    const span = (v) => [[at - K.since, v[0]], [at + secs - K.since, v[1]]], lit = (c) => { const top = Math.max(...c); return top > 1e-6 ? { color: c.map((v) => v / top), power: top } : 0; };
+    const same = (v) => JSON.stringify(v[0]) === JSON.stringify(v[1]);
+    for (const x of r.parts) {
+      const p = new Piece("clay", "mesh", { id: x.id }, { float: true, through: true });
+      clays.set(p, { a, b, at, to: at + secs, ease: curve, core: r.core, grow: r.grow });
+      K.faceKeys(p, { clay: span([0, 1]) }, ease);
+      const set = Object.fromEntries([["color", x.color], ["rough", x.rough], ["metal", x.metal], ["glow", x.glow.map(lit)]].filter(([, v]) => !same(v)).map(([k, v]) => [k, span(v)]));
+      if (Object.keys(set).length) API.keys(p, set, { ease });
+    }
+    K.links.push([a, b]);
+    K.turnover();
+    return into;
+  };
 })();
 
 "use strict";
 (() => {
   const { V, X, Y, Z, Piece } = K;
   const list = [];
-  const KEYS = ["at", "fall", "break", "cloth", "jelly", "push", "turn", "spin", "bounce", "heavy", "grip", "tough", "pin", "stiff", "inner", "seed"];
+  const KEYS = ["at", "fall", "break", "cloth", "jelly", "push", "turn", "spin", "bounce", "heavy", "grip", "tough", "pin", "stiff", "inner", "seed", "spring", "damp", "fine"];
   const round = (v) => v.map((x) => Math.round(x * 1e6) / 1e6);
   K.physical = (o) => o.fall || o.break || o.cloth || o.jelly;
   K.drop = (l, o) => {
-    const odd = Object.keys(o).find((k) => !KEYS.includes(k));
-    if (odd) throw new Error("Unknown go physics option for fall, break, cloth or jelly: " + odd + ". Options: " + KEYS.join(", "));
+    K.known(o, KEYS, "go with fall, break, cloth or jelly");
     for (const p of l) {
       p.sim = true;
       p.afloat = true;
-      list.push({ p, o });
+      list.push({ p, o: o.fall ? { ...K.brittle(p), ...o } : o });
     }
+  };
+  const gather = () => {
+    for (let i = list.length; i--;) if (list[i].live) list.splice(i, 1);
+    for (const e of K.softs()) {
+      e.p.sim = e.p.afloat = true;
+      list.push({ ...e, live: true });
+    }
+    return list.length > 0;
   };
   const speed = (o, who) => (o === undefined ? undefined : round(K.offset(o, () => 0, who)));
   const whirl = (o, who) => {
@@ -2488,37 +3882,66 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return false;
   }).flatMap((q) => q.ids ?? []);
   const HOLD = { top: Y, bottom: [0, -1, 0], left: X, right: [-1, 0, 0], front: Z, back: [0, 0, -1] };
-  const holds = (pin, p) => (pin === undefined ? [] : [].concat(pin).map((x) => {
+  const place = (x, p) => {
     if (x === "corners") return { corners: true };
     if (typeof x === "string") {
       if (!HOLD[x]) throw new Error(K.say(p) + " pin must be " + Object.keys(HOLD).join(", ") + ", corners or a part location");
       return { dir: HOLD[x] };
     }
-    return { at: round(K.spot(x, "mid0").find(null).p) };
+    const side = K.sideOf(x);
+    return side ? { dir: round(side.dir) } : { at: round(K.spot(x, "mid0").find(null).p) };
+  };
+  const GRAB = ["spot", "by", "from", "until"];
+  const holds = (pin, p) => (pin === undefined ? [] : [].concat(pin).map((x) => {
+    if (!K.isPlain(x) || x.spot === undefined) return place(x, p);
+    const by = x.by === undefined ? undefined : K.leavesOf(x.by)[0]?.ids?.[0];
+    K.known(x, GRAB, K.say(p) + " pin", "Use { spot: \"top\", until: 2 } or { spot: \"corners\", by: hand, from: 1, until: 3 }");
+    return { ...place(x.spot, p), from: x.from, until: x.until, by };
   }));
-  const run = (secs, bake) => {
+  const weight = (p, o) => {
+    const own = K.physicsSet(p);
+    return { bounce: o.bounce ?? own?.bounce, grip: o.grip ?? own?.friction, heavy: o.heavy, mass: K.physicsOf(p).mass * (o.heavy ?? 1) };
+  };
+  const run = (secs, bake, probe, keep) => {
+    K.comb?.();
     const bodies = [], cloths = [];
     for (const { p, o } of list) {
       const ids = [...new Set(under(p))], who = K.say(p);
       if (!ids.length) throw new Error(who + " was not built and cannot fall");
-      if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip });
-      else bodies.push({ ids, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), bounce: o.bounce, heavy: o.heavy, grip: o.grip, pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
+      if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip, damp: o.damp, spring: o.spring, bounce: o.bounce, cells: o.fine === undefined ? undefined : Math.round(500 * o.fine) });
+      else bodies.push({ ids, own: !!p.of, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), ...weight(p, o), pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
     }
-    const clean = (x) => JSON.parse(JSON.stringify(x));
-    const r = API.forge.call("sim.run", clean({ secs, bake, bodies, cloths, tracks: K.tracks(0, secs, 30), wind: K.air?.wind, gust: K.air?.gust }));
-    list.splice(0);
+    K.sweepUp();
+    const clean = (x) => JSON.parse(JSON.stringify(x)), ropes = K.lines(), soft = cloths.filter((c) => c.jelly);
+    for (const c of soft) API.forge.call("sim.dice", clean({ ids: [c.id], cells: c.cells }));
+    const r = API.forge.call("sim.run", clean({ secs, bake, probe, bodies, cloths, ropes, pours: K.tanked(secs), wets: K.dampen(cloths.map((c) => c.id)), ...K.sampled(0, secs, 60, true), wind: K.air?.wind, gust: K.air?.gust }));
+    if (!probe && !keep) K.forget();
+    API.forge.echo(r.cached ? "Physics: reused the saved " + secs.toFixed(1) + " s simulation" : "Physics: simulated " + secs.toFixed(1) + " s in " + (r.ms / 1000).toFixed(1) + " s");
+    if (r.told.fault) engine.call("__warn", "Physics stopped early. " + r.told.fault);
     K.wantsBreak = bodies.some((b) => b.pieces);
     if (r.lost.length) throw new Error("Physics simulation diverged: " + r.lost.slice(0, 5).join(", ") + " fell far away. Check for initial intersections or missing support below");
     return r;
   };
-  K.waiting = () => list.length > 0;
-  K.simulate = (secs) => (list.length ? run(secs, false) : null);
+  K.waiting = gather;
+  K.forget = () => { if (list.some((x) => x.live)) K.spend(); list.splice(0); };
+  K.simulate = (secs, keep, probe) => {
+    if (!gather() && !K.lines().length && !K.wetting()) return null;
+    const all = [...list], r = run(secs, false, probe, keep);
+    if (probe) return r;
+    const solid = all.filter(({ o }) => !o.cloth && !o.jelly);
+    K.simmed = new Map(solid.map(({ p }) => [p, under(p)[0]]));
+    K.simStart = new Map(solid.map(({ p, o }) => [p, o.at ?? 0]));
+    K.simFree = solid.filter(({ o }) => o.at > 0).map(({ p, o }) => ({ ids: under(p), at: o.at }));
+    K.simSoft = new Set(all.filter((x) => !solid.includes(x)).flatMap(({ p }) => K.leavesOf(p)));
+    K.turnover();
+    return r;
+  };
   API.wind = (o, gust = 0.5) => { K.air = { wind: speed(o, "wind"), gust }; };
   const airs = [];
   const FIRE = ["size", "at", "for", "smoke", "heat", "glow", "color", "seed", "k"], SMOKE = ["size", "at", "for", "thick", "color", "seed", "k"];
   const blaze = (fire) => (where, o = {}) => {
-    const l = fire ? FIRE : SMOKE, who = fire ? "fire" : "smoke", odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
+    const l = fire ? FIRE : SMOKE, who = fire ? "fire" : "smoke";
+    K.known(o, l, who);
     airs.push({ fire, where: K.spot(where, "above"), o });
   };
   API.fire = blaze(true);
@@ -2530,10 +3953,46 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const r = API.forge.call("sim.smoke", JSON.parse(JSON.stringify({ fire, path, secs: total, size: size ?? (fire ? 0.4 : 0.5), from, to: len === undefined ? undefined : (from ?? 0) + len, wind: K.air?.wind, fine: engine.call("__draft", null) ? 0.62 : 1, ...rest })));
     return r.hash;
   }).join("");
-  API.settle = (secs = 4) => {
-    if (!list.length) throw new Error("settle requires a prior go(part, { fall: true }) to let falling parts come to rest");
+  const nameOf = (x) => (typeof x === "string" ? [x] : x instanceof K.Liquid ? [x.id] : K.flat(x).flatMap((p) => K.leavesOf(p).flatMap((q) => q.ids ?? [])));
+  const report = (r) => {
+    const among = (id, x) => { const l = nameOf(x); return l.includes(id) || l.some((n) => id.startsWith(n + ".shard.")); };
+    const parts = (x) => nameOf(x).map((id) => r.told.soft[id]).filter(Boolean);
+    const names = new Map(K.all.filter((p) => p.ids && K.leaf(p)).flatMap((p) => p.ids.map((id) => [id, p.name])));
+    const named = (id) => { const [own, bit] = id.split(".shard."); return (names.get(own) ?? own) + (bit ? ".shard." + bit : ""); };
+    const led = (x) => x instanceof Piece && K.moves(x) && !nameOf(x).some((id) => r.told.moved.includes(id));
+    const carried = (p, t) => {
+      const b = K.box(p), c = Array.from({ length: 8 }, (_, i) => K.moved(p, t, [0, 1, 2].map((k) => (i >> k & 1 ? b.hi[k] : b.lo[k])))), mid = (s) => K.moved(p, s, V.mul(V.add(b.lo, b.hi), 0.5));
+      return { center: round(mid(t)), low: round([0, 1, 2].map((k) => Math.min(...c.map((q) => q[k])))), high: round([0, 1, 2].map((k) => Math.max(...c.map((q) => q[k])))), velocity: round(V.mul(V.sub(mid(t + 1 / 120), mid(t)), 120)) };
+    };
+    const at = (x, t) => { const times = [].concat(t), l = led(x) ? times.map((s) => carried(x, s)) : API.forge.call("sim.at", { ids: nameOf(x).flatMap((id) => [id, ...r.shards.filter((s) => s.startsWith(id + ".shard."))]), times }); return Array.isArray(t) ? l : l[0]; };
+    const hits = (a, b) => r.told.hits.filter((h) => (a === undefined || among(h.a, a) && (b === undefined || among(h.b, b)) || among(h.b, a) && (b === undefined || among(h.a, b)))).map((h) => ({ time: h.t, a: named(h.a), b: named(h.b), at: h.at, normal: h.n, velocity: h.v, speed: h.speed, impulse: h.push }));
+    const inside = (liquid, who, t = K.tried) => {
+      const l = K.flat(who).map((p) => at(p, t)), d = liquid instanceof K.Liquid ? r.told.soft[liquid.id].grain : 0;
+      if (!(liquid instanceof K.Liquid)) throw new Error("inside expects what pour or splash returned, then a part: run.inside(water, cup, 2)");
+      return API.forge.call("sim.share", { id: liquid.id, t, low: [0, 1, 2].map((k) => Math.min(...l.map((b) => b.low[k])) - d), high: [0, 1, 2].map((k) => Math.max(...l.map((b) => b.high[k])) + d) }).inside;
+    };
+    return { inside, fault: r.told.fault ?? null, calm: r.calm, cached: r.cached, ms: r.ms, cost: r.told.cost, breaks: r.breaks.map(([id, t]) => [named(id), t]), hits, at, of: (x) => parts(x)[0] ?? null, landed: (x) => parts(x)[0]?.landed ?? hits(x)[0]?.time ?? null };
+  };
+  API.simulate = (secs = 4) => {
+    const quiet = K.quiet;
     K.quiet = true;
     K.flush();
+    try {
+      if (!gather() && !K.cords.length && !K.wetting() && !K.hitsLeft()) throw new Error("simulate has nothing to move: release(part), a cloth or soft part with of, go(part, { fall: true }), a rope, pour or splash");
+      K.tried = secs;
+      if (K.hitsLeft()) K.unfold(secs, true);
+      gather();
+      return report(run(secs, false, true));
+    } finally {
+      K.quiet = quiet;
+    }
+  };
+  API.settle = (secs = K.tried ?? 4) => {
+    K.quiet = true;
+    K.flush();
+    if (!gather() && !K.cords.length && !K.wetting() && !K.hitsLeft()) throw new Error("settle has nothing to move: release(part), a cloth or soft part with of, go(part, { fall: true }), a rope, pour or splash");
+    if (K.hitsLeft()) K.unfold(secs, true);
+    gather();
     const r = run(secs, true);
     K.quiet = false;
     if (!r.calm) API.forge.echo("settle: after " + secs + " seconds some objects are still moving. Allow more time");
@@ -2544,7 +4003,176 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const id = K.fresh("_" + name);
     const sheet = { w, d, cuts: [Math.max(2, Math.round(w / cell)), Math.max(2, Math.round(d / cell))] };
     const p = K.make(name, "mesh", { id }, o);
-    return Object.assign(p, { own: true, redo: ["mesh.plane", sheet] });
+    return Object.assign(p, { own: true, woven: true, afloat: p.afloat || !!p.of, redo: ["mesh.plane", sheet] });
+  };
+})();
+
+"use strict";
+(() => {
+  const { V } = K;
+  const cords = K.cords = [];
+  const round = (v) => v.map((x) => Math.round(x * 1e6) / 1e6);
+  const BOTH = ["from", "to", "length", "slack", "stiff", "damp", "grip", "of", "mat", "cut", "tags", "key"];
+  const ROPE = [...BOTH, "radius", "twist"], CHAIN = [...BOTH, "link", "wire"];
+  const end = (x, who) => {
+    if (x === undefined) return undefined;
+    const s = K.spot(x, "mid0"), at = s.find(null).p;
+    if (!at.every(Number.isFinite)) throw new Error(who + " could not find its end");
+    return { at, piece: s.piece };
+  };
+  const snips = (cut, who) => [].concat(cut ?? []).map((c) => {
+    const odd = Object.keys(c).find((k) => !["at", "where"].includes(k));
+    if (odd || !(c.at >= 0) || c.where !== undefined && !(c.where > 0 && c.where < 1)) throw new Error(who + " cut must be { at: seconds, where: 0.5 } with where between 0 (from) and 1 (to)");
+    return { at: c.at, where: c.where ?? 0.5 };
+  });
+  const make = (kind, known) => (name, o = {}) => {
+    if (typeof name !== "string") return make(kind, known)(kind, name);
+    const who = kind + " “" + name + "”";
+    K.known(o, known, who);
+    if (o.from === undefined) throw new Error(who + " needs from: a part location or a point, and to unless the other end hangs free: " + kind + "(\"" + name + "\", { from: branch.bottom, to: seat.left, length: 0.8 })");
+    const from = end(o.from, who), to = end(o.to, who), gap = to ? V.len(V.sub(to.at, from.at)) : undefined;
+    if (o.length !== undefined && o.slack !== undefined) throw new Error(who + " takes length in meters or slack as a factor of the distance, not both");
+    const length = o.length ?? (to ? gap * (o.slack ?? 1) : undefined);
+    if (!(length > 0)) throw new Error(who + " needs a length in meters when the end hangs free");
+    if (to && length < gap * 0.999) throw new Error(who + " is " + length + " m long but its ends are " + gap.toFixed(3) + " m apart. Use length: " + (Math.ceil(gap * 1000) / 1000) + " or more");
+    const link = kind === "chain" ? o.link ?? 0.03 : undefined, wire = kind === "chain" ? o.wire ?? link * 0.14 : undefined;
+    if (link && !(wire > 0 && wire < link * 0.3)) throw new Error(who + " wire is the thickness radius of a link and must stay below " + (link * 0.3).toFixed(4));
+    const m = o.of === undefined ? undefined : K.stuff(o.of, who);
+    const spec = {
+      from: { at: round(from.at) }, to: to && { at: round(to.at) }, length: to ? Math.max(length, gap) : length, radius: o.radius ?? 0.005, twist: o.twist === true ? 0.45 : o.twist || undefined,
+      link, wire, stiff: o.stiff ?? (m && 1 - m.soft), damp: o.damp, grip: o.grip ?? m?.grip, cuts: snips(o.cut, who),
+    };
+    const { mat, tags, key } = o, p = K.make(name, "mesh", { id: K.fresh("_" + name) }, { mat: mat ?? m?.look() ?? (kind === "chain" ? API.mat.steel() : { color: "#b79a6b", rough: 0.9 }), ...(tags === undefined ? {} : { tags }), ...(key === undefined ? {} : { key }) });
+    Object.assign(p, { own: true, redo: ["sim.rope", spec], asis: true, afloat: true, through: true });
+    const sag = to ? Math.sqrt(Math.max(0, 3 * gap * (length - gap) / 8)) : 0;
+    p.along = (t) => Object.assign(new K.Point(to ? V.add(V.add(V.mul(from.at, 1 - t), V.mul(to.at, t)), [0, -4 * sag * t * (1 - t), 0]) : V.add(from.at, [0, -length * t, 0])), { piece: p });
+    cords.push({ p, spec, from, to });
+    return p;
+  };
+  API.rope = make("rope", ROPE);
+  API.chain = make("chain", CHAIN);
+  const holder = (e) => (e.piece ? K.leavesOf(e.piece)[0]?.ids?.[0] : undefined);
+  K.lines = () => cords.filter((c) => c.p.ids?.length).map(({ p, spec, from, to }) => ({ id: p.ids[0], ...spec, from: { ...spec.from, by: holder(from) }, to: to && { ...spec.to, by: holder(to) } }));
+})();
+
+"use strict";
+(() => {
+  const { V, Piece } = K;
+  const tanks = [], damps = [];
+  const round = (v) => v.map((x) => Math.round(x * 1e6) / 1e6);
+  const clean = (x) => JSON.parse(JSON.stringify(x));
+  const brew = (x, who) => {
+    const { kind, mat, ...more } = typeof x === "string" ? { kind: x } : x ?? {}, { density, viscosity, tension, cling, tinted, name } = K.stuff({ like: kind ?? "water", ...more }, who);
+    if (viscosity === undefined) throw new Error(who + " needs a liquid such as water, tea, oil or honey, and " + name + " is solid");
+    const { color, ...look } = tinted;
+    return { spec: { density, viscosity, tension, cling }, look: look.tint && color ? { ...look, tint: color } : tinted, mat };
+  };
+  const paint = (name, { look, mat }) => {
+    if (mat !== undefined) return K.paint(mat);
+    const id = K.unique("liquid " + name), { tint, clarity = 1, ior = 1.33, color, rough, soft, soft_color, coat } = look, quiet = K.quiet;
+    K.quiet = true;
+    try {
+      if (!tint) return K.paint({ name: id, color, rough, soft, soft_color, coat });
+      const absorb = K.linear(tint, name).map((x) => Math.min(400, -Math.log(API.clamp(x, 0.004, 0.985)) / clarity));
+      API.forge.call("mat.set", { name: id, color: "#ffffff", set: { "surf.transmit": 1, "surf.ior": ior, "surf.rough": 0.03, "surf.absorb": absorb } });
+      return id;
+    } finally {
+      K.quiet = quiet;
+    }
+  };
+  class Liquid {
+    constructor(name, who, liquid, grain) {
+      Object.assign(this, { name, id: "~" + K.fresh(name), made: brew(liquid, who), grain, spouts: [], bursts: [], fills: [], fine: 1, seed: 1 });
+      tanks.push(this);
+    }
+    toString() { return this.name; }
+  }
+  K.Liquid = Liquid;
+  const into = (o, who, name, grain) => {
+    if (o.into === undefined) return new Liquid(o.name ?? name, who, o.of ?? o.liquid, grain);
+    if (!(o.into instanceof Liquid)) throw new Error(who + " into expects what an earlier pour or splash returned");
+    if ((o.of ?? o.liquid) !== undefined) throw new Error(who + " with into takes the liquid it joins. Remove of");
+    if (grain !== undefined && o.into.grain !== undefined) o.into.grain = Math.min(o.into.grain, grain);
+    return o.into;
+  };
+  const fine = (o, who) => { const f = o.fine ?? 1; if (!(f > 0.2 && f <= 4)) throw new Error(who + " fine must be between 0.2 and 4"); return f; };
+  const POUR = ["at", "for", "of", "liters", "rate", "radius", "speed", "dir", "rough", "liquid", "into", "fine", "name", "seed"];
+  API.pour = (where, o = {}) => {
+    K.known(o, POUR, "pour");
+    const at = o.at ?? 0, len = o.for ?? 2, radius = o.radius ?? 0.006, rate = o.liters === undefined ? o.rate ?? 0.08 : o.liters / len;
+    if (!(K.isPlain(at) || at >= 0) || !(len > 0) || !(radius > 0) || !(rate > 0)) throw new Error("pour expects at and for in seconds, radius in meters and rate in liters per second: pour(jug.spout, { at: 1, for: 2, rate: 0.08, radius: 0.006 })");
+    const spot = K.spot(where, "mid0"), f = spot.find(null), liters = rate * len;
+    const grain = Math.max(Math.min(radius * 0.52, 0.006), Math.cbrt(liters / 1000 / 24000)) / Math.cbrt(fine(o, "pour"));
+    const tank = into(o, "pour", "pour", grain), way = o.dir === undefined ? null : K.offset(o.dir, () => 0, "pour dir"), side = f.n && Math.abs(f.n[1]) < 0.9 ? V.add(V.norm([f.n[0], 0, f.n[2]]), [0, -0.15, 0]) : [0, -1, 0];
+    tank.seed = o.seed ?? tank.seed;
+    const spout = { spot, dir: V.norm(way ?? side), turns: !way, radius, rough: o.rough ?? 0.3, speed: o.speed ?? rate / 1000 / (Math.PI * radius * radius) };
+    K.onset(at, (t) => Object.assign(spout, { from: t, to: t + len }));
+    tank.spouts.push(spout);
+    return tank;
+  };
+  const SPLASH = ["at", "of", "liters", "volume", "speed", "spread", "dir", "liquid", "into", "fine", "name", "seed"];
+  API.splash = (where, o = {}) => {
+    K.known(o, SPLASH, "splash");
+    const volume = o.liters ?? o.volume ?? 0.05, speed = o.speed ?? 2, spread = o.spread ?? 0.5;
+    if (!(volume > 0) || !(speed > 0) || !(spread >= 0 && spread <= 1)) throw new Error("splash expects volume in liters, speed in m/s and spread between 0 (straight up) and 1 (flat): splash(table.top, { at: 1, volume: 0.05, speed: 2, spread: 0.5 })");
+    const spot = K.spot(where, "above"), f = spot.find(null), tank = into(o, "splash", "splash", API.clamp(Math.cbrt(volume / 1000 / 11000), 0.001, 0.008) / Math.cbrt(fine(o, "splash")));
+    tank.seed = o.seed ?? tank.seed;
+    const burst = { spot, volume: volume / 1000, speed, spread, way: o.dir === undefined ? f.n ?? [0, 1, 0] : K.offset(o.dir, () => 0, "splash dir") };
+    K.onset(o.at ?? 0, (t) => { burst.at = t; });
+    tank.bursts.push(burst);
+    return tank;
+  };
+  const FLUID = ["fill", "of", "liquid", "into", "fine", "name", "seed"];
+  API.fluid = (cup, o = {}) => {
+    K.known(o, FLUID, "fluid");
+    const fill = o.fill ?? 0.8, list = K.flat(typeof cup === "string" ? API.solid(cup) : cup);
+    if (!list.length || list.some((p) => !(p instanceof Piece))) throw new Error("fluid expects the container first: fluid(cup, { fill: 0.8, liquid: \"tea\" })");
+    if (!(fill > 0 && fill <= 1)) throw new Error("fluid fill is the share of the container, above 0 up to 1");
+    const tank = into(o, "fluid", "fluid", undefined);
+    tank.grain = undefined;
+    tank.fine = fine(o, "fluid");
+    tank.seed = o.seed ?? tank.seed;
+    tank.fills.push({ list, fill });
+    return tank;
+  };
+  const WET = ["at", "amount", "until", "dry", "soak"];
+  API.wet = (who, o = {}) => {
+    K.known(o, WET, "wet");
+    const list = K.flat(typeof who === "string" ? API.solid(who) : who);
+    if (!list.length || list.some((p) => !(p instanceof Piece))) throw new Error("wet expects a part or parts first: wet(shirt, { dry: 8 }) gets wet where liquid touches it, wet(shirt, { at: 1, amount: 1 }) all over");
+    if (o.amount !== undefined && !(o.amount >= 0 && o.amount <= 1)) throw new Error("wet amount must be between 0 and 1");
+    damps.push({ list, o });
+    return who;
+  };
+  K.wetting = () => tanks.length > 0 || damps.length > 0 || K.drinks().some((p) => p.opts.wet > 0);
+  K.tanked = (secs) => tanks.map((t) => ({
+    id: t.id, seed: t.seed, fine: t.fine, fills: t.fills.map(({ list, fill }) => ({ fill, ids: [...new Set(list.flatMap((p) => K.leavesOf(p)).flatMap((q) => q.ids ?? []))] })), mat: t.worn ??= paint(t.name, t.made), brew: { ...t.made.spec, grain: t.grain },
+    spouts: t.spouts.map(({ spot, dir, turns, ...s }) => {
+      const p = spot.find(null).p, who = spot.piece, moves = who && K.moves(who), n = moves ? Math.ceil(Math.min(secs, s.to) * 60) + 2 : 1;
+      const path = Array.from({ length: n }, (_, i) => {
+        if (!moves) return round([...p, ...dir]);
+        const d = K.delta(who, i / 60);
+        return round([...K.moved(who, i / 60, p), ...(turns ? K.Fr.app(d.m, dir) : dir)]);
+      });
+      return { ...s, path, fps: 60 };
+    }),
+    bursts: t.bursts.map(({ spot, way, ...b }) => ({ ...b, p: round(spot.piece && K.moves(spot.piece) ? K.moved(spot.piece, b.at, spot.find(null).p) : spot.find(null).p), n: round(V.norm(way)) })),
+  }));
+  const soaked = () => {
+    const named = new Set(damps.flatMap((d) => d.list.flatMap(K.leavesOf)));
+    return K.drinks().filter((p) => p.opts.wet > 0 || tanks.length && !named.has(p)).map((p) => ({ list: [p], o: { edge: Math.max(0.012, ...p.bounds().size.map((x) => x / 100)), ...(p.opts.wet > 0 && { at: -1, amount: p.opts.wet }) } }));
+  };
+  K.damped = () => [...damps, ...soaked()].map(({ list, o }) => {
+    const ids = [...new Set(list.flatMap((p) => K.leavesOf(p)).flatMap((q) => q.ids ?? []))];
+    return { ids, hand: o.amount !== undefined && !(tanks.length && o.at === undefined), ...o };
+  });
+  K.dampen = (woven) => {
+    const l = K.damped();
+    for (const { ids, edge = 0.012 } of l) {
+      const left = ids.filter((id) => !woven.includes(id));
+      if (left.length) API.forge.call("sim.dice", clean({ ids: left, edge }));
+    }
+    return l;
   };
 })();
 
@@ -2554,37 +4182,32 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const waters = [], swims = new Map();
   const FPS = 60, G = 9.81;
   const round = (v) => v.map((x) => Math.round(x * 1e5) / 1e5);
-  const known = (o, l, who) => {
-    const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
-  };
 
   const WET = ["depth", "flow", "rough", "foam", "spray", "color", "clear", "chop", "ripple", "cell", "seed", "warm", "port", "mat", "white", "strand", "thread", "veil", "crumb", "gloom", "wake", "brim", "edge", "lift", "skip", "absorb", "scatter", "swell", "rim"];
-  const open = () => engine.call("__trial", null);
   API.water = (name, size, o = {}) => {
-    if (!open()) throw new Error("Flowing water is not available yet. For still water use slab(…).look({ color: \"#ffffff\", rough: 0.03, clear: 1, ior: 1.33 })");
     if (typeof name !== "string") return API.water("water", name, size);
-    known(o, WET, "water");
+    K.known(o, WET, "water");
     const [w, d] = Array.isArray(size) ? size : [size, size], id = K.fresh("_" + name);
     const p = K.make(name, "mesh", { id }, { mat: undefined });
     Object.assign(p, { own: true, redo: ["mesh.plane", { w, d, cuts: [8, 8] }], scan: true, afloat: true, pool: { ...o, size: [w, d] } });
-    const mat = K.unique("水");
+    const mat = K.unique("river water");
     p.opts.mat = { mat };
     p.pool.mat = mat;
     const quiet = K.quiet;
     K.quiet = true;
-    for (const [n, ior, thru] of [[mat, 1.33, 1], [mat + "珠", 1.2, 0.78]]) API.forge.call("mat.set", { name: n, color: "#ffffff", set: { "surf.rough": 0.03, "surf.transmit": thru, "surf.ior": ior } });
+    for (const [n, ior, thru] of [[mat, 1.33, 1], [mat + " drops", 1.2, 0.78]]) API.forge.call("mat.set", { name: n, color: "#ffffff", set: { "surf.rough": 0.03, "surf.transmit": thru, "surf.ior": ior } });
     K.quiet = quiet;
     waters.push(p);
+    rivers++;
     return p;
   };
 
   const SWIM = ["swim", "at", "for", "wave", "beat", "coil", "leap", "bob", "roll", "drift"];
   const LEAP = ["at", "up", "far", "spin", "deep", "air", "stiff", "stand"];
-  K.swims = (o) => o.swim !== undefined && open();
+  K.swims = (o) => o.swim !== undefined;
   K.launch = (list, o) => {
-    known(o, SWIM, "go swim");
-    for (const l of [].concat(o.leap ?? [])) known(l, LEAP, "swim leap");
+    K.known(o, SWIM, "go swim");
+    for (const l of [].concat(o.leap ?? [])) K.known(l, LEAP, "swim leap");
     for (const p of list) {
       p.afloat = true;
       swims.set(p, { o, track: null });
@@ -2661,6 +4284,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return { m: [X, Y, Z], t: V.sub(V.mix(k.pos[i], k.pos[i + 1], q - i), k.mid) };
   };
   K.swimming = (p) => swims.has(p);
+  let rivers = 0;
+  K.rivers = () => rivers > 0;
   K.flow = (total, draft) => {
     let marks = "";
     const bodies = [];
@@ -2692,35 +4317,198 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 
 "use strict";
 (() => {
+  const { V } = K;
+  const TOP = ["sun", "haze", "ozone", "ground", "stars", "night", "clouds", "fog", "wind", "sea", "rain", "thunder", "hour", "day", "inside"];
+  const SUN = ["left", "right", "up", "down", "front", "back", "power", "tint"], CLOUDS = ["cover", "base", "height", "size", "density", "fray", "veil", "seed"], FOG = ["density", "base", "height", "patch"];
+  const SEA = ["level", "height", "length", "chop", "foam", "tint", "clarity", "seed", "fish", "mantas"];
+  const CLEAR = { cover: 0.38, base: 900, height: 1100, size: 2400, density: 1, fray: 0.35, veil: 0.35, seed: 0 }, MIST = { density: 0, base: 0, height: 12, patch: 0.5 };
+  const num = (v, d, lo, hi, who) => {
+    if (v === undefined) return d;
+    if (!Number.isFinite(v) || v < lo || v > hi) throw new Error(who + " must be a number from " + lo + " to " + hi + ", got " + K.lit(v));
+    return v;
+  };
+  const group = (v, first, base, keys, who, caps = {}) => {
+    const o = typeof v === "number" ? { [first]: v } : v ?? {};
+    K.known(o, keys, who);
+    return Object.fromEntries(Object.entries(base).map(([k, d]) => [k, num(o[k], d, ...(caps[k] ?? [0, 1e5]), who + " " + k)]));
+  };
+  const hue = (c, who) => {
+    if (Array.isArray(c) && c.length === 3 && c.every((v) => Number.isFinite(v) && v >= 0)) return c;
+    const m = typeof c === "string" && /^#([0-9a-f]{6})$/i.exec(c);
+    if (!m) throw new Error(who + " must be a color such as \"#ffe0b0\", got " + K.lit(c));
+    return [0, 2, 4].map((i) => Math.round(Math.pow(parseInt(m[1].slice(i, i + 2), 16) / 255, 2.2) * 1e4) / 1e4);
+  };
+  const clock = (hour) => {
+    const { sind, cosd, atan2d, asind } = API, turn = (hour - 12) * 15, up = asind(sind(38) * sind(12) + cosd(38) * cosd(12) * cosd(turn));
+    return [-atan2d(-cosd(12) * sind(turn), cosd(12) * cosd(turn) * sind(38) - sind(12) * cosd(38)), up].map((v) => Math.round(v * 1e3) / 1e3);
+  };
+  const aim = (sun, night, hour, rain) => {
+    const { power, tint, ...way } = sun ?? {};
+    K.known(sun ?? {}, SUN, "air sun");
+    const [azimuth, up] = Object.keys(way).length ? K.angles(way) : hour !== undefined ? clock(hour) : night ? [-40, 42] : [35, 38];
+    return { azimuth, up, power: num(power, (night ? 0.5 : 5) * (1 - 0.6 * rain), 0, 100, "air sun power"), tint: tint === undefined ? (night ? [0.62, 0.76, 1] : [1, 1, 1]) : hue(tint, "air sun tint") };
+  };
+  const swell = (o, wind, speed) => {
+    const height = num(o.height, Math.min(4, 0.12 + 0.018 * speed * speed), 0, 20, "air sea height"), long = num(o.length, Math.min(160, 6 + speed * 5), 0.5, 600, "air sea length");
+    const main = Math.hypot(...wind) > 0.01 ? Math.atan2(wind[0], wind[2]) : 0.6, seed = num(o.seed, 1, 0, 1e6, "air sea seed"), list = [];
+    const dice = (i) => { const x = Math.sin((i + 1) * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); };
+    for (let i = 0; i < 32; i++) {
+      const t = i / 31, length = long * Math.pow(0.028, t) * (0.85 + 0.3 * dice(i * 4)), k = 2 * Math.PI / length, turn = main + (dice(i * 4 + 1) - 0.5) * (0.5 + 1.9 * t);
+      list.push([Math.sin(turn) * k, Math.cos(turn) * k, length, Math.sqrt(9.81 * k), dice(i * 4 + 2) * 2 * Math.PI]);
+    }
+    const sum = Math.sqrt(list.reduce((s, w) => s + w[2] * w[2], 0) / 2);
+    return list.map(([x, z, length, pace, phase]) => [x, z, height / 4 * length / (sum || 1), pace, phase].map((v) => Math.round(v * 1e6) / 1e6));
+  };
+  const read = (o) => {
+    if (!K.isPlain(o)) throw new Error("air expects named settings: air({ sun: { left: 35, up: 30 }, clouds: 0.4, wind: { left: 4 } })");
+    K.known(o, TOP, "air");
+    const night = !!o.night, rain = num(o.rain, 0, 0, 1, "air rain"), hour = num(o.hour, undefined, 0, 24, "air hour"), sun = aim(o.sun, night, hour, rain);
+    if (o.wind !== undefined) API.wind(o.wind, K.air?.gust);
+    const blow = K.air?.wind ?? [-3.8, 0, -1.4], speed = Math.hypot(blow[0], blow[2]);
+    const sea = o.sea === undefined || o.sea === false ? null : typeof o.sea === "number" ? { level: o.sea } : o.sea === true ? {} : o.sea;
+    if (sea) K.known(sea, SEA, "air sea");
+    const room = o.inside;
+    if (room !== undefined && ![room?.at, room?.size].every((v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))) throw new Error("air inside is the box of a building: { at: [x, y, z] of the middle of its floor, size: [width, height, depth] }");
+    return {
+      version: 1, inside: room && { low: [room.at[0] - room.size[0] / 2, room.at[1], room.at[2] - room.size[2] / 2], high: [room.at[0] + room.size[0] / 2, room.at[1] + room.size[1], room.at[2] + room.size[2] / 2] }, sun, rain, thunder: !!o.thunder, hour, day: num(o.day, undefined, 5, 86400, "air day"), haze: num(o.haze, 1, 0, 50, "air haze"), ozone: num(o.ozone, 1, 0, 10, "air ozone"), ground: num(o.ground, 0.25, 0, 1, "air ground"), stars: num(o.stars, night ? 1 : 0, 0, 4, "air stars"),
+      clouds: group(o.clouds, "cover", rain > 0 ? { ...CLEAR, cover: 0.8 + 0.2 * rain, density: 2.6, base: 600, height: 1500 } : night ? { ...CLEAR, cover: 0.22, veil: 0.2 } : CLEAR, CLOUDS, "air clouds", { cover: [0, 1], veil: [0, 1], fray: [0, 2], density: [0, 10] }),
+      fog: group(o.fog, "density", rain > 0 ? { ...MIST, density: Math.round(rain * 15) / 1e4, height: 60 } : MIST, FOG, "air fog", { base: [-1e5, 1e5], density: [0, 5], patch: [0, 1] }),
+      wind: { from: Math.round(Math.atan2(-blow[0], -blow[2]) * 180 / Math.PI * 100) / 100, speed: Math.round(speed * 100) / 100, gust: K.air?.gust ?? 0.4 },
+      sea: sea && { level: num(sea.level, 0, -1e5, 1e5, "air sea level"), chop: num(sea.chop, 0.8, 0, 2, "air sea chop"), foam: num(sea.foam, 0.5, 0, 2, "air sea foam"), tint: hue(sea.tint ?? "#0d3d4a", "air sea tint"), clarity: num(sea.clarity, 6, 0.05, 100, "air sea clarity"), fish: num(sea.fish, 0, 0, 4000, "air sea fish"), mantas: num(sea.mantas, 0, 0, 12, "air sea mantas"), waves: swell(sea, blow, speed) },
+    };
+  };
+  const dome = (now) => {
+    const { sea, wind, fog, rain, thunder, hour, day, inside, ...seen } = now, text = JSON.stringify(seen);
+    let h = 0x811c9dc5, g = 0x1b873593;
+    for (let i = 0; i < text.length; i++) { h = Math.imul(h ^ text.charCodeAt(i), 0x01000193); g = Math.imul(g ^ text.charCodeAt(i), 0x5bd1e995); }
+    const dir = (engine.call("__out", null) ?? ".").replace(/\\/g, "/");
+    return API.forge.call("air.dome", { air: now, path: dir + "/.sky/" + (h >>> 0).toString(16).padStart(8, "0") + (g >>> 0).toString(16).padStart(8, "0") + ".hdr", size: engine.call("__draft", null) ? 512 : 1024 });
+  };
+  const water = (now) => {
+    const { level, waves, tint } = now.sea, rings = [], pos = [], tris = [], many = 96;
+    for (let r = 0.6; r < 3000; r *= 1.055) rings.push(r);
+    const at = (x, z) => waves.reduce((y, [kx, kz, a, , p]) => (2 * Math.PI / Math.hypot(kx, kz) < Math.hypot(x, z) * 0.13 ? y : y + a * Math.cos(kx * x + kz * z + p)), level);
+    pos.push([0, at(0, 0), 0]);
+    rings.forEach((r, j) => { for (let i = 0; i < many; i++) { const t = (i + (j % 2) / 2) / many * 2 * Math.PI, x = Math.sin(t) * r, z = Math.cos(t) * r; pos.push([x, at(x, z), z].map((v) => Math.round(v * 1e4) / 1e4)); } });
+    const id = (j, i) => 1 + j * many + i % many;
+    for (let i = 0; i < many; i++) tris.push(0, id(0, i), id(0, i + 1));
+    for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < many; i++) tris.push(...(j % 2 ? [id(j, i), id(j + 1, i + 1), id(j, i + 1), id(j, i), id(j + 1, i), id(j + 1, i + 1)] : [id(j, i), id(j + 1, i), id(j, i + 1), id(j + 1, i), id(j + 1, i + 1), id(j, i + 1)]));
+    const color = "#" + tint.map((c) => Math.round(Math.pow(c, 1 / 2.2) * 255).toString(16).padStart(2, "0")).join(""), raw = K.fresh("_sea"), quiet = K.quiet;
+    K.quiet = true;
+    API.forge.call("mat.set", { name: "sea", color, set: { "surf.rough": 0.05 } });
+    API.forge.call("mesh.raw", { id: raw, pos, tris, crease: 180, mat: "sea" });
+    K.quiet = quiet;
+    const p = K.make("sea", "mesh", { id: raw, get box() { return [[-1, level - 1, -1], [1, level, 1]]; } }, { mat: { mat: "sea" }, float: true, through: true });
+    p.own = true;
+    return p.pin([0, 0, 0], { by: "origin" });
+  };
+  API.air = (o = {}) => {
+    const now = read(o);
+    API.forge.call("air.set", { air: now });
+    if (now.sea) water(now);
+    let made;
+    const use = (show = true) => {
+      made ??= dome(now);
+      const over = Math.min(1, Math.max(0, (now.clouds.cover - 0.55) / 0.4)) * Math.min(1, now.clouds.density), [r, g, b] = made.sun.rgb.map((v) => v * (1 - 0.94 * over * over * (3 - 2 * over))), top = Math.max(r, g, b, 1e-6);
+      API.forge.call("film.sky", { yaw: now.sun.azimuth, pitch: now.sun.up, color: [r / top, g / top, b / top], intensity: top, size: 0.6 + 5 * over });
+      API.forge.call("light.envmap", { path: made.path, rotate: 0, gain: 1, background: show ? 0 : false });
+      K.photo = { path: made.path, turn: 0, gain: 1, blur: 0, show, lamps: [{ to: made.sun.to, rgb: [r, g, b], size: 0.6 + 5 * over }] };
+    };
+    return Object.assign(use, { settings: now });
+  };
+})();
+
+"use strict";
+(() => {
+  const NUM = { size: [1, 20000], cells: [16, 1024], seed: [0, 1e9], height: [0, 5000], rough: [0, 1], erode: [0, 3], sea: [-1e4, 1e4], snow: [-1e4, 1e5] };
+  const KEYS = [...Object.keys(NUM), "shape", "hold", "grass", "rock", "sand", "key", "tags"];
+  const vec = (v, who) => { if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error(who + " must be a point [x, y, z], got " + K.lit(v)); return v; };
+  API.waterfall = (name, o = {}) => {
+    if (typeof name !== "string" || !K.isPlain(o)) throw new Error('waterfall expects a name and two ends: waterfall("fall", { from: [0, 9, 0], to: [2, 0, 0], width: 2 })');
+    K.known(o, ["from", "to", "width", "spread", "seed"], "waterfall");
+    const from = vec(o.from, "waterfall from"), to = vec(o.to, "waterfall to"), { width = 1.5, spread = 1.35, seed = 1 } = o, drop = from[1] - to[1];
+    if (!(drop > 0)) throw new Error("waterfall from must be higher than to");
+    const ahead = [to[0] - from[0], to[2] - from[2]], long = Math.hypot(...ahead), way = long > 1e-6 ? ahead.map((v) => v / long) : [0, 1], across = [way[1], -way[0]], secs = Math.sqrt(2 * drop / 9.81), rows = 48, cols = 40, pos = [], uv = [], tris = [];
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+      const t = j / rows, u = i / cols - 0.5, k = (Math.sin(u * 23 + seed * 7 + t * 2) + Math.sin(u * 51 + seed * 3 - t * 3) * 0.6) * 0.6 * (0.25 + t) * width * 0.16, a = u * width * (1 + (spread - 1) * t), b = long * t + k;
+      pos.push([from[0] + across[0] * a + way[0] * b, from[1] - drop * t * t, from[2] + across[1] * a + way[1] * b]), uv.push([u + 0.5, t * secs]);
+      if (i < cols && j < rows) { const p = j * (cols + 1) + i, q = p + cols + 1; tris.push(p, q, q + 1, p, q + 1, p + 1); }
+    }
+    return API.solid(name, { pos, tris, uv, crease: 180 }, { float: true, through: true, mat: API.look({ name: "waterfall", color: "#dfeaed", rough: 0.25, alpha: 0.72, two_sided: true }) }).pin([0, 0, 0], { by: "origin" });
+  };
+  API.sprout = (who, o = {}) => {
+    K.known(o, ["at", "for"], "sprout");
+    const at = o.at ?? 0, secs = o.for ?? 6;
+    for (const p of K.cast(who, "sprout expects a tree: sprout(tree, { for: 6 })")) {
+      const ages = K.facesOf(p).filter((n) => /^grow\d+$/.test(n)).sort((a, b) => a.slice(4) - b.slice(4)), when = (k) => at + secs * k / ages.length;
+      if (!ages.length) throw new Error(K.say(p) + " has no ages to grow through. Build the tree with livwerk.mesh.tree({ …, grow: 8 })");
+      API.keys(p, { face: Object.fromEntries(ages.map((n, k) => [n, [...(k ? [[when(k - 1), 0]] : []), [when(k), 1], [when(k + 1), 0]]])) });
+    }
+    return who;
+  };
+  API.land = (name, o = {}) => {
+    if (typeof name !== "string" || !K.isPlain(o)) throw new Error('land expects a name and settings: land("hills", { size: 200, height: 24, shape: "island" })');
+    K.known(o, KEYS, "land");
+    for (const [k, [lo, hi]] of Object.entries(NUM)) if (o[k] !== undefined && !(Number.isFinite(o[k]) && o[k] >= lo && o[k] <= hi)) throw new Error("land " + k + " must be a number from " + lo + " to " + hi + ", got " + K.lit(o[k]));
+    const hold = (o.hold ?? []).map((h) => {
+      if (!K.isPlain(h) || !Array.isArray(h.at) || h.at.length !== 2 || !(h.radius > 0)) throw new Error("land hold expects level places: hold: [{ at: [x, z], radius: 6, y: 3, blend: 5 }]");
+      return [h.at[0], h.at[1], h.radius, h.blend ?? h.radius, ...(h.y === undefined ? [] : [h.y])];
+    });
+    const id = K.fresh("_land"), quiet = K.quiet, size = o.size ?? 200, tall = o.height ?? 24, { key, tags, ...rest } = o;
+    K.quiet = true;
+    API.forge.call("mat.set", { name: "terrain", color: "#ffffff", set: { "surf.rough": 0.95 } });
+    const { n, step, level } = API.forge.call("mesh.land", JSON.parse(JSON.stringify({ ...rest, hold, id, mat: "terrain" })));
+    K.quiet = quiet;
+    const p = K.make(name, "mesh", { id, box: [[-size / 2, (o.sea ?? 0) - tall * 0.5, -size / 2], [size / 2, (o.sea ?? 0) + tall * 1.3, size / 2]] }, { mat: { mat: "terrain" }, float: true, through: true, key, tags });
+    p.own = true;
+    p.pin([0, 0, 0], { by: "origin" });
+    const at = (x, z) => {
+      const u = Math.min(n - 1.001, Math.max(0, (x + size / 2) / step)), v = Math.min(n - 1.001, Math.max(0, (z + size / 2) / step)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * n + i;
+      return (level[k] * (1 - a) + level[k + 1] * a) * (1 - b) + (level[k + n] * (1 - a) + level[k + n + 1] * a) * b;
+    };
+    Object.defineProperty(p, "level", { value: at });
+    Object.defineProperty(p, "slope", { value: (x, z) => Math.hypot(at(x + step, z) - at(x - step, z), at(x, z + step) - at(x, z - step)) / (2 * step) });
+    return p;
+  };
+})();
+
+"use strict";
+(() => {
   const { V, Fr, X, Y, Z, Piece, Spot, Point } = K;
   const neg = (v) => V.mul(v, -1);
   const shots = [], cfg = {};
   const FILL = { wide: 0.3, 远景: 0.3, full: 0.72, 全景: 0.72, medium: 1.3, 中景: 1.3, close: 2.1, 近景: 2.1, detail: 3.6, 特写: 3.6 };
   const VIEW = ["look", "from", "eye", "frame", "lens", "side", "roll", "focus", "f"];
-  const KEYS = [...VIEW, "to", "follow", "ease", "shake", "fade", "sky"];
-  const known = (o, l, who) => {
-    const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
-  };
+  const KEYS = [...VIEW, "to", "follow", "ease", "shake", "fade", "sky", "skip"];
   API.film = (o) => {
-    known(o, ["size", "fps", "spp", "sound", "hdr", "shutter"], "film");
+    K.known(o, ["size", "fps", "spp", "sound", "hdr", "shutter"], "film");
     Object.assign(cfg, o);
   };
   API.shot = (secs, o = {}) => {
     if (!(secs > 0)) throw new Error("shot expects a duration in seconds first: shot(4, { look: tree, from: { left: 30, up: 10 }, frame: \"full\" })");
-    known(o, KEYS, "shot");
+    K.known(o, KEYS, "shot");
     if (!shots.length) engine.call("__ffmpeg", null);
     const to = [].concat(o.to ?? []);
-    to.forEach((x) => known(x, VIEW, "shot to"));
+    to.forEach((x) => K.known(x, VIEW, "shot to"));
+    [o, ...to].forEach((v) => filled(v, "shot"));
     if (typeof o.sky === "function") o.sky();
     else if (o.sky) {
       if (typeof o.sky !== "object") throw new Error("shot sky expects numeric settings { pitch: 11, color: [1, 0.62, 0.32], intensity: 3 } (see help film.sky) or an environment map: import dusk from \"asset:name\"");
       API.forge.call("film.sky", o.sky);
-    } else if (!K.lit) API.forge.call("film.sky", {});
+    } else if (K.styleNow && !K.lamped) K.filmed();
+    else if (!K.lit) API.forge.call("film.sky", {});
     const look = engine.call("film.mark", K.photo?.show ? { photo: K.photo } : {}), last = shots.at(-1), fade = shots.length ? o.fade ?? 0 : 0;
     if (fade && !(fade > 0 && fade < Math.min(secs, last.secs))) throw new Error("fade is the crossfade duration in seconds and must be shorter than both shots");
     const start = last ? last.end - fade : 0;
     const s = { secs, start, end: start + secs, fade, o, to, light: look, at: (k) => start + secs * k };
+    shots.push(s);
+    return s;
+  };
+
+  K.addClip = ({ path, from, secs, fade: f = 0 }) => {
+    const last = shots.at(-1), fade = last ? f : 0;
+    if (fade && !(fade > 0 && fade < Math.min(secs, last.secs))) throw new Error("fade is the crossfade duration in seconds and must be shorter than both clips");
+    const start = last ? last.end - fade : 0, s = { secs, start, end: start + secs, fade, clip: { path, from }, o: {}, to: [], light: {}, at: (k) => start + secs * k };
     shots.push(s);
     return s;
   };
@@ -2754,6 +4542,11 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return [az, API.clamp(el, -89, 89)];
   };
 
+  const filled = ({ frame = "full" }, who) => {
+    const fill = typeof frame === "number" ? frame : FILL[frame];
+    if (!(fill > 0)) throw new Error(who + " frame must be " + ["wide", "full", "medium", "close", "detail"].join(", ") + " or the fraction of frame height occupied by the subject (0.5 = half)");
+    return fill;
+  };
   const stateOf = (v, s, aspect, who) => {
     const sub = subject(v.look), [az, el] = angles(v.from, who);
     const lead = sub.all[0], face = lead ? lead.world().m[2] : Z, turn = sub.all.length === 1 && V.len([face[0], 0, face[2]]) > 0.5 ? API.atan2d(face[0], face[2]) : 0;
@@ -2780,9 +4573,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const hole = v.f ? lens / 1000 / (2 * v.f) : Math.min(lens / 16000, far * 0.003);
       return { sub, sharp: null, who: lead, v: [...mid, flat > 1e-6 ? API.atan2d(to[0], to[2]) : a, API.atan2d(to[1], flat), Math.log(far), Math.log(tan), 0, 0, v.roll ?? 0, Math.log(hole)], deep };
     }
-    const fr = v.frame ?? "full";
-    const fill = typeof fr === "number" ? fr : FILL[fr];
-    if (!(fill > 0)) throw new Error(who + " frame must be " + ["wide", "full", "medium", "close", "detail"].join(", ") + " or the fraction of frame height occupied by the subject (0.5 = half)");
+    const fill = filled(v, who);
     const span = Math.max(half[1], half[0] / aspect) / fill, dist = deep + span / tan;
     const side = v.side === undefined ? [0, 0] : typeof v.side === "string" ? { left: [-0.33, 0], right: [0.33, 0], up: [0, 0.3], down: [0, -0.3] }[v.side] : [(v.side.right ?? 0) - (v.side.left ?? 0), (v.side.up ?? 0) - (v.side.down ?? 0)];
     if (!side) throw new Error(who + " side must specify the subject position: left, right, up or down");
@@ -2831,9 +4622,16 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return { cam, sub: [...new Set(l[0].sub.spot || !s.o.look || s.to.some((x) => x.look !== undefined) ? [] : l[0].sub.all.flatMap(K.leavesOf).flatMap((p) => p.ids ?? []))] };
   };
 
+  K.eyeAt = (t, aspect) => {
+    const i = shots.findIndex((s) => t < s.end), no = i < 0 ? shots.length - 1 : i, s = shots[no];
+    if (!s || s.clip) return null;
+    const n = Math.max(1, Math.round(s.secs * 24)), { cam } = eyesOf(s, no + 1, n, 24, aspect);
+    return cam[API.clamp(Math.round((t - s.start) * 24), 0, n)];
+  };
   K.shotEyes = () => {
     const [w, h] = cfg.size ?? [1280, 720];
     return engine.call("__bare", null) ? [] : shots.flatMap((s, i) => {
+      if (s.clip) return [];
       try {
         return eyesOf(s, i + 1, 4, 4 / Math.max(s.secs, 0.1), w / h).cam.map((c) => K.sight(c, [w, h]));
       } catch {
@@ -2842,40 +4640,136 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     });
   };
   K.lens = (v, aspect) => {
-    known(v, VIEW, "camera");
+    K.known(v, VIEW, "camera");
     return eyesOf({ o: v, to: [], start: 0 }, 1, 0, 24, aspect).cam[0];
   };
   K.eye = (v, aspect) => K.lens(v, aspect).slice(0, 10);
-  Object.assign(K, { VIEW, known });
+  Object.assign(K, { VIEW });
 
   K.film = () => {
-    if (!shots.length || engine.call("__bare", null)) return;
+    shoot();
+    if (K.span > 0 && (K.acting() || K.simmed?.size) && !engine.call("__bare", null)) engine.call("clip.act", { secs: K.span, fps: 30, ...K.sampled(0, K.span, 30), held: K.heldIds() });
+  };
+  const shoot = () => {
+    const asked = engine.call("__asked", null), web = asked.web;
+    if (engine.call("__bare", null)) return;
+    if (shots.length && shots.every((s) => s.clip)) return void (web || engine.call("__out", null) !== null && cut((engine.call("__out", null) ?? ".").replace(/\\/g, "/"), cfg.size ?? [1280, 720], cfg.fps ?? 24, shots.map((s) => ({ path: s.clip.path, from: s.clip.from, secs: s.secs, fade: s.fade })), {}));
+    if (!shots.length) {
+      K.span = K.lasts();
+      if (K.hitsLeft()) K.unfold(K.span);
+      return;
+    }
+    K.pace = cfg.fps ?? 24;
+    if (web && web !== "video") return void K.unfold(K.span = shots.at(-1).end);
+    if (web && (cfg.hdr || cfg.sound || Object.keys(K.posted()).length || shots.some(s => s.fade || s.clip))) throw new Error("Browser video supports SDR shots with hard cuts and no soundtrack. Remove hdr, sound, tune, title, grade, clip and fade for this export.");
     K.season();
     const draft = engine.call("__draft", null), dir = (engine.call("__out", null) ?? ".").replace(/\\/g, "/");
     const [w, h] = cfg.size ?? [1280, 720], k = draft ? Math.min(1, 640 / Math.max(w, h)) : 1;
     const even = (x) => Math.max(64, Math.round(x * k / 2) * 2), fps = draft ? Math.min(12, cfg.fps ?? 24) : cfg.fps ?? 24;
     const size = [even(w), even(h)], quality = draft ? { spp: 8, denoise: 1, steps: 1, ai: false } : { spp: cfg.spp ?? 16, denoise: 0.7, steps: 4 };
-    const total = shots.at(-1).end, issues = [], done = [], sim = K.simulate(total), air = K.burn(total), wet = K.flow(total, draft), only = engine.call("__only", null);
+    const total = K.span = shots.at(-1).end, issues = [], done = [], shown = new Set(), sim = K.unfold(total);
+    if (asked.render === false && engine.call("__out", null) === null) return;
+    K.groom(total);
+    const air = K.burn(total), wet = K.flow(total, draft), only = engine.call("__only", null);
     if (sim && !draft && !sim.breaks.length && K.wantsBreak) issues.push("No fracture occurred. Impact was too weak; decrease tough");
-    if (K.acting()) {
-      const loose = new Set(K.all.filter((p) => p.through).flatMap((p) => p.ids ?? [])), tracks = K.tracks(0, total, 8).filter((x) => !x.ids.every((id) => loose.has(id))), many = Math.min(24, Math.ceil(total * 2));
-      if (tracks.length) issues.push(...API.forge.call("film.clash", { tracks, times: Array.from({ length: many + 1 }, (_, i) => total * i / many) }).issues);
-    }
+    if (sim) issues.push(...engine.call("clip.faults", {}).map((x) => x.text));
+    issues.push(...K.diary().filter((r) => r.at >= total && r.at < 1e8).map((r) => (r.what ?? r.act) + " of " + (r.who?.name ?? r.who) + " starts at " + r.at.toFixed(1) + " s, but the film ends at " + total.toFixed(1) + " s"));
+    if (K.acting()) issues.push(...K.shortfalls());
+    if (K.acting() || sim) issues.push(...K.clashes(total).issues);
+    const tone = K.tone(shots.filter((s) => !s.clip), size, (s, i) => eyesOf(s, i + 1, 1, fps, size[0] / size[1]).cam);
     let device = "";
     shots.forEach((s, i) => {
-      if (only && !only.includes(i + 1)) return;
+      if (s.o.skip || only && !only.includes(i + 1)) return;
+      if (s.clip) return void done.push({ path: s.clip.path, from: s.clip.from, secs: s.secs, fade: only ? 0 : s.fade });
       const n = Math.max(1, Math.round(s.secs * fps)), { cam, sub } = eyesOf(s, i + 1, n, fps, size[0] / size[1]);
-      const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, tracks: K.tracks(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: 3 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
+      const meter = ["cel", "paint"].includes(K.styleNow?.shade?.model) ? undefined : tone(s, i, cam);
+      K.staged?.(cam, size);
+      const r = API.forge.call("film.shot", { path: dir + "/.film/" + String(i + 1).padStart(2, "0") + ".mp4", size, fps, from: s.start, cam, ...K.sampled(s.start, s.end + 1 / fps, fps), subject: sub, thumb: shots.length > 2 ? 256 : 384, look: s.light, ...(wet.mark ? { shutter: 0.25, bounces: 3 } : K.wetting() ? { bounces: 14 } : {}), ...(cfg.shutter === undefined ? {} : { shutter: cfg.shutter }), hdr: !draft && !!cfg.hdr, ...(K.styleNow ? { style: K.styleNow } : {}), meter, fur: K.furMark() || undefined, sim: (sim?.hash ?? "") + air + wet.mark, ...quality });
       device = r.device;
+      if (r.resumed) API.forge.echo("Shot " + (i + 1) + ": went on after frame " + r.resumed + " of " + r.frames + " from the run that was stopped");
+      if (r.device === "cpu" && K.rivers()) issues.push("Flowing water shows its color and foam only on a graphics card. On the CPU it stays dark");
+      r.shown.forEach((id) => shown.add(id.split(".shard.")[0]));
       issues.push(...r.issues.map((x) => "Shot " + (i + 1) + ": " + x));
       done.push({ path: r.path, secs: r.secs, fade: only ? 0 : s.fade });
     });
+    const moving = K.all.filter((p) => K.leaf(p) && p.ids && K.moves(p));
+    if (!only && shown.size && moving.length && !moving.some((p) => p.ids.some((id) => shown.has(id)))) issues.push("nothing that moves is ever in the picture: " + [...new Set(moving.map((p) => p.name))].slice(0, 3).join(", ") + ". Point look at it");
     if (!done.length) {
       const drop = [...(sim?.shards ?? []), ...wet.drop];
       if (drop.length) API.forge.call("mesh.delete", { ids: drop });
       return;
     }
-    API.forge.call("film.cut", { path: dir + "/film.mp4", fps, shots: done, issues, device, hdr: !draft && !!cfg.hdr, drop: [...(sim?.shards ?? []), ...wet.drop], sound: typeof cfg.sound === "string" ? { path: cfg.sound } : cfg.sound });
+    cut(dir, size, fps, done, { issues, device, hdr: !draft && !!cfg.hdr, drop: [...(sim?.shards ?? []), ...wet.drop] });
+  };
+  const cut = (dir, size, fps, done, more) => API.forge.call("film.cut", { path: dir + "/film.mp4", size, fps, shots: done, issues: [], ...more, sound: typeof cfg.sound === "string" ? { path: cfg.sound } : cfg.sound, ...K.posted() });
+})();
+
+"use strict";
+(() => {
+  const TUNED = ["bell", "pluck", "mallet", "pad", "bass", "pipe"], KINDS = { tick: [900, 0.05], clunk: [210, 0.1], clink: [2350, 0.3], splash: [800, 0.9], drip: [900, 0.06], whoosh: [700, 0.5], rustle: [13, 0.6], flap: [260, 0.1], boing: [150, 0.7], thud: [70, 0.15], chirp: [3100, 0.14], ring: [2900, 0.3], lamp: [220, 0.6], hum: [100, 2] };
+  const titles = [], score = [], STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  let look = null;
+  const num = (v, d, who, least = -Infinity) => { const x = v ?? d; if (!Number.isFinite(x) || x < least) throw new Error(who + " must be a number" + (least > -Infinity ? " of " + least + " or more" : "") + ", got " + JSON.stringify(v)); return x; };
+  const pitch = (s, who) => {
+    const m = /^([A-G])([#b]?)(-?\d)$/.exec(s);
+    if (!m) throw new Error(who + " does not read " + JSON.stringify(s) + ". Write notes as C4, F#3 or Bb5, a pause as . and a chord as [C4 E4 G4]; :2 after it lasts two beats");
+    return 440 * 2 ** ((STEP[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) + 12 * (Number(m[3]) + 1) - 69) / 12);
+  };
+  API.sound = (kind, o = {}) => {
+    K.known(o, ["at", "for", "gain", "pan", "pitch", "times", "every"], "sound");
+    if (!KINDS[kind]) throw new Error("sound has no " + JSON.stringify(kind) + ". Sounds: " + Object.keys(KINDS).join(", ") + ". Instruments for melody: " + TUNED.join(", "));
+    const [hz, long] = KINDS[kind], at = num(o.at, 0, "sound at") + K.since, every = num(o.every, 0.2, "sound every", 0);
+    for (let i = 0; i < num(o.times, 1, "sound times", 1); i++) score.push({ play: kind, at: at + i * every, for: num(o.for, long, "sound for", 0), hz: hz * num(o.pitch, 1, "sound pitch", 0), gain: num(o.gain, 1, "sound gain"), pan: num(o.pan, 0, "sound pan") });
+  };
+  API.melody = (instrument, notes, o = {}) => {
+    K.known(o, ["at", "beat", "gain", "pan", "hold", "shift"], "melody");
+    if (!TUNED.includes(instrument)) throw new Error("melody has no instrument " + JSON.stringify(instrument) + ". Instruments: " + TUNED.join(", "));
+    if (typeof notes !== "string") throw new Error("melody expects notes as text: tune(\"bell\", \"C5 E5 . G5:2 [C4 G4]\", { at: 1, beat: 0.3 })");
+    const beat = num(o.beat, 0.4, "melody beat", 0.01), hold = num(o.hold, 0.95, "melody hold", 0), up = 2 ** (num(o.shift, 0, "melody shift") / 12);
+    let t = num(o.at, 0, "melody at") + K.since;
+    for (const [, chord, one, long] of notes.matchAll(/(?:\[([^\]]*)\]|([^\s:[\]|]+))(?::([\d.]+))?/g)) {
+      const beats = long === undefined ? 1 : Number(long);
+      for (const n of one === "." ? [] : (chord ?? one).trim().split(/\s+/)) score.push({ play: instrument, at: t, for: beats * beat * hold, hz: pitch(n, "melody") * up, gain: num(o.gain, 1, "melody gain"), pan: num(o.pan, 0, "melody pan") });
+      t += beats * beat;
+    }
+    return t - K.since;
+  };
+  const PLACE = { center: [0.5, 0.5, "center"], left: [0.07, 0.5, "left"], right: [0.93, 0.5, "right"], top: [0.5, 0.12, "center"], bottom: [0.5, 0.88, "center"] };
+  API.title = (text, o = {}) => {
+    K.known(o, ["at", "for", "size", "place", "align", "color", "fade", "bold", "spacing", "leading", "shadow", "font"], "title");
+    if (typeof text !== "string" || !text.trim()) throw new Error("title expects text first: title(\"Livwerk\", { at: 2, for: 3, place: \"left\" })");
+    const named = typeof o.place === "string" || o.place === undefined ? PLACE[o.place ?? "center"] : null;
+    if (!named && !(Array.isArray(o.place) && o.place.length === 2 && o.place.every(Number.isFinite))) throw new Error("title place must be " + Object.keys(PLACE).join(", ") + " or [across, down] as shares of the picture, got " + JSON.stringify(o.place));
+    titles.push({ text, font: o.font, at: num(o.at, 0, "title at", 0) + K.since, for: num(o.for, 2, "title for", 0.05), size: num(o.size, 0.06, "title size", 0.005), place: named ? named.slice(0, 2) : o.place, align: o.align ?? named?.[2] ?? "center", color: K.linear(o.color ?? "#ffffff", "title"), fade: num(o.fade, 0.4, "title fade", 0), bold: num(o.bold, 0, "title bold", 0), spacing: num(o.spacing, 0, "title spacing"), leading: num(o.leading, 1.3, "title leading", 0), shadow: num(o.shadow, 0, "title shadow", 0) });
+  };
+  API.caption = (text, o = {}) => API.title(text, { place: "bottom", size: 0.045, shadow: 0.9, fade: 0.12, ...o });
+  const GRADE = ["exposure", "contrast", "saturation", "warmth", "tint", "shadows", "highlights", "lift", "gamma", "gain", "vignette", "grain"];
+  API.grade = (o) => {
+    K.known(o ?? {}, GRADE, "grade");
+    for (const [k, v] of Object.entries(o ?? {})) if (![v].flat().every(Number.isFinite) || Array.isArray(v) && v.length !== 3) throw new Error("grade " + k + " must be a number or [red, green, blue], got " + JSON.stringify(v));
+    look = { ...look, ...o };
+  };
+  API.clip = (path, o = {}) => {
+    K.known(o, ["from", "to", "for", "fade"], "clip");
+    if (typeof path !== "string") throw new Error("clip expects a video file: clip(\"takes/01.mp4\", { from: 0.5, to: 3 })");
+    const { secs } = engine.call("film.clip", { path }), from = num(o.from, 0, "clip from", 0), to = Math.min(secs, o.for === undefined ? num(o.to, secs, "clip to", 0) : from + num(o.for, secs, "clip for", 0));
+    if (!(to > from)) throw new Error("clip " + path + " is " + secs.toFixed(2) + " s long, so nothing is left from " + from + " to " + to);
+    return K.addClip({ path, from, secs: to - from, fade: o.fade });
+  };
+  K.posted = () => ({ ...(titles.length && { titles }), ...(score.length && { score }), ...(look && { grade: look }) });
+})();
+
+"use strict";
+(() => {
+  const SHARE = 0.35, LEAST = 0.75, MOST = 1.33;
+  K.tone = (shots, size, eye) => {
+    if (shots.length < 2 || !shots.some((s) => s.light.auto > 0)) return () => undefined;
+    const read = (s, cam) => {
+      K.staged?.(cam, size);
+      return API.forge.call("film.meter", { from: s.start, cam: [cam[0], cam[0]], ...K.sampled(s.start, s.start + 0.05, 24), look: s.light, fur: K.furMark() || undefined }).meter;
+    };
+    const first = read(shots[0], eye(shots[0], 0));
+    return (s, i, cam) => (i && s.light.auto > 0 ? first * API.clamp((read(s, cam) / first) ** SHARE, LEAST, MOST) : first);
   };
 })();
 
@@ -2992,6 +4886,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     [c[3], c[4], c[5], c[6], c[7], c[8]] = [c[3] / w, 0, c[5] / w, 0, 1, 0];
     return { cam: c, shift: [0, -lean / c[9]] };
   };
+  K.softLens = soft;
   K.LOOKS = {
     studio: { set: studio }, snownight: { set: snownight }, clay: { set: clay },
     miniature: { set: miniature, view: { from: { left: 30, up: 30 }, lens: 85 }, lens: soft(0.02) },
@@ -3010,8 +4905,9 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const { LOOKS } = K;
   const list = [];
   API.render = (look, o = {}) => {
-    if (!LOOKS[look]) throw new Error("Unknown preset " + look + ". Available: " + Object.keys(LOOKS).join(", "));
+    if (!LOOKS[look] && !K.styles.has(look)) throw new Error("Unknown preset " + look + ". Available: " + [...Object.keys(LOOKS), ...K.styles.keys()].join(", "));
     K.known(o, [...K.VIEW, ...OWN], "render");
+    if ([o.eye, o.look].every((v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))) API.forge.call("air.set", { start: { eye: o.eye, look: o.look, lens: o.lens ?? 50 } });
     list.push({ look, o });
   };
   const amount = (o, k) => {
@@ -3019,8 +4915,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (!(v >= 0)) throw new Error("render " + k + " expects a multiplier: 1 leaves it unchanged, 0 disables it");
     return v;
   };
-  const framed = ({ look, o }) => {
-    const own = LOOKS[look], view = Object.fromEntries(K.VIEW.filter((k) => o[k] !== undefined).map((k) => [k, o[k]])), size = (o.size ?? own.size ?? [1280, 720]).map((x) => Math.round(x * (engine.call("__draft", null) ? 0.5 : 1) / 2) * 2);
+  const framed = ({ look, o, plain }) => {
+    const own = K.lookOf(look, plain), view = Object.fromEntries(K.VIEW.filter((k) => o[k] !== undefined).map((k) => [k, o[k]])), size = (o.size ?? own.size ?? [1280, 720]).map((x) => Math.round(x * (engine.call("__draft", null) ? 0.5 : 1) / 2) * 2);
     const [lo, hi] = engine.call("__feel", { op: "span" }) ?? [[-0.5, 0, -0.5], [0.5, 1, 0.5]], mid = V.mul(V.add(lo, hi), 0.5);
     if (view.look === undefined) view.look = K.make("全部", "box", { size: V.sub(hi, lo) }, {}).center(mid).guide();
     return { cam: K.lens({ lens: 50, ...own.view, ...(view.eye && { from: undefined }), ...view }, size[0] / size[1]), size, lo, hi, mid };
@@ -3038,8 +4934,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       [K.photo, K.quiet] = was;
     }
   };
-  const shoot = ({ look, o }, i) => {
-    const draft = engine.call("__draft", null), { cam, size, lo, hi, mid } = framed({ look, o }), own = LOOKS[look], fwd = cam.slice(3, 6), az = API.atan2d(-fwd[0], -fwd[2]);
+  const shoot = ({ look, o, plain }, i) => {
+    const draft = engine.call("__draft", null), { cam, size, lo, hi, mid } = framed({ look, o, plain }), own = K.lookOf(look, plain), fwd = cam.slice(3, 6), az = API.atan2d(-fwd[0], -fwd[2]);
     const toward = (a) => {
       const [l, up] = K.angles(a);
       return [API.sind(az + l) * API.cosd(up), API.sind(up), API.cosd(az + l) * API.cosd(up)];
@@ -3052,9 +4948,11 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       return API.forge.call("film.still", { path: (/^([/\\]|\w:)/.test(o.name ?? "") ? "" : dir + "/") + (o.name ?? "render" + (i || "")) + ".png", size, cam: set.cam ?? cam, ortho: set.ortho, quick: true });
     }
     const env = photo(o);
-    if (env) Object.assign(set, { photo: { ...env, gain: env.gain * s.light, low: s.low }, lamps: [], ...(env.show && { floor: undefined, fog: undefined, back: undefined }) });
+    if (env) Object.assign(set, { photo: { ...env, gain: env.gain * s.light, low: s.low }, lamps: (env.lamps ?? []).map((l) => ({ ...l, rgb: V.mul(l.rgb, s.light) })), ...(env.show && { floor: undefined, fog: undefined, back: undefined }) });
     const dir = (engine.call("__out", null) ?? ".").replace(/\\/g, "/");
-    API.forge.call("film.still", { path: (/^([/\\]|\w:)/.test(o.name ?? "") ? "" : dir + "/") + (o.name ?? "render" + (i || "")) + ".png", size, spp: draft ? 32 : o.spp ?? 256, cam, ...set });
+    K.staged?.([cam], size);
+    const got = API.forge.call("film.still", { path: (/^([/\\]|\w:)/.test(o.name ?? "") ? "" : dir + "/") + (o.name ?? "render" + (i || "")) + ".png", size, spp: draft ? 32 : o.spp ?? 256, cam, fur: K.furMark() || undefined, ...set });
+    for (const x of got?.changed ?? []) engine.call("__warn", "render " + (own.style?.name ?? look) + ": " + x);
   };
   K.sight = (cam, [w, h]) => [...cam.slice(0, 3), h / 2 / cam[9], ...cam.slice(3, 6), Math.atan(cam[9] * Math.hypot(1, w / h))];
   K.eyes = () => {
@@ -3065,13 +4963,15 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const want = engine.call("__asked", null).render, usual = engine.call("__project", null)?.render;
     const base = typeof usual === "string" ? { look: usual, o: {} } : usual ? { look: usual.look, o: Object.fromEntries(Object.entries(usual).filter(([k]) => k !== "look")) } : null;
     if (want === false || engine.call("__bare", null)) return [];
-    const all = list.length ? list.map((x) => ({ look: want ?? x.look, o: { ...base?.o, ...x.o } })) : want ? [{ look: want, o: base?.o ?? {} }] : [];
-    for (const x of all) if (!LOOKS[x.look]) throw new Error("Unknown preset " + x.look + ". Available: " + Object.keys(LOOKS).join(", "));
+    if (!list.length && engine.call("__asked", null).web === "image") return [base ?? { look: "studio", o: {} }];
+    const all = list.length ? list.map((x) => ({ look: want ?? x.look, plain: !!want, o: { ...base?.o, ...x.o } })) : want ? [{ look: want, plain: true, o: base?.o ?? {} }] : [];
+    all.forEach((x) => K.lookOf(x.look, x.plain));
     return all;
   };
   K.develop = () => {
     const l = wanted();
     if (l.length) K.season();
+    if (l.length && !engine.call("__preview", null)) K.groom(0);
     l.forEach(shoot);
   };
 })();
@@ -3094,6 +4994,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     });
   };
 
+  const spared = (p) => (p.opts.keep ? [...(p.snug ?? []), ...p.opts.keep] : p.snug);
   const CRISP = {
     ball(p, id, s, call) {
       const [segs, tall] = rings.ball(p, Math.max(...p.spec.r));
@@ -3102,11 +5003,11 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     box(p, id, s, call) {
       const e = bevel(p);
       call("mesh.box", { id, mat: s.mat, size: p.spec.size });
-      if (e > 1e-6) call("mesh.bevel", { id, width: e, segments: rings.edge(p, e), ...p.opts.edge, skip: p.snug });
+      if (e > 1e-6) call("mesh.bevel", { id, width: e, segments: rings.edge(p, e), ...p.opts.edge, skip: spared(p) });
     },
     cylinder(p, id, s, call) {
       const { r, r_top: t, h } = p.spec, e = bevel(p), n = p.opts.segs ?? rings.ring(p, Math.max(r, t));
-      const at = (d) => (!p.snug?.some((s) => s[1] === d) && (!p.opts.edge || p.opts.edge.face.some((f) => f[1] * d > 0.5)) ? e : 0);
+      const at = (d) => (!spared(p)?.some((s) => s[1] === d) && (!p.opts.edge || p.opts.edge.face.some((f) => f[1] * d > 0.5)) ? e : 0);
       const a = Math.min(at(-1), r * 0.9), b = Math.min(at(1), t * 0.9), y = h / 2;
       const profile = [[0, -y], ...(a > 1e-6 ? arc(r - a, -y + a, a, -90, 0, rings.edge(p, a)) : [[r, -y]]), ...(b > 1e-6 ? arc(t - b, y - b, b, 0, 90, rings.edge(p, b)) : [[t, y]]), ...(t > 1e-6 ? [[0, y]] : [])];
       call("mesh.lathe", { id, mat: s.mat, profile, segs: n, crease: p.opts.crease ?? (n > 16 ? 50 : 20) });
@@ -3115,11 +5016,11 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     lathe: (p, id, s, call) => call("mesh.lathe", { id, mat: s.mat, profile: p.opts.curve ? rings.run(p, p.spec.profile).map((i) => p.spec.profile[i]) : p.spec.profile, caps: K.ringed(p.spec.profile) ? false : undefined, segs: rings.lathe(p, p.sup([1, 0, 0])), crease: p.opts.crease ?? 35 }),
     extrude(p, id, s, call) {
       const { outline, holes, depth } = p.spec;
-      const e = bevel(p, depth * 0.3), segs = rings.edge(p, e), some = p.opts.edge ?? (p.snug && { face: [[0, 0, 1], [0, 0, -1]] });
+      const e = bevel(p, depth * 0.3), segs = rings.edge(p, e), some = p.opts.edge ?? (spared(p) && { face: [[0, 0, 1], [0, 0, -1]] });
       call("mesh.extrude", { id, mat: s.mat, outline, holes, depth, ...(e > 1e-6 && !some ? { bevel: e, segs } : {}) });
       call("mesh.move", { id, rot: [-90, 0, 0] });
       call("mesh.move", { id, at: [0, 0, depth / 2] });
-      if (e > 1e-6 && some) call("mesh.bevel", { id, width: e, segments: segs, ...some, skip: p.snug });
+      if (e > 1e-6 && some) call("mesh.bevel", { id, width: e, segments: segs, ...some, skip: spared(p) });
     },
     limb(p, id, s, call) {
       let path = p.path();
@@ -3180,7 +5081,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const l = [];
     for (let q = p; q; q = q.parent) {
       const top = q === K.home?.top;
-      if (top ? !q.shell || q === p : q.name !== "pair" && !q.shell) l.unshift(top ? "@" : q.key === undefined ? q.name : q.name.replace(/[.#|]/g, "_") + "#" + q.key);
+      if (top ? !q.husk || q === p : q.name !== "pair" && !q.husk) l.unshift(top ? "@" : q.key === undefined ? q.name : q.name.replace(/[.#|]/g, "_") + "#" + q.key);
       if (top) return K.home.tag + l.join(".");
     }
     return l.join(".");
@@ -3266,7 +5167,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
         return;
       }
       bypass(p, id, mat, f, "external-mesh", bare);
-      if (f !== Fr.ID && (V.len(f.t) > 0 || f.s !== 1 || f.flip || p.how)) call("mesh.move", { id: p.spec.id, ...Fr.placed(f, p.stretch) });
+      if (p.stretch.some((k) => k !== 1) || f !== Fr.ID && (V.len(f.t) > 0 || f.s !== 1 || f.flip || p.how)) call("mesh.move", { id: p.spec.id, ...Fr.placed(f, p.stretch) });
       if (!bare && p.opts.mat !== undefined) call("mat.assign", { id: p.spec.id, mat, sel: {} });
       return;
     }
@@ -3309,13 +5210,13 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const apart = engine.call("__asked", null).apart === true;
   const twins = (list) => {
     if (apart) return;
-    const by = new Map();
+    const by = new Map(), mover = K.movers();
     for (const p of list) {
       if (p.kind === "mesh" || p.kids.length && p.kind !== "csg" || p.ids || p.opts.over || K.moves(p) || K.footed(p) || K.hewn(p)) continue;
       const f = p.world();
       const t = p.kids.length ? K.tell(p) : null;
       if (t?.objs.length) continue;
-      const key = toArgs([p.kind, t ? t.desc : p.spec, p.stretch, p.soft, K.slackOf(p), K.layOf(p), { ...p.opts, mat: K.matOf(p) }, p.path && !p.pinned ? p.path() : p.pinned ? p.name + K.turnCount++ : 0, nameOf(p.twin ?? p), organic(p) ? f.s : 0]);
+      const key = toArgs([p.kind, t ? t.desc : p.spec, p.stretch, p.soft, K.slackOf(p), K.layOf(p), { ...p.opts, mat: K.matOf(p) }, p.path && !p.pinned ? p.path() : p.pinned ? p.name + K.turnCount++ : 0, nameOf(p.twin ?? p), organic(p) ? f.s : 0, mover(p)]);
       by.set(key, [...(by.get(key) ?? []), p]);
     }
     for (const l of by.values()) {
@@ -3378,7 +5279,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     engine.call("stage.links", { pairs, float: marked("afloat"), scans: open.filter((p) => p.scan).flatMap(up), through: marked("through"), crews: marked("crew"), zones: [...open.filter((p) => !(p.whole && K.sealed(p)) && p.zones).flatMap((p) => p.zones.map((z) => K.zoned(p.world(), z, K.label(p)))), ...shut.flatMap((p) => (p.seal.zones ?? []).map((z) => K.zoned(p.world(), z, [K.label(p), z.who].filter(Boolean).join("."))))] });
     K.finish(roots, singles);
     K.clear();
-    if (K.worn.size && !engine.call("__asked", null).plain) (engine.call("stage.wear", { worn: [...K.worn].map(([mat, w]) => ({ mat, ...w })), eyes: K.eyes(), fine: K.fine }).told ?? []).forEach((t) => engine.call("__warn", t));
+    const asked = engine.call("__asked", null);
+    if (K.worn.size && !asked.plain && !asked.world) (engine.call("stage.wear", { worn: [...K.worn].map(([mat, w]) => ({ mat, ...w })), eyes: K.eyes(), fine: K.fine }).told ?? []).forEach((t) => engine.call("__warn", t));
   };
   Piece.prototype.build = function () {
     const was = K.tracing;
@@ -3397,7 +5299,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const FLUSH = /^(film\.(?!sky)|view|file|stage|print|clean|ref|bake\.grime)\b/;
   const swap = (v) => (v instanceof Piece ? v.build() : Array.isArray(v) ? v.flatMap((x) => (x instanceof Piece ? K.flat(x.build()) : [swap(x)])) : v && K.record(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)])) : v);
   K.before = (name, args) => {
-    if (/^(light\.|film\.sky|render\.set)/.test(name)) K.lit = true;
+    if (/^(light\.|film\.sky|render\.set)/.test(name)) K.lit = K.lamped = true;
     if (name === "film.sky") K.photo = null;
     if (K.quiet) return args;
     if (name === "file.save" && args?.live !== undefined) K.live = args.live, args = Object.fromEntries(Object.entries({ ...(args.live ? { bake: false } : {}), ...args }).filter(([k]) => k !== "live"));
@@ -3418,6 +5320,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   K.end = () => {
     const edits = engine.call("__unit", { op: "edits" });
     if (edits !== null) K.editScene(typeof edits === "string" ? JSON.parse(edits) : edits);
+    K.tellNeeds();
     K.quiet = true;
     K.flush();
     if (engine.call("__out", null) || engine.call("__asked", null).render === false) K.season();
@@ -3425,8 +5328,9 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     K.tidy();
     K.sweepUp();
     if (!engine.call("__bare", null)) K.record0();
+    K.clear();
     K.film();
-    if (K.waiting()) API.settle();
+    if (K.waiting() && K.tried === undefined) API.settle();
     K.quiet = true;
     K.develop();
     K.quiet = false;
@@ -3464,7 +5368,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     for (let q = p.real ?? p; q && !paths.has(q) && q.parent; q = q.parent) part.unshift(q.parent.kids.indexOf(q));
     return { path, kind: p.kind, pose, operand: part.length ? part : undefined, paths: list?.length > 1 ? list.slice(0, 64).map(pathOf) : undefined };
   };
-  const locate = (path) => {
+  const locate = (path, loose) => {
     let kids = K.roots(), p;
     for (const name of path.split(".")) {
       if (p) {
@@ -3474,11 +5378,12 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const match = K.named(kids).find(([, label]) => label === name);
       if (!match) throw new Error("Unknown edit path: " + path + " (missing " + name + ")");
       p = match[0];
-      if (p.key === undefined && name.includes("#")) throw new Error("Unstable edit path: " + path + ". Assign a key to same-named siblings");
+      if (!loose && p.key === undefined && name.includes("#")) throw new Error("Unstable edit path: " + path + ". Assign a key to same-named siblings");
       if (p.ids) throw new Error("Already built: " + path + ". Apply edits before build or rendering");
     }
     return p;
   };
+  K.locate = locate;
   const fields = ["set", "color", "look", "shift", "spin", "scale"];
   K.editScene = (edits) => {
     if (!Array.isArray(edits)) throw new Error("Expected edits: [{ path, set, color, shift, spin, scale }]");
@@ -3511,7 +5416,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       if (o.spin !== undefined) {
         K.touch(p.parent);
         const degrees = o.spin;
-        p.nudges.push((f) => ({ ...f, m: f.m.map((v) => V.turn(v, K.Y, degrees)) }));
+        p.nudges.push(Object.assign((f) => ({ ...f, m: f.m.map((v) => V.turn(v, K.Y, degrees)) }), { data: { spin: degrees } }));
       }
       if (o.shift) p.shift(o.shift);
     }
@@ -3578,7 +5483,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const m = p.kids.length ? undefined : dress(K.matOf(p));
       if (m !== undefined && p.redo?.[1].cut !== undefined) dress(K.cutOf(p, m));
       return {
-        k: p.kind, n: p === u ? "" : p.name, s: spec, o: opts, z: p.stretch, f: [f.m, f.t, f.s, f.flip], b: p.soft, g: p.redo, w: p.own && p.scan ? id : p.own, h: p !== u && !!p.how, l: p.shell, j: K.hinged(p) ? K.jointed(p).map(({ mine, base, ...j }) => j) : p.game,
+        k: p.kind, n: p === u ? "" : p.name, s: spec, o: opts, z: p.stretch, f: [f.m, f.t, f.s, f.flip], b: p.soft, g: p.redo, w: p.own && p.scan ? id : p.own, h: p !== u && !!p.how, l: p.husk, j: K.hinged(p) ? K.jointed(p).map(({ mine, base, ...j }) => j) : p.game,
         m, key, frozen: p.frozen, hidden: p.hidden, lay: m !== undefined ? K.layOf(p) : undefined, twin: !!p.twin,
         p: p.path ? p.path() : undefined,
         u: p.unit && [p.unit.id, p.unit.error, p.unit.game, K.bindingHash(p.unit)],
@@ -3663,7 +5568,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       l[0].seal.unit = key;
       K.dirty(l[0].seal);
     }
-    const one = l.length < 2 || K.moves(l[0]) || map.gear?.joints.length > 0, out = [];
+    const one = l.length < 2 || K.moves(l[0]) || map.gear?.joints.length > 0 || K.gaming() && new Set(l.map(K.movers())).size > 1, out = [];
     const put = (more) => engine.call("__unit", { op: "put", key, ...more });
     const note = (p, ids) => {
       const n = p.unit || map.note ? { ...map.note, ...(p.unit ? K.noteOf({ unit: { ...p.unit, error: undefined, game: undefined }, kind: "" }) : {}), ...p.unit?.game } : null;
@@ -3745,27 +5650,31 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const shape = typeof own === "string" ? own : SHAPE[p.kind] ?? "hull";
     return { shape, at: (p.mid.some((x) => Math.abs(x) > 1e-9) ? mid : at).map(six), rot: rot.map(six), size: size.map(six) };
   };
+  const aimed = (f, { axis, slide }) => V.mul(V.norm(Fr.dir(f, axis)), f.flip && !slide ? -1 : 1).map(six);
   const localJoint = (p, what) => {
     const { side } = p.game[what], slide = what === "rail";
+    if (side === "axis") {
+      const { p: at, d: axis } = K.axisOf(p);
+      return { at, axis, slide };
+    }
     const d = K.WORDS[side];
     const at = slide ? p.mid : V.add(V.add(V.flat(V.flat(p.mid, d), Z), V.mul(d, p.sup(d))), V.mul(Z, p.sup(Z)));
     const axis = slide ? d : { left: Y, right: neg(Y), top: neg(X), bottom: X }[side];
     return { at, axis, slide };
   };
-  K.jointFrame = (p, f, value) => {
-    for (let q = p; q; q = q.parent) {
-      if (q.flip || q.held || q.guest || q.mated) throw new Error(K.say(p) + ": initial joint positions cannot be set on mirrored, assembled or borrowed parts");
-    }
+  K.jointFrame = (p, f, value, kind) => {
+    if (p.held || p.guest || p.mated) throw new Error(K.say(p) + ": initial joint positions cannot be set on assembled or borrowed parts");
     if (!value) return f;
-    if (p.game.rail) return Fr.then(f, { ...Fr.ID, t: V.mul(K.WORDS[p.game.rail.side], value) });
+    if (kind ? kind === "rail" : p.game.rail) return Fr.then(f, { ...Fr.ID, t: V.mul(K.WORDS[p.game.rail.side], value) });
     const { at, axis } = localJoint(p, "hinge");
     const m = Fr.ID.m.map((c) => V.turn(c, axis, value));
     return Fr.then(f, { ...Fr.ID, m, t: V.sub(at, Fr.app(m, at)) });
   };
   const turn = (p, root, what) => {
     const joint = p.game[what], f = p.seen(root), { at, axis, slide } = localJoint(p, what);
-    const range = joint.value === undefined ? joint.range : joint.range.map((x) => x - joint.value);
-    return { of: p.name, at: Fr.point(f, at).map(six), axis: V.norm(Fr.dir(f, axis)).map(six), range: slide ? range.map((x) => six(x * f.s)) : range, slide: slide || undefined };
+    const range = joint.endless ? [-180, 180] : joint.value === undefined ? joint.range : joint.range.map((x) => x - joint.value);
+    const now = joint.value ?? API.clamp(0, ...joint.range);
+    return { of: p.name, now: slide ? six(now * f.s) : now, press: joint.press, endless: joint.endless, at: Fr.point(f, at).map(six), axis: aimed(f, { axis, slide }), range: slide ? range.map((x) => six(x * f.s)) : range, slide: slide || undefined };
   };
   const turns = (l) => l.flatMap((q) => ["hinge", "rail"].filter((w) => q.game?.[w]).map((w) => [q, w]));
   K.describeJoints = (p, pathOf, children) => {
@@ -3792,7 +5701,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     }
     return { joints, jointCount, jointsDeferred };
   };
-  const mated = (l, root) => l.filter(K.hinged).flatMap((q) => { const f = q.seen(root); return K.jointed(q).map((j) => ({ ...j, asm: q, at: Fr.point(f, j.at).map(six), axis: V.norm(Fr.dir(f, j.axis)).map(six), range: j.slide ? j.range.map((x) => six(x * f.s)) : j.range.map(six) })); });
+  const mated = (l, root) => l.filter(K.hinged).flatMap((q) => { const f = q.seen(root); return K.jointed(q).map((j) => ({ ...j, now: j.slide ? six(j.now * f.s) : j.now, asm: q, at: Fr.point(f, j.at).map(six), axis: aimed(f, j), range: j.slide ? j.range.map((x) => six(x * f.s)) : j.range.map(six) })); });
   const riding = (p, on) => {
     for (let q = K.carrier(p), i = 0; q && i < 64; q = K.carrier(q), i++) if (q === on) return true;
     return false;
@@ -3823,10 +5732,11 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const ids = new Map(), names = K.rels(p), l = deep(p);
     for (const [[id], rel] of tags) ids.set(rel, [...(ids.get(rel) ?? []), id]);
     const own = (q) => (names.has(q) && ids.has(names.get(q)) ? ids.get(names.get(q)) : q.kind === "group" ? q.kids.flatMap(own) : []), called = (q) => (names.has(q) ? [names.get(q)] : q.kids.flatMap(called));
-    const solids = l.filter((q) => q.kind !== "group" && q.game?.collide !== false && own(q).length).map((q) => ({ id: own(q)[0], own: typeof q.game?.collide === "string" ? q.game.collide : undefined, kind: q.kind, m: q.seen(p).m }));
+    const solids = l.filter((q) => q.kind !== "group" && q.game?.collide !== false && own(q).length).map((q) => ({ id: own(q)[0], own: typeof q.game?.collide === "string" ? q.game.collide : undefined, kind: q.kind, m: q.seen(p).m, phys: K.physicsSet(q) }));
     const joints = turns(l).map(([q, w]) => {
       const crew = [q, ...l.filter((x) => riding(x, q))], mine = new Set(crew.flatMap(own)), base = [K.carrier(q), ...l].find((x) => x && own(x).length && !own(x).some((id) => mine.has(id)));
-      return { ...turn(q, p, w), ids: [...mine], with: base && own(base)[0], who: called(q)[0], names: [...new Set(crew.flatMap(called))] };
+      const lead = q.game[w].lead;
+      return { ...turn(q, p, w), ...(lead && { led: true, lead: { joint: called(lead.piece)[0], ratio: lead.ratio } }), ids: [...mine], with: base && own(base)[0], who: called(q)[0], names: [...new Set(crew.flatMap(called))] };
     });
     joints.push(...mated(l, p).map(({ name, mine, base, asm, ...j }) => ({ ...j, of: name, ids: [...new Set(mine.flatMap(own))], with: base.flatMap(own)[0], who: [names.get(asm), name].filter(Boolean).join("."), names: [...new Set(mine.flatMap(called))], asm: names.get(asm) ?? "" })));
     return { solids, joints, acts: l.some(acts) || joints.length > 0 };
@@ -3836,12 +5746,48 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const f = p.world(), g = p.gear;
     return {
       acts: g.acts,
-      solids: g.solids.map(({ id, own, kind, m }) => {
+      solids: g.solids.map(({ id, own, kind, m, phys }) => {
         const w = Fr.then(f, { ...Fr.ID, m });
-        return { id, shape: own ?? (kind === "ball" || kind === "csg" || flat(w) && (kind !== "cylinder" || Math.abs(w.m[1][1]) > 0.99) ? SHAPE[kind] : undefined) ?? "hull" };
+        return { id, shape: own ?? (kind === "ball" || kind === "csg" || flat(w) && (kind !== "cylinder" || Math.abs(w.m[1][1]) > 0.99) ? SHAPE[kind] : undefined) ?? "hull", phys: phys ?? K.physicsSet(p) };
       }),
-      joints: g.joints.map((j) => ({ ...j, who: join(p, j.who), names: j.names.map((n) => join(p, n)), asm: j.asm === undefined ? undefined : join(p, j.asm), at: Fr.point(f, j.at).map(six), axis: V.norm(Fr.dir(f, j.axis)).map(six), range: j.slide ? j.range.map((x) => six(x * f.s)) : j.range })),
+      joints: g.joints.map((j) => ({ ...j, now: j.slide ? six(j.now * f.s) : j.now, lead: j.lead && { ...j.lead, joint: join(p, [j.asm, j.lead.joint].filter(Boolean).join(".")) }, who: join(p, j.who), names: j.names.map((n) => join(p, n)), asm: j.asm === undefined ? undefined : join(p, j.asm), at: Fr.point(f, j.at).map(six), axis: aimed(f, j), range: j.slide ? j.range.map((x) => six(x * f.s)) : j.range })),
     };
+  };
+  const climb = function* (p) {
+    for (let q = p, i = 0; q && i < 64; q = K.carrier(q), i++) yield q;
+  };
+  K.movers = () => {
+    const seen = new Map(), crews = new Map(), id = (p) => (seen.has(p) || seen.set(p, seen.size), seen.get(p));
+    return (p) => {
+      for (const q of climb(p)) {
+        if (q === K.home?.top) break;
+        if (turns([q]).length) return "p" + id(q);
+        const asm = q.parent;
+        if (!asm || !K.hinged(asm)) continue;
+        if (!crews.has(asm)) crews.set(asm, K.jointed(asm).map((j) => new Set(j.mine)));
+        const on = crews.get(asm).flatMap((s, i) => (s.has(q) ? [i] : []));
+        if (on.length) return "a" + id(asm) + ":" + on;
+      }
+      return "";
+    };
+  };
+  const built = (p) => {
+    const down = (q) => (q.ids?.length ? q.ids : q.kids.flatMap(down));
+    for (let top = p; top; top = top.parent) if (top.ids?.length) {
+      if (top === p) return p.ids;
+      const rel = K.rels(top).get(p), own = (top.tags ?? []).filter(([, n]) => rel && (n === rel || n.startsWith(rel + "."))).map(([[id]]) => id);
+      return own.length ? own : top.ids;
+    }
+    return down(p);
+  };
+  const across = (moving) => {
+    const crew = new Map(moving.map(([q]) => [q, []]));
+    if (crew.size) for (const x of K.all) if (!x.hidden) for (const q of climb(x)) if (q !== x) crew.get(q)?.push(x);
+    return moving.map(([q, j]) => {
+      const ids = new Set([...j.ids, ...crew.get(q).flatMap(built)]);
+      const host = (p) => (p.base ? built(p.base).find((id) => !ids.has(id)) : undefined), above = (p) => p && (host(p) ?? above(p.parent));
+      return Object.assign(j, { ids: [...ids], with: host(q) ?? j.with ?? above(q.parent), names: [...new Set([...j.names, ...crew.get(q).map(K.label).filter(Boolean)])] });
+    });
   };
   K.joints = [];
   K.gears = (roots) => {
@@ -3849,17 +5795,23 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const laid = [], loose = [];
       const seek = (p) => {
         if (p.whole) { if (p.gear && !p.shared) laid.push(p); }
-        else if (p.kind === "group") p.kids.forEach(seek);
-        else loose.push(p);
+        else if (p.kind === "group") {
+          if (turns([p]).length || K.hinged(p)) loose.push(p);
+          p.kids.forEach(seek);
+        } else loose.push(p);
       };
       seek(r);
-      if (!loose.length) return laid.map(K.placedGear);
+      if (!loose.length) return laid.map((p) => [p, K.placedGear(p)]);
       const tags = K.tagsOf(r), g = K.gearOf(r, tags);
       r.gear = g;
-      return [K.placedGear(r)];
-    }).filter((l) => l.some((g) => g.acts)).flat();
-    const solids = all.flatMap((g) => g.solids), joints = all.flatMap((g) => g.joints);
-    if (solids.length || joints.length) engine.call("stage.gear", { joints: joints.map(({ who, names, asm, led, ...j }) => j), solids });
+      return [[r, K.placedGear(r)]];
+    });
+    const moving = all.flat().flatMap(([p, g]) => turns(K.sealed(p) ? [p] : deep(p)).map(([q], i) => [q, g.joints[i]]).filter(([, j]) => j));
+    const used = new Set(across(moving).flatMap((j) => [...j.ids, j.with]));
+    for (const [q, j] of moving) if (K.weighed(q)) j.mass = K.weightOf(q);
+    const kept = all.filter((l) => l.some(([, g]) => g.acts || g.solids.some((s) => used.has(s.id)))).flat().map(([, g]) => g);
+    const solids = kept.flatMap((g) => g.solids), joints = kept.flatMap((g) => g.joints);
+    if (solids.length || joints.length) engine.call("stage.gear", { joints: joints.map(({ who, names, asm, led, ...j }) => ({ ...j, name: who })).sort((a, b) => a.ids.length - b.ids.length), solids });
     K.joints = joints;
   };
 })();
@@ -3867,7 +5819,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 "use strict";
 (() => {
   const { V, Fr, Piece } = K;
-  const HELD = ["kids", "stood", "spec", "opts", "spots", "path", "soft", "mated", "born", "redo", "raw", "pinned", "zones"];
+  const HELD = ["kids", "stood", "spec", "opts", "spots", "path", "soft", "mated", "born", "redo", "raw", "pinned", "zones", "gauges"];
   const kept = new Map(), fresh = new Set();
   K.watching = [];
   K.epoch = 0;
@@ -3887,7 +5839,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     fresh.clear();
   };
 
-  const inner = (p) => (p.kind === "group" && (p.shell || p.name === "pair") ? p.kids.flatMap(inner) : [p]);
+  const inner = (p) => (p.kind === "group" && (p.husk || p.name === "pair") ? p.kids.flatMap(inner) : [p]);
   K.inner = inner;
   K.named = (kids) => {
     const flat = kids.flatMap(inner).filter((p) => !p.hidden), many = new Map(), at = new Map(), fixed = new Set(), clean = (p) => p.name.replace(/[.#|]/g, "_");
@@ -3971,10 +5923,17 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return p;
   };
   K.again = (p) => shut(p.unit, p.seal, p.run);
-  const shut = (unit, r, run) => {
-    const p = K.make(r.name, r.kind, {}, {});
+  K.dress = (from, to) => {
+    const q = K.make(from.name, from.kind, {}, {});
+    K.all.splice(K.all.indexOf(q), 1);
+    Object.defineProperties(to, Object.getOwnPropertyDescriptors(q));
+    shut(from.unit, from.seal, from.run, to);
+    for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(from))) if ("value" in d) to[k] = d.value;
+    return to;
+  };
+  const shut = (unit, r, run, p = K.make(r.name, r.kind, {}, {})) => {
     HELD.forEach((k) => Object.defineProperty(p, k, { configurable: true, enumerable: true, get: () => { open(p, run); return p[k]; }, set: (v) => { open(p, run); p[k] = v; } }));
-    return Object.assign(p, { unit, seal: r, run, key: r.identity, own: r.own, asis: r.asis, slight: r.slight, locked: r.locked, afloat: r.afloat, through: r.through, crew: r.crew, tagged: r.tagged });
+    return Object.assign(p, { unit, seal: r, run, key: r.identity, own: r.own, asis: r.asis, slight: r.slight, locked: r.locked, afloat: r.afloat, through: r.through, crew: r.crew, tagged: r.tagged, phys: r.phys });
   };
   const open = (p, run) => {
     HELD.forEach((k) => delete p[k]);
@@ -3986,7 +5945,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     for (const s of Object.values(p.spots ?? {})) if (s.piece === q) s.piece = p;
   };
   K.zoned = (f, z, who) => { const g = Fr.then(f, { ...Fr.ID, m: z.m, t: z.t }); return { ...z, who, m: g.m, t: g.t, size: V.mul(z.size, g.s) }; };
-  const plain = (p) => !p.how && !p.nudges.length && p.size === 1 && !p.flip && p.stretch.every((k) => k === 1) && !p.shell && !p.game && !p.parent;
+  const plain = (p) => !p.how && !p.nudges.length && p.size === 1 && !p.flip && p.stretch.every((k) => k === 1) && !p.husk && !p.game && !p.parent;
   const watch = (unit, r, run) => {
     const rec = { mats: new Map(), bad: false }, asked = K.asked.size, links = K.links.length, from = K.all.length;
     K.watching.push(rec);
@@ -4016,7 +5975,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       return p;
     }
     const at = rels(p), rel = (q) => { for (let x = q; x; x = x.parent) if (at.has(x)) return at.get(x); };
-    Object.assign(r, { name: p.name, identity: p.key, own: p.own, asis: p.asis, slight: p.slight, locked: p.locked, kind: p.kind, afloat: p.afloat, through: p.through, crew: p.crew, tagged: p.tagged, mats: [...rec.mats].map(([id, m]) => [m[0], m[1], id, m[2]]) });
+    Object.assign(r, { name: p.name, identity: p.key, own: p.own, asis: p.asis, slight: p.slight, locked: p.locked, kind: p.kind, afloat: p.afloat, through: p.through, crew: p.crew, tagged: p.tagged, phys: p.phys, mats: [...rec.mats].map(([id, m]) => [m[0], m[1], id, m[2]]) });
     r.game = own.some((q) => q !== p && (q.game || K.sealed(q) && q.seal.game)) || own.some((q) => !K.sealed(q) && K.hinged(q));
     if (!p.stood && p.kind !== "group" && p.kind !== "csg") r.drawn = !!(p.asis || p.path || p.kind === "lathe" || p.kind === "extrude" || p.kids.length);
     if (p.stood) r.rest = K.glance(() => p.stood.local());
@@ -4091,7 +6050,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 (() => {
   const { V, Fr, Piece } = K;
   const SAY = { union: "union", subtract: "subtraction", intersect: "intersection" }, OWN = ["round", "chamfer", "skin", "keep", "spots"], MELT = ["blend", "cell", "relax", "crease"], MAKE = ["mat", "float", "through", "noise", "grain"];
-  const BODY = ["kind", "spec", "opts", "stretch", "kids", "path", "raw", "pinned", "born", "redo", "own", "scan", "taken", "soft", "drawn", "shell"];
+  const BODY = ["kind", "spec", "opts", "stretch", "kids", "path", "raw", "pinned", "born", "redo", "own", "scan", "taken", "soft", "drawn", "husk"];
   const plain = (x) => !!x && K.record(x) && !x.each;
   const costs = new WeakMap(), temps = K.temps = [], WORK = K.work = {}, called = (op) => SAY[op] ?? WORK[op].say;
   let count = 0;
@@ -4290,8 +6249,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 
   const read = (title, args, made) => {
     const l = [...args], o = plain(l.at(-1)) ? l.pop() : {}, own = [...OWN, ...(title === "union" ? MELT : []), ...(made ? MAKE : [])];
-    const odd = Object.keys(o).find((k) => !own.includes(k));
-    if (odd) throw new Error(title + " does not recognize " + odd + ". Options: " + own.join(", "));
+    K.known(o, own, title);
     for (const k of ["round", "chamfer", "blend", "cell"]) if (o[k] !== undefined && !(Number.isFinite(o[k]) && o[k] > 0)) throw new Error(title + " " + k + " requires a positive number (meters)");
     if ([o.round, o.chamfer, o.blend].filter(Boolean).length > 1) throw new Error(title + ": round (fillet), chamfer (bevel)" + (title === "union" ? " and blend (smooth union)" : "") + " are mutually exclusive");
     if (!o.blend && MELT.some((k) => o[k] !== undefined)) throw new Error("cell, relax and crease apply only to blend. Specify blend too");
@@ -4312,6 +6270,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     for (const t of list) {
       if (t === n) throw new Error(K.say(t) + " cannot be combined with itself using " + SAY[title]);
       const copy = t.parent || t.ids || keep, q = copy ? t.clone() : t;
+      if (copy) K.adoptRules(q, []);
       if (copy) Object.assign(q, { how: guest ? (me) => t.seen(me.parent) : () => t.seen(null), nudges: [] });
       seize(q, copy);
       q.hidden = false;
@@ -4338,6 +6297,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       Object.assign(p, { kind: "csg", spec: { steps: [], chain: true }, opts: {}, stretch: [1, 1, 1], kids: [core] });
       Object.assign(core, { parent: p, site: p.site, how: (_, f) => f });
       core.kids.forEach((k) => { k.parent = core; });
+      if (K.longBoxes.has(p)) K.longBoxes.add(core).add(g);
       seize(core);
       if (core.raw) {
         K.pathOf(core, core.raw);
@@ -4402,6 +6362,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   Piece.prototype.inner = function (name) {
     const l = inside(this), got = l.filter(([, n]) => n === name);
     if (got.length === 1) return got[0][0];
+    const same = got.length ? [] : l.filter(([k]) => k.name === name).map(([k]) => k);
+    if (same.length > 1 && same.slice(1).every((k) => inside(same[0]).some(([q]) => q === k))) return same[0];
     throw new Error(K.say(this) + ": " + (l.some(([k]) => k.name === name) ? "multiple matches for " + name + ". Specify one of: " : "no match for " + name + ". Available: ") + l.map(([, n]) => n).filter((n) => got.length || !l.some(([k]) => k.name === name) || n.startsWith(name + "#")).join(", "));
   };
   const sized = (p) => {
@@ -4450,7 +6412,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const a = p.spots.axis, at = a.find(p);
       return { p: at.p, d: at.n, r: a.line?.().r ?? 0 };
     }
-    if (p.spec.chain || p.shell) return lift(p.kids[0].local(), axisOf(p.kids[0]));
+    if (p.spec.chain || p.husk) return lift(p.kids[0].local(), axisOf(p.kids[0]));
     if (p.kids.length) {
       const [a, ...l] = K.grown(p).map((k) => lift(k.local(), axisOf(k)));
       if (l.some((b) => V.len(V.cross(a.d, b.d)) > 1e-4 || V.len(V.cross(V.sub(a.p, b.p), a.d)) > 1e-5)) throw new Error(K.say(p) + " has multiple part axes. Specify the child part (" + p.name + ".inner(\"" + K.grown(p)[0].name + "\").axis) or define { spots: { axis: child.axis } } when grouping");
@@ -4613,8 +6575,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (!plain(raw)) throw new Error(who + " rule " + (i + 1) + " should look like " + HOW);
     const kinds = Object.keys(raw).filter((k) => SAY[k]);
     if (kinds.length !== 1) throw new Error(who + " rule " + (i + 1) + " requires exactly one relation (" + Object.keys(SAY).join(", ") + "). Example: " + HOW);
-    const kind = kinds[0], { [kind]: ends, name, ...more } = raw, odd = Object.keys(more).find((k) => !MORE[kind].includes(k));
-    if (odd) throw new Error(who + " " + kind + " does not recognize " + odd + (MORE[kind].length ? ". Options: name, " + MORE[kind].join(", ") : ""));
+    const kind = kinds[0], { [kind]: ends, name, ...more } = raw;
+    K.known(more, MORE[kind], who + " " + kind, MORE[kind].length ? "Options: name, " + MORE[kind].join(", ") : "It takes only name");
     const list = MANY.includes(kind) ? K.flat(ends) : ends;
     if (MANY.includes(kind) && (!list.length || list.some((p) => !(p instanceof Piece)))) throw new Error(who + " " + kind + " requires parts: { " + kind + ": [" + (kind === "roof" ? "walls" : "part, …") + "] }");
     if (!Array.isArray(list) || !MANY.includes(kind) && list.length !== 2) throw new Error(who + " " + kind + " needs two ends: { " + kind + ": [first, second] }");
@@ -4807,6 +6769,10 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const list = K.flat(parts), asm = K.make(name, "group", {}, o), l = K.flat(rules).map((r, i) => read(r, i, K.say(asm)));
     for (const r of l) if (r.kind === "fit" && typeof r.ends[0] === "function") list.push(r.ends[0] = K.fitMade(asm, r));
     asm.adopt(list, "assemble");
+    return bind(asm, l);
+  };
+  K.assembleOn = (asm, rules) => bind(asm, rules.map((r, i) => read(r, i, K.say(asm))));
+  const bind = (asm, l) => {
     const used = new Set(), fixed = new Set(l.filter((r) => r.kind === "fix").flatMap((r) => r.ends.map((p) => bodyOf(asm, p)))), values = {};
     for (const r of l) {
       if (!["hinge", "rail"].includes(r.kind) && !(r.kind === "fit" && r.range)) continue;
@@ -4888,6 +6854,33 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return out.join("\n");
   };
 
+  K.mateChecks = (asm) => {
+    const now = calm(() => solve(asm)), { rules, from } = calm(() => pack(asm, now.start)), out = [];
+    from.forEach((rule, i) => {
+      const { a, b, gap = 0, what, value, inside } = rules[i];
+      const at = (e) => (e.body === undefined ? { p: e.p, d: e.d } : { p: Fr.point({ ...now.frames[e.body], s: 1, flip: false }, e.p), d: Fr.app(now.frames[e.body].m, e.d) });
+      const check = (what, actual, unit, expected = 0) => ({ what, expected, actual, error: Math.abs(actual - expected), unit, tolerance: unit === "deg" ? 0.01 : 1e-5 });
+      const checks = () => {
+        const x = at(a), y = at(b), d = V.sub(x.p, y.p), turn = API.acosd(API.clamp(Math.abs(V.dot(x.d, y.d)), 0, 1)), list = [];
+        if (["coaxial", "hinge"].includes(what)) list.push(check("axis angle", turn, "deg"), check("axis offset", V.len(V.flat(d, y.d)), "m"));
+        else if (what === "mate") list.push(check("face angle", turn, "deg"), check("face gap", V.dot(d, y.d), "m", gap));
+        else if (what === "pin") list.push(check("point offset", V.len(d), "m"));
+        else if (what === "on") list.push(check("seat gap", V.dot(d, y.d), "m", gap));
+        else if (what === "align") list.push(check("angle", turn, "deg"), a.kind === "line" ? check("axis offset", V.len(V.flat(d, y.d)), "m") : check("flush offset", Math.abs(V.dot(d, y.d)), "m", Math.abs(gap)));
+        else if (what === "angle") list.push(check("angle", API.acosd(API.clamp(V.dot(x.d, y.d), -1, 1)), "deg", Math.abs(((value + 180) % 360 + 360) % 360 - 180)));
+        else if (what === "distance") list.push(check("distance", b.kind === "face" ? Math.abs(V.dot(d, y.d)) : a.kind === "face" ? Math.abs(V.dot(d, x.d)) : a.kind === "line" && b.kind === "line" ? V.len(V.flat(d, y.d)) : b.kind === "line" ? V.len(V.flat(d, y.d)) : a.kind === "line" ? V.len(V.flat(d, x.d)) : V.len(d), "m", Math.abs(value)));
+        else if (what === "tangent") {
+          const flat = a.kind === "face" ? x : b.kind === "face" ? y : null, far = flat ? Math.abs(V.dot(d, flat.d)) : V.len(a.kind === "line" ? V.flat(d, x.d) : b.kind === "line" ? V.flat(d, y.d) : d);
+          list.push(check("touching distance", far, "m", (inside ? Math.abs(a.r - b.r) : (a.r ?? 0) + (b.r ?? 0)) + gap));
+        } else if (what === "rail" && a.kind === "line" && b.kind === "line") list.push(check("axis angle", turn, "deg"), check("axis offset", V.len(V.flat(d, y.d)), "m"));
+        if (rule.joint && rule.range) list.push({ ...K.rangeCheck(now.at.get(rule.name), ...rule.range, slid(rule) ? "m" : "deg"), tolerance: 1e-6 });
+        return list;
+      };
+      out.push({ rule, checks });
+    });
+    return out;
+  };
+  const leadOf = (m, r) => { const g = r.name && m.rules.find((x) => x.kind === "gear" && x.ends[1] === r.name); return g ? { joint: g.ends[0], ratio: g.ratio } : undefined; };
   K.hinged = (p) => !!p.mated?.rules.some((r) => r.joint);
   K.jointed = (asm) => {
     const m = asm.mated, now = solve(asm), up = asm.kids.map((_, i) => i), root = (i) => (up[i] === i ? i : up[i] = root(up[i]));
@@ -4899,7 +6892,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       if (shut) have.add(pair(rules[i]));
       if (!r.joint && !shut) return [];
       const f = b.body === undefined ? Fr.ID : now.frames[b.body], at = V.add(f.t, Fr.app(f.m, b.p)), axis = Fr.app(f.m, b.d), v = shut ? 0 : now.at.get(r.name), [lo, hi] = r.range ?? (r.kind === "rail" ? [-1, 1] : [-180, 180]);
-      return [{ name: r.name ?? label(r.ends[0]), at, axis, range: [lo - v, hi - v], slide: r.kind === "rail" || undefined, led: !r.range || m.rules.some((g) => g.kind === "gear" && g.ends[1] === r.name) || undefined, mine: crew(a.body), base: b.body === undefined ? [] : crew(b.body) }];
+      return [{ name: r.name ?? label(r.ends[0]), at, axis, range: [lo - v, hi - v], slide: r.kind === "rail" || undefined, now: +v.toFixed(6), lead: leadOf(m, r), led: !r.range || m.rules.some((g) => g.kind === "gear" && g.ends[1] === r.name) || undefined, mine: crew(a.body), base: b.body === undefined ? [] : crew(b.body) }];
     });
   };
   K.poser = (asm) => {
@@ -5281,100 +7274,10 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 
 "use strict";
 (() => {
-  const cli = engine.call("__vars", null) ?? {};
-  const asked = new Set(), known = new Set(), numeric = new Map();
-  K.readInput = () => { for (const w of K.watching) w.bad = true; };
-  const UNIT = /[((]\s*(米|m|厘米|cm|毫米|mm|度|°|秒|s|%|成|倍|个|根|层|块|条|片|圈|颗|只|级|帧)\s*[))]\s*$/;
-  const OWN = Symbol("tune");
   const num = (v) => typeof v === "number" && Number.isFinite(v);
   const text = (v) => (typeof v === "function" ? "a function" : JSON.stringify(v) ?? String(v));
   const plain = (v) => v && typeof v === "object" && K.record(v);
-  const FIELDS = ["value", "min", "max", "step", "unit", "of", "note", "role"];
-
-  const read = (raw, who) => {
-    const d = {};
-    if (plain(raw) && "value" in raw) Object.assign(d, raw);
-    else if (Array.isArray(raw)) {
-      const nums = raw.slice(1).filter(num), o = { value: raw[0], min: nums[0], max: nums[1], step: nums[2], of: raw.slice(1).find(Array.isArray), note: raw.slice(1).find((x) => typeof x === "string"), ...raw.slice(1).find(plain) };
-      throw new Error(who + " now uses named arguments. Use: " + who.split(" ").pop() + ": " + K.lit(o));
-    } else d.value = raw;
-    const odd = Object.keys(d).find((k) => !FIELDS.includes(k));
-    if (odd) throw new Error(who + " definition has unknown key " + odd + ". Options: " + FIELDS.join(", "));
-    d.unit ??= UNIT.exec(d.note ?? "")?.[1];
-    if (d.unit) d.note = (d.note ?? "").replace(UNIT, "").trim();
-    const v = d.value;
-    d.type = d.of ? "enum" : typeof v === "number" ? (d.step >= 1 && [v, d.min ?? 0, d.max ?? 0, d.step].every(Number.isInteger) ? "int" : "number") : typeof v === "boolean" ? "bool" : typeof v === "string" ? (/^#[0-9a-f]{6}$/i.test(v) ? "color" : "text") : K.skin(v) ? "look" : "any";
-    if (Object.hasOwn(d, "role")) {
-      if (typeof d.role !== "string" || !d.role || d.role.trim() !== d.role || d.role.length > 64) throw new Error(who + ".role must be a nonempty string of at most 64 characters with no leading or trailing whitespace");
-      if (d.type !== "look" && d.type !== "color") throw new Error(who + ".role is only valid for look or color parameters");
-    }
-    if (d.min !== undefined && d.max !== undefined && !(d.min < d.max)) throw new Error(who + " minimum " + d.min + " must be below maximum " + d.max);
-    if (d.of !== undefined || d.min !== undefined || d.max !== undefined) check(d, v, who + " default value");
-    return d;
-  };
-  const span = (d) => (d.min === undefined ? (d.max === undefined ? "" : "at most " + d.max) : d.max === undefined ? "at least " + d.min : d.min + " … " + d.max);
-  const wants = (d) => ({
-    enum: () => "expects one of " + d.of.map(text).join(", "),
-    int: () => "expects an integer" + (span(d) ? " " + span(d) : "") + (d.step > 1 ? ", step " + d.step : ""),
-    number: () => "expects" + (span(d) ? " " + span(d) + (d.unit ? " " + d.unit : "") : " a number" + (d.unit ? "(" + d.unit + ")" : "")),
-    bool: () => "expects true or false",
-    color: () => "expects a color like \"#rrggbb\"",
-    text: () => "expects a string",
-    look: () => "expects a look { color: \"#8a5a30\", rough: 0.6 } or color \"#8a5a30\"",
-  })[d.type]();
-  const fits = (d, v) => {
-    if (d.type === "enum") return d.of.includes(v);
-    if (d.type === "number" || d.type === "int") return num(v) && !(v < d.min || v > d.max) && (d.type === "number" || Math.abs((v - (d.min ?? 0)) / d.step - Math.round((v - (d.min ?? 0)) / d.step)) < 1e-6);
-    if (d.type === "bool") return typeof v === "boolean";
-    if (d.type === "color") return typeof v === "string" && (/^#[0-9a-f]{6}$/i.test(v));
-    if (d.type === "look") return K.skin(v) || typeof v === "function" || typeof v?.mat === "string";
-    if (d.type === "text") return typeof v === "string";
-    return true;
-  };
-  function check(d, v, who) {
-    if (fits(d, v)) return v;
-    throw new Error(who + (d.note ? "(" + d.note + ")" : "") + " " + wants(d) + ", got " + text(v));
-  }
-  const tint = (d, v) => (d.type === "look" && typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? { ...d.value, color: v, ...(d.value.name ? { name: undefined } : {}) } : v);
-  const parse = (d, v) => {
-    if (d.type === "look") return typeof v === "string" && v.trim().startsWith("{") ? JSON.parse(v) : tint(d, v);
-    if (d.type === "bool") return { true: true, 1: true, false: false, 0: false }[String(v)] ?? v;
-    if (d.type === "enum") return d.of.find((x) => String(x) === String(v)) ?? v;
-    return d.type === "text" || d.type === "color" ? String(v) : v;
-  };
-  const tuned = (name, d, v) => (num(v) && d.min !== undefined && d.max !== undefined ? engine.call("__tune", { name, value: v, lo: d.min, hi: d.max, step: d.step }) : v);
-  const given = (name, d) => {
-    K.readInput();
-    const now = settled(name, d);
-    if (num(now)) numeric.set(name, now);
-    engine.call("__param", { name, ...d, now });
-    return now;
-  };
-  const settled = (name, d) => {
-    known.add(name);
-    if (!Object.hasOwn(cli, name)) return tuned(name, d, d.value);
-    asked.add(name);
-    return tuned(name, d, check(d, parse(d, cli[name]), "--var " + name));
-  };
-
-  K.asked = asked;
-  K.schema = (defs, who) => Object.fromEntries(Object.entries(defs ?? {}).map(([k, v]) => [k, read(v, who + ": " + k)]));
-  API.params = (defs) => {
-    if (!plain(defs)) throw new Error("Use params({ h: { value: 0.7, min: 0.4, max: 1.2, note: \"height (m)\" }, style: { value: \"round\", of: [\"round\", \"square\"] } }) to return { h, style }");
-    return Object.fromEntries(Object.entries(K.schema(defs, "params")).map(([k, d]) => [k, given(k, d)]));
-  };
-  API.tune = (name, o, lo, hi, step) => {
-    if (typeof name !== "string") {
-      if (name !== undefined && !num(name)) throw new Error("For part parameters use h: tune or h: tune(0.7); otherwise use tune(\"name\", { value: 0.7, min: 0.4, max: 1.2 })");
-      return { [OWN]: true, value: name };
-    }
-    if (num(o)) K.renamed("tune", name, { value: o, min: lo, max: hi, step });
-    if (!plain(o) || ![o.value, o.min, o.max].every(num) || o.min >= o.max) throw new Error("tune(\"" + name + "\", { value, min, max }): supply three numbers with min below max");
-    return given(name, { type: "number", value: o.value, min: o.min, max: o.max, step: o.step });
-  };
-  API.forge.tune = API.tune;
-  const models = new WeakMap();
-  const factories = new WeakMap();
+  const factories = K.factories = new WeakMap();
   const hashes = new WeakMap();
   K.bindingHash = (unit) => hashes.get(unit);
   const fingerprint = (unit, replacements) => {
@@ -5425,7 +7328,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
         if (k !== "preset" && Object.hasOwn(defaults, k)) {
           v = defaults[k];
           if (schema[k].type === "look" && typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v))
-            v = tint({ type: "look", value: value(own[k]) }, v);
+            v = { ...value(own[k]), color: v, ...(value(own[k]).name ? { name: undefined } : {}) };
         }
         params[k] = value(v);
       }
@@ -5487,6 +7390,105 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     }
     return slots;
   };
+  Object.assign(K, { fingerprint, showMatch, slotTable: declarations, interfaceName: contract });
+})();
+
+"use strict";
+(() => {
+  const cli = engine.call("__vars", null) ?? {};
+  const asked = new Set(), known = new Set(), numeric = new Map();
+  K.readInput = () => { for (const w of K.watching) w.bad = true; };
+  const UNIT = /[((]\s*(米|m|厘米|cm|毫米|mm|度|°|秒|s|%|成|倍|个|根|层|块|条|片|圈|颗|只|级|帧)\s*[))]\s*$/;
+  const OWN = Symbol("tune");
+  const num = (v) => typeof v === "number" && Number.isFinite(v);
+  const text = (v) => (typeof v === "function" ? "a function" : JSON.stringify(v) ?? String(v));
+  const plain = (v) => v && typeof v === "object" && K.record(v);
+  const FIELDS = ["value", "min", "max", "step", "unit", "of", "note", "role"];
+
+  const read = (raw, who) => {
+    const d = {};
+    if (plain(raw) && "value" in raw) Object.assign(d, raw);
+    else if (Array.isArray(raw)) {
+      const nums = raw.slice(1).filter(num), o = { value: raw[0], min: nums[0], max: nums[1], step: nums[2], of: raw.slice(1).find(Array.isArray), note: raw.slice(1).find((x) => typeof x === "string"), ...raw.slice(1).find(plain) };
+      throw new Error(who + " now uses named arguments. Use: " + who.split(" ").pop() + ": " + K.lit(o));
+    } else d.value = raw;
+    K.known(d, FIELDS, who + " definition");
+    d.unit ??= UNIT.exec(d.note ?? "")?.[1];
+    if (d.unit) d.note = (d.note ?? "").replace(UNIT, "").trim();
+    const v = d.value;
+    d.type = d.of ? "enum" : typeof v === "number" ? (d.step >= 1 && [v, d.min ?? 0, d.max ?? 0, d.step].every(Number.isInteger) ? "int" : "number") : typeof v === "boolean" ? "bool" : typeof v === "string" ? (/^#[0-9a-f]{6}$/i.test(v) ? "color" : "text") : K.skin(v) ? "look" : "any";
+    if (Object.hasOwn(d, "role")) {
+      if (typeof d.role !== "string" || !d.role || d.role.trim() !== d.role || d.role.length > 64) throw new Error(who + ".role must be a nonempty string of at most 64 characters with no leading or trailing whitespace");
+      if (d.type !== "look" && d.type !== "color") throw new Error(who + ".role is only valid for look or color parameters");
+    }
+    if (d.min !== undefined && d.max !== undefined && !(d.min < d.max)) throw new Error(who + " minimum " + d.min + " must be below maximum " + d.max);
+    if (d.of !== undefined || d.min !== undefined || d.max !== undefined) check(d, v, who + " default value");
+    return d;
+  };
+  const span = (d) => (d.min === undefined ? (d.max === undefined ? "" : "at most " + d.max) : d.max === undefined ? "at least " + d.min : d.min + " … " + d.max);
+  const wants = (d) => ({
+    enum: () => "expects one of " + d.of.map(text).join(", "),
+    int: () => "expects an integer" + (span(d) ? " " + span(d) : "") + (d.step > 1 ? ", step " + d.step : ""),
+    number: () => "expects" + (span(d) ? " " + span(d) + (d.unit ? " " + d.unit : "") : " a number" + (d.unit ? "(" + d.unit + ")" : "")),
+    bool: () => "expects true or false",
+    color: () => "expects a color like \"#rrggbb\"",
+    text: () => "expects a string",
+    look: () => "expects a look { color: \"#8a5a30\", rough: 0.6 } or color \"#8a5a30\"",
+  })[d.type]();
+  const fits = (d, v) => {
+    if (d.type === "enum") return d.of.includes(v);
+    if (d.type === "number" || d.type === "int") return num(v) && !(v < d.min || v > d.max) && (d.type === "number" || Math.abs((v - (d.min ?? 0)) / d.step - Math.round((v - (d.min ?? 0)) / d.step)) < 1e-6);
+    if (d.type === "bool") return typeof v === "boolean";
+    if (d.type === "color") return typeof v === "string" && (/^#[0-9a-f]{6}$/i.test(v));
+    if (d.type === "look") return K.skin(v) || typeof v === "function" || typeof v?.mat === "string";
+    if (d.type === "text") return typeof v === "string";
+    return true;
+  };
+  function check(d, v, who) {
+    if (fits(d, v)) return v;
+    throw new Error(who + (d.note ? "(" + d.note + ")" : "") + " " + wants(d) + ", got " + text(v));
+  }
+  K.accepts = (d, v) => v === API.tune || !!v?.[OWN] || fits(d, v);
+  const tint = (d, v) => (d.type === "look" && typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? { ...d.value, color: v, ...(d.value.name ? { name: undefined } : {}) } : v);
+  const parse = (d, v) => {
+    if (d.type === "look") return typeof v === "string" && v.trim().startsWith("{") ? JSON.parse(v) : tint(d, v);
+    if (d.type === "bool") return { true: true, 1: true, false: false, 0: false }[String(v)] ?? v;
+    if (d.type === "enum") return d.of.find((x) => String(x) === String(v)) ?? v;
+    return d.type === "text" || d.type === "color" ? String(v) : v;
+  };
+  const tuned = (name, d, v) => (num(v) && d.min !== undefined && d.max !== undefined ? engine.call("__tune", { name, value: v, lo: d.min, hi: d.max, step: d.step }) : v);
+  const given = (name, d) => {
+    K.readInput();
+    const now = settled(name, d);
+    if (num(now)) numeric.set(name, now);
+    engine.call("__param", { name, ...d, now });
+    return now;
+  };
+  const settled = (name, d) => {
+    known.add(name);
+    if (!Object.hasOwn(cli, name)) return tuned(name, d, d.value);
+    asked.add(name);
+    return tuned(name, d, check(d, parse(d, cli[name]), "--var " + name));
+  };
+
+  K.asked = asked;
+  K.schema = (defs, who) => Object.fromEntries(Object.entries(defs ?? {}).map(([k, v]) => [k, read(v, who + ": " + k)]));
+  API.params = (defs) => {
+    if (!plain(defs)) throw new Error("Use params({ h: { value: 0.7, min: 0.4, max: 1.2, note: \"height (m)\" }, style: { value: \"round\", of: [\"round\", \"square\"] } }) to return { h, style }");
+    return Object.fromEntries(Object.entries(K.schema(defs, "params")).map(([k, d]) => [k, given(k, d)]));
+  };
+  API.tune = (name, o, lo, hi, step) => {
+    if (typeof name !== "string") {
+      if (name !== undefined && !num(name)) throw new Error("For part parameters use h: tune or h: tune(0.7); otherwise use tune(\"name\", { value: 0.7, min: 0.4, max: 1.2 })");
+      return { [OWN]: true, value: name };
+    }
+    if (num(o)) K.renamed("tune", name, { value: o, min: lo, max: hi, step });
+    if (!plain(o) || ![o.value, o.min, o.max].every(num) || o.min >= o.max) throw new Error("tune(\"" + name + "\", { value, min, max }): supply three numbers with min below max");
+    return given(name, { type: "number", value: o.value, min: o.min, max: o.max, step: o.step });
+  };
+  API.forge.tune = API.tune;
+  const models = new WeakMap();
+  const { factories, fingerprint, showMatch } = K, declarations = K.slotTable, contract = K.interfaceName;
   K.factoryModel = (fn) => factories.get(fn)?.describe();
   K.modelOf = (unit) => models.get(unit);
   K.part = (id, part, make, src, origin = null) => {
@@ -5504,6 +7506,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       if (!s[k]) throw new Error(who + " preset “" + n + "” has no parameter " + k + ". Options: " + Object.keys(s).join(", "));
       check(s[k], v, who + " preset “" + n + "” parameter " + k);
     }
+    const goals = K.goalCard(part.goals, s, who), body = part.physics === undefined ? undefined : K.physicsSpec(part.physics, who + ".physics");
     const resolve = (bound, name) => {
       while (name !== undefined && !bound?.[name]) name = slots.get(name).fallback;
       return name;
@@ -5516,7 +7519,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const replacement = factories.get(replacements?.[name]);
       return [name, { ...d, ...(replacement && { replacement: replacement.id, derived: replacement.derived }) }];
     });
-    const build = ({ preset, ...o }, replacements, derived) => {
+    const build = ({ preset, ...o }, replacements, derived, source) => {
       if (preset !== undefined && !presets[preset]) throw new Error(who + " has no preset “" + preset + "”. " + (Object.keys(presets).length ? "Available: " + Object.keys(presets).join(", ") : "No presets declared"));
       const mine = { ...own, ...presets[preset] };
       for (const [k, v] of Object.entries(o)) {
@@ -5535,18 +7538,22 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
         const was = K.loose;
         K.loose = part.error ? part.error / 1000 : undefined;
         try {
-          if (!slots.size) return make(mine);
+          if (!slots.size) return K.authoring(() => make(mine));
           let effective = replacements;
           for (const [name, d] of entries) if (d.inheritedFrom !== undefined) {
             if (effective === replacements) effective = Object.assign(Object.create(null), replacements);
             effective[name] = replacements[d.inheritedFrom];
           }
-          return make(mine, effective);
+          return K.authoring(() => make(mine, effective));
         } finally {
           K.loose = was;
         }
       }, derived || Object.keys(replacements).length > 0);
       if (piece instanceof K.Piece && piece.seal && piece.unit === unit) K.rememberShape(piece);
+      if (piece instanceof K.Piece) {
+        if (body) piece.phys = Object.freeze({ ...body, ...piece.phys });
+        K.settled(piece, source);
+      }
       return piece;
     };
     const factory = (defaults, bound, derived, locks) => {
@@ -5565,7 +7572,11 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
         }
         return factory({ ...defaults, ...required }, bound, true, next);
       };
-      const merge = (options, derive) => {
+      const merge = (options, derive, fn) => {
+        if (options?.goals !== undefined && !s.goals) {
+          const { goals: wanted, ...rest } = options;
+          options = { ...rest, ...solve(wanted, { with: rest }).params };
+        }
         if (derive && !plain(options)) throw new Error(who + ".derive expects default parameters, e.g. .derive({ width: 1 })");
         const o = { ...defaults, ...options }, replacements = Object.assign(Object.create(null), bound);
         if (locks) for (const [key, lock] of locks) {
@@ -5584,9 +7595,14 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
             replacements[name] = d.match ? info.match(d.match, at) : fn;
           }
         }
-        return derive ? factory(o, replacements, true, locks) : build(o, replacements, derived);
+        return derive ? factory(o, replacements, true, locks) : build(o, replacements, derived, { factory: fn, options });
       };
-      const fn = (options = {}) => merge(options, false);
+      const fn = (options = {}) => merge(options, false, fn);
+      const solve = (wanted, { with: given = {}, fixed = Object.keys(given) } = {}) => {
+        const { current } = describe(), drivers = [...new Set(Object.values(goals ?? {}).flatMap((g) => g.by))];
+        const from = Object.fromEntries(drivers.map((k) => [k, Object.hasOwn(given, k) ? given[k] : current(k, presets[given.preset])]));
+        return K.solveGoals({ id, goals, schema: s, from, fixed, locked: (k) => locks?.has(k) === true, build: (params) => fn({ ...given, ...params }) }, wanted);
+      };
       const describe = () => {
         const { preset, ...overrides } = defaults;
         const set = typeof preset === "string" ? Object.getOwnPropertyDescriptor(presets, preset)?.value : undefined;
@@ -5601,10 +7617,10 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
           const source = resolve(bound, name);
           return source === undefined ? undefined : K.factoryModel(bound[source]);
         };
-        return { id, derived, schema: s, part, presets, preset, current, bindings: bindings(bound), provide: type,
+        return { id, derived, schema: s, part, presets, preset, current, bindings: bindings(bound), provide: type, goals, physics: body, factory: fn,
           boundModel, locked: (key) => locks?.has(key) === true };
       };
-      factories.set(fn, { id, type, derived, describe, match, src, defaults, bound, own, presets, schema: s });
+      factories.set(fn, { id, type, derived, describe, match, solve, src, defaults, bound, own, presets, schema: s });
       const inSlot = (method, target, apply) => {
         const name = plain(target) && Object.hasOwn(target, "slot") && target.slot;
         if (typeof name !== "string" || !name.trim()) throw new Error(who + method + ' expects a second argument like { slot: "handle" }');
@@ -5627,7 +7643,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
         }
         return merge({ ...options }, true);
       };
-      return Object.defineProperties(fn, { derive: { value: derive }, theme: { value: theme } });
+      return Object.defineProperties(fn, { derive: { value: derive }, theme: { value: theme }, solve: { value: (wanted, given) => solve(wanted, { with: given ?? {} }) } });
     };
     return factory({}, null, false);
   };
@@ -5656,7 +7672,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   K.leftover = () => {
     if (K.allVars) return;
     const odd = Object.keys(cli).filter((k) => k !== "$edits" && !asked.has(k) && !(k === "off" && K.offs.size));
-    if (odd.length) engine.call("__warn", "--var " + odd.join(", ") + " unused: " + (known.size ? "available script parameters: " + [...known].join(", ") : "no params(…), tune(…) or livwerk.var(…) declaration in the script"));
+    if (odd.length) engine.call("__warn", "--var " + odd.map((k) => k + K.like(k, [...known])).join(", ") + " unused: " + (known.size ? "available script parameters: " + [...known].join(", ") : "no params(…), tune(…) or livwerk.var(…) declaration in the script"));
   };
 })();
 
@@ -5665,6 +7681,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const { V, Fr, Piece, Spot, Point } = K;
   const SAVED = ["ids", "gone", "whole", "shared", "refs", "tags", "gear"];
   const deep = (p) => (K.sealed(p) ? [p] : [p, ...p.kids.flatMap(deep)]);
+  const within = (p) => (Object.getOwnPropertyDescriptor(p, "kids")?.get ? [] : p.kids.flatMap((k) => [k, ...within(k)]));
   K.tellOff = (name, a, who) => {
     try {
       return engine.call(name, a);
@@ -5684,12 +7701,16 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
 
   const raise = (p, key) => {
-    const l = [p, ...p.kids.flatMap(deep)], was = l.map((q) => SAVED.map((k) => q[k])), copy = l.some((q) => q.kind === "mesh" && !q.own);
+    const l = [p, ...p.kids.flatMap(deep)], was = l.map((q) => SAVED.map((k) => q[k])), copy = l.some((q) => q.kind === "mesh" && !q.own), put = l.filter((q) => q.kind === "mesh" && !q.own && q.ids).map((q) => [q, K.glance(() => q.world())]);
     const [quiet, shade, links, loaded, temps] = [K.quiet, K.shading, [...K.links], new Map(K.loaded), [...K.temps]];
     l.forEach((q) => SAVED.forEach((k) => { q[k] = undefined; }));
     if (copy) engine.call("__hold", "keep");
     [K.quiet, K.shading, K.feeling] = [true, false, true];
     try {
+      for (const [q, f] of put) {
+        const { id } = q.spec, turned = [0, 1, 2].map((i) => f.m.map((c) => c[i]));
+        for (const step of [{ at: V.mul(f.t, -1) }, { rot: Fr.euler(turned) }, { scale: Fr.placed(f, q.stretch).scale.map((k) => 1 / k) }]) engine.call("mesh.move", { id, ...step });
+      }
       K.raise(p, ({ ids, tags }) => engine.call("__feel", { op: "take", key, ids, names: tags.map(([r, rel]) => [r[0] + "|" + r[1] + "|" + r[2] + "#" + r[3], rel]), copy }));
     } finally {
       if (copy) {
@@ -5699,6 +7720,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       [K.quiet, K.shading, K.loaded, K.feeling] = [quiet, shade, loaded, false];
       K.links.splice(0, K.links.length, ...links);
       l.forEach((q, i) => SAVED.forEach((k, j) => { q[k] = was[i][j]; }));
+      l.filter((q) => K.sealed(q) && !q.ids).forEach((q) => within(q).forEach((k) => SAVED.forEach((f) => { k[f] = undefined; })));
     }
   };
   const bodyOf = (p) => {
@@ -5881,13 +7903,380 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return out;
   };
   K.bodyOf = bodyOf;
-  K.boundsIn = (p, space) => {
-    const { key, frame } = bodyOf(p);
-    const local = Fr.then(Fr.inv(space), frame);
-    local.t = Fr.pointBack(space, frame.t);
-    return K.tellOff("__feel", { op: "bounds", key, frame: local });
-  };
+  K.boundsAt = (p, frame) => K.tellOff("__feel", { op: "bounds", key: bodyOf(p).key, frame });
   K.ways = ways(() => whole);
+})();
+
+"use strict";
+(() => {
+  const { Piece, Spot, Point } = K;
+  const laws = new Map(), cells = new WeakMap(), outs = new WeakMap(), riders = new WeakMap(), rules = new WeakMap(), follows = new WeakMap();
+  K.constructors = [];
+  K.tick = 0;
+  let count = 0;
+  const live = (x) => (K.alive ? K.alive(x) : x);
+  K.law = (kind, def) => { laws.set(kind, { kind, fields: [], ...def }); };
+  K.lawOf = (kind) => laws.get(kind);
+  const plain = (x) => x !== null && typeof x === "object" && (Object.getPrototypeOf(x) === null || K.record(x));
+  const nodes = K.nodesOf = (x, out = new Set()) => {
+    if (x === null || typeof x !== "object" && typeof x !== "function" || x === API.ground) return out;
+    const cell = x instanceof Cell ? x : cells.get(x);
+    if (cell) out.add(live(cell));
+    else if (x instanceof Piece) out.add(live(x));
+    else if (x instanceof Spot || x instanceof Point) [x.piece, x.a, x.b, x.how?.at].forEach((y) => nodes(y, out));
+    else if (Array.isArray(x)) x.forEach((y) => nodes(y, out));
+    else if (x.each && x.left) [x.left, x.right].forEach((y) => nodes(y, out));
+    else if (x.axis instanceof Spot) nodes(x.axis, out);
+    else if (typeof x === "object" && plain(x)) Object.values(x).forEach((y) => nodes(y, out));
+    return out;
+  };
+  const list = (map, key) => {
+    if (!map.has(key)) map.set(key, new Set());
+    return map.get(key);
+  };
+  const watch = (p) => { for (let q = p; q && !q.watched; q = q.parent) q.watched = true; };
+  const join = (n, cell) => {
+    if (!(n instanceof Piece)) return n.outputs.add(cell);
+    list(outs, n).add(cell);
+    watch(n);
+  };
+  const told = (x) => (x instanceof Piece ? K.say(x) : x.piece ? x.kind + " of " + K.say(x.piece) : x.kind);
+  const open = [];
+  class Cell {
+    constructor(kind, data, refs = {}, more) {
+      const law = laws.get(kind);
+      if (!law) throw new Error("Unknown design relation " + kind);
+      Object.assign(this, { kind, law, data, refs, outputs: new Set(), tick: -1, kept: new Map(), seq: ++count, ...more });
+      for (const n of nodes(refs)) join(n, this);
+    }
+    get piece() { return live(this.onPiece); }
+    set piece(p) { this.onPiece = p; }
+    get owner() { return live(this.inPiece); }
+    set owner(p) { this.inPiece = p; }
+    get value() {
+      return this.at(this.piece ? K.scaleOf(this.piece.parent) : 1);
+    }
+    at(unit, within = null) {
+      if (this.piece?.due) K.settle(this.piece);
+      const { piece, owner } = this, space = piece ? piece.parent : owner ?? (this.law.loose ? within : null), loose = piece || this.law.loose;
+      if (this.tick !== K.tick || loose && this.epoch !== K.epoch) {
+        this.kept.clear();
+        Object.assign(this, { tick: K.tick, epoch: K.epoch });
+      }
+      if (!this.kept.has(space)) this.kept.set(space, new Map());
+      const kept = this.kept.get(space), key = Math.round(unit * 1e9);
+      if (kept.has(key)) return kept.get(key);
+      if (open.includes(this)) throw new Error("Circular design dependency: " + [...open.slice(open.indexOf(this)), this].map(told).join(" → "));
+      open.push(this);
+      try {
+        const made = K.glance(() => this.law.solve(this.data, this.refs, { unit, cell: this, piece, space, of: (x) => K.cellOf(x).at(unit, space) }));
+        kept.set(key, made);
+        return made;
+      } finally { open.pop(); }
+    }
+    run() {
+      this.tick = -1;
+      this.running = true;
+      try {
+        if (this.law.solve) this.value;
+        this.law.apply?.(this.piece, this);
+      } finally { this.running = false; }
+    }
+  }
+  K.scaleOf = (p) => {
+    let s = 1;
+    for (let q = p; q; q = q.parent) s *= q.fixed?.s ?? q.rest ?? q.size;
+    return s;
+  };
+  K.Cell = Cell;
+  K.cellOf = (x) => live(x instanceof Cell ? x : x !== null && typeof x === "object" || typeof x === "function" ? cells.get(x) : undefined);
+  K.bindCell = (x, cell) => { cells.set(x, cell); return x; };
+  K.relations = (p) => rules.get(live(p)) ?? [];
+  K.ruleCount = (p) => K.relations(p).length;
+  K.relationCount = () => count;
+  K.adoptRules = (p, l) => rules.set(p, l);
+  K.relate = (p, kind, data, refs, more) => {
+    for (const rec of K.watching) rec.dynamic = true;
+    const op = new Cell(kind, data, refs, { ...more, piece: p });
+    if (!rules.has(p)) rules.set(p, []);
+    rules.get(p).push(op);
+    const { pose, apply } = op.law;
+    if (apply) op.run();
+    if (pose && !more?.still) p.place(Object.assign((me, rough) => pose(me, rough, op), { op }), "place by " + kind);
+    return op;
+  };
+  const ridden = (n) => (n instanceof Cell ? n.outputs : list(riders, n));
+  K.depend = (p, x) => {
+    const l = [...nodes(x)].filter((n) => n !== p);
+    l.forEach((n) => ridden(n).add(p));
+    return l;
+  };
+  K.follow = (p, x) => {
+    for (const n of follows.get(p) ?? []) ridden(n).delete(p);
+    follows.set(p, K.depend(p, x));
+  };
+  const sources = K.sourcesOf = (x, seen = new Set()) => {
+    if (x instanceof Piece) return [x];
+    if (seen.has(x)) return [];
+    seen.add(x);
+    return [...nodes(x instanceof Cell ? x.refs : x)].flatMap((n) => (n instanceof Cell && n.piece ? [n.piece] : sources(n, seen)));
+  };
+  K.followed = (p) => (follows.get(live(p)) ?? []).map(live);
+
+  const reset = (p) => {
+    Object.assign(p, { fixed: null, bared: null, was: null, slack: undefined, stamp: (p.stamp ?? 0) + 1 });
+    p.resetPath?.();
+  };
+  const drop = (p) => {
+    reset(p);
+    for (let g = p.stood; !K.sealed(p) && g; g = g.stood) reset(g);
+    if (!K.sealed(p) && p.kind === "csg") p.kids.forEach(drop);
+  };
+  const within = (p, top) => {
+    for (let q = p; q; q = q.parent) if (q === top) return true;
+    return false;
+  };
+  const leaves = (cell, top) => (cell.piece ? !within(cell.piece, top) : [...cell.outputs].map(live).some((q) => (q instanceof Cell ? leaves(q, top) : !within(q, top))));
+  K.affected = (starts) => {
+    const shape = new Set(), pose = new Map(), met = new Set(), queue = [], moved = (p) => queue.push([p, "pose", p]), changed = (p) => { queue.push([p, "shape"]); moved(p); };
+    const start = (x) => (x instanceof Piece ? changed(x) : queue.push([x]));
+    starts.forEach(start);
+    while (queue.length) {
+      const [x, how, top] = queue.pop(), n = live(x);
+      if (n.gone) continue;
+      if (n instanceof Cell) {
+        if (met.has(n) || n.off) continue;
+        met.add(n);
+        for (const q of [...n.outputs].map(live)) if (q instanceof Cell) queue.push([q]); else moved(q);
+        if (n.piece) changed(n.piece);
+        (n.law.also?.(n) ?? []).forEach(start);
+        continue;
+      }
+      if (n.hidden && n.gone) continue;
+      const near = [...(outs.get(n) ?? [])].map(live), on = [...(riders.get(n) ?? [])].map(live), group = n.kind === "group" && !K.sealed(n);
+      if (how === "shape") {
+        if (shape.has(n)) continue;
+        shape.add(n);
+        near.forEach((c) => queue.push([c]));
+        on.forEach(moved);
+        if (group && n.mated) n.kids.forEach(moved);
+        if (n.how || n.mated) moved(n);
+        if (n.parent) queue.push([n.parent, "shape"]);
+        continue;
+      }
+      if (!pose.has(n)) pose.set(n, new Set());
+      if (pose.get(n).has(top)) continue;
+      pose.get(n).add(top);
+      near.filter((c) => leaves(c, top)).forEach((c) => queue.push([c]));
+      on.filter((q) => !within(q, top)).forEach(moved);
+      if (n !== top) for (const op of rules.get(n) ?? []) if (op.law.pose && sources(op.refs).some((q) => !within(q, top))) queue.push([op]);
+      if (group) n.kids.forEach((k) => queue.push([k, "pose", top]));
+      if (n === top && n.parent) queue.push([n.parent, "shape"]);
+    }
+    return { pieces: new Set([...shape, ...pose.keys()]), cells: met };
+  };
+
+  const held = (o) => {
+    const keys = Object.keys(o).filter((k) => "value" in Object.getOwnPropertyDescriptor(o, k) && k !== "parent");
+    const was = keys.map((k) => {
+      const v = o[k];
+      return [k, v, Array.isArray(v) ? [...v] : k === "mated" && v ? { ...v, values: { ...v.values } } : k === "opts" && v ? { ...v } : undefined];
+    });
+    return () => {
+      for (const k of Object.keys(o)) if (k !== "parent" && !keys.includes(k) && "value" in Object.getOwnPropertyDescriptor(o, k)) delete o[k];
+      for (const [k, v, copy] of was) {
+        if (Array.isArray(copy)) v.splice(0, v.length, ...copy);
+        else if (copy) { for (const x of Object.keys(v)) delete v[x]; Object.assign(v, copy); }
+        o[k] = v;
+      }
+    };
+  };
+  const keep = (pieces, met) => {
+    const back = [];
+    for (const p of pieces) {
+      back.push(held(p));
+      for (let g = p.stood; !K.sealed(p) && g; g = g.stood) back.push(held(g));
+      if (!K.sealed(p) && p.kind === "csg") p.kids.forEach((k) => back.push(held(k)));
+      if (rules.has(p)) { const l = rules.get(p), was = [...l]; back.push(() => l.splice(0, l.length, ...was)); }
+    }
+    for (const c of met) { const { data } = c; back.push(() => { c.data = data; }); }
+    return () => back.reverse().forEach((fn) => fn());
+  };
+  const round = (l) => l.map((x) => Math.round(x * 1e9) / 1e9);
+  const look = (p) => {
+    const f = p.world(), frame = [...f.m.flatMap(round), ...round(f.t), f.s];
+    if (K.sealed(p) || p.kind === "group") return JSON.stringify(frame);
+    const c = K.core(p), { id, box, ...spec } = c.spec, tools = p.kind === "csg" && !p.spec.chain ? [] : p.kids.slice(1).map((k) => [k.spec.size ?? 0, round(k.local().t)]);
+    return JSON.stringify([c.kind, spec, c.path ? c.path().map(round) : 0, c.redo ?? 0, tools, frame]);
+  };
+  const sums = (pieces) => K.glance(() => new Map([...pieces].filter((p) => !p.husk).map((p) => { try { return [p, look(p)]; } catch { return [p, null]; } })));
+  let busy = null;
+  const settle = K.settle = (p) => {
+    const due = p.due;
+    p.due = null;
+    if (due) for (const op of due) op.run();
+    if (due) drop(p);
+  };
+  const refresh = () => {
+    K.tick++;
+    K.epoch++;
+    busy.pieces.forEach((p) => { if (!p.gone) drop(p); });
+  };
+  const enlist = K.enlist = (starts) => {
+    const got = K.affected(starts), pieces = [...got.pieces].filter((p) => !busy.pieces.has(p)), met = [...got.cells].filter((c) => !busy.cells.has(c)), built = pieces.find((p) => p.ids || K.under(p));
+    if (built) throw new Error(K.say(built) + " is already built. Change the design before rendering or build()");
+    busy.undo.push(keep(pieces, met));
+    for (const [p, was] of sums(pieces)) busy.before.set(p, was);
+    pieces.forEach((p) => busy.pieces.add(p));
+    met.forEach((c) => busy.cells.add(c));
+    for (const op of got.cells) if (op.piece && op.law.apply && !op.running) (op.piece.due ??= new Set()).add(op);
+    refresh();
+  };
+  const solveAll = () => K.glance(() => {
+    for (let round = 0; [...busy.pieces].some((p) => !p.gone && p.due); round++) {
+      if (round > 64) throw new Error("This design does not settle: two relations keep changing each other");
+      for (const p of busy.pieces) if (!p.gone && p.due) settle(p);
+    }
+    refresh();
+    for (const c of busy.cells) if (c.law.solve && !c.off) c.value;
+    for (const p of busy.pieces) if (!p.gone && !p.guest) p.local();
+  });
+  K.transact = (starts, change) => {
+    if (busy) {
+      enlist(starts);
+      return { result: change(), updated: [] };
+    }
+    const count = K.all.length, links = K.links.length;
+    busy = { pieces: new Set(), cells: new Set(), undo: [], before: new Map() };
+    try {
+      enlist(starts);
+      const result = change();
+      refresh();
+      solveAll();
+      const { before } = busy, after = sums([...before.keys()].filter((p) => !p.gone)), updated = [...after.keys()].filter((p) => after.get(p) !== before.get(p));
+      refresh();
+      for (const p of updated) p.revision = (p.revision ?? 0) + 1;
+      return { result, updated };
+    } catch (e) {
+      busy.undo.reverse().forEach((fn) => fn());
+      busy.pieces.forEach((p) => { if (!p.gone) p.due = null; });
+      K.all.length = Math.min(count, K.all.length);
+      K.links.length = Math.min(links, K.links.length);
+      refresh();
+      throw e;
+    } finally { busy = null; }
+  };
+
+  K.changing = () => !!busy;
+  K.graftRelations = (pairs, { old, lost, twin, host, home, moved, undo, forward }) => {
+    const put = (m, k, v) => { const had = m.has(k), was = m.get(k); undo.push(() => { had ? m.set(k, was) : m.delete(k); }); v === undefined ? m.delete(k) : m.set(k, v); };
+    const swap = (o, k, v) => { const was = o[k]; undo.push(() => { o[k] = was; }); o[k] = v; };
+    const edit = (set, x, on) => { if (!set || set.has(x) === on) return; on ? set.add(x) : set.delete(x); undo.push(() => { on ? set.delete(x) : set.add(x); }); };
+    const outside = (y, seen = new Set()) => {
+      const x = live(y);
+      if (!(x instanceof Cell)) return !x.gone && !old.has(x);
+      if (x.off || seen.has(x)) return false;
+      seen.add(x);
+      return x.piece ? !old.has(x.piece) : [...x.outputs].some((q) => outside(q, seen));
+    };
+    const user = (x) => { const q = live(x); if (!(q instanceof Cell)) return K.say(q); return q.piece ? K.say(q.piece) : user([...q.outputs].find((n) => outside(n))); };
+    const refuse = (x, what) => { throw new Error(user(x) + " follows " + what + ", which the new part does not have. Move " + user(x) + " first, or name the counterpart with map"); };
+    const kill = (c) => { if (!(c instanceof Cell) || c.piece || c.off) return; swap(c, "off", true); c.outputs.forEach((q) => kill(live(q))); };
+    for (const p of lost) if (!twin.has(p)) { const x = [...(outs.get(p) ?? []), ...(riders.get(p) ?? [])].find((q) => outside(q)); if (x) refuse(x, "“" + p.name + "”"); }
+    for (const [a, b] of pairs) {
+      const mine = rules.get(a) ?? [], fresh = rules.get(b) ?? [], rest = [...fresh];
+      const kept = mine.filter((op, i) => (a === host ? i >= home.rules : op.seq > home.since && !op.law.pose && !op.law.apply && op.kind !== "port" && op.kind !== "edge"));
+      for (const op of mine) if (!kept.includes(op)) {
+        for (const n of nodes(op.refs)) edit(n instanceof Cell ? n.outputs : outs.get(n), op, false);
+        const at = rest.findIndex((n) => n.kind === op.kind && n.data?.name === op.data?.name && n.data?.side === op.data?.side), far = [...op.outputs].filter((q) => outside(q));
+        if (at < 0) {
+          if (far.length) refuse(far[0], "the " + op.kind + " of “" + a.name + "”");
+          swap(op, "off", true);
+          continue;
+        }
+        const [to] = rest.splice(at, 1), own = Object.getOwnPropertyDescriptors(op), proto = Object.getPrototypeOf(op);
+        far.forEach((q) => edit(to.outputs, live(q), true));
+        undo.push(() => { Object.setPrototypeOf(op, proto); Object.defineProperties(op, own); });
+        forward(op, to);
+      }
+      for (const op of fresh) swap(op, "piece", a);
+      [...(outs.get(a) ?? [])].map(live).forEach((c) => { if (!outside(c) && !kept.includes(c)) kill(c); });
+      put(rules, a, fresh.length + kept.length ? [...fresh, ...kept] : undefined);
+      put(outs, a, new Set([...[...(outs.get(a) ?? [])].map(live).filter((c) => kept.includes(c) || outside(c)), ...(outs.get(b) ?? [])]));
+      put(riders, a, new Set([...[...(riders.get(a) ?? [])].map(live).filter((q) => outside(q)), ...(riders.get(b) ?? [])]));
+      if (a !== host || !moved) put(follows, a, follows.get(b));
+    }
+    for (const [p, q] of twin) {
+      const to = live(q);
+      put(outs, to, new Set([...(outs.get(to) ?? []), ...[...(outs.get(p) ?? [])].map(live).filter((c) => outside(c))]));
+      put(riders, to, new Set([...(riders.get(to) ?? []), ...[...(riders.get(p) ?? [])].map(live).filter((c) => outside(c))]));
+    }
+  };
+
+  const PLACES = ["on", "under", "hang", "against", "beside", "inside", "within", "at", "center", "pin", "connect", "frame"];
+  const MOVES = ["set", "shift", "grow", "mirror", "pose", "drag", "bend", "twist", "taper", "wrap"];
+  const SHOWN = ["on", "under", "hang", "against", "beside", "inside", "pin", "connect"];
+  const release = (p) => {
+    const l = rules.get(p), op = busy ? undefined : (p.stood?.how ?? p.how)?.op;
+    if (!op || op.kind === "frame" || !l?.includes(op)) return;
+    l.splice(l.indexOf(op), 1);
+    op.off = true;
+    for (const n of nodes(op.refs)) (n instanceof Cell ? n.outputs : outs.get(n))?.delete(op);
+  };
+  const placed = (name, fn) => function (...args) {
+    release(this);
+    if (!this.watched || busy || this.held) return fn.apply(this, args);
+    K.transact([this], () => fn.apply(this, args));
+    return this;
+  };
+  K.constructors.push(() => {
+    const proto = Piece.prototype;
+    proto.within = proto.inside;
+    for (const name of PLACES) {
+      const fn = proto[name];
+      let deep = 0;
+      proto[name] = placed(name, function (...args) {
+        deep++;
+        try {
+          fn.apply(this, args);
+        } finally { deep--; }
+        if (!deep) {
+          this.placing = { method: name, args };
+          if (SHOWN.includes(name)) K.follow(this, args[0]);
+          else K.follow(this, Array.isArray(args[0]) ? null : args[0]);
+        }
+        return this;
+      });
+    }
+    for (const name of MOVES) {
+      const fn = proto[name];
+      proto[name] = function (...args) {
+        if (!this.watched || busy) return fn.apply(this, args);
+        return K.transact([this], () => fn.apply(this, args)).result;
+      };
+    }
+    const { clone } = proto;
+    proto.clone = function (...args) {
+      const c = clone.apply(this, args);
+      if (K.sealed(this)) return c;
+      if (this.placing) {
+        c.placing = this.placing;
+        K.follow(c, this.placing.args[0]);
+      }
+      if (!this.kids.length) for (const op of rules.get(this) ?? []) if (op.law.pose) K.relate(c, op.kind, { ...op.data }, op.refs, { make: op.make, ready: op.ready });
+      return c;
+    };
+    const own = proto.adopt;
+    proto.adopt = function (l, who) {
+      own.call(this, l, who);
+      if (this.kids.some((k) => k.watched || K.relations(k).some((op) => op.law.pose && nodes(op.refs).size))) {
+        K.epoch++;
+        watch(this);
+      }
+      return this;
+    };
+  });
+  K.plainData = plain;
 })();
 
 "use strict";
@@ -5903,9 +8292,9 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   });
   const GREEN = { name: "苔", color: "#4a5722", rough: 0.97, sheen: 0.12, on: [{ noise: 45, color: "#66602a", mix: 0.55 }, { noise: 5, bump: 2.6, mix: 0.45, color: "#262d10" }, { noise: 1.4, bump: 0.5, mix: 0 }] };
   const lay = (title, called, look, base, OWN) => (on, o = {}) => {
-    const l = each(on), odd = Object.keys(o).find((k) => !OWN.includes(k));
+    const l = each(on);
     if (!l.length || l.some((p) => !(p instanceof Piece))) throw new Error(title + " expects " + title + "(part, { depth: " + (typeof base === "function" ? 0.01 : base) + " }) to cover exposed upward-facing surfaces");
-    if (odd) throw new Error(title + " does not recognize " + odd + ". Options: " + OWN.join(", "));
+    K.known(o, OWN, title);
     const { mat, name = called, press = [], against = [], ...want } = { depth: typeof base === "function" ? base(l) : base, ...o };
     const got = K.tellOff("__feel", { op: title, on: lot(l, title), press: lot(press, title + " press"), against: lot(against, title + " against"), ...want });
     if (!got) throw new Error(title + " cannot settle on " + l.map((p) => K.say(p)).join(", ") + ": no upward-facing surface is wide enough");
@@ -5934,8 +8323,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     K.allowed("loft", name, o, ["curve", "loop", "caps", "up"]);
     if (!Array.isArray(cuts) || cuts.length < 2 || !cuts.every(plain)) throw new Error("Use loft(\"name\", [{ at: [x, y, z], section: ringOrRadius }, …]) with at least two sections");
     const sections = cuts.map((c, i) => {
-      const who = "loft “" + name + "” section " + (i + 1), odd = Object.keys(c).find((k) => !CUT.includes(k));
-      if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + CUT.join(", "));
+      const who = "loft “" + name + "” section " + (i + 1);
+      K.known(c, CUT, who);
       if (c.point && i > 0 && i < cuts.length - 1) throw new Error(who + ": point can collapse only the first or last section");
       return { ...c, at: point(c.at, who + " at"), section: c.point ? undefined : K.ring(c.section, who) };
     });
@@ -5950,12 +8339,12 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const laid = (name, o, sheet, thick) => {
     const who = "sheet “" + name + "”";
     sheet.face = facing(o, who);
-    const got = K.tellOff("__feel", { op: "sheet", sheet, thick }, who);
+    const got = K.tellOff("__feel", { op: "sheet", sheet, thick, coarse: K.detail > 1 ? K.detail : undefined }, who);
     return Object.assign(own(name, o, "mesh.kept", { key: got.key, sheet }, !thick), { spec: { id: K.fresh("_sheet"), box: got.box }, off: got.off });
   };
   const strand = (l, who, fit) => {
-    const path = Array.isArray(l) ? l : l?.path, f = Array.isArray(l) ? undefined : l?.fold === true ? {} : l?.fold || undefined, odd = Array.isArray(l) || !l ? undefined : Object.keys(l).find((k) => !["path", "fold", "fit"].includes(k)) ?? Object.keys(f ?? {}).find((k) => !["from", "to", "round"].includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Use { path: [point, …], fit: meters, fold: { from: 0.1, to: 0.7, round: 0.006 } }");
+    const path = Array.isArray(l) ? l : l?.path, f = Array.isArray(l) ? undefined : l?.fold === true ? {} : l?.fold || undefined;
+    if (!Array.isArray(l)) for (const [o, keys] of [[l, ["path", "fold", "fit"]], [f, ["from", "to", "round"]]]) K.known(o, keys, who, "Use { path: [point, …], fit: meters, fold: { from: 0.1, to: 0.7, round: 0.006 } }");
     if (!Array.isArray(path) || path.length < 4) throw new Error(who + " requires at least 4 points");
     return { p: path.map((p) => point(p, who)), fit: l.fit ?? fit, fold: f && { from: f.from ?? 0, to: f.to ?? 1, round: f.round ?? 0.003 } };
   };
@@ -6167,6 +8556,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       const words = [].concat(x ?? []).every((w) => typeof w === "string") ? [].concat(x ?? []) : null;
       if (words && (!words.length || words.some((w) => !WORDS[w]))) throw new Error(K.say(piece) + ": select one face with .edge(\"front\"), two intersecting faces with .edge(\"front\", \"top\") or the nearest edge with .edge([x, y, z])");
       const { key, frame } = K.bodyOf(piece), how = piece.redo?.[1];
+      Object.defineProperties(this, { owner: { value: piece }, face: { value: words?.length === 1 ? WORDS[words[0]] : undefined } });
       this.told = { key, frame, who: piece.name, word: words?.join("\", \""), dir: words && Fr.dir(frame, V.norm(words.map((w) => WORDS[w]).reduce(V.add))), at: words ? undefined : point(x, K.say(piece) + " edge"), sheet: how?.sheet && piece.stretch.every((k) => k === 1) ? how.sheet : undefined };
     }
     get points() {
@@ -6179,6 +8569,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       return K.tellOff("__feel", { op: "edge", ...this.told }).mid;
     }
   }
+  K.Edge = Edge;
   K.rim = (piece, x) => new Edge(piece, x);
   K.seam = (a, b) => {
     const l = [a, b].map((e) => e?.rim ?? e);
@@ -6283,7 +8674,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     });
     const out = [], [from, to] = shut ? [3, n + 3] : [0, m - 1];
     for (let i = from; i < to; i++) {
-      const h = t[i + 1] - t[i], many = 24;
+      const h = t[i + 1] - t[i], many = Math.max(6, Math.round(24 / Math.max(1, K.detail)));
       for (let j = 0; j < many; j++) {
         const b = j / many, a = 1 - b;
         out.push([0, 1].map((k) => a * q[i][k] + b * q[i + 1][k] + ((a ** 3 - a) * bend[k][i] + (b ** 3 - b) * bend[k][i + 1]) * h * h / 6));
@@ -6319,7 +8710,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     const got = l.curve ? curved(l.line, who) : K.ring(l.line, who);
     if (Array.isArray(got) && Array.isArray(got[0])) return got.map((p) => [p[0] + (l.at?.[0] ?? 0), p[1] + (l.at?.[1] ?? 0)]);
     if (!Array.isArray(l.at) || l.at.length !== 2) throw new Error(who + " line requires a center at when specifying a radius: " + WRITE[l.from]);
-    const [a, b] = [].concat(got), n = 180;
+    const [a, b] = [].concat(got), n = Math.round(180 / Math.sqrt(Math.max(1, K.detail)));
     return Array.from({ length: n }, (_, i) => [l.at[0] + a * Math.cos(2 * Math.PI * i / n), l.at[1] + (b ?? a) * Math.sin(2 * Math.PI * i / n)]);
   };
   const cuts = (l, o, inside, who) => [].concat(l ?? []).flatMap((c, i) => {
@@ -6374,7 +8765,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     K.allowed("panel", name, o, OWN);
     const list = [...cuts(o.inside, o, true, who), ...cuts(o.outside, o, false, who)], rim = o.rim === true ? { hem: o.hem, round: o.round, lip: o.lip } : o.rim;
     if (!list.length && !rim) throw new Error(who + " requires inside (keep interior) or outside (remove interior)");
-    const got = K.tellOff("__feel", { op: "panel", of: under(base), cuts: list, rim, thick: o.thick }, who);
+    const got = K.tellOff("__feel", { op: "panel", of: under(base), cuts: list, rim, thick: o.thick, coarse: K.detail > 1 ? K.detail : undefined }, who);
     if (!got) throw new Error(who + " has nothing left after cutting");
     got.missed.forEach((k) => engine.call("__warn", who + " cut " + (k + 1) + " missed the surface. Check from and line placement"));
     const { inside, outside, gap, hem, round, lip, thick, skin, rim: _, ...more } = o;
@@ -6483,7 +8874,170 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 
 "use strict";
 (() => {
-  const { V, Fr, WORDS, Piece, Spot } = K;
+  const { V, Fr, X, Y, Z, WORDS, Spot, Piece, Point } = K;
+  const AXES = [X, Y, Z], PAIRS = [[2, 1], [0, 2], [0, 1]];
+  K.facesOfBox = ["left", "top", "front", "right", "bottom", "back"];
+  K.axisOfFace = (side) => {
+    if (!K.facesOfBox.includes(side)) throw new Error("Expected a box face, got " + side);
+    return K.facesOfBox.indexOf(side) % 3;
+  };
+  K.dim = (v, name, zero = false) => {
+    if (!Number.isFinite(v) || (zero ? v < 0 : v <= 0)) throw new Error(name + " must be " + (zero ? "nonnegative" : "positive") + " meters");
+    return v;
+  };
+  K.dims = (size, n, name) => {
+    if (!Array.isArray(size) || size.length !== n) throw new Error(name + " requires " + n + " dimensions");
+    return Array.from(size, (x) => K.dim(x, name));
+  };
+  K.signed = (v, name) => {
+    if (!Number.isFinite(v)) throw new Error(name + " must be finite");
+    return v;
+  };
+  K.options = (o, keys, who) => {
+    if (!o || !K.record(o)) throw new Error(who + " expects named options");
+    K.known(o, keys, who);
+  };
+  K.specArgs = (args, fallback) => {
+    const name = typeof args[0] === "string" ? args.shift() : fallback;
+    if (!name.trim()) throw new Error(fallback + " requires a nonempty name");
+    return [name, ...args];
+  };
+  const aligned = (d) => d.findIndex((x) => Math.abs(x) > 1 - 1e-9);
+  const bounds = (l) => [0, 1].map((f) => [0, 1].map((k) => l.reduce((s, p) => (f ? Math.max(s, p[k]) : Math.min(s, p[k])), f ? -Infinity : Infinity)));
+  const circle = (r) => Array.from({ length: 48 }, (_, i) => [r[0] * API.cosd(i * 7.5), r[1] * API.sind(i * 7.5)]);
+  const disc = (at, r) => ({ at, r: Array.isArray(r) ? r : [r, r] });
+  const BENT = ["bend", "twist", "taper", "wrap"];
+  const bent = K.bent = (p) => p.kind === "csg" && p.spec.steps.some((s) => BENT.includes(s.op));
+  const carried = (p) => {
+    let q = p, g = Fr.ID;
+    while ((q.husk || q.spec?.chain) && !bent(q)) {
+      const k = q.kids[0];
+      g = Fr.then(g, k.local());
+      q = k;
+    }
+    return [q, g];
+  };
+  const ends = (q, axis, sign) => {
+    if (q.kind === "cylinder" && axis === 1) return disc([0, sign * q.spec.h / 2 * q.stretch[1], 0], [0, 2].map((k) => (sign > 0 ? q.spec.r_top : q.spec.r) * q.stretch[k]));
+    if (q.kind === "lathe" && axis === 1) {
+      const l = q.spec.profile, far = l.reduce((m, p) => Math.max(m, sign * p[1]), -Infinity), r = Math.max(...l.filter((p) => sign * p[1] > far - 1e-9).map((p) => p[0]));
+      return r > 0 ? disc([0, sign * far * q.stretch[1], 0], [0, 2].map((k) => r * q.stretch[k])) : null;
+    }
+    if (q.kind === "limb" && q.opts.crisp && !q.opts.strip) {
+      const l = q.path().map((p) => V.had(p, q.stretch)), [a, b] = sign * (l.at(-1)[axis] - l[0][axis]) > 0 ? [l.at(-1), l.at(-2)] : [l[0], l[1]], r = [].concat(q.spec.r);
+      const way = V.norm(V.sub(a, b));
+      return Math.abs(way[axis]) > 1 - 1e-9 ? disc(a, (a === l[0] ? r[0] : r.at(-1)) * q.stretch[(axis + 1) % 3]) : null;
+    }
+  };
+  const plate = (q, axis, sign) => {
+    const [sx, sy, sz] = q.stretch, l = q.spec.outline.map(([x, y]) => [x * sx, y * sy]), half = q.spec.depth * sz / 2;
+    if (axis === 2) {
+      const [lo, hi] = bounds(l), c = [0, 1].map((k) => (lo[k] + hi[k]) / 2);
+      return { l: l.map(([x, y]) => [x - c[0], y - c[1]]), at: [c[0], c[1], sign * half] };
+    }
+    const far = Math.max(...l.map((p) => sign * p[axis])), on = l.map((p) => sign * p[axis] > far - 1e-7), run = l.filter((_, i) => on[i] && (on[(i + 1) % l.length] || on[(i + l.length - 1) % l.length]));
+    if (run.length < 2) return null;
+    const side = run.map((p) => p[1 - axis]), lo = Math.min(...side), hi = Math.max(...side), at = [0, 0, 0];
+    at[axis] = sign * far;
+    at[1 - axis] = (lo + hi) / 2;
+    const w = (hi - lo) / 2;
+    return { l: axis === 0 ? [[half, w], [-half, w], [-half, -w], [half, -w]] : [[w, half], [-w, half], [-w, -half], [w, -half]], at };
+  };
+  const plane = (p, n) => {
+    const [q, g] = carried(p), d = Fr.dirBack(g, n), axis = aligned(d), sign = axis < 0 ? 1 : Math.sign(d[axis]);
+    const put = (m, at, l, more) => {
+      const [lo, hi] = bounds(l);
+      return { piece: p, m: m.map((v) => Fr.dir(g, v)), t: Fr.point(g, at), axis, sign, lo, hi, outline: l, flat: true, ...more };
+    };
+    if (axis >= 0) {
+      if (q.kind === "box") {
+        const h = AXES.map((a) => q.sup(a)), [u, v] = PAIRS[axis], at = V.mul(AXES[axis], sign * h[axis]), l = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, y]) => [x * h[u], y * h[v]]);
+        return put(AXES, at, l, { rect: true });
+      }
+      const end = ends(q, axis, sign);
+      if (end) return put(AXES, end.at, circle(end.r), { disc: end.r[0] === end.r[1] ? end.r[0] : undefined });
+      const cut = q.kind === "extrude" && plate(q, axis, sign);
+      if (cut) return put(AXES, cut.at, cut.l, { rect: axis !== 2 });
+    }
+    const k = aligned(n), m = k >= 0 ? AXES : (() => { const [, up] = K.tangent(n); return [V.cross(up, n), up, n]; })(), i = k >= 0 ? k : 2, [u, v] = PAIRS[i].map((j) => m[j]);
+    let base = q;
+    while (base.kind === "csg" && base.stood && !bent(base)) base = base.stood;
+    const reach = (a) => V.dot(g.t, a) + g.s * base.sup(Fr.dirBack(g, a)), span = [u, v].map((a) => [-reach(V.mul(a, -1)), reach(a)]), c = span.map(([a, b]) => (a + b) / 2), h = span.map(([a, b]) => (b - a) / 2);
+    const at = V.add(V.add(V.mul(n, reach(n)), V.mul(u, c[0])), V.mul(v, c[1])), l = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, y]) => [x * h[0], y * h[1]]);
+    return { piece: p, m, t: at, axis: i, sign: k >= 0 ? Math.sign(n[k]) : 1, lo: [-h[0], -h[1]], hi: h, outline: l, flat: false, rect: true };
+  };
+  const normalOf = (f) => V.mul(f.m[f.axis], f.sign);
+  const shifted = (f, p) => {
+    const d = V.sub(p, f.t), [u, v] = PAIRS[f.axis], off = [V.dot(d, f.m[u]), V.dot(d, f.m[v])], less = (q) => [q[0] - off[0], q[1] - off[1]];
+    return { ...f, t: V.add(f.t, V.add(V.mul(f.m[u], off[0]), V.mul(f.m[v], off[1]))), lo: less(f.lo), hi: less(f.hi), outline: f.outline.map(less), disc: undefined, moved: off };
+  };
+  K.faceOf = (x) => {
+    const law = K.cellOf(x)?.law;
+    if (law?.face) return law.face(x);
+    if (x instanceof K.Anchor) throw new Error("This is a single position, not a face. Use the face it was placed on, or face.region(depth)");
+    if (x instanceof Piece) throw new Error("Choose a face of " + K.say(x) + ", e.g. .top or .front");
+    if (!(x instanceof Spot) || !x.piece || x instanceof K.Line || x instanceof K.Corner) throw new Error("Expected a face like top.bottom, panel.front or a region side");
+    const p = x.piece;
+    if (p.due) K.settle(p);
+    if (x.end !== undefined) {
+      if (x.end > 0 && x.end < 1) throw new Error(K.say(p) + ".along is a point on a line, not a face");
+      const a = x.find(p);
+      return plane(p, a.n);
+    }
+    const d = x.sky ? V.norm(Fr.dirBack(p.seen(null), Y)) : x.d, base = plane(p, d);
+    if (!Object.keys(x.off).length && !x.turns.length) return base;
+    const a = x.find(p), n = V.norm(a.n);
+    if (V.dot(n, normalOf(base)) > 1 - 1e-6 && Math.abs(V.dot(V.sub(a.p, base.t), n)) < 1e-6) return shifted(base, a.p);
+    const near = plane(p, n);
+    return { ...shifted(near, a.p), t: a.p, flat: false };
+  };
+  K.faceAxes = (f) => PAIRS[f.axis];
+  K.faceNormal = normalOf;
+  K.facePoint = (f, x, y, out = 0) => {
+    const [u, v] = PAIRS[f.axis];
+    return V.add(V.add(V.add(f.t, V.mul(f.m[u], x)), V.mul(f.m[v], y)), V.mul(normalOf(f), out));
+  };
+  K.onFace = (f, x, y) => {
+    const n = normalOf(f), p = K.facePoint(f, x, y);
+    if (f.flat || !f.piece) return { p, n };
+    const off = V.flat(V.sub(p, f.piece.mid), n);
+    try {
+      return K.probe(f.piece, n, off, true);
+    } catch { return { p, n }; }
+  };
+  K.faceFrame = (f, unit = 1) => {
+    const s = f.piece ? K.scaleOf(f.piece) / unit : 1;
+    return { s, f: { m: f.m, t: f.t, s: 1 / s, flip: false }, size: [0, 1].map((k) => (f.hi[k] - f.lo[k]) * s), mid: [0, 1].map((k) => (f.hi[k] + f.lo[k]) / 2 * s) };
+  };
+  K.featured = (p) => K.relations(p).some((op) => op.kind === "cutout" || op.kind === "boss" || op.kind === "shell");
+  K.onPlane = (x, space) => {
+    const it = K.faceOf(x), f = x.piece.seen(space), n = V.norm(Fr.dir(f, normalOf(it)));
+    return { p: Fr.point(f, it.t), n, m: AXES.map((a) => Fr.dir(f, a)), t: K.tangent(n), who: null, d: Fr.dir(f, x.d) };
+  };
+  K.steady = (x, space) => {
+    if (x instanceof Spot && x.piece && x.end === undefined && !x.sky && !K.cellOf(x) && !(x instanceof K.Line) && !(x instanceof K.Corner) && x.constructor === Spot) {
+      const it = K.faceOf(x), f = x.piece.seen(space ?? null);
+      if (it.flat) return { ...x.find(space), p: Fr.point(f, it.t), n: V.norm(Fr.dir(f, normalOf(it))) };
+    }
+    return x.find(space);
+  };
+  const world = (x) => K.glance(() => x.find(null));
+  const own = (name, get) => Object.defineProperty(Spot.prototype, name, { configurable: true, get, set(v) { Object.defineProperty(this, name, { value: v, writable: true, enumerable: true, configurable: true }); } });
+  own("normal", function () { return world(this).n; });
+  own("position", function () { return world(this).p; });
+  own("size", function () { return K.glance(() => K.faceFrame(K.faceOf(this)).size); });
+  K.isFace = (x) => {
+    if (!(x instanceof Spot) || x instanceof Point) return false;
+    try {
+      return K.glance(() => !!K.faceOf(x));
+    } catch { return false; }
+  };
+  K.sideWord = (n) => Object.keys(WORDS).find((w) => K.facesOfBox.includes(w) && V.dot(WORDS[w], n) > 1 - 1e-9);
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, WORDS, Piece, Spot, Y, Z } = K;
   const faces = ["right", "bottom", "back", "left", "top", "front"];
   const sides = ["left", "right", "up", "down", "front", "back", "ownLeft", "ownRight"];
   const names = ["width", "height", "depth"];
@@ -6496,15 +9050,12 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (!Number.isFinite(x) || x < 0) throw new Error("gap must be nonnegative (meters)");
     return x;
   };
-  const margins = (o, who) => {
-    check(o, ["gap"], who);
-    const { gap = 0 } = o;
+  const margins = (gap = 0, who) => {
     if (typeof gap !== "number") check(gap, faces, who + " gap");
     return faces.map((k) => meters(typeof gap === "number" ? gap : gap[k]));
   };
-  const inset = (size, g, who) => {
-    const inner = size.map((x, i) => x - (g[i] + g[i + 3]));
-    const i = inner.findIndex((x) => !positive(x));
+  const inset = (size, gap, who) => {
+    const g = margins(gap, who), inner = size.map((x, i) => x - (g[i] + g[i + 3])), i = inner.findIndex((x) => !positive(x));
     if (i >= 0) throw new Error(who + " leaves no usable " + names[i] + ". Reduce gap");
     return [inner, size.map((_, i) => (g[i] - g[i + 3]) / 2)];
   };
@@ -6560,181 +9111,218 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return { count, gap };
   };
   const dims = ([width, height, depth]) => ({ width, height, depth });
-  const store = new WeakMap();
+  const part = ({ f, size }, offset, span, more) => ({ f: { ...f, t: Fr.point(f, offset) }, size: span, ...more });
+  const thinned = (v, i, offset, length, more) => {
+    const span = [...v.size], at = [0, 0, 0];
+    span[i] = length;
+    at[i] = offset;
+    return part(v, at, span, more);
+  };
+  const splitSize = (size, { along, count, tracks, gap, item }) => {
+    const i = axis(WORDS[along]);
+    if (item !== undefined) ({ count, gap } = fixedRow(size[i], item, count, gap));
+    else {
+      count = tracks ? tracks.length : count;
+      gap = meters(gap);
+      if (!Number.isSafeInteger(count) || count < 1 || count > itemLimit) throw new Error("split count must be a positive integer up to " + itemLimit);
+    }
+    const available = size[i] - gap * (count - 1), equal = item ?? available / count;
+    if (!positive(equal)) throw new Error("split leaves no usable " + names[i] + " after gaps. Reduce gap or cell count");
+    return { i, count, gap, equal, lengths: tracks && trackSizes(tracks, available) };
+  };
+  K.law("region", { fields: ["size", "center", "up", "front"], solve({ size, center, up = Y, front = Z }) {
+    return { f: { ...Fr.ID, t: center ?? [0, size[1] / 2, 0], m: Fr.basis(up, front) }, size };
+  } });
+  K.law("space", { solve: ({ name }, { host }, { of, unit, cell }) => {
+    const spaces = of(host).spaces, v = Object.hasOwn(spaces, name) ? spaces[name] : undefined;
+    if (!v) throw new Error("Unknown region: " + name);
+    const s = K.scaleOf(cell.owner) / unit;
+    return { ...v, f: { ...v.f, s: v.f.s / s }, size: V.mul(v.size, s) };
+  } });
+  K.law("bounds", { solve: (_, { piece }, { unit }) => {
+    const s = K.scaleOf(piece) / unit;
+    return { f: { ...Fr.ID, t: piece.mid, s: 1 / s }, size: V.mul(piece.extent, s) };
+  } });
+  K.law("inset", { fields: ["gap"], solve({ gap }, { from }, { of }) {
+    const v = of(from), [inner, offset] = inset(v.size, gap, "inset");
+    return { ...v, ...part(v, offset, inner) };
+  } });
+  K.law("side", { fields: ["thickness"], solve({ side, thickness }, { from }, { of }) {
+    const v = of(from), d = WORDS[side], i = axis(d);
+    if (!positive(thickness) || thickness > v.size[i] + 1e-12) throw new Error("face thickness must be positive (meters) and cannot exceed the available " + names[i]);
+    return thinned(v, i, d[i] * (v.size[i] - thickness) / 2, thickness, { axis: i, normal: d });
+  } });
+  K.law("slice", { fields: ["at", "thick"], solve({ along, at, thick }, { from }, { of }) {
+    const v = of(from), d = WORDS[along], i = axis(d);
+    if (Math.abs(at) + thick / 2 > v.size[i] / 2 + 1e-9) throw new Error("slice reaches outside the space");
+    return thinned(v, i, d[i] * at, thick, { axis: i });
+  } });
+  K.law("avoid", { fields: ["gap"], solve({ along, gap }, { from, obstacles }, { of, unit, cell }) {
+    const v = of(from), { f, size } = v, d = WORDS[along], i = axis(d), half = size.map((x) => x / 2), eps = size.map((x) => Math.max(1e-8, x * 5e-7)), cuts = [];
+    for (const p of obstacles) {
+      const [lo, hi] = K.boundsAt(p, Fr.then(Fr.inv(f), p.seen(cell.owner ?? null)));
+      if (half.some((h, j) => j !== i && Math.min(h, hi[j]) - Math.max(-h, lo[j]) <= eps[j])) continue;
+      const a = Math.max(-half[i], (d[i] > 0 ? lo[i] : -hi[i]) - gap), b = Math.min(half[i], (d[i] > 0 ? hi[i] : -lo[i]) + gap);
+      if (b - a > eps[i]) cuts.push([a, b]);
+    }
+    cuts.sort((a, b) => a[0] - b[0]);
+    const cells = [];
+    let cursor = -half[i];
+    const emit = (end) => { if (end - cursor > eps[i]) cells.push(thinned(v, i, d[i] * (cursor + end) / 2, end - cursor)); };
+    for (const [a, b] of cuts) {
+      emit(a);
+      cursor = Math.max(cursor, b);
+    }
+    emit(half[i]);
+    return { cells, unit };
+  } });
+  const shelves = (cell) => [...cell.outputs].filter((c) => c.kind === "cell" && c.data.list === "gaps").flatMap((c) => [...c.outputs]).filter((op) => op.kind === "divider");
+  K.law("split", { fields: ["tracks", "gap", "item"], fixed: { count: "the number of cells" }, spread: (cell, { gap }) => (gap === undefined ? [] : shelves(cell).map((op) => [op, { thick: gap }])), solve(o, { from }, { of }) {
+    const v = of(from), { i, count, gap, equal, lengths } = splitSize(v.size, o), d = WORDS[o.along][i], cells = [], gaps = [];
+    let cursor = -v.size[i] / 2;
+    for (let j = 0; j < count; j++) {
+      const length = lengths ? lengths[j] : equal, step = lengths ? cursor + length / 2 : (j - (count - 1) / 2) * (equal + gap);
+      cells.push(thinned(v, i, d * step, length, { axis: i }));
+      cursor = step + length / 2;
+      if (gap && j < count - 1) gaps.push(thinned(v, i, d * (cursor + gap / 2), gap, { axis: i }));
+      cursor += gap;
+    }
+    return { cells, gaps, gap };
+  } });
+  K.law("cell", { solve({ index, list = "cells" }, { from }, { of }) {
+    const v = of(from)[list][index];
+    if (!v) throw new Error("This " + (list === "cells" ? "space" : "gap") + " no longer exists after the change");
+    return v;
+  } });
+  K.law("between", { fields: ["gap"], solve({ gap }, { a, b }, { unit }) {
+    const A = K.faceOf(a), B = K.faceOf(b), { s, f } = K.faceFrame(A, unit), i = A.axis, back = B.piece ? (A.piece ? B.piece.seen(A.piece) : B.piece.seen(null)) : Fr.ID;
+    const to = (v) => [0, 1, 2].map((k) => V.dot(A.m[k], v)), n = to(Fr.dir(back, K.faceNormal(B))), sign = A.sign;
+    if (Math.abs(n[i] * sign + 1) > 1e-7) throw new Error("scene.between requires parallel faces pointing in opposite directions");
+    const [u, v] = K.faceAxes(A), corners = [[B.lo[0], B.lo[1]], [B.hi[0], B.lo[1]], [B.hi[0], B.hi[1]], [B.lo[0], B.hi[1]]].map(([x, y]) => V.mul(to(V.sub(Fr.point(back, K.facePoint(B, x, y)), A.t)), s));
+    const edge = V.sub(corners[1], corners[0]);
+    if (Math.min(Math.abs(edge[u]), Math.abs(edge[v])) > 1e-6 * Math.max(1e-3, V.len(edge))) throw new Error("scene.between does not support skewed edges. Align the local axes of the boards");
+    const room = corners[0][i] * sign, size = [0, 0, 0], center = [0, 0, 0];
+    if (!(room > 1e-9)) throw new Error("scene.between has no positive clearance: faces point away, touch or intersect");
+    size[i] = room;
+    center[i] = sign * room / 2;
+    [u, v].forEach((k, j) => {
+      const l = corners.map((c) => c[k]), lo = Math.max(A.lo[j] * s, Math.min(...l)), hi = Math.min(A.hi[j] * s, Math.max(...l));
+      if (!(hi - lo > 1e-9)) throw new Error("scene.between: boards do not overlap along the " + names[k] + " axis");
+      size[k] = hi - lo;
+      center[k] = (lo + hi) / 2;
+    });
+    const [inner, offset] = inset(size, gap, "scene.between");
+    return part({ f }, V.add(center, offset), inner, { axis: i, way: sign });
+  } });
+  const bases = new WeakMap();
+  const baseOf = (r) => {
+    const m = bases.get(r);
+    if (!m) throw new Error("Expected a Room");
+    return m;
+  };
+  const unitOf = (space) => K.scaleOf(space ?? null);
+  K.roomIn = (r, space) => {
+    const cell = K.cellOf(r), v = cell.at(unitOf(space)), o = cell.owner;
+    return { ...v, f: o ? { ...Fr.then(o.seen(space ?? null), v.f), s: 1 } : v.f };
+  };
   K.regionData = (r) => {
-    const stored = store.get(r);
-    if (!stored) throw new Error("Expected a Room");
-    return stored;
+    const meta = baseOf(r), cell = K.cellOf(r);
+    return K.glance(() => { const v = K.roomIn(r, null); return { f: v.f, size: v.size, cell, meta: { ...meta, axis: v.axis, normal: v.normal, round: v.round, owner: cell.owner } }; });
   };
-  const room = K.room = (f, size, meta = {}) => {
-    const sub = (g, span, step, props) => room(g, span, { ...meta, steps: [...(meta.steps ?? []), step], ...props });
-    const cell = Object.freeze({
-      name: meta.name,
-      named(name) {
-        if (typeof name !== "string" || !name.trim()) throw new Error("Room name must be nonempty");
-        return sub(f, size, { name }, { name });
-      },
-      at(side, offsets = {}) { return K.roomPoint(this, side, offsets); },
-      get border() { return K.roomBorder(this); },
-      grid(o) { return K.gridRooms(this, o); },
-      fill(target, o) { return this.fit(target, o); },
-      ...dims(size), get size() { return [...size]; }, get center() { return [...f.t]; },
-      inset(gap) {
-        const [inner, offset] = inset(size, margins({ gap }, "inset"), "inset");
-        return sub({ ...f, t: Fr.point(f, offset) }, inner, { inset: gap });
-      },
-      face(side, thickness) {
-        if (!faces.includes(side)) throw new Error("face side must name a face: " + faces.join(", "));
-        const d = WORDS[side], i = axis(d);
-        if (!positive(thickness) || thickness > size[i]) throw new Error("face thickness must be positive (meters) and cannot exceed the available " + names[i]);
-        const span = [...size];
-        span[i] = thickness;
-        const offset = V.mul(d, (size[i] - thickness) / 2);
-        return sub({ ...f, t: Fr.point(f, offset) }, span, { face: side, thickness }, { axis: i, normal: d, round: undefined });
-      },
-      avoid(o) {
-        check(o, ["along", "obstacles", "gap"], "avoid");
-        const { along, obstacles } = o, gap = meters(o.gap);
-        if (!sides.includes(along)) throw new Error("avoid along must name a direction: " + sides.join(", "));
-        const pieces = new Set(Array.isArray(obstacles) ? obstacles : [obstacles]);
-        for (const p of pieces) if (!(p instanceof Piece)) throw new Error("avoid obstacles must be a part or an array of parts");
-        const d = WORDS[along], i = axis(d), half = size.map((x) => x / 2);
-        const eps = size.map((x) => Math.max(1e-8, x * 5e-7));
-        const cuts = [];
-        for (const p of pieces) {
-          const [lo, hi] = K.boundsIn(p, f);
-          if (half.some((h, j) => j !== i && Math.min(h, hi[j]) - Math.max(-h, lo[j]) <= eps[j])) continue;
-          const a = Math.max(-half[i], (d[i] > 0 ? lo[i] : -hi[i]) - gap);
-          const b = Math.min(half[i], (d[i] > 0 ? hi[i] : -lo[i]) + gap);
-          if (b - a > eps[i]) cuts.push([a, b]);
-        }
-        if (!cuts.length) return [this];
-        cuts.sort((a, b) => a[0] - b[0]);
-        const free = [];
-        let cursor = -half[i];
-        const emit = (end) => {
-          if (end - cursor <= eps[i]) return;
-          const span = [...size];
-          span[i] = end - cursor;
-          free.push(sub({ ...f, t: Fr.point(f, V.mul(d, (cursor + end) / 2)) }, span, { avoid: along, gap }, { refs: [...(meta.refs ?? []), ...pieces] }));
-        };
-        for (const [a, b] of cuts) {
-          emit(a);
-          cursor = Math.max(cursor, b);
-        }
-        emit(half[i]);
-        return free;
-      },
-      split(o) {
-        check(o, ["along", "count", "tracks", "gap", "item", "divider", "names"], "split");
-        if (o.divider !== undefined) {
-          if ("gap" in o) throw new Error("split divider supplies the gap. Omit gap");
-          const { divider, ...rest } = o, spec = K.panelSpec(divider, "divider");
-          const cells = this.split({ ...rest, gap: spec.thick });
-          const dividers = cells.gaps.map((strip, index) => K.divider(strip, spec, index, cells.length, o.along));
-          return Object.defineProperty(cells, "dividers", { value: dividers });
-        }
-        const { along, tracks, item } = o, fixed = "item" in o;
-        if (!sides.includes(along)) throw new Error("split along must name a direction: " + sides.join(", "));
-        if (("count" in o) === ("tracks" in o)) throw new Error("split requires exactly one of count and tracks");
-        if ("tracks" in o && (!Array.isArray(tracks) || !tracks.length)) throw new Error("split tracks must be a nonempty array");
-        const d = WORDS[along], i = axis(d);
-        let count = tracks ? tracks.length : o.count, gap;
-        if (fixed) {
-          if (tracks) throw new Error("split cannot combine item and tracks");
-          ({ count, gap } = fixedRow(size[i], item, count, o.gap));
-        } else {
-          gap = meters(o.gap);
-          if (!Number.isSafeInteger(count) || count < 1 || count > itemLimit) throw new Error("split count must be a positive integer up to " + itemLimit);
-        }
-        const available = size[i] - gap * (count - 1);
-        const equal = fixed ? item : available / count;
-        if (!positive(equal)) throw new Error("split leaves no usable " + names[i] + " after gaps. Reduce gap or cell count");
-        const lengths = tracks && trackSizes(tracks, available), gaps = [];
-        const labels = o.names;
-        if (labels !== undefined && (!Array.isArray(labels) || labels.length !== count || labels.some((s) => typeof s !== "string" || !s.trim()) || new Set(labels).size !== count)) throw new Error("split names must be distinct and match the cell count");
-        const at = (step, length, index, strip = false) => {
-          const span = [...size];
-          span[i] = length;
-          return sub({ ...f, t: Fr.point(f, V.mul(d, step)) }, span, { split: along, index, count, gap, track: tracks?.[index], strip }, { axis: i, name: strip ? undefined : labels?.[index] });
-        };
-        let cursor = -size[i] / 2;
-        const cells = Array.from({ length: count }, (_, j) => {
-          const length = lengths ? lengths[j] : equal;
-          const step = lengths ? cursor + length / 2 : (j - (count - 1) / 2) * (equal + gap);
-          cursor = step + length / 2;
-          if (gap && j < count - 1) gaps.push(at(cursor + gap / 2, gap, j, true));
-          cursor += gap;
-          return at(step, length, j);
-        });
-        return Object.defineProperties(cells, {
-          gaps: { value: gaps }, dividers: { value: [], configurable: true },
-          get: { value: (name) => {
-            const match = cells.find((cell) => cell.name === name);
-            if (!match) throw new Error("Unknown cell: " + name);
-            return match;
-          } },
-        });
-      },
-      fit(target, o = {}) {
-        const [inner, offset] = inset(size, margins(o, "fit"), "fit");
-        const p = K.fitTarget(target, inner, meta.axis, dims(inner));
-        if (!(p instanceof Piece)) throw new Error("fit expects a part. If using a function, return the part");
-        const place = (me, rough) => {
-          if (me.nudges.length || me.guest) throw new Error(K.say(me) + " cannot be fitted with offsets or attachments. Use a standalone part");
-          const envelope = K.layoutBounds.get(me);
-          const extent = V.mul(envelope?.size ?? me.extent, rough.s);
-          extent.forEach((x, i) => {
-            if (!Number.isFinite(x) || x < 0 || x > inner[i] + 1e-9) throw new Error(K.say(me) + " does not fit in the cell: " + names[i] + " " + x + " m, available " + names[i] + " is only " + inner[i] + " m");
-          });
-          return Fr.then(f, { ...rough, t: V.sub(offset, Fr.point(rough, envelope?.mid ?? me.mid)) });
-        };
-        if (p.parent) throw new Error(K.say(p) + " already belongs to a group. Fit the group or fit before grouping");
-        p.open("fit into cell");
-        place(p, { ...Fr.ID, s: p.size, flip: p.flip });
-        p.place(place, "fit into cell");
-        const ref = { ...f, t: Fr.point(f, offset) };
-        return K.designRule(p, "fit", { room: meta.name, steps: meta.steps, available: inner, gap: o.gap }, meta.refs, K.fitMeasure(ref, inner, meta));
-      },
-    });
-    store.set(cell, { f, size, meta });
-    return cell;
-  };
+  const read = (r, k) => K.regionData(r)[k];
 
-  const face = (s) => {
-    if (!(s instanceof Spot) || s.constructor !== Spot || s.piece?.kind !== "box" || s.sky || s.end !== undefined || s.turns.length || Object.keys(s.off).length) throw new Error("scene.between requires original faces of two boxes, e.g. left.right and right.left");
-    return s.piece;
+  class Room {
+    get name() { return baseOf(this).name; }
+    get size() { return [...read(this, "size")]; }
+    get center() { return [...read(this, "f").t]; }
+    get width() { return read(this, "size")[0]; }
+    get height() { return read(this, "size")[1]; }
+    get depth() { return read(this, "size")[2]; }
+    named(name) {
+      if (typeof name !== "string" || !name.trim()) throw new Error("Room name must be nonempty");
+      return K.room(K.cellOf(this), { ...baseOf(this), name });
+    }
+    at(side, offsets = {}) { return K.roomPoint(this, side, offsets); }
+    get border() { return K.roomBorder(this); }
+    get mouth() {
+      const { normal } = K.regionData(this).meta;
+      if (!normal) throw new Error("Only an opening or a face region has a mouth");
+      return this.at(K.sideWord(normal));
+    }
+    grid(o) { return K.gridRooms(this, o); }
+    fill(target, o) { return this.fit(target, o); }
+    inset(gap) { return step(this, "inset", { gap }); }
+    set(change) {
+      K.reviseCell(K.cellOf(this), change);
+      return this;
+    }
+    slice(along, at, thick) {
+      if (!sides.includes(along)) throw new Error("slice along must name a direction: " + sides.join(", "));
+      return step(this, "slice", { along, at: K.signed(at, "slice at"), thick: K.dim(thick, "slice thickness") });
+    }
+    rib(name, o) {
+      const { along = "right", at = 0, thick, ...style } = o;
+      return this.slice(along, at, thick).fit(API.board(name, { ...style, thick }));
+    }
+    face(side, thickness) {
+      if (!faces.includes(side)) throw new Error("face side must name a face: " + faces.join(", "));
+      return step(this, "side", { side, thickness });
+    }
+    avoid(o) {
+      check(o, ["along", "obstacles", "gap"], "avoid");
+      const { along, obstacles } = o, gap = meters(o.gap);
+      if (!sides.includes(along)) throw new Error("avoid along must name a direction: " + sides.join(", "));
+      const pieces = [...new Set(Array.isArray(obstacles) ? obstacles : [obstacles])];
+      for (const p of pieces) if (!(p instanceof Piece)) throw new Error("avoid obstacles must be a part or an array of parts");
+      const cell = after(this, "avoid", { along, gap }, { obstacles: pieces }), { cells } = cell.value, { size } = this;
+      return cells.length === 1 && cells[0].size.every((x, i) => Math.abs(x - size[i]) < 1e-12) ? [this] : cells.map((_, index) => pick(this, cell, { index }));
+    }
+    split(o) {
+      check(o, ["along", "count", "tracks", "gap", "item", "divider", "names"], "split");
+      const { along, divider, names: labels, ...rest } = o;
+      if (divider !== undefined && "gap" in o) throw new Error("split divider supplies the gap. Omit gap");
+      if (!sides.includes(along)) throw new Error("split along must name a direction: " + sides.join(", "));
+      if (("count" in o) === ("tracks" in o)) throw new Error("split requires exactly one of count and tracks");
+      if ("tracks" in o && (!Array.isArray(o.tracks) || !o.tracks.length)) throw new Error("split tracks must be a nonempty array");
+      if (o.tracks && "item" in o) throw new Error("split cannot combine item and tracks");
+      const spec = divider === undefined ? undefined : K.panelSpec(divider, "divider");
+      const cell = after(this, "split", { along, ...rest, gap: spec ? spec.thick : rest.gap ?? 0 }), { cells: made, gaps: strips } = cell.value, count = made.length;
+      if (labels !== undefined && (!Array.isArray(labels) || labels.length !== count || labels.some((s) => typeof s !== "string" || !s.trim()) || new Set(labels).size !== count)) throw new Error("split names must be distinct and match the cell count");
+      const gaps = strips.map((_, index) => pick(this, cell, { index, list: "gaps" }));
+      const cells = K.pattern(made.map((_, index) => pick(this, cell, { index }, labels?.[index])), { kind: "split", closed: false });
+      const dividers = spec ? gaps.map((strip, index) => K.divider(strip, spec, index, count, along)) : [];
+      return Object.defineProperties(cells, {
+        gaps: { value: gaps }, dividers: { value: K.pattern(dividers, { kind: "split", closed: false }) },
+        get: { value: (name) => {
+          const match = cells.find((c) => c.name === name);
+          if (!match) throw new Error("Unknown cell: " + name);
+          return match;
+        } },
+      });
+    }
+    fit(target, o = {}) {
+      check(o, ["gap"], "fit");
+      return K.fitRoom(this, target, o.gap ?? 0);
+    }
+  }
+  for (const side of faces) Object.defineProperty(Room.prototype, side, { get() { return this.at(side); } });
+  const after = (r, kind, data, refs) => new K.Cell(kind, data, { from: K.cellOf(r), ...refs }, { owner: K.cellOf(r).owner });
+  const pick = (r, cell, data, name) => K.room(new K.Cell("cell", data, { from: cell }, { owner: cell.owner }), { ...baseOf(r), name });
+  const step = (r, kind, data, refs) => K.room(after(r, kind, data, refs), baseOf(r));
+  K.room = (cell, meta = {}) => {
+    const r = Object.freeze(K.bindCell(new Room(), cell));
+    bases.set(r, meta);
+    cell.value;
+    return r;
   };
-  const board = (p) => {
-    const f = p.world(), size = V.mul(p.extent, f.s);
-    if (!positive(f.s) || !size.every(positive)) throw new Error(K.say(p) + " board dimensions and scale must be positive");
-    return { f, size };
-  };
+  K.Room = Room;
+  K.roomAfter = after;
+  K.insetSize = inset;
+  K.sizeWords = dims;
   K.between = (a, b, o = {}) => {
-    const first = face(a), second = face(b), g = margins(o, "scene.between");
-    const A = board(first), B = board(second), f = { ...A.f, s: 1 };
-    const normal = Fr.dirBack(f, Fr.dir(B.f, b.d));
-    if (V.len(V.add(a.d, normal)) > 1e-7) throw new Error("scene.between requires parallel faces pointing in opposite directions");
-    const delta = Fr.pointBack(f, B.f.t), i = axis(a.d);
-    const center = [0, 0, 0];
-    const span = A.size.map((x, j) => {
-      const d = Fr.dirBack(B.f, Fr.dir(f, Fr.ID.m[j]));
-      const k = d.findIndex((v) => Math.abs(v) > 0.5);
-      if (k < 0 || d.some((v, h) => h !== k && Math.abs(v) > 1e-7)) throw new Error("scene.between does not support skewed edges. Align the local axes of the boards");
-      const y = B.size[k], c = delta[j];
-      if (j === i) {
-        const gap = c * a.d[i] - (x + y) / 2;
-        if (!(gap > 1e-9)) throw new Error("scene.between has no positive clearance: faces point away, touch or intersect");
-        center[j] = a.d[i] * (x + gap) / 2;
-        return gap;
-      }
-      const lo = Math.max(-x / 2, c - y / 2), hi = Math.min(x / 2, c + y / 2);
-      if (!(hi - lo > 1e-9)) throw new Error("scene.between: boards do not overlap along the " + names[j] + " axis");
-      center[j] = (lo + hi) / 2;
-      return hi - lo;
-    });
-    const [size, offset] = inset(span, g, "scene.between");
-    return room({ ...f, t: Fr.point(f, V.add(center, offset)) }, size, { refs: [first, second], axis: i, steps: [{ between: true, gap: o.gap }] });
+    check(o, ["gap"], "scene.between");
+    for (const x of [a, b]) if (!(x instanceof Spot)) throw new Error("scene.between requires two opposite faces, e.g. left.right and right.left");
+    return K.room(new K.Cell("between", { gap: o.gap ?? 0 }, { a, b }, { owner: K.faceOf(a).piece }));
   };
 })();
 
@@ -6843,7 +9431,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   const pick = (q) => {
     K.names();
-    const all = [...labels].filter(([p, l]) => !p.shell && fits(l, q)), top = all.filter(([, l]) => all.every(([, m]) => !l.startsWith(m + ".")));
+    const all = [...labels].filter(([p, l]) => !p.husk && fits(l, q)), top = all.filter(([, l]) => all.every(([, m]) => !l.startsWith(m + ".")));
     if (all.length) return top.map(([p]) => p);
     for (const [root, label] of labels) if (q.startsWith(label + ".")) {
       let p = root;
@@ -6960,7 +9548,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     }
   };
   K.siteOf = authorSite;
-  const transparent = (p) => p.kind === "group" && (p.shell || p.name === "pair");
+  const transparent = (p) => p.kind === "group" && (p.husk || p.name === "pair");
   const ready = (list) => list && list.every((q) => !transparent(q) || ready(data(q, "kids")));
   const piecePath = (p) => {
     if (transparent(p)) return;
@@ -7081,11 +9669,17 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return free(this, o);
   };
   API.scene = Object.freeze({
-    edit: K.editScene,
+    edit: (edits) => K.editScene(edits),
     describe,
     design: (who) => K.design(who == null ? K.roots() : K.flat(seek(who))),
     dependents: (who, o) => K.dependents(K.flat(seek(who)), o),
-    checkDesign: (who) => K.checkDesign(who == null ? K.roots() : K.flat(seek(who))),
+    checkDesign: (who, o) => K.verify(who == null ? K.roots() : K.flat(seek(who)), o),
+    revise: (edits) => K.revise(edits),
+    snapshot: () => K.snapshot(),
+    restore: (data) => K.restore(data),
+    sync: (data) => K.syncDesign(data),
+    graph: (o) => K.graph(o),
+    require: (p, spec) => K.requireDesign(p, spec),
     manual,
     add,
     get: (name) => pick(name)[0],
@@ -7130,16 +9724,114 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 
 "use strict";
 (() => {
+  const { V, Fr, Piece, X, Y, Z } = K;
+  const six = (v) => (Array.isArray(v) ? v.map(six) : typeof v === "number" ? +v.toFixed(4) : v), ms = (t) => +t.toFixed(3);
+  const find = (x) => (x instanceof Piece ? x : API.scene.get(x)), ids = K.idsOf = (p) => { const l = K.leavesOf(p).flatMap((q) => q.ids ?? []); return l.length ? l : [K.label(p) ?? p.name]; }, label = (p) => K.label(p) ?? p.name;
+  const range = (o) => {
+    const from = o.from ?? 0, to = o.to ?? K.span ?? 0;
+    if (!(to > from)) throw new Error(K.acting() ? "from and to must be seconds with from before to, got " + from + " and " + to : "Nothing moves in this scene. Add go, keys, play or another animation first");
+    return [from, to];
+  };
+  const times = (from, to, n) => Array.from({ length: n }, (_, i) => from + (to - from) * i / Math.max(1, n - 1));
+  const look = {
+    at: (p, t) => K.nowAt(p, t),
+    turn: (p, t) => {
+      const [x, , z] = frame(p, t), yaw = API.atan2d(z[0], z[2]), flat = V.norm([z[2], 0, -z[0]], X), up = V.cross(z, flat);
+      return { yaw, pitch: API.asind(API.clamp(z[1], -1, 1)), roll: API.atan2d(V.dot(x, up), V.dot(x, flat)) };
+    },
+    size: (p, t) => K.delta(p, t).m.map(V.len),
+    speed: (p, t) => V.len(V.sub(K.nowAt(p, t + 1 / 240), K.nowAt(p, Math.max(0, t - 1 / 240)))) * (t > 1 / 240 ? 120 : 1 / (t + 1 / 240)),
+  };
+  const frame = (p, t) => { const m = K.delta(p, t).m.map((v) => V.norm(v)), w = p.world().m; return w.map((c) => Fr.app(m, c)); };
+  const column = (p, what, t) => {
+    if (look[what]) return look[what](p, t);
+    const [kind, name] = what.split(/:(.*)/s);
+    if (kind === "joint") { const j = K.jointNow(p, t); if (name === undefined || name === "") return j; if (!(name in j)) throw new Error("No joint " + name + ". Available: " + Object.keys(j).join(", ")); return j[name]; }
+    if (kind === "bone") return K.nowAt(p.bone(name, 0), t);
+    if (kind === "tip") return K.nowAt(p.bone(name), t);
+    if (kind === "gap") return K.meet(p, find(name), t).gap;
+    if (kind === "deep") return K.meet(p, find(name), t).deep;
+    if (K.SKIN.includes(kind)) return K.skinned(p, t)[kind] ?? null;
+    throw new Error("timeline show does not recognize " + what + ". Options: at, turn, size, speed, joint, joint:name, bone:name, tip:name, gap:piece, deep:piece, " + K.SKIN.join(", "));
+  };
+  const spread = (head, v, out) => {
+    if (Array.isArray(v)) v.forEach((x, i) => { out[head + "." + "xyz"[i]] = x; });
+    else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) spread(head + "." + k, x, out);
+    else out[head] = v;
+    return out;
+  };
+  const stats = (l, at) => {
+    const n = l.map((v, i) => [v, i]).filter(([v]) => Number.isFinite(v));
+    if (!n.length) return null;
+    const lo = n.reduce((a, b) => (b[0] < a[0] ? b : a)), hi = n.reduce((a, b) => (b[0] > a[0] ? b : a)), last = n.at(-1)[0], tol = (hi[0] - lo[0]) * 1e-3 + 1e-9;
+    if (hi[0] - lo[0] < 1e-6) return { still: six(last) };
+    const moving = n.findLastIndex(([v]) => Math.abs(v - last) > tol);
+    return { min: [six(lo[0]), ms(at[lo[1]])], max: [six(hi[0]), ms(at[hi[1]])], first: six(n[0][0]), last: six(last), ...(moving + 1 < n.length - 1 && { still_since: ms(at[n[moving + 1][1]]) }) };
+  };
+  const overview = (from, to) => {
+    const rows = K.diary().filter((r) => r.to === undefined || r.to >= from && r.at <= to).sort((a, b) => a.at - b.at);
+    return { from, to, acts: rows.map((r) => ({ ...r, who: label(r.who), at: ms(r.at), ...(r.to !== undefined && { to: ms(r.to) }) })) };
+  };
+  const timeline = (who, o = {}) => {
+    K.known(o, ["from", "to", "every", "rows", "show"], "timeline");
+    const [from, to] = range(o);
+    if (who === undefined) return overview(from, to);
+    const list = [].concat(who).map(find), step = o.every ?? 1 / 30, all = times(from, to, Math.min(3601, Math.max(2, Math.round((to - from) / step) + 1)));
+    K.warm(all);
+    const show = o.show === undefined ? ["at", "turn", "size", "speed"] : [].concat(o.show), got = all.map((t) => list.reduce((r, p) => { for (const s of show) spread(label(p) + "." + s, column(p, s, t), r); return r; }, {}));
+    const names = Object.keys(got[0]), told = Object.fromEntries(names.map((n) => [n, stats(got.map((r) => r[n]), all)])), live = names.filter((n) => !told[n] || told[n].still === undefined), most = o.rows ?? 16, pick = all.length <= most ? all.map((_, i) => i) : times(0, all.length - 1, most).map(Math.round);
+    return { columns: ["time", ...live], rows: pick.map((i) => [ms(all[i]), ...live.map((n) => six(got[i][n]))]), stats: told };
+  };
+  K.meet = (a, b, t) => {
+    const [[gap, deep]] = K.tellOff("clip.meet", { a: ids(a), b: ids(b), times: [t], ...K.sampled(t, t + 1 / 60, 60) });
+    return { gap: deep > 0 ? -deep : gap, deep };
+  };
+  const now = (t) => ({
+    time: t, at: (x) => K.nowAt(find(x), t), turn: (x) => look.turn(find(x), t), speed: (x) => look.speed(find(x), t), joint: (x) => K.jointNow(find(x), t), bone: (x, n) => K.nowAt(find(x).bone(n, 0), t),
+    gap: (a, b) => K.meet(find(a), find(b), t).gap, deep: (a, b) => K.meet(find(a), find(b), t).deep,
+  });
+  const when = (test, o = {}) => {
+    if (typeof test !== "function") throw new Error("when expects a condition: scene.when((now) => now.gap(\"hand\", \"cup\") < 0)");
+    K.known(o, ["from", "to", "every"], "when");
+    const [from, to] = range(o), step = o.every ?? 1 / (K.pace ?? 24), n = Math.ceil((to - from) / step - 1e-9);
+    let last = null;
+    for (let i = 0; i <= n; i++) {
+      const t = Math.min(to, from + i * step);
+      if (test(now(t))) {
+        if (last === null) return { time: ms(t), frame: Math.round(t * (K.pace ?? 24)), already: true };
+        let [ok, bad] = [last, t];
+        while (bad - ok > 5e-4) { const mid = (ok + bad) / 2; if (test(now(mid))) bad = mid; else ok = mid; }
+        return { time: ms(bad), frame: Math.floor(bad * (K.pace ?? 24)), last_ok: ms(ok) };
+      }
+      last = t;
+    }
+    return null;
+  };
+  K.clashes = (total, o = {}) => {
+    const loose = K.all.filter((p) => p.through).flatMap((p) => p.ids ?? []), fps = Math.min(60, K.pace ?? 24), from = o.from ?? 0, to = o.to ?? total;
+    const r = K.tellOff("clip.clash", { from, to, fps, skip: [...new Set(loose)], ...K.sampled(from, to, fps) });
+    return r;
+  };
+  const clashes = (o = {}) => { K.known(o, ["from", "to"], "clashes"); const [from, to] = range(o), r = K.clashes(to, { from, to }); return r.rows.map((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === "number" && k !== "deep" ? ms(v) : six(v)]))); };
+  const strip = (path, o = {}) => {
+    K.known(o, ["of", "from", "to", "n", "times", "view", "cell", "cols"], "strip");
+    if (typeof path !== "string" || !/\.png$/i.test(path)) throw new Error("strip expects a .png path: scene.strip(\"strip.png\", { from: 1, to: 2, n: 8 })");
+    const [from, to] = range(o), at = o.times ?? times(from, to, API.clamp(o.n ?? 8, 2, 48)), cell = Array.isArray(o.cell) ? o.cell : [o.cell ?? 320, Math.round((o.cell ?? 320) * 9 / 16)];
+    const own = o.of === undefined ? undefined : [].concat(o.of).map(find).flatMap(ids), cams = o.view || own ? [] : at.map((t) => K.eyeAt(t, cell[0] / cell[1])).filter(Boolean), lo = Math.min(...at), hi = Math.max(...at);
+    return K.tellOff("clip.strip", { path, times: at, ids: own, cell, cols: o.cols, view: typeof o.view === "string" ? o.view : undefined, ...(cams.length && { cams }), ...K.sampled(lo, hi + 1 / 60, 60) });
+  };
+  const faults = () => (K.simmed ? engine.call("clip.faults", {}) : []);
+  API.scene = Object.freeze({ ...API.scene, timeline, strip, when, clashes, faults });
+})();
+
+"use strict";
+(() => {
   const { V, Fr, X, Y, Z, Piece, Spot } = K;
   const neg = (v) => V.mul(v, -1);
   const waiting = [], molds = new Set();
   const SAME = ["count", "gap", "scale", "turn", "lean", "sink", "follow", "slope", "height", "clear", "clump", "loose", "skip", "eye", "seed", "at"];
   const KEYS = [...SAME, "on", "area", "along", "side", "grid", "avoid", "map", "vary"];
   const GRID = ["on", "cols", "rows", "stagger", "margin", "size"];
-  const known = (o, l, who) => {
-    const odd = Object.keys(o).find((k) => !l.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + l.join(", "));
-  };
   class Crowd {
     constructor(name) {
       this.name = name;
@@ -7173,7 +9865,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       if (!(one instanceof Piece) && typeof one !== "string") throw new Error(who + " variants must be parts, object names or [part, weight]" + (one === undefined ? ": function did not return a part. Use return inside braces" : ""));
       if (one instanceof Piece) {
         if (one.parent) throw new Error(who + ": " + K.say(one) + " already belongs to " + K.say(one.parent) + " (group)");
-        if (one.how && !one.shell) throw new Error(who + ": " + K.say(one) + " is a template. Do not place it separately. Build it facing forward with the origin at ground level");
+        if (one.how && !one.husk) throw new Error(who + ": " + K.say(one) + " is a template. Do not place it separately. Build it facing forward with the origin at ground level");
         one.hidden = true;
       }
       const name = String(one), n = (names.get(name) ?? 0) + 1;
@@ -7256,7 +9948,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (o.list) jobs.push({ ...a, list: o.list.map((q) => spot(q, who)) });
     else if (o.grid) {
       const g = o.grid;
-      known(g, GRID, who + " grid");
+      K.known(g, GRID, who + " grid");
       for (const [i, x] of [].concat(g.on ?? [[0, 0, 0]]).entries()) jobs.push({ ...a, seed: (a.seed ?? 1) + i * 101, grid: { ...face(Array.isArray(x) || x instanceof Piece || x instanceof Spot ? x : g.on, g, who), cols: g.cols, rows: g.rows, stagger: g.stagger } });
     } else if (o.along) {
       const many = Array.isArray(o.along) && Array.isArray(o.along[0]) && Array.isArray(o.along[0][0]);
@@ -7286,7 +9978,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (typeof name !== "string") return API.crowd("crowd", name, kinds);
     const who = "crowd “" + name + "”";
     if (Array.isArray(o)) o = { list: o };
-    else known(o, KEYS, who);
+    else K.known(o, KEYS, who);
     if ([o.list, o.grid, o.along, o.on ?? o.area].filter((x) => x !== undefined).length === 0) throw new Error(who + " requires positions [[x, y, z], …], on: ground (surface), area: [width, depth], along: path or grid: { on: wall.front }");
     const c = { name: K.unique(name), who, o, list: sorts(who, kinds, o), crowd: new Crowd(name), site: new Error() };
     waiting.push(c);
@@ -7334,8 +10026,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const LIKES = ["plant", "width", "height", "sun", "wet", "back", "salt", "slope", "herd", "share", "apart"];
   API.garden = (name, plants, o = {}) => {
     const who = "garden “" + name + "”", rings = (x) => (x === undefined ? [] : typeof x[0][0] === "number" ? [x] : x), grown = Object.entries(plants).filter(([, p]) => p.plant), quiet = K.quiet;
-    known(o, BED, who);
-    for (const [k, p] of Object.entries(plants)) known(p, LIKES, who + " " + k);
+    K.known(o, BED, who);
+    for (const [k, p] of Object.entries(plants)) K.known(p, LIKES, who + " " + k);
     for (const [, p] of grown) if (p.plant instanceof Piece) p.plant.hidden = true;
     let r;
     K.quiet = true;
@@ -7391,8 +10083,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const lin = (c) => (typeof c === "string" ? [1, 3, 5].map((i) => { const x = parseInt(c.slice(i, i + 2), 16) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }) : c);
   const pick = (who, o, own) => {
     if (!K.record(o)) throw new Error(who + " expects options { … }. Available: " + own.join(", "));
-    const odd = Object.keys(o).find((k) => !own.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + own.join(", "));
+    K.known(o, own, who);
     return o;
   };
   const ACROSS = 0.4096, LOGS = 8;
@@ -7402,7 +10093,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     API[kind] = (o = {}) => new Stock(kind, { ...spec.base, ...pick(kind, o, spec.own) });
   };
   define("wood", {
-    own: ["ring", "contrast", "color", "wave", "pore", "seed", "log", "vary", "streak", "red"],
+    own: ["ring", "contrast", "color", "wave", "pore", "seed", "log", "vary", "streak", "red", "ray"],
     base: { ring: 2.4, contrast: 0.35, color: "#6b4730", wave: 8, pore: 0.2, seed: 1, log: 380, vary: 0.45, streak: 1, red: 0 },
     data(s) {
       const c = lin(s.color), k = s.contrast, dark = c.map((x, i) => x * Math.exp(-1.75 * k * [0.86, 1.08, 1.2][i])), light = c.map((x, i) => Math.min(0.9, x * Math.exp(1.1 * k * [0.9, 1.05, 1.18][i])));
@@ -7415,7 +10106,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
         big: [Math.min(8, 0.13 / d / d), d * 0.6, d * 1.25], small: [Math.min(30, 0.35 / d / d), d * 0.3, d * 0.6], fibre: [[0.35, 0.5], [0.9, 0.7], [2.6, 0.8], [8, 0.9]],
       };
     },
-    wear: (s) => ({ "stock.on": 1, "stock.wave": [s.wave / 1000 * 3, s.wave / 1000 * 0.9, 1 / LOGS], "stock.fibre": 0.13 + 0.14 * s.contrast, "stock.pore": [0.8, s.pore * 0.00022, 0] }),
+    wear: (s) => ({ "stock.on": 1, "stock.wave": [s.wave / 1000 * 3, s.wave / 1000 * 0.9, 1 / LOGS], "stock.fibre": 0.13 + 0.14 * s.contrast, "stock.pore": [0.8, s.pore * 0.00022, 0], ...(s.ray ? { "stock.ray": s.ray } : {}) }),
   });
   define("stone", {
     own: ["vein", "gap", "color", "dye", "contrast", "flow", "seed", "thread", "strands", "twigs", "hairs", "fan", "rust", "dark", "grit", "block", "net", "shard", "pale", "fill"],
@@ -7463,6 +10154,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     data: (s) => s,
   });
   const sent = new Map(), sheets = new Map(), rained = new Map();
+  (K.keyed ??= []).push(sheets);
 
   class Stock {
     constructor(kind, spec) {
@@ -7517,7 +10209,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const fits = (who, size, want) => size.forEach((x, i) => { if (x > want[i] + 0.0005) throw new Error(who + " is too small. Required: " + size.map((q) => q.toFixed(3)).join(" × ") + " m, cut size: " + want.map((q) => q.toFixed(3)).join(" × ")); });
   const CORE = 0.045, BARK = 0.025;
   const leaves = (c, wide, long, who) => {
-    const { turn = 0, leaf = 0.2, match = "mix", off = [0, 0], log, depth } = c.how, R = c.stock.spec.log / 1000, flat = turn > 45, mix = match === "mix", out = [];
+    const { turn = c.how.sawn ?? 0, leaf = 0.2, match = "mix", off = [0, 0], log, depth } = c.how, R = c.stock.spec.log / 1000, flat = turn > 45, mix = match === "mix", out = [];
     const n = parseInt(c.stock.key.slice(0, 5), 36) % 9973 + c.nth * 17.3, dice = (i, k) => API.rand(n + i * k), far = (i) => (depth !== undefined ? depth : CORE + 0.35 * R * (mix ? dice(i, 2.3) : dice(1, 2.3)));
     const room = flat ? 2 * Math.sqrt(Math.max(0, R * R - far(0) ** 2)) : R - CORE;
     if (leaf > room + 1e-6) throw new Error(who + ": veneer width " + leaf + " m exceeds the limit for this log (radius " + R + " m). Maximum cut width: " + room.toFixed(3) + " m. Reduce leaf or increase log (radius in mm), currently " + c.stock.spec.log);
@@ -7645,7 +10337,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     }
     if (K.live) return;
     const ids = engine.call("stock.bake", {}).raw;
-    if (ids.length) API.forge.call("stock.bake", { ids, px: dot ? 1000 / dot : Math.min(1400, 1158 / (K.near ?? 1.2)) / rough, ...(rough > 1 ? { most: 1024 } : {}) });
+    if (ids.length) API.forge.call("stock.bake", { ids, px: dot ? 1000 / dot : Math.min(1400, 1158 / (K.near ?? 1.2)) / rough, ...(rough > 1 || dot ? {} : { eyes: K.eyes() }), ...(rough > 1 ? { most: 1024 } : {}) });
   };
   API.faces = (list, { width: wide = 2, mm = 1, tiled = false } = {}) => {
     const rocks = new Map(), cells = [], at = [];
@@ -7663,6 +10355,93 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     API.forge.call("stock.faces", { id, size, tiled, wide: ((n) => Math.round(n / 4 / 2 ** Math.ceil(Math.log2(n / 256))) * 4 * 2 ** Math.ceil(Math.log2(n / 256)))(Math.max(256, wide * 1000 / mm / rough)), rough: list[0].gloss, rocks: [...rocks.values()].map((r) => r[1]), cells });
     return { mat: id, size, at };
   };
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, X, Y, Z, Piece } = K;
+  const NUM = ["length", "width", "density", "thick", "vary", "fluff", "frizz", "curl", "clump", "wisps", "ruffle", "lean", "droop", "taper", "shade", "rough", "soft", "gloss", "gap", "seed", "stiff", "drag"];
+  const FREE = ["color", "tip", "comb", "clear", "mask", "long", "paint", "wet", "sway", "name", "key", "tags"];
+  const coats = [];
+  const list = (x, who) => K.flat(x).map((p) => {
+    if (!(p instanceof Piece)) throw new Error(who + " expects a part or a list of parts");
+    return p;
+  });
+  const leaves = (l) => [...new Set(l.flatMap(K.leavesOf))].filter((p) => !p.hidden && !p.fur);
+  const box = (l) => {
+    const all = l.map((p) => K.guessed(() => K.box(p)));
+    const lo = all.map((b) => b.lo).reduce((a, b) => a.map((x, i) => Math.min(x, b[i]))), hi = all.map((b) => b.hi).reduce((a, b) => a.map((x, i) => Math.max(x, b[i])));
+    return [lo, hi];
+  };
+  API.fur = (on, o = {}) => {
+    const hosts = list(on, "fur"), who = "fur";
+    if (!hosts.length) throw new Error("fur expects a part first: fur(body, { length: 0.012, color: \"#e8a153\", tip: \"#fff0bd\" })");
+    K.known(o, [...NUM, ...FREE], who);
+    for (const k of NUM) if (o[k] !== undefined && !(Number.isFinite(o[k]) && o[k] >= 0)) throw new Error(who + " " + k + " must be a number of at least 0, got " + K.lit(o[k]));
+    for (const k of ["mask", "long", "paint"]) if (o[k] !== undefined && typeof o[k] !== "function") throw new Error(who + " " + k + " expects a function of a point on the surface: " + k + ": ({ at, to }) => " + { mask: "at[1] > 0 ? 1 : 0", long: "1 + at[1]", paint: "at[1] > 0.02 ? \"#f08a3c\" : undefined" }[k]);
+    const wet = o.wet === undefined || Number.isFinite(o.wet) ? o.wet : o.wet.map?.((k) => [].concat(k).map(Number));
+    if (o.wet !== undefined && (wet === undefined || Array.isArray(wet) && !wet.every((k) => k.length === 2 && k.every(Number.isFinite)))) throw new Error(who + " wet expects an amount from 0 to 1, or keys [[seconds, amount], …]");
+    const id = K.fresh("_fur"), mat = K.unique("fur"), quiet = K.quiet;
+    K.quiet = true;
+    API.forge.call("mat.set", { name: mat, color: "#ffffff", kind: "hair", two_sided: true });
+    K.quiet = quiet;
+    const p = new Piece(o.name ?? "fur", "mesh", { id, get box() { return box(hosts); } }, { mat: { mat }, float: true, through: true, key: o.key, tags: o.tags });
+    Object.assign(p, { own: true, redo: ["mesh.plane", { w: 1e-4, d: 1e-4, cuts: [1, 1] }], scan: true, asis: true, fur: { hosts, clear: o.clear === undefined ? [] : list(o.clear, "fur clear"), o: { ...o, wet }, mat } });
+    coats.push(p);
+    return p;
+  };
+  const way = (p, c) => (c === undefined ? undefined : K.isPlain(c) ? V.norm(K.offset(c, () => 0, "fur comb")) : typeof c === "string" ? V.norm(Fr.dir(p.world(), K.WORDS[c])) : V.norm(c));
+  const marks = (fur, ids) => {
+    const { mask, long, paint } = fur.o;
+    if (!mask && !long && !paint) return undefined;
+    const { at, to } = engine.call("fur.probe", { on: ids, count: 6000 }), f = Fr.inv(fur.hosts[0].world()), l = [];
+    for (let i = 0; i < at.length; i += 3) {
+      const q = { at: Fr.point(f, at.slice(i, i + 3)), to: V.norm(Fr.dir(f, to.slice(i, i + 3))) };
+      const thick = mask ? Number(mask(q)) : 1, far = long ? Number(long(q)) : 1, c = paint?.(q), [color, tip] = Array.isArray(c) && typeof c[0] !== "number" ? c : [c, undefined];
+      if (!Number.isFinite(thick) || !Number.isFinite(far)) throw new Error("fur " + (Number.isFinite(thick) ? "long" : "mask") + " must return a number, 0 to 1 for mask and a length factor for long");
+      l.push({ thick, long: far, color: color ?? undefined, tip: tip ?? undefined });
+    }
+    return { at, list: l };
+  };
+  K.comb = () => {
+    if (K.testing || K.feeling) return;
+    for (const p of coats) {
+      const { fur } = p, root = K.roots().some((r) => r === p || K.leavesOf(r).includes(p));
+      if (!p.ids || !root) continue;
+      const ids = [...new Set(leaves(fur.hosts).flatMap((q) => q.ids ?? []))], clear = [...new Set(leaves(fur.clear).flatMap((q) => q.ids ?? []))].filter((id) => !ids.includes(id));
+      if (!ids.length) throw new Error(K.say(p) + " grows on a part that is not in the model. Keep " + fur.hosts.map(K.say).join(", "));
+      const { mask, long, paint, comb, clear: _, name, key, tags, sway, stiff, drag, ...rest } = fur.o, was = K.quiet;
+      K.quiet = true;
+      try {
+        const args = JSON.parse(JSON.stringify({ id: p.ids[0], on: ids, clear, mat: fur.mat, comb: way(fur.hosts[0], comb), marks: marks(fur, ids), ...rest })), told = K.short(JSON.stringify([args, engine.call("__marks", ids)]));
+        if (fur.told === told) continue;
+        fur.told = told;
+        fur.grown = API.forge.call("fur.grow", args);
+      } finally {
+        K.quiet = was;
+      }
+    }
+  };
+  K.groom = (secs) => {
+    K.comb();
+    const due = coats.filter(({ fur: f }) => f.grown && f.o.sway !== false && f.swayed !== f.told + secs);
+    if (!due.length) return;
+    const was = K.quiet;
+    K.quiet = true;
+    try {
+      API.forge.call("fur.sway", JSON.parse(JSON.stringify({ list: due.map((p) => ({ id: p.ids[0], stiff: p.fur.o.stiff, drag: p.fur.o.drag })), secs, wind: K.air?.wind, gust: K.air?.gust, ...(secs > 0 ? K.sampled(0, secs, 30, true) : {}) })));
+    } finally {
+      K.quiet = was;
+    }
+    due.forEach((p) => { p.fur.swayed = p.fur.told + secs; });
+  };
+  K.furMark = () => coats.map((p) => p.fur.swayed ?? p.fur.told ?? "").join("");
+  const season = K.season;
+  K.season = () => {
+    season();
+    K.comb();
+  };
+  void [X, Y, Z];
 })();
 
 "use strict";
@@ -7887,7 +10666,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     cut: [],
     data: (s) => s,
     mat({ stock: { spec: s }, finish: { polish = 0.4, coat } }) {
-      return K.surface({ kind: "hide", name: s.name, color: s.color, rough: +(0.75 - 0.5 * polish).toFixed(3), coat, game: s.game, on: [{ grain: [s.grain * 0.5, s.grain * 1.6], color: dyed(s.color, 0.76), mix: s.vary, bump: s.bump ?? s.grain * 0.09 }, { noise: s.grain * 50, color: dyed(s.color, 1.14), mix: s.vary }] }).mat;
+      return K.surface({ kind: "hide", name: s.name, color: s.color, rough: +(0.75 - 0.5 * polish).toFixed(3), coat, game: s.game, on: [{ noise: [s.grain * 90, s.grain * 60], color: dyed(s.color, 0.8), mix: s.vary }, { noise: s.grain * 24, color: dyed(s.color, 1.16), mix: s.vary }, { hide: s.grain, color: dyed(s.color, 0.62), mix: +Math.min(1, 0.45 + s.vary * 0.6).toFixed(3), bump: s.bump ?? s.grain * 0.13, rough: +(0.9 - 0.4 * polish).toFixed(3) }] }).mat;
     },
     saw: () => {},
   });
@@ -7910,8 +10689,8 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return l;
   }))];
   API.lowpoly = (what, o = {}) => {
-    const list = K.flat(typeof what === "string" ? API.solid(what) : what), odd = Object.keys(o).find((k) => !KEYS.includes(k));
-    if (odd) throw new Error("Unknown lowpoly option " + odd + ". Options: " + KEYS.join(", "));
+    const list = K.flat(typeof what === "string" ? API.solid(what) : what);
+    K.known(o, KEYS, "lowpoly");
     if (!list.length) throw new Error("lowpoly expects a part or part name first");
     if (o.bake === false) K.live = true;
     else K.fine = 0.0005;
@@ -7964,13 +10743,17 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (t.m) return v !== null && typeof v === "object" && !Array.isArray(v) && Object.entries(t.m).every(([k, [must, x]]) => (v[k] === undefined ? !must : fits(x, v[k])));
     return true;
   };
-  const told = (t, deep = 0) => {
+  const spoken = (t, deep = 0) => {
     if (typeof t === "string") return { n: "a number", s: "a string", b: "true / false", fn: "a function", "%": "\"80%\"" }[t] ?? "…";
     if ("l" in t) return JSON.stringify(t.l);
-    if (t.o) return [...new Set(t.o.map((x) => told(x, deep)))].slice(0, 8).join(" | ");
-    if (t.a) return "[" + told(t.a, deep + 1) + ", …]";
-    if (t.t) return "[" + t.t.map((x) => told(x, deep + 1)).join(", ") + "]";
-    return deep > 1 ? "{…}" : "{ " + Object.entries(t.m).slice(0, 6).map(([k, [must, x]]) => k + (must ? ": " : "?: ") + told(x, deep + 1)).join(", ") + " }";
+    if (t.o) return [...new Set(t.o.map((x) => spoken(x, deep)))].slice(0, 8).join(" | ");
+    if (t.a) return "[" + spoken(t.a, deep + 1) + ", …]";
+    if (t.t) return "[" + t.t.map((x) => spoken(x, deep + 1)).join(", ") + "]";
+    return deep > 1 ? "{…}" : "{ " + Object.entries(t.m).slice(0, 6).map(([k, [must, x]]) => k + (must ? ": " : "?: ") + spoken(x, deep + 1)).join(", ") + " }";
+  };
+  const astray = (t, v, at) => {
+    const list = Array.isArray(v) && (t.o ?? [t]).find((x) => x.a), i = list ? v.findIndex((x) => !fits(list.a, x)) : -1;
+    return i < 0 ? at + " requires " + spoken(t) + ", got " + shown(v) : astray(list.a, v[i], at + "[" + i + "]");
   };
   const shown = (v) => {
     const s = typeof v === "function" ? "a function" : v instanceof Piece ? K.say(v) : JSON.stringify(v) ?? String(v);
@@ -7982,20 +10765,24 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return row[b.length];
   };
   const near = K.nearWord = (w, list) => {
-    const [best] = list.map((x) => [apart(w.toLowerCase(), x.toLowerCase()), x]).sort((a, b) => a[0] - b[0]);
+    const sorted = (s) => [...s.toLowerCase()].sort().join(""), [best] = list.map((x) => [sorted(w) === sorted(x) ? 1 : apart(w.toLowerCase(), x.toLowerCase()), x]).sort((a, b) => a[0] - b[0]);
     return best && best[0] <= Math.max(1, Math.floor(w.length / 3)) ? best[1] : list.find((x) => x.length > 2 && (w.startsWith(x) || x.startsWith(w)));
   };
-  const NOTE = { r: "radius", h: "height", w: "width", t: "thick", color: "mat: { color }", rough: "mat: { rough }", metal: "mat: { metal }", material: "mat", position: "use .at([x, y, z]) for placement", at: "use .at([x, y, z]) for placement", rotation: "use spin or lean when placing", segments: "segs", bevel: "round", points: "path or outline", thickness: "thick or depth", closed: "loop", smooth: "curve: true" };
+  K.like = (w, list) => { const l = near(w, list); return l && l !== w ? " (did you mean " + l + "?)" : ""; };
+  K.known = (o, list, who, options = "Options: " + list.join(", ")) => {
+    const odd = Object.keys(o ?? {}).filter((k) => !list.includes(k));
+    if (odd.length) throw new Error(who + " does not recognize " + odd.map((k) => k + K.like(k, list)).join(", ") + ". " + options);
+  };
+  const NOTE = { r: "radius", h: "height", w: "width", t: "thick", color: "mat: { color }", colour: "mat: { color }", rough: "mat: { rough }", metal: "mat: { metal }", material: "mat", position: "use .at([x, y, z]) for placement", at: "use .at([x, y, z]) for placement", rotation: "use spin or lean when placing", segments: "segs", bevel: "round", points: "path or outline", thickness: "thick or depth", closed: "loop", smooth: "curve: true" };
   K.vet = (title, name, o, skip = []) => {
     const def = defs[title];
     if (!def) return;
     const who = title + (name ? " “" + name + "”" : ""), all = Object.keys(def.keys);
-    for (const k of def.keys["*"] ? [] : Object.keys(o)) if (!def.keys[k] && !skip.includes(k)) {
-      const like = NOTE[k] ?? (typeof Piece.prototype[k] === "function" ? "a method, chain it as ." + k + "(…)" : near(k, all));
-      throw new Error(who + " has no option " + k + (like ? ". Did you mean " + like + "?" : ".") + " Options: " + def.own.join(", ") + (def.keys.mat && all.length > def.own.length ? "; common options: mat round segs key tags float" : "") + ". See help " + title);
-    }
-    for (const k of def.own) if (def.keys[k][0] && o[k] === undefined) throw new Error(who + " is missing " + k + "; expected " + told(def.keys[k][1]));
-    for (const [k, v] of Object.entries(o)) if (def.keys[k] && !fits(def.keys[k][1], v)) throw new Error(who + " " + k + " requires " + told(def.keys[k][1]) + ", got " + shown(v));
+    const odd = def.keys["*"] ? [] : Object.keys(o).filter((k) => !def.keys[k] && !skip.includes(k)), hint = odd.map((k) => NOTE[k] ?? (typeof Piece.prototype[k] === "function" ? "a method, chain it as ." + k + "(…)" : near(k, all))), told = odd.map((k, i) => "has no option " + k + (hint[i] ? " (did you mean " + hint[i] + "?)" : ""));
+    if (odd.length) told.push("Options: " + all.filter((k) => !def.keys.mat || def.own.includes(k) || !defs.box.keys[k]).join(", ") + (def.keys.mat ? "; common options: of mat round segs key tags float" : "") + ". See help " + title);
+    const lost = def.own.filter((k) => def.keys[k][0] && o[k] === undefined && !hint.includes(k)).map((k) => "is missing " + k + "; expected " + spoken(def.keys[k][1]));
+    const wrong = Object.entries(o).filter(([k, v]) => def.keys[k] && !fits(def.keys[k][1], v)).map(([k, v]) => astray(def.keys[k][1], v, k));
+    if (odd.length + lost.length + wrong.length) throw new Error(who + " " + [...wrong, ...lost, ...told].join(". "));
   };
   const RAW = ["pos", "tris", "uv", "color", "nrm"];
   const known = (title, name, p, args) => {
@@ -8110,8 +10897,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return own.mat === m || spec?.name === m || typeof spec?.color === "string" && spec.color.toLowerCase() === m.toLowerCase();
   };
   const byField = (q) => {
-    const odd = Object.keys(q).find((k) => !FIELDS.includes(k));
-    if (odd) throw new Error("Unknown select option " + odd + ". Options: " + FIELDS.join(", "));
+    K.known(q, FIELDS, "select");
     if (q.deep !== undefined && typeof q.deep !== "boolean") throw new Error("select deep must be true or false");
     for (const k of ["name", "kind", "part", "provide", "tag", "key"]) if (q[k] !== undefined && typeof q[k] !== "string") throw new Error("select " + k + " requires a word");
     const name = q.name === undefined ? null : glob(q.name), key = q.key === undefined ? null : glob(q.key);
@@ -8170,9 +10956,97 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 
 "use strict";
 (() => {
+  const { V, Fr, WORDS, Spot } = K;
+  const num = (x) => typeof x === "number" && Number.isFinite(x);
+  const NEAR = 1e-5;
+  const mm = K.inMm = (x) => +(x * 1000).toFixed(3) + " mm";
+  const KEYS = K.mountKeys = ["holes", "pitch", "along", "bore", "play"];
+  const scaleOf = (p) => {
+    let s = 1;
+    for (let q = p; q; q = q.parent) s *= q.size;
+    return s;
+  };
+  K.mountPlan = (o, who) => {
+    if (!KEYS.some((k) => o[k] !== undefined)) return {};
+    const { holes, pitch, along, bore, play = 0 } = o;
+    if (holes !== undefined && pitch !== undefined) throw new Error(who + " takes either holes (positions) or pitch (two holes that far apart), not both");
+    if (holes === undefined && pitch === undefined) throw new Error(who + " " + KEYS.find((k) => o[k] !== undefined) + " needs mounting holes: holes: [[x, y, z], …] or pitch: 0.128");
+    if (pitch !== undefined && !(num(pitch) && pitch > 0)) throw new Error(who + " pitch is the distance between two hole centers in meters, e.g. 0.128");
+    if (pitch !== undefined && o.at === undefined) throw new Error(who + " pitch needs at: the point midway between the two holes");
+    if (holes !== undefined && (!Array.isArray(holes) || !holes.length || holes.length > 32 || holes.every(num))) throw new Error(who + " holes expects a list of 1 to 32 positions: [[x, y, z], …] or [plate.hole(\"screw#1\"), plate.hole(\"screw#2\")]");
+    if (along !== undefined && (pitch === undefined || !WORDS[along])) throw new Error(who + " along gives the direction of pitch: left or up");
+    if (bore !== undefined && !(num(bore) && bore > 0)) throw new Error(who + " bore is the hole or screw diameter in meters");
+    if (!(num(play) && play >= 0)) throw new Error(who + " play is the allowed deviation between hole centers in meters");
+    return { holes: holes?.map((x) => K.spot(x, "mid0")), pitch, along, bore, play };
+  };
+  const many = (how) => how?.holes !== undefined || how?.pitch !== undefined;
+  K.mountPoints = (p, how, n) => {
+    if (!many(how)) return null;
+    if (how.holes) return how.holes.map((s) => s.find(p).p);
+    const c = how.at.find(p).p, d = V.flat(WORDS[how.along ?? "left"], n), way = V.len(d) < 1e-3 ? K.tangent(n)[0] : V.norm(d);
+    return [-0.5, 0.5].map((k) => V.add(c, V.mul(way, k * how.pitch)));
+  };
+  K.mountCenter = (pts) => V.mul(pts.reduce(V.add), 1 / pts.length);
+  const boreOf = (how) => how.bore ?? (() => { const l = (how.holes ?? []).map((h) => (h instanceof K.Line ? h.radius * 2 : undefined)).filter((x) => x > 0); return l.length ? Math.min(...l) : undefined; })();
+  K.mountNeeds = (p, how, n) => {
+    const pts = K.mountPoints(p, how, n);
+    return pts && { pts, bore: boreOf(how), play: how.play ?? 0, scale: scaleOf(p) };
+  };
+
+  const spans = (pts) => pts.flatMap((a, i) => pts.slice(i + 1).map((b, j) => [i, i + 1 + j, V.len(V.sub(a, b))]));
+  const orders = (n) => {
+    if (n > 6) return Array.from({ length: n }, (_, k) => Array.from({ length: n }, (_, i) => (i + k) % n)).flatMap((l) => [l, [...l].reverse()]);
+    const out = [], go = (l, left) => { if (!left.length) out.push(l); left.forEach((x, i) => go([...l, x], left.filter((_, j) => j !== i))); };
+    go([], Array.from({ length: n }, (_, i) => i));
+    return out;
+  };
+  const worst = (plug, host, order) => spans(host).reduce((m, [i, j, need]) => {
+    const is = V.len(V.sub(plug[order[i]], plug[order[j]])), off = Math.abs(is - need);
+    return off > m.off + 1e-12 ? { off, is, need, i, j } : m;
+  }, { off: 0 });
+  const limit = (a, b) => NEAR + Math.max(a.play, b.play);
+  K.paramFor = (p, is, need) => {
+    for (let q = p; q; q = q.parent) {
+      const schema = K.modelOf(q.unit)?.schema;
+      if (!schema) continue;
+      const key = Object.keys(schema).find((k) => num(q.unit.params[k]) && ["number", "int", "enum"].includes(schema[k].type) && Math.abs(q.unit.params[k] - is) < 1e-9);
+      if (!key) continue;
+      const d = schema[key], lo = d.min ?? -Infinity, hi = d.max ?? Infinity, want = +need.toFixed(6);
+      if (d.of ? d.of.includes(want) : want >= lo && want <= hi) return "set " + key + ": " + want + " on " + q.unit.id;
+      return q.unit.id + " " + key + " allows only " + (d.of ? d.of.join(", ") : lo + " … " + hi) + " m";
+    }
+    return "";
+  };
+  const report = (me, where, a, b, gap) => {
+    const pair = b.pts.length > 2 ? " between holes " + (gap.i + 1) + " and " + (gap.j + 1) : "", hint = K.paramFor(me, gap.is / a.scale, gap.need / a.scale);
+    return new Error(where + " does not fit " + K.say(me) + ": its mounting holes are " + mm(gap.is) + " apart" + pair + ", the socket needs " + mm(gap.need) + ", difference " + mm(gap.off) + ". Parts are never scaled or redrilled to fit; " + (hint ? hint : "use a part with " + mm(gap.need) + " spacing") + (pair ? "" : " or move the holes of the socket"));
+  };
+  K.mountFit = (me, where, plug, socket) => {
+    const a = { ...plug, pts: plug.pts.map((p) => V.mul(p, plug.scale)) }, b = { ...socket, pts: socket.pts.map((p) => V.mul(p, socket.scale)) };
+    if (a.pts.length !== b.pts.length) throw new Error(where + " has " + b.pts.length + " mounting hole" + (b.pts.length > 1 ? "s" : "") + ", but " + K.say(me) + " has " + a.pts.length + ". Use a part with " + b.pts.length);
+    const tried = orders(a.pts.length).map((order) => ({ order, gap: worst(a.pts, b.pts, order) })), best = tried.reduce((m, x) => (x.gap.off < m.gap.off - 1e-12 ? x : m));
+    if (best.gap.off > limit(a, b)) throw report(me, where, a, b, best.gap);
+    if (a.bore !== undefined && b.bore !== undefined && a.bore * a.scale > b.bore * b.scale + 1e-6) throw new Error(where + " holes measure " + mm(b.bore * b.scale) + " across, but " + K.say(me) + " needs " + mm(a.bore * a.scale) + ", " + mm(a.bore * a.scale - b.bore * b.scale) + " too wide. Enlarge bore on the socket or choose a thinner screw");
+    return tried.filter((x) => x.gap.off <= limit(a, b)).map((x) => x.order);
+  };
+  K.mountTurn = (me, where, plug, out, f, orders, n, play) => {
+    const c = K.mountCenter(plug), d = K.mountCenter(out), q = plug.map((p) => V.mul(Fr.dir(f, V.sub(p, c)), f.s)), r = out.map((p) => V.sub(p, d));
+    const fits = orders.map((order) => {
+      const [s, k] = r.reduce(([s, k], t, i) => [s + V.dot(n, V.cross(q[order[i]], t)), k + V.dot(q[order[i]], t) - V.dot(q[order[i]], n) * V.dot(t, n)], [0, 0]), angle = plug.length > 1 ? API.atan2d(s, k) : 0;
+      return { angle: Math.abs(angle) < 1e-9 ? 0 : angle, off: Math.max(...r.map((t, i) => V.len(V.sub(V.turn(q[order[i]], n, angle), t)))) };
+    }).sort((a, b) => a.off - b.off), good = fits.filter((x) => x.off <= Math.max(NEAR, play) * 2 + 1e-9).sort((a, b) => Math.abs(a.angle) - Math.abs(b.angle))[0];
+    if (!good) throw new Error(where + " has the same hole distances as " + K.say(me) + ", but the pattern is mirrored or not flat; the best position still misses by " + mm(fits[0].off) + ". Mirror the part or list the holes on one plane");
+    return { angle: good.angle, from: c, to: d };
+  };
+  K.mountSay = (pts, scale = 1) => ({ holes: pts.length, ...(pts.length > 1 && { spacing: spans(pts).slice(0, 28).map(([, , x]) => +(x * scale).toFixed(6)) }) });
+  K.isMount = (x) => x instanceof Spot && many(x.how);
+})();
+
+"use strict";
+(() => {
   const { V, Fr, X, Y, Z, WORDS, Piece, Spot } = K;
   const neg = (v) => V.mul(v, -1), num = (x) => typeof x === "number" && Number.isFinite(x);
-  const OWN = ["at", "facing", "size", "depth", "turn", "gap", "by", "note"];
+  const OWN = ["at", "facing", "size", "depth", "turn", "gap", "by", "note", ...K.mountKeys];
   const span = (x, who, what) => {
     if (x === undefined) return undefined;
     const l = num(x) ? [x, x] : x;
@@ -8191,8 +11065,15 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       Object.assign(this, { name, how });
     }
     find(space) {
-      const p = this.piece, f = p.seen(space), a = this.how.at.find(p), n = this.how.way ?? V.norm(a.n);
-      return { p: Fr.point(f, a.p), n: V.norm(Fr.dir(f, n)), m: [X, Y, Z].map((d) => Fr.dir(f, d)), t: K.tangent(n).map((d) => V.norm(Fr.dir(f, d))), who: null };
+      const p = this.piece, f = p.seen(space), { holes } = this.how, a = (this.how.at ?? holes[0]).find(p), n = this.how.way ?? V.norm(a.n), at = this.how.at ? a.p : K.mountCenter(holes.map((h) => h.find(p).p));
+      return { p: Fr.point(f, at), n: V.norm(Fr.dir(f, n)), m: [X, Y, Z].map((d) => Fr.dir(f, d)), t: K.tangent(n).map((d) => V.norm(Fr.dir(f, d))), who: null };
+    }
+    mount() {
+      return K.glance(() => K.mountNeeds(this.piece, this.how, this.how.way ?? V.norm((this.how.at ?? this.how.holes?.[0]).find(this.piece).n)));
+    }
+    holesIn(space) {
+      const f = this.piece.seen(space), n = this.how.way ?? V.norm((this.how.at ?? this.how.holes?.[0]).find(this.piece).n);
+      return K.mountPoints(this.piece, this.how, n)?.map((p) => Fr.point(f, p));
     }
     slide() {
       throw new Error(K.say(this.piece) + " socket " + this.name + " is fixed. Change at in socket to move it");
@@ -8220,22 +11101,29 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
         const s = this.spot(name);
         return s instanceof Socket ? s : new Socket(this, name, { at: s });
       }
-      const odd = !K.record(o) ? "this argument format" : Object.keys(o).find((k) => !OWN.includes(k));
-      if (odd) throw new Error(who + " does not recognize " + odd + ". Use { at: position, facing: \"left\", size: [min, max], depth: insertionDepth, turn: [min, max] }");
-      if (o.at === undefined) throw new Error(who + " requires at: a point [x, y, z] or a location like body.left");
-      const at = K.spot(o.at, "above"), way = o.facing === undefined ? Array.isArray(o.at) ? Y : undefined : facing(o.facing, who);
+      K.known(K.record(o) ? o : { "this argument format": 0 }, OWN, who, "Use { at: position, facing: \"left\", size: [min, max], depth: insertionDepth, turn: [min, max] }");
+      const mount = K.mountPlan(o, who);
+      if (o.at === undefined && !mount.holes) throw new Error(who + " requires at: a point [x, y, z] or a location like body.left");
+      const at = o.at === undefined ? undefined : K.spot(o.at, "above"), way = o.facing === undefined ? Array.isArray(o.at ?? o.holes[0]) ? Y : undefined : facing(o.facing, who);
       K.touch(this);
-      this.spots = { ...this.spots, [name]: new Socket(this, name, { at, way, size: span(o.size, who, "size"), turn: span(o.turn, who, "turn"), depth: o.depth ?? 0, gap: o.gap ?? 0, by: o.by, note: o.note }) };
+      this.spots = { ...this.spots, [name]: new Socket(this, name, { at, way, size: span(o.size, who, "size"), turn: span(o.turn, who, "turn"), depth: o.depth ?? 0, gap: o.gap ?? 0, by: o.by, note: o.note, ...mount }) };
       return this;
     },
     connect(to, o = {}) {
       const s = to instanceof Socket ? to : to instanceof Spot ? new Socket(to.piece, "this location", { at: to }) : null;
       if (!s) throw new Error(K.say(this) + " connect requires a socket: wheel.connect(car.socket(\"frontLeft\"))");
-      const odd = Object.keys(o).find((k) => !["by", "spin", "depth", "gap", "float", "through"].includes(k));
-      if (odd) throw new Error(K.say(this) + " connect does not recognize " + odd + ". Options: by (insertion point on this part), spin (degrees around socket), depth, gap");
+      K.known(o, ["by", "spin", "depth", "gap", "float", "through"], K.say(this) + " connect", "Options: by (insertion point on this part), spin (degrees around socket), depth, gap");
       const { size, turn, depth, gap, by } = s.how, spin = o.spin ?? 0, where = K.say(s.piece) + " socket " + s.name;
       if (turn && !(spin >= turn[0] && spin <= turn[1])) throw new Error(where + " allows rotation of " + turn.join(" … ") + " degrees, got " + spin);
       if (o.depth !== undefined && !(o.depth >= 0 && (!depth || o.depth <= depth))) throw new Error(where + " allows insertion up to " + depth + " m, got " + o.depth);
+      const plugged = () => {
+        const need = s.mount(), have = mountOn(this, o.by ?? by);
+        if (!need && !have) return null;
+        if (need && !have) throw new Error(where + " has " + need.pts.length + " mounting holes" + (need.pts.length > 1 ? " (" + K.mountSay(need.pts, need.scale).spacing.map(K.inMm).join(", ") + " apart)" : "") + ", but " + K.say(this) + " declares none. On " + K.say(this) + " add .socket(\"plug\", { holes: [[x, y, z], …], facing: \"back\" })");
+        if (!need && have) return have.pts.length > 1 ? (() => { throw new Error(K.say(this) + " mounts on " + have.pts.length + " holes, but " + where + " is a single point. Give that socket holes or pitch"); })() : null;
+        return { need, have, orders: K.mountFit(this, where, have, need) };
+      };
+      plugged();
       K.tie(this, s.piece, { float: o.float, through: o.through, gap: 0 });
       this.wiring = { part: s.piece, name: to instanceof Socket ? s.name : "这一处" };
       return this.place((me) => {
@@ -8244,15 +11132,21 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
           const across = Math.max(...[X, Y, Z].map((d, i) => (Math.abs(V.dot(d, plug.n)) > 0.7 ? 0 : wide[i])));
           if (across < size[0] - 1e-6 || across > size[1] + 1e-6) throw new Error(where + " requires a part measuring " + size.map((x) => +x.toFixed(4)).join(" … ") + " m, but " + K.say(me) + " measures " + across.toFixed(4) + " m. Resize the part; sockets do not scale it automatically");
         }
-        const from = Fr.basis(plug.v, plug.n), onto = Fr.basis(V.turn(out.t[1], out.n, spin), neg(out.n));
+        const side = me.flip ? (v) => [-v[0], v[1], v[2]] : (v) => v;
+        const from = Fr.basis(side(plug.v), side(plug.n)), onto = Fr.basis(V.turn(out.t[1], out.n, spin), neg(out.n));
         const m = [0, 1, 2].map((j) => onto.reduce((v, c, k) => V.add(v, V.mul(c, from[k][j])), [0, 0, 0]));
         const f = { m, t: [0, 0, 0], s: me.size, flip: me.flip };
-        return { ...f, t: V.sub(V.add(out.p, V.mul(out.n, (o.gap ?? gap) - (o.depth ?? depth))), Fr.point(f, plug.p)) };
+        const set = (g, p, q) => ({ ...g, t: V.sub(V.add(q, V.mul(out.n, (o.gap ?? gap) - (o.depth ?? depth))), Fr.point(g, p)) }), pins = plugged();
+        if (!pins) return set(f, plug.p, out.p);
+        const { angle, from: a, to: b } = K.mountTurn(me, where, pins.have.pts, s.holesIn(me.parent), f, pins.orders, out.n, Math.max(pins.have.play, pins.need.play));
+        return set({ ...f, m: f.m.map((v) => V.turn(v, out.n, angle)) }, a, b);
       }, "reposition");
     },
   });
+  const ownPlug = (me, by) => (by === undefined ? me.spots?.plug : typeof by === "string" ? me.spots?.[by] : by instanceof Spot ? by : undefined);
+  const mountOn = (me, by) => { const own = ownPlug(me, by); return own instanceof Socket ? own.mount() : null; };
   const plugOf = (me, by) => {
-    const own = by === undefined ? me.spots?.plug : typeof by === "string" ? me.spots?.[by] : by instanceof Spot ? by : undefined;
+    const own = ownPlug(me, by);
     if (own instanceof Socket) {
       const a = own.find(me);
       return { p: a.p, n: a.n, v: a.t[1] };
@@ -8266,7 +11160,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return { p: V.add(me.mid, V.mul(d, me.sup(d) - V.dot(me.mid, d))), n: d, v: K.tangent(d)[1] };
   };
   K.Socket = Socket;
-  K.socketsOf = (p) => Object.entries(p.spots ?? {}).filter(([, s]) => s instanceof Socket).map(([name, { how }]) => ({ name, size: how.size, turn: how.turn, depth: how.depth || undefined, note: how.note }));
+  K.socketsOf = (p) => Object.entries(p.spots ?? {}).filter(([, s]) => s instanceof Socket).map(([name, s]) => { const { how } = s, m = s.mount(); return { name, size: how.size, turn: how.turn, depth: how.depth || undefined, note: how.note, ...(m && { ...K.mountSay(m.pts), bore: m.bore }) }; });
 })();
 
 "use strict";
@@ -8295,7 +11189,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   const steps = (p) => (p.kind === "csg" ? p.spec.steps : []);
   const kidsAt = (p, i) => steps(p).slice(0, i).reduce((s, x) => s + x.n, 1);
-  const core = (p) => { while (p.spec?.chain || p.shell) p = p.kids[0]; return p; };
+  const core = (p) => { while (p.spec?.chain || p.husk) p = p.kids[0]; return p; };
   const held = (p) => [...steps(p).map((s, i) => ({ name: s.op, value: s.args ?? s.round ?? s.chamfer, on: true, at: i })), ...(p.benched ?? []).map((b) => ({ name: b.step.op, value: b.step.args, on: false, bench: b }))];
   P.modifiers = function () {
     const c = core(this), l = Object.entries(OPT).filter(([, k]) => c.opts[k] !== undefined || c.rested?.[k] !== undefined).map(([name, k]) => ({ name, value: c.opts[k] ?? c.rested[k], on: c.rested?.[k] === undefined }));
@@ -8700,10 +11594,158 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     if (!(p instanceof Piece)) throw new Error("Use along(tree, { path: \"spiral\", turns: 4, count: 80, offset: 0.02 }, (at, i) => ball({ radius: 0.02 }).center(at))");
     const who = "along " + K.say(p);
     if (typeof fn !== "function") throw new Error(who + " expects a function as its third argument: (at, i) => part. at contains point, normal, tangent and azimuth");
-    const odd = Object.keys(o ?? {}).find((k) => !OWN.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + OWN.join(", "));
+    K.known(o ?? {}, OWN, who);
     return K.made("along", K.alongPath(p, o ?? {}, who).map((at, i) => fn(at, i)));
   };
+})();
+
+"use strict";
+(() => {
+  const read = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+  const hex = (l) => "#" + l.map((x) => Math.round(API.clamp(x, 0, 1) * 255).toString(16).padStart(2, "0")).join("");
+  const shade = (c, k, warm = 0) => hex(read(c).map((x, i) => x * k * (1 + warm * (1 - i))));
+  const mix = (a, b, k) => hex(read(a).map((x, i) => API.lerp(x, read(b)[i], k)));
+  const num = (x) => +x.toFixed(4);
+  const part = (who, k, v, hi = 1) => { if (!(v >= 0 && v <= hi)) throw new Error(who + " " + k + " must be a number from 0 to " + hi); return v; };
+  const WOOD = {
+    oak: { sawn: 72, color: "#a8804f", ring: 2.6, contrast: 0.42, pore: 0.34, ray: 1, streak: 0.6, wave: 10 },
+    walnut: { sawn: 76, color: "#5b3d2a", ring: 2.8, contrast: 0.48, pore: 0.26, ray: 0.3, streak: 0.8, wave: 14, red: 0.1 },
+    maple: { color: "#cfae7f", ring: 1.9, contrast: 0.16, pore: 0.07, ray: 0.7, streak: 0.45, vary: 0.3, wave: 6 },
+    pine: { sawn: 84, color: "#c9a26e", ring: 5.2, contrast: 0.36, pore: 0.06, streak: 0.35, vary: 0.5, wave: 12 },
+    cherry: { sawn: 78, color: "#95552f", ring: 2.1, contrast: 0.24, pore: 0.09, ray: 0.6, streak: 0.5, wave: 10, red: 0.25 },
+    mahogany: { color: "#6b3220", ring: 2.4, contrast: 0.26, pore: 0.22, streak: 0.8, wave: 6, red: 0.35 },
+    teak: { sawn: 64, color: "#8f6233", ring: 2.2, contrast: 0.42, pore: 0.24, streak: 0.9, wave: 12 },
+    ash: { sawn: 80, color: "#c3a47a", ring: 3.4, contrast: 0.36, pore: 0.24, streak: 0.6, wave: 12 },
+    birch: { color: "#d4b88d", ring: 2.2, contrast: 0.1, pore: 0.07, streak: 0.4, vary: 0.25, wave: 9 },
+    ebony: { color: "#241a15", ring: 1.5, contrast: 0.34, pore: 0.1, streak: 1, wave: 5 },
+  };
+  const timber = (kind) => ({
+    own: ["color", "ring", "contrast", "finish", "seed", "grain"],
+    make: ({ finish = "satin", grain, ...o }) => {
+      const how = { raw: [0.06, 0], satin: [0.36, 0], oiled: [0.55, 0], lacquered: [0.72, 0.85] }[finish];
+      if (!how) throw new Error("mat." + kind + " finish must be raw, satin, oiled or lacquered");
+      const { sawn, ...tree } = WOOD[kind], blank = API.wood({ ...tree, ...o }).cut(grain === undefined ? {} : { grain });
+      if (sawn) blank.how.sawn = sawn;
+      const c = blank.polish(how[0]);
+      return how[1] ? c.coat(how[1]).fill(0.7) : c;
+    },
+  });
+  const surface = (kind, spec) => K.surface({ kind, ...spec });
+  const KINDS = {
+    ...Object.fromEntries(Object.keys(WOOD).map((k) => [k, timber(k)])),
+    leather: {
+      own: ["color", "grain", "polish", "age"],
+      make: ({ color = "#6b3f22", grain = 1.3, polish = 0.45, age = 0.35 }) => API.hide({ color, grain, vary: num(0.25 + 0.5 * part("mat.leather", "age", age)) }).cut().polish(polish),
+    },
+    suede: {
+      own: ["color"],
+      make: ({ color = "#9b7a55" }) => surface("suede", { name: "suede " + color, color, rough: 1, sheen: mix(shade(color, 0.5), "#ffffff", 0.12), on: [{ noise: [26, 44], color: shade(color, 0.8), mix: 0.4 }, { noise: [5, 9], color: shade(color, 1.14), mix: 0.34 }, { noise: [0.35, 0.9], color: shade(color, 0.7), mix: 0.45, bump: 0.1 }] }),
+    },
+    concrete: {
+      own: ["color", "finish", "pores", "seed"],
+      make: ({ color = "#a19d95", finish = "smooth", pores = 0.45, seed = 1 }) => {
+        part("mat.concrete", "pores", pores);
+        if (finish === "formed") return API.cast({ color, seed, pits: num(pores * 0.5), pock: num(pores) }).cut();
+        if (finish !== "smooth" && finish !== "polished") throw new Error("mat.concrete finish must be smooth, polished or formed (formwork joints and tie holes, for walls)");
+        const shine = finish === "polished";
+        return surface("concrete", {
+          name: "concrete " + finish + " " + color, color, seed, rough: shine ? 0.34 : 0.86, coat: shine ? 0.25 : undefined, coat_rough: shine ? 0.18 : undefined, size: 2048,
+          on: [
+            { noise: [420, 300], color: shade(color, 0.8, 0.02), mix: 0.55, rough: shine ? 0.46 : 0.92 }, { noise: [110, 150], color: shade(color, 1.16), mix: 0.42, amount: 0.42 }, { noise: [34, 42], color: shade(color, 0.84), mix: 0.3 },
+            { noise: [9, 11], color: shade(color, 0.9), mix: 0.3 }, { cement: 5.5, amount: pores, color: shade(color, 0.5), mix: 0.8, bump: shine ? 0.7 : 1.5, rough: 0.95, vary: 0.07 },
+          ],
+        });
+      },
+    },
+    terrazzo: {
+      own: ["color", "chips", "size", "seed"],
+      make: ({ color = "#d9d4ca", chips = ["#a89f94", "#6f6862", "#c98f6b", "#efe9de", "#4b5a55"], size = 14, seed = 1 }) => surface("terrazzo", {
+        name: "terrazzo " + color, color, seed, rough: 0.26, coat: 0.35, coat_rough: 0.08, size: 2048,
+        on: [{ noise: [60, 80], color: shade(color, 0.93), mix: 0.5 }, { noise: [1.4, 1.6], color: shade(color, 0.78), mix: 0.35 }, { grain: [num(size * 0.16), size], color: [].concat(chips), amount: 0.62, mix: 0.94, vary: 0.12 }],
+      }),
+    },
+    marble: {
+      own: ["color", "vein", "contrast", "polish", "seed"],
+      make: ({ color = "#e9e5dd", vein = "#857b72", contrast = 0.5, polish = 0.85, seed = 1 }) => API.stone({ color, dye: vein, contrast, seed, vein: 5, gap: 110 }).cut().polish(polish),
+    },
+    granite: {
+      own: ["color", "grain", "polish", "seed"],
+      make: ({ color = "#9a8f88", grain = 3.4, polish = 0.75, seed = 1 }) => surface("granite", {
+        name: "granite " + color, color, seed, rough: num(0.7 - 0.55 * part("mat.granite", "polish", polish)), coat: num(0.45 * polish), coat_rough: 0.08, size: 2048,
+        on: [
+          { noise: [70, 90], color: shade(color, 0.86), mix: 0.4 }, { grain: [num(grain * 0.5), num(grain * 1.5)], color: [shade(color, 1.28), shade(color, 1.12, 0.05), shade(color, 0.82), mix(color, "#efe9e2", 0.6)], amount: 0.8, mix: 0.85, vary: 0.14 },
+          { grain: [num(grain * 0.35), num(grain * 0.8)], color: ["#2a2826", "#3a3734", "#4c4741"], amount: 0.3, mix: 0.88, vary: 0.2 }, { noise: num(grain * 0.24), color: shade(color, 0.72), mix: 0.3 },
+        ],
+      }),
+    },
+    stone: {
+      own: ["color", "seed"],
+      make: ({ color = "#8d8a83", seed = 1 }) => surface("stone", {
+        name: "stone " + color, color, seed, rough: 0.9, size: 2048,
+        on: [
+          { noise: [260, 180], color: shade(color, 0.66), mix: 0.6, bump: 5 }, { noise: [90, 60], color: shade(color, 1.34), mix: 0.55, amount: 0.45, bump: 3 }, { noise: [300, 26], color: mix(color, "#8a6f4f", 0.4), mix: 0.4, amount: 0.35 },
+          { noise: [24, 18], color: shade(color, 0.7), mix: 0.45, bump: 1.6 }, { crack: 240, amount: 0.45, color: shade(color, 0.36), mix: 0.8, bump: 3 }, { grain: [2, 6], color: [shade(color, 1.4), shade(color, 0.5)], amount: 0.3, mix: 0.7 },
+        ],
+      }),
+    },
+    terracotta: {
+      own: ["color", "seed"],
+      make: ({ color = "#b5653f", seed = 1 }) => surface("terracotta", {
+        name: "terracotta " + color, color, seed, rough: 0.92,
+        on: [{ noise: [150, 90], color: shade(color, 0.84), mix: 0.42 }, { noise: [90, 46], color: mix(color, "#e8c7a8", 0.3), mix: 0.22 }, { noise: [13, 9], color: shade(color, 0.9), mix: 0.22 }, { noise: [60, 1.4], color: shade(color, 0.88), mix: 0.3, bump: 0.08 }, { cement: 1.7, amount: 0.16, color: shade(color, 0.55), mix: 0.7, bump: 0.35, vary: 0.06 }],
+      }),
+    },
+    linen: {
+      own: ["color", "thread"],
+      make: ({ color = "#cfc3ac", thread = 0.7 }) => API.fabric({ color, thread, slub: 0.22, gap: num(thread * 0.12), weft: shade(color, 0.72) }).cut().polish(0.06),
+    },
+    denim: {
+      own: ["color", "thread"],
+      make: ({ color = "#26364f", thread = 0.62 }) => surface("denim", { name: "denim " + color, color, rough: 0.97, sheen: shade(color, 0.35), on: [{ noise: [120, 160], color: shade(color, 1.5), mix: 0.28 }, { noise: [1.6, 34], color: shade(color, 1.45), mix: 0.34 }, { weave: thread, twill: 3, vary: 0.24, color: mix(color, "#dcdcd6", 0.62), bump: num(thread * 0.16), gap: num(thread * 0.24) }, { noise: [0.4, 0.9], color: shade(color, 1.9), mix: 0.22 }] }),
+    },
+    wool: {
+      own: ["color", "thread"],
+      make: ({ color = "#857b6e", thread = 1.1 }) => surface("wool", { name: "wool " + color, color, rough: 1, sheen: mix(shade(color, 0.5), "#ffffff", 0.14), on: [{ noise: [30, 46], color: shade(color, 0.84), mix: 0.4 }, { weave: thread, twill: 2, vary: 0.14, color: shade(color, 0.7), bump: num(thread * 0.1) }, { noise: [0.7, 0.24], color: shade(color, 1.35), mix: 0.55, bump: 0.13 }, { noise: [0.3, 1.1], color: shade(color, 0.62), mix: 0.5, bump: 0.1 }] }),
+    },
+    paper: {
+      own: ["color"],
+      make: ({ color = "#efe8da" }) => surface("paper", { name: "paper " + color, color, rough: 0.96, soft: 0.25, soft_color: color, on: [{ noise: [3, 4], color: shade(color, 0.94), mix: 0.5, bump: 0.05 }, { noise: [0.4, 2.2], color: shade(color, 0.88), mix: 0.4, bump: 0.03 }] }),
+    },
+    carPaint: {
+      own: ["color", "flake"],
+      make: ({ color = "#9c1f22", flake = 0.5 }) => surface("carPaint", { name: "carPaint " + color, color, metal: num(0.15 + 0.5 * part("mat.carPaint", "flake", flake)), rough: 0.34, coat: 1, coat_rough: 0.03, coat_even: 1, on: flake > 0 ? [{ noise: 0.5, color: mix(color, "#ffffff", 0.4), mix: num(0.4 * flake), bump: num(0.03 * flake) }] : undefined }),
+    },
+    water: {
+      own: ["tint", "clarity", "ripple", "size", "seed"],
+      make: ({ tint = "#a9dedb", clarity = 3, ripple = 0.15, size = 180, seed = 1 }) => {
+        if (!(clarity > 0)) throw new Error("mat.water clarity is how many meters you can see into the water: 0.3 murky, 2 a pond, 20 a clear sea");
+        part("mat.water", "ripple", ripple);
+        const absorb = read(tint).map((x) => num(Math.min(400, -Math.log(API.clamp(x ** 2.2, 0.004, 0.98)) / clarity)));
+        return surface("water", { name: ["water", tint, clarity, ripple].join(" "), color: "#ffffff", rough: 0.02, seed, "surf.absorb": absorb, clear: 1, ior: 1.33, ...(ripple ? { on: [{ ripple: size, bump: num(size * 0.1 * ripple), amount: 0.45, mix: 0 }], size: 1024 } : {}) });
+      },
+    },
+    jelly: {
+      own: ["color", "clarity", "rough"],
+      make: ({ color = "#e0432f", clarity = 0.05, rough = 0.05 }) => {
+        if (!(clarity > 0)) throw new Error("mat.jelly clarity is the thickness in meters that shows the full color: 0.02 dense, 0.05 a pudding, 0.2 pale");
+        return surface("jelly", { name: ["jelly", color, clarity].join(" "), color: "#ffffff", rough, clear: 1, ior: 1.35, "surf.absorb": read(color).map((x) => num(Math.min(400, -Math.log(API.clamp(x ** 2.2, 0.004, 0.98)) / clarity))) });
+      },
+    },
+    ice: {
+      own: ["tint", "frost", "cracks", "seed"],
+      make: ({ tint = "#cfeaf2", frost = 0.25, cracks = 0.5, seed = 1 }) => surface("ice", {
+        name: ["ice", tint, frost, cracks].join(" "), color: "#f4fafc", seed, rough: num(0.03 + 0.35 * part("mat.ice", "frost", frost)), clear: num(0.97 - 0.3 * frost), ior: 1.31, "surf.absorb": read(tint).map((x) => num(-Math.log(API.clamp(x ** 2.2, 0.004, 0.98)) / 0.15)),
+        on: [
+          { noise: [46, 38], bump: 0.55, mix: 0 }, { crack: 58, gap: 0.5, amount: num(0.75 * part("mat.ice", "cracks", cracks)), bump: 0.5, color: "#ffffff", mix: 0.6, rough: 0.5 },
+          { crack: 21, gap: 0.22, amount: num(0.4 * cracks), bump: 0.22, color: "#ffffff", mix: 0.5, rough: 0.5 }, { cement: 1.3, amount: num(0.2 + 0.4 * frost), bump: 0.35, color: "#ffffff", mix: 0.5, rough: 0.4, vary: 0 },
+        ],
+      }),
+    },
+  };
+  K.matter = Object.fromEntries(Object.entries(KINDS).map(([name, { own, make }]) => [name, (o = {}) => {
+    K.known(K.isPlain(o) ? o : { "this argument format": 0 }, own, "mat." + name);
+    return make(o);
+  }]));
 })();
 
 "use strict";
@@ -8729,7 +11771,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     ...Object.fromEntries(Object.keys(METALS).map((k) => [k, metallic(k)])),
     satin: cloth("satin", 0.33, 0.55, "#d8c3a0"),
     silk: cloth("silk", 0.42, 0.4, "#e4d6c6"),
-    velvet: ({ color = "#7a1428" } = {}) => ({ name: "velvet " + color, color: blend(color, "#000000", 0.72), rough: 1, sheen: blend(color, "#ffffff", 0.12) }),
+    velvet: ({ color = "#7a1428", deep = 0.72 } = {}) => ({ name: "velvet " + color, color: blend(color, "#000000", deep), rough: 1, sheen: blend(color, "#ffffff", 0.12) }),
     glass: ({ color = "#f4fbff", rough = 0.02 } = {}) => ({ name: "glass", color, clear: 1, ior: 1.5, rough }),
     frostedGlass: ({ color = "#eef5f7", rough = 0.42 } = {}) => ({ name: "frostedGlass", color, clear: 0.94, ior: 1.47, rough }),
     ceramic: ({ color = "#f1ece2", glaze = 0.8 } = {}) => ({ name: "ceramic", color, rough: +API.lerp(0.78, 0.3, glaze).toFixed(3), coat: +(glaze * 0.95).toFixed(3), coat_rough: +API.lerp(0.3, 0.04, glaze).toFixed(3) }),
@@ -8739,13 +11781,12 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     plastic: ({ color = "#d94b3a", rough = 0.36 } = {}) => ({ name: "plastic", color, rough, coat: 0.12 }),
     rubber: ({ color = "#232426", rough = 0.88 } = {}) => ({ name: "rubber", color, rough, sheen: 0.06 }),
   };
-  const HOW = ["color", "finish", "glaze", "rough", "temperature", "power", "weave", "alpha"];
+  const HOW = ["color", "finish", "glaze", "rough", "temperature", "power", "weave", "alpha", "deep"];
   API.mat = Object.freeze(Object.fromEntries(Object.entries(KINDS).map(([k, make]) => [k, (o = {}) => {
-    const odd = !K.isPlain(o) ? "this argument format" : Object.keys(o).find((x) => !HOW.includes(x));
-    if (odd) throw new Error("mat." + k + " does not recognize " + odd + ". Use mat." + k + "({ color: \"#c9a56a\" }). Other options: " + HOW.slice(1).join(", "));
+    K.known(K.isPlain(o) ? o : { "this argument format": 0 }, HOW, "mat." + k, "Use mat." + k + "({ color: \"#c9a56a\" }). Other options: " + HOW.slice(1).join(", "));
     const made = make(o);
     return o.alpha === undefined || K.stockOf(made) ? made : { ...made, alpha: o.alpha };
-  }])));
+  }]).concat(Object.entries(K.matter))));
 
   const sway = (seed, id, k) => API.rand(seed * 7919 + (typeof id === "number" ? id : parseInt(K.short(id).slice(0, 5), 36) % 99991) * 31.7 + k * 911) * 2 - 1;
   API.variation = ({ seed = 1, scale = 0, rotation = 0, position = 0, color = 0, roughness = 0 } = {}) => {
@@ -8890,6 +11931,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const FIELDS = ["left", "right", "up", "down", "front", "back", "spin", "lean", "grow", "glow", "hide"], usual = 0.6;
   let tape = null;
   const wired = K.wired = new Set();
+  (K.keyed ??= []).push(wired);
   const free = (p) => {
     p.freed = true;
     for (let q = p.parent; q; q = q.parent) K.touch(q);
@@ -8898,8 +11940,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   const posed = (p, how, who) => {
     if (!K.isPlain(how)) throw new Error(who + " expects { up: 0.8, spin: 20 }");
-    const odd = Object.keys(how).find((k) => !FIELDS.includes(k));
-    if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + FIELDS.join(", "));
+    K.known(how, FIELDS, who);
     const { spin = 0, lean, grow = 1, glow, hide, ...move } = how;
     return { move: K.offset(move, () => 0, who), spin, lean: K.wordsOf(lean, who + " lean").map(([, d, v]) => [d, Number(v)]), grow, glow, hide: !!hide };
   };
@@ -8917,7 +11958,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     return this;
   };
   const acts = (p, names) => {
-    if (!names.length) return p.states ? { who: p, toggle: Object.keys(p.states) } : { who: p, glow: true };
+    if (!names.length) return p.states ? { who: p, toggle: Object.keys(p.states) } : K.jointsIn(p).some((j) => !j.press) ? { who: p, open: true } : { who: p, glow: true };
     const odd = names.find((n) => !p.states?.[n]);
     if (odd) throw new Error(K.say(p) + " has no state " + odd + (p.states ? ". Options: " + Object.keys(p.states).join(", ") : ". First define .state(\"" + odd + "\", { … })"));
     return { who: p, toggle: names };
@@ -8949,14 +11990,13 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const matsOf = (p) => (p.kind === "group" ? p.kids.flatMap(matsOf) : K.matsOf(p)).filter((m) => K.specOf(m)?.glow !== undefined);
   const idsOf = (p) => [...new Set(p.ids ?? p.kids.flatMap(idsOf))];
   const merged = (l) => {
-    const glow = [...new Set(l.filter((a) => a.glow).flatMap((a) => matsOf(a.who)))], moves = l.filter((a) => !a.glow).map((a) => ({ state: K.label(a.who), toggle: a.toggle }));
+    const glow = [...new Set(l.filter((a) => a.glow).flatMap((a) => matsOf(a.who)))], moves = l.filter((a) => a.toggle).map((a) => ({ state: K.label(a.who), toggle: a.toggle })), opens = [...new Set(l.filter((a) => a.open).flatMap((a) => K.openedBy(a.who)))];
     if (l.some((a) => a.glow) && !glow.length) throw new Error(K.say(l.find((a) => a.glow).who) + " has no emissive material to toggle. Use mat.emissive({ … }) or look glow");
-    return [...moves, ...(glow.length ? [{ glow }] : [])];
+    return [...moves, ...(opens.length ? [{ open: opens }] : []), ...(glow.length ? [{ glow }] : [])];
   };
   const round = (l) => l.map((x) => +x.toFixed(6));
   K.interact = () => {
     const live = [...wired].filter((p) => K.label(p)), used = (p) => ({ name: K.label(p), ids: idsOf(p) });
-    if (!live.length) return null;
     const states = live.filter((p) => p.states).map((p) => ({
       name: K.label(p), secs: usual,
       poses: Object.fromEntries(Object.entries(p.states).map(([k, l]) => [k, l.map(([q, s]) => {
@@ -8965,7 +12005,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       })])),
     }));
     const clicks = live.filter((p) => p.clicks).map((p) => ({ ...used(p), do: merged(p.clicks) }));
-    return { states, clicks };
+    return K.operated(states, clicks);
   };
 })();
 
@@ -9219,7 +12259,7 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       for (const s of rest) { step(p, s, p.kids.slice(at, at + s.n)); at += s.n; }
     };
     const whole = (p, f) => {
-      if (p.shell) return whole(p.kids[0], Fr.then(f, p.kids[0].local()));
+      if (p.husk) return whole(p.kids[0], Fr.then(f, p.kids[0].local()));
       body(p);
       placed(f);
     };
@@ -9234,103 +12274,9 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 
 "use strict";
 (() => {
-  const { V, Fr, Piece, Spot } = K;
-  const rules = new WeakMap(), pivots = new WeakMap();
-  K.constructors = [];
-  K.designRule = (p, kind, data, refs = [], measure) => {
-    if (K.watching.length) for (const rec of K.watching) rec.dynamic = true;
-    const targets = [...new Set(refs.map((x) => x instanceof Piece ? x : x?.piece).filter((x) => x instanceof Piece && x !== p))];
-    const list = rules.get(p) ?? [];
-    list.push({ kind, data, targets, measure });
-    rules.set(p, list);
-    return p;
-  };
-  const json = (data) => JSON.parse(JSON.stringify(data, (_, v) => v instanceof Piece ? v.name : v instanceof Spot ? v.piece?.name : v));
-  const explain = K.explain = (p, name) => {
-    const resolve = (q) => name(K.inner(q)[0] ?? q) ?? q.name;
-    const out = (rules.get(p) ?? []).map(({ kind, data, targets }) => ({ kind, ...json(data), sources: targets.map(resolve) }));
-    if (K.sealed(p)) return out;
-    if (p.placement && !p.base) out.push({ kind: p.placement, ...p.placementData, sources: [] });
-    if (p.base) out.push({ kind: p.wiring ? "connect" : p.placement ?? "place", socket: p.wiring?.name, ...p.placementData, sources: [resolve(p.base)] });
-    if (p.raw?.some((x) => x instanceof Spot)) {
-      const pts = p.raw.filter((x) => x instanceof Spot);
-      out.push({ kind: "path", along: pts.map((x) => x.end ?? null), sources: pts.map((x) => x.piece && resolve(x.piece)).filter(Boolean) });
-    }
-    for (const kind of ["rail", "hinge"]) {
-      const j = p.game?.[kind];
-      if (j) out.push({ kind, side: j.side, range: [...j.range], value: j.value, sources: [] });
-    }
-    for (const r of p.mated?.rules ?? []) {
-      const sources = r.ends.flatMap((x) => {
-        const piece = x instanceof Piece ? x : x?.piece;
-        return typeof x === "string" ? [x] : piece ? [resolve(piece)] : [];
-      });
-      out.push({ kind: r.kind, name: r.name, range: r.range?.slice(), value: p.mated.values[r.name], sources });
-    }
-    if (p.parent?.shell) out.push(...explain(p.parent, name));
-    return out;
-  };
-  const visit = (roots, fn) => K.glance(() => {
-    const paths = new Map(K.everyPiece(K.roots()).map(([p, path]) => [p, path.join(".")]));
-    const seen = new Set(), name = (x) => paths.get(x) ?? x?.name;
-    const walk = (p) => {
-      if (!(p instanceof Piece)) throw new Error("design expects parts or part names");
-      if (seen.has(p) || p.hidden) return;
-      seen.add(p);
-      if (!p.shell && !(p.kind === "group" && p.name === "pair")) fn(p, name);
-      if (p.kind === "group") p.kids.forEach(walk);
-    };
-    roots.forEach(walk);
-  });
-  K.design = (roots) => {
-    const parts = [];
-    visit(roots, (p, name) => {
-      const s = p.spec;
-      const size = p.kind === "box" ? [...s.size] : undefined;
-      let parent = p.parent;
-      while (parent?.shell || parent?.kind === "group" && parent.name === "pair") parent = parent.parent;
-      parts.push({ path: name(p), parent: name(parent), kind: p.kind, size, relations: explain(p, name) });
-    });
-    return { parts };
-  };
-  K.dependents = (roots, options = {}) => {
-    K.options(options, ["deep"], "dependents");
-    const { parts } = K.design(K.roots()), edges = new Map();
-    for (const { path, relations } of parts) {
-      for (const { sources } of relations) for (const source of sources) {
-        if (!edges.has(source)) edges.set(source, new Set());
-        edges.get(source).add(path);
-      }
-    }
-    const input = new Set(K.design(roots).parts.map((p) => p.path));
-    const reached = new Set(input), pending = [...input];
-    for (const name of pending) for (const item of edges.get(name) ?? []) if (!reached.has(item)) {
-      reached.add(item);
-      if (options.deep !== false) pending.push(item);
-    }
-    return [...reached].filter((name) => !input.has(name));
-  };
-  K.checkDesign = (roots) => {
-    const issues = [];
-    let checked = 0;
-    visit(roots, (p, name) => {
-      for (const { kind, measure } of rules.get(p) ?? []) if (measure) {
-        checked++;
-        const error = measure(p);
-        if (!Number.isFinite(error) || error > 1e-6) issues.push({ path: name(p), kind, error });
-      }
-    });
-    return { ok: !issues.length, checked, issues };
-  };
-  K.roomError = (p, f, size, exact) => {
-    const value = p.game?.rail?.value ?? p.game?.hinge?.value;
-    const rest = value ? Fr.then(p.parent?.world() ?? Fr.ID, K.jointFrame(p, p.local(), -value)) : p.world();
-    const local = Fr.then(Fr.inv(f), rest);
-    return Math.max(0, ...Fr.ID.m.flatMap((axis, i) => [axis, V.mul(axis, -1)].map((d) => {
-      const delta = V.dot(local.t, d) + local.s * p.sup(Fr.dirBack(local, d)) - size[i] / 2;
-      return exact ? Math.abs(delta) : delta;
-    })));
-  };
+  const { Piece, Spot, Point } = K;
+  const recipes = new WeakMap(), pivots = new WeakMap();
+  (K.keyed ??= []).push(pivots);
   const length = (factor) => (x) => {
     const convert = (v) => {
       if (!Number.isFinite(v)) throw new Error("Length requires a finite number");
@@ -9340,164 +12286,279 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   };
   API.mm = length(1000);
   API.cm = length(100);
-  K.dim = (v, name, zero = false) => {
-    if (!Number.isFinite(v) || (zero ? v < 0 : v <= 0)) throw new Error(name + " must be " + (zero ? "nonnegative" : "positive") + " meters");
-    return v;
-  };
-  K.dims = (size, n, name) => {
-    if (!Array.isArray(size) || size.length !== n) throw new Error(name + " requires " + n + " dimensions");
-    return Array.from(size, (x) => K.dim(x, name));
-  };
-  K.options = (o, keys, who) => {
-    if (!o || !K.record(o)) throw new Error(who + " expects named options");
-    for (const key of Object.keys(o)) if (!keys.includes(key)) throw new Error(who + " does not recognize " + key + ". Options: " + keys.join(", "));
-  };
-  K.specArgs = (args, fallback) => {
-    const name = typeof args[0] === "string" ? args.shift() : fallback;
-    if (!name.trim()) throw new Error(fallback + " requires a nonempty name");
-    return [name, ...args];
-  };
-  K.define = (make, defaults) => {
+
+  K.markRecipe = (x, more) => { recipes.set(x, more); return x; };
+  K.recipeOf = (x) => (typeof x === "function" || x !== null && typeof x === "object" ? recipes.get(x) : undefined);
+  K.define = (make, defaults, title) => {
     const base = { ...defaults };
     const fn = (...args) => {
       const head = typeof args[0] === "string" ? [args.shift()] : [];
       return make(...head, { ...base, ...args[0] });
     };
-    return Object.assign(fn, { derive: (o) => K.define(make, { ...base, ...o }) });
+    Object.defineProperty(fn, "derive", { value: (o) => K.define(make, { ...base, ...o }, title), configurable: true });
+    return K.markRecipe(fn, { make, title, defaults: base });
   };
   API.recipe = (make, defaults = {}) => {
     if (typeof make !== "function") throw new Error("recipe requires a factory");
-    return K.define(make, defaults);
+    return K.define(make, defaults, "recipe");
+  };
+  const FITS = {
+    box: ({ width, height, depth }) => ({ size: [width, height, depth] }),
+    ball: ({ width, height, depth }) => ({ radius: [width / 2, height / 2, depth / 2] }),
+    cyl: ({ width, height, depth }) => ({ radius: Math.min(width, depth) / 2, height }),
+  };
+  Object.assign(FITS, { frame: FITS.box, tray: FITS.box, shell: FITS.box, cone: FITS.cyl });
+  K.fitRecipe = (target, { title }, words) => {
+    if (["beam", "post", "rod"].includes(title)) throw new Error("A " + title + " recipe spans two places. Use .between(a, b) or .support(at)");
+    return target(FITS[title] ? FITS[title](words) : words);
+  };
+  K.constructors.push(() => K.constructors.push(() => {
+    for (const title of ["box", "ball", "cyl", "cone", "rod", "torus", "lathe", "plate", "slab", "limb", "tube", "ribbon", "sweep", "strip", "layout"]) {
+      const make = API[title];
+      if (typeof make === "function" && !make.define) Object.defineProperty(make, "define", { value: (o) => K.define(API[title], o, title) });
+    }
+  }));
+  API.kindOf = (x) => {
+    if (x === API.ground) return "face";
+    if (x instanceof Piece) return "piece";
+    if (x instanceof K.Room) return "region";
+    if (x instanceof K.Path || K.isContour(x)) return "path";
+    if (x instanceof K.Pattern) return "pattern";
+    if (K.recipeOf(x) || K.factoryModel(x) || K.sectionOf(x)) return "recipe";
+    if (x !== null && typeof x === "object" && x.axis instanceof K.Line && typeof x.name === "string") return "port";
+    if (x instanceof Spot || x instanceof Point) return K.isFace(x) ? "face" : "anchor";
+    return undefined;
+  };
+
+  const inHost = (host, ref) => {
+    let q = ref.piece;
+    while (q && q !== host) q = q.parent;
+    if (!q) throw new Error("Port endpoints must belong to " + K.say(host));
   };
   Piece.prototype.port = function (name, target) {
     if (typeof name !== "string" || !name.trim()) throw new Error("A port requires a name");
     const table = pivots.get(this) ?? new Map();
     if (target === undefined) {
-      if (!table.has(name)) throw new Error(K.say(this) + " has no port named " + name);
+      if (!table.has(name)) throw new Error(K.say(this) + " has no port named " + name + (table.size ? ". Available: " + [...table.keys()].join(", ") : ""));
       return table.get(name);
     }
     if (table.has(name)) throw new Error("Duplicate port: " + name);
+    K.options(target, ["axis", "seat"], "port");
     const { axis, seat } = target;
     if (!(axis instanceof K.Line) || !(seat instanceof Spot)) throw new Error("A pivot port needs an axis and a seat");
-    for (const ref of [axis, seat]) {
-      let q = ref.piece;
-      while (q && q !== this) q = q.parent;
-      if (!q) throw new Error("Port endpoints must belong to " + K.say(this));
-    }
-    table.set(name, Object.freeze({ name, axis, seat }));
+    for (const ref of [axis, seat]) inHost(this, ref);
+    const port = Object.freeze({ name, axis, seat });
+    table.set(name, port);
     pivots.set(this, table);
-    return K.designRule(this, "port", { name }, [axis, seat]);
+    K.relate(this, "port", { name }, { ends: [axis, seat] });
+    return this;
+  };
+  K.law("port", { plain: true });
+  K.portsOf = (p) => [...(pivots.get(p)?.values() ?? [])];
+  const asPort = (x) => {
+    if (!(x instanceof Piece)) return x;
+    let core = x;
+    while (core.husk) core = core.kids[0];
+    return { axis: x.axis, face: core.kind === "cylinder" || core.path };
   };
   API.hinge = (name, still, moving, { seat, ...o } = {}) => {
-    const asPair = (x) => {
-      if (!(x instanceof Piece)) return x;
-      let core = x;
-      while (core.shell) core = core.kids[0];
-      return { axis: x.axis, face: core.kind === "cylinder" || core.path };
-    };
-    const a = asPair(still), b = asPair(moving);
-    const fixedFace = a.face ? still.tip : a.seat, movingFace = b.face ? moving.root : b.seat;
-    const faces = seat ?? (fixedFace && movingFace ? [fixedFace, movingFace] : undefined);
+    const a = asPort(still), b = asPort(moving);
+    const fixedFace = a.face ? still.tip : a.seat, movingFace = b.face ? moving.root : b.seat, faces = seat ?? (fixedFace && movingFace ? [fixedFace, movingFace] : undefined);
     return { ...o, name, hinge: [b.axis ?? b, a.axis ?? a], ...(faces && { seat: [faces[1], faces[0]] }) };
   };
+  API.slide = (name, still, moving, o = {}) => {
+    const a = asPort(still), b = asPort(moving);
+    return { ...o, name, rail: [b.axis ?? b, a.axis ?? a] };
+  };
+  const json = (data) => JSON.parse(JSON.stringify(data, (_, v) => (v instanceof Piece ? v.name : v instanceof Spot || v instanceof Point ? K.labelOf(v) : typeof v === "number" ? +v.toFixed(9) : v)));
+  const nameIn = (name) => (q) => name(K.inner(q)[0] ?? q) ?? q.name;
+  const anchorsIn = (x, out = []) => {
+    if (x instanceof K.Anchor) out.push(x);
+    else if (Array.isArray(x)) x.forEach((y) => anchorsIn(y, out));
+    else if (x !== null && typeof x === "object" && !(x instanceof Piece) && K.plainData(x)) Object.values(x).forEach((y) => anchorsIn(y, out));
+    return out;
+  };
+  const QUIET = ["cell", "space", "point", "foot-of"];
+  const origins = K.originsOf = (p) => {
+    const refs = [...K.relations(p).map((op) => op.refs), p.placing?.args[0], p.raw?.filter((x) => !Array.isArray(x))], at = K.memberOf(p), cells = new Set();
+    const walk = (c) => { if (cells.has(c) || c.piece) return; cells.add(c); K.nodesOf(c.refs).forEach((n) => { if (n instanceof K.Cell) walk(n); }); };
+    for (const n of K.nodesOf(refs)) if (n instanceof K.Cell) walk(n);
+    if (at) walk(at.cell);
+    return { cells: [...cells].filter((c) => !QUIET.includes(c.kind)), anchors: [...anchorsIn(refs), ...(at ? [{ cell: at.cell, index: at.index }] : [])] };
+  };
+  K.tellCell = (cell) => {
+    try {
+      return json({ ...cell.data, ...cell.law.tell?.(cell.value, cell) });
+    } catch (e) { return { ...json(cell.data), unresolved: String(e.message ?? e) }; }
+  };
+  const explain = K.explain = (p, name) => {
+    const resolve = nameIn(name), sourcesIn = (refs) => [...new Set(K.sourcesOf(refs).filter((q) => q !== p).map(resolve))];
+    const out = K.relations(p).map((op) => ({ kind: op.law.as ?? op.kind, ...K.tellCell(op), sources: sourcesIn(op.refs) }));
+    if (K.sealed(p)) return out;
+    const { cells, anchors } = origins(p);
+    for (const c of cells) {
+      const own = anchors.find((a) => (a.cell ?? K.cellOf(a)) === c);
+      out.push({ kind: c.law.as ?? c.kind, ...K.tellCell(c), ...(own && { index: own.index, of: (c.value.items ?? []).length || undefined }), sources: sourcesIn(c.refs) });
+    }
+    if (p.placement && !p.base) out.push({ kind: p.placement, ...json(p.placementData), sources: [] });
+    if (p.base) out.push({ kind: p.wiring ? "connect" : p.placement ?? "place", ...(p.wiring && { socket: p.wiring.name }), ...json(p.placementData ?? {}), sources: [resolve(p.base)] });
+    if (p.raw?.some((x) => x instanceof Spot)) {
+      const pts = p.raw.filter((x) => x instanceof Spot);
+      out.push({ kind: "path", along: pts.map((x) => x.end ?? null), sources: sourcesIn(pts) });
+    }
+    for (const kind of ["rail", "hinge"]) {
+      const j = p.game?.[kind];
+      if (j) out.push({ kind, side: j.side, range: [...j.range], value: j.value, sources: [] });
+    }
+    for (const r of p.mated?.rules ?? []) {
+      const sources = r.ends.flatMap((x) => (typeof x === "string" ? [x] : x instanceof Piece ? [resolve(x)] : x?.piece ? [resolve(x.piece)] : []));
+      out.push({ kind: r.kind, name: r.name, range: r.range?.slice(), value: p.mated.values[r.name], sources });
+    }
+    if (p.parent?.husk) out.push(...explain(p.parent, name));
+    return out;
+  };
+  K.visitParts = (roots, fn) => K.glance(() => {
+    const paths = new Map(K.everyPiece(K.roots()).map(([p, path]) => [p, path.join(".")]));
+    const seen = new Set(), name = (x) => paths.get(x) ?? x?.name;
+    const walk = (p) => {
+      if (!(p instanceof Piece)) throw new Error("design expects parts or part names");
+      if (seen.has(p) || p.hidden) return;
+      seen.add(p);
+      if (!p.husk && !(p.kind === "group" && p.name === "pair")) fn(p, name);
+      if (p.kind === "group") p.kids.forEach(walk);
+    };
+    roots.forEach(walk);
+    return name;
+  });
+  K.design = (roots) => {
+    const parts = [];
+    K.visitParts(roots, (p, name) => {
+      const c = K.core(p);
+      let parent = p.parent;
+      while (parent?.husk || parent?.kind === "group" && parent.name === "pair") parent = parent.parent;
+      parts.push({ path: name(p), parent: name(parent), kind: p.kind, size: c.kind === "box" ? [...c.spec.size] : undefined, key: p.key, revision: p.revision ?? 0, editable: K.controls(p), relations: explain(p, name) });
+    });
+    return { parts };
+  };
+  K.dependents = (roots, options = {}) => {
+    K.options(options, ["deep"], "dependents");
+    const { parts } = K.design(K.roots()), edges = new Map();
+    for (const { path, relations } of parts) for (const { sources } of relations) for (const source of sources) {
+      if (!edges.has(source)) edges.set(source, new Set());
+      edges.get(source).add(path);
+    }
+    const input = new Set(K.design(roots).parts.map((p) => p.path)), reached = new Set(input), pending = [...input];
+    for (const name of pending) for (const item of edges.get(name) ?? []) if (!reached.has(item)) {
+      reached.add(item);
+      if (options.deep !== false) pending.push(item);
+    }
+    return [...reached].filter((name) => !input.has(name));
+  };
+  K.jsonOf = json;
 })();
 
 "use strict";
 (() => {
-  const { V, Fr, Y, Z, WORDS, Spot, dim, dims, room, designRule } = K;
-  const faces = K.facesOfBox = ["left", "top", "front", "right", "bottom", "back"];
-  const axisOf = K.axisOfFace = (side) => {
-    if (!faces.includes(side)) throw new Error("Expected a box face, got " + side);
-    return faces.indexOf(side) % 3;
-  };
+  const { V, Fr, Y, Z, WORDS, Spot, Piece, dim, dims, room, relate } = K;
+  const axisOf = K.axisOfFace;
   const dir = (v, name) => {
     const a = K.vec(v, name);
     if (!(V.len(a) > 1e-9)) throw new Error(name + " must be nonzero");
     return V.norm(a);
   };
   API.region = (...args) => {
+    if (args[0] instanceof Piece) return room(new K.Cell("bounds", {}, { piece: args[0] }, { owner: args[0] }), { name: args[0].name });
     const [name, o] = K.specArgs(args, "region");
     K.options(o, ["size", "center", "up", "front"], "region");
-    const size = dims(o.size, 3, name), t = K.vec(o.center ?? [0, size[1] / 2, 0], "center");
-    const y = dir(o.up ?? Y, "up"), z = dir(o.front ?? Z, "front");
-    if (V.len(V.cross(y, z)) < 1e-6) throw new Error("region up and front must not be parallel");
-    return room({ ...Fr.ID, t, m: Fr.basis(y, z) }, size, { name, steps: [{ name }] });
+    const size = dims(o.size, 3, name), up = dir(o.up ?? Y, "up"), front = dir(o.front ?? Z, "front");
+    if (V.len(V.cross(up, front)) < 1e-6) throw new Error("region up and front must not be parallel");
+    return room(new K.Cell("region", { size, center: o.center && K.vec(o.center, "center"), up, front }), { name });
   };
   class Anchor extends Spot {
-    constructor(f, n, p, owner, radial) {
-      super(owner, n);
-      this.pose = owner ? Fr.then(Fr.inv(owner.world()), f) : f;
-      this.point = p;
-      this.radial = radial;
+    constructor(cell, index = 0, off = [0, 0, 0]) {
+      super(cell.owner ?? null, cell.value.items[index].n);
+      K.bindCell(this, cell);
+      Object.assign(this, { index, off3: off });
     }
     find(space) {
-      const f = this.piece ? Fr.then(this.piece.seen(space), this.pose) : this.pose;
-      const n = Fr.dir(f, this.d), m = Fr.ID.m.map((v) => Fr.dir(f, v));
-      return { p: Fr.point(f, this.point), n, m, t: K.tangent(n), who: this.piece };
+      const cell = K.cellOf(this), owner = cell.owner, unit = K.scaleOf(space ?? null), it = cell.at(unit, space ?? null).items[this.index];
+      if (!it) throw new Error("This " + cell.kind + " position no longer exists after the change");
+      const f = owner ? owner.seen(space ?? null) : Fr.ID, n = V.norm(Fr.dir(f, it.n)), k = owner ? unit / K.scaleOf(owner) : 1;
+      return { p: Fr.point(f, V.add(it.p, V.mul(this.off3, k))), n, m: (it.m ?? Fr.ID.m).map((v) => Fr.dir(f, v)), t: K.tangent(n), who: owner ?? null, radial: it.radial && Fr.dir(f, it.radial) };
     }
     slide(o) {
-      const a = Object.assign(Object.create(Anchor.prototype), this);
-      a.point = V.add(this.point, K.offset(o, () => 0, "anchor", this.d));
-      return a;
+      if (Object.values(o).some((v) => typeof v === "string")) throw new Error("Slide this position in meters; percentages need a face");
+      return new Anchor(K.cellOf(this), this.index, V.add(this.off3, K.offset(o, () => 0, "anchor", this.d)));
     }
-    turn() { throw new Error("Cannot turn a fixed anchor"); }
+    turn() { throw new Error("Cannot turn a fixed position"); }
+    get topology() { return { kind: K.cellOf(this).kind, index: this.index }; }
   }
   K.Anchor = Anchor;
+  K.law("point", {
+    fields: ["offsets"],
+    solve({ side, offsets }, { from }, { of }) {
+      const v = of(from), n = side === "center" ? Y : WORDS[side], half = V.mul(v.size, 0.5), at = side === "center" ? [0, 0, 0] : V.had(n, half);
+      const off = K.offset(offsets, (d) => Math.abs(V.dot(half, d)), "room", n);
+      return { items: [{ p: Fr.point(v.f, V.add(at, off)), n: Fr.dir(v.f, n), m: v.f.m }] };
+    },
+    face(x) {
+      const cell = K.cellOf(x), { side, offsets } = cell.data, owner = cell.owner, v = K.cellOf(cell.refs.from).at(1), s = owner ? K.scaleOf(owner) : 1;
+      if (side === "center") throw new Error("The center of a region is not a face");
+      const n = WORDS[side], axis = axisOf(side), [u, w] = [[2, 1], [0, 2], [0, 1]][axis], half = V.mul(v.size, 0.5), off = V.add(K.offset(offsets, (d) => Math.abs(V.dot(half, d)), "room", n), x.off3);
+      const lo = [-half[u] - off[u], -half[w] - off[w]].map((k) => k / s), hi = [half[u] - off[u], half[w] - off[w]].map((k) => k / s);
+      return { piece: owner ?? null, m: v.f.m, t: Fr.point(v.f, V.add(V.had(n, half), off)), axis, sign: n[axis], lo, hi, outline: [[hi[0], hi[1]], [lo[0], hi[1]], [lo[0], lo[1]], [hi[0], lo[1]]], flat: true, rect: true };
+    },
+  });
   K.roomPoint = (r, side, offsets) => {
-    const { f, size, meta } = K.regionData(r);
     if (side !== "center") axisOf(side);
-    const n = side === "center" ? Y : WORDS[side];
-    const p = side === "center" ? [0, 0, 0] : V.mul(V.had(n, size), 0.5);
-    const off = K.offset(offsets, (d) => Math.abs(V.dot(size, d)) / 2, "room", n);
-    return new Anchor(f, n, V.add(p, off), meta.owner);
+    return new Anchor(K.roomAfter(r, "point", { side, offsets: { ...offsets } }));
   };
-  K.faceData = (target) => {
-    if (target?.constructor !== Spot || !target.piece || target.end !== undefined || target.sky || target.turns.length || Object.keys(target.off).length) throw new Error("Use an original face like top.bottom");
-    const p = target.piece, n = target.d, axis = n.findIndex(Boolean);
-    if (axis < 0 || !(p.kind === "box" || p.kind === "cylinder" && axis === 1)) throw new Error("Expected a box face or flat cylinder end");
-    const f = p.world(), size = V.mul(p.extent, f.s);
-    if (p.kind === "cylinder") {
-      const r = (n[1] > 0 ? p.spec.r_top : p.spec.r) * f.s;
-      size[0] = r * 2 * p.stretch[0];
-      size[2] = r * 2 * p.stretch[2];
-    }
-    const t = Fr.point(f, V.add(V.flat(p.mid, n), V.mul(n, p.sup(n))));
-    const axes = axis === 1 ? [0, 2] : axis === 0 ? [2, 1] : [0, 1];
-    return { p, f: { ...f, s: 1, t }, n, axis, axes, size };
+  K.law("extrude", { fields: ["depth", "inset"], solve({ depth, inset = 0 }, { face }, { unit }) {
+    const it = K.faceOf(face), { f, size, mid } = K.faceFrame(it, unit), [u, v] = K.faceAxes(it), span = [0, 0, 0], at = [0, 0, 0];
+    span[it.axis] = Math.abs(depth);
+    at[it.axis] = it.sign * depth / 2;
+    [u, v].forEach((k, j) => { span[k] = dim(size[j] - 2 * inset, "region width"); at[k] = mid[j]; });
+    const normal = [0, 0, 0];
+    normal[it.axis] = it.sign;
+    return { f: { ...f, t: Fr.point(f, at) }, size: span, axis: it.axis, normal };
+  } });
+  Spot.prototype.region = function (depth, o = {}) {
+    K.options(o, ["inset"], "face region");
+    if (!Number.isFinite(depth) || !depth) throw new Error("A face region needs a depth in meters; negative depths go into the part");
+    return room(new K.Cell("extrude", { depth, inset: o.inset }, { face: this }, { owner: K.faceOf(this).piece }), {});
   };
-  K.fitMeasure = (f, size, meta, exact = false) => {
-    const ref = meta.owner ?? meta.refs?.[0];
-    const rel = ref && Fr.then(Fr.inv(ref.world()), f);
-    return (p) => {
-      const now = ref ? Fr.then(ref.world(), rel) : Fr.then(p.parent?.world() ?? Fr.ID, f);
-      return K.roomError(p, now, size, exact);
-    };
-  };
+
   const boards = new WeakMap();
   const specOf = K.panelSpec = (target, role) => {
     if (typeof target === "number") target = API.board(target);
     if (typeof target === "function" && !boards.has(target)) target = target();
-    if (target && K.record(target) && !boards.has(target)) target = API.board(target);
+    if (target && !(target instanceof Piece) && K.record(target) && !boards.has(target)) target = API.board(target);
     const spec = boards.get(target);
     if (!spec) throw new Error(role + " requires a board recipe, not an existing part");
     return { ...spec, name: spec.name ?? role };
   };
-  const build = K.makeBoard = (spec, size, axis) => {
-    const { name = "board", thick, up, overhang, ...opts } = spec;
-    const span = [...size];
-    if (thick > size[axis] + 1e-9) throw new Error(name + " exceeds the available thickness");
-    span[axis] = thick;
-    return designRule(API.box(name, { ...opts, size: span }), "board", { axis, thick, size: span });
+  const core = ({ name, thick, up, overhang, size, ...opts }) => opts;
+  const blank = K.blankBoard = (spec, size) => API.box(spec.name ?? "board", { ...core(spec), size });
+  K.resizeBox = (p, size) => {
+    const c = K.core(p), span = dims(size, 3, K.say(p) + " size");
+    if (c.kind !== "box") throw new Error(K.say(p) + " is not a resizable board");
+    if (c.spec.size.every((x, i) => x === span[i])) return;
+    const was = c.spec;
+    c.spec = { ...was, size: span };
+    if (c.born) c.born = { ...c.born, args: [span, c.born.args[1]] };
+    for (let g = p.stood; g; g = g.stood) if (g.spec === was) Object.assign(g, { spec: c.spec, born: c.born });
+    K.touch(p);
   };
+  K.law("board", { fields: ["thick", "size"], sizes: ["size"], take: ({ size: [w, thick, d] }) => ({ size: [w, d], thick }), apply: (p, { data: { size: [w, d], thick } }) => K.resizeBox(p, [w, thick, d]), measure: (p, { data: { size: [w, d], thick } }) => K.sizeChecks(p, [w, thick, d]) });
   const board = API.board = (...args) => {
     const [name, raw, extra] = K.specArgs(args, "board"), o = typeof raw === "number" ? { ...extra, thick: raw } : raw;
     if (extra && typeof raw !== "number") throw new Error("Pass a single board options object");
     const { size, ...other } = o ?? {};
-    const thick = dim(o?.thick, "board thickness");
-    const spec = { ...other, name: name === "board" ? undefined : name, thick };
+    const thick = dim(o?.thick, "board thickness"), spec = { ...other, name: name === "board" ? undefined : name, thick };
     if (size !== undefined) {
-      const [w, d] = dims(size, 2, "board size");
-      return build(spec, [w, thick, d], 1);
+      const [w, d] = dims(size, 2, "board size"), p = blank(spec, [w, thick, d]);
+      relate(p, "board", { thick, size: [w, d] });
+      return p;
     }
     const recipe = Object.freeze({
       thick,
@@ -9507,45 +12568,106 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       between: (a, b, options) => K.shelf(spec, a, b, options),
     });
     boards.set(recipe, spec);
-    return recipe;
+    return K.markRecipe(recipe, { make: board, title: "board", defaults: spec });
   };
   board.define = (o) => {
     if (o?.size !== undefined) throw new Error("board.define accepts thickness and style, not size");
-    const spec = specOf(board(o), "board");
-    const fn = K.define(board, o);
-    fn.derive = (patch) => board.define({ ...o, ...patch });
+    const spec = specOf(board(o), "board"), fn = K.define(board, o, "board");
+    Object.defineProperty(fn, "derive", { value: (patch) => board.define({ ...o, ...patch }) });
     boards.set(fn, { ...spec, name: undefined });
     return fn;
   };
-  K.fitTarget = (target, inner, axis, dimensions) => {
-    if (boards.has(target)) return build(boards.get(target), inner, axis ?? 1);
-    return typeof target === "function" ? target(dimensions) : target;
+
+  K.bodyIn = (p) => {
+    const q = p.kind === "group" && !K.sealed(p) ? p.kids.find((k) => K.groupSlot(k)?.name === "body") : undefined;
+    return q ? [q, q.local()] : [p, Fr.ID];
+  };
+  K.envelope = (p, s) => {
+    const own = K.relations(p).find((op) => op.law.envelope)?.law.envelope(p), [q, f] = K.bodyIn(p);
+    if (own || q === p) return { mid: own?.mid ?? p.mid, size: V.mul(own?.size ?? p.extent, s) };
+    const [hi, lo] = [1, -1].map((k) => Fr.ID.m.map((d) => V.dot(f.t, d) + k * f.s * q.sup(Fr.dirBack(f, V.mul(d, k)))));
+    return { mid: V.mix(lo, hi, 0.5), size: V.mul(V.sub(hi, lo), s) };
+  };
+  const spanOf = ({ data: { thick } }, { inner, axis }) => {
+    if (thick === undefined) return inner;
+    if (thick > inner[axis] + 1e-9) throw new Error("The board exceeds the available thickness: " + thick + " m in " + inner[axis] + " m");
+    return inner.map((x, i) => (i === axis ? thick : x));
+  };
+  const solve = ({ gap = 0 }, { room: r }, { space }) => {
+    const { f, size, axis = 1 } = K.roomIn(r, space), [inner, offset] = K.insetSize(size, gap, "fit");
+    return { f, inner, offset, axis, center: Fr.point(f, offset) };
+  };
+  const apply = (p, op) => {
+    const v = op.value;
+    if (op.data.thick !== undefined) return K.resizeBox(p, spanOf(op, v));
+    if (op.data.fills && op.ready) K.refill(p, op, K.sizeWords(v.inner));
+    op.ready = true;
+  };
+  const pose = (me, rough, op) => {
+    const { f, inner, offset } = op.value, { mid, size } = K.envelope(me, rough.s);
+    size.forEach((x, i) => {
+      if (!Number.isFinite(x) || x < 0 || x > inner[i] + 1e-9) throw new Error(K.say(me) + " does not fit in the cell: " + ["width", "height", "depth"][i] + " " + x + " m, available " + ["width", "height", "depth"][i] + " is only " + inner[i] + " m");
+    });
+    return Fr.then(f, { ...rough, t: V.sub(offset, Fr.point(rough, mid)) });
+  };
+  const tell = ({ inner, axis }, { data }) => ({ available: inner, ...(data.thick !== undefined && { axis }) });
+  const measure = (p, op) => {
+    const v = op.value;
+    return op.data.thick !== undefined ? K.roomChecks(p, { ...v.f, t: v.center }, spanOf(op, v), true) : K.roomChecks(p, v.f, K.roomIn(op.refs.room, p.parent).size, false, op.data.gap);
+  };
+  K.law("fit", { fields: ["gap", "thick"], solve, apply, pose, tell, measure, tied: ({ data }) => (data.fills ? ["size", "width", "height", "depth"] : data.thick === undefined ? [] : ["size"]) });
+  K.law("divider", { fields: ["thick"], solve, apply, pose, tell, measure, tied: ["size"], spread: (op, { thick }) => (thick === undefined ? [] : [[K.cellOf(op.refs.room).refs.from, { gap: thick }]]) });
+  K.fitRoom = (r, target, gap) => {
+    const meta = K.regionData(r), [inner] = K.insetSize(meta.size, gap, "fit"), words = K.sizeWords(inner);
+    if (boards.has(target)) {
+      const spec = specOf(target, "board"), axis = meta.meta.axis ?? 1, p = blank(spec, inner.map((x, i) => (i === axis ? Math.min(x, spec.thick) : x)));
+      relate(p, "fit", { gap, thick: spec.thick }, { room: r });
+      return p;
+    }
+    const recipe = K.recipeOf(target), make = recipe ? (now) => K.fitRecipe(target, recipe, now) : typeof target === "function" ? target : undefined, p = make ? make(words) : target;
+    if (!(p instanceof Piece)) throw new Error("fit expects a part. If using a function, return the part");
+    if (p.parent) throw new Error(K.say(p) + " already belongs to a group. Fit the group or fit before grouping");
+    if (p.nudges.length || p.guest) throw new Error(K.say(p) + " cannot be fitted with offsets or attachments. Use a standalone part");
+    p.open("fit into cell");
+    relate(p, "fit", { gap, fills: make ? true : undefined }, { room: r }, { make, ready: false });
+    K.glance(() => p.local());
+    return p;
   };
   K.divider = (r, spec, index, count, along) => {
-    const { f, size, meta } = K.regionData(r);
-    const p = build(spec, size, meta.axis);
-    const owner = meta.owner;
-    if (owner && meta.attach) {
+    const meta = K.regionData(r), owner = meta.meta.owner, p = blank(spec, meta.size);
+    relate(p, "divider", { along, index, count, thick: spec.thick }, { room: r });
+    if (owner && meta.meta.attach) {
       if (owner.ids || owner.held || K.sealed(owner)) throw new Error("Split the frame before assembling or rendering it");
-      const relative = Fr.then(Fr.inv(owner.world()), f);
-      p.place((me, rough) => Fr.then(relative, rough), "mount divider");
       K.touch(owner);
       owner.adopt([p], "divider");
-    } else r.fit(p);
-    return designRule(p, "divider", { along, index, count, thick: spec.thick, steps: meta.steps }, meta.refs, K.fitMeasure(f, size, meta, true));
+    }
+    return p;
   };
+  K.law("cover", {
+    fields: ["thick", "gap", "overhang"],
+    tied: ["size"],
+    solve({ thick, gap, overhang }, { face }, { space }) {
+      const unit = K.scaleOf(space), it = K.faceOf(face), { f, size, mid } = K.faceFrame(it, unit), [u, v] = K.faceAxes(it), span = [0, 0, 0], at = [0, 0, 0];
+      span[it.axis] = thick;
+      at[it.axis] = it.sign * (gap + thick / 2);
+      [u, v].forEach((k, j) => { span[k] = size[j] + 2 * overhang; at[k] = mid[j]; });
+      const g = it.piece ? { ...Fr.then(it.piece.seen(space), f), s: 1 } : f;
+      return { f: { ...g, t: Fr.point(g, at) }, span, axis: it.axis };
+    },
+    apply: (p, op) => K.resizeBox(p, op.value.span),
+    pose: (me, rough, op) => Fr.then(op.value.f, rough),
+    tell: ({ axis }) => ({ axis }),
+    measure: (p, op) => K.roomChecks(p, op.value.f, op.value.span, true),
+  });
   K.cover = (spec, face, options = {}) => {
     K.options(options, ["gap", "overhang"], "cover");
-    const { p, f, n, axis, size } = K.faceData(face);
-    const overhang = dim(options.overhang ?? spec.overhang ?? 0, "overhang", true), gap = dim(options.gap ?? 0, "gap", true);
-    const span = size.map((x, i) => i === axis ? spec.thick : x + 2 * overhang);
-    const pose = { ...f, t: Fr.point(f, V.mul(n, gap + spec.thick / 2)) };
-    const q = build(spec, span, axis).place((me, rough) => Fr.then(pose, rough), "cover face");
-    return designRule(q, "cover", { overhang, gap, axis }, [p], K.fitMeasure(pose, span, { owner: p }, true));
+    const overhang = dim(options.overhang ?? spec.overhang ?? 0, "overhang", true), gap = dim(options.gap ?? 0, "gap", true), p = blank(spec, [1, 1, 1]);
+    relate(p, "cover", { thick: spec.thick, overhang, gap }, { face });
+    return p;
   };
   K.shelf = (spec, a, b, options = {}) => {
-    const { align = "bottom", gap = 0 } = options;
-    const r = K.between(a, b, { gap });
+    K.options(options, ["align", "gap"], "board between");
+    const { align = "bottom", gap = 0 } = options, r = K.between(a, b, { gap });
     if (axisOf(align) === K.regionData(r).meta.axis) throw new Error("board align must be across the span");
     return r.face(align, spec.thick).fit(board(spec.name ?? "board", spec));
   };
@@ -9553,102 +12675,111 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
 
 "use strict";
 (() => {
-  const { V, Fr, Piece, X, Z, dims, dim, panelSpec, makeBoard, designRule } = K;
-  const placeBetween = ({ between, below, height, depth, gap = 0 }) => {
-    if (!Array.isArray(between) || between.length !== 2 || !between.every((p) => p instanceof Piece) || !(below instanceof Piece)) throw new Error("frame between requires two posts and below: top");
+  const { Fr, Piece, X, Z, dims, dim, panelSpec, relate } = K;
+  const SIDES = K.facesOfBox;
+  const posts = ({ height, depth, gap = 0 }, { between, below }, space) => {
     dim(gap, "frame gap", true);
-    const f = { ...below.world(), s: 1 };
+    const k = K.scaleOf(below) / K.scaleOf(space), f = { ...below.seen(space), s: 1 }, back = Fr.inv(f);
     const ends = between.map((leg) => {
-      const rel = Fr.then(Fr.inv(f), leg.world());
-      const half = (v) => rel.s * leg.sup(Fr.dirBack(rel, v));
+      const rel = Fr.then(back, leg.seen(space)), half = (v) => rel.s * leg.sup(Fr.dirBack(rel, v));
       return { lo: rel.t[0] - half([-1, 0, 0]), hi: rel.t[0] + half(X), front: rel.t[2] + half(Z) };
     }).sort((a, b) => a.lo - b.lo);
-    const [a, b] = ends, w = dim(b.lo - a.hi - gap * 2, "frame span");
-    const size = dims([w, height, depth], 3, "frame size");
-    const at = [(a.hi + b.lo) / 2, -below.sup([0, -1, 0]) * below.world().s - gap, Math.min(a.front, b.front) - depth / 2];
-    return { size, pose: { ...f, t: Fr.point(f, [at[0], at[1] - height, at[2]]) } };
+    const [a, b] = ends, size = dims([dim(b.lo - a.hi - gap * 2, "frame span"), height, depth], 3, "frame size");
+    return { size, f: { ...f, t: Fr.point(f, [(a.hi + b.lo) / 2, -below.sup([0, -1, 0]) * k - gap - height, Math.min(a.front, b.front) - depth / 2]) } };
   };
-  const attach = K.attachRooms = (host, get) => {
-    const resolve = (name) => {
-      const regions = get();
-      const info = Object.hasOwn(regions, name) ? regions[name] : undefined;
-      if (!info) throw new Error("Unknown region: " + name);
-      const f = host.world(), local = info.f;
-      const world = Fr.then(f, local);
-      return K.room({ ...world, s: 1 }, V.mul(info.size, world.s), { owner: host, name, refs: [host], attach: true, steps: [{ name }] });
-    };
+  const planned = (size, specs) => {
+    const w = (s) => specs[s]?.thick ?? 0, [width, height, depth] = size, walls = {};
+    const rise = dim(specs.bottom?.up ?? 0, "bottom up", true), over = dim(specs.top?.overhang ?? 0, "top overhang", true);
+    const cavity = dims([width - w("left") - w("right"), height - rise - w("bottom") - w("top"), depth - w("front") - w("back")], 3, "frame inside");
+    const mid = [(w("right") - w("left")) / 2, rise + w("bottom") + cavity[1] / 2, (w("back") - w("front")) / 2], sideH = height - w("top");
+    const put = (side, span, center) => { if (specs[side]) walls[side] = { span, center }; };
+    put("top", [width + over * 2, w("top"), depth + over * 2], [0, height - w("top") / 2, 0]);
+    for (const [side, s] of [["left", 1], ["right", -1]]) put(side, [w(side), sideH, depth], [s * (width - w(side)) / 2, sideH / 2, 0]);
+    put("bottom", [cavity[0], w("bottom"), depth], [mid[0], rise + w("bottom") / 2, 0]);
+    for (const [side, s] of [["front", 1], ["back", -1]]) put(side, [cavity[0], cavity[1], w(side)], [mid[0], mid[1], s * (depth - w(side)) / 2]);
+    return { size, walls, rise, over, spaces: { inside: { size: cavity, f: { ...Fr.ID, t: mid } } } };
+  };
+  K.law("frame", {
+    fields: ["size", "height", "depth", "gap", "walls"],
+    fixed: { sides: "the set of walls" },
+    solve(o, refs, { space }) {
+      const spot = refs.between ? posts(o, refs, space) : { size: o.size };
+      return { ...planned(spot.size, o.walls), f: spot.f };
+    },
+    pose: (me, rough, { value: { f } }) => (f ? Fr.then(f, rough) : K.origin.rest(me, rough)),
+    tell: ({ size, walls, rise, over, spaces }) => ({ size, inside: spaces.inside.size, walls: Object.keys(walls), rise, overhang: over }),
+    measure: (p, { value: { spaces } }) => [["left", "right"], ["top", "bottom"], ["front", "back"]].flatMap(([a, b], i) => {
+      if (!p.walls[a] || !p.walls[b]) return [];
+      const at = (side, s) => { const w = p.walls[side], f = w.local(); return f.t[i] + s * f.s * w.sup(Fr.dirBack(f, Fr.ID.m[i].map((x) => x * s))); };
+      const expected = spaces.inside.size[i], actual = at(a, -1) - at(b, 1);
+      return [{ what: "inside " + ["width", "height", "depth"][i], expected, actual, error: Math.abs(actual - expected), unit: "m" }];
+    }),
+    merge: (data, change) => ({ ...data, ...change, ...(change.walls && { walls: Object.fromEntries(Object.entries({ ...data.walls, ...change.walls }).map(([k, w]) => [k, { ...data.walls[k], ...(typeof w === "number" ? { thick: w } : w) }])) }) }),
+  });
+  K.law("wall", {
+    tied: ["size"],
+    solve: ({ side }, { frame }, { of }) => of(frame).walls[side],
+    apply: (p, op) => K.resizeBox(p, op.value.span),
+    pose: (me, rough, op) => ({ ...rough, t: op.value.center }),
+    tell: ({ span }, { refs, data }) => ({ thick: refs.frame.data.walls[data.side].thick, size: span }),
+    measure: (p, { value: { span, center } }) => K.roomChecks(p, { ...Fr.ID, t: center }, span, true),
+  });
+  K.openSpaces = (host, cell) => {
+    const resolve = (name) => K.room(new K.Cell("space", { name }, { host: cell }, { owner: host }), { name, attach: true });
     Object.defineProperties(host, {
-      region: { value: resolve },
-      wall: { value: (side) => {
-        if (!host.walls || !K.facesOfBox.includes(side) || !host.walls[side]) throw new Error("No wall on " + side);
+      region: { value: resolve, configurable: true },
+      inside: { get: () => resolve("inside"), configurable: true },
+      wall: { configurable: true, value: (side) => {
+        if (!host.walls || !SIDES.includes(side) || !host.walls[side]) throw new Error("No wall on " + side);
         return host.walls[side];
-      } },
-      inside: { get() {
-        const fn = Piece.prototype.inside.bind(host);
-        const keys = ["width", "height", "depth", "size", "center", "name", "border", "split", "face", "fit", "inset", "avoid", "grid", "at", "named", "fill"];
-        for (const key of keys) Object.defineProperty(fn, key, { get() {
-          const r = resolve("inside"), v = r[key];
-          return typeof v === "function" ? v.bind(r) : v;
-        } });
-        return fn;
       } },
     });
     return host;
   };
   const frame = API.frame = (...args) => {
     const [name, o] = K.specArgs(args, "frame");
-    K.options(o, ["size", "height", "depth", "between", "below", "gap", ...K.facesOfBox, "mat", "tags", "key", "float", "through"], "frame");
-    if (o.size !== undefined && [o.between, o.height, o.depth, o.gap, o.below].some((x) => x !== undefined)) throw new Error("Use either frame size or between, below, height and depth");
-    const { size, pose } = o.size === undefined ? placeBetween(o) : { size: dims(o.size, 3, "frame size") };
-    const walls = {}, specs = {};
-    for (const side of K.facesOfBox) if (o[side] != null && o[side] !== false) specs[side] = panelSpec(o[side], side);
-    if (!Object.keys(specs).length) throw new Error("A frame requires at least one board");
-    const w = (s) => specs[s]?.thick ?? 0;
-    const [width, height, depth] = size;
-    const rise = dim(specs.bottom?.up ?? 0, "bottom up", true), over = dim(specs.top?.overhang ?? 0, "top overhang", true);
-    const cavity = dims([width - w("left") - w("right"), height - rise - w("bottom") - w("top"), depth - w("front") - w("back")], 3, name + " inside");
-    const mid = [(w("right") - w("left")) / 2, rise + w("bottom") + cavity[1] / 2, (w("back") - w("front")) / 2];
-    const place = (side, span, center) => {
-      const spec = specs[side];
-      if (!spec) return;
-      const axis = K.axisOfFace(side);
-      const part = makeBoard(spec, span, axis).center(center);
-      walls[side] = designRule(part, "wall", { side, span, center }, [], (p) => K.roomError(p, Fr.then(p.parent.world(), { ...Fr.ID, t: center }), span, true));
-    };
-    place("top", [width + over * 2, w("top"), depth + over * 2], [0, height - w("top") / 2, 0]);
-    const sideH = height - w("top");
-    for (const [side, s] of [["left", 1], ["right", -1]]) place(side, [w(side), sideH, depth], [s * (width - w(side)) / 2, sideH / 2, 0]);
-    place("bottom", [cavity[0], w("bottom"), depth], [mid[0], rise + w("bottom") / 2, 0]);
-    for (const [side, s] of [["front", 1], ["back", -1]]) place(side, [cavity[0], cavity[1], w(side)], [mid[0], mid[1], s * (depth - w(side)) / 2]);
-    const { key, tags, mat, float, through } = o;
-    const host = API.group(name, Object.values(walls), { key, tags, mat, float, through });
-    if (pose) host.place((me, rough) => Fr.then(pose, rough), "span posts");
-    const inside = { size: cavity, f: { ...Fr.ID, t: mid } };
-    attach(host, () => ({ inside }));
-    Object.defineProperty(host, "walls", { value: Object.freeze(walls) });
-    return designRule(host, "frame", { size, inside: cavity, walls: Object.keys(walls), rise, overhang: over }, [...(o.between ?? []), o.below]);
+    K.options(o, ["size", "height", "depth", "between", "below", "gap", ...SIDES, "mat", "tags", "key", "float", "through"], "frame");
+    const { between, below, height, depth, gap, size } = o;
+    if (size !== undefined && [between, height, depth, gap, below].some((x) => x !== undefined)) throw new Error("Use either frame size or between, below, height and depth");
+    if (size === undefined && (!Array.isArray(between) || between.length !== 2 || !between.every((p) => p instanceof Piece) || !(below instanceof Piece))) throw new Error("frame between requires two posts and below: top");
+    const specs = {}, walls = {}, parts = {};
+    for (const side of SIDES) if (o[side] != null && o[side] !== false) specs[side] = panelSpec(o[side], side);
+    const sides = Object.keys(specs);
+    if (!sides.length) throw new Error("A frame requires at least one board");
+    for (const side of sides) {
+      const { thick, up, overhang } = specs[side];
+      walls[side] = JSON.parse(JSON.stringify({ thick, up, overhang }));
+    }
+    const data = size ? { size: dims(size, 3, "frame size"), walls } : { height, depth, gap: gap ?? 0, walls };
+    const order = ["top", "left", "right", "bottom", "front", "back"].filter((side) => specs[side]);
+    for (const side of order) parts[side] = K.blankBoard(specs[side], [0, 1, 2].map((i) => (i === K.axisOfFace(side) ? specs[side].thick : 1)));
+    const { key, tags, mat, float, through } = o, host = API.group(name, order.map((side) => parts[side]), { key, tags, mat, float, through });
+    Object.defineProperty(host, "walls", { configurable: true, value: Object.freeze(parts) });
+    const op = relate(host, "frame", data, size ? {} : { between: [...between], below }, { still: !!size, owner: host });
+    for (const side of order) relate(parts[side], "wall", { side }, { frame: op });
+    return K.openSpaces(host, op);
   };
   const tray = API.tray = (...args) => {
     const [name, o] = K.specArgs(args, "tray");
+    K.options(o, ["wall", "bottom", "front", "size", "mat", "tags", "key", "float", "through"], "tray");
     const { wall, bottom = wall, front = wall, size, ...rest } = o;
     const build = ({ width, height, depth }) => frame(name, { ...rest, size: [width, height, depth], left: wall, right: wall, back: wall, bottom, front });
     if (!size) return build;
     const [width, height, depth] = dims(size, 3, "tray size");
     return build({ width, height, depth });
   };
-  API.shell = (...args) => {
-    const [name, { wall, open = "top", ...o }] = K.specArgs(args, "shell");
-    const skip = [].concat(open);
+  const shell = API.shell = (...args) => {
+    const [name, { wall, open = "top", ...o }] = K.specArgs(args, "shell"), skip = [].concat(open);
     skip.forEach(K.axisOfFace);
-    const walls = Object.fromEntries(K.facesOfBox.filter((k) => !skip.includes(k)).map((k) => [k, wall]));
-    return frame(name, { ...walls, ...o });
+    return frame(name, { ...Object.fromEntries(SIDES.filter((k) => !skip.includes(k)).map((k) => [k, wall])), ...o });
   };
-  for (const make of [frame, tray, API.shell]) make.define = (o) => K.define(make, o);
+  for (const [title, make] of Object.entries({ frame, tray, shell })) make.define = (o) => K.define(make, o, title);
+  K.sizeable = (p) => K.relations(p).find((op) => ["frame", "layout"].includes(op.kind) && op.data.size);
 })();
 
 "use strict";
 (() => {
-  const { V, Fr, Y, Z, Spot, Piece, dim, dims, designRule } = K;
+  const { V, Fr, X, Y, Z, Piece, dim, dims, signed, relate } = K;
   const unit = (d, label) => {
     if (!Array.isArray(d) || d.length !== 3 || !d.every(Number.isFinite) || V.len(d) < 1e-8) throw new Error(label + " requires a nonzero direction");
     return V.norm(d);
@@ -9656,111 +12787,144 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
   const at = (x, space) => {
     if (x === API.ground) throw new Error("ground is a plane; use support(at, { to: ground })");
     if (x == null) throw new Error("Missing span endpoint");
-    return K.spot(x, "mid0").find(space).p;
+    return K.steady(K.spot(x, "mid0"), space).p;
   };
-  const groundAt = (target, space) => {
-    if (target === API.ground || typeof target === "number") return target === API.ground ? 0 : dimSigned(target, "support elevation");
-    if (!(target instanceof Spot)) throw new Error("Support requires ground, an elevation or a horizontal face");
-    const face = target.find(space);
-    if (Math.abs(face.n[1]) < 0.999999) throw new Error("Support needs a horizontal plane");
-    return face.p[1];
-  };
-  const dimSigned = (v, name) => {
-    if (!Number.isFinite(v)) throw new Error(name + " must be finite");
-    return v;
-  };
-  const endpoints = (a, b, o, space) => {
-    const from = at(a, space), to = at(b, space);
-    const y = unit(V.sub(to, from), "Span"), trim = o.trim ?? 0;
+  const trimmed = (trim = 0) => {
     if (Array.isArray(trim) && trim.length !== 2) throw new Error("trim expects a length or a pair");
-    const [left, right] = Array.isArray(trim) ? trim : [trim, trim];
-    const start = V.add(from, V.mul(y, dimSigned(left, "trim")));
-    const end = V.sub(to, V.mul(y, dimSigned(right, "trim")));
-    const length = dim(V.dot(y, V.sub(end, start)), "span after trim");
-    let front = o.front ?? (Math.abs(y[1]) > 0.98 ? Z : Y);
-    if (o.below) {
-      if (!(o.below instanceof Piece) || Math.abs(y[1]) > 1e-6) throw new Error("below requires a horizontal beam and a top piece");
-      const underside = o.below.bottom.find(space);
+    return (Array.isArray(trim) ? trim : [trim, trim]).map((v) => signed(v, "trim"));
+  };
+  const faced = (o, room, space) => {
+    const { f, size, axis: i, way } = K.roomIn(room, space), c = o.offset ? K.offset(o.offset, () => 0, "span offset") : [0, 0, 0];
+    if (o.align) {
+      const j = K.axisOfFace(o.align);
+      if (i === j) throw new Error("Span alignment must be across its length");
+      const reach = o.section ? o.section[j === (i === 1 ? 2 : 1) ? 1 : 0] / 2 : Math.max(o.radius, o.top ?? 0);
+      c[j] += K.WORDS[o.align][j] * (size[j] / 2 - reach - dim(o.gap ?? 0, "gap", true));
+    }
+    if (c[i]) throw new Error("Span offset cannot change the length");
+    const end = (s) => Fr.point(f, c.map((x, j) => (j === i ? s * size[i] * way / 2 : x)));
+    return [end(-1), end(1), Fr.dir(f, i === 1 ? Z : Y)];
+  };
+  const endpoints = (o, { a, b, below, room }, space) => {
+    const [from, to, up] = room ? faced(o, room, space) : [at(a, space), at(b, space)];
+    const y = unit(V.sub(to, from), "Span"), [left, right] = trimmed(o.trim);
+    const start = V.add(from, V.mul(y, left)), end = V.sub(to, V.mul(y, right)), length = dim(V.dot(y, V.sub(end, start)), "span after trim");
+    let front = o.front ?? up ?? (Math.abs(y[1]) > 0.98 ? Z : Y);
+    if (below) {
+      if (!(below instanceof Piece) || Math.abs(y[1]) > 1e-6) throw new Error("below requires a horizontal beam and a top piece");
+      const underside = below.bottom.find(space);
       if (Math.abs(underside.n[1]) < 0.999999) throw new Error("below requires a horizontal bottom");
       start[1] = end[1] = underside.p[1] - o.section[1] / 2 - dim(o.gap ?? 0, "beam gap", true);
       front = Y;
     }
-    const roll = dimSigned(o.spin ?? 0, "spin");
     const z = V.flat(unit(front, "front"), y);
     if (V.len(z) < 1e-7) throw new Error("Span front must not be parallel to its axis");
-    const m = Fr.basis(y, V.turn(z, y, roll));
-    return { start, end, length, m };
+    return { start, end, length, m: Fr.basis(y, V.turn(z, y, signed(o.spin ?? 0, "spin"))) };
   };
-  const support = (anchor, o, space) => {
-    const { splay = 0, sink = 0, to = API.ground } = o;
+  const plane = (to, space) => {
+    if (to === undefined || to === API.ground) return { p: [0, 0, 0], n: Y, level: true };
+    if (typeof to === "number") return { p: [0, signed(to, "support elevation"), 0], n: Y, level: true };
+    if (to instanceof K.Room) throw new Error("Choose a side of the region: support(at, { to: region.at(\"bottom\") })");
+    const body = to instanceof Piece, face = body ? null : K.faceOf(to), piece = body ? to : face.piece, f = piece ? piece.seen(space) : Fr.ID;
+    if (body || !face.flat) return { body: piece, f, n: body ? null : V.norm(Fr.dir(f, K.faceNormal(face))) };
+    return { p: Fr.point(f, face.t), n: V.norm(Fr.dir(f, K.faceNormal(face))) };
+  };
+  const support = (o, { at: anchor, to }, space) => {
+    const { splay = 0, sink = 0, along } = o;
     if (!Number.isFinite(splay) || Math.abs(splay) >= 90) throw new Error("splay must be between -90 and 90 degrees");
-    const end = V.add(at(anchor, space), [0, dim(sink, "sink", true), 0]);
-    const floor = groundAt(to, space);
-    const basis = anchor instanceof Spot ? anchor.find(space).m : Fr.ID.m;
-    const outward = o.outward ?? (anchor.radial && Fr.app(basis, anchor.radial));
+    const spot = K.spot(anchor, "mid0"), a = spot.find(space), goal = plane(o.to ?? to, space);
+    const down = along === undefined ? (!goal.n || Math.abs(goal.n[1]) > 0.5 ? [0, -1, 0] : V.mul(goal.n, -1)) : along === "normal" ? V.norm(a.n) : unit(K.WORDS[along] ?? along, "support along"), up = V.mul(down, -1);
+    const end = V.add(a.p, V.mul(up, dim(sink, "sink", true))), outward = o.outward ?? a.radial;
     if (splay && !outward) throw new Error("splay needs a ring/corner anchor or an explicit outward direction");
-    const d = unit(V.flat(outward ?? Z, Y), "outward");
-    const y = V.sub(V.mul(Y, API.cosd(splay)), V.mul(d, API.sind(splay)));
-    const m = Fr.basis(y, Math.abs(basis[2][1]) < 0.99 ? basis[2] : Z);
-    const sole = o.section ? (Math.abs(m[0][1]) * o.section[0] + Math.abs(m[2][1]) * o.section[1]) / 2 : o.radius * Math.abs(API.sind(splay));
-    const length = dim((end[1] - floor - sole) / y[1], "support length");
-    return { start: V.sub(end, V.mul(y, length)), end, length, m, floor };
+    const side = V.flat(outward ?? a.m[2], up), d = splay ? unit(side, "outward") : X;
+    const y = V.sub(V.mul(up, API.cosd(splay)), V.mul(d, API.sind(splay))), front = a.m[2];
+    const m = Fr.basis(y, Math.abs(V.dot(front, y)) < 0.99 ? front : Math.abs(y[2]) < 0.9 ? Z : X);
+    let hit = goal;
+    if (goal.body) {
+      const from = Fr.pointBack(goal.f, end), ray = V.norm(Fr.dirBack(goal.f, V.mul(y, -1))), [h] = K.castOn(goal.body, [[...from, ...ray]]);
+      if (!h) throw new Error("This support never reaches " + K.say(goal.body) + ". Move the anchor or set along");
+      hit = { p: Fr.point(goal.f, h.p), n: V.norm(Fr.dir(goal.f, h.n)) };
+    }
+    const meet = V.dot(y, hit.n);
+    if (Math.abs(meet) < 0.05) throw new Error("This support runs parallel to its target");
+    const n = meet > 0 ? hit.n : V.mul(hit.n, -1), sole = o.section ? (Math.abs(V.dot(m[0], n)) * o.section[0] + Math.abs(V.dot(m[2], n)) * o.section[1]) / 2 : o.radius * Math.sqrt(Math.max(0, 1 - meet * meet));
+    const length = dim((V.dot(V.sub(end, hit.p), n) - sole) / Math.abs(meet), "support length");
+    return { start: V.sub(end, V.mul(y, length)), end, length, m, floor: { p: hit.p, n } };
   };
-  const build = (name, shape, opts, limits, solve, refs, relation) => {
-    const { section, ...style } = opts, round = shape === "rod";
-    const geometry = solve(null), { start, end, length, m } = geometry;
-    const p = round ? API.rod(name, { ...style, height: length }) : API.box(name, { ...style, size: [section[0], length, section[1]] });
-    const t = round ? start : V.mix(start, end, 0.5);
-    p.place((me, rough) => ({ ...rough, t, m }), "span");
-    if (!round) K.longBoxes.add(p);
-    const rule = { ...limits, length, section, radius: opts.radius, top: opts.top, derived: ["length", "orientation", "center"] };
-    const check = (part) => {
-      const goal = solve(part.parent), f = part.local(), h = part.extent[1];
-      const a = Fr.point(f, [0, round ? 0 : -h / 2, 0]), b = Fr.point(f, [0, round ? h : h / 2, 0]);
-      return Math.max(V.len(V.sub(a, goal.start)), V.len(V.sub(b, goal.end)), goal.floor == null ? 0 : Math.abs(f.t[1] - f.s * part.sup(Fr.dirBack(f, [0, -1, 0])) - goal.floor));
-    };
-    return designRule(p, relation, rule, refs, check);
+  (K.keyed ??= []).push(K.longBoxes = new WeakSet());
+  K.resizeRod = (p, { radius, top, height }) => {
+    const c = K.core(p), r = top === undefined ? radius : [radius, top], raw = [[0, 0, 0], [0, height, 0]];
+    if (JSON.stringify([c.spec.r, c.raw]) === JSON.stringify([r, raw])) return;
+    const was = c.spec;
+    c.spec = { ...was, r };
+    K.pathOf(c, raw);
+    if (c.born) c.born = { ...c.born, args: [{ ...c.born.args[0], radius, top, height }] };
+    for (let g = p.stood; g; g = g.stood) if (g.spec === was) Object.assign(g, { spec: c.spec, born: c.born });
+    K.touch(p);
   };
-  K.longBoxes = new WeakSet();
+  const apply = (p, { data, value: { length } }) => (data.section ? K.resizeBox(p, [data.section[0], length, data.section[1]]) : K.resizeRod(p, { ...data, height: length }));
+  const pose = (me, rough, { data, value: { start, end, m } }) => ({ ...rough, t: data.section ? V.mix(start, end, 0.5) : start, m });
+  const tell = ({ length }) => ({ length, derived: ["length", "orientation", "center"] });
+  const measure = (p, { data, value: goal }) => {
+    const f = p.local(), h = K.solidOf(p).extent[1], low = data.section ? -h / 2 : 0, a = Fr.point(f, [0, low, 0]), b = Fr.point(f, [0, low + h, 0]);
+    const out = [["start", V.len(V.sub(a, goal.start))], ["end", V.len(V.sub(b, goal.end))]].map(([what, error]) => ({ what, expected: 0, actual: error, error, unit: "m" }));
+    if (!goal.floor) return out;
+    const { p: q, n } = goal.floor, gap = V.dot(V.sub(f.t, q), n) - f.s * p.sup(Fr.dirBack(f, V.mul(n, -1)));
+    return [...out, { what: "contact", expected: 0, actual: gap, error: Math.abs(gap), unit: "m" }];
+  };
+  const shared = { apply, pose, tell, measure, sizes: ["radius", "top"], tied: ["size", "height"] };
+  K.law("span", { ...shared, as: "between", fields: ["section", "radius", "top", "trim", "spin", "gap", "front", "align", "offset"], solve: (o, refs, { space }) => endpoints(o, refs, space) });
+  K.law("support", { ...shared, fields: ["section", "radius", "top", "splay", "sink", "outward", "along", "to"], solve: (o, refs, { space }) => support(o, refs, space) });
+  const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+  const build = (name, shape, opts, kind, data, refs) => {
+    const { section, radius, top, ...style } = opts, p = section ? API.box(name, { ...style, size: [section[0], 1, section[1]] }) : API.rod(name, { ...style, radius, top, height: 1 });
+    if (section) K.longBoxes.add(p);
+    relate(p, kind, clean({ shape, section, radius, top, ...data }), clean(refs));
+    return p;
+  };
   const make = (name, shape, opts) => {
     if (shape !== "rod") opts = { ...opts, section: dims(opts?.section, 2, "section") };
     else dim(opts?.radius, "rod radius");
     const construct = (a, b, options = {}) => {
       K.options(options, ["below", "gap", "trim", "spin", "front", "align", "offset"], "between");
-      const { below, trim, spin, gap, align, offset, front } = options;
-      if (align || offset) {
-        const r = K.between(a, b), { meta, size, f } = K.regionData(r), i = meta.axis;
-        const c = offset ? K.offset(offset, () => 0, "span offset") : [0, 0, 0];
-        if (align) {
-          const j = K.axisOfFace(align);
-          if (i === j) throw new Error("Span alignment must be across its length");
-          const reach = opts.section ? opts.section[j === (i === 1 ? 2 : 1) ? 1 : 0] / 2 : Math.max(opts.radius, opts.top ?? 0);
-          c[j] += K.WORDS[align][j] * (size[j] / 2 - reach - dim(gap ?? 0, "gap", true));
-        }
-        if (c[i]) throw new Error("Span offset cannot change the length");
-        const face = (s) => new K.Anchor(f, a.d, c.map((x, j) => j === i ? s * size[i] * a.d[i] / 2 : x), a.piece);
-        const ends = [face(-1), face(1)];
-        return build(name, shape, opts, options, (space) => endpoints(...ends, { ...options, front: front ?? Fr.dir(f, i === 1 ? Z : Y), section: opts.section }, space), [a, b], "between");
-      }
-      if (gap && !below || below && !opts.section) throw new Error("Use gap with below or align on a beam");
-      return build(name, shape, opts, { trim, spin, gap, front }, (space) => endpoints(a, b, { ...options, section: opts.section }, space), [a, b, below], "between");
+      const { below, ...more } = options;
+      if (a == null || b == null) throw new Error("Missing span endpoint");
+      if (a === API.ground || b === API.ground) throw new Error("ground is a plane; use support(at, { to: ground })");
+      if (more.align || more.offset) return build(name, shape, opts, "span", more, { a, b, room: K.between(a, b) });
+      if (more.gap && !below || below && !opts.section) throw new Error("Use gap with below or align on a beam");
+      return build(name, shape, opts, "span", more, { a, b, below });
     };
     const stand = (anchor, options = {}) => {
       if (anchor == null || anchor === API.ground) throw new Error("Specify a support mounting point");
-      K.options(options, ["splay", "sink", "outward", "to"], "support");
-      const { to = API.ground, ...limits } = options;
-      const plane = to === API.ground ? "ground" : typeof to === "number" ? to : "face";
-      return build(name, shape, opts, { ...limits, plane }, (space) => support(anchor, { ...options, section: opts.section, radius: opts.radius }, space), [anchor, to], "support");
+      K.options(options, ["splay", "sink", "outward", "to", "along"], "support");
+      const { to = API.ground, ...more } = options;
+      return build(name, shape, opts, "support", { ...more, ...(typeof to === "number" ? { to } : { plane: to === API.ground ? "ground" : "face" }) }, { at: anchor, ...(typeof to !== "number" && { to }) });
     };
-    return Object.freeze({ between: construct, support: stand, from: (a) => ({ to: (b, o) => a === API.ground ? stand(b, o) : construct(a, b, o) }) });
+    const recipe = Object.freeze({
+      between: construct,
+      support: stand,
+      from: (a) => ({ to: (b, o) => (a === API.ground ? stand(b, o) : construct(a, b, o)) }),
+      along: (path, o) => K.runAlong(name, opts, path, o),
+      derive: (more) => make(name, shape, { ...opts, ...more }),
+    });
+    return K.markRecipe(recipe, { make: API[shape], title: shape, defaults: opts });
   };
   for (const shape of ["beam", "post"]) {
     const fn = API[shape] = (...args) => {
       const [name, opts] = K.specArgs(args, shape);
       return make(name, shape, opts);
     };
-    fn.define = (o) => K.define(fn, o);
+    fn.define = (o) => K.define(fn, o, shape);
   }
+  K.law("corners", {
+    fields: ["from", "to"],
+    tied: ["size"],
+    solve: ({ from, to }) => ({ size: V.sub(from, to).map(Math.abs), center: V.mix(from, to, 0.5) }),
+    apply: (p, op) => K.resizeBox(p, dims(op.value.size, 3, "box span")),
+    pose: (me, rough, op) => ({ ...rough, t: op.value.center }),
+    tell: () => ({ derived: ["size", "center"] }),
+    measure: (p, { value }) => K.roomChecks(p, { ...Fr.ID, t: value.center }, value.size, true),
+  });
   K.constructors.push(() => {
     const { box, rod } = API;
     API.box = (...args) => {
@@ -9768,237 +12932,549 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
       if (opts?.from === undefined && opts?.to === undefined) return box(...args);
       const { from, to, ...other } = opts;
       if (other.size !== undefined || !Array.isArray(from) || !Array.isArray(to)) throw new Error("box requires size or two opposite corners from and to");
-      const a = K.vec(from, "from"), b = K.vec(to, "to");
-      const size = dims(V.sub(a, b).map(Math.abs), 3, "box span");
-      const p = box(name, { ...other, size }).center(V.mix(a, b, 0.5));
-      return designRule(p, "corners", { from: a, to: b, derived: ["size", "center"] });
+      const p = box(name, { ...other, size: [1, 1, 1] });
+      relate(p, "corners", { from: K.vec(from, "from"), to: K.vec(to, "to") });
+      return p;
     };
     API.rod = (...args) => {
       const [name, o] = K.specArgs([...args], "rod");
       return o?.radius !== undefined && o.height === undefined ? make(name, "rod", o) : rod(...args);
     };
-    API.rod.define = (o) => K.define(API.rod, o);
   });
 })();
 
 "use strict";
 (() => {
-  const { Fr, V, Piece, Anchor, dim, designRule } = K;
+  const { Fr, V, Piece, Spot, Anchor, dim, relate } = K;
+  const info = new WeakMap(), member = new WeakMap();
+  (K.keyed ??= []).push(member);
   const countOf = K.patternCount = (n) => {
     if (!Number.isInteger(n) || n < 1 || n > 100000) throw new Error("Pattern count must be an integer from 1 to 100000");
     return n;
   };
-  const pairMap = (list, closed, fn, keys = [], except) => {
-    if (!Array.isArray(list) || typeof fn !== "function") throw new Error("Expected an array and a pair callback");
-    const result = [];
-    const n = list.length, end = closed && n > 2 ? n : n - 1;
-    for (let i = 0; i < end; i++) {
-      if (except?.includes(keys[i] ?? i)) continue;
-      const a = list[i], b = list[(i + 1) % n], p = fn(a, b, i, keys[i]);
-      if (p instanceof Piece) designRule(p, "edge", { closed, index: i, count: n, side: keys[i] }, [a, b]);
-      result.push(p);
-    }
-    return result;
+  K.law("edge", { plain: true });
+  K.memberOf = (p) => member.get(p);
+  K.joinPattern = (p, at) => member.set(p, at);
+  const link = (p, a, b, data) => {
+    if (p instanceof Piece) relate(p, "edge", data, { ends: [a, b].filter((x) => x instanceof Piece || x instanceof Spot) });
+    return p;
   };
-  API.pairs = (list, fn) => pairMap(list, false, fn);
-  API.cycle = (list, fn) => pairMap(list, true, fn);
+  const many = (fn, who) => {
+    if (typeof fn !== "function") throw new Error(who + " expects a callback");
+    return fn;
+  };
+  const anchored = (l, who) => {
+    if (!l.length || !l.every((x) => x instanceof Anchor)) throw new Error(who + " needs a pattern of positions, before map creates parts");
+    const owner = K.cellOf(l[0]).owner;
+    if (l.some((x) => K.cellOf(x).owner !== owner)) throw new Error(who + " needs positions on one part");
+    return owner;
+  };
+  class Pattern extends Array {
+    static get [Symbol.species]() { return Array; }
+    get kind() { return info.get(this).kind; }
+    get closed() { return info.get(this).closed; }
+    get first() { return this[0]; }
+    get last() { return this[this.length - 1]; }
+    map(fn, self) {
+      const all = this, out = Array.prototype.map.call(this, (a, i) => {
+        const item = fn.call(self, a, i, all), at = a instanceof Anchor ? K.cellOf(a) : undefined;
+        for (const p of item instanceof Piece ? [item] : []) if (at) member.set(p, { cell: at, index: a.index, count: all.length });
+        return item;
+      });
+      const next = pattern(out, { ...info.get(this) });
+      return out.length && out.every((x) => x === undefined) ? K.made("map", next) : next;
+    }
+    pick(list) {
+      const { at, sides, ...rest } = info.get(this);
+      return pattern(list.map((i) => this[i]), { ...rest, at: at && list.map((i) => at[i]) });
+    }
+    filter(fn, self) { return this.pick(Array.from(this.keys()).filter((i) => fn.call(self, this[i], i, this))); }
+    slice(a, b) { const l = Array.from(this.keys()).slice(a, b), next = this.pick(l); if (l.length < this.length) info.get(next).closed = false; return next; }
+    reverse() { return this.pick(Array.from(this.keys()).reverse()); }
+    rotate(n = 1) { const l = Array.from(this.keys()), k = ((n % l.length) + l.length) % l.length; return this.pick([...l.slice(k), ...l.slice(0, k)]); }
+    alternate(...fns) {
+      if (Number.isInteger(fns[0]) && fns.length === 1) return Array.from({ length: countOf(fns[0]) }, (_, k) => this.filter((_, i) => i % fns[0] === k));
+      fns.forEach((fn) => many(fn, "alternate"));
+      if (fns.length < 2) throw new Error("alternate expects a count, or two or more callbacks to take turns");
+      return this.map((x, i, all) => fns[i % fns.length](x, i, all));
+    }
+    edges(o, fn) {
+      const go = many(fn ?? o, "edges"), { sides = [], closed, at } = info.get(this), skip = fn && o?.except != null ? [].concat(o.except) : [];
+      if (skip.some((x) => !sides.includes(x) && !Number.isInteger(x))) throw new Error("Unknown edge in except");
+      const ties = at ? this.links() : Array.from({ length: closed && this.length > 2 ? this.length : this.length - 1 }, (_, i) => [i, (i + 1) % this.length]);
+      const out = ties.flatMap(([a, b], i) => (skip.includes(sides[i] ?? i) || skip.includes(i) ? [] : [link(go(this[a], this[b], i, sides[i]), this[a], this[b], { closed, index: i, count: this.length, side: sides[i] })]));
+      return pattern(out, { kind: "edges", closed: closed && !skip.length });
+    }
+    links() {
+      const { at } = info.get(this), key = (r, c) => r + "," + c, where = new Map(at.map(([r, c], i) => [key(r, c), i]));
+      return at.flatMap(([r, c], i) => [key(r, c + 1), key(r + 1, c)].filter((k) => where.has(k)).map((k) => [i, where.get(k)]));
+    }
+    neighbors(i) {
+      const { at, closed } = info.get(this), n = this.length;
+      if (at) return this.links().filter((l) => l.includes(i)).map(([a, b]) => this[a === i ? b : a]);
+      return [...new Set([i - 1, i + 1].map((k) => (closed ? (k + n) % n : k)))].filter((k) => k >= 0 && k < n && k !== i).map((k) => this[k]);
+    }
+    opposite(i) {
+      const n = this.length;
+      if (!this.closed || n % 2) throw new Error("opposite needs a closed pattern with an even count");
+      return this[(i + n / 2) % n];
+    }
+    get rows() { return lines(this, 0); }
+    get columns() { return lines(this, 1); }
+    get boundary() {
+      const { at, closed } = info.get(this);
+      if (!at) return closed ? this.pick([...this.keys()]) : this.pick(this.length > 1 ? [0, this.length - 1] : [...this.keys()]);
+      const [r, c] = [0, 1].map((k) => [Math.min(...at.map((x) => x[k])), Math.max(...at.map((x) => x[k]))]);
+      return this.filter((_, i) => r.includes(at[i][0]) || c.includes(at[i][1]));
+    }
+    pairs(fn) { return API.pairs(this, fn); }
+    loop(o, fn) { return API.loop(this, o, fn); }
+    transform(o) {
+      K.options(o, ["shift", "spin", "scale"], "transform");
+      const owner = anchored(this, "transform");
+      return placed("moved", { shift: o.shift, spin: o.spin ?? 0, scale: o.scale ?? 1 }, { from: [...this] }, owner, info.get(this));
+    }
+    mirror(across = "left") {
+      if (!["left", "right", "front", "back", "top", "bottom"].includes(across)) throw new Error("mirror expects left, front or top: the direction to reflect");
+      const n = this.length, { kind } = info.get(this), twins = Array.from({ length: n }, (_, i) => [i, n + i]);
+      if (this.every((x) => x instanceof Piece)) return pattern([...this, ...Array.from(this, (p) => K.reflected(p, across))], { kind: "mirror", closed: false, twins });
+      const owner = anchored(this, "mirror"), far = placed("mirrored", { across }, { from: [...this] }, owner, { kind, closed: false });
+      return pattern([...this, ...far], { kind: "mirror", closed: false, twins });
+    }
+    project(target, along = "down") {
+      const owner = target instanceof Piece ? target : target instanceof Spot ? target.piece : null, d = K.WORDS[along] ?? along;
+      anchored(this, "project");
+      if (!owner || !Array.isArray(d)) throw new Error("project(part, \"down\") casts these positions onto a part along a direction");
+      return placed("projected", { along: V.norm(d) }, { from: [...this], target: owner }, owner, info.get(this));
+    }
+    get twins() { return (info.get(this).twins ?? []).map(([a, b]) => [this[a], this[b]]); }
+    cross(other, fn) {
+      if (!Array.isArray(other) || !other.length) throw new Error("cross expects another pattern");
+      const at = [...this.keys()].flatMap((r) => Array.from(other, (_, c) => [r, c]));
+      if (fn) return pattern(at.map(([r, c]) => many(fn, "cross")(this[r], other[c], r, c)), { kind: "grid", closed: false, at });
+      const owner = anchored(this, "cross");
+      anchored(other, "cross");
+      return placed("crossed", {}, { a: [...this], b: [...other] }, owner, { kind: "grid", closed: false, at });
+    }
+    set(change) {
+      const cell = this.length && K.cellOf(this[0]);
+      if (!cell || this.some((x) => !(x instanceof Anchor))) throw new Error("set edits a pattern of positions, e.g. mounts.set({ radius: \"70%\" })");
+      K.reviseCell(cell, change);
+      return this;
+    }
+  }
+  const lines = (p, k) => {
+    const { at } = info.get(p);
+    if (!at) throw new Error("This pattern has no rows and columns");
+    return [...new Set(at.map((x) => x[k]))].sort((a, b) => a - b).map((n) => { const next = p.filter((_, i) => at[i][k] === n); Object.assign(info.get(next), { at: undefined, kind: "line" }); return next; });
+  };
+  const pattern = K.pattern = (list, how) => {
+    const p = new Pattern();
+    for (const x of list) p.push(x);
+    info.set(p, how);
+    for (const [i, s] of (how.sides ?? []).entries()) Object.defineProperty(p, s, { get: () => [p[i], p[(i + 1) % p.length]] });
+    return p;
+  };
+  K.Pattern = Pattern;
+  const placed = K.placedPattern = (kind, data, refs, owner, how) => {
+    const cell = new K.Cell(kind, data, refs, { owner });
+    return pattern(cell.value.items.map((_, i) => new Anchor(cell, i)), { ...how, kind: how?.kind ?? kind });
+  };
+  const listed = (l, who) => {
+    if (!Array.isArray(l)) throw new Error(who + " expects an array and a callback");
+    return pattern(l, { kind: "line", closed: false });
+  };
+  API.pairs = (list, fn) => listed(list, "pairs").edges(fn);
+  API.cycle = (list, fn) => { const l = listed(list, "cycle"); info.get(l).closed = true; return l.edges(fn); };
   API.loop = (list, o, fn) => {
     if (typeof o === "function") return API.cycle(list, o);
     const t = o?.along;
     if (!(Number.isFinite(t) && t >= 0 && t <= 1)) throw new Error("loop along must be between 0 and 1");
     return API.cycle(list, (a, b, i) => fn(a.along(t), b.along(t), i));
   };
-  const pattern = (list, kind, closed, options, sides = []) => {
-    const props = {
-      edges: { value: (o, fn) => {
-        const skip = o?.except == null ? [] : [].concat(o.except);
-        if (skip.some((x) => !sides.includes(x) && !Number.isInteger(x))) throw new Error("Unknown edge in except");
-        return pairMap(list, closed, fn ?? o, sides, skip);
-      } },
-      pairs: { value: (fn) => API.pairs(list, fn) },
-      loop: { value: (o, fn) => API.loop(list, o, fn) },
-      map: { value: (fn, self) => {
-        const out = Array.prototype.map.call(list, (a, i) => {
-          const item = fn.call(self, a, i, list);
-          if (item instanceof Piece && a instanceof Anchor) designRule(item, kind, { ...options, index: i, count: list.length }, [a]);
-          return item;
-        });
-        return pattern(out, kind, closed, options, sides);
-      } },
-    };
-    sides.forEach((s, i) => { props[s] = { get: () => [list[i], list[(i + 1) % list.length]] }; });
-    return Object.defineProperties(list, props);
+
+  const mount = (face, unit) => {
+    const it = K.faceOf(face), { s, size, mid } = K.faceFrame(it, unit), [u, v] = K.faceAxes(it), lift = it.piece ?? null;
+    return { it, size, mid, owner: lift, make: (x, y, from = [0, 0]) => ({ ...K.onFace(it, x / s, y / s), radial: V.norm(V.add(V.mul(it.m[u], x - from[0]), V.mul(it.m[v], y - from[1])), it.m[v]) }) };
   };
-  const mount = (face) => {
-    const { p, f, n, axes: [u, v], size } = K.faceData(face);
-    const make = (x, y) => {
-      const point = [0, 0, 0];
-      point[u] = x;
-      point[v] = y;
-      return new Anchor(f, n, point, p, V.norm(point));
-    };
-    return { make, width: size[u], height: size[v], u, v, f, p, n };
-  };
+  K.law("ring", { fields: ["radius", "from", "span"], fixed: { count: "the number of positions" }, solve({ count, radius, from, span }, { face }, { unit }) {
+    const { it, size, make } = mount(face, unit), r = dim(K.amount(radius, Math.min(...size) / 2, "ring"), "ring radius", true), closed = Math.abs(span) === 360;
+    if (!Number.isFinite(from) || !Number.isFinite(span) || !span || Math.abs(span) > 360) throw new Error("Invalid ring angle or span");
+    return { normal: K.faceNormal(it), items: Array.from({ length: count }, (_, i) => { const a = from + span * i / (closed ? count : Math.max(1, count - 1)); return make(r * API.sind(a), r * API.cosd(a)); }) };
+  } });
   API.ring = (face, o) => {
     K.options(o, ["count", "radius", "from", "span"], "ring");
     const { count, radius = "100%", from = 0, span = 360 } = o;
-    countOf(count);
-    if (!Number.isFinite(from) || !Number.isFinite(span) || !span || Math.abs(span) > 360) throw new Error("Invalid ring angle or span");
-    const { make, width, height } = mount(face);
-    const r = dim(K.amount(radius, Math.min(width, height) / 2, "ring"), "ring radius", true);
-    const closed = Math.abs(span) === 360;
-    const list = Array.from({ length: count }, (_, i) => {
-      const a = from + span * i / (closed ? count : Math.max(1, count - 1));
-      return make(r * API.sind(a), r * API.cosd(a));
-    });
-    return pattern(list, "ring", closed, { radius, span, from });
+    return placed("ring", { count: countOf(count), radius, from, span }, { face }, K.faceOf(face).piece, { kind: "ring", closed: Math.abs(span) === 360 });
   };
+  K.law("corners-of", { fields: ["inset"], as: "corners", solve({ inset }, { face }, { unit }) {
+    const { it, size, mid, make } = mount(face, unit), [x, y] = Array.isArray(inset) ? inset : [inset, inset], k = it.disc ? Math.SQRT1_2 : 1;
+    const a = size[0] / 2 * k - dim(x, "inset", true), b = size[1] / 2 * k - dim(y, "inset", true);
+    if (!(a > 0 && b > 0)) throw new Error("Corner inset exceeds half the surface size");
+    return { items: [[a, b], [-a, b], [-a, -b], [a, -b]].map(([x, y]) => make(mid[0] + x, mid[1] + y, mid)) };
+  } });
   const corners = (face, o = {}) => {
     K.options(o, ["inset"], "corners");
-    const { make, width, height, u, v } = mount(face);
-    const { inset = 0 } = o, [x, y] = Array.isArray(inset) ? inset : [inset, inset];
-    const a = width / 2 - dim(x, "inset", true), b = height / 2 - dim(y, "inset", true);
-    if (!(a > 0 && b > 0)) throw new Error("Corner inset exceeds half the surface size");
-    const sides = [K.facesOfBox[v], K.facesOfBox[u + 3], K.facesOfBox[v + 3], K.facesOfBox[u]];
-    return pattern([make(a, b), make(-a, b), make(-a, -b), make(a, -b)], "corners", true, { inset }, sides);
+    const it = K.faceOf(face), [u, v] = K.faceAxes(it), box = K.facesOfBox;
+    return placed("corners-of", { inset: o.inset ?? 0 }, { face }, it.piece, { kind: "corners", closed: true, sides: [box[v], box[u + 3], box[v + 3], box[u]] });
   };
-  const grid = (width, height, options, make, strip) => {
-    const { rows, columns, gap = 0 } = options;
-    countOf(countOf(rows) * countOf(columns));
+  const gridLines = (width, height, { rows, columns, gap = 0 }) => {
     dim(gap, "grid gap", true);
-    const w = dim((width - gap * (columns - 1)) / columns, "cell width");
-    const h = dim((height - gap * (rows - 1)) / rows, "cell height");
-    const x = (i) => (columns - 1 - 2 * i) * (w + gap) / 2, y = (i) => (rows - 1 - 2 * i) * (h + gap) / 2;
-    const lines = Array.from({ length: rows }, (_, j) => Array.from({ length: columns }, (_, i) => make(x(i), y(j), w, h)));
-    const vertical = [], horizontal = [];
+    const w = dim((width - gap * (columns - 1)) / columns, "cell width"), h = dim((height - gap * (rows - 1)) / rows, "cell height");
+    const x = (i) => (columns - 1 - 2 * i) * (w + gap) / 2, y = (i) => (rows - 1 - 2 * i) * (h + gap) / 2, cells = [], vertical = [], horizontal = [];
+    for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) cells.push([x(i), y(j), w, h]);
     if (gap > 0) {
-      for (let i = 1; i < columns; i++) vertical.push(strip(x(i - 0.5), 0, gap, height));
-      for (let j = 1; j < rows; j++) for (let i = 0; i < columns; i++) horizontal.push(strip(x(i), y(j - 0.5), w, gap));
+      for (let i = 1; i < columns; i++) vertical.push([x(i - 0.5), 0, gap, height]);
+      for (let j = 1; j < rows; j++) for (let i = 0; i < columns; i++) horizontal.push([x(i), y(j - 0.5), w, gap]);
     }
-    const boundary = lines.flatMap((row, i) => row.filter((_, j) => !i || !j || i === rows - 1 || j === columns - 1));
-    return { cells: lines.flat(), rows: lines, columns: lines[0].map((_, i) => lines.map((row) => row[i])), boundary, vertical, horizontal };
+    return { cells, vertical, horizontal };
   };
-  K.gridRooms = (r, o) => {
-    const { size, f, meta } = K.regionData(r);
-    const part = (x, y, w, h) => K.room({ ...f, t: Fr.point(f, [x, y, 0]) }, [w, h, size[2]], { ...meta, steps: [...(meta.steps ?? []), { grid: o, x, y }] });
-    return grid(size[0], size[1], o, part, part);
-  };
-  API.gridOn = (face, o) => {
-    const { width, height, make, u, v, f, p, n } = mount(face);
-    const depth = dim(o.depth ?? 0.01, "grid depth");
-    const part = (x, y, w, h) => {
-      const center = V.mul(n, depth / 2), size = V.mul(n.map(Math.abs), depth);
-      center[u] = x; center[v] = y; size[u] = w; size[v] = h;
-      return K.room({ ...f, t: Fr.point(f, center) }, size, { owner: p, refs: [p], axis: n.findIndex(Boolean), steps: [{ grid: o, x, y }] });
+  K.law("grid", { fields: ["gap", "depth"], fixed: { rows: "the number of cells", columns: "the number of cells" }, solve(o, { face, from }, { of, unit }) {
+    if (from) {
+      const v = of(from), l = gridLines(v.size[0], v.size[1], o), part = ([x, y, w, h]) => ({ f: { ...v.f, t: Fr.point(v.f, [x, y, 0]) }, size: [w, h, v.size[2]], axis: 2, normal: v.normal });
+      return Object.fromEntries(Object.entries(l).map(([k, c]) => [k, c.map(part)]));
+    }
+    const { it, size, mid, make } = mount(face, unit), { f } = K.faceFrame(it, unit), [u, v] = K.faceAxes(it), l = gridLines(size[0], size[1], o);
+    const part = ([x, y, w, h]) => {
+      const at = [0, 0, 0], span = [0, 0, 0], normal = [0, 0, 0];
+      normal[it.axis] = it.sign;
+      at[it.axis] = it.sign * o.depth / 2; at[u] = mid[0] + x; at[v] = mid[1] + y;
+      span[it.axis] = o.depth; span[u] = w; span[v] = h;
+      return { f: { ...f, t: Fr.point(f, at) }, size: span, axis: it.axis, normal };
     };
-    const g = grid(width, height, o, part, part);
-    g.anchors = pattern(g.cells.map((r) => {
-      const q = Fr.pointBack(f, r.center);
-      return make(q[u], q[v]);
-    }), "grid", false, o);
-    return g;
+    return { ...Object.fromEntries(Object.entries(l).map(([k, c]) => [k, c.map(part)])), items: l.cells.map(([x, y]) => make(mid[0] + x, mid[1] + y, mid)) };
+  } });
+  const grid = (cell, { rows, columns }, meta, anchors) => {
+    const at = Array.from({ length: rows * columns }, (_, i) => [Math.floor(i / columns), i % columns]), { owner } = cell;
+    const rooms = (list, how) => pattern(cell.value[list].map((_, index) => K.room(new K.Cell("cell", { index, list }, { from: cell }, { owner }), meta)), how);
+    const cells = rooms("cells", { kind: "grid", closed: false, at }), line = { kind: "line", closed: false };
+    return { cells, rows: cells.rows, columns: cells.columns, boundary: cells.boundary, vertical: rooms("vertical", line), horizontal: rooms("horizontal", line), ...(anchors && { anchors: pattern(cells.map((_, i) => new Anchor(cell, i)), { kind: "grid", closed: false, at }) }) };
+  };
+  const gridded = (o, who) => {
+    K.options(o, ["rows", "columns", "gap", "depth"], who);
+    countOf(countOf(o.rows) * countOf(o.columns));
+    return { rows: o.rows, columns: o.columns, gap: o.gap ?? 0 };
+  };
+  K.gridRooms = (r, o) => grid(K.roomAfter(r, "grid", gridded(o, "grid")), o, { name: r.name });
+  API.gridOn = (face, o) => grid(new K.Cell("grid", { ...gridded(o, "gridOn"), depth: dim(o.depth ?? 0.01, "grid depth") }, { face }, { owner: K.faceOf(face).piece }), o, {}, true);
+
+  const itemOf = (x, unit, space) => {
+    const it = K.cellOf(x).at(unit, space).items[x.index], { owner } = K.cellOf(x);
+    return { ...it, p: V.add(it.p, V.mul(x.off3, owner ? unit / K.scaleOf(owner) : 1)) };
+  };
+  const middle = (l) => V.mul(l.reduce((s, it) => V.add(s, it.p), [0, 0, 0]), 1 / l.length);
+  K.law("moved", { loose: true, fields: ["shift", "spin", "scale"], solve({ shift, spin, scale }, { from }, { unit, cell, space }) {
+    const l = from.map((x) => itemOf(x, unit, space)), c = middle(l), k = cell.owner ? unit / K.scaleOf(cell.owner) : 1, off = V.mul(K.offset(shift, () => 0, "transform", l[0].n), k);
+    const turn = (v, n) => V.turn(v, n, spin);
+    return { items: l.map((it) => ({ ...it, p: V.add(V.add(c, V.mul(turn(V.sub(it.p, c), l[0].n), scale)), off), n: turn(it.n, l[0].n), radial: it.radial && turn(it.radial, l[0].n) })) };
+  } });
+  K.law("mirrored", { loose: true, solve({ across }, { from }, { unit, cell, space }) {
+    const d = K.WORDS[across], mid = cell.owner ? cell.owner.mid : [0, 0, 0], flip = (v) => V.sub(v, V.mul(d, 2 * V.dot(v, d)));
+    return { items: from.map((x) => { const it = itemOf(x, unit, space); return { ...it, p: V.add(mid, flip(V.sub(it.p, mid))), n: flip(it.n), radial: it.radial && flip(it.radial) }; }) };
+  } });
+  K.law("projected", { fields: ["along"], solve({ along }, { from, target }, { unit, space }) {
+    const from2 = from.map((x) => { const { p } = x.find(space); return [...p, ...V.norm(Fr.dirBack(target.seen(null), along))]; }), hits = K.castOn(target, from2);
+    if (hits.some((h) => !h)) throw new Error("project: " + hits.filter((h) => !h).length + " of " + hits.length + " positions miss " + K.say(target));
+    return { items: hits.map((h) => ({ p: h.p, n: V.norm(h.n) })), unit };
+  } });
+  K.law("crossed", { loose: true, solve: (_, { a, b }, { unit, space }) => {
+    const [l, r] = [a, b].map((q) => q.map((x) => itemOf(x, unit, space))), c = middle(r);
+    return { items: l.flatMap((it) => r.map((q) => ({ ...it, p: V.add(it.p, V.sub(q.p, c)) }))) };
+  } });
+  K.law("line", { loose: true, fields: ["inset"], fixed: { count: "the number of positions" }, solve({ along, count, ends, inset = 0 }, { face, a, b }, { unit, space }) {
+    const t = (i) => (count === 1 ? 0.5 : ends ? i / (count - 1) : (i + 1) / (count + 1));
+    if (!face) {
+      const [p, q] = [a, b].map((x) => K.spot(x, "mid0").find(space));
+      return { items: Array.from({ length: count }, (_, i) => ({ p: V.mix(p.p, q.p, t(i)), n: V.norm(V.mix(p.n, q.n, t(i))) })) };
+    }
+    const { it, size, mid, make } = mount(face, unit), d = K.WORDS[along], axes = K.faceAxes(it), k = axes.findIndex((i) => Math.abs(V.dot(it.m[i], d)) > 0.7);
+    if (k < 0) throw new Error("line along must lie in the face");
+    const way = Math.sign(V.dot(it.m[axes[k]], d)), long = dim(size[k] - 2 * inset, "line length");
+    return { items: Array.from({ length: count }, (_, i) => { const at = [...mid]; at[k] += way * long * (t(i) - 0.5); return make(at[0], at[1], mid); }) };
+  } });
+  API.line = (a, b, o) => {
+    const face = o === undefined, set = face ? b : o, { owner } = face ? { owner: K.faceOf(a).piece } : { owner: undefined };
+    K.options(set, ["count", "spacing", "ends", "along", "inset"], "line");
+    const { spacing, ends = true, along = "right", inset } = set;
+    if ((set.count === undefined) === (spacing === undefined)) throw new Error("line needs either count or spacing");
+    const span = face ? (() => { const it = K.faceOf(a), i = K.faceAxes(it).findIndex((k) => Math.abs(V.dot(it.m[k], K.WORDS[along])) > 0.7); return K.faceFrame(it).size[Math.max(0, i)] - 2 * (inset ?? 0); })() : K.glance(() => V.len(V.sub(K.spot(a, "mid0").find(null).p, K.spot(b, "mid0").find(null).p)));
+    const count = countOf(set.count ?? Math.max(1, Math.round(span / dim(spacing, "spacing")) + (ends ? 1 : -1)));
+    return placed("line", { along: face ? along : undefined, count, ends, inset }, face ? { face: a } : { a, b }, owner, { kind: "line", closed: false });
   };
   K.constructors.push(() => {
-    const old = API.corners, around = API.around;
-    API.corners = (a, ...args) => a instanceof K.Spot ? corners(a, ...args) : old(a, ...args);
-    API.around = (a, ...args) => a instanceof K.Spot ? API.ring(a, args[0]).map(args[1]) : around(a, ...args);
+    const was = { corners: API.corners, around: API.around, row: API.row, scatter: API.scatter, along: API.along };
+    const kept = (l, how) => { const p = pattern(l, how), d = Object.getOwnPropertyDescriptor(l, "none"); return d ? Object.defineProperty(p, "none", d) : p; };
+    API.corners = (a, ...args) => (K.isPlace(a) ? corners(a, ...args) : kept(was.corners(a, ...args), { kind: "corners", closed: true, sides: ["front", "right", "back", "left"] }));
+    API.around = (a, ...args) => (K.isPlace(a) ? API.ring(a, args[0]).map(args[1]) : kept(was.around(a, ...args), { kind: "ring", closed: Math.abs(a?.span ?? 360) === 360 }));
+    API.row = (...args) => kept(was.row(...args), { kind: "line", closed: !!args[0]?.along && K.isContour(args[0].along) });
+    API.along = (...args) => kept(was.along(...args), { kind: "line", closed: args[1]?.path === "ring" });
+    API.scatter = (...args) => kept(was.scatter(...args), { kind: "free", closed: false });
   });
+  K.isPlace = (x) => x instanceof Spot;
 })();
 
 "use strict";
 (() => {
-  const { V, Fr, Y, Piece, dim, designRule } = K;
-  const paths = new WeakSet();
-  const find = (x) => K.spot(x, "mid0").find(null).p;
-  const route = (a, b, offset) => {
-    const p = find(a), q = find(b);
-    const span = V.len(V.flat(V.sub(q, p), Y));
-    dim(span, "horizontal span");
-    const at = (t) => {
-      if (!Number.isFinite(t) || t < 0 || t > 1) throw new Error("Path fraction must be between 0 and 1");
-      return V.add(V.mix(p, q, t), [0, offset(t, span), 0]);
+  const { V, Fr, X, Y, Z, Piece, Spot, dim, relate } = K;
+  const long = (l, closed) => { const at = [0]; for (let i = 1; i < l.length + (closed ? 1 : 0); i++) at.push(at[i - 1] + V.len(V.sub(l[i % l.length], l[i - 1]))); return at; };
+  const walk = (l, closed, t) => {
+    const at = long(l, closed), s = t * at.at(-1);
+    let i = 1;
+    while (i < at.length - 1 && at[i] < s) i++;
+    return V.mix(l[i - 1], l[i % l.length], API.clamp((s - at[i - 1]) / Math.max(1e-15, at[i] - at[i - 1]), 0, 1));
+  };
+  const fraction = (t) => {
+    if (!Number.isFinite(t) || t < 0 || t > 1) throw new Error("Path fraction must be between 0 and 1");
+    return t;
+  };
+  const even = (n) => Array.from({ length: n }, (_, i) => i / (n - 1));
+  const curve = (p, q, lift, smooth = true) => {
+    const at = (t) => V.add(V.mix(p, q, t), [0, lift(t), 0]);
+    return { at, points: even(33).map(at), closed: false, smooth };
+  };
+  const span = (p, q) => dim(V.len(V.flat(V.sub(q, p), Y)), "horizontal span");
+  const find = (x, space) => K.spot(x, "mid0").find(space).p;
+  const shaped = { loose: true, path: true };
+  K.law("parabola", { ...shaped, fields: ["sag", "rise"], solve({ sag, rise = 0 }, { a, b }, { space }) {
+    const p = find(a, space), q = find(b, space), h = sag === undefined ? dim(rise, "rise", true) : -dim(sag, "sag", true);
+    span(p, q);
+    return curve(p, q, (t) => 4 * h * t * (1 - t));
+  } });
+  K.law("arc", { ...shaped, fields: ["rise"], solve({ rise }, { a, b }, { space }) {
+    const p = find(a, space), q = find(b, space), h = dim(rise, "arc rise"), s = span(p, q);
+    if (Math.abs(p[1] - q[1]) > 1e-8) throw new Error("arc requires level ends");
+    if (h > s / 2) throw new Error("arc rise exceeds half the span");
+    const r = h / 2 + s * s / (8 * h);
+    return curve(p, q, (t) => { const x = s * (t - 0.5); return h - x * x / (r + Math.sqrt(Math.max(0, r * r - x * x))); });
+  } });
+  K.law("polyline", { ...shaped, solve: ({ closed = false, smooth = false }, { through }, { space }) => {
+    const l = through.map((x) => find(x, space));
+    return { points: smooth ? K.curve(l) : l, closed, smooth: false };
+  } });
+  K.law("centerline", { ...shaped, solve(_, { piece }) {
+    let p = piece, g = Fr.ID;
+    while (p.husk) { g = Fr.then(g, p.kids[0].local()); p = p.kids[0]; }
+    p = K.core(p);
+    const l = p.path ? p.path().map((q) => V.had(q, p.stretch)) : even(2).map((t) => K.walk(p, t).at);
+    return { points: l.map((q) => Fr.point(g, q)), closed: false, smooth: false };
+  } });
+  K.law("border", { ...shaped, solve(_, { region, face }, { of }) {
+    const turned = (l, n) => { const area = l.reduce((s, p, i) => V.add(s, V.cross(p, l[(i + 1) % l.length])), [0, 0, 0]); return V.dot(area, n) < 0 ? [...l].reverse() : l; };
+    const done = (l, n, round) => {
+      const flat = K.contour(turned(l, n)), ring = round ? flat.round(round) : flat;
+      return { points: ring.points, normal: ring.normal, closed: true, smooth: false };
     };
-    const path = Object.freeze({
-      span, at,
-      tangent(t) { return V.norm(V.sub(at(Math.min(1, t + 0.00001)), at(Math.max(0, t - 0.00001)))); },
-      sample({ count = 33 } = {}) {
-        if (K.patternCount(count) < 2) throw new Error("Path sampling needs at least two points");
-        return Array.from({ length: count }, (_, i) => at(i / (count - 1)));
-      },
-    });
-    paths.add(path);
-    return path;
-  };
-  API.parabola = (a, b, o = {}) => {
-    K.options(o, ["sag", "rise"], "parabola");
-    if (o.sag !== undefined && o.rise !== undefined) throw new Error("Choose sag or rise, not both");
-    const h = o.sag === undefined ? dim(o.rise ?? 0, "rise", true) : -dim(o.sag, "sag", true);
-    return route(a, b, (t) => 4 * h * t * (1 - t));
-  };
-  API.arc = (a, b, { rise }) => {
-    const h = dim(rise, "arc rise");
-    if (Math.abs(find(a)[1] - find(b)[1]) > 1e-8) throw new Error("arc requires level ends");
-    const path = route(a, b, (t, s) => {
-      const r = h / 2 + s * s / (8 * h), x = s * (t - 0.5);
-      return h - x * x / (r + Math.sqrt(Math.max(0, r * r - x * x)));
-    });
-    if (h > path.span / 2) throw new Error("arc rise exceeds half the span");
-    return path;
-  };
-  const asPath = (v) => paths.has(v) ? v : Array.isArray(v) && v.length === 2 ? API.parabola(...v) : null;
-  const onRails = (o, fn) => {
-    K.options(o, ["between", "count", "spacing", "ends", "match"], "row");
-    const [a, b] = o.between.map(asPath);
-    if (!a || !b || o.match !== "vertical" || typeof fn !== "function") throw new Error("Use match: vertical with two profile paths or endpoint pairs");
-    const same = (u, v) => V.len(V.flat(V.sub(u, v), Y)) < 1e-7;
-    const reverse = same(a.at(0), b.at(1));
-    if (!same(a.at(0), b.at(+reverse)) || !same(a.at(1), b.at(+!reverse))) throw new Error("Vertical matching requires paths over the same horizontal span");
-    if ((o.count === undefined) === (o.spacing === undefined)) throw new Error("Specify count or spacing");
-    const ends = !!o.ends;
-    const n = K.patternCount(o.count ?? Math.max(1, Math.round(a.span / dim(o.spacing, "spacing"))) + (ends ? 1 : 0));
-    return Array.from({ length: n }, (_, i) => {
-      const t = n === 1 ? 0.5 : ends ? i / (n - 1) : (i + 0.5) / n;
-      const p = fn(a.at(t), i, b.at(reverse ? 1 - t : t));
-      return p instanceof Piece ? designRule(p, "vertical", { index: i, count: n, fraction: t }, [], (part) => {
-        const f = part.local(), d = Fr.dir(f, Y);
-        if (part.path) {
-          const pts = part.path();
-          return V.len(V.flat(Fr.dir(f, V.sub(pts.at(-1), pts[0])), Y));
-        }
-        return V.len(V.flat(d, Y)) * part.height;
-      }) : p;
+    if (face) {
+      const it = K.faceOf(face);
+      return done(it.outline.map(([x, y]) => K.facePoint(it, x, y)), K.faceNormal(it));
+    }
+    const { f, size, axis = 2, normal = Fr.ID.m[axis], round, outline } = of(region), [u, v] = [[2, 1], [0, 2], [0, 1]][axis], at = V.mul(V.had(normal, size), 0.5);
+    const flat = outline ?? [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, y]) => [x * size[u] / 2, y * size[v] / 2]);
+    return done(flat.map(([x, y]) => { const p = [...at]; p[u] += x; p[v] += y; return Fr.point(f, p); }), Fr.dir(f, normal), outline ? 0 : (round ?? 0) * f.s);
+  } });
+  const ring = (v, fn) => { const l = fn(K.contour(v.points)); return { points: l.points, normal: l.normal, closed: true, smooth: false }; };
+  const shift = (l, distance, lift, up) => {
+    const n = l.length - 1, way = l.slice(1).map((p, i) => V.norm(V.sub(p, l[i]))), side = way.map((d) => V.norm(V.cross(d, up)));
+    return l.map((p, i) => {
+      const a = side[Math.max(0, i - 1)], b = side[Math.min(n - 1, i)], k = 1 + V.dot(a, b);
+      if (k < 0.125) throw new Error("This path turns too sharply for the offset");
+      return V.add(V.add(p, V.mul(V.add(a, b), distance / k)), V.mul(up, lift));
     });
   };
-  API.planks = (path, o) => {
-    if (!paths.has(path)) throw new Error("planks needs an arc or parabola");
-    const { count, width, gap = 0, follow = "tangent", thick = 0.04, name = "plank", ...style } = o;
+  const upOf = (v) => {
+    if (v.normal) return v.normal;
+    const way = V.sub(v.points.at(-1), v.points[0]);
+    return V.len(V.flat(way, Y)) > 1e-6 * V.len(way) ? Y : Z;
+  };
+  K.law("offset", { ...shaped, fields: ["distance", "lift"], solve({ distance, lift }, { from }, { of }) {
+    const v = of(from);
+    return v.closed ? ring(v, (c) => c.offset(distance, lift)) : { points: shift(v.points, distance, lift, upOf(v)), closed: false, smooth: v.smooth };
+  } });
+  K.law("rounded", { ...shaped, fields: ["radius"], solve: ({ radius, segs }, { from }, { of }) => ring(of(from), (c) => c.round(radius, segs ? { segs } : {})) });
+  K.law("stretch", { ...shaped, as: "segment", fields: ["from", "to"], solve({ from: a, to: b }, { from }, { of }) {
+    const v = of(from), at = v.at ?? ((t) => walk(v.points, v.closed, t));
+    if (v.closed) return { points: K.contour(v.points).segment(a, b), closed: false, smooth: v.smooth };
+    const marks = long(v.points), all = marks.at(-1), inner = v.at ? even(33).map((t) => at(API.lerp(a, b, t))).slice(1, -1) : v.points.filter((_, i) => marks[i] / all > a && marks[i] / all < b);
+    return { at: v.at && ((t) => v.at(API.lerp(a, b, t))), points: [at(a), ...inner, at(b)], closed: false, smooth: v.smooth };
+  } });
+  K.law("reversed", { ...shaped, solve: (_, { from }, { of }) => { const v = of(from); return { ...v, at: v.at && ((t) => v.at(1 - t)), points: [...v.points].reverse(), normal: v.normal && V.mul(v.normal, -1) }; } });
+
+  K.pathIn = (path, space) => {
+    const cell = K.cellOf(path), { owner } = cell, v = cell.at(K.scaleOf(space ?? null), space ?? null);
+    if (!owner) return v;
+    const f = owner.seen(space ?? null);
+    return { ...v, points: v.points.map((p) => Fr.point(f, p)), normal: v.normal && Fr.dir(f, v.normal), at: v.at && ((t) => Fr.point(f, v.at(t))) };
+  };
+  const world = (path) => K.glance(() => K.pathIn(path, null));
+  class Path {
+    get closed() { return world(this).closed; }
+    get points() { return world(this).points; }
+    get normal() { return upOf(world(this)); }
+    get rim() { const { points, closed } = world(this); return closed ? [...points, points[0]] : points; }
+    get length() { const { points, closed } = world(this); return long(points, closed).at(-1); }
+    get span() { const { points } = world(this); return V.len(V.flat(V.sub(points.at(-1), points[0]), Y)); }
+    at(t) { const v = world(this); return (v.at ?? ((k) => walk(v.points, v.closed, k)))(fraction(t)); }
+    tangent(t) { return V.norm(V.sub(this.at(Math.min(1, t + 0.00001)), this.at(Math.max(0, t - 0.00001)))); }
+    sample(o = {}) {
+      const v = world(this);
+      if (v.closed) return K.sampleContour(K.contour(v.points), o);
+      K.options(o, ["count", "spacing"], "path sample");
+      const n = K.patternCount(o.count ?? (o.spacing ? Math.round(this.length / dim(o.spacing, "spacing")) + 1 : 33));
+      if (n < 2) throw new Error("Path sampling needs at least two points");
+      return even(n).map((t) => this.at(t));
+    }
+    anchors(o = {}) { return K.stations(this, o); }
+    offset(distance, lift = 0) { return next(this, "offset", { distance: K.signed(distance, "offset"), lift: K.signed(lift, "lift") }); }
+    round(radius, o = {}) { return next(this, "rounded", { radius: dim(radius, "round radius"), segs: o.segs }); }
+    segment(from, to) { return next(this, "stretch", { from: fraction(from), to: fraction(to) }); }
+    reverse() { return next(this, "reversed", {}); }
+    set(change) {
+      K.reviseCell(K.cellOf(this), change);
+      return this;
+    }
+  }
+  const made = (kind, data, refs, owner) => {
+    const cell = new K.Cell(kind, data, refs, { owner }), path = K.bindCell(new Path(), cell);
+    K.glance(() => K.pathIn(path, null));
+    return Object.freeze(path);
+  };
+  const next = (path, kind, data) => made(kind, data, { from: K.cellOf(path) }, K.cellOf(path).owner);
+  K.Path = Path;
+  const contour = K.isContour;
+  K.isContour = (x) => contour(x) || x instanceof Path && x.closed;
+  const path = API.path = (x, o = {}) => {
+    K.options(o, ["closed", "smooth"], "path");
+    if (x instanceof Path) return x;
+    if (x instanceof K.Room) return K.roomBorder(x);
+    if (x instanceof Piece) return made("centerline", {}, { piece: x }, x);
+    if (contour(x)) return made("polyline", { closed: true }, { through: x.points });
+    if (x instanceof K.Line && x.sides) return made("polyline", {}, { through: x.ends() }, undefined);
+    if (x instanceof K.Edge) return x.face ? x.owner[K.sideWord(x.face)].border : made("polyline", {}, { through: x.points });
+    if (x instanceof Spot) return x.border;
+    if (!Array.isArray(x) || x.length < 2) throw new Error("path expects points, a long part, a face, a region, an edge or another path");
+    return made("polyline", { closed: o.closed, smooth: o.smooth }, { through: [...x] });
+  };
+  const ends = (kind, keys) => (a, b, o = {}) => {
+    K.options(o, keys, kind);
+    return made(kind, { ...o }, { a, b });
+  };
+  const parabola = ends("parabola", ["sag", "rise"]);
+  API.parabola = (a, b, o) => {
+    if (o?.sag !== undefined && o.rise !== undefined) throw new Error("Choose sag or rise, not both");
+    return parabola(a, b, o);
+  };
+  API.arc = ends("arc", ["rise"]);
+  K.roomBorder = (r) => made("border", {}, { region: K.cellOf(r) }, K.cellOf(r).owner);
+  Object.defineProperty(Spot.prototype, "border", { get() { return made("border", {}, { face: this }, K.faceOf(this).piece ?? undefined); } });
+
+  K.law("stations", { loose: true, fields: ["start"], fixed: { count: "the number of positions" }, solve({ count, start = 0, ends: whole = true, normal = "up" }, { path: p }, { space }) {
+    const v = K.pathIn(p, space), at = v.at ?? ((t) => walk(v.points, v.closed, t)), up = upOf(v);
+    const ts = Array.from({ length: count }, (_, i) => (v.closed ? (start + i / count) % 1 : count === 1 ? 0.5 : whole ? i / (count - 1) : (i + 0.5) / count));
+    return { items: ts.map((t) => {
+      const way = V.norm(V.sub(at(v.closed ? (t + 1e-5) % 1 : Math.min(1, t + 1e-5)), at(v.closed ? (t + 1 - 1e-5) % 1 : Math.max(0, t - 1e-5)))), flat = V.flat(up, way), lift = V.len(flat) > 1e-3 ? V.norm(flat) : V.norm(V.flat(Math.abs(way[2]) < 0.9 ? Z : X, way)), out = V.cross(way, lift), n = normal === "up" ? lift : normal === "out" ? out : V.mul(out, -1);
+      return { p: at(t), n, m: Fr.basis(n, way), radial: way, t };
+    }) };
+  } });
+  K.stations = (p, o) => {
+    K.options(o, ["count", "spacing", "start", "ends", "normal"], "anchors");
+    const { spacing, count, ...more } = o;
+    if ((count === undefined) === (spacing === undefined)) throw new Error("anchors needs either count or spacing");
+    if (!["up", "out", "in", undefined].includes(more.normal)) throw new Error("anchors normal must be up, out or in");
+    const { closed, length } = p, n = K.patternCount(count ?? Math.max(1, Math.round(length / dim(spacing, "spacing")) + (closed || more.ends === false ? 0 : 1)));
+    return K.placedPattern("stations", { count: n, ...more }, { path: p }, K.cellOf(p).owner, { kind: "line", closed });
+  };
+
+  const beside = (cell) => [...cell.outputs].filter((c) => c.kind === "plank");
+  K.law("plank", {
+    fields: ["width", "thick", "gap", "follow"],
+    tied: ["size"],
+    solve({ index, count, width, thick, gap, follow }, { path: p }, { space }) {
+      const v = K.pathIn(p, space), at = v.at ?? ((t) => walk(v.points, v.closed, t)), along = (t) => V.norm(V.sub(at(Math.min(1, t + 1e-5)), at(Math.max(0, t - 1e-5)))), t = (index + 0.5) / count, d = along(t);
+      const level = V.flat(V.sub(at(1), at(0)), Y), pitch = (V.len(level) > 1e-6 ? V.len(level) : long(v.points).at(-1)) / count, length = dim(pitch - dim(K.amount(gap, pitch, "planks"), "plank gap", true), "plank length"), z = V.norm(V.cross(d, Y));
+      const up = follow === "level" ? Y : V.norm(V.cross(z, d)), m = Fr.basis(up, z), flat = V.len(V.flat(m[0], Y));
+      return { size: [length / (flat > 0.1 ? flat : 1), dim(thick, "thick"), dim(width, "width")], m, t: V.sub(at(t), V.mul(up, thick / 2)) };
+    },
+    apply: (p, op) => K.resizeBox(p, op.value.size),
+    pose: (me, rough, { value: { m, t } }) => ({ ...rough, m, t }),
+    spread: (op, change) => beside(K.cellOf(op.refs.path)).filter((x) => x !== op && x.data.set === op.data.set).map((x) => [x, change]),
+    tell: ({ size }) => ({ size }),
+    measure: (p, { value: { size, t, m } }) => K.roomChecks(p, { ...Fr.ID, t, m }, size, true),
+  });
+  let decks = 0;
+  API.planks = (p, o) => {
+    if (!(p instanceof Path) || p.closed) throw new Error("planks needs an open path such as arc, parabola or path([...])");
+    const { count, width, gap = 0, follow = "tangent", thick = 0.04, name = "plank", ...style } = o, set = ++decks;
     if (!["tangent", "level"].includes(follow)) throw new Error("Expected tangent or level");
-    const pitch = path.span / K.patternCount(count), length = dim(pitch - dim(K.amount(gap, pitch, "planks"), "plank gap", true), "plank length");
-    return Array.from({ length: count }, (_, index) => {
-      const t = (index + 0.5) / count, d = path.tangent(t), z = V.norm(V.cross(d, Y));
-      const up = follow === "level" ? Y : V.norm(V.cross(z, d));
-      const m = Fr.basis(up, z), pos = V.sub(path.at(t), V.mul(up, thick / 2));
-      const size = [length / V.len(V.flat(m[0], Y)), dim(thick, "thick"), dim(width, "width")];
-      const p = API.box(name, { ...style, size }).place((me, rough) => ({ ...rough, m, t: pos }), "place plank");
-      return designRule(p, "planks", { index, count, follow, gap });
+    return K.pattern(Array.from({ length: K.patternCount(count) }, (_, index) => {
+      const q = API.box(name, { ...style, size: [1, 1, 1] });
+      relate(q, "plank", { index, count, width, thick, gap, follow, set }, { path: p });
+      return q;
+    }), { kind: "line", closed: false });
+  };
+
+  const MATCHES = ["vertical", "across", "fraction", "nearest"];
+  const spanned = (v) => v.at ?? ((t) => walk(v.points, v.closed, t));
+  const locate = (at, d, s) => {
+    const f = (t) => V.dot(at(t), d), rising = f(1) > f(0);
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 52; i++) { const t = (lo + hi) / 2; if (f(t) < s === rising) lo = t; else hi = t; }
+    return at((lo + hi) / 2);
+  };
+  const closest = (at, p) => {
+    let best = 0, far = Infinity;
+    for (let i = 0; i <= 200; i++) { const d = V.len(V.sub(at(i / 200), p)); if (d < far) [far, best] = [d, i / 200]; }
+    for (let w = 1 / 200; w > 1e-10; w /= 2) for (const t of [best - w, best + w]) if (t >= 0 && t <= 1) { const d = V.len(V.sub(at(t), p)); if (d < far) [far, best] = [d, t]; }
+    return at(best);
+  };
+  K.law("matched", { loose: true, fixed: { count: "the number of rungs" }, solve({ count, ends: whole, match }, { a, b }, { space }) {
+    const [p, q] = [a, b].map((x) => spanned(K.pathIn(x, space))), flat = V.flat(V.sub(p(1), p(0)), Y), d = V.norm(V.len(flat) > 1e-9 ? flat : V.sub(p(1), p(0))), ends = (f) => [V.dot(f(0), d), V.dot(f(1), d)].sort((x, y) => x - y);
+    const [lo, hi] = match === "vertical" || match === "across" ? [0, 1].map((k) => (k ? Math.min : Math.max)(ends(p)[k], ends(q)[k])) : [0, 1], rising = V.dot(p(1), d) >= V.dot(p(0), d);
+    if (!(hi - lo > 1e-9)) throw new Error("These paths share no horizontal span to match");
+    const pairs = Array.from({ length: count }, (_, i) => {
+      const k = count === 1 ? 0.5 : whole ? i / (count - 1) : (i + 0.5) / count, s = rising ? lo + (hi - lo) * k : hi - (hi - lo) * k;
+      if (match === "fraction") return [p(k), q(k)];
+      if (match === "nearest") return [p(k), closest(q, p(k))];
+      const pair = [locate(p, d, s), locate(q, d, s)];
+      if (match === "vertical" && V.len(V.flat(V.sub(pair[0], pair[1]), Y)) > 1e-6) throw new Error("Vertical matching requires both paths in one vertical plane. Use match: \"across\" for paths side by side");
+      return pair;
     });
+    return { span: hi - lo, items: [...pairs.map(([p]) => p), ...pairs.map(([, q]) => q)].map((p) => ({ p, n: Y })) };
+  } });
+  K.law("rung", { as: "matched", tell: () => ({}), measure(p, { data: { match } }) {
+    const c = K.core(p), f = p.local(), l = c.redo?.[1].path ?? c.path?.(), d = l && Fr.dir(f, V.sub(l.at(-1), l[0])), error = match === "vertical" && d ? V.len(V.flat(d, Y)) : 0;
+    return [{ what: match === "vertical" ? "plumb offset" : "match", expected: 0, actual: error, error, unit: "m" }];
+  } });
+  const asPath = (x) => (x instanceof Path ? x : Array.isArray(x) && x.length === 2 ? path(x) : x instanceof Piece ? path(x) : null);
+  const matched = (o, fn) => {
+    K.options(o, ["between", "count", "spacing", "ends", "match"], "row");
+    const [a, b] = (Array.isArray(o.between) ? o.between : []).map(asPath), { match, ends: whole = false } = o;
+    if (!a || !b || !MATCHES.includes(match) || typeof fn !== "function") throw new Error("row match must be one of " + MATCHES.join(", ") + ", between two paths, long parts or endpoint pairs");
+    if ((o.count === undefined) === (o.spacing === undefined)) throw new Error("Specify count or spacing");
+    const first = (count) => new K.Cell("matched", { match, count, ends: whole }, { a, b }), room = o.count ? 0 : match === "vertical" || match === "across" ? first(1).value.span : a.length;
+    const count = K.patternCount(o.count ?? Math.max(1, Math.round(room / dim(o.spacing, "spacing")) + (whole ? 1 : 0))), cell = first(count);
+    cell.value;
+    return K.pattern(Array.from({ length: count }, (_, index) => {
+      const [p, q] = [new K.Anchor(cell, index), new K.Anchor(cell, count + index)], made = fn(p, index, q);
+      if (made instanceof Piece) relate(made, "rung", { match, index, count }, { a: p, b: q });
+      return made;
+    }), { kind: "line", closed: false });
   };
   K.constructors.push(() => {
     const row = API.row;
-    API.row = (o, ...args) => o?.match === "vertical" ? onRails(o, ...args) : row(o, ...args);
+    API.row = (o, ...args) => (o?.match !== undefined ? matched(o, ...args) : row(o, ...args));
   });
 })();
 
 "use strict";
 (() => {
-  const { designRule } = K;
+  const { relate } = K;
   const items = new WeakMap();
-  K.layoutBounds = new WeakMap();
   const node = (spec) => {
     const token = Object.freeze({});
     items.set(token, spec);
     return token;
   };
+  K.sectionOf = (x) => items.get(x);
   for (const [name, along] of Object.entries({ across: "right", down: "down", layers: "front", stack: "up" })) {
     API[name] = (...children) => {
       if (!children.length) throw new Error(name + " requires at least one section");
@@ -10011,146 +13487,3115 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     K.patternCount(o.count);
     return node({ name, ...o });
   };
+  K.law("layout", {
+    plain: true,
+    fields: ["size"],
+    solve({ size }, { spaces }, { of }) {
+      const root = of(spaces.inside);
+      return { size, mid: root.f.t, spaces: Object.fromEntries(Object.entries(spaces).map(([name, r]) => [name, of(r)])) };
+    },
+    spread: (op, { size }) => (size ? [[op.refs.spaces.inside, { size }]] : []),
+    envelope: (p) => { const [{ value: { mid, size } }] = K.relations(p).filter((op) => op.kind === "layout"); return { mid, size }; },
+    tell: ({ size, spaces }) => ({ size, regions: Object.keys(spaces) }),
+  });
   API.layout = (name, o, tree) => {
-    const { size, mat, ...opts } = o, parts = [], regions = Object.create(null);
-    const root = API.region("inside", { size });
+    const { size, mat, ...opts } = o, parts = [], spaces = Object.create(null), root = API.region("inside", { size });
     const remember = (s, r) => {
-      if (typeof s !== "string" || !s.trim() || Object.hasOwn(regions, s)) throw new Error("Missing or duplicate space name: " + s);
-      regions[s] = K.regionData(r);
+      if (typeof s !== "string" || !s.trim() || Object.hasOwn(spaces, s)) throw new Error("Missing or duplicate space name: " + s);
+      spaces[s] = K.cellOf(r);
     };
     const read = (x) => items.get(x) ?? { board: K.panelSpec(x, "board") };
     const render = (spec, r, prefix) => {
       if (spec.board) {
-        const { size, meta } = K.regionData(r);
-        if (meta.axis === undefined) throw new Error("Place a board inside a directional section");
-        parts.push(r.fit(K.makeBoard(spec.board, size, meta.axis)));
+        if (K.regionData(r).meta.axis === undefined) throw new Error("Place a board inside a directional section");
+        const { name: label, thick, ...style } = spec.board;
+        parts.push(r.fit(API.board(label, { thick, ...style })));
         return;
       }
       if (spec.children) {
-        const children = spec.children.map(read), tracks = children.map((item) => item.board?.thick ?? item.track ?? "1fr");
-        const cells = r.split({ along: spec.along, tracks });
+        const children = spec.children.map(read), cells = r.split({ along: spec.along, tracks: children.map((item) => item.board?.thick ?? item.track ?? "1fr") });
         cells.forEach((cell, i) => render(children[i], cell, prefix));
         return;
       }
       const label = prefix + spec.name;
       if (spec.count) {
-        const cells = r.split({ along: spec.along, count: spec.count, divider: spec.between });
+        const cells = r.split({ along: spec.along, count: spec.count, ...(spec.between !== undefined && { divider: spec.between }) });
         parts.push(...cells.dividers);
         cells.forEach((cell, i) => render({ name: spec.name + "#" + (i + 1), content: spec.content }, cell, prefix));
         return;
       }
       remember(label, r);
-      if (spec.content) render(read(spec.content), r.named(label), label + ".");
+      if (spec.content === undefined) return;
+      const inner = items.get(spec.content);
+      if (!inner && (K.recipeOf(spec.content)?.title !== "board" && K.recipeOf(spec.content) || typeof spec.content === "function" && !K.recipeOf(spec.content))) parts.push(r.fit(spec.content));
+      else render(read(spec.content), r.named(label), label + ".");
     };
     remember("inside", root);
     render(read(tree), root, "");
-    const host = API.group(name, parts, { ...opts, mat });
-    K.layoutBounds.set(host, { mid: root.center, size: root.size });
-    K.attachRooms(host, () => regions);
-    return designRule(host, "layout", { size, regions: Object.keys(regions) });
+    if (!parts.length) throw new Error("layout(\"" + name + "\") contains no boards or parts");
+    const host = API.group(name, parts, { ...opts, mat }), op = relate(host, "layout", { size: [...size] }, { spaces }, { owner: host });
+    return K.openSpaces(host, op);
   };
 })();
 
 "use strict";
 (() => {
-  const { V, Fr, Piece, Spot, dim, dims, designRule } = K;
-  const holes = new WeakMap();
-  const border = (pose, size, normal, radius) => {
-    const [u, v] = Fr.ID.m.filter((axis) => !V.dot(axis, normal));
-    const center = V.mul(V.had(normal, size), 0.5);
-    const corner = (x, y) => Fr.point(pose, V.add(center, V.had(size, V.add(V.mul(u, x / 2), V.mul(v, y / 2)))));
-    const points = [corner(1, 1), corner(-1, 1), corner(-1, -1), corner(1, -1)];
-    const outward = Fr.dir(pose, normal);
-    if (V.dot(V.cross(V.sub(points[1], points[0]), V.sub(points[2], points[1])), outward) < 0) points.reverse();
-    const contour = K.contour(points);
-    return radius ? contour.round(radius) : contour;
+  const { V, Fr, Piece, Spot, dim, dims, relate } = K;
+  const openings = new WeakMap(), STYLE = ["mat", "key", "tags", "float", "through", "noise", "grain", "crease"];
+  (K.keyed ??= []).push(openings);
+  const limits = (l) => [0, 1].map((k) => { const v = l.map((p) => p[k]); return [Math.min(...v), Math.max(...v)]; });
+  const outlineOf = (o) => {
+    if (o.outline) return o.outline;
+    if (o.slot) { const [w, h] = o.slot, r = Math.min(w, h) / 2; return [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, y]) => ({ at: [x * w / 2, y * h / 2], round: r * 0.9999 })); }
   };
-  K.roomBorder = (r) => {
-    const { f, size, meta } = K.regionData(r);
-    return border(f, size, meta.normal ?? Fr.ID.m[meta.axis ?? 2], meta.round);
+  const ringOf = (o) => { const l = outlineOf(o); return l && K.ring(l, "feature outline"); };
+  const KINDS = ["size", "radius", "outline", "slot"];
+  const shapeOf = (o, who) => {
+    const got = KINDS.filter((k) => o[k] !== undefined);
+    if (got.length !== 1) throw new Error(who + " needs exactly one of " + KINDS.join(", "));
+    if (o.size) dims(o.size, 2, who + " size");
+    if (o.slot) dims(o.slot, 2, who + " slot");
+    if (o.radius !== undefined) dim(o.radius, who + " radius");
+    if (o.round !== undefined) dim(o.round, who + " round", true);
+    if (o.size && o.round > Math.min(...o.size) / 2) throw new Error((who === "cutout" ? "Cutout" : who) + " round exceeds half its smaller dimension");
+    if (o.round && !o.size) throw new Error(who + " round applies to size. Give rounded corners in the outline itself");
+    if (o.outline) K.ring(o.outline, who + " outline");
+    return got[0];
   };
-  Object.defineProperty(Spot.prototype, "border", { get() {
-    const { f, size, n, axis, p } = K.faceData(this);
-    if (p.kind !== "box") throw new Error("border requires a rectangular face");
-    size[axis] = 0;
-    return border(f, size, n);
-  } });
-  API.strip = (...args) => {
-    const [name, { section, ...style }] = K.specArgs(args, "strip");
-    const [width, height] = dims(section, 2, "strip section");
-    const profile = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [x * width / 2, y * height / 2]);
-    return { along: (path) => designRule(API.sweep(name, { ...style, path, profile }), "strip", { section }) };
+  const spread = (o) => {
+    if (o.size) return limits([[o.size[0] / 2, o.size[1] / 2], [-o.size[0] / 2, -o.size[1] / 2]]);
+    if (o.radius !== undefined) return [[-o.radius, o.radius], [-o.radius, o.radius]];
+    return limits(ringOf(o));
   };
-  const cut = (spot, name, options, batch) => {
-    K.options(options, ["size", "depth", "round", "at"], "cutout");
-    const { size: span, round = 0, at = [0, 0] } = options;
-    const [w, h] = dims(span, 2, "cutout size");
-    if (!Array.isArray(at) || at.length !== 2 || !at.every(Number.isFinite)) throw new Error("cutout at must be a pair of offsets");
-    const piece = spot.piece;
-    if (spot.constructor !== Spot || !piece || spot.turns.length || spot.end !== undefined || spot.sky || Object.keys(spot.off).length) throw new Error("Use cutout on an original box face");
-    const original = K.core(piece);
-    if (original.kind !== "box") throw new Error("cutout requires a box or a board");
-    const openings = holes.get(piece) ?? new Map();
-    if (!name || openings.has(name)) throw new Error("Each cutout must have a unique name");
-    const f = piece.world(), n = spot.d, axis = n.findIndex(Boolean), [u, v] = axis === 1 ? [0, 2] : axis === 0 ? [2, 1] : [0, 1];
-    if (round > Math.min(w, h) / 2) throw new Error("Cutout round exceeds half its smaller dimension");
-    const full = V.mul(original.extent, f.s), depth = dim(options.depth ?? full[axis], "cutout depth");
-    if (depth > full[axis] + 1e-9 || w + Math.abs(at[0]) * 2 > full[u] + 1e-9 || h + Math.abs(at[1]) * 2 > full[v] + 1e-9) throw new Error("Cutout exceeds face bounds");
-    const size = [0, 0, 0], center = V.mul(n, (full[axis] - depth) / 2);
-    center[u] = at[0]; center[v] = at[1];
-    size[axis] = depth; size[u] = w; size[v] = h;
-    const local = V.mul(center, 1 / f.s), pose = { ...f, t: Fr.point(f, local), s: 1 };
-    const extra = Math.max(0.00001, dim(round, "round", true) * 2), through = depth >= full[axis] - 1e-9;
-    const toolSize = [...size];
-    toolSize[axis] += extra * (through ? 2 : 1);
-    const t = V.add(pose.t, V.mul(Fr.dir(f, n), through ? 0 : extra / 2));
-    const tool = API.box(name, { size: toolSize, round }).place((me) => {
-      const fixed = { ...pose, t };
-      return me.parent ? Fr.then(Fr.inv(me.parent.world()), fixed) : fixed;
-    }, "cut opening");
+  const settled = (o, { face, center }, { piece, unit }) => {
+    const it = K.faceOf(face), { s, f, size: wide, mid } = K.faceFrame(it, unit), n = K.faceNormal(it), [u, v] = K.faceAxes(it), at = [...(o.at ?? [0, 0])];
+    if (center) {
+      const c = center.find(piece), d = V.mul(V.sub(c.p, it.t), s);
+      at[0] += V.dot(d, it.m[u]);
+      at[1] += V.dot(d, it.m[v]);
+    }
+    const [[x0, x1], [y0, y1]] = spread(o), room = [[mid[0] - wide[0] / 2, mid[0] + wide[0] / 2], [mid[1] - wide[1] / 2, mid[1] + wide[1] / 2]];
+    const clear = at[0] + x0 >= room[0][0] - 1e-9 && at[0] + x1 <= room[0][1] + 1e-9 && at[1] + y0 >= room[1][0] - 1e-9 && at[1] + y1 <= room[1][1] + 1e-9;
+    const point = [0, 0, 0];
+    point[u] = at[0]; point[v] = at[1];
+    const probe = it.flat ? [] : K.castOn(piece, [[0, 0], [x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => { const q = [0, 0, 0]; q[u] = at[0] + x; q[v] = at[1] + y; return [...V.add(Fr.point(f, q), V.mul(n, 0.001)), ...V.mul(n, -1)]; })).map((h) => (h ? (V.dot(V.sub(it.t, h.p), n)) * s : 0)), dip = Math.max(0, ...probe);
+    return { it, s, f, n, u, v, clear, dip, origin: Fr.point(f, point), through: (V.dot(it.t, n) + piece.sup(V.mul(n, -1))) * s, above: Math.max(0, piece.sup(n) - V.dot(it.t, n)) * s };
+  };
+  const aim = ({ it, f, n, u, origin }, out) => {
+    const up = it.m[K.faceAxes(it)[1]], x = V.cross(up, n), hand = Math.sign(V.dot(x, it.m[u])) || 1;
+    return { hand, frame: (lift) => ({ m: out ? Fr.basis(n, up) : [x, up, n], t: V.add(origin, V.mul(n, lift * f.s)), s: f.s, flip: false }) };
+  };
+  const tools = {
+    size: (name, o, deep, style) => API.box(name, { round: 0, ...style, size: [o.size[0], o.size[1], deep], ...(o.round && { round: o.round }) }),
+    radius: (name, o, deep, style) => API.cyl(name, { round: 0, ...style, radius: o.radius, height: deep }),
+    ring: (name, o, deep, style, hand) => API.plate(name, { round: 0, ...style, outline: ringOf(o).map(([x, y]) => [x * hand, y]), depth: deep }),
+  };
+  const matching = (data, like) => ({ ...data, ...Object.fromEntries(["size", "radius", "round", "slot", "outline"].filter((k) => like[k] !== undefined).map((k) => [k, k === "size" || k === "slot" ? (data.turned ? [...like[k]].reverse() : like[k]).map((x) => x + 2 * data.play) : k === "radius" ? like[k] + data.play : like[k]])), depth: like.height + data.room });
+  const remake = (op, deep, hand) => {
+    const { o: data } = op.value, kind = data.size ? "size" : data.radius !== undefined ? "radius" : "ring", key = JSON.stringify([data.size, data.radius, data.round, outlineOf(data), deep, hand]);
+    if (op.made === key) return;
+    op.made = key;
+    const q = tools[kind](op.tool?.name ?? data.name, data, deep, op.style, hand);
+    if (!op.tool) return op.tool = q;
+    for (const k of ["kind", "spec", "opts", "born", "path", "raw"]) op.tool[k] = q[k];
+    K.all.splice(K.all.lastIndexOf(q), 1);
+    K.touch(op.tool);
+  };
+  const hold = (op, host) => {
+    op.tool.place((me) => Fr.then(host.seen(me.parent ?? null), op.lay), "shape a feature");
+    return op.tool;
+  };
+  const shaped = {
+    solve(data, refs, ctx) {
+      const o = refs.like ? matching(data, refs.like.data) : data, spot = settled(o, refs, ctx), depth = o.mode === "add" ? o.height : Math.min(o.depth ?? spot.through, spot.through), { it, f, u, v, n } = spot;
+      if (!spot.clear && !o.free) throw new Error((o.mode === "add" ? "This feature" : "Cutout") + " exceeds face bounds");
+      if (o.mode !== "add" && o.depth !== undefined && o.depth > spot.through + 1e-9) throw new Error("Cutout exceeds face bounds");
+      const [[x0, x1], [y0, y1]] = spread(o), size = [0, 0, 0], at = [0, 0, 0], normal = [0, 0, 0], sign = o.mode === "add" ? 1 : -1;
+      normal[it.axis] = it.sign;
+      size[it.axis] = depth; size[u] = x1 - x0; size[v] = y1 - y0;
+      at[it.axis] = sign * it.sign * depth / 2; at[u] = (x0 + x1) / 2; at[v] = (y0 + y1) / 2;
+      const ring = o.radius !== undefined ? Array.from({ length: 48 }, (_, i) => [o.radius * API.cosd(i * 7.5), o.radius * API.sind(i * 7.5)]) : ringOf(o);
+      const own = { f: { ...f, t: Fr.point({ ...f, t: spot.origin }, at) }, size, axis: it.axis, normal, round: o.round || undefined, outline: ring && ring.map(([x, y]) => [x - at[u], y - at[v]]) };
+      return { o, spot, depth, cut: depth >= spot.through - 1e-9, spaces: { [o.name]: { ...own, f: { ...own.f, s: own.f.s * spot.s }, size: V.mul(size, 1 / spot.s) } }, n };
+    },
+    apply(p, op) {
+      const { o: data, spot, depth, cut } = op.value, { hand, frame } = aim(spot, data.radius !== undefined), add = data.mode === "add", over = Math.max(1e-5, (data.round ?? 0) * 2);
+      const rise = add ? 0 : over + (data.depth === undefined ? spot.above : 0), sink = spot.dip + (data.sink ?? 1e-5), deep = add ? depth + sink : depth + rise + (cut ? over : 0);
+      remake(op, deep, hand);
+      op.lay = frame(add ? (depth - sink) / 2 : rise - deep / 2);
+      op.tool.fixed = null;
+    },
+    tell: ({ depth, cut }, { data }) => (data.mode === "add" ? {} : { depth, through: cut }),
+    measure(p, op) {
+      const { spot: { n, it, s, origin }, spaces, depth } = op.value, { size, f } = spaces[op.data.name], add = op.data.mode === "add", [u, v] = K.faceAxes(it), base = V.dot(origin, n), high = p.sup(n) + 0.001;
+      const rays = [[0, 0], ...Array.from({ length: 8 }, (_, i) => [0.4 * API.cosd(i * 45), 0.4 * API.sind(i * 45)])].map(([x, y]) => { const q = [0, 0, 0]; q[u] = x * size[u]; q[v] = y * size[v]; const c = Fr.point({ ...f, s: 1 }, q); return [...V.add(c, V.mul(n, high - V.dot(c, n))), ...V.mul(n, -1)]; });
+      const reach = K.castOn(p, rays).map((h) => (h ? (add ? 1 : -1) * (V.dot(h.p, n) - base) * s : add ? 0 : depth)), actual = Math.max(...reach);
+      return [{ what: add ? "height" : "clear depth", expected: depth, actual, error: Math.max(0, depth - actual), least: true, tolerance: 1e-5, unit: "m" }];
+    },
+  };
+  K.law("cutout", { ...shaped, fields: ["size", "radius", "round", "at", "depth", "slot", "outline", "play"] });
+  K.law("boss", { ...shaped, fields: ["size", "radius", "round", "at", "height", "slot", "outline"] });
+  const style = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => STYLE.includes(k)));
+  const clean = (o) => JSON.parse(JSON.stringify(o));
+  const shape = K.shapeFace = (spot, name, options, mode, batch, like) => {
+    const who = mode === "add" ? "boss" : "cutout", keys = [...KINDS, "round", "at", "free", ...(mode === "add" ? ["height", "sink"] : ["depth"]), ...STYLE];
+    K.options(options, keys, who);
+    const { at, ...more } = options, it = K.faceOf(spot), piece = it.piece, kind = like ? "size" : shapeOf(options, who);
+    if (!piece) throw new Error(who + " needs a face of a part. Regions have no material");
+    if (K.sealed(piece)) K.touch(piece);
+    if (piece.ids) throw new Error(K.say(piece) + " is already built. Shape it before rendering or build()");
+    const table = openings.get(piece) ?? new Map();
+    if (typeof name !== "string" || !name.trim() || table.has(name)) throw new Error("Each " + who + " must have a unique name");
+    if (at !== undefined && !(at instanceof Spot) && !(Array.isArray(at) && at.length === 2 && at.every(Number.isFinite))) throw new Error(who + " at must be a pair of offsets or a position");
+    if (mode === "add") dim(options.height, "boss height");
+    else if (options.depth !== undefined) dim(options.depth, "cutout depth");
+    const data = clean({ ...Object.fromEntries(Object.entries(more).filter(([k]) => !STYLE.includes(k))), ...(mode === "add" && { mode }), name, at: at instanceof Spot ? [0, 0] : at ?? [0, 0] });
+    if (like) Object.assign(data, { play: like.play, room: like.room, turned: like.turned || undefined });
+    const op = relate(piece, who, data, { face: spot, ...(at instanceof Spot && { center: at }), ...(like && { like: like.op }) }, { style: style(options), owner: piece }), tool = hold(op, piece);
     if (batch) batch.push(tool);
+    else if (mode === "add") piece.union(tool);
     else piece.subtract(tool);
-    const data = { size, at, name, axis, round, depth };
-    const r = K.room(pose, size, { name, owner: piece, refs: [piece], axis, normal: n, round, steps: [{ cutout: name }] });
-    openings.set(name, r);
-    holes.set(piece, openings);
-    designRule(piece, "cutout", data);
+    const room = K.room(new K.Cell("space", { name }, { host: op }, { owner: piece }), { name });
+    table.set(name, room);
+    openings.set(piece, table);
+    return room;
+  };
+  Spot.prototype.cutout = function (name, o) { return shape(this, name, o, "cut"); };
+  Spot.prototype.recess = function (name, o) {
+    if (!(o?.depth > 0)) throw new Error("recess needs a depth. Use cutout to go all the way through");
+    return shape(this, name, o, "cut");
+  };
+  Spot.prototype.boss = function (name, o) { return shape(this, name, o, "add"); };
+  Piece.prototype.opening = function (name) {
+    const r = openings.get(this)?.get(name);
+    if (!r) throw new Error(K.say(this) + " has no opening named " + name + (openings.has(this) ? ". Available: " + [...openings.get(this).keys()].join(", ") : ""));
     return r;
   };
-  Spot.prototype.cutout = function (name, o) { return cut(this, name, o); };
-  Piece.prototype.opening = function (name) {
-    const r = holes.get(this)?.get(name);
-    if (!r) throw new Error("No opening named " + name);
-    return r;
+  K.openingsOf = (p) => openings.get(p) ?? new Map();
+  K.keepOpening = (p, name, room) => { const t = openings.get(p) ?? new Map(); t.set(name, room); openings.set(p, t); };
+  const many = (spot, list, mode) => {
+    const batch = [], rooms = list.map(([name, o]) => shape(spot, name, o, mode, batch));
+    if (batch.length) spot.piece[mode === "add" ? "union" : "subtract"](batch);
+    return K.pattern(rooms, { kind: "line", closed: false });
   };
   Spot.prototype.vents = function (o) {
-    const { count, size, gap, name = "vent", ...opts } = o;
-    const step = dims(size, 2, "vent size")[0] + dim(gap, "vent gap");
+    const { count, size, gap, name = "vent", ...opts } = o, step = dims(size, 2, "vent size")[0] + dim(gap, "vent gap");
     if (count > 2048) throw new Error("At most 2048 vents per row");
-    const tools = [];
-    const rooms = Array.from({ length: K.patternCount(count) }, (_, i) => cut(this, name + (i + 1), { ...opts, size, at: [(i - (count - 1) / 2) * step, 0] }, tools));
-    this.piece.subtract(tools);
-    return rooms;
+    return many(this, Array.from({ length: K.patternCount(count) }, (_, i) => [name + (i + 1), { ...opts, size, at: [(i - (count - 1) / 2) * step, 0] }]), "cut");
   };
+  Spot.prototype.drill = function (at, o = {}) {
+    const { name = "hole", counterbore, countersink, radius, depth, ...more } = o, list = at instanceof Spot || Array.isArray(at) && typeof at[0] === "number" ? [at] : [...at];
+    dim(radius, "drill radius");
+    if (counterbore) K.options(counterbore, ["radius", "depth"], "counterbore");
+    const holes = many(this, list.map((x, i) => [list.length > 1 ? name + (i + 1) : name, { ...more, radius, depth, at: x }]), "cut");
+    if (counterbore) many(this, list.map((x, i) => [(list.length > 1 ? name + (i + 1) : name) + " seat", { ...more, radius: dim(counterbore.radius, "counterbore radius"), depth: dim(counterbore.depth, "counterbore depth"), at: x }]), "cut");
+    if (countersink) for (const x of list) {
+      const r = dim(countersink, "countersink radius"), cone = API.cone("countersink", { radius, top: r, height: dim(r - radius, "countersink depth"), round: 0 });
+      cone.place((me) => {
+        const it = K.faceOf(this), n = K.faceNormal(it), q = x instanceof Spot ? x.find(it.piece).p : K.facePoint(it, x[0], x[1]);
+        return Fr.then(it.piece.seen(me.parent ?? null), { m: Fr.basis(n, it.m[K.faceAxes(it)[1]]), t: V.add(q, V.mul(n, (radius - r) / 2 + 1e-5)), s: 1, flip: false });
+      }, "sink a screw head");
+      this.piece.subtract(cone);
+    }
+    return holes;
+  };
+  const reachOf = (spot, along) => {
+    const it = K.faceOf(spot), d = K.WORDS[along], k = d ? K.faceAxes(it).findIndex((i) => Math.abs(V.dot(it.m[i], d)) > 0.7) : -1;
+    if (k < 0) throw new Error("along must name a direction that lies in this face");
+    return [k, K.glance(() => K.faceFrame(it)).size[k]];
+  };
+  const bar = (spot, name, o, mode) => {
+    const { along = "right", width, length, inset = 0, at = 0, ...more } = o, [k, all] = reachOf(spot, along), long = length ?? all - 2 * inset, size = k ? [width, long] : [long, width];
+    dim(width, mode === "add" ? "rib width" : "groove width");
+    return shape(spot, name, { ...more, size, at: k ? [at, 0] : [0, at] }, mode);
+  };
+  Spot.prototype.groove = function (name, o) {
+    if (!(o?.along instanceof K.Path) && !K.isContour(o?.along)) return bar(this, name, { ...o, depth: dim(o?.depth, "groove depth") }, "cut");
+    const { along, width, depth } = o, piece = this.piece, h = dim(depth, "groove depth"), w = dim(width, "groove width");
+    return piece.subtract(API.sweep(name, { path: along, profile: [[-w / 2, -h], [w / 2, -h], [w / 2, h], [-w / 2, h]], up: this.normal }));
+  };
+  Spot.prototype.rib = function (name, o) { return bar(this, name, { ...o, height: dim(o?.height, "rib height") }, "add"); };
   Spot.prototype.feet = function (o) {
-    const { inset, radius, height, name = "foot", ...style } = o;
-    return API.corners(this, { inset }).map((point) => API.cyl(name, { ...style, radius, height }).under(point));
+    const { inset, radius, height, name = "foot", ...more } = o;
+    return API.corners(this, { inset }).map((point) => API.cyl(name, { ...more, radius, height }).under(point));
   };
+  K.law("lip", {
+    fields: ["thick", "height", "inset"],
+    solve({ thick, height, inset = 0 }, { face }, { space }) {
+      const it = K.faceOf(face), unit = K.scaleOf(space), { f, s } = K.faceFrame(it, unit), n = K.faceNormal(it), [u, v] = K.faceAxes(it), x = V.cross(it.m[v], n), hand = Math.sign(V.dot(x, it.m[u])) || 1;
+      const flat = it.outline.map(([a, b]) => [a * s * hand, b * s]), ring = (d) => (d ? K.contour(flat.map(([a, b]) => [a, b, 0])).offset(-d).points.map(([a, b]) => [a, b]) : flat);
+      const g = it.piece ? { ...Fr.then(it.piece.seen(space), { ...f, m: [x, it.m[v], n] }), s: 1 } : { ...f, m: [x, it.m[v], n] };
+      return { outline: ring(inset), hole: ring(inset + thick), f: { ...g, t: V.add(g.t, V.mul(g.m[2], height / 2)) } };
+    },
+    apply(p, op) {
+      const { outline, hole } = op.value;
+      K.reshape(p, { outline, holes: [hole], depth: op.data.height });
+    },
+    pose: (me, rough, op) => Fr.then(op.value.f, rough),
+    tied: ["outline", "holes", "depth"],
+    tell: () => ({}),
+    measure: (p, { value: { f } }) => { const g = p.local(), e = V.len(V.sub(g.t, f.t)); return [{ what: "seat", expected: 0, actual: e, error: e, unit: "m" }]; },
+  });
   Spot.prototype.lip = function (o) {
-    const { thick, height, name = "lip", ...style } = o;
-    const { axis, n, f, size, p } = K.faceData(this);
-    if (axis !== 1 || p.kind !== "box") throw new Error("lip requires a top or bottom box face");
-    const rim = API.shell(name, { ...style, size: [size[0], height, size[2]], wall: thick, open: ["top", "bottom"] });
-    const pose = { ...f, t: Fr.point(f, [0, n[1] < 0 ? -height : 0, 0]) };
-    return designRule(rim.place((me, rough) => Fr.then(pose, rough), "place lip"), "lip", { thick, height }, [p]);
+    const { thick, height, inset = 0, name = "lip", ...more } = o;
+    if (!K.faceOf(this).flat) throw new Error("lip needs a flat face");
+    const p = API.plate(name, { round: 0, ...more, outline: [[-1, -1], [1, -1], [1, 1], [-1, 1]], holes: [[[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]], depth: dim(height, "lip height") });
+    relate(p, "lip", { thick: dim(thick, "lip thickness"), height, inset }, { face: this });
+    return p;
+  };
+  K.Room.prototype.rim = function (name = "rim", o = {}) {
+    const { section, radius, ...more } = typeof name === "string" ? o : name;
+    return K.runAlong(typeof name === "string" ? name : "rim", { section, radius, ...more }, this.border);
+  };
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, WORDS, Piece, Spot, dim, relate } = K;
+  const ready = (p, what) => {
+    if (p.ids) throw new Error(K.say(p) + " is already built. Call " + what + " before rendering or build()");
+    return p;
+  };
+  const push = (p, step) => {
+    K.hold(p);
+    p.spec = { ...p.spec, steps: [...p.spec.steps, { n: 0, ...step }] };
+    K.touch(p);
+    return p.spec.steps.length - 1;
+  };
+  const swap = (p, at, how) => {
+    p.spec = { ...p.spec, steps: p.spec.steps.map((s, i) => (i === at ? { ...s, how: { ...s.how, ...how } } : s)) };
+    K.touch(p);
+  };
+  const facing = (dirs) => ({ any: dirs.map((dir) => ({ facing: { dir, deg: 10 } })) });
+  K.work.shell = { say: "shell", run: (id, { how: { wall, open } }) => engine.call("mesh.shell", { id, thickness: wall, ...(open.length && { sel: facing(open) }) }) };
+  K.law("shell", {
+    fields: ["wall"],
+    solve({ wall, open }, { body }, { unit }) {
+      const k = K.scaleOf(body) / unit, full = body.stood ?? body, lo = V.mul([0, 1, 2].map((i) => full.sup(V.mul(Fr.ID.m[i], -1))), -k), hi = V.mul([0, 1, 2].map((i) => full.sup(Fr.ID.m[i])), k);
+      for (const side of K.facesOfBox) if (!open.includes(side)) { const i = K.axisOfFace(side); if (WORDS[side][i] > 0) hi[i] -= wall; else lo[i] += wall; }
+      const size = V.sub(hi, lo).map((x) => dim(x, "space inside the shell"));
+      return { spaces: { inside: { size, f: { ...Fr.ID, t: V.mul(V.mix(lo, hi, 0.5), 1 / k) } } }, wall: wall / k };
+    },
+    apply: (p, op) => { if (op.step !== undefined) swap(p, op.step, { wall: op.value.wall }); },
+    tell: ({ spaces }) => ({ inside: spaces.inside.size }),
+    measure(p, { data: { wall, open }, value: { spaces: { inside: { size, f } } } }) {
+      const s = p.size;
+      return K.facesOfBox.filter((side) => !open.includes(side)).map((side) => {
+        const d = WORDS[side], i = K.axisOfFace(side), [u, v] = [0, 1, 2].filter((k) => k !== i), far = p.stood.sup(d);
+        const from = [[0, 0], [0.31, 0.27], [-0.29, 0.33], [0.33, -0.3], [-0.27, -0.31]].map(([a, b]) => { const q = [...f.t]; q[u] += a * size[u] / s; q[v] += b * size[v] / s; return [...q, ...d]; });
+        const walls = K.castOn(p, from).filter(Boolean).map((h) => (far - V.dot(h.p, d)) * s), actual = walls.reduce((a, b) => (Math.abs(b - wall) < Math.abs(a - wall) ? b : a), walls[0] ?? 0);
+        return { what: "wall " + side, expected: wall, actual, error: Math.abs(actual - wall), tolerance: wall * 0.02, unit: "m" };
+      });
+    },
+  });
+  Piece.prototype.shell = function (o) {
+    K.options(o, ["wall", "open"], "shell");
+    const wall = dim(o.wall, "shell wall"), open = o.open === false ? [] : [].concat(o.open ?? "top"), p = ready(this, "shell");
+    open.forEach(K.axisOfFace);
+    if (K.relations(p).some((op) => op.kind === "shell")) throw new Error(K.say(p) + " is already hollow");
+    if (2 * wall >= Math.min(...K.glance(() => p.extent)) * K.scaleOf(p)) throw new Error(K.say(p) + " is too thin for a " + wall * 1000 + " mm wall");
+    const step = push(p, { op: "shell", how: { wall: wall / K.scaleOf(p), open: open.map((side) => WORDS[side]) } }), op = relate(p, "shell", { wall, open }, { body: p }, { owner: p });
+    op.step = step;
+    return K.openSpaces(p, op);
+  };
+
+  const keepSharp = (p, pairs) => {
+    const c = K.core(p);
+    if (["box", "cylinder", "extrude"].includes(c.kind)) c.opts = { ...c.opts, keep: [...(c.opts.keep ?? []), ...pairs] };
+  };
+  K.work.edge = { say: "shape edges", run: (id, { how: { width, segments, pair, around } }) => engine.call("mesh.bevel", { id, width, segments, ...(around ? { face: [around] } : { sel: facing(pair) }) }) };
+  const SIDES = ["left", "top", "front", "right", "bottom", "back"];
+  const around = (p, d) => (K.core(p).kind === "cylinder" ? [[...d, ...d]] : SIDES.map((w) => WORDS[w]).filter((w) => !V.dot(w, d)).map((w) => [...d, ...w]));
+  const trim = (p, dirs, width, segments) => {
+    dim(width, segments > 1 ? "edge radius" : "chamfer width");
+    ready(p, "edge shaping");
+    const w = width / K.scaleOf(p);
+    if (dirs.length > 1) keepSharp(p, [[...dirs[0], ...dirs[1]]]);
+    else keepSharp(p, around(p, dirs[0]));
+    push(p, { op: "edge", how: { width: w, segments, ...(dirs.length > 1 ? { pair: dirs } : { around: dirs[0] }) } });
+    K.relate(p, segments > 1 ? "rounding" : "chamfer", { width, sides: dirs.map(K.sideWord) }, {}).step = p.spec.steps.length - 1;
+    return p;
+  };
+  const shapedEdge = { plain: true, fields: ["width"], apply: (p, op) => { if (op.step !== undefined) swap(p, op.step, { width: op.data.width / K.scaleOf(p) }); } };
+  K.law("chamfer", shapedEdge);
+  K.law("rounding", shapedEdge);
+  K.Line.prototype.chamfer = function (width) { return trim(this.piece, pair(this), width, 1); };
+  K.Line.prototype.round = function (radius) { return trim(this.piece, pair(this), radius, 6); };
+  const pair = (line) => {
+    if (!line.sides || line.sides.length !== 2) throw new Error("Choose the edge where two faces meet: part.edge(\"top\", \"front\")");
+    return line.sides;
+  };
+  K.Line.prototype.ends = function () {
+    const [a, b] = pair(this), along = V.norm(V.cross(a, b)), words = (d) => SIDES.find((w) => V.dot(WORDS[w], d) > 1 - 1e-9);
+    return [-1, 1].map((s) => this.piece.corner(words(a), words(b), words(V.mul(along, s))));
+  };
+  const one = (edge) => {
+    if (!edge.face) throw new Error("Choose a whole face edge like part.edge(\"top\"), or two faces like part.edge(\"top\", \"front\")");
+    return [edge.face];
+  };
+  K.Edge.prototype.chamfer = function (width) { return trim(this.owner, one(this), width, 1); };
+  K.Edge.prototype.round = function (radius) { return trim(this.owner, one(this), radius, 6); };
+
+  K.law("gusset", {
+    fields: ["size", "thick", "at", "hollow"],
+    tied: ["outline", "depth"],
+    solve({ size: [w, h], at }, { a, b }, { space }) {
+      const unit = K.scaleOf(space), [A, B] = [a, b].map((x) => { const it = K.faceOf(x), f = it.piece ? it.piece.seen(space) : Fr.ID; return { p: Fr.point(f, it.t), n: V.norm(Fr.dir(f, K.faceNormal(it))), it, f }; }), way = V.cross(B.n, A.n);
+      if (Math.abs(V.dot(A.n, B.n)) > 1e-6) throw new Error("gusset needs two faces that meet at a right angle");
+      const c = V.add(V.add(V.mul(A.n, V.dot(A.p, A.n)), V.mul(B.n, V.dot(B.p, B.n))), V.mul(way, V.dot(A.p, way) + (at ?? 0)));
+      return { outline: [[0, 0], [w, 0], [0, h]], f: { m: [B.n, A.n, way], t: c, s: 1, flip: false }, unit };
+    },
+    apply(p, op) {
+      const { size: [w, h], thick, hollow = 0 } = op.data, arc = Array.from({ length: 11 }, (_, i) => { const t = i / 10, k = 4 * t * (1 - t) * hollow / 2; return [w * (1 - t) * (1 - k), h * t * (1 - k)]; });
+      K.reshape(p, { outline: hollow ? [[0, 0], ...arc] : op.value.outline, depth: thick });
+    },
+    pose: (me, rough, { value: { f } }) => ({ ...rough, m: f.m, t: f.t }),
+    measure: (p, { value: { f } }) => { const e = V.len(V.sub(p.local().t, f.t)); return [{ what: "corner", expected: 0, actual: e, error: e, unit: "m" }]; },
+  });
+  API.gusset = (...args) => {
+    const [name, a, b, o] = K.specArgs(args, "gusset"), { size, thick, at, hollow, ...style } = o ?? {};
+    if (!(a instanceof Spot) || !(b instanceof Spot)) throw new Error("gusset(name, floor.top, wall.front, { size, thick }) needs two faces");
+    const p = API.plate(name, { round: 0, ...style, outline: [[0, 0], [1, 0], [0, 1]], depth: dim(thick, "gusset thickness") });
+    relate(p, "gusset", { size: typeof size === "number" ? [size, size] : K.dims(size, 2, "gusset size"), thick, at, hollow }, { a, b });
+    return p;
+  };
+
+  const PLAY = { press: 0, snug: 0.0001, sliding: 0.0003, loose: 0.0006 };
+  K.playOf = (x = "snug") => {
+    if (typeof x === "number") return dim(x, "play", true);
+    if (!(x in PLAY)) throw new Error("play must be meters per side or one of " + Object.keys(PLAY).join(", "));
+    return PLAY[x];
+  };
+  API.mortise = (end, into, o = {}) => {
+    K.options(o, ["size", "radius", "round", "depth", "play", "room", "name", "at"], "mortise");
+    if (!(end instanceof Spot) || !(into instanceof Spot)) throw new Error("mortise(rail.tip, leg.front, { depth }) needs the end that enters, then the face it enters");
+    const { name = "tenon", depth, play, room = 0, at = [0, 0], ...shape } = o, it = K.faceOf(end), full = K.glance(() => K.faceFrame(it).size), other = K.faceOf(into);
+    if (!shape.size && shape.radius === undefined) {
+      if (it.disc) shape.radius = it.disc * K.scaleOf(it.piece);
+      else shape.size = full;
+    }
+    const facing = K.glance(() => V.dot(end.find(null).n, into.find(null).n));
+    if (facing > -0.999) throw new Error("mortise needs the end to face straight into the part");
+    const tenon = K.shapeFace(end, name, { ...shape, height: dim(depth, "tenon depth"), at }, "add"), op = K.relations(it.piece).at(-1);
+    const turned = shape.size && K.glance(() => {
+      const u = (f, q) => Fr.dir(q.seen(null), f.m[K.faceAxes(f)[0]]);
+      return Math.abs(V.dot(u(it, it.piece), u(other, other.piece))) < 0.5;
+    });
+    const mark = new K.Anchor(new K.Cell("foot-of", {}, { face: end, room: tenon }, { owner: it.piece }));
+    return { tenon, mortise: K.shapeFace(into, name + " in " + it.piece.name, { at: mark }, "cut", undefined, { op, play: K.playOf(play), room: dim(room, "mortise room", true), turned }) };
+  };
+  K.law("foot-of", { solve: (_, { face, room }, { of }) => {
+    const it = K.faceOf(face), n = K.faceNormal(it), c = of(room).f.t;
+    return { items: [{ p: V.sub(c, V.mul(n, V.dot(V.sub(c, it.t), n))), n }] };
+  } });
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, Piece, Spot, WORDS, relate } = K;
+  const SHAPE = ["kind", "spec", "path", "raw", "pinned", "resetPath", "born", "redo", "own", "asis", "drawn"];
+  const PUT = ["gap", "sink", "spin", "left", "right", "up", "down", "front", "back", "u", "v", "depth", "follow"];
+  const plain = (x) => x !== null && typeof x === "object" && !Array.isArray(x) && !(x instanceof Piece) && !(x instanceof Spot) && K.plainData(x);
+  const forget = (q) => {
+    const i = K.all.lastIndexOf(q);
+    if (i >= 0) K.all.splice(i, 1);
+  };
+  const wear = (c, q, keys) => {
+    const was = c.spec;
+    for (const k of SHAPE) c[k] = q[k];
+    c.opts = { ...c.opts, ...Object.fromEntries(keys.filter((k) => k in q.opts).map((k) => [k, q.opts[k]])) };
+    if (q.raw) K.pathOf(c, q.raw);
+    return was;
+  };
+  K.reshape = (p, patch) => {
+    const c = K.core(p), b = c.born;
+    if (!b) throw new Error(K.say(p) + " has no editable dimensions");
+    const key = K.first[b.title], [x, more] = b.args, { [key]: main, ...rest } = patch;
+    const q = API[b.title](c.name, ...(key ? [main ?? x, { ...more, ...rest }] : [{ ...x, ...patch }])), was = wear(c, q, Object.keys(patch));
+    forget(q);
+    for (let g = p.stood; g; g = g.stood) if (g.spec === was) Object.assign(g, { spec: c.spec, born: c.born, kind: c.kind });
+    K.touch(p);
+    return p;
+  };
+
+  const usable = (cell) => cell.law.fields.filter((k) => !(cell.data.section && (k === "radius" || k === "top")) && !(cell.data.radius && k === "section") && !(k === "thick" && cell.kind === "fit" && cell.data.thick === undefined) && !(k === "size" && cell.data.size === undefined) && !(["height", "depth", "gap"].includes(k) && cell.kind === "frame" && cell.data.size));
+  const tiedBy = (p) => K.relations(p).flatMap((op) => (typeof op.law.tied === "function" ? op.law.tied(op) : op.law.tied ?? []));
+  const sizesOf = (p) => {
+    const b = p.kind === "group" ? null : K.core(p).born;
+    if (!b || b.title === "solid" || p.kind === "mesh" && !p.redo) return null;
+    const key = K.first[b.title], all = key ? { [key]: b.args[0], ...b.args[1] } : { ...b.args[0] }, tied = tiedBy(p), mapped = K.relations(p).flatMap((op) => op.law.sizes ?? []);
+    const data = Object.fromEntries(Object.entries(all).filter(([k, v]) => !["mat", "key", "tags", "path"].includes(k) && !tied.includes(k) && !mapped.includes(k) && (typeof v === "number" || Array.isArray(v) && v.length <= 4 && v.every(Number.isFinite))));
+    return Object.keys(data).length ? data : null;
+  };
+  const controls = (p) => {
+    const part = K.paramsOf(p), own = part && [{ id: "part", kind: "part", fields: Object.keys(part), data: part, change: (patch) => p.update(patch) }];
+    if (K.sealed(p)) return own ?? [];
+    const out = own ?? [], add = (id, kind, fields, data, change, cell) => { let n = id; for (let i = 2; out.some((c) => c.id === n); i++) n = id + "#" + i; if (fields.length) out.push({ id: n, kind, fields, data, change, cell }); };
+    const cells = [...K.relations(p), ...K.originsOf(p).cells];
+    for (const c of cells) add(c.law.as ?? c.kind, c.law.as ?? c.kind, usable(c), c.data, (patch) => amend(c, patch), c);
+    const at = p.placing;
+    if (at) {
+      const [x, o = {}] = at.args, point = Array.isArray(x);
+      add(at.method, at.method, [...(point ? ["at"] : []), ...PUT], { ...(point && { at: x }), ...o }, (patch) => {
+        const { at: to, ...more } = patch;
+        p.fixed = null;
+        p[at.method](to ?? x, { ...o, ...more });
+      });
+    }
+    for (const kind of ["hinge", "rail"]) if (p.game?.[kind]) {
+      const j = p.game[kind];
+      add(kind, kind, ["value", "range"], { value: j.value ?? 0, range: j.range }, (patch) => { p[kind](j.side, patch.range ?? j.range, { value: patch.value ?? j.value ?? 0 }); });
+    }
+    for (const r of p.mated?.rules ?? []) {
+      if (r.joint) add(r.name, r.kind, ["value"], { value: p.mated.values[r.name] }, ({ value }) => { p.pose({ [r.name]: value }); });
+      else if (r.value !== undefined || r.gap !== undefined) add(r.name ?? r.kind, r.kind, ["value", "gap"].filter((k) => r[k] !== undefined), r, (patch) => { Object.assign(r, patch); K.touch(p); });
+    }
+    const size = sizesOf(p);
+    if (size) add("shape", "shape", Object.keys(size), size, (patch) => K.reshape(p, patch));
+    return out;
+  };
+  K.controlsOf = controls;
+  const values = K.valuesOf = (fields, data) => Object.fromEntries(fields.filter((k) => data[k] !== undefined || !PUT.includes(k) || k === "gap" || k === "spin").map((k) => [k, K.jsonOf({ v: data[k] }).v ?? null]));
+  K.controls = (p) => Object.fromEntries(controls(p).map(({ id, fields, data }) => [id, values(fields, data)]));
+  const amend = (cell, patch, seen = new Set()) => {
+    if (seen.has(cell)) return;
+    seen.add(cell);
+    K.enlist([cell]);
+    cell.data = cell.law.merge ? cell.law.merge(cell.data, patch) : { ...cell.data, ...patch };
+    for (const [next, more] of cell.law.spread?.(cell, patch) ?? []) amend(K.cellOf(next), more, seen);
+  };
+  K.amend = amend;
+  const allowed = (who, fields, fixed, change) => {
+    if (!plain(change) || !Object.keys(change).length) throw new Error(who + ": change must name at least one field: " + fields.join(", "));
+    for (const [k, v] of Object.entries(change)) {
+      if (fixed?.[k]) throw new Error(who + ": " + k + " sets " + fixed[k] + " and adds or removes parts. Change it in the script and run again");
+      if (!fields.includes(k)) throw new Error(who + " does not recognize " + k + ". Editable: " + fields.join(", "));
+      if (typeof v === "number" && !Number.isFinite(v)) throw new Error(who + ": " + k + " must be finite");
+    }
+  };
+  const checked = (cell, change) => {
+    const { law, data } = cell;
+    allowed(law.as ?? cell.kind, usable(cell), law.fixed, change);
+    if (change.tracks && (!Array.isArray(change.tracks) || change.tracks.length !== data.tracks?.length)) throw new Error("split: tracks must keep " + (data.tracks?.length ?? "its count of") + " cells. Change the number of cells in the script");
+  };
+  const names = () => new Map(K.everyPiece(K.roots()).map(([p, path]) => [p, path.join(".")]));
+  const report = (updated) => {
+    const paths = names();
+    const changed = new Set(updated);
+    return { updated: [...paths].filter(([p]) => changed.has(p)).map(([, path]) => path), revision: K.tick };
+  };
+  const driver = (cell) => {
+    while (cell && !cell.law.fields.length && (cell.refs.from ?? cell.refs.host ?? cell.refs.region)) cell = K.cellOf(cell.refs.from ?? cell.refs.host ?? cell.refs.region);
+    return cell;
+  };
+  K.reviseCell = (part, change) => {
+    const cell = driver(part);
+    checked(cell, change);
+    return report(K.transact([cell], () => amend(cell, change)).updated);
+  };
+  const choose = (edit) => {
+    K.options(edit, ["path", "target", "relation", "change", "revision"], "revise");
+    const { target, relation, change, revision } = edit, p = target ?? K.locate(edit.path, true);
+    if (!(p instanceof Piece)) {
+      const cell = driver(K.cellOf(p instanceof K.Pattern ? p[0] : p));
+      if (!cell) throw new Error("revise requires path, or target: a part, region, pattern or path");
+      checked(cell, change);
+      return { start: cell, run: () => amend(cell, change) };
+    }
+    if (revision !== undefined && revision !== (p.revision ?? 0)) throw new Error("Stale design revision for " + K.say(p) + ": now " + (p.revision ?? 0) + ", edit was made for " + revision);
+    const all = controls(p), keys = Object.keys(change ?? {});
+    const exact = all.filter((c) => c.id === relation), got = relation ? (exact.length ? exact : all.filter((c) => c.kind === relation || c.data.name === relation)) : all.filter((c) => keys.length && keys.every((k) => c.fields.includes(k)));
+    const told = all.map((c) => c.id + "(" + c.fields.slice(0, 6).join(", ") + ")").join(", ");
+    if (!got.length) throw new Error(K.say(p) + (relation ? " has no relation " + relation : " has no relation with " + (keys.join(", ") || "that change")) + ". Editable: " + (told || "nothing; change the script"));
+    if (got.length > 1 && !relation) throw new Error(K.say(p) + ": " + keys.join(", ") + " fits several relations. Add relation: " + got.map((c) => JSON.stringify(c.id)).join(" or "));
+    const [c] = got;
+    if (c.cell) checked(c.cell, change);
+    else allowed(K.say(p) + " " + c.id, c.fields, undefined, change);
+    return { start: c.cell ?? p, run: () => c.change(change), piece: p, relation: c.id };
+  };
+  K.revise = (edits) => {
+    const list = [].concat(edits), jobs = list.map(choose);
+    if (!jobs.length) throw new Error("revise expects design edits: { path, relation, change }");
+    const done = report(K.muted(() => K.transact(jobs.map((j) => j.start), () => jobs.forEach((j) => j.run()))).updated);
+    jobs.forEach((j, i) => { if (j.piece && j.relation !== "part") K.noteChange(j.piece, "amend", [j.relation, list[i].change]); });
+    return done;
+  };
+  const direct = K.editScene;
+  K.editScene = (edits) => {
+    if (!Array.isArray(edits) || !edits.some((e) => e?.change)) return direct(edits);
+    if (edits.some((e) => !e?.change)) throw new Error("Use separate lists for design edits (change) and geometry edits (set, shift, color)");
+    K.revise(edits);
+    engine.call("__unit", { op: "edited", edits: edits.map(({ path, relation, change }) => ({ path, relation, fields: Object.keys(change) })) });
+  };
+
+  const swap = (x, map) => {
+    if (x instanceof Piece) return map.get(x) ?? x;
+    if (x instanceof Spot && x.piece && map.has(x.piece) && !K.cellOf(x)) return Object.assign(Object.create(Object.getPrototypeOf(x)), x, { piece: map.get(x.piece) });
+    if (Array.isArray(x) && !(x instanceof K.Pattern)) return x.map((y) => swap(y, map));
+    return plain(x) ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, swap(v, map)])) : x;
+  };
+  const differs = (p) => { throw new Error(K.say(p) + " changes its parts at this size, so it cannot be resized in place. Change the value in the script and run again"); };
+  const inner = (p, top) => (top ? K.relations(p).filter((op) => !op.data.fills) : K.relations(p));
+  const pairUp = (a, b, map, parts, top) => {
+    if (K.instanceOf(a) && K.instanceOf(b)) return parts.push([a, b]);
+    if (a.kind !== b.kind || !top && a.name !== b.name || a.kids.length !== b.kids.length || inner(a, top).length !== K.relations(b).length) differs(a);
+    map.set(b, a);
+    a.kids.forEach((k, i) => pairUp(k, b.kids[i], map, parts));
+  };
+  const cellPairs = (a, b, out = new Map()) => {
+    const from = [...K.nodesOf(a)], to = [...K.nodesOf(b)];
+    from.forEach((x, i) => {
+      const y = to[i];
+      if (!(x instanceof K.Cell) || !(y instanceof K.Cell) || x === y || out.has(x)) return;
+      if (x.kind !== y.kind) throw new Error("This callback builds different relations at the new size. Run the script again");
+      out.set(x, y);
+      cellPairs(x.refs, y.refs, out);
+    });
+    return out;
+  };
+  const reconcile = (p, q) => {
+    const map = new Map(), cells = new Map(), parts = [];
+    pairUp(p, q, map, parts, true);
+    for (const [a, b] of parts) map.set(b, a);
+    for (const [fresh, old] of map) if (!parts.some(([, b]) => b === fresh)) {
+      const ops = inner(old, old === p), next = K.relations(fresh);
+      ops.forEach((op, i) => { cells.set(op, next[i]); cellPairs(op.refs, next[i].refs, cells); });
+      if (old.placing && fresh.placing) cellPairs(old.placing.args[0], fresh.placing.args[0], cells);
+    }
+    K.enlist([...cells.keys(), ...map.values()]);
+    for (const [old, fresh] of cells) old.data = fresh.data;
+    for (const [old, fresh] of parts) {
+      K.follows(old, fresh);
+      if (fresh.placing) { const { method, args } = fresh.placing; old[method](...args.map((x) => swap(x, map))); }
+      else if (fresh.how) old.how = fresh.how;
+      forget(fresh);
+      fresh.gone = fresh.hidden = true;
+    }
+    const open = K.jointsIn(p).filter((j) => !j.joint && !j.driven && !j.endless).map((j) => [j.piece, j.kind, j.open]);
+    for (const [fresh, old] of map) for (const kind of ["hinge", "rail"]) if (fresh.game?.[kind] && old.game?.[kind]) old.game = { ...old.game, [kind]: { ...old.game[kind], range: fresh.game[kind].range } };
+    const now = K.jointsIn(p);
+    for (const [q, kind, share] of open) q.game = { ...q.game, [kind]: { ...q.game[kind], value: K.openValue(now.find((j) => j.piece === q && j.kind === kind), share) } };
+    const tools = new Set([...map.values()].flatMap((old) => K.relations(old).map((op) => op.tool)));
+    for (const [fresh, old] of map) if (!fresh.gone) {
+      if (tools.has(old)) { forget(fresh); fresh.gone = fresh.hidden = true; continue; }
+      if (old.kind !== "group" && old.kind !== "csg" && !K.relations(old).some((op) => op.law.apply)) { wear(old, fresh, Object.keys(fresh.opts).filter((k) => k !== "mat")); K.touch(old); }
+      if (old !== p && old.placing && fresh.placing) { const { method, args } = fresh.placing; old[method](...args.map((x) => swap(x, map))); }
+      else if (old !== p && fresh.how && !fresh.placing && !K.relations(old).some((op) => op.law.pose)) old.how = fresh.how;
+      forget(fresh);
+      for (const n of K.nodesOf(K.relations(fresh).map((op) => op.refs))) if (n instanceof K.Cell) n.off = true;
+      K.relations(fresh).forEach((op) => { op.off = true; });
+      fresh.gone = fresh.hidden = true;
+    }
+  };
+  K.refill = (p, op, words) => {
+    const own = K.sizeable(p), size = [words.width, words.height, words.depth];
+    if (own) return own.data.size.every((x, i) => Math.abs(x - size[i]) < 1e-12) ? undefined : amend(own, { size });
+    if (!op.make) throw new Error(K.say(p) + " was restored without the function that built it, so it cannot be resized. Edit it in the original script");
+    const from = K.all.length, q = op.make(words);
+    if (!(q instanceof Piece)) throw new Error("fit expects a part. If using a function, return the part");
+    reconcile(p, q);
+    for (const x of K.all.slice(from)) if (!x.parent && !x.gone) x.hidden = x.gone = true;
+  };
+  const inside = (p) => (K.sealed(p) ? [p] : [p, ...p.kids.flatMap(inside)]);
+  K.lawOf("fit").also = (op) => (op.data.fills ? inside(op.piece).flatMap((q) => [q, ...K.relations(q)]).filter((x) => x !== op) : []);
+
+  const copyShape = (c, p) => {
+    const q = p.clone(), i = K.all.lastIndexOf(q);
+    K.all.splice(i, 1);
+    for (const k of [...SHAPE, "stretch", "opts", "soft"]) c[k] = q[k];
+    c.kids.forEach((k) => { k.gone = k.hidden = true; });
+    c.kids.splice(0, c.kids.length, ...q.kids);
+    c.kids.forEach((k) => { k.parent = c; });
+    K.touch(c);
+  };
+  const reflect = (f, across) => {
+    const d = WORDS[across], r = (v) => V.sub(v, V.mul(d, 2 * V.dot(v, d)));
+    return { m: [V.mul(r(f.m[0]), -1), r(f.m[1]), r(f.m[2])], t: r(f.t), s: f.s, flip: !f.flip };
+  };
+  const same = { apply: (c, op) => { if (op.ready) copyShape(c, K.sourcesOf(op.refs)[0]); op.ready = true; } };
+  K.law("instance", { ...same, plain: true });
+  K.law("reflection", { ...same, pose: (me, rough, { data, refs }) => reflect(refs.of.seen(me.parent), data.across), measure: (p, { data, refs }) => {
+    const a = p.local(), b = reflect(refs.of.seen(p.parent), data.across), error = V.len(V.sub(a.t, b.t));
+    return [{ what: "symmetry", expected: 0, actual: error, error, unit: "m" }];
+  } });
+  K.reflected = (p, across) => {
+    const c = p.clone(p.name);
+    K.adoptRules(c, []);
+    Object.assign(c, { how: null, nudges: [], flip: false, placing: undefined });
+    relate(c, "reflection", { across }, { of: p });
+    return c;
+  };
+  K.law("follow", {
+    fields: ["count"],
+    tied: ["path"],
+    solve: ({ count }, { path }, { space }) => {
+      const v = K.pathIn(path, space);
+      return { closed: v.closed, points: count && v.at ? Array.from({ length: count }, (_, i) => v.at(i / (count - 1))) : v.points };
+    },
+    apply: (p, op) => { if (op.ready) K.reshape(p, { path: op.value.points }); op.ready = true; },
+    tell: ({ points, closed }) => ({ points: points.length, closed }),
+    measure: (p, { value: { points, closed } }) => {
+      const c = K.core(p), f = p.local(), l = (c.redo?.[1].path ?? c.path()).map((q) => Fr.point(f, q)), ends = closed ? [0] : [0, -1], error = Math.max(...ends.map((i) => V.len(V.sub(l.at(i), points.at(i)))));
+      return [{ what: "path", expected: 0, actual: error, error, unit: "m" }];
+    },
+  });
+  K.runAlong = (name, { section, radius, top, ...style }, path, o = {}) => {
+    if (!section) return API.tube(name, { ...style, radius, path, ...o });
+    const [w, h] = section;
+    return API.sweep(name, { ...style, path, profile: [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], ...o });
+  };
+  K.constructors.push(() => {
+    const proto = Piece.prototype, { set, instance } = proto;
+    proto.set = function (o) {
+      const tied = tiedBy(this), bad = Object.keys(o).find((k) => tied.includes(k)), ops = K.relations(this).filter((op) => op.law.sizes);
+      if (bad) throw new Error(K.say(this) + ": " + bad + " follows from its " + K.relations(this).map((op) => op.law.as ?? op.kind).join(", ") + " relation. Change that relation with scene.revise, or the parts it depends on");
+      const op = ops.find((x) => Object.keys(o).some((k) => x.law.sizes?.includes(k)));
+      if (!op) return set.call(this, o);
+      const mine = Object.fromEntries(Object.entries(o).filter(([k]) => op.law.sizes.includes(k))), rest = Object.fromEntries(Object.entries(o).filter(([k]) => !op.law.sizes.includes(k)));
+      K.transact([op], () => { amend(op, op.law.take?.(mine) ?? mine); if (Object.keys(rest).length) set.call(this, rest); });
+      return this;
+    };
+    proto.instance = function (name, o) {
+      const c = instance.call(this, name, o);
+      relate(c, "instance", {}, { of: this });
+      return c;
+    };
+    for (const title of ["tube", "limb", "ribbon", "sweep"]) {
+      const make = API[title], { define } = make;
+      const fn = API[title] = (...args) => {
+        const head = typeof args[0] === "string" ? [args[0]] : [], [x, more] = args.slice(head.length), o = x instanceof K.Path ? { path: x, ...more } : x;
+        if (!(o?.path instanceof K.Path)) return make(...args);
+        const { path, ...style } = o, v = K.glance(() => K.pathIn(path, null)), ring = v.closed && (title === "sweep" || style.section) ? { loop: true } : {};
+        const p = make(...head, { ...style, ...ring, path: v.closed && !ring.loop ? [...v.points, v.points[0]] : v.points, ...(v.smooth || title === "sweep" ? {} : { curve: false }) });
+        relate(p, "follow", {}, { path });
+        return p;
+      };
+      if (define) Object.defineProperty(fn, "define", { value: define });
+    }
+    API.strip = (...args) => {
+      const [name, { section, ...style }] = K.specArgs(args, "strip");
+      K.dims(section, 2, "strip section");
+      return K.markRecipe(Object.freeze({ along: (path, o) => K.runAlong(name, { section, ...style }, path, o) }), { make: API.strip, title: "strip", defaults: { section, ...style } });
+    };
+  });
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, Piece, Spot, Y, relate } = K;
+  const SIZES = ["width", "height", "depth"], ENDS = [["left", "right"], ["top", "bottom"], ["front", "back"]];
+  const NEAR = 1e-6, TOUCH = 1e-4;
+  const restOf = (p) => {
+    const value = p.game?.rail?.value ?? p.game?.hinge?.value;
+    return value ? K.jointFrame(p, p.local(), -value) : p.local();
+  };
+  const solid = K.solidOf = (p) => (p.kind === "csg" && p.spec.chain ? K.core(p) : p);
+  K.roomChecks = (p, f, size, exact, gap = 0) => {
+    const [body, own] = K.bodyIn(p), at = Fr.then(Fr.then(Fr.inv(f), restOf(p)), own), q = solid(body), reach = (d) => V.dot(at.t, d) + at.s * q.sup(Fr.dirBack(at, d)), axes = Fr.ID.m.map((d) => [reach(d), reach(V.mul(d, -1))]);
+    if (exact) return axes.flatMap(([a, b], i) => {
+      const actual = a + b, shift = (a - b) / 2;
+      return [{ what: SIZES[i], expected: size[i], actual, error: Math.abs(actual - size[i]), unit: "m" }, { what: SIZES[i] + " position", expected: 0, actual: shift, error: Math.abs(shift), unit: "m" }];
+    });
+    const sides = axes.flatMap((l, i) => l.map((far, k) => {
+      const side = ENDS[i][k], need = typeof gap === "number" ? gap : gap[side] ?? 0, actual = size[i] / 2 - far;
+      return { what: "clearance " + side, expected: need, actual, error: Math.max(0, need - actual), least: true, unit: "m" };
+    })), worst = sides.reduce((a, b) => (b.actual - b.expected < a.actual - a.expected ? b : a));
+    return [...new Set([worst, ...sides.filter((c) => c.error > NEAR)])];
+  };
+  K.sizeChecks = (p, size, axes = [0, 1, 2]) => {
+    const now = K.core(p).kind === "box" ? V.had(K.core(p).spec.size, K.core(p).stretch) : p.extent;
+    return axes.map((i) => ({ what: SIZES[i], expected: size[i], actual: now[i], error: Math.abs(now[i] - size[i]), unit: "m" }));
+  };
+  const TOUCHES = ["on", "under", "hang", "against", "beside", "connect"];
+  const touching = (p) => {
+    const kind = p.wiring ? "connect" : p.placement;
+    if (!p.base || !TOUCHES.includes(kind)) return null;
+    const more = { kind, sources: [p.base] };
+    if (p.through) return { ...more, reason: "passes through" };
+    if (p.nudges.length) return { ...more, reason: "moved after ." + kind };
+    if (p.game?.rail?.value || p.game?.hinge?.value) return { ...more, reason: "opened along its joint" };
+    const { gap = 0 } = p.placementData ?? {};
+    return { ...more, checks: () => {
+      const { distance } = p.distanceTo(p.base), least = Math.max(0, gap), facets = [p, p.base].reduce((s, q) => s + (K.sealed(q) ? 0 : K.slackOf(q)), 0);
+      return [{ what: "contact", expected: least, actual: distance, error: Math.max(0, distance - least, least ? least - distance : 0), tolerance: TOUCH + least * 0.02 + facets * 2, unit: "m" }];
+    } };
+  };
+  const shown = (v, unit) => {
+    if (typeof v !== "number") return String(v);
+    if (unit !== "m") return +v.toPrecision(4) + (unit ? " " + unit : "");
+    return Math.abs(v) < 1 ? +(v * 1000).toFixed(3) + " mm" : +v.toFixed(4) + " m";
+  };
+  const say = (path, relation, c, sources) => path + " · " + relation + ": " + c.what + " should be " + (c.least ? "at least " : c.most ? "at most " : "") + shown(c.expected, c.unit) + ", is " + shown(c.actual, c.unit) + " (off by " + shown(c.error, c.unit) + ")" + (sources.length ? "; follows " + sources.join(", ") : "");
+  K.verify = (roots, o = {}) => {
+    K.options(o, ["tolerance", "contact", "limit"], "checkDesign");
+    const { tolerance = NEAR, contact = true, limit = 200 } = o, issues = [], pending = [], count = { satisfied: 0, violated: 0, unchecked: 0, unresolved: 0 };
+    if (!(tolerance >= 0)) throw new Error("checkDesign tolerance must be nonnegative meters");
+    K.visitParts(roots, (p, name) => {
+      if (K.sealed(p)) return;
+      const path = name(p), resolve = (l) => [...new Set(l.filter((q) => q !== p).map((q) => name(K.inner(q)[0] ?? q) ?? q.name))];
+      const judge = (relation, sources, checks, from, idle = "nothing to measure at this size") => {
+        let list;
+        try { list = [].concat(checks()); } catch (e) {
+          count.unresolved++;
+          return issues.push({ path, relation, kind: relation, status: "unresolved", reason: String(e.message ?? e), sources });
+        }
+        if (!list.length) return wait(relation, idle, sources);
+        const bad = list.filter((c) => !Number.isFinite(c.error) || c.error > Math.max(tolerance, c.tolerance ?? 0));
+        count[bad.length ? "violated" : "satisfied"]++;
+        const edit = bad.length && from ? K.controlsOf(p).filter((c) => c.cell === from || sources.length && c.cell && !c.cell.piece).map((c) => [c.id, K.valuesOf(c.fields, c.data)]) : [];
+        for (const c of bad) issues.push({ path, relation, kind: relation, status: "violated", what: c.what, expected: c.expected, actual: c.actual, error: c.error, tolerance: Math.max(tolerance, c.tolerance ?? 0), unit: c.unit, sources, ...(edit.length && { editable: Object.fromEntries(edit) }), message: say(path, relation, c, sources) });
+      };
+      const wait = (relation, reason, sources = []) => { count.unchecked++; pending.push({ path, relation, reason, sources }); };
+      for (const op of K.relations(p)) {
+        const { law } = op, kind = law.as ?? op.kind, sources = resolve(K.sourcesOf(op.refs));
+        if (law.measure) judge(op.data.name && kind === "require" ? "require " + op.data.name : kind, sources, () => law.measure(p, op), op);
+        else if (!law.plain) wait(kind, "no measurement for this relation", sources);
+      }
+      const met = touching(p);
+      if (met) {
+        if (met.reason) wait(met.kind, met.reason, resolve(met.sources));
+        else if (!contact) wait(met.kind, "contact checks are off", resolve(met.sources));
+        else judge(met.kind, resolve(met.sources), met.checks);
+      }
+      for (const kind of ["hinge", "rail"]) if (p.game?.[kind]) {
+        const { range: [lo, hi], value = API.clamp(0, lo, hi) } = p.game[kind];
+        judge(kind, [], () => rangeCheck(value, lo, hi, kind === "rail" ? "m" : "deg"));
+      }
+      if (p.mated) for (const { rule, checks } of K.mateChecks(p)) judge(rule.name ?? K.toldRule(rule), resolve(rule.ends.flatMap((x) => (x instanceof Piece ? [x] : x?.piece ? [x.piece] : []))), checks, undefined, "only the joint solver checks this rule");
+    });
+    return { ok: !count.violated && !count.unresolved, checked: count.satisfied + count.violated, ...count, issues: issues.slice(0, limit), pending: pending.slice(0, limit) };
+  };
+  const rangeCheck = K.rangeCheck = (value, lo, hi, unit) => (value < lo ? { what: "joint value", expected: lo, actual: value, error: lo - value, least: true, unit } : { what: "joint value", expected: hi, actual: value, error: Math.max(0, value - hi), most: true, unit });
+
+  const bound = (what, actual, want, unit) => {
+    const [lo, hi] = Array.isArray(want) ? want : [want, want];
+    return [...(lo !== undefined && lo !== null ? [{ what, expected: lo, actual, error: Math.max(0, lo - actual), least: lo !== hi, unit }] : []), ...(hi !== undefined && hi !== null && hi !== lo ? [{ what, expected: hi, actual, error: Math.max(0, actual - hi), most: true, unit }] : lo === hi ? [{ what, expected: hi, actual, error: Math.abs(actual - hi), unit }] : [])];
+  };
+  const axisOf = (p, d) => V.norm(Fr.dir(p.world(), d));
+  const CHECKS = {
+    clearance: (p, { to, min, max }) => [].concat(to).flatMap((q) => bound("clearance to " + q.name, p.distanceTo(q).distance, [min, max], "m")),
+    contact: (p, to) => [].concat(to).map((q) => { const { distance } = p.distanceTo(q); return { what: "contact with " + (q.name ?? "ground"), expected: 0, actual: distance, error: distance, tolerance: TOUCH, unit: "m" }; }),
+    size: (p, want) => Object.entries(want).flatMap(([k, v]) => bound(k, K.glance(() => p.extent[SIZES.indexOf(k)]) * K.scaleOf(p), v, "m")),
+    level: (p, most) => { const a = API.acosd(API.clamp(V.dot(axisOf(p, Y), Y), -1, 1)), limit = most === true ? 0 : most; return [{ what: "tilt", expected: limit, actual: a, error: Math.max(0, a - limit), most: true, unit: "deg", tolerance: 1e-4 }]; },
+    flush: (p, [a, b]) => { const [x, y] = [a, b].map((s) => K.glance(() => s.find(null))), gap = V.dot(V.sub(x.p, y.p), V.norm(y.n)); return [{ what: "flush offset", expected: 0, actual: gap, error: Math.abs(gap), unit: "m" }]; },
+    inside: (p, box) => { const r = box instanceof Piece ? API.region(box) : box; return K.glance(() => { const { f, size } = K.roomIn(r, p.parent); return K.roomChecks(p, f, size, false); }); },
+    test: (p, fn) => { const r = fn(p); return typeof r === "boolean" ? [{ what: "test", expected: true, actual: r, error: r ? 0 : 1 }] : [{ what: "test", error: Math.abs((r.actual ?? 0) - (r.expected ?? 0)), ...r }]; },
+  };
+  K.law("require", { measure: (p, { data, refs }) => Object.keys(refs).flatMap((k) => CHECKS[k](p, refs[k])).map((c) => ({ ...c, tolerance: data.tolerance ?? c.tolerance })), tell: (_, { refs }) => K.jsonOf(refs) });
+  const needs = [];
+  K.requireDesign = (who, spec) => {
+    const list = K.flat(typeof who === "string" ? API.scene.get(who) : who), { name, tolerance, ...refs } = spec ?? {};
+    if (!list.length || !list.every((p) => p instanceof Piece)) throw new Error("scene.require expects a part, then what must hold: scene.require(drawer, { clearance: { to: side, min: mm(2) } })");
+    K.options(refs, Object.keys(CHECKS), "scene.require");
+    if (!Object.keys(refs).length) throw new Error("scene.require needs at least one of " + Object.keys(CHECKS).join(", "));
+    if (refs.size) for (const k of Object.keys(refs.size)) if (!SIZES.includes(k)) throw new Error("scene.require size accepts width, height and depth");
+    if (refs.flush && !(Array.isArray(refs.flush) && refs.flush.length === 2 && refs.flush.every((x) => x instanceof Spot))) throw new Error("scene.require flush expects two faces");
+    list.forEach((p) => { relate(p, "require", { name, tolerance }, refs); needs.push(p); });
+    return who;
+  };
+  K.tellNeeds = () => {
+    if (!needs.length) return;
+    const { issues } = K.verify([...new Set(needs)], { contact: false });
+    for (const c of issues) if (c.relation.startsWith("require")) engine.call("__warn", c.message ?? c.path + " · " + c.relation + ": " + c.reason);
+  };
+})();
+
+"use strict";
+(() => {
+  const f = {};
+  const { mm } = API, dims = (o, d) => ({ ...d, ...Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v !== undefined)) });
+  const named = (args, name) => (typeof args[0] === "string" ? args : [name, ...args]);
+  const plank = (x, mat) => API.board(typeof x === "number" ? { thick: x, mat } : { mat, ...x });
+  f.pull = (...args) => {
+    const [name, o] = named(args, "pull"), { length, section, reach, mat } = dims(o, { length: mm(96), section: mm([10, 10]), reach: mm(28) });
+    const grip = API.box("grip", { size: [length, section[1], section[0]], round: mm(2) }).center([0, 0, reach - section[0] / 2]);
+    const posts = [-1, 1].map((s) => API.box("post", { size: [section[0], section[1], reach - section[0] + mm(0.2)] }).center([s * (length / 2 - section[0]), 0, (reach - section[0]) / 2]));
+    return API.group(name, [grip, posts], { mat });
+  };
+  f.knob = (...args) => {
+    const [name, o] = named(args, "knob"), { radius, height, mat } = dims(o, { radius: mm(14), height: mm(24) });
+    return API.lathe(name, { mat, profile: [{ radius: radius * 0.45, height: 0 }, { radius: radius * 0.4, height: height * 0.45 }, { radius, height: height * 0.7, round: radius * 0.25 }, { radius: radius * 0.85, height, round: radius * 0.3 }, { radius: 0, height }] }).lay("front");
+  };
+  const fitted = (handle, mat) => (handle === false ? null : typeof handle === "function" ? handle() : handle === "knob" ? f.knob({ mat }) : f.pull({ mat }));
+  f.drawer = (...args) => {
+    const [name, o] = named(args, "drawer"), { wall, bottom, front, mat, handle, metal, travel, open, play } = dims(o, { wall: mm(12), bottom: mm(6), front: mm(18), play: mm(2), open: 0 });
+    return API.recipe(({ width, height, depth }) => {
+      const box = API.tray("box", { size: [width - 2 * play, height - 2 * play, depth - play], wall: plank(wall, mat), bottom: plank(bottom, mat), front: plank(front, mat) }), grip = fitted(handle, metal), run = travel ?? depth * 0.85;
+      const parts = grip ? [box, grip.against(box.wall("front").front)] : [box];
+      return API.group(name, parts, { slots: { body: box }, float: true }).rail("front", [0, run], { value: open * run });
+    });
+  };
+  f.door = (...args) => {
+    const [name, o] = named(args, "door"), { thick, side, mat, panel, handle, metal, open, limit, play } = dims(o, { thick: mm(18), side: "left", open: 0, limit: 110, play: mm(2) });
+    if (!["left", "right"].includes(side)) throw new Error("furniture.door side must be left or right");
+    return API.recipe(({ width, height, depth }) => {
+      if (thick > depth) throw new Error("This space is shallower than the door. Fit the door into space.face(\"front\", thickness)");
+      const size = [width - 2 * play, height - 2 * play, thick], leaf = panel ? f.panelled("leaf", { size, mat, ...(panel === true ? {} : panel) }) : API.box("leaf", { size, mat }), grip = fitted(handle, metal), far = side === "left" ? "right" : "left";
+      const parts = grip ? [leaf, grip.against(leaf.front, { [far]: size[0] / 2 - mm(40), spin: handle === "knob" ? 0 : 90 })] : [leaf];
+      return API.group(name, parts, { slots: { body: leaf }, float: true }).hinge(side, [0, limit], { value: open * limit });
+    });
+  };
+  f.panelled = (...args) => {
+    const [name, o] = named(args, "panelled"), { size, rail, inset, mat, glass } = dims(o, { rail: mm(60), inset: mm(6) }), slab = API.box("frame", { size, mat });
+    const cut = slab.front.cutout("panel", { size: [size[0] - 2 * rail, size[1] - 2 * rail] });
+    const fill = cut.face("front", size[2] - inset).fit(API.board("panel", mm(6), { mat: glass ?? mat }));
+    return API.group(name, [slab, fill]);
+  };
+  f.shelves = (room, o) => {
+    const { count, thick, mat } = dims(o, { count: 2, thick: mm(18) });
+    return room.split({ along: "up", count: count + 1, divider: plank(thick, mat) });
+  };
+  f.cabinet = (...args) => {
+    const [name, o] = named(args, "cabinet"), { size, panel, back, plinth, overhang, columns, rows, mat, fill } = dims(o, { panel: mm(18), back: mm(6), plinth: 0, overhang: 0 });
+    const side = plank(panel, mat), body = API.frame("case", { size, left: side, right: side, top: side.derive({ overhang }), bottom: side.derive({ up: plinth }), back: plank(back, mat) });
+    const split = (room, along, t) => (t === undefined ? [room] : room.split({ along, ...(Array.isArray(t) ? { tracks: t } : { count: t }), divider: side }));
+    const parts = [];
+    split(body.inside, "right", columns).forEach((column, c) => split(column, "down", typeof rows === "function" ? rows(c) : rows).forEach((cell, r) => {
+      const made = fill?.(cell, c, r);
+      if (made) parts.push(API.kindOf(made) === "recipe" ? cell.fit(made) : made);
+    }));
+    return API.group(name, [body, ...parts], { slots: { case: body } });
+  };
+  f.table = (...args) => {
+    const [name, o] = named(args, "table"), { size, thick, leg, inset, splay, apron, round, mat } = dims(o, { thick: mm(30), leg: mm([48, 48]), inset: mm(60), splay: 0, apron: mm([22, 90]), round: mm(4) }), [w, h, d] = size;
+    const top = API.board("top", { size: [w, d], thick, mat, round }).pin([0, h, 0], { by: "top" }), at = API.corners(top.bottom, { inset }), legs = at.map((p) => (typeof leg === "number" ? API.rod("leg", { radius: leg / 2, top: leg / 2, mat }) : API.post("leg", { section: leg, mat })).support(p, { to: API.ground, splay }));
+    const across = typeof leg === "number" ? leg / 2 : leg[0] / 2, rails = apron ? at.edges((a, b) => API.beam("apron", { section: apron, mat }).between(a, b, { below: top, trim: across })) : [];
+    return API.group(name, [top, legs, rails], { slots: { top } });
+  };
+  f.stool = (...args) => {
+    const [name, o] = named(args, "stool"), { height, radius, thick, legs: count, splay, rung, mat } = dims(o, { height: 0.46, radius: 0.17, thick: mm(34), legs: 3, splay: 9, rung: 0.36 });
+    const seat = API.cyl("seat", { radius, height: thick, round: thick / 3, mat }).pin([0, height, 0], { by: "top" }), legs = API.ring(seat.bottom, { count, radius: "66%" }).map((at) => API.rod("leg", { radius: mm(13), top: mm(18), mat }).support(at, { to: API.ground, splay, sink: mm(4) }));
+    return API.group(name, [seat, legs, rung ? legs.loop({ along: rung }, (a, b) => API.tube("rung", { path: [a, b], radius: mm(8.5), mat })) : []]);
+  };
+  API.furniture = Object.freeze(f);
+})();
+
+"use strict";
+(() => {
+  const b = {};
+  const { mm } = API, dims = (o, d) => ({ ...d, ...Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v !== undefined)) });
+  const named = (args, name) => (typeof args[0] === "string" ? args : [name, ...args]);
+  b.wall = (...args) => {
+    const [name, o] = named(args, "wall"), { length, height, thick, mat, openings } = dims(o, { height: 2.7, thick: 0.2, openings: {} }), wall = API.box(name, { size: [length, height, thick], mat, round: 0 });
+    for (const [label, { size: [w, h], sill = 0, at = 0, ...more }] of Object.entries(openings)) {
+      if (sill + h > height) throw new Error("building.wall opening " + label + " is taller than the wall");
+      wall.front.cutout(label, { size: [w, h], at: [at, sill + h / 2 - height / 2], free: sill === 0, ...more });
+    }
+    return wall;
+  };
+  b.window = (...args) => {
+    const [name, o] = named(args, "window"), { frame, depth, rows, columns, bar, glass, mat, pane, sill } = dims(o, { frame: mm(50), depth: mm(70), rows: 1, columns: 1, bar: mm(28), glass: mm(6) });
+    return API.recipe((size) => {
+      const deep = Math.min(depth, size.depth), space = API.region("opening", { size: [size.width, size.height, deep], center: [0, 0, 0] }), side = API.board({ thick: frame, mat }), rail = API.board({ thick: bar, mat });
+      const body = API.frame("frame", { size: [size.width, size.height, deep], left: side, right: side, top: side, bottom: side }).center(space.center), inner = body.inside.split({ along: "down", count: rows, divider: rail });
+      const cells = inner.flatMap((row) => [...row.split({ along: "right", count: columns, divider: rail })]), panes = cells.map((cell) => cell.face("front", deep / 2 + glass / 2).face("back", glass).fit(API.board("pane", glass, { mat: pane ?? API.mat.glass(), round: 0 })));
+      const ledge = sill ? [API.box("sill", { size: [size.width, mm(30), deep + sill], mat }).center([0, -size.height / 2 + mm(15), sill / 2])] : [];
+      return API.group(name, [body, ...panes, ...ledge], { slots: { body } });
+    });
+  };
+  b.door = (...args) => {
+    const [name, o] = named(args, "door"), { frame, depth, mat, leaf, ...door } = dims(o, { frame: mm(45), depth: mm(100), thick: mm(40), limit: 95, play: mm(3), handle: "knob" });
+    return API.recipe((size) => {
+      const jamb = API.board({ thick: frame, mat }), body = API.frame("frame", { size: [size.width, size.height, Math.min(depth, size.depth)], left: jamb, right: jamb, top: jamb }).center([0, 0, 0]);
+      return API.group(name, [body, body.inside.face("front", door.thick).fit(API.furniture.door("swing", { mat: leaf ?? mat, ...door }))], { slots: { body } });
+    });
+  };
+  b.fill = (wall, recipes) => Object.entries(recipes).map(([label, recipe]) => wall.opening(label).fit(recipe));
+  b.railing = (...args) => {
+    const [name, along, o] = typeof args[0] === "string" ? args : ["railing", ...args], { height, spacing, post, rail, lines, mat } = dims(o, { height: 1, spacing: 0.9, post: mm(18), rail: mm(22), lines: 2 }), base = API.path(along);
+    const top = base.offset(0, height), posts = base.anchors({ spacing }).map((at) => API.rod("post", { radius: post, height, mat }).pin(at, { by: "root" }));
+    const wires = Array.from({ length: lines }, (_, i) => API.tube("line", { path: base.offset(0, height * (i + 1) / (lines + 1)), radius: mm(4), mat, through: true }));
+    return API.group(name, [posts, API.tube("handrail", { path: top, radius: rail, mat, through: true }), wires]);
+  };
+  b.truss = (...args) => {
+    const [name, lower, upper, o] = typeof args[0] === "string" ? args : ["truss", ...args], { bays, chord, web, mat } = dims(o, { bays: 6, chord: mm(40), web: mm(22) }), [a, c] = [API.path(lower), API.path(upper)];
+    const low = a.sample({ count: bays + 1 }), high = c.sample({ count: bays + 1 }), rod = (label, p, q) => API.rod(label, { radius: web, mat, through: true }).between(p, q);
+    return API.group(name, [API.tube("lower chord", { path: a, radius: chord, mat, through: true }), API.tube("upper chord", { path: c, radius: chord, mat, through: true }), low.map((p, i) => rod("post", p, high[i])), low.slice(1).map((p, i) => (i < bays / 2 ? rod("diagonal", low[i + 1], high[i]) : rod("diagonal", low[i], high[i + 1])))]);
+  };
+  API.building = Object.freeze(b);
+})();
+
+"use strict";
+(() => {
+  const m = {};
+  const { mm } = API, dims = (o, d) => ({ ...d, ...Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v !== undefined)) });
+  const named = (args, name) => (typeof args[0] === "string" && !/^M\d/.test(args[0]) ? args : [name, ...args]);
+  const METRIC = { M2: [2, 4, 1.4, 1.6, 3.8, 2], "M2.5": [2.5, 5, 1.7, 2, 4.5, 2.5], M3: [3, 5.5, 2, 2.4, 5.5, 3], M4: [4, 7, 2.8, 3.2, 7, 4], M5: [5, 8, 3.5, 4.7, 8.5, 5], M6: [6, 10, 4, 5.2, 10, 6], M8: [8, 13, 5.3, 6.8, 13, 8], M10: [10, 16, 6.4, 8.4, 16, 10], M12: [12, 18, 7.5, 10.8, 18, 12], M16: [16, 24, 10, 14.8, 24, 16], M20: [20, 30, 12.5, 18, 30, 20] };
+  m.metric = (size) => {
+    const row = METRIC[size];
+    if (!row) throw new Error("Unknown thread " + size + ". Options: " + Object.keys(METRIC).join(", "));
+    const [d, flats, head, nut, cap, capHeight] = row;
+    return { radius: mm(d / 2), clearance: mm(d / 2 + Math.max(0.2, d * 0.05)), tapped: mm(d * 0.425), flats: mm(flats), head: mm(head), nut: mm(nut), cap: mm(cap / 2), capHeight: mm(capHeight) };
+  };
+  const hex = (flats) => Array.from({ length: 6 }, (_, i) => [flats / Math.sqrt(3) * API.cosd(i * 60), flats / Math.sqrt(3) * API.sind(i * 60)]);
+  const steel = () => API.mat.steel();
+  m.bolt = (...args) => {
+    const [name, size, o] = named(args, "bolt"), { length, head, mat } = dims(o, { length: mm(20), head: "hex" }), g = m.metric(size);
+    const top = head === "hex" ? API.slab("head", { outline: hex(g.flats), depth: g.head, round: g.head * 0.08 }).at([0, 0, 0]) : API.cyl("head", { radius: g.cap, height: g.capHeight, round: mm(0.4) }).at([0, 0, 0]);
+    if (head === "socket") top.subtract(API.slab("key", { outline: hex(g.radius * 1.6), depth: g.capHeight }).at([0, g.capHeight * 0.45, 0]));
+    const shank = API.cyl("shank", { radius: g.radius, height: length, round: g.radius * 0.2 }).at([0, -length, 0]);
+    return API.group(name, [top, shank], { mat: mat ?? steel(), through: true, spots: { seat: [0, 0, 0], tip: [0, -length, 0], axis: shank.axis } });
+  };
+  m.nut = (...args) => {
+    const [name, size, o] = named(args, "nut"), { mat } = dims(o, {}), g = m.metric(size);
+    return API.slab(name, { outline: hex(g.flats), depth: g.nut, round: g.nut * 0.08, holes: [Array.from({ length: 28 }, (_, i) => [g.radius * API.cosd(i * 360 / 28), g.radius * API.sind(i * 360 / 28)])], mat: mat ?? steel(), through: true });
+  };
+  m.washer = (...args) => {
+    const [name, size, o] = named(args, "washer"), { mat } = dims(o, {}), g = m.metric(size), r = g.clearance, out = g.flats * 0.62, h = g.radius * 0.35;
+    return API.lathe(name, { mat: mat ?? steel(), through: true, profile: [{ radius: r, height: 0 }, { radius: out, height: 0 }, { radius: out, height: h }, { radius: r, height: h }, { radius: r, height: 0 }] });
+  };
+  m.fasten = (face, at, size, o) => {
+    const { length, head, washer, mat, hole, depth } = dims(o, { length: mm(20), head: "hex", washer: true, hole: "hole" }), g = m.metric(size), list = Array.isArray(at) && typeof at[0] !== "number" ? at : [at];
+    const holes = face.drill(list, { name: hole, radius: g.clearance, depth });
+    return holes.map(({ mouth }) => {
+      const ring = washer ? [m.washer(size, { mat }).on(mouth, { follow: true, by: "origin" })] : [], bolt = m.bolt(size, { length, head, mat }).on(mouth, { follow: true, by: "origin", gap: washer ? g.radius * 0.35 : 0 });
+      return API.group("fastener", [bolt, ...ring], { through: true });
+    });
+  };
+  m.standoff = (...args) => {
+    const [name, size, o] = named(args, "standoff"), { height, mat, radius } = dims(o, { height: mm(8) }), g = m.metric(size);
+    const post = API.cyl(name, { radius: radius ?? g.radius * 2.1, height, mat, round: mm(0.3) });
+    post.top.drill([0, 0], { radius: g.tapped, depth: height * 0.85 });
+    return post;
+  };
+  m.bearing = (...args) => {
+    const [name, o] = named(args, "bearing"), { bore, outer, width, balls, mat } = dims(o, { bore: mm(8), outer: mm(22), width: mm(7), balls: 8 }), a = bore / 2, d = outer / 2, wall = (d - a) * 0.28, mid = (a + d) / 2, r = (d - a) / 2 - wall * 0.55;
+    const ring = (label, from, to) => API.lathe(label, { profile: [{ radius: from, height: -width / 2 }, { radius: to, height: -width / 2, round: wall * 0.2 }, { radius: to, height: width / 2, round: wall * 0.2 }, { radius: from, height: width / 2 }, { radius: from, height: -width / 2 }] });
+    const inner = ring("inner", a, a + wall), outerRing = ring("outer", d - wall, d), set = Array.from({ length: balls }, (_, i) => API.ball("ball", { radius: r, through: true }).center([mid * API.sind(i * 360 / balls), 0, mid * API.cosd(i * 360 / balls)]));
+    return API.group(name, [inner, outerRing, set], { mat: mat ?? steel(), spots: { axis: inner.axis } });
+  };
+  m.shaft = (...args) => {
+    const [name, o] = named(args, "shaft"), { radius, length, chamfer, mat } = dims(o, { chamfer: mm(0.5) }), rod = API.cyl(name, { radius, height: length, mat: mat ?? steel(), round: 0 });
+    if (chamfer) rod.edge("top").chamfer(chamfer).edge("bottom").chamfer(chamfer);
+    return rod;
+  };
+  m.flange = (...args) => {
+    const [name, o] = named(args, "flange"), { radius, thick, bore, bolts, size, hub, mat } = dims(o, { thick: mm(8), bore: 0, bolts: 4, size: "M6" }), g = m.metric(size), disc = API.cyl(name, { radius, height: thick, mat: mat ?? steel(), round: mm(0.5) });
+    if (hub) disc.top.boss("hub", { radius: hub.radius, height: hub.height });
+    if (bore) disc.top.cutout("bore", { radius: bore });
+    const inner = hub?.radius ?? bore;
+    disc.top.drill(API.ring(disc.top, { count: bolts, radius: (radius + inner) / 2 }), { name: "bolt", radius: g.clearance });
+    return disc;
+  };
+  m.bracket = (...args) => {
+    const [name, o] = named(args, "bracket"), { size, thick, holes, thread, gusset, mat } = dims(o, { thick: mm(4), holes: 2, thread: "M4" }), [w, h, d] = size, g = m.metric(thread);
+    const foot = API.box("foot", { size: [w, thick, d] }).at([0, 0, 0]), back = API.box("back", { size: [w, h, thick] }).at([0, 0, (thick - d) / 2]);
+    for (const face of [foot.top, back.front]) face.drill(API.line(face, { along: "right", count: holes, inset: w * 0.18 }), { radius: g.clearance });
+    const ribs = gusset ? [-1, 1].map((s) => API.gusset("gusset", foot.top, back.front, { size: Math.min(h, d) * 0.45, thick, at: s * (w / 2 - thick / 2) })) : [];
+    return API.union(name, foot, back, ...ribs, { mat: mat ?? steel() });
+  };
+  API.machine = Object.freeze(m);
+})();
+
+"use strict";
+(() => {
+  const c = {};
+  const { mm } = API, dims = (o, d) => ({ ...d, ...Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v !== undefined)) });
+  const named = (args, name) => (typeof args[0] === "string" ? args : [name, ...args]);
+  c.standoffs = (floor, at, o) => {
+    const { height, radius, thread, name } = dims(o, { height: mm(6), thread: "M3", name: "standoff" }), g = API.machine.metric(thread), list = [...at];
+    const posts = list.map((x, i) => floor.boss(name + (i + 1), { radius: radius ?? g.radius * 2, height, at: x }));
+    return posts;
+  };
+  c.enclosure = (...args) => {
+    const [name, o] = named(args, "enclosure"), { size, wall, lid, lip, round, mat, lidMat, play, screws, vents, feet, board } = dims(o, { wall: mm(2), lid: mm(6), lip: mm(2), round: mm(2), play: mm(0.2) }), [w, h, d] = size, body = h - lid;
+    const base = API.box("base", { size: [w, body, d], mat, round: 0 }).round(round, ["upright", "bottom"]).at([0, 0, 0]).shell({ wall, open: "top" });
+    const cover = API.box("lid", { size: [w, lid, d], mat: lidMat ?? mat, round: 0 }).round(round, ["upright", "top"]).at([0, body, 0]).shell({ wall, open: "bottom" });
+    const inner = base.inside, parts = [base, cover];
+    if (lip) parts.push(API.region("lip", { size: [w - 2 * wall - 2 * play, lip * 2, d - 2 * wall - 2 * play], center: [0, body, 0] }).fit(({ width, height, depth }) => API.shell("lip", { size: [width, height, depth], wall: wall * 0.6, open: ["top", "bottom"], mat: lidMat ?? mat, through: true })));
+    if (screws) {
+      const { thread = "M3", inset = mm(7) } = screws, g = API.machine.metric(thread), marks = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, z]) => [x * (w / 2 - inset), z * (d / 2 - inset)]);
+      const posts = marks.map(([x, z]) => API.cyl("post", { radius: g.radius * 2, height: body - wall, mat, round: 0, through: true }).at([x, wall, z]));
+      posts.forEach((p) => p.top.drill([0, 0], { radius: g.tapped, depth: mm(10) }));
+      parts.push(posts);
+      cover.top.drill(marks, { name: "screw", radius: g.clearance, counterbore: { radius: g.cap + mm(0.3), depth: Math.min(wall * 0.6, g.capHeight) } });
+    }
+    if (vents) { const { side = "back", count = 8, size: slot = mm([2, 24]), gap = mm(3) } = vents; base[side].vents({ count, gap, size: slot, round: slot[0] * 0.45, depth: wall * 1.5 }); }
+    if (feet) parts.push(base.bottom.feet({ inset: mm(12), radius: mm(6), height: mm(3), mat: API.mat.rubber(), ...(feet === true ? {} : feet) }));
+    if (board) {
+      const { size: [bw, bd], rise = mm(5), thick = mm(1.6), mat: green } = board;
+      parts.push(API.box("board", { size: [bw, thick, bd], mat: green ?? { color: "#1f6b45", rough: 0.5 } }).at([0, wall + rise, 0]), [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, z]) => API.cyl("spacer", { radius: mm(2.5), height: rise, mat, round: 0 }).at([x * (bw / 2 - mm(4)), wall, z * (bd / 2 - mm(4))])));
+    }
+    const host = API.group(name, parts, { slots: { base, lid: cover } });
+    return Object.defineProperty(host, "space", { configurable: true, value: inner });
+  };
+  API.casing = Object.freeze(c);
+})();
+
+"use strict";
+(() => {
+  const { Fr, Piece, Spot, Point } = K;
+  const FLAGS = ["afloat", "through", "crew", "hidden", "husk", "slight", "asis", "own", "hung", "tagged", "key", "soft", "phys"];
+  const keep = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== false && o[k] !== null).map((k) => [k, o[k]]));
+  const tidy = (x) => (typeof x === "number" ? (Number.isFinite(x) ? +x.toPrecision(12) : Number.isNaN(x) ? null : { $far: x > 0 ? 1 : -1 }) : x);
+  const recorder = (full) => {
+    const ids = new Map(), parts = [], cells = new Map(), list = [], notes = [], wait = [];
+    const outer = (p) => (p.parent?.kind === "csg" && p.parent.spec.chain && p.parent.kids[0] === p ? p.parent : p);
+    const note = (p, why) => { notes.push({ part: p.name, reason: why }); return undefined; };
+    const part = (p) => {
+      if (!ids.has(p)) {
+        ids.set(p, ids.size);
+        wait.push(p);
+        if (p.parent) part(outer(p.parent));
+      }
+      return ids.get(p);
+    };
+    const cell = (c) => {
+      if (cells.has(c)) return cells.get(c);
+      const id = cells.size, row = { id, kind: c.kind };
+      cells.set(c, id);
+      if (c.piece) part(c.piece);
+      const refs = enc(c.refs), { ready, step, lay, made, style, tool } = c;
+      Object.assign(row, { data: enc(c.data), refs, ...(c.owner && { owner: part(c.owner) }), ...(c.piece && { part: part(c.piece) }) }, enc(keep({ ready, step, lay, made, style, tool }, ["ready", "step", "lay", "made", "style", "tool"])));
+      if (c.make) row.lost = "builder";
+      list.push(row);
+      return id;
+    };
+    const look = (m) => {
+      const s = K.stockOf(m);
+      if (s) { const c = s.cut ? s.cut() : s; return { $stock: [c.stock.kind, c.stock.spec, c.how, c.finish] }; }
+      const id = typeof m === "string" ? m : m.mat, own = K.selfOf(id);
+      return own ? { $look: [own[0], own[1]] } : { $mat: id };
+    };
+    const words = (dirs) => dirs.map((d) => K.sideWord(d));
+    const spot = (x) => {
+      const c = K.cellOf(x);
+      if (c) return { $at: cell(c), index: x.index, off: x.off3 };
+      if (x === API.ground) return { $ground: 1 };
+      if (x instanceof K.Socket) return { $socket: part(x.piece), name: x.name };
+      if (x instanceof K.Line) return x.sides ? { $edge: part(x.piece), sides: words(x.sides), off: x.off } : x.label === "axis" ? { $axis: part(x.piece), off: x.off } : { $hole: part(x.piece), name: x.label, back: x.back };
+      if (x instanceof K.Corner) return { $corner: part(x.piece), sides: words(x.dirs) };
+      if (x instanceof K.Middle) return { $mid: part(x.piece) };
+      if (x instanceof K.RowPoint) return { $between: [enc(x.a), enc(x.b)], t: x.t };
+      if (x instanceof K.ContourPoint) return { $place: [x.p, x.m[1], x.m[2]] };
+      if (x instanceof K.Inner) return { $inner: part(x.piece), at: x.at };
+      if (x instanceof Point) return { $point: [x.p, x.n], ...(x.piece && { part: part(x.piece) }) };
+      return { $face: part(x.piece), d: x.d, ...keep({ off: Object.keys(x.off).length ? x.off : undefined, turns: x.turns.length ? x.turns : undefined, end: x.end, sky: x.sky }, ["off", "turns", "end", "sky"]), ...(x.end === 0 && { end: 0 }) };
+    };
+    const enc = (x) => {
+      if (x === null || ["string", "boolean", "number"].includes(typeof x)) return tidy(x);
+      if (x === undefined || typeof x === "symbol") return undefined;
+      if (x instanceof Piece) return { $part: part(outer(x)) };
+      if (x === API.ground || x instanceof Spot || x instanceof Point) return spot(x);
+      if (x instanceof K.Cell) return { $cell: cell(x) };
+      if (x instanceof K.Room) return { $room: cell(K.cellOf(x)), name: x.name, attach: K.regionData(x).meta.attach };
+      if (x instanceof K.Path) return { $path: cell(K.cellOf(x)) };
+      if (K.isContour(x)) return { $contour: x.points };
+      if (K.stockOf(x) || typeof x.mat === "string") return look(x);
+      if (Array.isArray(x)) return Array.from(x, (v) => enc(v) ?? null);
+      if (typeof x === "function" || !K.plainData(x)) return undefined;
+      return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, enc(v)]).filter(([, v]) => v !== undefined));
+    };
+    const rest = (p) => {
+      const value = p.game?.rail?.value ?? p.game?.hinge?.value, f = p.local(), g = value ? K.jointFrame(p, f, -value) : f;
+      return [g.m, g.t, g.s, g.flip ? 1 : 0].map((x) => (Array.isArray(x) ? x.flat().map(tidy) : x));
+    };
+    const solid = (c) => {
+      if (!full || c.kind !== "mesh" || c.redo && (c.redo[0] !== "mesh.kept" || c.redo[1].sheet && !c.redo[1].sheet.edges)) return {};
+      const f = c.ids && !c.redo ? c.world() : undefined, from = c.redo ? { key: c.redo[1].key } : { id: c.ids?.[0] ?? c.spec.id, ...(f && { frame: { m: f.m, t: f.t, s: f.s, flip: f.flip }, stretch: c.stretch }) };
+      const got = c.shared && !c.redo ? null : K.tellOff("__feel", { op: "pack", ...from }, K.say(c));
+      if (!got?.data) note(c, got ? "has too many triangles to save, so only its box is saved" : "has no mesh to save, so only its box is saved");
+      else if (!c.redo && c.opts.mat == null) note(c, "keeps its shape, but not the materials it was imported with");
+      return got ? { mesh: got.data ?? undefined, box: got.box } : {};
+    };
+    const body = (c) => ({ kind: c.kind, spec: enc({ ...c.spec, box: undefined, steps: undefined, chain: undefined }), opts: enc({ ...c.opts, mat: undefined }), ...(c.stretch.some((k) => k !== 1) && { stretch: c.stretch }), ...(c.raw ? { raw: enc(c.raw) } : c.path && !c.raw ? { path: c.path() } : {}), ...(c.redo && { redo: enc(c.redo) }), ...(c.born && { born: { title: c.born.title, args: enc(c.born.args), own: c.born.own } }), ...keep(c, ["own", "asis", "drawn"].filter((k) => typeof c[k] === "boolean")), ...solid(c) });
+    const surface = (p, stock = p.stock) => (stock && p.opts.mat != null ? look(stock) : p.opts.mat != null ? look(p.opts.mat) : undefined);
+    const record = (p) => {
+      const kids = p.kids, at = p.placing, moves = p.nudges.map((n) => n.data), stepped = p.kind === "csg", chain = stepped && p.spec.chain, core = chain ? K.core(p) : p, out = { id: ids.get(p), name: p.name, ...keep(p, FLAGS), ...(p.size !== 1 && { size: p.size }), ...(p.flip && { flip: true }), frame: rest(p), ...(p.parent && { parent: part(outer(p.parent)) }), ...(chain && core.husk && { husk: true }) };
+      const cutter = p.parent?.kind === "csg";
+      if (at && !cutter && !(p.stood?.how ?? p.how)?.op && !moves.some((m) => m === undefined)) Object.assign(out, { placing: { method: at.method, args: at.args.slice(0, at.args.findLastIndex((x) => x !== undefined) + 1).map(enc) }, ...(moves.length && { moves: enc(moves) }) });
+      else if (p.nudges.length && !cutter) note(p, "was nudged by a function, so its position is saved as a fixed frame");
+      out.body = p.kind === "group" ? { kind: "group", opts: enc({ ...p.opts, mat: undefined }) } : chain ? body(core) : stepped ? { kind: "csg", opts: enc({ ...p.opts, mat: undefined }) } : body(p);
+      const mat = surface(p), inner = chain ? surface(core, core.stock ?? p.stock) : undefined, extents = p.kind === "mesh" ? p.extent : undefined;
+      if (mat) out.mat = mat;
+      if (inner) out.coreMat = inner;
+      if (extents) out.extent = extents;
+      if (stepped) out.steps = p.spec.steps.map((s) => enc(s));
+      const ids2 = (l) => l.filter((k) => !k.gone).map(part);
+      if (kids.length) out.kids = ids2(chain ? kids.slice(1) : kids);
+      if (chain && core.kids.length) out.coreKids = ids2(core.kids);
+      if (p.game) out.game = enc(p.game);
+      if (p.gauges) out.gauges = enc(p.gauges);
+      for (const why of K.losses(p)) note(p, why);
+      const slots = kids.map((k) => [K.groupSlot(k)?.name, k]).filter(([n, k]) => n && k.parent === p);
+      if (slots.length) out.slots = Object.fromEntries(slots.map(([n, k]) => [n, part(k)]));
+      if (p.spots) out.spots = Object.fromEntries(Object.entries(p.spots).map(([k, s]) => [k, s instanceof K.Socket ? { $how: enc({ ...s.how, at: s.how.at }) } : enc(s)]));
+      const ports = K.portsOf(p);
+      if (ports.length) out.ports = ports.map(enc);
+      const rooms = [...K.openingsOf(p)];
+      if (rooms.length) out.openings = rooms.map(([name, r]) => [name, cell(K.cellOf(r))]);
+      if (p.mated) {
+        if (p.mated.rules.some(K.planned)) note(p, "uses stairs, a roof or a route, so its joints are saved as fixed frames");
+        else out.mated = p.mated.rules.map(({ kind, ends, joint, name, value, ...more }) => enc({ [kind]: kind === "fix" ? [ends] : ends, ...(name && { name }), ...more, ...(joint ? { value: p.mated.values[name] } : value !== undefined && { value }) }));
+      }
+      if (p.states || p.clicks) note(p, "has click states, which are not saved");
+      if (p.unit) out.unit = { id: p.unit.id, params: enc(p.unit.params), error: p.unit.error, game: enc(p.unit.game) };
+      const rulesOf = K.relations(p);
+      if (rulesOf.length) out.rules = rulesOf.map(cell);
+      const at2 = K.memberOf(p);
+      if (at2) out.member = { cell: cell(at2.cell), index: at2.index, count: at2.count };
+      parts.push(out);
+    };
+    return { part, run() { while (wait.length) record(wait.pop()); return { parts: parts.sort((a, b) => a.id - b.id), cells: list.sort((a, b) => a.id - b.id), notes }; }, ids, cells };
+  };
+  const taken = (full) => K.glance(() => {
+    const r = recorder(full), roots = K.roots();
+    roots.forEach(r.part);
+    return { r, roots, data: r.run() };
+  });
+  K.snapshot = (full = true) => {
+    const { r, roots, data } = taken(full);
+    return JSON.parse(JSON.stringify({ format: "livwerk.design", version: 1, tick: K.tick, roots: roots.map((p) => r.ids.get(p)), ...data, notes: [...data.notes, ...K.unsaved()] }));
+  };
+
+  const ROLE = { region: "region space bounds inset side slice avoid split cell between extrude", pattern: "ring corners-of grid line moved mirrored projected crossed stations matched", path: "parabola arc polyline centerline border offset rounded stretch reversed", position: "point foot-of" };
+  const roleOf = (kind) => Object.keys(ROLE).find((k) => ROLE[k].split(" ").includes(kind)) ?? "relation";
+  K.graph = (o = {}) => {
+    K.options(o, ["only"], "graph");
+    const only = o.only === undefined ? null : [].concat(o.only), roles = ["piece", "region", "pattern", "path", "position", "relation", "joint", "port"];
+    if (only?.some((k) => !roles.includes(k))) throw new Error("graph only accepts " + roles.join(", "));
+    const { r } = taken(), nodes = [], edges = [], name = new Map(), paths = new Map(K.everyPiece(K.roots()).map(([p, at]) => [p, at.join(".")])), idOf = (x) => (x instanceof K.Cell ? "#" + r.cells.get(x) : name.get(x) ?? "part:" + r.ids.get(x));
+    for (const p of r.ids.keys()) name.set(p, paths.get(K.inner(p)[0] ?? p) ?? "part:" + r.ids.get(p));
+    K.glance(() => {
+      for (const p of r.ids.keys()) {
+        const id = name.get(p), c = K.sealed(p) ? p : K.core(p);
+        if (nodes.some((n) => n.id === id)) continue;
+        nodes.push({ id, kind: "piece", shape: p.kind === "group" ? "group" : c.born?.title ?? c.kind, recipe: p.unit?.id, revision: p.revision ?? 0, editable: K.controls(p) });
+        if (p.parent && name.get(p.parent) !== id) edges.push({ from: name.get(p.parent), to: id, kind: "contains" });
+        for (const q of K.followed(p)) edges.push({ from: idOf(q), to: id, kind: "places", how: p.placing?.method });
+        for (const port of K.portsOf(p)) { nodes.push({ id: id + ":" + port.name, kind: "port" }); edges.push({ from: id, to: id + ":" + port.name, kind: "offers" }); }
+        for (const [kind, j] of Object.entries(p.game ?? {})) if (kind !== "collide") { nodes.push({ id: id + "/" + kind, kind: "joint", type: kind, range: j.range, value: j.value }); edges.push({ from: id + "/" + kind, to: id, kind: "moves" }); }
+        for (const rule of p.mated?.rules ?? []) {
+          const ends = rule.ends.map((x) => (x instanceof Piece ? x : x?.piece)).filter(Boolean).map((q) => name.get(q) ?? q.name), jid = id + "/" + (rule.name ?? K.toldRule(rule));
+          nodes.push({ id: jid, kind: "joint", type: rule.kind, range: rule.range, value: p.mated.values[rule.name] });
+          ends.forEach((e) => edges.push({ from: jid, to: e, kind: "joins" }));
+        }
+      }
+      for (const c of r.cells.keys()) {
+        nodes.push({ id: idOf(c), kind: roleOf(c.kind), type: c.law.as ?? c.kind, of: c.owner && name.get(c.owner), data: K.tellCell(c), editable: c.law.fields.length ? K.valuesOf(c.law.fields, c.data) : undefined });
+        for (const n of K.nodesOf(c.refs)) edges.push({ from: idOf(n), to: idOf(c), kind: "drives" });
+        if (c.piece) edges.push({ from: idOf(c), to: name.get(c.piece), kind: "shapes" });
+      }
+      for (const p of r.ids.keys()) { const at = K.memberOf(p); if (at) edges.push({ from: idOf(at.cell), to: name.get(p), kind: "member", index: at.index }); }
+    });
+    const shown = only ? nodes.filter((n) => only.includes(n.kind)) : nodes, ids = new Set(shown.map((n) => n.id));
+    return { version: 2, nodes: shown, edges: edges.filter((e) => ids.has(e.from) && ids.has(e.to)) };
+  };
+  K.frameOf = ([m, t, s, flip]) => ({ ...Fr.ID, m: [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)], t: [...t], s, flip: !!flip });
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, Spot, Point } = K;
+  const SHAPES = ["ball", "box", "cylinder", "torus", "lathe", "extrude", "limb"];
+  const builder = (data) => {
+    const rows = new Map(data.parts.map((p) => [p.id, p])), cellRows = new Map(data.cells.map((c) => [c.id, c])), parts = new Map(), cells = new Map(), notes = [];
+    const part = (id) => {
+      const p = parts.get(id);
+      if (!p) throw new Error("This design refers to a missing part " + id);
+      return p;
+    };
+    const spot = (x) => {
+      if ("$at" in x) return new K.Anchor(cell(x.$at), x.index, x.off);
+      if ("$ground" in x) return API.ground;
+      if ("$socket" in x) return part(x.$socket).socket(x.name);
+      if ("$edge" in x) return Object.assign(part(x.$edge).edge(...x.sides), { off: x.off });
+      if ("$axis" in x) return Object.assign(part(x.$axis).axis, { off: x.off });
+      if ("$hole" in x) { const h = part(x.$hole).hole(x.name); return x.back ? h.far : h; }
+      if ("$corner" in x) return part(x.$corner).corner(...x.sides);
+      if ("$mid" in x) return part(x.$mid).mid0;
+      if ("$between" in x) return new K.RowPoint(...x.$between.map(dec), x.t);
+      if ("$place" in x) return new K.ContourPoint(...x.$place);
+      if ("$inner" in x) return new K.Inner(part(x.$inner), x.at);
+      if ("$point" in x) return x.part === undefined ? new Point(...x.$point) : K.spot({ point: x.$point[0], of: { piece: part(x.part), p: x.$point[0], n: x.$point[1] } });
+      if ("$face" in x) return new Spot(part(x.$face), x.d, { off: x.off ?? {}, turns: x.turns ?? [], ...(x.end !== undefined && { end: x.end }), ...(x.sky && { sky: true }) });
+    };
+    const look = (x) => {
+      if (x.$look) return K.surface(x.$look[0], x.$look[1] ?? undefined);
+      if (x.$stock) { const [kind, spec, how, finish] = x.$stock; return Object.entries(finish).reduce((c, [k, v]) => c[k](v), Object.assign(API[kind](spec).cut(), { how })); }
+      notes.push({ part: "", reason: "material " + x.$mat + " is a photographic asset and was left out" });
+      return undefined;
+    };
+    const dec = (x) => {
+      if (x === null || typeof x !== "object") return x;
+      if (Array.isArray(x)) return x.map(dec);
+      const tag = Object.keys(x)[0];
+      if (tag === "$far") return x.$far * Infinity;
+      if (tag?.[0] !== "$") return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, dec(v)]));
+      if (tag === "$part") return part(x.$part);
+      if (tag === "$cell") return cell(x.$cell);
+      if (tag === "$room") return K.room(cell(x.$room), { name: x.name, attach: x.attach });
+      if (tag === "$path") return Object.freeze(K.bindCell(new K.Path(), cell(x.$path)));
+      if (tag === "$contour") return K.contour(x.$contour);
+      if (["$look", "$stock", "$mat"].includes(tag)) return look(x);
+      return spot(x);
+    };
+    const cell = (id) => {
+      if (cells.has(id)) return cells.get(id);
+      const c = cellRows.get(id);
+      if (!c) throw new Error("This design refers to a missing relation " + id);
+      if (!K.lawOf(c.kind)) throw new Error("This build does not know the relation " + c.kind + ". Update Livwerk");
+      const { ready, step, lay, made, style, tool } = c, made2 = new K.Cell(c.kind, dec(c.data), dec(c.refs), { ...(c.owner !== undefined && { owner: part(c.owner) }), ...(c.part !== undefined && { piece: part(c.part) }), ...(ready && { ready }), ...(step !== undefined && { step }), ...(lay && { lay: dec(lay) }), ...(made && { made }), ...(style && { style: dec(style) }), ...(tool && { tool: part(tool.$part) }), ...(c.lost && { lost: true }) });
+      cells.set(id, made2);
+      return made2;
+    };
+    const CORNERS = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [k & 1, k >> 1 & 1, k >> 2]), SIDES = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]].flatMap(([a, b, c, d]) => [a, b, c, a, c, d]);
+    const redone = (row, body) => {
+      const [make, how] = body.redo ?? [];
+      if (body.mesh) {
+        const got = K.tellOff("__feel", { op: "unpack", data: body.mesh }, "“" + row.name + "”");
+        return { spec: { id: K.fresh("_back"), box: got.box }, redo: ["mesh.kept", { key: got.key, ...(how?.cut !== undefined && { cut: dec(how.cut) }) }, ...(body.redo?.[2] ? [true] : [])] };
+      }
+      if (body.box) {
+        notes.push({ part: row.name, reason: "was saved as a box" });
+        return { spec: { id: K.fresh("_back"), box: body.box }, redo: ["mesh.raw", { pos: CORNERS.map((c) => c.map((k, i) => body.box[k][i])), tris: SIDES }] };
+      }
+      if (make === "mesh.kept" && how.sheet) {
+        const { sheet } = how, { thick } = body.opts, got = K.tellOff("__feel", { op: "sheet", sheet, thick, coarse: K.detail > 1 ? K.detail : undefined });
+        return { spec: { id: K.fresh("_sheet"), box: got.box }, redo: [make, { ...how, key: got.key }, ...(body.redo[2] ? [true] : [])] };
+      }
+      return make && make !== "mesh.kept" ? { spec: { ...body.spec, id: K.fresh("_back") }, redo: body.redo } : null;
+    };
+    const shape = (row) => {
+      const { body } = row, opts = dec(body.opts ?? {});
+      if (body.kind === "group") return K.make(row.name, "group", {}, opts);
+      if (body.kind === "csg") return K.make(row.name, "csg", { steps: [] }, opts);
+      const again = body.kind === "mesh" ? redone(row, body) : null;
+      if (body.kind === "mesh" && !again || !SHAPES.includes(body.kind) && body.kind !== "mesh") {
+        notes.push({ part: row.name, reason: "could not be rebuilt and stands in as a box" });
+        return K.make(row.name, "box", { size: (row.extent ?? [0.1, 0.1, 0.1]).map((x) => Math.max(x, 1e-4)) }, {});
+      }
+      const p = K.make(row.name, body.kind, again?.spec ?? body.spec, opts);
+      for (const k of ["own", "asis", "drawn"]) if (body[k]) p[k] = true;
+      if (again) Object.assign(p, { redo: again.redo, own: true });
+      if (body.stretch) p.stretch = body.stretch;
+      if (body.path) { const l = body.path; p.path = () => l; }
+      return p;
+    };
+    const wire = (row) => {
+      const p = part(row.id), { body } = row;
+      if (body.raw) { const l = body.raw.map(dec); K.pathOf(p, l); }
+      if (body.born) p.born = { ...body.born, args: dec(body.born.args) };
+    };
+    const open = (row) => {
+      const p = part(row.id);
+      for (const k of ["afloat", "through", "crew", "hidden", "husk", "slight", "hung", "tagged", "key", "soft", "phys"]) if (row[k] !== undefined) p[k] = row[k];
+      if (row.size) p.size = row.size;
+      if (row.flip) p.flip = true;
+      if (row.coreMat) K.wear(p, look(row.coreMat));
+      if (row.mat && !row.steps) K.wear(p, look(row.mat));
+      if (row.game) p.game = dec(row.game);
+      if (row.gauges) p.gauges = dec(row.gauges);
+    };
+    const carve = (row) => {
+      const p = part(row.id), tools = (row.kids ?? []).map(part), steps = dec(row.steps);
+      if (row.body.kind !== "csg") K.hold(p);
+      for (const t of tools) { t.parent = p; p.kids.push(t); }
+      p.spec = { ...p.spec, steps };
+      if (row.mat) K.wear(p, look(row.mat));
+      K.touch(p);
+    };
+    const fixed = (row) => {
+      const p = part(row.id), f = K.frameOf(row.frame);
+      Object.assign(p, { how: () => f, rest: f.s, nudges: [] });
+      if ((row.rules ?? []).some((id) => ["span", "support"].includes(cellRows.get(id).kind) && cellRows.get(id).data.section)) K.longBoxes.add(p);
+    };
+    const place = (row) => {
+      const p = part(row.id), f = K.frameOf(row.frame), still = () => { p.how = () => f; p.rest = f.s; p.nudges = []; };
+      if (!row.placing || row.mated) return;
+      const was = p.placement, { method, args } = row.placing;
+      if (method === "connect") return still(), void notes.push({ part: p.name, reason: "its connection is saved as a fixed position" });
+      try {
+        const to = args.map(dec);
+        p.how = null;
+        p.rest = undefined;
+        p[method](...to);
+        for (const m of dec(row.moves ?? [])) m.shift ? p.shift(m.shift) : p.nudges.push((g) => ({ ...g, m: g.m.map((v) => V.turn(v, K.Y, m.spin)) }));
+        return () => {
+          const g = K.glance(() => { const now = p.local(), v = p.game?.rail?.value ?? p.game?.hinge?.value; return v ? K.jointFrame(p, now, -v) : now; });
+          if (V.len(V.sub(g.t, f.t)) > 1e-5 || g.m.some((c, i) => V.len(V.sub(c, f.m[i])) > 1e-6)) { still(); notes.push({ part: p.name, reason: "its ." + method + " position could not be repeated exactly and is fixed in place" }); }
+        };
+      } catch (e) {
+        still();
+        p.placement = was;
+        notes.push({ part: p.name, reason: "its position is fixed: " + e.message });
+      }
+    };
+    const relate = (row) => {
+      const p = part(row.id), ops = (row.rules ?? []).map(cell).filter((op) => op.kind !== "port");
+      K.adoptRules(p, ops);
+      for (const op of ops) {
+        if (op.kind === "span" || op.kind === "support") if (op.data.section) K.longBoxes.add(p).add(K.core(p));
+        if (op.law.pose && !(op.kind === "frame" && op.data.size) && !(op.kind === "reflection" && !op.refs.of)) p.how = Object.assign((me, rough) => op.law.pose(me, rough, op), { op });
+        if (["frame", "layout", "shell"].includes(op.kind)) K.openSpaces(p, op);
+        if (op.tool) { const { tool } = op; tool.how = (me) => Fr.then(p.seen(me.parent ?? null), op.lay); }
+      }
+      if (ops.some((op) => op.kind === "frame")) Object.defineProperty(p, "walls", { configurable: true, value: Object.freeze(Object.fromEntries(p.kids.flatMap((k) => { const w = K.relations(k).find((op) => op.kind === "wall") ?? (rows.get(idOf(k))?.rules ?? []).map(cell).find((op) => op.kind === "wall"); return w ? [[w.data.side, k]] : []; }))) });
+    };
+    const idOf = (p) => [...parts].find(([, q]) => q === p)?.[0];
+    const finish = (row) => {
+      const p = part(row.id);
+      for (const [name, s] of Object.entries(row.spots ?? {})) {
+        if (s.$how) { const { at, way, ...more } = dec(s.$how); p.socket(name, { ...more, at, ...(way && { facing: way }) }); } else if (s.$inner !== undefined) K.hooks(p, { [name]: s.at });
+        else K.hooks(p, { [name]: dec(s) });
+      }
+      for (const { name, ...x } of row.ports ?? []) p.port(name, dec(x));
+      for (const [name, id] of row.openings ?? []) K.keepOpening(p, name, K.room(cell(id), { name }));
+      if (row.member) K.joinPattern(p, { cell: cell(row.member.cell), index: row.member.index, count: row.member.count });
+    };
+    return { notes, parts, run() {
+      const order = [...data.parts].sort((a, b) => a.id - b.id), from = K.all.length;
+      for (const row of order) parts.set(row.id, shape(row));
+      for (const row of order) if (row.body.kind === "group") {
+        const p = part(row.id), slots = row.slots && Object.fromEntries(Object.entries(row.slots).map(([k, id]) => [k, part(id)]));
+        p.adopt((row.coreKids ?? row.kids ?? []).map(part), "restore");
+        if (slots) K.slotGroup(p, slots);
+      }
+      order.forEach(wire);
+      order.forEach(open);
+      order.forEach(fixed);
+      const checks = order.map(place);
+      order.forEach(finish);
+      for (const row of order) if (row.steps) carve(row);
+      order.forEach(relate);
+      for (const row of order) if (row.mated) K.assembleOn(part(row.id), row.mated.map(dec));
+      K.tick++;
+      K.epoch++;
+      checks.forEach((check) => check?.());
+      K.all.slice(from).forEach((p) => { p.fixed = null; });
+      return data.roots.map(part);
+    } };
+  };
+  const valid = (data) => {
+    if (data?.format !== "livwerk.design" || data.version !== 1 || !Array.isArray(data.parts) || !Array.isArray(data.cells) || !Array.isArray(data.roots)) throw new Error("Expected a design saved by scene.snapshot()");
+    return data;
+  };
+  K.restore = (saved) => {
+    const from = K.all.length, links = K.links.length, job = builder(valid(saved));
+    try {
+      const roots = job.run();
+      return { roots, parts: Object.fromEntries(K.everyPiece(roots).map(([p, at]) => [at.join("."), p])), notes: [...saved.notes, ...job.notes] };
+    } catch (e) {
+      K.all.length = from;
+      K.links.length = links;
+      throw e;
+    }
+  };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  K.syncDesign = (saved) => {
+    valid(saved);
+    const now = K.snapshot(false), pathsOf = (d) => { const rows = new Map(d.parts.map((p) => [p.id, p])), at = new Map(); const walk = (list, head) => { const count = new Map(); list.forEach((id) => { const { name } = rows.get(id); count.set(name, (count.get(name) ?? 0) + 1); }); const nth = new Map(); for (const id of list) { const row = rows.get(id), k = (nth.get(row.name) ?? 0) + 1; nth.set(row.name, k); const path = head + row.name + (row.key !== undefined ? "#" + row.key : count.get(row.name) > 1 ? "#" + k : ""); at.set(path, row); if (row.kids) walk(row.kids, path + "."); } }; walk(d.roots, ""); return at; };
+    const [old, mine] = [saved, now].map(pathsOf), cellOf = (d) => new Map(d.cells.map((c) => [c.id, c])), [oldCells, newCells] = [saved, now].map(cellOf), live = new Map(K.everyPiece(K.roots()).map(([p, at]) => [at.join("."), p])), edits = [], missing = [];
+    for (const [path, row] of old) {
+      const here = mine.get(path), p = live.get(path);
+      if (!here || !p) { missing.push(path); continue; }
+      (row.rules ?? []).forEach((id, i) => {
+        const a = oldCells.get(id), b = newCells.get(here.rules?.[i]), op = K.relations(p)[i];
+        if (!a || !b || a.kind !== b.kind || !op) return missing.push(path + " " + (a?.kind ?? "relation"));
+        const change = Object.fromEntries(op.law.fields.filter((k) => !same(a.data[k], b.data[k]) && a.data[k] !== undefined).map((k) => [k, a.data[k]]));
+        if (Object.keys(change).length) edits.push({ cell: op, change });
+      });
+    }
+    if (!edits.length) return { updated: [], missing };
+    const { updated } = K.transact(edits.map((e) => e.cell), () => edits.forEach((e) => K.amend(e.cell, e.change))), names = new Set(updated);
+    return { updated: [...live].filter(([, p]) => names.has(p)).map(([path]) => path), missing };
+  };
+})();
+
+"use strict";
+(() => {
+  const { V } = K, VERSION = 1, packs = new Map();
+  const rgb = (c) => (typeof c === "string" ? [1, 3, 5].map((i) => { const x = parseInt(c.slice(i, i + 2), 16) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }) : c);
+  const N = (lo, hi) => ({ lo, hi }), C = "color", T = "angles";
+  const FORM = {
+    light: { lamps: "lamps", sky: { top: C, horizon: C, ground: C, strength: N(0, 20) }, floor: { color: C, rough: N(0, 1), shine: N(0, 1) }, back: { top: C, horizon: C }, lens: N(10, 400), blur: N(0, 0.2), glow: N(0, 50), fog: N(0, 10), display: { exposure: N(0, 20), contrast: N(0, 4), white: N(1, 100), saturation: N(0, 4), bloom: N(0, 1), vignette: N(0, 1), grain: N(0, 1), temp: N(-1, 1), lift: N(0, 1) } },
+    shade: { model: ["trace", "cel", "paint"], tones: N(0, 8), simplify: N(0.5, 64), chroma: N(0, 3), light: N(0, 1), gloss: N(0, 1), metal: N(0, 2), rim: N(0, 1), rim_width: N(0, 30), rim_color: C, edge_warmth: N(0, 2), aa: N(1, 4), warm: C, steps: N(1, 12), unify: N(0, 1), brush: N(0.1, 6), detail: N(0, 2), glass: N(0, 1), jitter: N(0, 4), hold: N(1, 12) },
+    shadow: { color: C, tint: N(0, 1), dark: N(0, 1), deep: N(0, 1), edge: N(-1, 1), soft: N(0.001, 1), contact: N(0, 1), reach: N(0, 2), rays: N(0, 256), spread: N(0, 1), strength: N(0, 1) },
+    line: { width: N(0, 30), color: C, inner: N(0, 3), crease: N(1, 180), wobble: N(0, 1), light: N(0, 1.5), trace: N(0, 1), strength: N(0, 1), loose: N(0, 8) },
+    back: { top: C, horizon: C, floor: C, clouds: N(0, 1), cloud: C, cloud_shade: C, pool: N(0, 10), pool_shade: N(0, 1), pool_turn: N(-360, 360), paper: C, wash: C, wash2: C, room: N(0.5, 10), strength: N(0, 1), grain: N(0.2, 8), tooth: N(0, 4) },
+  };
+  const PASS = {
+    grade: { contrast: N(0, 4), saturation: N(0, 4), lift: N(0, 1), temp: N(-4, 4), gamma: N(0.1, 4), shadows: C, highlights: C, split: N(0, 2) }, bloom: { amount: N(0, 2), at: N(0, 1), radius: N(0, 200) }, vignette: { amount: N(0, 1), color: C },
+    grain: { amount: N(0, 1) }, paper: { amount: N(0, 4), size: N(0.2, 8) }, halftone: { size: N(2, 100), amount: N(0, 1), turn: N(-180, 180), color: C },
+  };
+  const fail = (who, text) => { throw new Error("style “" + who + "” " + text); };
+  const colored = (v) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)) || (Array.isArray(v) && v.length === 3 && v.every((x) => Number.isFinite(x) && x >= 0));
+  const match = (who, at, v, form) => {
+    if (form === C) { if (!colored(v)) fail(who, at + ' must be "#rrggbb" or [r, g, b]'); return; }
+    if (form === "lamps") {
+      if (!Array.isArray(v) || !v.length || v.length > 8) fail(who, at + " must list 1 to 8 lamps; the first one is the key light");
+      v.forEach((l, i) => match(who, at + "[" + i + "]", l, { from: T, color: C, power: N(0, 100), size: N(0, 80), focus: N(0, 1), aspect: N(0.1, 10) }));
+      return;
+    }
+    if (form === T) { if (!K.isPlain(v)) fail(who, at + " must be angles like { left: 40, up: 45 }"); return; }
+    if (Array.isArray(form)) { if (!form.includes(v)) fail(who, at + " must be one of " + form.join(", ")); return; }
+    if ("lo" in form && "hi" in form) { if (!(Number.isFinite(v) && v >= form.lo && v <= form.hi)) fail(who, at + " must be a number from " + form.lo + " to " + form.hi + ", got " + K.lit(v)); return; }
+    if (!K.isPlain(v)) fail(who, at + " must be an object with " + Object.keys(form).join(", "));
+    for (const [k, x] of Object.entries(v)) {
+      if (!(k in form)) fail(who, at + " does not recognize " + k + ". Options: " + Object.keys(form).join(", "));
+      match(who, at + "." + k, x, form[k]);
+    }
+  };
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+  const freeze = (x) => { if (x && typeof x === "object" && !Object.isFrozen(x)) { Object.freeze(x); Object.values(x).forEach(freeze); } return x; };
+  const TOP = ["api", "title", "note", "base", "light", "shade", "shadow", "line", "back", "post", "shaders", "params", "presets"];
+  const inside = (spec, path) => {
+    const l = path.split(".");
+    if (l[0] === "post") {
+      const p = spec.post?.find((x) => (x.id ?? x.pass ?? x.shader) === l[1]);
+      return p && [p, l[2], PASS[p.pass]?.[l[2]] ?? shaderForm(spec.shaders?.[p.shader], l[2])];
+    }
+    if (l[0] === "shaders") { const s = spec.shaders?.[l[1]]; return s && [s.set ??= {}, l[2], shaderForm(s, l[2])]; }
+    let at = spec, form = FORM;
+    for (const k of l.slice(0, -1)) { form = form?.[k]; at = at[k] ??= {}; if (!form) return; }
+    return [at, l.at(-1), form?.[l.at(-1)]];
+  };
+  const shaderForm = (s, k) => { const d = s?.params?.[k]; return d && (typeof d.value === "string" ? C : N(d.min ?? -1e6, d.max ?? 1e6)); };
+  K.shaderOf = (who, name, s) => {
+    const at = "shaders." + name, OWN = ["stage", "code", "inputs", "params", "size", "steps", "fallback", "note"];
+    if (!/^[a-z][a-zA-Z0-9]*$/.test(name)) fail(who, at + ": shader names use letters and digits and start in lower case");
+    if (!K.isPlain(s)) fail(who, at + " must be { stage, code, inputs, params, fallback }");
+    const odd = Object.keys(s).find((k) => !OWN.includes(k));
+    if (odd) fail(who, at + " does not recognize " + odd + ". Options: " + OWN.join(", "));
+    if (!["surface", "post", "compute"].includes(s.stage)) fail(who, at + ".stage must be surface, post or compute");
+    if (typeof s.code !== "string" || !new RegExp("\\bfn\\s+" + s.stage + "\\s*\\(").test(s.code)) fail(who, at + ".code must be WGSL that defines fn " + s.stage + "(…)");
+    if (s.code.length > 60000) fail(who, at + ".code is over 60,000 characters");
+    const bad = /@(group|binding|compute|vertex|fragment|workgroup_size)\b|\bvar\s*<\s*(storage|uniform|workgroup)|\benable\b|\brequires\b|\boverride\b/.exec(s.code);
+    if (bad) fail(who, at + ".code may not use " + bad[0] + ". Livwerk adds the entry point and the bindings; declare inputs and params instead");
+    if (s.fallback === undefined) fail(who, at + ".fallback is required: \"skip\" or a built-in pass like { pass: \"grade\", contrast: 1.1 }, used when the shader cannot run");
+    if (s.fallback !== "skip") vetPass(who, at + ".fallback", s.fallback, {});
+    for (const [k, d] of Object.entries(s.params ?? {})) if (!K.isPlain(d) || !(Number.isFinite(d.value) || colored(d.value)) || !/^[a-z][a-zA-Z0-9_]*$/.test(k)) fail(who, at + ".params." + k + " must be { value, min, max, note } with a number or color value");
+    if (s.stage === "compute" && !(Array.isArray(s.size) && s.size.length === 2 && s.size.every((x) => Number.isInteger(x) && x >= 1 && x <= 1024))) fail(who, at + ".size must be [width, height], at most 1024 each");
+    if (s.steps !== undefined && !(Number.isInteger(s.steps) && s.steps >= 1 && s.steps <= 2000)) fail(who, at + ".steps must be a whole number from 1 to 2000");
+  };
+  const INPUTS = ["color", "albedo", "normal", "position", "depth", "light", "shade", "id"];
+  const vetPass = (who, at, p, shaders) => {
+    if (!K.isPlain(p)) fail(who, at + " must be { pass: \"bloom\", … } or { shader: \"name\" }");
+    if (p.shader !== undefined) {
+      if (!["surface", "post"].includes(shaders[p.shader]?.stage)) fail(who, at + ": no surface or post shader named " + p.shader + ". Shaders: " + (Object.keys(shaders).join(", ") || "none"));
+      for (const [k, v] of Object.entries(p)) if (k !== "shader" && k !== "id") { const form = shaderForm(shaders[p.shader], k); if (!form) fail(who, at + ": shader " + p.shader + " has no parameter " + k); match(who, at + "." + k, v, form); }
+      return;
+    }
+    if (!PASS[p.pass]) fail(who, at + ".pass must be one of " + Object.keys(PASS).join(", ") + ", or use { shader: \"name\" }");
+    const { pass, id, ...rest } = p;
+    match(who, at, rest, PASS[pass]);
+  };
+  const vet = (who, p) => {
+    if (p.api !== VERSION) fail(who, "needs api: " + VERSION + " (the style interface this Livwerk speaks), got " + K.lit(p.api));
+    const odd = Object.keys(p).find((k) => !TOP.includes(k));
+    if (odd) fail(who, "does not recognize " + odd + ". Sections: " + TOP.join(", "));
+    for (const k of Object.keys(FORM)) if (p[k] !== undefined) match(who, k, p[k], FORM[k]);
+    for (const [k, s] of Object.entries(p.shaders ?? {})) {
+      K.shaderOf(who, k, s);
+      const loose = (s.inputs ?? []).find((x) => !INPUTS.includes(x) && p.shaders[x]?.stage !== "compute");
+      if (loose) fail(who, "shaders." + k + ".inputs: unknown " + loose + ". Inputs: " + INPUTS.join(", ") + ", or the name of a compute shader in this pack");
+    }
+    (p.post ?? []).forEach((x, i) => vetPass(who, "post[" + i + "]", x, p.shaders ?? {}));
+    for (const [k, d] of Object.entries(p.params ?? {})) {
+      if (!K.isPlain(d) || d.to === undefined) fail(who, "params." + k + " must be { value, min, max, note, to: \"line.width\" }");
+      for (const t of [].concat(d.to)) { const got = inside(copy(p), t); if (!got?.[2]) fail(who, "params." + k + ".to points at " + t + ", which is not a setting"); }
+    }
+    for (const [k, set] of Object.entries(p.presets ?? {})) { if (!K.isPlain(set)) fail(who, "presets." + k + " must be an object of settings"); put(who, copy(p), p, set, "presets." + k); }
+  };
+  const put = (who, spec, pack, set, at) => {
+    for (const [k, v] of Object.entries(set)) {
+      const knob = pack.params?.[k];
+      if (!knob && !k.includes(".")) fail(who, at + " does not recognize " + k + ". Parameters: " + (Object.keys(pack.params ?? {}).join(", ") || "none") + "; or a full path like \"line.width\"");
+      if (knob && Number.isFinite(v) && (v < (knob.min ?? -Infinity) || v > (knob.max ?? Infinity))) fail(who, k + " must be from " + knob.min + " to " + knob.max);
+      for (const path of knob ? [].concat(knob.to) : [k]) {
+        const got = inside(spec, path);
+        if (!got?.[2]) fail(who, at + ": " + path + " is not a setting");
+        match(who, path, v, got[2]);
+        got[0][got[1]] = v;
+      }
+    }
+  };
+  const merge = (a, b) => { const out = { ...a }; for (const [k, v] of Object.entries(b)) out[k] = K.isPlain(v) && K.isPlain(a?.[k]) ? merge(a[k], v) : v; return out; };
+
+  API.style = (name, pack) => {
+    if (typeof name !== "string" || !/^[a-z][\w-]*$/i.test(name) || !K.isPlain(pack)) throw new Error('Define a style with style("ink-wash", { api: 1, shade: { model: "paint" }, … }); use it with scene.style(pack). See help styles');
+    if (K.LOOKS[name]) fail(name, "has the name of a render preset. Choose another name");
+    let p = copy(pack);
+    if (p.base !== undefined) {
+      const from = packs.get(p.base);
+      if (!from) fail(name, "base " + p.base + " is unknown. Available: " + [...packs.keys()].join(", "));
+      p = copy({ ...merge(from.pack, p), api: p.api });
+      delete p.base;
+      const said = (path) => path.split(".").reduce((at, k, i, l) => (i && l[0] === "post" && i === 1 ? at?.find?.((x) => (x.id ?? x.pass ?? x.shader) === k) : at?.[k]), pack);
+      for (const [k, d] of Object.entries(p.params ?? {})) if (!(k in (pack.params ?? {}))) { const own = [].concat(d.to).map(said).find((x) => x !== undefined); if (own !== undefined) d.value = own; }
+      const lives = (path) => inside(copy(p), path)?.[2];
+      for (const k of Object.keys(from.pack.params ?? {})) if (!(k in (pack.params ?? {})) && ![].concat(p.params[k].to).every(lives)) delete p.params[k];
+      for (const name of Object.keys(from.pack.presets ?? {})) if (!(name in (pack.presets ?? {}))) for (const k of Object.keys(p.presets[name])) if (!p.params?.[k] && !(k.includes(".") && lives(k))) delete p.presets[name][k];
+    }
+    vet(name, p);
+    const made = freeze({ kind: "livwerk.style", name, pack: p });
+    packs.set(name, made);
+    return made;
+  };
+  K.resolve = (which, o = {}) => {
+    const made = typeof which === "string" ? packs.get(which) : which;
+    if (made?.kind !== "livwerk.style") throw new Error((typeof which === "string" ? "Unknown style " + which : "scene.style expects a style name or a pack made with style(…)") + ". Available: " + [...packs.keys()].join(", "));
+    const { preset, ...set } = o, { name, pack } = made, spec = copy(pack);
+    if (preset !== undefined && !pack.presets?.[preset]) fail(name, "has no preset " + preset + ". Available: " + (Object.keys(pack.presets ?? {}).join(", ") || "none"));
+    for (const [k, d] of Object.entries(pack.params ?? {})) if (d.value !== undefined) put(name, spec, pack, { [k]: d.value }, "params");
+    if (preset) put(name, spec, pack, pack.presets[preset], "presets." + preset);
+    put(name, spec, pack, set, "options");
+    const { params, presets, title, note, ...rest } = spec;
+    return { name, preset, ...rest };
+  };
+  K.filmed = () => {
+    const s = K.styleNow, l = s?.light?.lamps?.[0];
+    if (!l || K.lamped) return s;
+    const [yaw, pitch] = K.angles(l.from);
+    API.forge.call("film.sky", { yaw, pitch, color: rgb(l.color ?? "#ffffff"), intensity: l.power ?? 2, size: l.size ?? 2 });
+    return s;
+  };
+  K.styles = packs;
+  const rig = (spec) => (s) => {
+    const l = spec.light ?? {}, sky = l.sky ?? {}, k = (sky.strength ?? 1) * s.light, d = l.display ?? {}, back = l.back ?? {}, f = l.floor;
+    const tone = (c, m = 1) => rgb(c).map((x) => x * m), far = s.back ?? back.horizon ?? "#d8d2c8";
+    return {
+      lamps: (l.lamps ?? [{ from: { left: 45, up: 45 } }]).map((x, i) => ({ to: s.toward(i === 0 && s.key ? s.key : x.from), rgb: tone(x.color ?? "#ffffff", (x.power ?? 1) * s.light), size: x.size ?? 10, focus: x.focus, aspect: x.aspect })),
+      sky: { top: tone(sky.top ?? "#b8c0cc", k), rim: tone(sky.horizon ?? "#c8c8c8", k), ground: tone(sky.ground ?? "#8a8682", k) },
+      back: { top: tone(s.back ?? back.top ?? "#b8b2a8"), rim: tone(far) },
+      floor: { at: [s.mid[0], s.low, s.mid[2]], reach: s.wide * 60, rgb: tone(s.back ?? f?.color ?? far), rough: f?.rough ?? 0.6, spec: f?.shine ?? 0.5 },
+      ...(l.fog ? { fog: { density: l.fog / s.wide * s.fog, start: s.far + s.wide * 0.9, rgb: tone(far) } } : {}),
+      glow: { gain: (l.glow ?? 3) * s.glow }, display: { exposure: 1, ...d }, style: { ...spec, ...(s.back ? { back: { ...spec.back, top: s.back, horizon: s.back } } : {}) },
+    };
+  };
+  K.lookOf = (look, plain) => {
+    const own = K.LOOKS[look], now = packs.has(look) ? K.resolve(look) : own && !plain ? K.styleNow : null;
+    if (!own && !now) throw new Error("Unknown preset " + look + ". Available: " + [...Object.keys(K.LOOKS), ...packs.keys()].join(", "));
+    if (!now) return own;
+    return { set: rig(now), view: now.light?.lens ? { lens: now.light.lens } : undefined, lens: now.light?.blur ? K.softLens(now.light.blur) : undefined, style: now };
+  };
+  const named = (x) => (x === undefined ? undefined : K.flat([x]).map((p) => (typeof p === "string" ? p : K.label(p))).filter(Boolean));
+  API.scene = Object.freeze({
+    ...API.scene,
+    style: (which, o) => {
+      if (which === undefined) return K.styleNow ? copy(K.styleNow) : null;
+      K.styleNow = which === null ? null : K.resolve(which, o);
+      API.forge.call("style.pack", { style: K.styleNow });
+      return K.styleNow ? copy(K.styleNow) : null;
+    },
+    styles: () => [...packs.values()].map(({ name, pack }) => ({ name, title: pack.title, note: pack.note, model: pack.shade?.model ?? "trace", params: copy(pack.params ?? {}), presets: Object.keys(pack.presets ?? {}), shaders: Object.entries(pack.shaders ?? {}).map(([k, s]) => ({ name: k, stage: s.stage, fallback: s.fallback })) })),
+    materials: (who) => K.trial(() => { K.names(); return K.tellOff("__space", { op: "materials", a: named(who) }); }),
+  });
+  for (const [name, pack] of Object.entries(K.packs)) API.style(name, pack);
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, Piece } = K;
+  const num = (x) => typeof x === "number" && Number.isFinite(x);
+  const SIMPLE = ["hinge", "rail"], UNIT = { hinge: "degrees", rail: "m" };
+  let direct;
+  const bare = (name) => name.replace(/#[^.]*/g, "");
+  const ends = ([lo, hi]) => {
+    const closed = API.clamp(0, lo, hi), far = Math.abs(hi - closed) >= Math.abs(lo - closed) ? hi : lo;
+    return { closed, far, near: far === hi ? lo : hi };
+  };
+  const shareOf = ({ closed, far, near }, value) => {
+    const d = value - closed, side = (far - closed) * d >= 0 ? far : near;
+    return Math.abs(side - closed) < 1e-12 ? 0 : side === far ? d / (far - closed) : -d / (near - closed);
+  };
+  const valueOf = ({ closed, far, near }, share) => (share >= 0 ? closed + (far - closed) * share : closed - (near - closed) * share);
+  const tree = (p) => (p.kind !== "group" || K.sealed(p) && !p.seal.game ? [p] : [p, ...p.kids.flatMap(tree)]);
+  const listed = (top) => {
+    const list = tree(top), names = K.rels(top), out = [], taken = new Set();
+    const nameOf = (q) => names.get(q) ?? names.get(K.inner(q)[0]);
+    const add = (name, j) => {
+      let key = name;
+      for (let i = 2; taken.has(key); i++) key = name + (i > 2 ? "." + i : "." + j.kind);
+      taken.add(key);
+      out.push({ name: key, ...j, ...ends(j.range), get open() { return shareOf(this, this.value); } });
+    };
+    for (const q of list) {
+      const at = q === top ? "" : nameOf(q);
+      if (at === undefined) continue;
+      for (const kind of SIMPLE) if (q.game?.[kind]) {
+        const { side, range, value, press, endless, lead } = q.game[kind];
+        add(at || q.name.replace(/[.#|]/g, "_"), { kind, side, unit: UNIT[kind], range: [...range], value: value ?? API.clamp(0, ...range), press, endless, driven: lead ? true : undefined, set: q.game[kind].set, piece: q });
+      }
+      if (!q.mated) continue;
+      const rules = q.mated.rules.filter((r) => r.joint);
+      if (!rules.length) continue;
+      const now = q.joints();
+      for (const r of rules) {
+        const kind = r.kind === "hinge" ? "hinge" : "rail", driven = !r.range && q.mated.rules.some((g) => g.kind === "gear" && g.ends[1] === r.name);
+        add([at, r.name].filter(Boolean).join("."), { kind, unit: UNIT[kind], range: r.range ? [...r.range] : kind === "rail" ? [-1, 1] : [-180, 180], value: now[r.name], set: q.mated.set?.has(r.name), piece: q, joint: r.name, driven: driven || undefined });
+      }
+    }
+    return out;
+  };
+  K.jointsIn = (p) => K.glance(() => listed(p));
+  const pick = (who, all, name) => {
+    const exact = all.filter((j) => j.name === name), got = exact.length ? exact : all.filter((j) => { const a = bare(j.name), b = bare(name); return !name.includes("#") && (a === b || a.endsWith("." + b)); });
+    if (got.length) return got;
+    throw new Error(K.say(who) + " has no joint named " + name + (all.length ? ". Available: " + all.slice(0, 12).map((j) => j.name).join(", ") : ". Add .hinge(side, [min, max]) or .rail(direction, [min, max]) to the moving piece"));
+  };
+  Object.assign(K, { pickJoints: pick, openValue: valueOf });
+  const put = (j, value, set = true) => {
+    const q = j.piece;
+    if (q.watched && !K.changing() && !q.ids) return void K.transact([q], () => put(j, value, set));
+    if (j.joint !== undefined) {
+      direct.call(q, { [j.joint]: value });
+      (q.mated.set ??= new Set()).add(j.joint);
+      return;
+    }
+    if (q.ids) throw new Error(K.say(q) + " is already built. Open it before rendering or build()");
+    if (q.held || q.mated || q.guest) throw new Error(K.say(q) + " is positioned by assemble. Give assemble a { " + j.kind + ": […], range } rule for it instead of ." + j.kind);
+    K.touch(q);
+    if (Math.abs(value - j.closed) > 1e-12) q.afloat = true;
+    q.fixed = null;
+    if (set && q.game[j.kind].lead) throw new Error(K.say(q) + " is turned by " + K.say(q.game[j.kind].lead.piece) + ". Move that one");
+    q.game = { ...q.game, [j.kind]: { ...q.game[j.kind], value, set } };
+    for (const [p, ratio] of K.followers(q)) put({ piece: p, kind: "hinge", closed: 0 }, value * ratio, false);
+  };
+  K.openJoints = (who, entries) => {
+    const all = K.jointsIn(who), jobs = entries.flatMap(([name, share]) => {
+      if (!num(share) || share < -1 || share > 1) throw new Error(K.say(who) + " opened expects a share from 0 (closed) to 1 (fully open), got " + share + (num(share) ? ". For degrees or meters use .pose({ " + JSON.stringify(name ?? "joint") + ": " + share + " })" : ""));
+      const list = name === undefined ? all.filter((j) => !j.driven && !j.press && !j.endless) : pick(who, all, name);
+      if (!list.length) pick(who, all, "any");
+      return list.map((j) => {
+        if (j.endless) throw new Error(K.say(who) + " " + j.name + " turns endlessly and has no open position. Use .pose({ " + JSON.stringify(j.name) + ": degrees })");
+        if (share < 0 && Math.abs(j.near - j.closed) < 1e-12) throw new Error(K.say(who) + " " + j.name + " opens in one direction only, range " + j.range.join(" … ") + " " + j.unit);
+        return [j, valueOf(j, share)];
+      });
+    });
+    jobs.forEach(([j, v]) => put(j, v));
+    return who;
+  };
+  K.openState = (p) => Object.fromEntries(K.jointsIn(p).filter((j) => j.set).map((j) => [j.name, +j.open.toFixed(9)]));
+  Piece.prototype.opened = function (a, b) {
+    if (a === undefined) return Object.fromEntries(K.jointsIn(this).map((j) => [j.name, +j.open.toFixed(6)]));
+    if (typeof a === "string") return K.openJoints(this, [[a, b]]);
+    if (!num(a) && !K.isPlain(a)) throw new Error(K.say(this) + " expects .opened(0.6), .opened(\"drawer\", 0.6) or .opened({ drawer: 0.6 })");
+    return K.openJoints(this, num(a) ? [[undefined, a]] : Object.entries(a));
+  };
+  K.jointMoves = (j, value) => K.glance(() => {
+    const q = j.piece;
+    if (j.joint !== undefined) {
+      const rig = K.poser(q), frames = rig.at({ [j.joint]: value }, rig.frames);
+      return frames ? rig.move(frames).map((f, i) => [rig.pieces[i], { m: f.m, t: f.t }]) : [];
+    }
+    const up = q.parent?.world() ?? Fr.ID, now = q.local(), rest = j.value ? K.jointFrame(q, now, -j.value, j.kind) : now;
+    const f = Fr.then(Fr.then(up, K.jointFrame(q, rest, value, j.kind)), Fr.inv(Fr.then(up, now)));
+    return [[q, { m: f.m, t: f.t }]];
+  });
+  K.constructors.push(() => {
+    const proto = Piece.prototype, { pose, joints } = proto;
+    direct = pose;
+    proto.pose = function (o) {
+      if (this.mated && Object.keys(o).every((k) => this.mated.rules.some((r) => r.joint && r.name === k))) {
+        pose.call(this, o);
+        for (const k of Object.keys(o)) (this.mated.set ??= new Set()).add(k);
+        return this;
+      }
+      const all = K.jointsIn(this), jobs = Object.entries(o).flatMap(([name, v]) => pick(this, all, name).map((j) => {
+        const [lo, hi] = j.range;
+        if (!num(v) || v < lo - 1e-9 || v > hi + 1e-9) throw new Error(K.say(this) + " " + j.name + " accepts " + lo + " … " + hi + " " + j.unit + ", got " + v + (num(v) ? ", " + +(v < lo ? lo - v : v - hi).toFixed(6) + " " + j.unit + " beyond its range" : ""));
+        return [j, v];
+      }));
+      jobs.forEach(([j, v]) => put(j, v));
+      return this;
+    };
+    proto.joints = function () {
+      return this.mated ? joints.call(this) : Object.fromEntries(K.jointsIn(this).map((j) => [j.name, +j.value.toFixed(6)]));
+    };
+  });
+})();
+
+"use strict";
+(() => {
+  const { Piece } = K, ENDLESS = Object.freeze([-Infinity, Infinity]);
+  const num = (x) => typeof x === "number" && Number.isFinite(x);
+  const proto = Piece.prototype, { hinge } = proto;
+  proto.hinge = function (side, range, opts) {
+    if (side !== "axis") return hinge.call(this, side, range, opts);
+    const who = K.say(this) + " hinge(\"axis\")", limits = range ?? ENDLESS, value = opts?.value;
+    if (!Array.isArray(limits) || limits.length !== 2 || limits !== ENDLESS && !limits.every(num) || limits[0] >= limits[1]) throw new Error(who + " expects [min, max] in degrees, or nothing to turn endlessly");
+    if (value !== undefined && !(num(value) && value >= limits[0] && value <= limits[1])) throw new Error(who + " expects { value: degrees } within " + limits.join(" … ") + ", got " + value);
+    if (this.game?.rail) throw new Error(K.say(this) + " already slides on a rail and cannot turn on its axis as well");
+    K.glance(() => K.axisOf(this));
+    K.touch(this);
+    this.game = { ...this.game, hinge: { side, range: limits, ...(limits === ENDLESS && { endless: true }), ...(value !== undefined && { value }) } };
+    return this;
+  };
+  const driven = (p) => K.all.filter((q) => q.game?.hinge?.lead?.piece === p);
+  K.followers = (p) => (p.game?.hinge?.drives ? driven(p).map((q) => [q, q.game.hinge.lead.ratio]) : []);
+  const chain = (p, out = []) => {
+    for (let q = p; q; q = q.game?.hinge?.lead?.piece) {
+      if (out.includes(q)) return null;
+      out.push(q);
+    }
+    return out;
+  };
+  proto.drives = function (other, ratio) {
+    const who = K.say(this) + " drives";
+    if (!(other instanceof Piece)) throw new Error(who + " expects the wheel it turns first: wheel.drives(pinion, -96 / 12)");
+    if (!num(ratio) || !ratio) throw new Error(who + " expects how far the other turns for one turn of this one: -teeth / otherTeeth for meshing gears, 1 on the same shaft");
+    for (const p of [this, other]) if (!p.game?.hinge) throw new Error(K.say(p) + " cannot take part in a gear train yet. First give it .hinge(\"axis\")");
+    if (other.game.hinge.lead) throw new Error(K.say(other) + " is already driven by " + K.say(other.game.hinge.lead.piece));
+    if (!chain(this) || chain(this).includes(other)) throw new Error(who + " " + K.say(other) + " would close a loop: " + chain(this).map(K.say).join(" ← "));
+    K.touch(this);
+    K.touch(other);
+    const mine = this.game.hinge;
+    this.game = { ...this.game, hinge: { ...mine, drives: true } };
+    other.game = { ...other.game, hinge: { ...other.game.hinge, lead: { piece: this, ratio }, ...(mine.value && { value: mine.value * ratio }) } };
+    return this;
+  };
+  K.constructors.push(() => {
+    const { clone } = proto;
+    proto.clone = function (...args) {
+      const c = clone.apply(this, args);
+      if (K.sealed(this) || K.sealed(c)) return c;
+      const pairs = new Map(), walk = (a, b) => { pairs.set(a, b); if (a.kind === "group" && !K.sealed(a)) a.kids.forEach((k, i) => walk(k, b.kids[i])); };
+      walk(this, c);
+      for (const q of pairs.values()) {
+        const lead = q.game?.hinge?.lead;
+        if (!lead) continue;
+        const { lead: _, ...free } = q.game.hinge;
+        q.game = { ...q.game, hinge: pairs.has(lead.piece) ? { ...free, lead: { ...lead, piece: pairs.get(lead.piece) } } : free };
+      }
+      return c;
+    };
+  });
+})();
+
+"use strict";
+(() => {
+  const { Piece } = K;
+  const FIELDS = ["mass", "density", "friction", "bounce"], USUAL = { friction: 0.6, bounce: 0 };
+  const STOCK = { wood: 650, bark: 400, stone: 2600, rock: 2600, porous: 2300, cast: 2400, plaster: 1800, metal: 7850, fabric: 300, hide: 900, rind: 950, crumb: 250 };
+  const num = (x) => typeof x === "number" && Number.isFinite(x);
+  const checked = K.physicsSpec = (o, who) => {
+    if (!o || !K.record(o)) throw new Error(who + " expects { density: 650, friction: 0.5, bounce: 0.1 } or { mass: 2.4 }");
+    K.known(o, FIELDS, who, "Options: mass (kg), density (kg/m³), friction (0 ice … 1 rubber), bounce (0 … 1)");
+    for (const k of ["mass", "density"]) if (o[k] !== undefined && !(num(o[k]) && o[k] > 0)) throw new Error(who + " " + k + " must be a positive number of " + (k === "mass" ? "kilograms" : "kilograms per cubic meter") + ", got " + o[k]);
+    if (o.mass !== undefined && o.density !== undefined) throw new Error(who + " takes mass or density, not both. Density follows the size of the part, mass is the weight at its natural size");
+    if (o.friction !== undefined && !(num(o.friction) && o.friction >= 0 && o.friction <= 4)) throw new Error(who + " friction must be 0 … 4, got " + o.friction);
+    if (o.bounce !== undefined && !(num(o.bounce) && o.bounce >= 0 && o.bounce <= 1)) throw new Error(who + " bounce must be 0 … 1, got " + o.bounce);
+    return Object.freeze({ ...o });
+  };
+  const near = (p, k) => { for (let q = p; q; q = q.parent) if (q.phys?.[k] !== undefined) return q; };
+  const grown = (p) => K.glance(() => p.world().s);
+  const guess = (p) => {
+    const worn = K.wornBy(p), cut = K.stockOf(worn) ?? K.stockOf(p.stock), kind = cut?.stock?.kind, spec = worn ? K.specOf(worn.mat) : null;
+    for (let q = p; q; q = q.parent) if (q.stock) return STOCK[(q.stock.stock ?? q.stock).kind] ?? 900;
+    if (kind) return STOCK[kind] ?? 900;
+    return spec?.metal > 0.6 ? 7850 : spec?.clear > 0.5 ? 2500 : 900;
+  };
+  const volume = (p) => {
+    try { return Math.max(0, p.volume()); } catch {
+      const { size } = p.bounds();
+      return size[0] * size[1] * size[2] * 0.5;
+    }
+  };
+  const leaves = (p) => (p.hidden ? [] : p.kind === "group" ? p.kids.flatMap(leaves) : [p]);
+  const weigh = (p) => {
+    if (p.phys?.mass !== undefined) return { mass: p.phys.mass * grown(p) ** 3, from: "mass" };
+    if (p.kind === "group") {
+      const all = p.kids.filter((k) => !k.hidden).map(weigh);
+      return { mass: all.reduce((s, x) => s + x.mass, 0), from: all.every((x) => x.from === "material") ? "material" : all.some((x) => x.from === "material") ? "mixed" : all[0]?.from ?? "material" };
+    }
+    const own = near(p, "density"), host = near(p, "mass");
+    if (host && !(own && K.within(own, host))) {
+      const all = leaves(host), whole = all.reduce((s, q) => s + volume(q), 0);
+      return { mass: whole ? weigh(host).mass * volume(p) / whole : 0, from: "mass" };
+    }
+    return { mass: (own ? own.phys.density : guess(p)) * volume(p), from: own ? "density" : "material" };
+  };
+  K.within = (p, top) => { for (let q = p; q; q = q.parent) if (q === top) return true; return false; };
+  K.physicsOf = (p) => {
+    const { mass, from } = weigh(p), size = leaves(p).reduce((s, q) => s + volume(q), 0);
+    return { mass: +mass.toPrecision(6), density: size > 0 ? +(mass / size).toPrecision(6) : null, friction: near(p, "friction")?.phys.friction ?? USUAL.friction, bounce: near(p, "bounce")?.phys.bounce ?? USUAL.bounce, from };
+  };
+  K.physicsSet = (p) => {
+    const out = {};
+    for (const k of ["friction", "bounce"]) { const q = near(p, k); if (q) out[k] = q.phys[k]; }
+    return Object.keys(out).length ? { ...USUAL, ...out } : undefined;
+  };
+  K.weightOf = (p) => {
+    const rides = (q) => { for (let b = q.base; b; b = b.parent) if (b === p || rides(b)) return true; return false; };
+    return +[p, ...(p.parent?.kids ?? []).filter((q) => q !== p && !q.hidden && rides(q))].reduce((s, q) => s + weigh(q).mass, 0).toPrecision(6);
+  };
+  K.weighed = (p) => !!(near(p, "mass") ?? near(p, "density")) || p.kind === "group" && !K.sealed(p) && p.kids.some(K.weighed);
+  Piece.prototype.physics = function (o) {
+    if (o === undefined) return K.physicsOf(this);
+    this.phys = Object.freeze({ ...(o.mass !== undefined || o.density !== undefined ? { ...this.phys, mass: undefined, density: undefined } : this.phys), ...checked(o, K.say(this) + " physics") });
+    return this;
+  };
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, Point, Spot } = K, { rows, numbers, later } = K.matters;
+  const SOFT = 0.4, ties = [], lets = new Map();
+  const row = ({ like, ...own }) => (like ? { ...row(rows[like]), ...own } : own);
+  const number = (k, v, who) => {
+    const [lo, hi, unit, seen] = numbers[k];
+    if (typeof v === "number" && v >= lo && v <= hi) return v;
+    const slip = k === "density" && v > 0.1 && v < 25 ? ". That looks like g/cm³: write " + Math.round(v * 1000) : "";
+    throw new Error(who + " " + k + " must be a number from " + lo + " to " + hi + (unit && " " + unit) + " (" + seen + "), got " + K.lit(v) + slip);
+  };
+  K.stuff = (x, who) => {
+    const { like, ...own } = typeof x === "string" ? { like: x } : K.isPlain(x) ? x : {};
+    if (!Object.hasOwn(rows, like)) {
+      const close = typeof like === "string" && K.nearWord(like, Object.keys(rows));
+      throw new Error(who + " of expects the name of a material, or one to start from and what differs: of: { like: \"rubber\", density: 900 }, got " + K.lit(x) + ". " + (close ? "Did you mean " + close + "? All names: help matter names" : "Known: " + Object.keys(rows).join(", ")));
+    }
+    const early = Object.keys(own).find((k) => later.includes(k)), { mat, skin, with: how, ...base } = row(rows[like]), nums = { ...base }, look = {};
+    if (early) throw new Error(who + " of: " + early + " is not simulated yet. Leave it out");
+    for (const [k, v] of Object.entries(own)) (numbers[k] ? nums : look)[k] = numbers[k] ? number(k, v, who) : v;
+    return { name: like, ...nums, tinted: { ...skin, ...look }, look: () => (skin ? { ...skin, ...look } : API.mat[mat]({ ...how, ...look })) };
+  };
+  K.madeOf = (p, { of, ...o }) => {
+    const m = K.stuff(of, K.say(p));
+    p.of = m.thin && !(of.soft >= 0) ? { ...m, soft: 0, drape: m.soft } : m;
+    if (m.viscosity !== undefined) throw new Error(K.say(p) + " cannot be made of " + m.name + ", a liquid. Use pour, splash or fluid(cup, { of: \"" + m.name + "\" })");
+    if (p.of.soft >= SOFT) p.afloat = true;
+    p.phys = Object.freeze({ density: m.density, friction: m.grip, bounce: m.bounce ?? 0 });
+    return { ...o, mat: o.mat ?? m.look() };
+  };
+  const soft = (p) => p.of && (p.woven || p.of.soft >= SOFT);
+  const mine = (p) => K.flat(p).flatMap(K.leavesOf).filter(soft);
+  K.softOnly = (who) => { const l = K.flat(typeof who === "string" ? [] : who).flatMap(K.leavesOf); return l.length > 0 && l.every(soft); };
+  const shown = () => K.all.filter((p) => p.of && !p.hidden && p.ids && K.leaf(p));
+  K.softs = () => shown().filter((p) => soft(p) && !p.spent && !K.rigged(p)).map((p) => {
+    const m = p.of, held = K.heldUntil(p), pin = ties.filter((t) => t.p === p).map(({ spot, by, since, until }) => ({ spot, by, from: since, until }));
+    const o = { at: held, ...lets.get(p), pin, stiff: 1 - (p.woven && m.drape || m.soft), grip: m.grip };
+    return { p, o: p.woven ? { ...o, cloth: true, heavy: m.density * m.thin / 0.22 } : { ...o, jelly: true, heavy: m.density / 1000, bounce: m.bounce ?? 0 } };
+  }).filter(({ o }) => Number.isFinite(o.at));
+  K.brittle = (p) => (p.of?.breaks ? { break: 30, tough: p.of.breaks / 1.3 } : {});
+  K.spend = () => shown().forEach((p) => { p.spent = true; });
+  K.drinks = () => shown().filter((p) => p.of.soak > 0);
+  K.letGo = (p, { at, push, turn }) => {
+    const l = mine(p);
+    K.turnover();
+    l.forEach((q) => { lets.set(q, { at, push, turn }); ties.forEach((t) => { if (t.p === q) t.until = Math.min(t.until ?? at, at); }); });
+    return l.length > 0 && l.length === K.leavesOf(p).length;
+  };
+  const side = K.sideOf = (spot) => (spot instanceof Spot && spot.end === undefined && !spot.sky && !spot.turns.length && !Object.keys(spot.off).length ? { dir: V.norm(Fr.dir(spot.piece.world(), spot.d)) } : null);
+  K.fasten = (spot, by, since, until) => {
+    const [p] = K.leavesOf(spot.piece);
+    if (!soft(p)) return null;
+    const t = { p, spot, by: by.piece ?? by, since, until };
+    ties.push(t);
+    return t;
+  };
+  class Edge extends Point {
+    constructor(spot, t) {
+      super([0, 0, 0]);
+      Object.assign(this, { piece: spot.piece, spot, t });
+    }
+    find(space) {
+      const n = side(this.spot)?.dir ?? this.spot.find(null).n, { lo, hi } = K.box(this.piece), size = V.sub(hi, lo), a = [0, 1, 2].filter((k) => Math.abs(n[k]) < 0.7).sort((i, j) => size[j] - size[i])[0];
+      return new Point(lo.map((x, k) => x + size[k] * (k === a ? this.t : Math.abs(n[k]) < 0.7 ? 0.5 : n[k] > 0 ? 1 : 0)), n).find(space);
+    }
+  }
+  Spot.prototype.along = function (t) {
+    if (!(t >= 0 && t <= 1)) throw new Error(K.say(this.piece) + " along expects 0 (right or back end) to 1, got " + K.lit(t));
+    return new Edge(this, t);
   };
 })();
 
 "use strict";
 (() => {
   const { Piece } = K;
+  const SIDES = ["left", "right", "up", "down", "front", "back"];
+  const under = (name, head) => name === head || name.startsWith(head + ".");
+  K.openedBy = (p) => {
+    const head = K.label(p), list = K.joints.filter((j) => !j.press && !j.led && !j.endless);
+    const own = list.filter((j) => under(j.who, head)), got = own.length ? own : list.filter((j) => j.names.some((n) => under(n, head)));
+    if (!got.length) throw new Error(K.say(p) + " has nothing to open in the finished model. Keep its .hinge or .rail");
+    return got.map((j) => j.who);
+  };
+  K.operated = (states, clicks) => {
+    const joints = K.joints.filter((j) => !j.led || j.lead), taken = new Set(clicks.flatMap((c) => c.ids));
+    const controls = [...clicks, ...joints.filter((j) => !j.led && !j.press && !j.endless && !j.ids.every((id) => taken.has(id))).map((j) => ({ name: j.who, ids: j.ids, do: [{ open: [j.who] }] }))].sort((a, b) => a.ids.length - b.ids.length);
+    if (!controls.length && !states.length) return null;
+    return { version: 1, joints: joints.map((j) => j.who), controls, states };
+  };
+  Piece.prototype.button = function (travel = 0.002, side = "back") {
+    if (!(Number.isFinite(travel) && travel > 0)) throw new Error(K.say(this) + " button expects how far it goes in, in meters: .button(0.002)");
+    if (!SIDES.includes(side)) throw new Error(K.say(this) + " button direction must be " + SIDES.join(", ") + ", got " + side);
+    if (this.game?.hinge) throw new Error(K.say(this) + " already turns on a hinge and cannot be a button");
+    this.rail(side, [0, travel]);
+    this.game = { ...this.game, rail: { ...this.game.rail, press: true } };
+    return this;
+  };
+  const record = K.record0;
+  K.record0 = () => {
+    record();
+    const data = K.interact();
+    if (data) engine.call("stage.interact", data);
+  };
+})();
+
+"use strict";
+(() => {
+  const { V, Fr, Piece, Spot } = K;
+  const num = (x) => typeof x === "number" && Number.isFinite(x), EPS = 1e-6, WANT = ["min", "max", "equal"];
+  const tidy = (x) => +x.toFixed(6);
+  const said = (x, unit = "m") => (unit === "m" ? (Math.abs(x) < 1 ? +(x * 1000).toFixed(2) + " mm" : +x.toFixed(4) + " m") : +x.toFixed(4) + (unit ? " " + unit : ""));
+  const face = (p, s) => {
+    const a = s.find(p);
+    if (!s.piece || !s.d || s.turns?.length || Object.keys(s.off ?? {}).length || s.sky || s.end !== undefined) return a;
+    const f = s.piece.seen(p), n = V.norm(Fr.dir(f, s.d));
+    return V.dot(a.n, n) > 0.9999 ? { n, p: V.add(a.p, V.mul(n, V.dot(f.t, n) + f.s * s.piece.sup(s.d) - V.dot(a.p, n))) } : a;
+  };
+  const across = (p, a, b) => {
+    const [x, y] = [a, b].map((s) => face(p, s)), d = V.sub(y.p, x.p), flat = Math.abs(V.dot(x.n, y.n)) > 0.9;
+    return (flat ? Math.abs(V.dot(d, x.n)) : V.len(d)) * p.size;
+  };
+  Piece.prototype.measure = function (name, a, b) {
+    const who = K.say(this) + " measure";
+    if (typeof name !== "string" || !name.trim()) throw new Error(who + " expects a name first: .measure(\"inner width\", left.right, right.left)");
+    if (a === undefined) {
+      const g = this.gauges?.[name];
+      if (!g) throw new Error(K.say(this) + " measures nothing called " + name + (this.gauges ? ". Available: " + Object.keys(this.gauges).join(", ") : ". Define it in the part with .measure(\"" + name + "\", faceA, faceB)"));
+      const v = typeof g === "number" ? g * this.size : K.glance(() => across(this, ...g));
+      return tidy(v);
+    }
+    if (!num(a) && !(a instanceof Spot && b instanceof Spot)) throw new Error(who + " " + name + " expects two faces such as left.right and right.left, or a number of meters");
+    this.gauges = { ...this.gauges, [name]: num(a) ? a : [a, b] };
+    return this;
+  };
+  K.goalCard = (goals, schema, who) => {
+    if (goals === undefined) return null;
+    if (!goals || !K.record(goals)) throw new Error(who + '.goals expects { innerWidth: { by: "width", note: "clear width of a drawer" } }');
+    return Object.fromEntries(Object.entries(goals).map(([name, g]) => {
+      const at = who + ".goals." + name, d = typeof g === "string" || Array.isArray(g) ? { by: g } : g;
+      if (!d || typeof d !== "object" || d.by === undefined) throw new Error(at + ' needs by: the parameter that changes it, e.g. by: "width"');
+      const by = [].concat(d.by);
+      K.known(d, ["by", "note", "unit"], at);
+      for (const k of by) {
+        if (!schema[k]) throw new Error(at + ".by names unknown parameter " + k + ". Parameters: " + Object.keys(schema).join(", "));
+        if (!["number", "int"].includes(schema[k].type) && !(schema[k].type === "enum" && schema[k].of.every(num))) throw new Error(at + ".by: " + k + " is " + schema[k].type + "; a goal needs a numeric parameter");
+      }
+      return [name, { by, unit: d.unit ?? "m", ...(d.note && { note: d.note }) }];
+    }));
+  };
+  const wish = (x, at) => {
+    const w = num(x) ? { equal: x } : x;
+    if (!w || typeof w !== "object" || !Object.keys(w).length || Object.keys(w).some((k) => !WANT.includes(k) || !num(w[k])) || w.equal !== undefined && Object.keys(w).length > 1 || w.min > w.max) throw new Error(at + " expects { min: 0.4 }, { max: 0.6 }, { min, max } or a number");
+    return w.equal !== undefined ? { min: w.equal, max: w.equal, exact: true } : { min: w.min ?? -Infinity, max: w.max ?? Infinity };
+  };
+  const miss = (w, y) => (y < w.min - w.near ? y - w.min : y > w.max + w.near ? y - w.max : 0);
+  const spoken = (w, unit) => (w.exact ? said(w.min, unit) : w.min > -Infinity && w.max < Infinity ? said(w.min, unit) + " … " + said(w.max, unit) : w.min > -Infinity ? "at least " + said(w.min, unit) : "at most " + said(w.max, unit));
+
+  const study = (build, names) => {
+    const kept = new Map();
+    return (params) => {
+      const key = JSON.stringify(params);
+      if (kept.has(key)) return kept.get(key);
+      const from = K.all.length, links = K.links.length;
+      let out;
+      try {
+        const p = build(params);
+        out = { at: Object.fromEntries(names.map((n) => [n, p.measure(n)])) };
+      } catch (e) { out = { error: e.message }; } finally {
+        K.all.length = Math.min(from, K.all.length);
+        K.links.length = Math.min(links, K.links.length);
+      }
+      kept.set(key, out);
+      return out;
+    };
+  };
+  const grid = (d) => (d.type === "enum" ? [...d.of].sort((a, b) => a - b) : d.type === "int" && d.min !== undefined && d.max !== undefined ? Array.from({ length: Math.floor((d.max - d.min) / d.step + 1e-9) + 1 }, (_, i) => d.min + i * d.step) : null);
+  const onGrid = (values, x0, w, at) => {
+    const near = [...values].sort((a, b) => Math.abs(a - x0) - Math.abs(b - x0)), tried = near.map((x) => ({ x, y: at(x) })).filter((t) => t.y !== undefined);
+    const good = tried.find((t) => !miss(w, t.y));
+    if (good) return { ...good, ok: true };
+    const [best, next] = tried.sort((a, b) => Math.abs(miss(w, a.y)) - Math.abs(miss(w, b.y)));
+    return best && { ...best, steps: [best, next].filter(Boolean) };
+  };
+  const edge = (x0, end, at) => {
+    if (at(end) !== undefined) return end;
+    let [a, b] = [x0, end];
+    for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (at(m) === undefined) b = m; else a = m; }
+    return a;
+  };
+  const onLine = (d, x0, w, at) => {
+    const y0 = at(x0);
+    if (y0 === undefined) return undefined;
+    const ends = [d.min, d.max].map((v, i) => v ?? (x0 ? x0 * (i ? 10 : 0.1) : i ? 10 : 0)).map((e) => edge(x0, e, at)), goal = miss(w, y0) < 0 ? w.min : w.max;
+    const tries = ends.map((x) => ({ x, y: at(x) })), far = tries.filter((t) => (t.y - goal) * (y0 - goal) <= 0 || !miss(w, t.y)).sort((a, b) => Math.abs(a.x - x0) - Math.abs(b.x - x0))[0];
+    if (!far) return [...tries, { x: x0, y: y0 }].sort((a, b) => Math.abs(miss(w, a.y)) - Math.abs(miss(w, b.y)))[0];
+    let a = { x: x0, y: y0 }, b = far;
+    for (let i = 0; i < 60 && Math.abs(b.x - a.x) > 1e-9; i++) {
+      const slope = b.y - a.y, k = i % 3 === 2 || Math.abs(slope) < 1e-15 ? 0.5 : API.clamp((goal - a.y) / slope, 0, 1), x = a.x + (b.x - a.x) * k, y = at(x);
+      if (y === undefined) break;
+      if (Math.abs(y - goal) < 1e-9) { a = b = { x, y }; break; }
+      if ((y - goal) * (a.y - goal) > 0) a = { x, y }; else b = { x, y };
+      if (Math.abs(a.y - goal) < 1e-9) { b = a; break; }
+    }
+    const step = d.step > 0 ? d.step : 1e-6, base = d.step > 0 ? d.min ?? 0 : 0, raw = (b.x - base) / step;
+    for (const n of [Math.round(raw), Math.floor(raw), Math.ceil(raw)]) {
+      const x = tidy(API.clamp(base + n * step, d.min ?? -Infinity, d.max ?? Infinity)), y = at(x);
+      if (y !== undefined && !miss(w, y)) return { x, y, ok: true };
+    }
+    return { x: tidy(b.x), y: b.y, ok: !miss(w, b.y) };
+  };
+
+  K.solveGoals = ({ id, goals: card, schema, build, from, fixed, locked }, wanted) => {
+    if (!card) throw new Error("Part " + id + " declares no goals. Add goals: { innerWidth: { by: \"width\" } } to its card and .measure(\"innerWidth\", faceA, faceB) to the piece it returns");
+    if (!wanted || !K.isPlain(wanted) || !Object.keys(wanted).length) throw new Error("Part " + id + " goals expects { " + Object.keys(card)[0] + ": { min: 0.4 } }");
+    const list = Object.entries(wanted).map(([name, x]) => {
+      if (!card[name]) throw new Error("Part " + id + " has no goal " + name + ". Goals: " + Object.keys(card).join(", "));
+      return { name, ...card[name], want: { ...wish(x, "Part " + id + " goal " + name), near: card[name].unit === "m" ? EPS : 1e-3 } };
+    });
+    const ask = study(build, list.map((g) => g.name)), now = { ...from }, first = ask(now), ends = (d, x) => (d.type === "enum" ? "its only fitting choice" : x >= (d.max ?? Infinity) - 1e-9 ? "its maximum" : x <= (d.min ?? -Infinity) + 1e-9 ? "its minimum" : null);
+    if (first.error) throw new Error("Part " + id + " cannot be built before solving: " + first.error);
+    const limits = new Map();
+    for (let round = 0; round < 6; round++) {
+      let moved = false;
+      for (const g of list) {
+        const why = [];
+        for (const k of g.by) {
+          const y = ask(now).at[g.name];
+          if (!miss(g.want, y)) break;
+          const d = schema[k];
+          if (fixed.includes(k) || locked(k)) { why.push(k + " is set to " + now[k] + (locked(k) ? " by the slot" : "; leave it out to let the goal choose it")); continue; }
+          let broke = "";
+          const at = (x) => { const r = ask({ ...now, [k]: x }); if (r.error) broke ||= r.error; return r.at?.[g.name]; }, values = grid(d);
+          const got = values ? onGrid(values, now[k], g.want, at) : onLine(d, now[k], g.want, at);
+          if (!got) { why.push(k + ": " + broke); continue; }
+          if (Math.abs(got.x - now[k]) > 1e-12) { now[k] = got.x; moved = true; }
+          if (got.steps) why.push(got.steps.map((s) => k + " " + s.x + " gives " + said(s.y, g.unit)).join(", "));
+          else if (!got.ok) why.push(Math.abs(got.y - y) < EPS && Math.abs(got.x - from[k]) < 1e-12 ? k + " does not change it" : k + " = " + got.x + (ends(d, got.x) ? ", " + ends(d, got.x) : broke ? ", further " + broke : ", nearest step"));
+        }
+        limits.set(g.name, why);
+      }
+      if (!moved) break;
+    }
+    const last = ask(now), bad = list.filter((g) => miss(g.want, last.at[g.name]));
+    if (bad.length) throw new Error("Part " + id + " cannot reach " + bad.map((g) => {
+      const y = last.at[g.name], why = limits.get(g.name);
+      return g.name + " " + spoken(g.want, g.unit) + ". Closest: " + said(y, g.unit) + ", " + said(Math.abs(miss(g.want, y)), g.unit) + (miss(g.want, y) < 0 ? " short" : " too much") + (why.length ? ", limited by " + why.join("; ") : ". Another goal pulls " + g.by.join(" and ") + " the other way");
+    }).join(". "));
+    const params = Object.fromEntries([...new Set(list.flatMap((g) => g.by))].filter((k) => Math.abs(now[k] - from[k]) > 1e-12).map((k) => [k, now[k]]));
+    return { params, reached: Object.fromEntries(list.map((g) => [g.name, { was: first.at[g.name], now: last.at[g.name], by: g.by }])) };
+  };
+})();
+
+"use strict";
+(() => {
+  const { Piece, Spot } = K;
+  const LIVE = Symbol("live"), OUTER = ["parent", "key", "name", "hidden", "held", "guest", "first", "hung", "base", "placement", "placementData", "wiring", "locked", "added", "site", "laid", "placing", "frozen", "sim", "freed"];
+  const keyed = K.keyed ??= [];
+  const live = K.alive = (x) => x?.[LIVE] ?? x;
+  const loaded = (p) => !Object.getOwnPropertyDescriptor(p, "kids")?.get;
+  const own = (o) => Object.getOwnPropertyDescriptors(o);
+  const strip = (o) => { for (const k of Reflect.ownKeys(o)) if (Object.getOwnPropertyDescriptor(o, k).configurable) delete o[k]; };
+  const fill = (o, desc) => { for (const k of Reflect.ownKeys(desc)) if (Object.getOwnPropertyDescriptor(o, k)?.configurable !== false) Object.defineProperty(o, k, desc[k]); };
+  const keep = (o, undo) => {
+    const desc = own(o), proto = Object.getPrototypeOf(o), maps = keyed.map((m) => [m, m.has(o), m.get?.(o)]);
+    undo.push(() => {
+      Object.setPrototypeOf(o, proto);
+      strip(o);
+      fill(o, desc);
+      for (const [m, had, v] of maps) had ? (m.set ? m.set(o, v) : m.add(o)) : m.delete(o);
+    });
+    return desc;
+  };
+  const forward = (from, to) => {
+    strip(from);
+    Object.setPrototypeOf(from, new Proxy(to, {
+      get: (_, k) => {
+        if (k === LIVE) return to;
+        const v = Reflect.get(to, k, to);
+        return typeof v === "function" && k !== "constructor" && !Object.hasOwn(to, k) ? (...a) => v.apply(to, a) : v;
+      },
+      set: (_, k, v) => Reflect.set(to, k, v, to),
+    }));
+  };
+  const retire = (p, why) => {
+    const name = K.say(p);
+    strip(p);
+    Object.setPrototypeOf(p, new Proxy(Piece.prototype, { get: (t, k) => {
+      if (k === "gone" || k === "hidden") return true;
+      if (k === LIVE || typeof k === "symbol") return Reflect.get(t, k);
+      throw new Error(name + " no longer exists: " + why);
+    } }));
+  };
+  const at = (rows, name) => rows.find(([, n]) => n === name) ?? (name.endsWith("#1") ? rows.find(([, n]) => n === name.slice(0, -2)) : name.includes("#") ? undefined : rows.find(([, n]) => n === name + "#1"));
+  K.pieceAt = (top, path) => {
+    let p = top;
+    for (const name of path ? path.split(".") : []) {
+      const hit = p.kind === "group" ? at(K.named(p.kids), name) : undefined;
+      if (!hit) return { missing: name, in: p, names: p.kind === "group" ? K.named(p.kids).map(([, n]) => n) : [] };
+      p = hit[0];
+    }
+    return { piece: p };
+  };
+  const named = (p) => (p.kind === "group" && loaded(p) ? K.named(p.kids) : []);
+  const everyone = (p, out = []) => {
+    out.push(p);
+    if (loaded(p)) for (const k of p.kids) everyone(k, out);
+    return out;
+  };
+  const match = (a, b, map, pairs, head) => {
+    pairs.push([a, b]);
+    if (a.kind !== "group" || !loaded(a) || b.kind !== "group") return;
+    const rows = named(a), fresh = K.named(b.kids), met = new Set();
+    for (const [p, n] of rows) {
+      const path = head + n, to = path in map ? map[path] : undefined;
+      if (to === null) continue;
+      const hit = to ? K.pieceAt(pairs[0][1], to).piece : at(fresh, n)?.[0];
+      if (!hit || met.has(hit) || hit.ids) continue;
+      met.add(hit);
+      match(p, hit, map, pairs, path + ".");
+    }
+  };
+  const settle = (p) => {
+    for (const q of everyone(p)) {
+      if (loaded(q)) {
+        q.kids.forEach((k, i) => { q.kids[i] = live(k); });
+        q.kids.forEach((k) => { if (k.parent && live(k.parent) !== k.parent) k.parent = live(k.parent); });
+        for (const s of Object.values(q.spots ?? {})) if (s.piece) s.piece = live(s.piece);
+      }
+      for (const k of ["base", "held", "twin"]) if (q[k]) q[k] = live(q[k]);
+      if (q.game?.hinge?.lead) q.game = { ...q.game, hinge: { ...q.game.hinge, lead: { ...q.game.hinge.lead, piece: live(q.game.hinge.lead.piece) } } };
+      if (q.wiring?.part) q.wiring = { ...q.wiring, part: live(q.wiring.part) };
+      if (q.wires) q.wires = q.wires.map((l) => l.map(live));
+      if (!loaded(q) || !q.mated) continue;
+      const m = q.mated;
+      for (const r of m.rules) r.ends = r.ends.map((x) => { if (x instanceof Spot && x.piece) x.piece = live(x.piece); return x instanceof Piece ? live(x) : x; });
+      m.fixed = new Set([...m.fixed].map(live));
+      m.made.forEach((v, k) => m.made.set(k, live(v)));
+      m.now = null;
+    }
+  };
+  K.graft = (host, next, { home, map = {}, undo, from, links }) => {
+    const gone = everyone(host), old = new Set(gone), all = [...K.all], wires = [...K.links], pairs = [];
+    undo.push(() => { K.all.splice(0, K.all.length, ...all.slice(0, from)); K.links.splice(0, K.links.length, ...wires.slice(0, links)); K.epoch++; });
+    if (loaded(host) && gone.length > 1) next.kids;
+    match(host, next, map, pairs, "");
+    const stays = new Set(pairs.map(([a]) => a)), lost = gone.filter((p) => !stays.has(p)), twin = new Map();
+    if (lost.length && Object.keys(map).length) for (const [p, l] of K.glance(() => K.everyPiece([host]))) {
+      const path = l.slice(1).join("."), from = Object.keys(map).find((k) => map[k] !== null && (path === k || path.startsWith(k + "."))), to = from !== undefined && lost.includes(p) && K.pieceAt(next, map[from] + path.slice(from.length)).piece;
+      if (to) twin.set(p, to);
+    }
+    const holder = (p) => { const labels = new Map(K.glance(() => K.everyPiece([host])).map(([q, l]) => [q, l.slice(1).join(".")])); for (let q = p; q; q = q.parent) if (labels.has(q)) return labels.get(q); return p.name; };
+    for (const q of K.all.slice(0, from)) if (twin.has(q.base)) { const was = q.base; undo.push(() => { q.base = was; }); }
+    for (const q of K.all.slice(0, from)) if (!old.has(q) && q.base && old.has(q.base) && !stays.has(q.base) && !twin.has(q.base)) throw new Error(K.say(q) + " rests on “" + holder(q.base) + "”, which the new part does not have. Available: " + K.named(next.kids).slice(0, 12).map(([, n]) => n).join(", ") + ". Move " + K.say(q) + " first, or name the counterpart with map: { " + JSON.stringify(holder(q.base)) + ": \"…\" }");
+    const was = keep(host, undo), value = (k) => was[k]?.value;
+    for (const [a] of pairs.slice(1)) keep(a, undo);
+    for (const p of lost) keep(p, undo);
+    K.graftRelations(pairs, { old, lost, twin, host, home, moved: value("how") !== home.how, undo, forward });
+    for (const [a, b] of pairs) {
+      const seen = a.watched, desc = own(b), lazy = !loaded(b), marks = keyed.map((m) => [m, m.has(b), m.get?.(b)]);
+      strip(a);
+      if (lazy) K.dress(b, a);
+      else fill(a, desc);
+      if (seen) a.watched = true;
+      a.stamp = (was.stamp?.value ?? 0) + (b.stamp ?? 0) + 1;
+      for (const [m, had, v] of marks) {
+        m.delete(b);
+        if (a === host && m.carry) m.carry(a, had ? v : undefined, home);
+        else if (had) m.set ? m.set(a, v) : m.add(a);
+        else m.delete(a);
+      }
+      forward(b, a);
+    }
+    for (const k of OUTER) if (was[k]) host[k] = value(k); else delete host[k];
+    const fresh = host.how, turned = host.nudges;
+    host.how = value("how") === home.how ? fresh : value("how");
+    host.nudges = [...turned, ...value("nudges").slice(home.nudges)];
+    host.size *= value("size") / home.size;
+    host.flip = host.flip !== (value("flip") !== home.flip);
+    for (const k of ["afloat", "through"]) if (value(k)) host[k] = true;
+    if (value("tagged")) host.tagged = [...new Set([...(host.tagged ?? []), ...value("tagged")])];
+    Object.assign(host, { fixed: null, ids: null });
+    settle(host);
+    const taken = new Set(pairs.map(([, b]) => b));
+    K.all.splice(0, K.all.length, ...K.all.filter((p) => !taken.has(p) && !lost.includes(p)));
+    K.links.splice(0, K.links.length, ...K.links.filter((l, i) => i >= links || !l.every((x) => old.has(x))).map((l) => l.map((x) => live(twin.get(x) ?? x))).filter((l) => l.every((x) => !lost.includes(x))));
+    for (const p of lost) keyed.forEach((m) => m.delete(p));
+    for (const p of lost) twin.has(p) ? forward(p, live(twin.get(p))) : retire(p, "the part that contained it was replaced");
+    for (const q of K.all) if (q.base && twin.has(q.base)) q.base = live(q.base);
+    K.touch(host.parent);
+    K.epoch++;
+    return host;
+  };
+})();
+
+"use strict";
+(() => {
+  const { Piece, Selection } = K;
+  const instances = new WeakMap();
+  const REPLAY = ["look", "adjust", "noise", "round", "bevel", "set", "tag", "guide", "collide", "lock", "hinge", "drives", "rail", "wear", "dust", "fade", "bend", "twist", "taper", "subdivide", "melt", "state", "onClick", "shift", "grow", "mirror", "on", "under", "hang", "against", "beside", "inside", "at", "center", "pin", "connect", "frame", "replace", "update", "physics", "button", "anchor", "socket", "amend"];
+  const KEPT = ["tag", "lock", "shift", "grow", "mirror", "on", "under", "hang", "against", "beside", "inside", "at", "center", "pin", "connect", "frame", "replace", "update"];
+  const STUCK = ["union", "subtract", "intersect", "wrap", "fillet", "quads", "moss"];
+  const LAST = ["look", "set"];
+  let depth = 0, barrier = null;
+  const level = (d, top, fn) => {
+    const was = [depth, barrier];
+    [depth, barrier] = [d, top];
+    try { return fn(); } finally { [depth, barrier] = was; }
+  };
+  K.authoring = (fn) => level(0, null, fn);
+  (K.keyed ??= []).push(Object.assign(instances, { carry() {} }));
+  const homeOf = (p) => ({ how: p.how, nudges: p.nudges.length, size: p.size, flip: p.flip, rules: K.ruleCount(p), since: K.relationCount() });
+  K.settled = (p, source) => { instances.set(p, { ...source, born: source.options ?? {}, home: homeOf(p), changes: [] }); };
+  K.instanceOf = (p) => instances.get(p);
+  const climb = (q) => {
+    if (!q.parent) return { up: null };
+    let up = q.parent;
+    const list = up;
+    while (up && up.kind === "group" && (up.husk || up.name === "pair")) up = up.parent;
+    if (!up || up.kind !== "group") return { up: up ?? null, inside: !!up, list };
+    return { up, name: K.named(up.kids).find(([x]) => x === q || x === K.inner(q)[0])?.[1] };
+  };
+  const record = (p, method, args) => {
+    let path = "", cut = false, lift = 0;
+    for (let q = p; q.kind === "group" && q.husk && !instances.has(q); q = q.kids[0]) lift++;
+    for (let q = p; q && q !== barrier;) {
+      const info = instances.get(q);
+      if (info && !(path === "" && KEPT.includes(method))) {
+        const was = LAST.includes(method) ? info.changes.findLastIndex((c) => c.path === path && !c.cut) : method === "amend" ? info.changes.findLastIndex((c) => c.path === path && !c.cut && c.method === "amend" && c.args[0] === args[0]) : -1;
+        const step = { path, method, args, ...(cut && { cut: true }), ...(lift && path && { lift }) };
+        if (was >= 0 && info.changes[was].method === method) info.changes[was] = method === "set" ? { ...step, args: [{ ...info.changes[was].args[0], ...args[0] }] } : method === "amend" ? { ...step, args: [args[0], { ...info.changes[was].args[1], ...args[1] }] } : step;
+        else info.changes.push(step);
+      }
+      const { up, name, inside } = climb(q);
+      if (inside) cut = true;
+      else if (up) path = [name, path].filter(Boolean).join(".");
+      q = up;
+    }
+  };
+  const inInstance = (p) => { for (let q = p; q; q = q.parent) if (instances.has(q)) return true; return false; };
+  const told = (c) => "." + c.method + " on " + (c.path || "the whole part");
+  const mapped = (path, map) => {
+    for (const [from, to] of Object.entries(map)) if (path === from || path.startsWith(from + ".")) return to === null ? null : to + path.slice(from.length);
+    return path;
+  };
+  const replay = (p, changes, factory) => {
+    for (const c of changes) {
+      const { path } = c;
+      if (c.cut || STUCK.includes(c.method)) throw new Error(told(c) + " was made with other pieces and cannot be repeated on the new part. Apply it after the replacement");
+      const hit = K.pieceAt(p, path);
+      if (!hit.piece) throw new Error(told(c) + " has nowhere to go: " + factory + " has no " + hit.missing + (hit.in === p ? "" : " in " + hit.in.name) + ". Available: " + hit.names.slice(0, 12).join(", ") + ". Name the counterpart with map: { " + JSON.stringify(c.path) + ": \"…\" } or drop the change with null");
+      let on = hit.piece;
+      for (let i = 0; i < (c.lift ?? 0) && on.parent?.kind === "group" && on.parent.husk; i++) on = on.parent;
+      try { on[c.method](...c.args); } catch (e) { throw new Error(told(c) + ": " + e.message); }
+    }
+  };
+  const carried = (p, info, factory, strict) => {
+    const model = K.factoryModel(factory), out = {}, lost = [];
+    for (const [k, v] of Object.entries(info?.options ?? {})) {
+      if (k === "slots" && model.bindings.length) {
+        const ok = Object.entries(v ?? {}).filter(([name, fn]) => { const d = model.bindings.find(([n]) => n === name)?.[1], fits = d && d.type === K.factoryModel(fn)?.provide; if (!fits) lost.push("slot " + name + (d ? " now takes " + d.type : " is gone")); return fits; });
+        if (ok.length) out.slots = Object.fromEntries(ok);
+      } else if (k === "preset") v === undefined || Object.hasOwn(model.presets, v) ? out.preset = v : lost.push("preset " + v + " is gone");
+      else if (model.locked(k)) continue;
+      else if (!model.schema[k]) lost.push("parameter " + k + " (" + K.lit(v) + ") is gone");
+      else if (!K.accepts(model.schema[k], v) && !(model.schema[k].type === "look" && typeof v === "string")) lost.push("parameter " + k + " no longer accepts " + K.lit(v) + (model.schema[k].min !== undefined || model.schema[k].max !== undefined ? ", range " + (model.schema[k].min ?? "…") + " … " + (model.schema[k].max ?? "…") : ""));
+      else out[k] = v;
+    }
+    if (lost.length && strict) throw new Error(model.id + ": " + lost.join("; ") + ". Parameters: " + Object.keys(model.schema).join(", "));
+    if (lost.length) engine.call("__warn", K.say(p) + " replaced by " + model.id + ": " + lost.join("; "));
+    return out;
+  };
+  const dependents = (p) => K.all.filter((q) => { for (let b = q.base; b; b = b.parent) if (b === p) { for (let u = q; u; u = u.parent) if (u === p) return false; return true; } return false; });
+  const swap = ({ piece: p, factory, options, map = {} }, undo) => {
+    if (p.ids) throw new Error("already built. Replace parts before rendering or build()");
+    const info = instances.get(p), from = K.all.length, links = K.links.length, open = K.sealed(p) ? {} : K.openState(p), name = K.factoryModel(factory)?.id ?? "the new part";
+    const next = factory(options);
+    if (!(next instanceof Piece)) throw new Error(name + " did not return a part");
+    K.graft(p, next, { home: info?.home ?? { ...homeOf(p), nudges: 0, how: undefined }, map, undo, from, links });
+    const changes = (info?.changes ?? []).map((c) => ({ ...c, path: mapped(c.path, map) })).filter((c) => c.path !== null);
+    instances.set(p, { ...instances.get(p), factory, options, changes });
+    level(0, p, () => replay(p, changes, name));
+    const moved = Object.entries(open).map(([k, v]) => [mapped(k, map), v]).filter(([k]) => k !== null);
+    try { if (moved.length) K.openJoints(p, moved); } catch (e) { throw new Error("its open joints cannot be kept. " + e.message + ". Name the counterpart with map: { \"drawer#2\": \"drawer#1\" }, or null to let it close"); }
+    K.glance(() => [p, ...dependents(p)].forEach((q) => q.local()));
+    return p;
+  };
+  const all = (jobs) => {
+    const tied = jobs.map((j) => j.piece).filter((p) => p.watched && !p.ids);
+    return tied.length || K.changing() ? K.transact(tied, () => every(jobs)).result : every(jobs);
+  };
+  const every = (jobs) => {
+    const undo = [], failed = [];
+    for (const job of jobs) {
+      const label = K.say(job.piece), mark = undo.length, count = K.all.length, links = K.links.length;
+      try { swap(job, undo); } catch (e) {
+        undo.splice(mark).reverse().forEach((fn) => fn());
+        K.all.length = Math.min(K.all.length, count);
+        K.links.length = Math.min(K.links.length, links);
+        failed.push(e.message.startsWith(label) ? e.message : label + ": " + e.message);
+      }
+    }
+    if (!failed.length) return jobs.map((j) => j.piece);
+    undo.reverse().forEach((fn) => fn());
+    K.epoch++;
+    throw new Error((jobs.length > 1 ? failed.length + " of " + jobs.length + " parts cannot be replaced; none was changed:\n  " + failed.slice(0, 8).join("\n  ") + (failed.length > 8 ? "\n  and " + (failed.length - 8) + " more" : "") : failed[0] + ". Nothing was changed"));
+  };
+  const factoryIn = (x, who) => {
+    if (K.factoryModel(x)) return x;
+    throw new Error(who + " expects an imported part such as Knob or Knob.derive({ … }), not Knob(). For new dimensions of the same part use .update({ width: 1.2 })");
+  };
+  const jobOf = (p, factory, o = {}, strict) => {
+    K.options(o, ["map", "with"], "replace");
+    return { piece: p, factory, options: { ...carried(p, instances.get(p), factory, strict), ...o.with }, map: o.map };
+  };
+  const jobFor = (p, options, o = {}) => {
+    K.options(o, ["map"], "update");
+    const info = instances.get(p);
+    if (!info) throw new Error(K.say(p) + " was not made by an imported part, so it has no parameters to update. Use .set for the size of a basic shape");
+    if (!K.isPlain(options) || !Object.keys(options).length) throw new Error(K.say(p) + " update expects parameters: .update({ width: 1.2 })");
+    if (options.goals !== undefined) {
+      const { goals, ...rest } = options;
+      options = { ...rest, ...K.factories.get(info.factory).solve(goals, { with: { ...info.options, ...rest }, fixed: Object.keys(rest) }).params };
+    }
+    return { piece: p, map: o.map, factory: info.factory, options: { ...info.options, ...options, ...(options.slots && { slots: { ...info.options?.slots, ...options.slots } }) } };
+  };
+  K.follows = (p, next) => {
+    const mine = instances.get(p), other = instances.get(next), now = other?.options ?? {}, was = mine?.born ?? {};
+    if (!mine || !other) return false;
+    const change = Object.fromEntries(Object.entries(now).filter(([k, v]) => k !== "slots" && JSON.stringify(v) !== JSON.stringify(was[k])));
+    const model = K.factoryModel(mine.factory), fits = Object.fromEntries(Object.entries(change).filter(([k]) => model.schema[k] && !model.locked(k)));
+    if (Object.keys(fits).length) level(0, null, () => all([jobFor(p, fits)]));
+    instances.set(p, { ...instances.get(p), born: now });
+    return true;
+  };
+  K.paramsOf = (p) => {
+    const info = instances.get(p), part = info && K.factories.get(info.factory);
+    return part && Object.fromEntries(Object.entries({ ...part.defaults, ...info.options }).filter(([k]) => part.schema[k] && !K.factoryModel(info.factory).locked(k)));
+  };
+  K.muted = (fn) => { depth++; try { return fn(); } finally { depth--; } };
+  K.noteChange = (p, method, args) => { if (!depth && inInstance(p)) record(p, method, args); };
+  Object.assign(Piece.prototype, {
+    amend(relation, change) {
+      K.revise([{ target: this, relation, change }]);
+      return this;
+    },
+    replace(factory, o) {
+      all([jobOf(this, factoryIn(factory, K.say(this) + " replace"), o)]);
+      return this;
+    },
+    update(options, o) {
+      all([jobFor(this, options, o)]);
+      return this;
+    },
+    changes() {
+      const info = instances.get(this);
+      if (!info) throw new Error(K.say(this) + " was not made by an imported part and keeps no record of changes");
+      const plain = (v) => (v instanceof Piece ? { piece: K.label(v) ?? v.name } : v instanceof K.Spot ? { at: K.labelOf(v) } : typeof v === "function" ? { part: K.factoryModel(v)?.id ?? "function" } : Array.isArray(v) ? v.map(plain) : v && typeof v === "object" ? (typeof v.mat === "string" ? { look: v.spec ?? v.mat } : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]))) : v);
+      return { part: this.unit.id, params: plain(info.options ?? {}), changes: info.changes.map((c) => ({ path: c.path, [c.method]: plain(c.args.length > 1 ? c.args : c.args[0] ?? true) })), opened: K.openState(this) };
+    },
+  });
+  API.upgrade = (list, factory, o) => {
+    const parts = K.flat(list);
+    if (!parts.length || !parts.every((p) => p instanceof Piece)) throw new Error("upgrade expects placed parts and the new version: upgrade(chests, Chest2)");
+    factoryIn(factory, "upgrade");
+    all(parts.map((p) => jobOf(p, factory, o, true)));
+    return { part: K.factoryModel(factory).id, upgraded: parts.length, changes: parts.reduce((s, p) => s + instances.get(p).changes.length, 0), opened: parts.reduce((s, p) => s + Object.keys(K.openState(p)).length, 0) };
+  };
+  K.constructors.push(() => {
+    const proto = Piece.prototype, { clone, inner } = proto;
+    for (const method of [...REPLAY, ...STUCK]) {
+      const fn = proto[method];
+      if (typeof fn !== "function") continue;
+      proto[method] = function (...args) {
+        if (depth || !inInstance(this) || method === "state" && !args.length || ["anchor", "socket"].includes(method) && args.length < 2) return fn.apply(this, args);
+        depth++;
+        try {
+          const out = fn.apply(this, args);
+          record(this, method, args);
+          return out;
+        } finally { depth--; }
+      };
+    }
+    proto.clone = function (...args) {
+      const c = clone.apply(this, args), info = instances.get(this);
+      if (this.phys) c.phys = this.phys;
+      if (info) instances.set(c, { ...info, changes: [...info.changes] });
+      return c;
+    };
+    proto.inner = function (name) {
+      const hit = this.kind === "group" && typeof name === "string" && /[.#]/.test(name) ? K.pieceAt(this, name).piece : undefined;
+      return hit ?? inner.call(this, name);
+    };
+    Selection.prototype.physics = function (o) { this.forEach((p) => p.physics(o)); return this; };
+    for (const k of ["replace", "update"]) Selection.prototype[k] = function (x, o) {
+      if (!this.length) throw new Error("No matches for select. ." + k + " has nothing to change");
+      all(this.map((p) => (k === "update" ? jobFor(p, x, o) : jobOf(p, factoryIn(x, "replace"), o))));
+      return this;
+    };
+  });
+})();
+
+"use strict";
+(() => {
+  const { Piece } = K;
+  const MOST = 400, SHOWN = ["name", "kind", "range", "unit"];
+  const six = (x) => +x.toFixed(6);
+  const facing = (s) => K.glance(() => s.find(s.piece).n.map((x) => +x.toFixed(4) + 0));
+  const paths = (top) => K.glance(() => {
+    const out = [];
+    const walk = (p, head) => {
+      if (p.kind !== "group") return;
+      for (const [q, n] of K.named(p.kids)) {
+        if (out.length <= MOST && !/[\\/]/.test(head + n)) out.push(head + n);
+        walk(q, head + n + ".");
+      }
+    };
+    walk(top, "");
+    return out;
+  });
+  const sockets = (p) => Object.fromEntries(K.socketsOf(p).map(({ name, size, turn, depth, holes, spacing, bore }) => [name, { facing: facing(p.socket(name)), ...(size && { size }), ...(turn && { turn }), ...(depth && { depth }), ...(holes && { holes }), ...(spacing && { spacing: spacing.map(six) }), ...(bore && { bore: six(bore) }) }]));
+  const inner = (p) => {
+    const out = {};
+    const walk = (q, head) => {
+      Object.entries(sockets(q)).forEach(([k, v]) => { out[[head, k].filter(Boolean).join(":")] = v; });
+      if (q.kind === "group") for (const [k, n] of K.named(q.kids)) walk(k, [head, n].filter(Boolean).join("."));
+    };
+    walk(p, "");
+    return out;
+  };
+  K.contractOf = (x) => {
+    const model = x instanceof Piece ? K.factoryModel(K.instanceOf(x)?.factory) : K.factoryModel(x);
+    if (!model) throw new Error("contract expects an imported part or a piece made by one");
+    const from = K.all.length, links = K.links.length, p = x instanceof Piece ? x : x();
+    try {
+      const parts = paths(p), anchors = Object.keys(p.spots ?? {}).filter((k) => !(p.spots[k] instanceof K.Socket));
+      const out = { version: 1, sockets: Object.fromEntries(Object.entries(inner(p)).filter(([k]) => !/[\\/]/.test(k))), joints: Object.fromEntries(K.jointsIn(p).filter((j) => !/[\\/]/.test(j.name)).map((j) => [j.name, Object.fromEntries(SHOWN.slice(1).map((k) => [k, j[k]]))])), parts: parts.slice(0, MOST) };
+      if (parts.length > MOST) out.partCount = parts.length;
+      if (anchors.length) out.anchors = anchors;
+      if (model.goals) out.goals = Object.fromEntries(Object.entries(model.goals).map(([k, g]) => [k, { ...g, value: p.measure(k) }]));
+      if (model.physics) out.physics = { ...model.physics };
+      return out;
+    } finally {
+      if (!(x instanceof Piece)) {
+        K.all.length = Math.min(from, K.all.length);
+        K.links.length = Math.min(links, K.links.length);
+      }
+    }
+  };
+  K.constructors.push(() => {
+    const { describe } = API.scene;
+    API.scene = Object.freeze({ ...API.scene, describe: (x, filter) => {
+      if (!filter?.contract) {
+        const out = describe(x, filter), model = K.factoryModel(x);
+        if (model?.goals && !filter?.param && !filter?.slot) out.goals = model.goals;
+        return out;
+      }
+      const { contract, ...rest } = filter, slim = Object.keys(rest).length ? rest : undefined;
+      return { ...describe(x, slim), contract: K.contractOf(x) };
+    } });
+  });
+})();
+
+"use strict";
+(() => {
+  const own = (o, l, who) => K.known(o, l, who);
+  const mix = (a, b, t) => a + (b - a) * t;
+  const long = (a, b) => Math.sqrt(a * a + b * b);
+  const steep = (r) => {
+    const k = r > 1 ? 1 / r : r, s = k * k, a = k * (0.99997726 + s * (-0.33262347 + s * (0.19354346 + s * (-0.11643287 + s * (0.05265332 - s * 0.01172120)))));
+    return (r > 1 ? 1.5707963267948966 - a : a) * 57.29577951308232;
+  };
+  const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  const hash = (i, j, s) => {
+    let h = Math.imul(i, 0x8da6b343) ^ Math.imul(j, 0xd8163841) ^ Math.imul(s, 0xcb1ab31f);
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+    return (h ^ (h >>> 16)) >>> 0;
+  };
+  const chance = (i, j, s) => hash(i, j, s) / 4294967296;
+  const GX = Float64Array.from({ length: 32 }, (_, i) => API.cosd(i * 11.25)), GZ = Float64Array.from({ length: 32 }, (_, i) => API.sind(i * 11.25));
+  const turned = (h) => {
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+    return (h ^ (h >>> 16)) & 31;
+  };
+  const noise = (x, z, seed = 1) => {
+    const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, k = Math.imul(seed, 0xcb1ab31f);
+    const i0 = Math.imul(i, 0x8da6b343), i1 = Math.imul(i + 1, 0x8da6b343), j0 = Math.imul(j, 0xd8163841) ^ k, j1 = Math.imul(j + 1, 0xd8163841) ^ k;
+    const a = turned(i0 ^ j0), b = turned(i1 ^ j0), c = turned(i0 ^ j1), d = turned(i1 ^ j1);
+    const s = u * u * u * (u * (u * 6 - 15) + 10), t = v * v * v * (v * (v * 6 - 15) + 10);
+    const p = mix(GX[a] * u + GZ[a] * v, GX[b] * (u - 1) + GZ[b] * v, s), q = mix(GX[c] * u + GZ[c] * (v - 1), GX[d] * (u - 1) + GZ[d] * (v - 1), s);
+    return mix(p, q, t) * 1.5;
+  };
+  const layered = (one) => (x, z, { size = 200, seed = 1, octaves = 5, gain = 0.5 } = {}) => {
+    let sum = 0, all = 0, k = 1, f = 1 / size;
+    for (let o = 0; o < octaves; o++) {
+      sum += one(noise(x * f + o * 17.3, z * f - o * 9.1, seed + o * 101)) * k;
+      all += k;
+      k *= gain;
+      f *= 2.03;
+    }
+    return sum / all;
+  };
+  const fbm = layered((n) => n), ridge = layered((n) => { const r = 1 - Math.abs(n); return r * r; });
+
+  const smooth = (path, every, who) => {
+    const p = path.map((q) => (Array.isArray(q) && (q.length === 2 || q.length === 3) && q.every(Number.isFinite) ? q.length === 2 ? [q[0], NaN, q[1]] : q : null));
+    if (p.length < 2 || p.includes(null)) throw new Error(who + " path must be at least two points, [x, z] or [x, y, z]");
+    const out = [], at = (i) => p[API.clamp(i, 0, p.length - 1)];
+    for (let i = 0; i < p.length - 1; i++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], n = Math.max(1, Math.round(long(c[0] - b[0], c[2] - b[2]) / every));
+      for (let j = 0; j < n; j++) {
+        const t = j / n, f = (k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t);
+        out.push([f(0), mix(b[1], c[1], t), f(2)]);
+      }
+    }
+    return [...out, p[p.length - 1]];
+  };
+  const blur = (y, r) => {
+    const sum = [0];
+    y.forEach((v, i) => sum.push(sum[i] + v));
+    return y.map((_, i) => { const k = Math.min(r, i, y.length - 1 - i); return (sum[i + k + 1] - sum[i - k]) / (2 * k + 1); });
+  };
+  const WAY = ["path", "type", "width", "shoulder", "depth", "look", "level", "kind", "every", "side", "turn", "rough"], EVERY = 2, GRID = 32, REACH = 24;
+  const keyOf = (i, j) => (i + 32768) * 65536 + j + 32768;
+
+  class Land {
+    constructor(w) {
+      this.w = w;
+      this.pages = new Map();
+      this.tints = new Map();
+      this.grid = new Map();
+      this.pads = new Map();
+      this.lines = [];
+      const { ways = {}, sites } = w;
+      sites.forEach((s) => {
+        if (!s.pad) return;
+        s.y ??= this.round(w.ground.height(s.x, s.z));
+        this.spread(this.pads, s.x, s.z, s.x, s.z, s.pad + s.rim, s);
+      });
+      const order = Object.entries(ways).flatMap(([name, l]) => [].concat(l).map((o) => [name, o])).sort((a, b) => (b[1].type === "river") - (a[1].type === "river"));
+      for (const [name, o] of order) this.lines.push(this.line(name, o));
+    }
+    round(h) {
+      if (!Number.isFinite(h)) throw new Error(this.w.who + " ground.height must return a number in meters for every [x, z]");
+      return Math.round(h * 1024) / 1024;
+    }
+    spread(map, x0, z0, x1, z1, far, what) {
+      for (let i = Math.floor((Math.min(x0, x1) - far) / GRID); i <= Math.floor((Math.max(x0, x1) + far) / GRID); i++) for (let j = Math.floor((Math.min(z0, z1) - far) / GRID); j <= Math.floor((Math.max(z0, z1) + far) / GRID); j++) {
+        const k = keyOf(i, j);
+        map.has(k) ? map.get(k).push(what) : map.set(k, [what]);
+      }
+    }
+    line(name, o) {
+      const who = this.w.who + " way " + name;
+      own(o, WAY, who);
+      const type = o.type ?? "road", half = (o.width ?? (type === "line" ? 0.5 : 6)) / 2;
+      if (!["road", "river", "line"].includes(type)) throw new Error(who + " type must be road, river or line");
+      const p = smooth(o.path, EVERY, who), n = p.length, raw = p.map((q) => (Number.isNaN(q[1]) ? this.padded(q[0], q[2]) : q[1]));
+      let y = type === "line" ? raw : blur(blur(raw, Math.ceil(half * 2)), Math.ceil(half * 2));
+      if (type === "river") y = y.map(((low) => (v) => (low = Math.min(low, v)))(Infinity));
+      const worn = o.rough ?? 0, right = p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], l = (long(b[0] - a[0], b[2] - a[2]) || 1) / (1 + worn * 2 * noise(q[0] * 0.13, q[2] * 0.13, 97)); return [(b[2] - a[2]) / l, -(b[0] - a[0]) / l]; });
+      const run = [0];
+      for (let i = 1; i < n; i++) run.push(run[i - 1] + long(p[i][0] - p[i - 1][0], p[i][2] - p[i - 1][2]));
+      const line = { name, type, half, p, y, right, run, depth: o.depth ?? half * 0.5, shoulder: o.shoulder ?? (type === "river" ? half * 2 : half * 1.2), level: o.level ?? type !== "line", mat: o.look === undefined ? undefined : K.paint(o.look), kind: o.kind, every: o.every ?? 4, side: [].concat(o.side ?? 0), turn: o.turn ?? 0 };
+      if (o.kind !== undefined) this.w.kindOf(o.kind, who);
+      for (let i = 0; i < n - 1; i++) this.spread(this.grid, p[i][0], p[i][2], p[i + 1][0], p[i + 1][2], Math.max(REACH, half + line.shoulder) + half, { line, i });
+      return line;
+    }
+    near(x, z) {
+      const l = this.grid.get(keyOf(Math.floor(x / GRID), Math.floor(z / GRID)));
+      if (!l) return null;
+      const out = new Map();
+      for (const { line, i } of l) {
+        const a = line.p[i], b = line.p[i + 1], ux = b[0] - a[0], uz = b[2] - a[2], t = API.clamp(((x - a[0]) * ux + (z - a[2]) * uz) / (ux * ux + uz * uz || 1), 0, 1);
+        const d = long(x - a[0] - ux * t, z - a[2] - uz * t), had = out.get(line);
+        if (!had || d < had.d) out.set(line, { d, y: mix(line.y[i], line.y[i + 1], t) });
+      }
+      return out;
+    }
+    padded(x, z) {
+      let h = this.w.ground.height(x, z);
+      for (const s of this.pads.get(keyOf(Math.floor(x / GRID), Math.floor(z / GRID))) ?? []) h = mix(s.y, h, ease((long(x - s.x, z - s.z) - s.pad) / s.rim));
+      return h;
+    }
+    height(x, z) {
+      let h = this.padded(x, z);
+      const near = this.near(x, z);
+      if (near) for (const line of this.lines) {
+        const at = near.get(line);
+        if (!at || !line.level || at.d > line.half + line.shoulder) continue;
+        const k = at.d / line.half, goal = line.type === "river" && k < 1 ? at.y - line.depth * (1 - k * k) : at.y;
+        h = mix(goal, h, ease((at.d - line.half) / line.shoulder));
+      }
+      return this.round(h);
+    }
+    page(map, i, j, make) {
+      const k = keyOf(i >> 6, j >> 6);
+      if (!map.has(k)) map.set(k, make());
+      return map.get(k);
+    }
+    sample(i, j) {
+      const page = this.page(this.pages, i, j, () => new Float64Array(4096).fill(NaN)), k = (j & 63) * 64 + (i & 63);
+      if (Number.isNaN(page[k])) page[k] = this.height(this.w.from[0] + i * this.w.step, this.w.from[1] + j * this.w.step);
+      return page[k];
+    }
+    spot(x, z) {
+      const u = (x - this.w.from[0]) / this.w.step, v = (z - this.w.from[1]) / this.w.step, i = Math.floor(u), j = Math.floor(v);
+      const [a, b, c, d] = [this.sample(i, j), this.sample(i + 1, j), this.sample(i, j + 1), this.sample(i + 1, j + 1)];
+      return this.point(x, z, mix(mix(a, b, u - i), mix(c, d, u - i), v - j), long(b + d - a - c, c + d - a - b) / (2 * this.w.step));
+    }
+    point(x, z, y, rise) {
+      let near;
+      return { x, z, y, slope: steep(rise), near: (name) => {
+        near ??= this.near(x, z) ?? new Map();
+        let d = Infinity;
+        for (const [line, at] of near) if (name === undefined || line.name === name) d = Math.min(d, at.d - line.half);
+        return d;
+      } };
+    }
+    tint(i, j) {
+      const page = this.page(this.tints, i, j, () => new Int32Array(4096).fill(-1)), k = (j & 63) * 64 + (i & 63);
+      if (page[k] < 0) {
+        const rise = long(this.sample(i + 1, j) - this.sample(i - 1, j), this.sample(i, j + 1) - this.sample(i, j - 1)) / (2 * this.w.step);
+        page[k] = shade(this.w.ground.color(this.point(this.w.from[0] + i * this.w.step, this.w.from[1] + j * this.w.step, this.sample(i, j), rise)), this.w.who);
+      }
+      return page[k];
+    }
+  }
+  const LIN = Array.from({ length: 256 }, (_, i) => Math.round(API.fm.pow(i / 255, 2.2) * 255));
+  const shade = (c, who) => {
+    if (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)) {
+      const n = parseInt(c.slice(1), 16);
+      return LIN[n >> 16] << 16 | LIN[n >> 8 & 255] << 8 | LIN[n & 255];
+    }
+    if (!Array.isArray(c) || c.length !== 3 || !c.every((v) => v >= 0 && v <= 1)) throw new Error(who + " ground.color must return \"#rrggbb\" or linear [r, g, b] from 0 to 1");
+    return c.reduce((n, v) => n << 8 | Math.round(v * 255), 0);
+  };
+
+  const SPEC = ["size", "cell", "step", "seed", "sea", "deep", "ground", "ways", "kinds", "cover", "sites", "fill", "start", "texture"], SITE = ["kind", "make", "at", "spin", "scale", "pad", "rim", "y", "name"];
+  K.worlds = [];
+  class World {
+    constructor(name, o) {
+      const who = this.who = "world “" + name + "”";
+      own(o, SPEC, who);
+      Object.assign(this, { name, cell: o.cell ?? 128, step: o.step ?? 2, seed: o.seed ?? 1, sea: o.sea, deep: o.deep ?? 12, kinds: o.kinds ?? {}, cover: o.cover ?? {}, ways: o.ways, fill: o.fill, texture: o.texture ?? 1024 });
+      this.size = o.size ?? 1024;
+      this.top = Math.log2(this.size / this.cell);
+      this.quads = this.cell / this.step;
+      if (!Number.isInteger(this.top) || this.top < 0 || this.top > 12) throw new Error(who + " size must be the cell size times a power of two, such as 1024, 2048 or 4096 with cell 128");
+      if (!Number.isInteger(Math.log2(this.quads)) || this.quads < 8 || this.quads > 256) throw new Error(who + " step must divide the cell into a power of two from 8 to 256 parts, such as cell 128 with step 2");
+      const g = o.ground ?? {};
+      own(g, ["height", "color", "look"], who + " ground");
+      this.ground = { height: g.height ?? (() => 0), color: g.color ?? (() => [1, 1, 1]), mat: K.paint(g.look ?? { color: g.color ? "#ffffff" : "#7d8a5c", rough: 0.95 }) };
+      this.from = [-this.size / 2, -this.size / 2];
+      this.insides = {};
+      this.kinds = Object.fromEntries(Object.entries(this.kinds).map(([k, v]) => {
+        if (!v || typeof v !== "object" || !K.record(v)) return [k, v];
+        own(v, ["make", "inside"], who + " kind " + k);
+        if (typeof v.make !== "function") throw new Error(who + " kind " + k + " needs make: () => parts");
+        if (v.inside !== undefined) this.insides[k] = v.inside;
+        return [k, v.make];
+      }));
+      this.start = o.start;
+      this.sites = (o.sites ?? []).map((s, i) => {
+        own(s, SITE, who + " site " + (i + 1));
+        if (!Array.isArray(s.at) || s.at.length !== 2 || !s.at.every(Number.isFinite)) throw new Error(who + " site " + (i + 1) + " needs at: [x, z]");
+        if ((s.kind === undefined) === (s.make === undefined)) throw new Error(who + " site " + (i + 1) + " needs kind: a name from kinds, or make: () => parts");
+        if (s.kind !== undefined) this.kindOf(s.kind, who + " site " + (i + 1));
+        const pad = s.pad ?? 0;
+        return { kind: s.kind ?? "site " + (s.name ?? i + 1), make: s.make, x: s.at[0], z: s.at[1], spin: s.spin ?? 0, scale: s.scale ?? 1, pad, rim: s.rim ?? Math.max(4, pad * 0.6), y: s.y };
+      });
+    }
+    kindOf(name, who) {
+      if (!Object.hasOwn(this.kinds, name)) throw new Error(who + ": no kind named " + name + ". Available: " + Object.keys(this.kinds).join(", "));
+      return name;
+    }
+    get land() {
+      return this.ready ??= new Land(this);
+    }
+    height(x, z) {
+      return this.land.height(x, z);
+    }
+    tour(path, { above = 12, ahead = 40, tilt = 0.12, keys = 24, ...view } = {}) {
+      const p = smooth(path, 4, this.who + " tour"), floor = this.sea ?? -Infinity, run = [0];
+      p.forEach((q, i) => i && run.push(run[i - 1] + long(q[0] - p[i - 1][0], q[2] - p[i - 1][2])));
+      const ground = p.map((q) => Math.max(floor, this.height(q[0], q[2]))), wide = Math.ceil(ahead / 4);
+      const high = blur(blur(ground.map((_, i) => Math.max(...ground.slice(Math.max(0, i - wide), i + wide + 1))), wide), wide), all = run.at(-1);
+      const at = (s) => {
+        let i = 0;
+        while (i < run.length - 2 && run[i + 1] < s) i++;
+        const t = (s - run[i]) / (run[i + 1] - run[i] || 1);
+        return [mix(p[i][0], p[i + 1][0], t), mix(high[i], high[i + 1], Math.min(t, 1)) + above, mix(p[i][2], p[i + 1][2], t)];
+      };
+      const list = Array.from({ length: keys + 1 }, (_, k) => {
+        const eye = at(all * k / keys), to = at(all * k / keys + ahead);
+        return { ...view, eye, look: [to[0], to[1] - ahead * tilt, to[2]] };
+      });
+      return { ...list[0], to: list.slice(1), ease: "linear" };
+    }
+    sketch() {
+      const n = 96, S = this.size / n, m = n + 1, high = [], tint = [], h = (i, j) => high[API.clamp(j, 0, n) * m + API.clamp(i, 0, n)];
+      for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) high.push(this.height(this.from[0] + i * S, this.from[1] + j * S));
+      for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+        const rise = long(h(i + 1, j) - h(i - 1, j), h(i, j + 1) - h(i, j - 1)) / (2 * S);
+        tint.push(shade(this.ground.color(this.land.point(this.from[0] + i * S, this.from[1] + j * S, h(i, j), rise)), this.who));
+      }
+      return { name: this.name, size: this.size, sea: this.sea, start: this.start && { eye: this.start.eye, look: this.start.look }, n, high: high.map((y) => Math.round(y * 10)), tint };
+    }
+    recipe(kind) {
+      const at = /^cell (-?\d+) (-?\d+)$/.exec(kind), inner = / inside$/.test(kind) && this.insides[kind.slice(0, -7)];
+      if (inner) return inner;
+      if (at && this.fill) return () => this.fill(this.area(+at[1], +at[2]));
+      const make = this.kinds[kind] ?? this.sites.find((s) => s.make && s.kind === kind)?.make;
+      if (make === undefined) throw new Error(this.who + " has no kind " + kind);
+      return typeof make === "function" && !K.factoryModel?.(make) ? make : () => K.solo(make);
+    }
+    area(i, j) {
+      const x = this.from[0] + (i + 0.5) * this.cell, z = this.from[1] + (j + 0.5) * this.cell, seed = hash(i, j, this.seed) >>> 1;
+      return { i, j, x, z, size: this.cell, seed, rand: (n) => API.rand(seed + n * 7919), height: (u, v) => this.height(x + u, z + v), near: (u, v, name) => this.land.spot(x + u, z + v).near(name) };
+    }
+  }
+  API.world = Object.assign((name, o) => {
+    if (typeof name !== "string" || !o || !K.record(o)) throw new Error('world expects a name and a recipe: world("isle", { size: 2048, ground: { height: (x, z) => … } })');
+    if (K.worlds.some((w) => w.name === name)) throw new Error("There is already a world named " + name);
+    const w = new World(name, o);
+    K.worlds.push(w);
+    return Object.freeze({ name, size: w.size, height: (x, z) => w.height(x, z), spot: (x, z) => w.land.spot(x, z), tour: (path, more) => w.tour(path, more) });
+  }, { noise, fbm, ridge });
+  K.worldTools = { hash, chance, long };
+})();
+
+"use strict";
+(() => {
+  const { hash, chance, long } = K.worldTools, asked = () => engine.call("__asked", null).world;
+  const COVER = ["kinds", "gap", "where", "slope", "height", "clear", "avoid", "scale", "lean", "sink", "follow", "spin", "seed"];
+  const pair = (v, d) => (v === undefined ? d : Array.isArray(v) ? [Math.min(...v), Math.max(...v)] : [v, v]);
+  const fine = (v) => Math.round(v * 1024) / 1024;
+
+  const plan = (w) => w.covers ??= Object.entries(w.cover).map(([name, o], n) => {
+    const who = w.who + " cover " + name;
+    K.known(o, COVER, who);
+    const kinds = [].concat(typeof o.kinds === "string" ? [o.kinds] : o.kinds ?? []).map((k) => (Array.isArray(k) ? k : [k, 1]));
+    if (!kinds.length) throw new Error(who + ' needs kinds: "pine" or ["pine", ["birch", 0.3]]');
+    kinds.forEach(([k]) => w.kindOf(k, who));
+    const gap = pair(o.gap, [6, 6]);
+    if (!(gap[0] > 0.2) || gap[1] > w.cell / 2) throw new Error(who + " gap is the distance between neighbors in meters, from 0.2 to half a cell");
+    const avoid = [].concat(o.avoid ?? []), names = Object.keys(w.cover).slice(0, n), odd = avoid.find((a) => !names.includes(a));
+    if (odd) throw new Error(who + " can only avoid covers listed before it" + (names.length ? ": " + names.join(", ") : ""));
+    return { name, n, kinds, all: kinds.reduce((s, k) => s + k[1], 0), gap, avoid, where: o.where, slope: pair(o.slope, [0, 40]), height: pair(o.height, [w.sea === undefined ? -Infinity : w.sea + 0.3, Infinity]), clear: o.clear ?? 1, scale: pair(o.scale, [1, 1]), lean: o.lean ?? 0, sink: o.sink ?? 0, follow: o.follow ?? 0, spin: o.spin ?? 360, seed: w.seed * 131 + (o.seed ?? 0) * 17 + n * 1009 };
+  });
+  const fits = (w, c, p, dice) => !(p.slope < c.slope[0] || p.slope > c.slope[1] || p.y < c.height[0] || p.y > c.height[1] || p.near() < c.clear)
+    && !w.sites.some((s) => s.pad && long(s.x - p.x, s.z - p.z) < s.pad + c.clear) && (!c.where || dice < c.where(p));
+  const ROUNDS = 3, MELT = 3, FINE = 640;
+  const grown = (w, c, i, j) => {
+    w.grown ??= new Map();
+    const key = c.n + " " + i + " " + j, had = w.grown.get(key);
+    if (had) return had;
+    const many = w.size / w.cell, out = [];
+    if (i < 0 || j < 0 || i >= many || j >= many) return out;
+    const b = c.gap[1], x0 = w.from[0] + i * w.cell, z0 = w.from[1] + j * w.cell, edge = ROUNDS * 2, half = w.size / 2;
+    const u0 = Math.floor(x0 / b) - edge, v0 = Math.floor(z0 / b) - edge, nu = Math.floor((x0 + w.cell) / b) + edge - u0 + 1, nv = Math.floor((z0 + w.cell) / b) + edge - v0 + 1;
+    const block = new Map(), far = (edge + 1) * b;
+    for (const name of c.avoid) {
+      const o = plan(w).find((x) => x.name === name);
+      for (let a = Math.floor((x0 - far - w.from[0]) / w.cell); a <= Math.floor((x0 + w.cell + far - w.from[0]) / w.cell); a++) for (let d = Math.floor((z0 - far - w.from[1]) / w.cell); d <= Math.floor((z0 + w.cell + far - w.from[1]) / w.cell); d++) for (const q of grown(w, o, a, d)) {
+        const r = q.r + b / 2;
+        for (let e = Math.floor((q.x - r) / b); e <= Math.floor((q.x + r) / b); e++) for (let f = Math.floor((q.z - r) / b); f <= Math.floor((q.z + r) / b); f++) {
+          const k = e + "," + f;
+          block.has(k) ? block.get(k).push(q) : block.set(k, [q]);
+        }
+      }
+    }
+    const grid = new Array(nu * nv), list = [];
+    for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) {
+      const cell = grid[v * nu + u] = [];
+      for (let k = 0; k < 2; k++) {
+        const r = (m) => chance((u0 + u) * 2 + k, v0 + v, c.seed + m * 7907), x = (u0 + u + r(0)) * b, z = (v0 + v + r(1)) * b;
+        if (Math.abs(x) >= half || Math.abs(z) >= half) continue;
+        const p = w.land.spot(x, z);
+        if (!fits(w, c, p, r(2))) continue;
+        const own = (c.gap[0] + (c.gap[1] - c.gap[0]) * r(3)) / 2;
+        if (block.get((u0 + u) + "," + (v0 + v))?.some((q) => long(q.x - x, q.z - z) < q.r + own)) continue;
+        const q = { x, z, r: own, u, v, first: hash((u0 + u) * 2 + k, v0 + v, c.seed + 31), state: 0, pick: r };
+        cell.push(q);
+        list.push(q);
+      }
+    }
+    const around = (q, fn) => {
+      for (let v = Math.max(0, q.v - 1); v <= Math.min(nv - 1, q.v + 1); v++) for (let u = Math.max(0, q.u - 1); u <= Math.min(nu - 1, q.u + 1); u++) for (const o of grid[v * nu + u]) if (o !== q && long(o.x - q.x, o.z - q.z) < o.r + q.r && fn(o)) return true;
+      return false;
+    };
+    for (let k = 0; k < ROUNDS; k++) {
+      const win = list.filter((q) => q.state === 0 && !around(q, (o) => o.state === 0 && (o.first > q.first || o.first === q.first && (o.x - q.x || o.z - q.z) > 0)));
+      win.forEach((q) => { q.state = 1; });
+      win.forEach((q) => around(q, (o) => { if (o.state === 0) o.state = 2; }));
+    }
+    for (const q of list) {
+      if (q.state !== 1 || q.x < x0 || q.z < z0 || q.x >= x0 + w.cell || q.z >= z0 + w.cell) continue;
+      let left = q.pick(4) * c.all;
+      const kind = (c.kinds.find((k) => (left -= k[1]) < 0) ?? c.kinds.at(-1))[0];
+      out.push({ kind, x: q.x, z: q.z, r: q.r, row: [fine(q.x), fine(q.z), fine(q.pick(5) * c.spin), fine(c.scale[0] + (c.scale[1] - c.scale[0]) * q.pick(6)), fine(c.lean * q.pick(7)), fine(q.pick(8) * 360), c.sink, c.follow, null] });
+    }
+    w.grown.set(key, out);
+    return out;
+  };
+
+  const sparse = (w, c, box, l) => {
+    const s = 2 ** (l - 2), b = c.gap[1] * s, out = [], half = w.size / 2;
+    for (let v = Math.floor(box[1] / b); v <= Math.floor(box[3] / b); v++) for (let u = Math.floor(box[0] / b); u <= Math.floor(box[2] / b); u++) {
+      const r = (m) => chance(u * s * 2, v * s, c.seed + m * 7907), x = (u * s + r(0)) * c.gap[1], z = (v * s + r(1)) * c.gap[1];
+      if (x < box[0] || z < box[1] || x >= box[2] || z >= box[3] || Math.abs(x) >= half || Math.abs(z) >= half) continue;
+      const p = w.land.spot(x, z);
+      if (!fits(w, c, p, r(2))) continue;
+      let left = r(4) * c.all;
+      const kind = (c.kinds.find((k) => (left -= k[1]) < 0) ?? c.kinds.at(-1))[0];
+      out.push({ kind, row: [fine(x), fine(z), fine(r(5) * c.spin), fine((c.scale[0] + (c.scale[1] - c.scale[0]) * r(6)) * Math.min(2, s * 0.8)), 0, 0, c.sink, c.follow, null] });
+    }
+    return out;
+  };
+
+  const spans = (line, box, stride) => {
+    const out = [], { p, half } = line, far = half + 1, n = p.length;
+    const inside = (a, b) => Math.max(a[0], b[0]) + far >= box[0] && Math.min(a[0], b[0]) - far <= box[2] && Math.max(a[2], b[2]) + far >= box[1] && Math.min(a[2], b[2]) - far <= box[3];
+    let run = null;
+    for (let i = 0; i < n - 1; i += stride) {
+      const k = Math.min(n - 1, i + stride);
+      if (!inside(p[i], p[k])) {
+        run = null;
+        continue;
+      }
+      if (!run) out.push(run = [i]);
+      run.push(k);
+    }
+    return out.map((l) => l.map((i) => [p[i][0], p[i][2], line.y[i], line.right[i][0], line.right[i][1], line.run[i]].map(fine)));
+  };
+  const posts = (line, box, put) => {
+    const all = line.run.at(-1), n = Math.max(1, Math.round(all / line.every)), step = all / n;
+    for (let i = 0, k = 0; k < n; k++) {
+      const s = (k + 0.5) * step;
+      while (i < line.run.length - 2 && line.run[i + 1] < s) i++;
+      const t = (s - line.run[i]) / (line.run[i + 1] - line.run[i] || 1), a = line.p[i], b = line.p[i + 1], r = line.right[i];
+      for (const side of line.side) {
+        const x = a[0] + (b[0] - a[0]) * t + r[0] * side, z = a[2] + (b[2] - a[2]) * t + r[1] * side;
+        if (x >= box[0] && x < box[2] && z >= box[1] && z < box[3]) put(line.kind, [fine(x), fine(z), fine(API.atan2d(-r[0], -r[1]) + line.turn + (side < 0 ? 180 : 0)), 1, 0, 0, 0, 0, null]);
+      }
+    }
+  };
+  const tile = (w, l, i, j) => {
+    const k = 2 ** l, S = w.cell * k, box = [w.from[0] + i * S, w.from[1] + j * S], n = w.quads, land = w.land, h = [], c = [];
+    if (l > w.top || l < 0 || i < 0 || j < 0 || i * S >= w.size || j * S >= w.size) throw new Error(w.who + " has no tile " + [l, i, j].join("/"));
+    box.push(box[0] + S, box[1] + S);
+    const at = (a) => (a) * k, i0 = i * n, j0 = j * n;
+    let high = -Infinity;
+    for (let b = -1; b <= n + 1; b++) for (let a = -1; a <= n + 1; a++) {
+      const y = land.sample(at(i0 + a), at(j0 + b));
+      if (a >= 0 && b >= 0 && a <= n && b <= n) high = Math.max(high, y);
+      h.push(y);
+    }
+    const head = { world: w.name, at: [l, i, j], box, step: w.step * k, n, sea: w.sea, mat: w.ground.mat, texture: w.texture };
+    if (w.sea !== undefined && high < w.sea - w.deep) return { ...head, empty: true };
+    const q = k >> 2;
+    for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) {
+      const x = at(i0 + a), z = at(j0 + b);
+      if (!q) c.push(land.tint(x, z));
+      else {
+        const t = [land.tint(x, z), land.tint(x + q, z + q), land.tint(x - q, z - q), land.tint(x + q, z - q), land.tint(x - q, z + q)];
+        c.push([16, 8, 0].reduce((s, d) => s | Math.round(t.reduce((m, v) => m + (v >> d & 255), 0) / 5) << d, 0));
+      }
+    }
+    const puts = {}, put = (kind, row) => {
+      (puts[kind] ??= []).push(...row);
+      if (!l && w.insides[kind]) (puts[kind + " inside"] ??= []).push(...row);
+    };
+    const covers = plan(w).filter((o) => o.gap[0] > S / FINE);
+    if (l >= MELT) for (const o of covers) for (const t of sparse(w, o, box, l)) put(t.kind, t.row);
+    for (let b = j * k; b < (j + 1) * k; b++) for (let a = i * k; a < (i + 1) * k; a++) {
+      if (l < MELT) for (const o of covers) for (const t of grown(w, o, a, b)) put(t.kind, t.row);
+      if (w.fill) put("cell " + a + " " + b, [w.from[0] + (a + 0.5) * w.cell, w.from[1] + (b + 0.5) * w.cell, 0, 1, 0, 0, 0, 0, 0]);
+    }
+    for (const s of w.sites) if (s.x >= box[0] && s.x < box[2] && s.z >= box[1] && s.z < box[3]) put(s.kind, [s.x, s.z, s.spin, s.scale, 0, 0, 0, 0, fine(s.y ?? land.height(s.x, s.z))]);
+    const ways = [];
+    for (const line of land.lines) {
+      if (line.kind !== undefined) posts(line, box, put);
+      const list = line.mat === undefined ? [] : spans(line, box, Math.max(1, k >> 1));
+      if (list.length) ways.push({ water: line.type === "river", half: line.half, mat: line.mat, list });
+    }
+    return { ...head, h, c, ways, puts };
+  };
+
+  const cut = (w, eyes, tau) => {
+    const out = [], root = [w.top, 0, 0];
+    const go = ([l, i, j]) => {
+      const S = w.cell * 2 ** l, x = w.from[0] + i * S, z = w.from[1] + j * S;
+      if (l > 0) {
+        let lo = Infinity, hi = -Infinity;
+        for (let b = 0; b < 5; b++) for (let a = 0; a < 5; a++) {
+          const y = w.land.sample((i * 4 + a) * 2 ** l * w.quads / 4, (j * 4 + b) * 2 ** l * w.quads / 4);
+          [lo, hi] = [Math.min(lo, y), Math.max(hi, y)];
+        }
+        const mid = [x + S / 2, (lo + hi) / 2, z + S / 2], r = K.V.len([S, S, hi - lo]) / 2 + 15;
+        const need = eyes.some((e) => {
+          const d = K.V.len([Math.max(x - e[0], 0, e[0] - x - S), Math.max(lo - 5 - e[1], 0, e[1] - hi - 25), Math.max(z - e[2], 0, e[2] - z - S)]);
+          const to = K.V.sub(mid, e), far = K.V.len(to), seen = far <= r || Math.acos(API.clamp(K.V.dot(to, e.slice(4, 7)) / far, -1, 1)) <= e[7] + Math.asin(Math.min(1, r / far));
+          return d < w.cell * 2 ** l / FINE * e[3] / tau / (seen ? 1 : 6);
+        });
+        if (need) {
+          for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) go([l - 1, i * 2 + a, j * 2 + b]);
+          return;
+        }
+      }
+      out.push([l, i, j]);
+    };
+    go(root);
+    return out;
+  };
+
+  const tell = (op, tiles, more) => {
+    const args = JSON.parse(JSON.stringify({ op, tiles, ...more }));
+    K.ready(null, [...new Set(tiles.flatMap((t) => [t.mat, ...(t.ways ?? []).map((x) => x.mat)]))]);
+    return engine.call("__world", args);
+  };
+  const lay = (w, eyes, { tau = 1, most = 3e6 } = {}) => {
+    let got;
+    for (let k = 0; k < 12; k++, tau *= 1.35) {
+      const tiles = cut(w, eyes, tau).map((t) => tile(w, ...t));
+      got = tell("lay", tiles, { world: w.name, eyes, tau, most });
+      if (!got.over) break;
+    }
+    w.laid = { tau, tiles: got.tiles, tris: got.tris };
+    return got;
+  };
+  const usual = (w) => {
+    const s = w.start ?? {}, far = w.size * 0.55, at = s.eye ?? [-far * 0.3, Math.max(w.height(0, far * 0.6), w.sea ?? 0) + w.size * 0.12, far * 0.6], to = s.look ?? [0, w.height(0, 0), 0];
+    return [...at, 720, ...K.V.norm(K.V.sub(to, at)), 1];
+  };
+  const home = (w) => lay(w, [usual(w)], { tau: 2.5, most: 1.2e6 });
+  const flush = K.flush;
+  K.flush = () => {
+    flush();
+    if (!K.worlds.length || asked() || K.testing) return;
+    if (engine.call("__asked", null).web) return void engine.call("__world", { op: "here", worlds: K.worlds.map((w) => (w.drawn ??= w.sketch())) });
+    for (const w of K.worlds) {
+      if (w.laid) continue;
+      w.laid = {};
+      home(w);
+    }
+  };
+  const develop = K.develop;
+  K.develop = () => {
+    develop();
+    K.worlds.filter((w) => w.staged).forEach(home);
+  };
+  K.staged = (cams, size) => {
+    for (const w of K.worlds) {
+      w.staged = true;
+      const eyes = cams.map((c) => K.sight(c, size)), got = lay(w, eyes, { most: 6e6, tau: engine.call("__draft", null) ? 2 : 1 });
+      engine.call("__echo", w.name + ": " + got.tiles + " tiles for this camera (" + got.levels.map((n, l) => n + " at level " + l).join(", ") + "), " + (got.tris / 1e6).toFixed(2) + "M triangles stored, " + (got.shown / 1e6).toFixed(1) + "M drawn, about " + got.mb + " MB on the graphics card" + (w.laid.tau > 1.01 ? ", detail reduced " + w.laid.tau.toFixed(1) + "×" : ""));
+    }
+  };
+
+  const end = K.end;
+  const job = ({ world, kind }) => {
+    const w = K.worlds.find((x) => x.name === world), names = () => engine.call("stage.list", {}).objects.map((o) => o.id);
+    if (!w) throw new Error("No world named " + world);
+    K.all.forEach((p) => { p.hidden = true; });
+    K.film = K.develop = () => {};
+    K.manual = true;
+    const was = new Set(names()), had = new Set(K.all), made = K.flat(w.recipe(kind)() ?? []);
+    const roots = made.length ? made : K.all.filter((p) => !had.has(p) && !p.parent && !p.hidden), crowds = [...K.crowds].filter((c) => !c.added);
+    roots.forEach((p) => {
+      let q = p;
+      while (q.parent) q = q.parent;
+      [q.added, q.hidden] = [true, false];
+    });
+    crowds.forEach((c) => { c.added = true; });
+    const pieces = new Set(K.all.filter((p) => p.kind === "mesh").map((p) => p.spec.id));
+    names().filter((id) => !was.has(id) && !pieces.has(id)).forEach((id) => API.scene.add(id));
+    K.epoch++;
+    end();
+  };
+  K.end = () => {
+    const want = asked();
+    if (!want) return end();
+    if (want.job) return job(want.job);
+    if (!K.worlds.length) throw new Error("This script has no world(…). See livwerk help worlds");
+  };
+  const boxes = (w) => {
+    const out = [];
+    for (let l = 0; l <= w.top; l++) for (let j = 0, n = 2 ** (w.top - l); j < n; j++) for (let i = 0; i < n; i++) {
+      const S = w.cell * 2 ** l, q = 2 ** l * w.quads / 8;
+      let lo = Infinity, hi = -Infinity;
+      for (let b = 0; b <= 8; b++) for (let a = 0; a <= 8; a++) {
+        const y = w.land.sample((i * 8 + a) * q, (j * 8 + b) * q);
+        [lo, hi] = [Math.min(lo, y), Math.max(hi, y)];
+      }
+      const slack = (hi - lo) * 0.15 + 2;
+      if (w.sea !== undefined && hi + slack < w.sea - w.deep) continue;
+      out.push([l, i, j, Math.round(lo - slack), Math.round(hi + slack)]);
+    }
+    return out;
+  };
+  K.worldAsk = ({ op, world, tiles, boxes: all }) => {
+    const w = world == null ? K.worlds[0] : K.worlds.find((x) => x.name === world);
+    if (!w) throw new Error("No world named " + world + ". Available: " + K.worlds.map((x) => x.name).join(", "));
+    if (op === "plan") return { name: w.name, size: w.size, cell: w.cell, step: w.step, top: w.top, seed: w.seed, sea: w.sea, start: w.start && { eye: w.start.eye, look: w.start.look }, kinds: Object.keys(w.kinds), sites: w.sites.filter((s) => s.make).map((s) => s.kind), fill: !!w.fill, texture: w.texture, sketch: w.sketch(), ...(all && { boxes: boxes(w) }) };
+    tell("tiles", tiles.map((t) => tile(w, ...t)), { world: w.name });
+    return null;
+  };
+})();
+
+"use strict";
+(() => {
+  const { Piece } = K;
+  const WHY = [
+    [["go", "keys", "animate", "attach", "release", "follow", "event", "draw", "become", "sprout"], "motion is not saved; parts stay as they were built"],
+    [["rig", "play", "pose", "face", "wave", "blink", "smile", "jump", "grab", "tilt", "shake", "peck", "reach", "lookAt", "sway"], "bones, poses and acting are not saved; the character keeps the shape it was built with"],
+    [["settle", "simulate", "wind"], "physics runs are not saved; parts stay where they were before the simulation"],
+    [["pour", "splash", "wet", "fire", "smoke"], "liquids, wet surfaces, fire and smoke are not saved"],
+    [["crowd", "garden"], "scattered copies are not saved; scatter them again"],
+    [["world"], "a streamed world is a recipe, not parts; keep its script"],
+    [["air", "style", "film", "shot", "render"], "sky, styles, cameras and pictures belong to the script and are not saved"],
+    [["lowpoly", "budget", "detail"], "export settings are not saved"],
+    [["state", "toggle", "onClick"], "states and click actions are not saved"],
+  ];
+  const ACTS = ["state", "toggle", "onClick", "wave", "blink", "smile", "jump", "grab", "tilt", "shake", "peck", "reach", "lookAt", "sway", "release"];
+  const reason = new Map(WHY.flatMap(([l, why]) => l.map((k) => [k, why]))), used = new Map();
+  const names = (x, out = new Set()) => {
+    if (x instanceof Piece) out.add(x.name);
+    else if (typeof x === "string") out.add(x);
+    else if (Array.isArray(x)) x.forEach((y) => names(y, out));
+    else if (x?.piece instanceof Piece) out.add(x.piece.name);
+    return out;
+  };
+  const told = (key, who) => {
+    const at = used.get(key) ?? { times: 0, who: new Set() };
+    at.times++;
+    if (at.who.size < 6) names(who, at.who);
+    used.set(key, at);
+  };
+  K.losses = (p) => [
+    ...(p.fur ? ["is fur; only its thin preview mesh is saved"] : []),
+    ...(p.pool ? ["is moving water; only its flat surface is saved"] : []),
+    ...(K.cords.some((c) => c.p === p) ? ["hangs as built; it no longer follows its ends or swings"] : []),
+    ...(K.rigged(p) ? ["has bones; only its built shape is saved"] : []),
+    ...(K.instanceOf(p) ? ["was made by " + p.unit.id + "; the restored copy keeps its relations but cannot use .update or .replace"] : []),
+  ];
+  K.unsaved = () => [...used].map(([key, { times, who }]) => ({ part: [...who].join(", "), reason: key + (times > 1 ? " ×" + times : "") + ": " + reason.get(key) }));
+  let inner = 0;
+  const watched = (key, fn, whose) => new Proxy(fn, { apply(f, self, args) {
+    if (!inner && !K.testing && !(key === "state" && !args.length)) told(key, whose(self, args));
+    inner++;
+    try { return Reflect.apply(f, self, args); } finally { inner--; }
+  } });
+  K.constructors.push(() => {
+    for (const key of reason.keys()) {
+      if (typeof API[key] === "function") API[key] = watched(key, API[key], (_, args) => args[0]);
+      const own = Piece.prototype[key];
+      if (typeof own === "function" && ACTS.includes(key)) Piece.prototype[key] = watched(key, own, (self) => self);
+    }
+  });
+})();
+
+"use strict";
+(() => {
+  const { Piece } = K;
   K.adaptAll();
-  K.constructors.forEach((install) => install());
+  for (const install of K.constructors) install();
   const SAME = { sphere: "ball", cylinder: "cyl", extrude: "plate", revolve: "lathe", pipe: "tube", mesh: "solid", text: null };
   for (const [name, own] of Object.entries(SAME)) if (own && API[name] === undefined) {
     const make = API[own];
@@ -10186,6 +16631,85 @@ K.defs = {"along":{"at":1,"keys":{"avoid":[false,"*"],"clear":[false,"n"],"count
     }
     K.epoch++;
   };
+})();
+
+"use strict";
+(() => {
+  const asked = engine.call("__asked", null).gather;
+  if (!asked) return;
+  const { Piece, Spot, Point } = K, found = [], lost = new Set(), adrift = new WeakSet(), SKIP = {}, until = performance.now() + 4000;
+  const WORDING = /does not recognize|has no option/;
+  const ghost = new Proxy(() => {}, {
+    get: (_, k) => (k === Symbol.toPrimitive ? () => NaN : k === Symbol.iterator ? () => Array(8).fill(ghost)[Symbol.iterator]() : k === "then" ? undefined : ghost),
+    apply: () => ghost, construct: () => ghost, set: () => true, getPrototypeOf: () => Piece.prototype,
+  });
+  const any = (x, test, deep = 0) => test(x) || deep < 4 && x !== ghost && (Array.isArray(x) || K.isPlain(x)) && Object.values(x).some((v) => any(v, test, deep + 1));
+  const spoilt = (x) => x === ghost || found.length > 0 && Number.isNaN(x) || typeof x === "string" && lost.has(x);
+  const loose = (x) => adrift.has(x instanceof Spot ? x.piece : x instanceof Piece ? x : SKIP);
+  const stub = new WeakSet(), made = (x, like) => { adrift.add(x); if (like) stub.add(x); return x; };
+  let inside = false;
+  const guard = (fn, naming) => function (...args) {
+    if (inside) return fn.apply(this, args);
+    if (performance.now() > until) throw SKIP;
+    const name = naming && typeof args[0] === "string" ? args[0] : null, back = (e) => {
+      if (e && e !== SKIP && (WORDING.test(e.message) || ![this, ...args].some((x) => any(x, loose)))) found.push(e);
+      if (this instanceof Piece) {
+        if (e) this.how = undefined;
+        return made(this);
+      }
+      if (!naming) return ghost;
+      if (e && e !== SKIP && K.defs[naming]?.shape) return made(spare(name ?? naming), true);
+      if (name) lost.add(name);
+      return ghost;
+    };
+    if ((name ? args.slice(1) : args).some((x) => any(x, spoilt))) return back();
+    const call = (f) => (...l) => {
+      inside = false;
+      try {
+        const r = f(...l);
+        if (any(r, spoilt)) throw SKIP;
+        return r;
+      } finally {
+        inside = true;
+      }
+    };
+    inside = true;
+    try {
+      const r = fn.apply(this, args.map((x) => (typeof x === "function" && !K.factoryModel(x) ? call(x) : x)));
+      if (r === this && r.how) K.glance(() => r.world());
+      if (r instanceof Piece) return r !== this && [this, ...args].some((x) => any(x, loose)) ? made(r, stub.has(this) || args.some((x) => any(x, (y) => stub.has(y)))) : r;
+      return stub.has(this) && !(r instanceof Spot) ? ghost : r;
+    } catch (e) {
+      if (e instanceof Error && / is not (defined|a function)$/.test(e.message) && !e.stack.split("\n")[1].includes("engine:")) throw e;
+      return back(e);
+    } finally {
+      inside = false;
+    }
+  };
+  const wrap = (on, names, naming) => {
+    for (const k of names) {
+      const fn = Object.getOwnPropertyDescriptor(on, k)?.value;
+      if (typeof fn !== "function" || /^(constructor|toString|toJSON)$/.test(k) || /^class\b/.test(Function.prototype.toString.call(fn))) continue;
+      Object.defineProperty(on, k, { value: Object.assign(guard(fn, naming?.(k) && k), fn), writable: true, configurable: true, enumerable: true });
+    }
+    return on;
+  };
+  const box = API.box, spare = (name) => box(name, { size: 0.1, mat: { color: "#888888" }, float: true, through: true });
+  for (const k of ["width", "height", "depth"]) {
+    const was = Object.getOwnPropertyDescriptor(Piece.prototype, k)?.get;
+    if (was) Object.defineProperty(Piece.prototype, k, { get() { return !inside && stub.has(this) ? ghost : was.call(this); }, configurable: true });
+  }
+  for (const k of ["scene", "mat"]) API[k] = wrap(Object.defineProperties({}, Object.getOwnPropertyDescriptors({ ...API[k] })), Object.keys(API[k]));
+  wrap(API, Object.getOwnPropertyNames(API), (k) => K.defs[k]?.shape || ["group", "rope", "chain", "pour", "splash"].includes(k));
+  for (const k of ["settle", "simulate"]) API[k] = () => ghost;
+  for (const c of [Piece, Spot, Point]) wrap(c.prototype, Object.getOwnPropertyNames(c.prototype));
+  for (const k of asked.names) {
+    API[k] ??= ghost;
+    globalThis[k] ??= API[k];
+  }
+  for (const k of asked.methods) Piece.prototype[k] ??= function () { return adrift.add(this), this; };
+  K.end = () => {};
+  K.gathered = () => found.map((e) => e.stack || String(e));
 })();
 
 

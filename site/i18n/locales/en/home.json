@@ -72,6 +72,13 @@
         "body": "Verify the release ZIP, extract it, then put main.livwerk.js beside livwerk.exe. Open PowerShell there. The standalone CLI includes its own JavaScript runtime and supports the local server.",
         "action": "Download release"
       },
+      "mac": {
+        "label": "macOS",
+        "platform": "Apple silicon · Untested",
+        "head": "Try the untested macOS build",
+        "body": "We compiled this version for Macs with Apple silicon but have not tested it on one. Pictures render on the processor. Put main.livwerk.js in the same folder and run these commands in Terminal. If something breaks, please open an issue on GitHub.",
+        "action": "See the release"
+      },
       "npm": {
         "label": "Node.js",
         "platform": "npm · Node.js 22.13+",
