@@ -30,8 +30,8 @@ pub fn bytes(strands: usize, segs: usize) -> u64 {
     strands as u64 * ((segs as u64 + 1) * 80 + 8 + segs as u64 * (48 + TRIS as u64 * 72))
 }
 
-fn raw(l: &[[f32; 4]]) -> Vec<u8> {
-    l.iter().flatten().flat_map(|x| x.to_le_bytes()).collect()
+fn raw(l: &[[f32; 4]]) -> &[u8] {
+    unsafe { std::slice::from_raw_parts(l.as_ptr().cast(), std::mem::size_of_val(l)) }
 }
 
 impl Pelt {
@@ -61,7 +61,7 @@ impl Pelt {
         let (none, dst) = (wgpu::BufferUsages::empty(), wgpu::BufferUsages::COPY_DST);
         let store = |label: &str, contents: &[u8], extra: wgpu::BufferUsages| dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some(label), contents, usage: wgpu::BufferUsages::STORAGE | extra });
         let verts = dev.create_buffer(&wgpu::BufferDescriptor { label: Some("fur.verts"), size: pts.len().max(1) as u64 * 64, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::BLAS_INPUT, mapped_at_creation: false });
-        let pts = store("fur.pts", &raw(&pts), dst);
+        let pts = store("fur.pts", raw(&pts), dst);
         let pipe = pipe(dev);
         let list = coats.iter().zip(runs).map(|(c, (first, from))| {
             let (strands, n) = (c.strands() as u32, c.pts.len());
@@ -81,7 +81,7 @@ impl Pelt {
             if c.pts.len() != o.len {
                 return Err("The number of fur strands changed during a shot".into());
             }
-            gpu.queue.write_buffer(&self.pts, o.first as u64 * 16, &raw(&c.pts));
+            gpu.queue.write_buffer(&self.pts, o.first as u64 * 16, raw(&c.pts));
         }
         let tint: Vec<u32> = coats.iter().flat_map(|c| c.tint.iter().flatten().map(|t| u32::from_le_bytes(*t))).collect();
         gpu.queue.write_buffer(&self.tint, 0, &u32s(&tint));

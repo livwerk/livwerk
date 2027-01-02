@@ -22,6 +22,23 @@ impl TriBvh {
         TriBvh { bvh: std::sync::Arc::new(bvh), tris: packed }
     }
 
+    pub fn refit(&mut self, tris: &[[V3; 3]]) {
+        let bvh = std::sync::Arc::make_mut(&mut self.bvh);
+        for (t, i) in self.tris.iter_mut().zip(&bvh.items) {
+            *t = tris[*i as usize];
+        }
+        for k in (0..bvh.nodes.len()).rev() {
+            let n = bvh.nodes[k];
+            let (lo, hi) = if n.n > 0 {
+                self.tris[n.a as usize..(n.a + n.n) as usize].iter().flatten().fold(([f32::MAX; 3], [f32::MIN; 3]), |(l, h), p| (vmin(l, *p), vmax(h, *p)))
+            } else {
+                let (a, b) = (bvh.nodes[n.a as usize], bvh.nodes[n.a as usize + 1]);
+                (vmin(a.lo, b.lo), vmax(a.hi, b.hi))
+            };
+            (bvh.nodes[k].lo, bvh.nodes[k].hi) = (lo, hi);
+        }
+    }
+
     pub fn len(&self) -> usize {
         self.tris.len()
     }

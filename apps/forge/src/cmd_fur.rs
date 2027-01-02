@@ -76,15 +76,20 @@ pub fn register(reg: &mut Registry) {
 
     reg.command("fur.sway", "绒毛动起来:引导毛跟着身体的运动、风和碰到的东西摆,出片前先算一遍(kit 的 fur 用的)", |ctx, a| {
         let st = stage(ctx);
-        let id = args::s(a, "id", "").to_string();
-        let f = st.furs.get(&id).cloned().ok_or_else(|| ApiError::not_found(format!("No fur named {id}")))?;
-        let wind = args::v3(a, "wind", [0.0; 3])?;
-        let air = crate::fur_sway::Air { wind, gust: args::f(a, "gust", 0.5).clamp(0.0, 2.0), stiff: part(a, "stiff", 0.5), drag: part(a, "drag", 0.3) };
+        let (wind, gust) = (args::v3(a, "wind", [0.0; 3])?, args::f(a, "gust", 0.5).clamp(0.0, 2.0));
+        let list = a["list"].as_array().into_iter().flatten().map(|x| {
+            let id = args::s(x, "id", "").to_string();
+            let f = st.furs.get(&id).cloned().ok_or_else(|| ApiError::not_found(format!("No fur named {id}")))?;
+            Ok((id, f, crate::fur_sway::Air { wind, gust, stiff: part(x, "stiff", 0.5), drag: part(x, "drag", 0.3) }))
+        }).collect::<Result<Vec<_>, ApiError>>()?;
         let c = crate::reel_cast::Cast::of(st, a, st.objs.keys().cloned().collect(), false)?;
-        let s = crate::fur_sway::run(&f, &c, args::f(a, "secs", 0.0).clamp(0.0, 600.0), &air)?;
-        let told = json!({"id": id, "guides": f.guides.len(), "bent": (s.most * 100.0).round() / 100.0});
-        st.furs.insert(id, Arc::new(crate::fur::Fur { sway: Some(Arc::new(s)), ..(*f).clone() }));
-        Ok(told)
+        let made = crate::fur_sway::run(&list.iter().map(|(_, f, air)| (&**f, *air)).collect::<Vec<_>>(), &c, args::f(a, "secs", 0.0).clamp(0.0, 600.0))?;
+        drop(c);
+        let told: Vec<Value> = list.iter().zip(&made).map(|((id, f, _), s)| json!({"id": id, "guides": f.guides.len(), "bent": (s.most * 100.0).round() / 100.0})).collect();
+        for ((id, f, _), s) in list.into_iter().zip(made) {
+            st.furs.insert(id, Arc::new(crate::fur::Fur { sway: Some(Arc::new(s)), ..(*f).clone() }));
+        }
+        Ok(json!({"list": told}))
     }).open().inner().aside();
 
     reg.command("fur.grow", "绒毛:长在 on 这些物体的表面上,出图和出片时展开成一根根发丝,平时是一份稀的扁带网格(kit 的 fur 用的)", |ctx, a| {
