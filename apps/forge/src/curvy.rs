@@ -155,7 +155,7 @@ fn rim(e: &Value) -> Result<Rim, ApiError> {
         return Ok(Rim::free(&args::v3s(e, "points", 2)?));
     }
     let (x, who) = (xf(&e["frame"]), args::s(e, "who", "它").to_string());
-    let all = if e["sheet"]["edges"].is_array() { let g = bridged(&e["sheet"])?; of_grid(&g.0, g.1, &x) } else if e["sheet"].is_object() { of_sheet(&sheet(&e["sheet"])?.0, &x) } else { of_body(&*find(e)?, &x) };
+    let all = if e["sheet"]["edges"].is_array() { let g = bridged(&e["sheet"])?; of_grid(&g.0, g.1, &x) } else if e["sheet"].is_object() { of_sheet(&sheet(&e["sheet"])?.0, &x) } else { let b = find(e)?; of_body(&b.puts, &|p, r| b.nearest(p, r).map(|h| h.1), &x) };
     if all.is_empty() {
         return Err(ApiError::bad_args(format!("{who} has no distinct or open edges. Edges with a large fillet do not count")));
     }

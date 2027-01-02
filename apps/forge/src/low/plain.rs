@@ -24,7 +24,7 @@ pub fn plains(st: &Stage, full: &Mesh, low: &Low, under: &[u16], off: f32) -> Ve
         if dot(face, unit[t]) < 0.2 || !on[t].load(Ordering::Relaxed) {
             return;
         }
-        let (v, w) = (m.tri(t), super::steps::weigh(at, m.tri_pos(t)));
+        let (v, w) = (m.tri(t), crate::simplify_uv::weigh(at, m.tri_pos(t)));
         let n = norm_or((0..3).fold([0.0; 3], |s, k| madd(s, m.nrm[v[k]], w[k])), unit[t]);
         let own = norm_or(full.tri(h).iter().fold([0.0; 3], |s, i| add(s, full.nrm[*i])), face);
         if dot(n, own) < same || dot(sub(mid, at), unit[t]).abs() > off * 0.35 || full.tri_mat[h] != under[t] {

@@ -168,7 +168,7 @@ fn water(st: &Stage, a: &Value) -> Result<(Pool, Spray, Value), ApiError> {
     let total = (secs * PACE).ceil() as usize + 2;
     let key = {
         let mut h = Hash::default();
-        [include_str!("swe.rs"), include_str!("splash.rs"), include_str!("pool.rs"), include_str!("spray.rs"), include_str!("flex.rs")].iter().for_each(|s| h.text(s));
+        [include_str!("swe.rs"), include_str!("splash.rs"), include_str!("pool.rs"), include_str!("spray.rs"), include_str!("../../forge-mesh/src/flex.rs")].iter().for_each(|s| h.text(s));
         ["flow", "rough", "foam", "seed", "warm", "spray", "secs", "wake", "brim", "lift", "edge"].iter().for_each(|k| h.text(&a[*k].to_string()));
         [n[0], n[1]].iter().for_each(|x| h.word(*x as u32));
         [cell, lo[0], lo[1], at[1]].iter().chain(&bed).for_each(|x| h.word(x.to_bits()));

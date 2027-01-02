@@ -83,6 +83,9 @@ pub fn register(reg: &mut Registry) {
             },
             dump: args::s(a, "dump", "").to_string(),
         };
+        if !o.dump.is_empty() {
+            crate::fence::write(std::path::Path::new(&o.dump))?;
+        }
         let (m, s) = crate::retopo::retopo(&ob.mesh, rig.as_ref(), &o).map_err(|e| engine_api::ApiError::bad_args(format!("{id}: {e}")))?;
         let mut nob = ob.clone();
         nob.mesh = m;

@@ -119,7 +119,7 @@ fn gather(st: &Stage, users: Vec<(String, u16)>, layers: &[engine_core_trace::La
 fn relay(ob: &mut Obj, (slot, odd): (u16, bool), uvs: &[[V2; 3]]) {
     let (m, mut k) = (&ob.mesh, 0);
     let corner: Vec<[V2; 3]> = (0..m.nt()).map(|t| if m.tri_mat[t] == slot { k += 1; let [a, b, c] = uvs[k - 1]; if odd { [a, c, b] } else { [a, b, c] } } else { m.tri(t).map(|v| m.uv[v]) }).collect();
-    ob.mesh = crate::cmd_uv::rebuild(m, &(0..m.nt() as u32).collect::<Vec<_>>(), &corner, false);
+    ob.mesh = crate::unwrap::rebuild(m, &(0..m.nt() as u32).collect::<Vec<_>>(), &corner, false);
 }
 
 fn metric(m: &Mesh) -> Vec<[V2; 3]> {

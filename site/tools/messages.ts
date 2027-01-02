@@ -6,7 +6,7 @@ type Part = string | null
 type Row = { text: string; from: string }
 
 const site = join(import.meta.dir, '..')
-const src = join(site, '../apps/forge/src')
+const src = join(site, '../apps/forge/src'), mesh = join(site, '../apps/forge-mesh/src')
 const han = /[\u4e00-\u9fff]/
 const MOST = 32
 const SKIP = /^(blend|fbx|reel|cmd_film|cmd_reel|help|serve|cli|vary|fit|live|usda|cards|card_|cmd_card|lock|bale|talk|steps|describe|figure|cmd_ref|refcam|cmd_blend|gpu|main|sheet|still|outro|cmd_anim|cmd_rig|cmd_char|cmd_clip|cmd_morph|cmd_pose|gltf_in|glb_in|model_in|import|obj|types|sections|digest|version|voice|studio|inspect|print|compare|npz|exr|kd)/
@@ -77,7 +77,7 @@ const rows: Row[] = []
 const kitDir = join(src, 'kit')
 for (const f of readdirSync(kitDir)) if (f.endsWith('.js') && f !== 'film.js') rows.push(...kit(join(kitDir, f)))
 rows.push(...kit(join(src, 'script.js')))
-for (const f of readdirSync(src)) if (f.endsWith('.rs') && !SKIP.test(f)) rows.push(...rust(join(src, f)))
+for (const dir of [src, mesh]) for (const f of readdirSync(dir)) if (f.endsWith('.rs') && !SKIP.test(f)) rows.push(...rust(join(dir, f)))
 
 rows.push(...rust(join(site, '../core/mesh/src/check.rs')))
 

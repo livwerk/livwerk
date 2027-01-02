@@ -209,7 +209,7 @@ fn stops(g: &Ground, side: &[Bvh; 2], c: &Chain, r: &[f32]) -> Result<Vec<Stop>,
     let mut got: Vec<Option<(V3, [V3; 2])>> = Vec::with_capacity(n);
     let mut meta = Vec::with_capacity(n);
     for q in &l {
-        let r = crate::cmd_curvy::along_list(r, q.s / all.max(1e-9)).max(1e-5);
+        let r = crate::sheet::along_list(r, q.s / all.max(1e-9)).max(1e-5);
         let sign = if dot(cross(q.n[0], q.n[1]), q.t) > 0.0 { -1.0 } else { 1.0 };
         meta.push((sign, r));
         got.push(ball(side, &g.whole, q.p, q.t, q.n, sign, r));

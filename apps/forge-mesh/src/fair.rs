@@ -407,7 +407,7 @@ fn sheet(net: &Net, x: &[P3], lines: &[Line]) -> Sheet {
             let size = |p: &P3| (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt().max(1e-9);
             let cos = (0..3).map(|k| l[k] * r[k]).sum::<f64>() / (size(&l) * size(&r));
             let half = (cos.clamp(-1.0, 1.0).acos() * 0.5).tan();
-            let round = crate::cmd_curvy::along_list(&f.round, t as f32) as f64;
+            let round = crate::sheet::along_list(&f.round, t as f32) as f64;
             (round * half / (c.wide * (size(&l) + size(&r)) * 0.5)).clamp(1e-3, 0.35) as f32
         }).collect();
         Kink { v: c.v as f32, wide: c.wide as f32, from: c.from as f32, to: c.to as f32, coef, soft }

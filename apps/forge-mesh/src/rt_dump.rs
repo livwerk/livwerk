@@ -38,7 +38,6 @@ fn octa(out: &mut String, nv: &mut usize, c: V3, r: f32) {
 }
 
 pub fn feat(prefix: &str, pos: &[V3], f: &Feat, r: f32) -> Result<(), String> {
-    crate::fence::write(std::path::Path::new(prefix)).map_err(|e| e.msg)?;
     if let Some(dir) = std::path::Path::new(prefix).parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| format!("dump:建不了目录 {}:{e}", dir.display()))?;
     }
