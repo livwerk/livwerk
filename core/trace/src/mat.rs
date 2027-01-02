@@ -69,6 +69,7 @@ pub struct Pool {
     pub crumb: f32,
     pub gloom: f32,
     pub rim: f32,
+    pub span: f32,
 }
 
 #[derive(Clone, Debug)]

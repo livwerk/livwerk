@@ -196,15 +196,20 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
     let spp = args::u(a, "spp", 256).clamp(1, 65536);
     let built = t0.elapsed().as_secs_f64();
     crate::voice::lap("成片:场景摆好");
-    let on_gpu = crate::gpu::guard(|| Ok((crate::gpu::describe()?, crate::gpu::render(&shot(&sc, &set, aim(&sc)), &sc, w, h, spp)?.0)));
-    let (device, fr, why) = match on_gpu {
+    let on_gpu = || crate::gpu::guard(|| Ok((crate::gpu::describe()?, crate::gpu::render(&shot(&sc, &set, aim(&sc)), &sc, w, h, spp)?.0)));
+    let wet = if st.pools.is_empty() { None } else {
+        let mut b = a.clone();
+        (b["cam"], b["bounces"]) = (json!([a["cam"], a["cam"]]), json!(args::u(a, "bounces", 8)));
+        Some(crate::reel::one(st, set.clone(), view.is_none(), &b, (w, h), spp)?)
+    };
+    let (device, fr, why) = if let Some((fr, device, why)) = wet { (device, fr, why) } else { match on_gpu() {
         Ok((d, f)) => (d, f, None),
         Err(e) => {
             crate::voice::err(format!("Rendering this image on the CPU, which is much slower: {e}"));
             sc.sc.dress(&sc.coats);
             ("cpu".to_string(), frame::render_ex(&shot(&sc, &set, aim(&sc)), w, h, spp.min(64), None).0, Some(format!("Using the CPU with at most 64 samples per pixel: {e}")))
         }
-    };
+    } };
     let traced = t0.elapsed().as_secs_f64();
     crate::voice::lap("成片:光线追踪");
     let mut fr = clean(fr, &set, view.as_ref(), ((spp as f32 - 96.0) / 480.0).clamp(0.0, 0.4));

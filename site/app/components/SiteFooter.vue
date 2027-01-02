@@ -15,6 +15,7 @@ const localePath = useLocalePath()
         <NuxtLink :to="localePath('/docs')" class="hover:text-highlighted">{{ t('nav.docs') }}</NuxtLink>
         <NuxtLink :to="localePath('/parts')" class="hover:text-highlighted">{{ t('nav.parts') }}</NuxtLink>
         <NuxtLink :to="localePath('/showcase')" class="hover:text-highlighted">{{ t('nav.showcase') }}</NuxtLink>
+        <a :href="brand.repo" class="inline-flex items-center gap-1.5 hover:text-highlighted"><GithubMark class="size-4" />{{ t('nav.github') }}</a>
       </nav>
     </div>
   </footer>

@@ -17,7 +17,7 @@ export function falling(made: T.MeshStandardNodeMaterial, live: Live) {
 }
 
 export function shining(made: T.MeshStandardNodeMaterial, live: Live) {
-  Object.assign(made, { transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, visible: made.opacity < 0.006 })
+  Object.assign(made, { transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, visible: made.opacity < 0.016 })
   const core = normalView.dot(positionViewDirection).abs().pow(2.5), fade = uv().y.oneMinus().pow(1.7).mul(smoothstep(0, 0.03, uv().y))
   const air = (live.setting.rain ?? 0) * 0.16 + 0.05
   made.outputNode = vec4(vec3(1, 0.9, 0.66).mul(core).mul(fade).mul(air), 1)

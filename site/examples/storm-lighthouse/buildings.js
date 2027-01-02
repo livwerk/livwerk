@@ -23,7 +23,7 @@ export function lighthouse(tall) {
 
 export function beam(far = 70) {
   const rows = 12, segs = 28
-  const shells = [[1, 1, 0.005], [0.8, 0.9, 0.007], [0.62, 0.8, 0.01], [0.46, 0.7, 0.014], [0.32, 0.6, 0.02], [0.2, 0.5, 0.03], [0.1, 0.4, 0.05]].map(([long, thick, alpha]) => {
+  const shells = [[1, 1, 0.015], [0.8, 0.9, 0.02], [0.62, 0.8, 0.03], [0.46, 0.7, 0.04], [0.32, 0.6, 0.06], [0.2, 0.5, 0.09], [0.1, 0.4, 0.14]].map(([long, thick, alpha]) => {
     const pos = [], uv = [], tris = []
     for (const way of [1, -1]) for (let j = 0; j <= rows; j++) for (let i = 0; i <= segs; i++) {
       const t = j / rows, a = i / segs * 2 * Math.PI, r = 0.3 + 4.2 * t * long * thick, n = pos.length
@@ -31,7 +31,7 @@ export function beam(far = 70) {
       uv.push([i / segs, t])
       if (i < segs && j < rows) tris.push(n, n + segs + 1, n + segs + 2, n, n + segs + 2, n + 1)
     }
-    return solid("beam", { pos, uv, tris, crease: 180 }, { mat: look({ name: "light beam", color: "#fff0c8", rough: 1, alpha, glow: { color: "#ffe7b0", power: 0.3 }, two_sided: true }) }).pin([0, 0, 0], { by: "origin" })
+    return solid("beam", { pos, uv, tris, crease: 180 }, { mat: look({ name: "light beam", color: "#fff0c8", rough: 1, alpha, glow: { color: "#ffe7b0", power: 0.12 }, two_sided: true }) }).pin([0, 0, 0], { by: "origin" })
   })
   return go(group("beams", shells, { float: true, through: true }), { spin: 360, every: 14, about: "center" })
 }
