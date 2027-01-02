@@ -143,9 +143,10 @@
     return plain(x) ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, swap(v, map)])) : x;
   };
   const differs = (p) => { throw new Error(K.say(p) + " changes its parts at this size, so it cannot be resized in place. Change the value in the script and run again"); };
+  const inner = (p, top) => (top ? K.relations(p).filter((op) => !op.data.fills) : K.relations(p));
   const pairUp = (a, b, map, parts, top) => {
     if (K.instanceOf(a) && K.instanceOf(b)) return parts.push([a, b]);
-    if (a.kind !== b.kind || !top && a.name !== b.name || a.kids.length !== b.kids.length || K.relations(a).filter((op) => !op.data.fills).length !== K.relations(b).length) differs(a);
+    if (a.kind !== b.kind || !top && a.name !== b.name || a.kids.length !== b.kids.length || inner(a, top).length !== K.relations(b).length) differs(a);
     map.set(b, a);
     a.kids.forEach((k, i) => pairUp(k, b.kids[i], map, parts));
   };
@@ -165,7 +166,7 @@
     pairUp(p, q, map, parts, true);
     for (const [a, b] of parts) map.set(b, a);
     for (const [fresh, old] of map) if (!parts.some(([, b]) => b === fresh)) {
-      const ops = K.relations(old).filter((op) => !op.data.fills), next = K.relations(fresh);
+      const ops = inner(old, old === p), next = K.relations(fresh);
       ops.forEach((op, i) => { cells.set(op, next[i]); cellPairs(op.refs, next[i].refs, cells); });
       if (old.placing && fresh.placing) cellPairs(old.placing.args[0], fresh.placing.args[0], cells);
     }
@@ -178,7 +179,13 @@
       forget(fresh);
       fresh.gone = fresh.hidden = true;
     }
+    const open = K.jointsIn(p).filter((j) => !j.joint && !j.driven && !j.endless).map((j) => [j.piece, j.kind, j.open]);
+    for (const [fresh, old] of map) for (const kind of ["hinge", "rail"]) if (fresh.game?.[kind] && old.game?.[kind]) old.game = { ...old.game, [kind]: { ...old.game[kind], range: fresh.game[kind].range } };
+    const now = K.jointsIn(p);
+    for (const [q, kind, share] of open) q.game = { ...q.game, [kind]: { ...q.game[kind], value: K.openValue(now.find((j) => j.piece === q && j.kind === kind), share) } };
+    const tools = new Set([...map.values()].flatMap((old) => K.relations(old).map((op) => op.tool)));
     for (const [fresh, old] of map) if (!fresh.gone) {
+      if (tools.has(old)) { forget(fresh); fresh.gone = fresh.hidden = true; continue; }
       if (old.kind !== "group" && old.kind !== "csg" && !K.relations(old).some((op) => op.law.apply)) { wear(old, fresh, Object.keys(fresh.opts).filter((k) => k !== "mat")); K.touch(old); }
       if (old !== p && old.placing && fresh.placing) { const { method, args } = fresh.placing; old[method](...args.map((x) => swap(x, map))); }
       else if (old !== p && fresh.how && !fresh.placing && !K.relations(old).some((op) => op.law.pose)) old.how = fresh.how;
