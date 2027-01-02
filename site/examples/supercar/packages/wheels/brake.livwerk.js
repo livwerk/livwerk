@@ -2,10 +2,12 @@ import { clamp, cosd, cyl, group, lathe, lerp, look, sind, slab, tube, words } f
 
 export const part = {
   name: "Ceramic brake",
+  provide: "vehicle.brake",
   error: 0.1,
   tags: ["wheel", "brake"],
   note: "Axle along up, outer face up, origin at the disc center. The caliper does not turn with the wheel.",
   params: { axle: { value: "front", of: ["front", "rear"] }, accent: { value: "#e9540a", role: "accent", note: "Caliper color" } },
+  physics: { density: 2400 },
 }
 
 const mm = (v) => v / 1000
@@ -47,7 +49,7 @@ export default ({ axle, accent }) => {
     slab(name, { outline, depth: mm(y1 - y0), round: round ? mm(round) : 0, ...more }).pin([0, mm((y0 + y1) / 2), 0], { by: [0, 0, 0], ...through })
   const ring = (name, y0, y1, holes) => level(name, arc(o.R, 0, 356, 89), y0, y1, 0.7, { holes: [arc(o.r, 0, 354, 59).reverse(), ...holes] })
   const disc = group(
-    axle + " disc",
+    "disc",
     [
       ring("friction ring", h - 12, h, drilled).look(ceramic),
       ring("inner friction ring", -h, 12 - h, []).look(ceramic),
@@ -72,8 +74,8 @@ export default ({ axle, accent }) => {
           .look(steel),
       ),
     ],
-    through,
-  )
+    { ...through, spots: { axis: [0, 0, 0] } },
+  ).hinge("axis")
 
   const seats = o.pistons.map((_, i) => (i - (o.pistons.length - 1) / 2) * o.pitch)
   const outline = () => {
@@ -143,8 +145,8 @@ export default ({ axle, accent }) => {
     ...through,
   }).look(steel)
   return group(
-    axle + " brake",
-    [disc, group(axle + " caliper", [group("caliper body", body, { mat: paint, ...through }), script, pads, pipe], through)],
+    "brake",
+    [disc, group("caliper", [group("caliper body", body, { mat: paint, ...through }), script, pads, pipe], through)],
     through,
   )
 }

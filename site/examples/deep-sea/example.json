@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 7,
+  "tags": [
+    "nature",
+    "modules",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Deep sea",
+      "blurb": "A coral valley under seventeen meters of water. Light shafts, a school of fish and mantas in the realtime view."
+    }
+  }
+}

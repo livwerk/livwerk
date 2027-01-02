@@ -19,3 +19,18 @@ hold    level places to build on: at, radius, blend, and y; without y the place 
 grass, rock, sand  colors
 
 Scatter trees or stones with crowd() at points you check with level and slope. In the realtime view real grass grows on the green parts, waves break along the shore, and rock and soil get fine detail up close.
+
+## falls: waterfalls
+
+waterfall(name, { from, to, width, spread, seed }) drops a sheet of water from a lip to its foot. In the realtime view it flows, breaks up on the way down and throws mist.
+
+## growth: a tree that grows
+
+Build the tree with ages, then let it sprout.
+
+```js
+import { livwerk, look, solid, sprout } from "livwerk"
+
+livwerk.mesh.tree({ id: "oak", height: 6, seed: 3, grow: 8, bark: look({ color: "#6b5645", rough: 0.95 }).mat, leaf: { many: 3000, size: 0.12 } })
+sprout(solid("oak"), { for: 8 })
+```

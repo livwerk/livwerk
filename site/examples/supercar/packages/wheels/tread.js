@@ -1,37 +1,31 @@
 import { rand } from "livwerk"
-import { arcCurve, ease, mix } from "../shape/math.js"
+import { arcCurve, ease, mix } from "@livwerk/bodywork/shape/math"
 
 const steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n)
-export const specs = {
-  front: {
-    size: "255/35 ZR20",
-    R: 343.2,
-    seat: 254,
-    flange: 271.5,
-    half: 114.3,
-    deep: 5.6,
-    pitches: 44,
-    ribs: [
-      { span: [-999, -50], cuts: [{ at: 0, lean: 0.35, bow: -5, wide: 4.6, thin: 1, from: 0.75, to: 0.1 }, { at: 0.52, lean: 0.35, bow: -5, wide: 2.2, thin: 0.7, from: 0.5, to: 0 }] },
-      { span: [-40, 12], cuts: [{ at: 0.2, lean: 0.75, bow: 4, wide: 5, thin: 0.8, from: 0.55, to: 0 }] },
-      { span: [22, 999], cuts: [{ at: 0.45, lean: 0.55, bow: 9, wide: 5.6, thin: 0.9, from: 0.45, to: 0.05 }] },
-    ],
-  },
-  rear: {
-    size: "325/30 ZR21",
-    R: 364.2,
-    seat: 266.7,
-    flange: 284.2,
-    half: 152.4,
-    deep: 5.6,
-    pitches: 44,
-    ribs: [
-      { span: [-999, -86], cuts: [{ at: 0, lean: 0.35, bow: -5, wide: 4.8, thin: 1, from: 0.75, to: 0.1 }, { at: 0.52, lean: 0.35, bow: -5, wide: 2.2, thin: 0.7, from: 0.5, to: 0 }] },
-      { span: [-75, -21], cuts: [{ at: 0.2, lean: 0.7, bow: 4, wide: 5.2, thin: 0.8, from: 0.55, to: 0 }] },
-      { span: [-10, 44], cuts: [{ at: 0.7, lean: 0.7, bow: 4, wide: 5.2, thin: 0.8, from: 0.5, to: 0 }] },
-      { span: [55, 999], cuts: [{ at: 0.45, lean: 0.5, bow: 10, wide: 6, thin: 0.9, from: 0.42, to: 0.05 }] },
-    ],
-  },
+const PATTERNS = [
+  { half: 114.3, ribs: [
+    { span: [-999, -50], cuts: [{ at: 0, lean: 0.35, bow: -5, wide: 4.6, thin: 1, from: 0.75, to: 0.1 }, { at: 0.52, lean: 0.35, bow: -5, wide: 2.2, thin: 0.7, from: 0.5, to: 0 }] },
+    { span: [-40, 12], cuts: [{ at: 0.2, lean: 0.75, bow: 4, wide: 5, thin: 0.8, from: 0.55, to: 0 }] },
+    { span: [22, 999], cuts: [{ at: 0.45, lean: 0.55, bow: 9, wide: 5.6, thin: 0.9, from: 0.45, to: 0.05 }] },
+  ] },
+  { half: 152.4, ribs: [
+    { span: [-999, -86], cuts: [{ at: 0, lean: 0.35, bow: -5, wide: 4.8, thin: 1, from: 0.75, to: 0.1 }, { at: 0.52, lean: 0.35, bow: -5, wide: 2.2, thin: 0.7, from: 0.5, to: 0 }] },
+    { span: [-75, -21], cuts: [{ at: 0.2, lean: 0.7, bow: 4, wide: 5.2, thin: 0.8, from: 0.55, to: 0 }] },
+    { span: [-10, 44], cuts: [{ at: 0.7, lean: 0.7, bow: 4, wide: 5.2, thin: 0.8, from: 0.5, to: 0 }] },
+    { span: [55, 999], cuts: [{ at: 0.45, lean: 0.5, bow: 10, wide: 6, thin: 0.9, from: 0.42, to: 0.05 }] },
+  ] },
+]
+export const specOf = ({ width, aspect, rim, rimWidth }) => {
+  const half = rimWidth * 12.7, seat = rim * 12.7, { half: drawn, ribs } = PATTERNS[+(half > 130)], k = half / drawn
+  return {
+    size: width + "/" + aspect + " ZR" + rim, R: Math.floor((seat + (width * aspect) / 100) * 10 + 1e-6) / 10, seat, flange: seat + 17.5, half, deep: 5.6, pitches: 44,
+    ribs: ribs.map(({ span, cuts }) => ({ span: span.map((s) => s * k), cuts })),
+  }
+}
+export const sizes = {
+  width: { value: 255, min: 165, max: 355, step: 5, note: "Tire width in mm, the first number on a sidewall" },
+  rim: { value: 20, min: 15, max: 23, step: 1, note: "Rim diameter in inches" },
+  rimWidth: { value: 9, min: 6, max: 13, step: 0.5, note: "Rim width in inches" },
 }
 
 export const sidewall = ({ R, flange, half }) => {

@@ -17,7 +17,7 @@ const use = (name: string, own: string[], air: string[] = []) => wgslFn(source(n
 const place = use('sea_place', ['sea_noise', 'sea_coast', 'sea_roll', 'sea_calm'])
 const shade = use('sea_shade', ['sea_noise', 'sea_coast', 'sea_roll', 'sea_calm', 'sea_line', 'sea_depth', 'sea_trace', 'SeaLook', 'sea_look'], ['air_spot', 'air_clear', 'air_moved', 'air_cloud', 'air_star', 'air_seen'])
 const caustic = use('sea_caustic', [])
-export const dive = use('sea_dive', [])
+export const dive = use('sea_dive', ['sea_noise'])
 const mote = use('sea_mote', [])
 const MOTES = 1400
 
@@ -125,7 +125,8 @@ export class Ocean {
 
   settle(box: T.Box3) {
     for (const x of this.life.splice(0)) x.dispose()
-    const { fish = 0, mantas = 0, level } = this.sea, span = 26
+    const { fish = 0, mantas = 0, level } = this.sea, span = 26, wind = this.live.wind.value
+    if (!box.isEmpty() && box.max.y < level + 1) wind.set(wind.x, wind.y, Math.min(wind.z, 0.45), 0.35)
     if (!fish && !mantas || box.isEmpty()) return
     const mid = box.getCenter(new T.Vector3()), half = box.getSize(new T.Vector3()).multiplyScalar(0.5), wide = (v: number) => Math.min(span, Math.max(6, v))
     const low: [number, number, number] = [mid.x - wide(half.x), Math.min(box.min.y + 0.8, level - 2), mid.z - wide(half.z)], high: [number, number, number] = [mid.x + wide(half.x), level - 0.8, mid.z + wide(half.z)]
