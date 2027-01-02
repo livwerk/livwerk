@@ -26,7 +26,7 @@
     if (odd) throw new Error(who + " does not recognize " + odd + ". Shapes: " + SHAPES.join(", ") + "; placement: " + PLACE.join(", ") + "; other options: " + LAYER.join(", ") + ", from, off");
     if (shape.length > 1 || !shape.length && !spots.length) throw new Error(who + " requires one shape (" + SHAPES.join(", ") + ") or a placement: top (angle from up in degrees), foot (mm from base), hollow (recess width) or edge (edge width)");
     const size = shape.length ? l[shape[0]] : undefined, nums = [].concat(size ?? 1);
-    if (nums.length > 2 || !nums.every((x) => x > 0)) throw new Error(who + " " + shape[0] + " expects millimeters or [width, length]");
+    if (nums.length > 2 || !nums.every((x, i) => x > 0 || i && x === 0 && shape[0] === "grid")) throw new Error(who + " " + shape[0] + " expects millimeters or [width, length]");
     for (const k of spots) if (!(Number.isFinite(l[k]) && l[k] > 0)) throw new Error(who + " " + k + " requires a positive number (" + (k === "top" ? "degrees" : "mm") + ")");
     if (l.from !== undefined && shape[0] !== "drip") throw new Error(who + ": from is for drip. Specify the parts whose edges the water drips from");
     const out = { shape: shape[0], size: nums };
@@ -183,7 +183,7 @@
     if (!made.has(key)) {
       const id = K.unique(nameOf(spec, over) || "料");
       const now = seen(id, spec), on = [].concat(now.on ?? []);
-      known.set(id, { made: [spec, over], spot: on.some((l) => l.grain !== undefined || l.crack !== undefined || l.cement !== undefined) && !on.some((l) => ["fiber", "weave", "grid"].some((s) => l[s] !== undefined)), pic: spec.image !== undefined, tex: textured(now, over), fit: true, run: over ? undefined : on.some((l) => l.fiber !== undefined) && !on.some((l) => l.weave !== undefined || l.grid !== undefined), foot: on.some((l) => l.foot !== undefined), grid: over ? undefined : on.map(layer).find((l) => l.shape === "grid" && tiled(l) && l.turn === undefined), own: spec.each && [spec, over] });
+      known.set(id, { made: [spec, over], spot: on.some((l) => l.grain !== undefined || l.crack !== undefined || l.cement !== undefined) && !on.some((l) => ["fiber", "weave", "grid"].some((s) => l[s] !== undefined)), pic: spec.image !== undefined, tex: textured(now, over), fit: true, run: over ? undefined : on.some((l) => l.fiber !== undefined) && !on.some((l) => l.weave !== undefined || l.grid !== undefined), foot: on.some((l) => l.foot !== undefined), grid: over ? undefined : on.map(layer).find((l) => l.shape === "grid" && l.size[1] !== 0 && tiled(l) && l.turn === undefined), own: spec.each && [spec, over] });
       waiting.set(id, { same: sharing(now, over), go: (reach) => paint(id, over, now, reach) });
       made.set(key, id);
     }
