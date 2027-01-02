@@ -1,10 +1,7 @@
 {
   "home": {
     "title": "Livwerk — 3D modeling in JavaScript",
-    "headline": "Build in 3D.",
     "lead": "JavaScript builds the geometry. Pick a part to find the line that made it. You or your AI agent can change that line and rebuild the model.",
-    "open": "Try a 30-second edit",
-    "clockAction": "Edit the Orrery",
     "lesson": "Hands-on  /  Track C",
     "choose": "Spokes per wheel",
     "fallback": "Static preview. Open the editor to try your changes.",
@@ -20,39 +17,12 @@
       "alt": "Four stools of different heights with three to six legs, all built from one source file",
       "caption": "One source file, four sets of parameters."
     },
-    "packages": {
-      "title": "Share the design, not just the mesh.",
-      "body": "A GLB gives you a finished bench. An npm package can give you a function that builds a bench to fit your room. A second maker can replace the supports and publish a new design without copying the original.",
-      "alt": "Two benches side by side: a wooden one with concrete legs and a version with red metal legs that reuses it",
-      "import": {
-        "title": "Publish the part",
-        "body": "Export a function from your model, declare its entry in package.json and choose a license. Inspect npm pack --dry-run before you publish under your own name."
-      },
-      "params": {
-        "title": "Install a version",
-        "body": "Install a trusted model with npm install or bun add. Your package manager resolves dependencies; Livwerk turns the imported code into geometry."
-      },
-      "swap": {
-        "title": "Remix it",
-        "body": "Lin exposes a support slot. Yu imports the bench and plugs in a steel loop. A change to the width still fits both designs."
-      },
-      "lock": {
-        "title": "Keep it reproducible",
-        "body": "Commit the package manager lockfile and livwerk.lock. If installed code changes, review the difference before accepting the update."
-      },
-      "open": "Edit both benches",
-      "guide": "Build a package",
-      "eyebrow": "Community  /  npm",
-      "nav": "npm"
-    },
     "registry": {
       "title": "Try it without downloading anything.",
       "body": "These two package names belong to the bundled example, not public npm downloads. Review third-party code and its dependencies before running it locally."
     },
     "showcase": {
-      "title": "Livwerk  /  Parametric 3D",
-      "all": "View showcase",
-      "views": "Villa views"
+      "all": "View showcase"
     },
     "work": {
       "title": "From a first edit to a reusable model",
@@ -78,7 +48,6 @@
       "clock": "Choose a finish, then open the clock in the Playground to edit that edition.",
       "clasp": "Sixteen curled leaves, each shaped in code."
     },
-    "medium": "Edit in JavaScript.",
     "live": "One number respokes the car.",
     "liveBody": "Select 5 and all four wheels rebuild in your browser. Then tap any part to see the line of JavaScript that made it.",
     "install": {
@@ -131,6 +100,47 @@
     "load": "Load the 3D car",
     "building": "Rebuilding four wheels…",
     "built": "Four wheels rebuilt in {time}",
-    "back": "Back to main.livwerk.js"
+    "back": "Back to main.livwerk.js",
+    "clock": {
+      "head": "The physical world,",
+      "tail": "written in code.",
+      "lead": "Say what things are made of and how they go together. Livwerk works out the rest.",
+      "runs": "Each line turns the next wheel. Pull one out and see what stops.",
+      "gap": "The {name} is out. Nothing after the gap turns, so the hands stand still.",
+      "power": "The {name} carries the spring. Without it, everything stops.",
+      "spare": "Nothing depends on the {name}. The clock keeps time.",
+      "pull": "Pull out the {name}",
+      "back": "Put the {name} back",
+      "open": "Open this clock",
+      "failed": "The 3D clock could not load in this browser.",
+      "teeth": {
+        "title": "Change one number.",
+        "body": "The size of the middle wheel decides where its neighbors sit and how fast they turn. All you type is its number of teeth.",
+        "label": "Teeth on the middle wheel",
+        "apart": "{mm} mm between centers",
+        "ratio": "turns {n}× as fast as the great wheel",
+        "true": "With {n} teeth the clock keeps time.",
+        "fast": "With {n} teeth it gains {m} minutes every hour.",
+        "slow": "With {n} teeth it loses {m} minutes every hour."
+      },
+      "modules": {
+        "title": "Every part is a module.",
+        "body": "Livwerk scripts are plain ES modules. Five imports make this clock: the hands come from a shared package, the rest are files in the project."
+      },
+      "own": {
+        "title": "Take a part. Make it yours.",
+        "body": "One command copies the hands into your project as source code. Open the file and change any line, even one the author never made an option.",
+        "label": "Rays on the sun"
+      },
+      "keep": {
+        "title": "Updates keep your changes.",
+        "body": "The author adds a halo in version 1.1. Run one command: the new ring arrives and your {n} rays stay.",
+        "yours": "your change, kept",
+        "theirs": "new in 1.1.0",
+        "share": "Share your own parts the same way, from any public GitHub repository.",
+        "browse": "Browse shared parts",
+        "docs": "How packages work"
+      }
+    }
   }
 }

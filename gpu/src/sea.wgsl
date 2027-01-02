@@ -89,14 +89,14 @@ fn sea_slope(p: vec2f, w: Wet, t: f32, gap: f32) -> vec3f {
             continue;
         }
         var g = vec3f(0.0);
-        var wave = 0.21;
+        var wave = 0.21 * P.sea.y;
         var steep = 0.15;
-        for (var o = 0u; o < upto(5u); o++) {
+        for (var o = 0u; o < upto(select(5u, 8u, P.sea.y > 1.5)); o++) {
             let seen = smoothstep(1.2, 3.0, wave / max(gap, 1e-5));
             if seen <= 0.0 {
                 break;
             }
-            let n = sea_noise(h.q / wave + vec2f(f32(o) * 7.3, f32(o) * 3.1), t * (1.2 + f32(o)));
+            let n = sea_noise(h.q / wave + vec2f(f32(o) * 7.3, f32(o) * 3.1), t * (1.2 / sqrt(P.sea.y) + f32(o)));
             let sharp = 1.0 - 1.6 * abs(n.x);
             g += vec3f(sharp * seen * select(0.0, 0.55, o == 1u) + n.x * select(0.0, 0.9, o == 0u), n.yz * (steep * seen * select(1.0, sharp + 0.45, o < 3u)));
             wave *= 0.48;
@@ -177,13 +177,13 @@ fn sea_pull(q: vec2f, t: f32) -> vec2f {
 }
 
 fn sea_focus(p: vec2f, w: Wet, t: f32, depth: f32) -> f32 {
-    let k = clamp(depth, 0.0, 2.2) * 0.25 * (0.75 + 0.5 * w.wild);
+    let k = clamp(depth / P.sea.y, 0.0, 2.2) * 0.25 * (0.75 + 0.5 * w.wild);
     if k < 0.004 {
         return 1.0;
     }
     var sum = 0.0;
     for (var i = 0u; i < upto(2u); i++) {
-        let h = sea_phase(p, w.vel, t, i, 1.7, 0.7);
+        let h = sea_phase(p / P.sea.y, w.vel / P.sea.y, t / sqrt(P.sea.y), i, 1.7, 0.7);
         if h.w <= 0.001 {
             continue;
         }
@@ -217,7 +217,7 @@ fn sea_sun(p: vec3f) -> Shaft {
     let area = PI * l.b.w * l.c.w / (ql * ql * ql);
     let s = to.xz / SEA_N;
     let dir = vec3f(s.x, sqrt(1.0 - dot(s, s)), s.y);
-    let h = closest(p, dir, 2e-4, 60.0, true);
+    let h = closest(p, dir, 2e-4, 200.0, true);
     if !h.found || mats[tmeta[h.tri].x].w.x < 0.5 {
         return Shaft(vec3f(0.0), dir);
     }
@@ -250,7 +250,7 @@ fn sea_glow(o: vec3f, d: vec3f, far: f32) -> vec3f {
     let sun = sea_sun(p);
     let c = dot(d, sun.dir);
     let g = 0.55;
-    light += sun.e * ((1.0 - g * g) / (12.566371 * pow(max(1.0 + g * g - 2.0 * g * c, 1e-3), 1.5)) * 1.7);
+    light += sun.e * ((1.0 - g * g) / (12.566371 * pow(max(1.0 + g * g - 2.0 * g * c, 1e-3), 1.5)) * select(1.7, 4.0, P.sea.y > 1.5));
     return P.milk.xyz * exp(-ext * s) * light / pdf;
 }
 
@@ -280,7 +280,7 @@ fn sea_under(o: vec3f) -> bool {
     }
     var q = o;
     for (var i = 0u; i < upto(6u); i++) {
-        let h = closest(q, Y3, 1e-5, 60.0, true);
+        let h = closest(q, Y3, 1e-5, 200.0, true);
         if !h.found {
             return false;
         }

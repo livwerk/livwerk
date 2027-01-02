@@ -7,7 +7,7 @@ export type Deed = { open: string[] } | { state: string; toggle: string[] } | { 
 export interface Control { name: string; nodes: number[]; do: Deed[] }
 export interface Interact { version: number; joints: Joint[]; controls: Control[]; states: { name: string; secs: number; poses: Record<string, Pose[]> }[] }
 
-interface Moving { joint: Joint; objects: Object3D[]; value: number; from: number; to: number; t: number; secs: number; back?: boolean }
+interface Moving { joint: Joint; objects: Object3D[]; value: number; from: number; to: number; t: number; secs: number; back?: boolean; shift?: Matrix4 }
 interface Shown { name: string; objects: Map<Object3D, Matrix4>; state: string }
 
 const closed = (j: Joint) => MathUtils.clamp(0, ...j.range)
@@ -83,6 +83,14 @@ export class Operator {
     if (m) this.go(m, MathUtils.clamp(value, ...m.joint.range), secs)
   }
 
+  drive(all: Iterable<{ name: string; value: number; shift?: Matrix4 }>) {
+    for (const { name, value, shift } of all) {
+      const m = this.joints.get(name)
+      if (m) Object.assign(m, { value, to: value, t: 1, shift })
+    }
+    this.place()
+  }
+
   private go(m: Moving, to: number, secs: number, back = false) {
     Object.assign(m, { from: m.value, to, t: 0, secs, back })
     for (const x of this.joints.values()) if (x.joint.lead?.joint === m.joint.name) this.go(x, x.value + (to - m.value) * x.joint.lead.ratio, secs)
@@ -115,7 +123,12 @@ export class Operator {
     o.updateMatrixWorld(true)
   }
 
-  private own({ joint, value }: Moving) {
+  private own(m: Moving) {
+    const turn = this.turned(m)
+    return m.shift ? turn.premultiply(m.shift) : turn
+  }
+
+  private turned({ joint, value }: Moving) {
     const d = value - joint.value, axis = new Vector3(...joint.axis), at = new Vector3(...joint.at)
     if (joint.kind === 'rail') return new Matrix4().makeTranslation(axis.multiplyScalar(d))
     return new Matrix4().makeTranslation(at).multiply(new Matrix4().makeRotationAxis(axis, MathUtils.degToRad(d))).multiply(new Matrix4().makeTranslation(at.negate()))
