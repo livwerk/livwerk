@@ -197,8 +197,9 @@ fn settle(@builtin(global_invocation_id) g: vec3u) {
     var old = vec3f(0.0);
     var n = 0.0;
     var held = 0.0;
-    for (var t = 0; t < 81; t++) {
-        let e = at + vec2i(t % 9, t / 9) - 4;
+    var twice = 0.0;
+    for (var t = 0; t < 121; t++) {
+        let e = at + vec2i(t % 11, t / 11) - 5;
         if any(e < vec2i(0)) || any(e >= size) {
             continue;
         }
@@ -219,17 +220,19 @@ fn settle(@builtin(global_invocation_id) g: vec3u) {
         let o = u32(p0.y * size.x + p0.x);
         if edge || (furry && abs(a0[o].w - far) < reach) || u32(abs(b0[o].w)) == id {
             let was = past(o).rgb;
-            d1 += v - was;
-            d2 += (v - was) * (v - was);
-            old += was;
-            held += 1.0;
+            let w = f32((6 - abs(e.x - at.x)) * (6 - abs(e.y - at.y)));
+            d1 += (v - was) * w;
+            d2 += (v - was) * (v - was) * w;
+            old += was * w;
+            held += w;
+            twice += w * w;
         }
     }
     let mean = m1 / max(n, 1.0);
     let dev = sqrt(max(m2 / max(n, 1.0) - mean * mean, vec3f(0.0))) * mix(1.6, 0.8, loose) + mean * 0.02;
     let then = old / max(held, 1.0);
     let step = d1 / max(held, 1.0);
-    let noise = sqrt(max(d2 / max(held, 1.0) - step * step, vec3f(0.0)) / max(held, 1.0));
+    let noise = sqrt(max(d2 / max(held, 1.0) - step * step, vec3f(0.0)) * twice) / max(held, 1.0);
     let shift = length(step) / (length(noise) + 0.01 * length(then) + 1e-6);
     let was = clamp(sum.rgb / whole * mix(vec3f(1.0), clamp((then + step + 1e-4) / (then + 1e-4), vec3f(0.25), vec3f(4.0)), smoothstep(1.5, 3.5, shift)), mean - dev, mean + dev);
     let speed = length(away);
