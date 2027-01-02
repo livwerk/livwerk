@@ -34,16 +34,18 @@ export const peek = {
 }
 
 export const hole = {
-  name: "hole", secs: 1.5,
+  name: "hole", secs: 1.9,
   play() {
     Room()
     Props()
-    Works()
+    const clock = Works(), great = Object.keys(clock.joints()).find((n) => n.endsWith("great wheel"))
     Drape()
+    keys(clock, { joint: { [great]: [[0, 0], [0.1, 7], [0.24, -1.5], [0.32, 0], [0.62, 0], [0.72, 8], [0.88, -2], [0.97, 0], [1.2, 0], [1.29, 5], [1.42, 0]] } })
     const bird = Bird({ at: [-0.236, 0.105, 0.18], spin: 130 })
-    livwerk.light.set({ name: "socket_light", position: [-0.02, 0.5, 0.35], radius: 0.01, range: 1.5, color: [1, 0.86, 0.6], intensity: 2.2, cone: 13, target: [-0.075, 0.257, 0.01] })
-    keys("socket_light", { power: [[0, 0.2], [0.5, 0.2], [0.8, 1.6], [1.5, 1.1]] })
-    bird.tilt({ at: 0.55, to: "right", hold: 1.2, deg: 30 })
+    livwerk.light.set({ name: "socket_light", position: [-0.02, 0.5, 0.35], radius: 0.01, range: 1.5, color: [1, 0.86, 0.6], intensity: 9, cone: 2.6, target: [-0.075, 0.257, 0.01] })
+    keys("socket_light", { power: [[0, 0.5], [0.35, 0.5], [0.6, 1.3], [1.9, 1]] })
+    bird.tilt({ at: 0.4, to: "right", hold: 0.5, deg: 28 })
+    bird.lookAt([bx, 0, bz], { at: 1.3, for: 0.22, hold: 1, most: 85 })
     return { look: [-0.1, 0.25, 0], eye: [-0.29, 0.31, 0.66], lens: 62, to: { look: [-0.09, 0.253, 0], eye: [-0.26, 0.3, 0.58] }, ease: "inout", sky: MORNING }
   },
 }
@@ -94,6 +96,7 @@ export const fit = {
     keys(wheel, { to: [[0, { right: 0.03, up: 0.03, front: 0.01 }], [0.4, { right: 0.002, up: 0.002 }], [0.5, { up: 0 }]] }, { ease: "inout" })
     push(clock, wheel, { at: 0.5, secs: 0.55 })
     run(clock, { at: 1.15, secs: 4, winding: 3, hours: 2 })
+    bird.reach("here", { at: 0, for: 0.02, hand: ["footL", "footR"], hold: 1.5 })
     bird.reach(wheel.right, { at: -0.3, for: 0.2, hand: "mouth", hold: 1.05, back: 0.25 })
     bird.tilt({ at: 1.5, to: "left" })
     bird.flap(1.75, 2, 40)

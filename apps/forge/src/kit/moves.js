@@ -17,7 +17,7 @@
     const b = K.bodyBones(p, "jump"), hips = b.role("hips"), feet = b.l.filter((q) => /^foot/.test(q.role)).map((q) => q.name), end = down + 0.5;
     if (hips && feet.length) {
       const deep = k * 0.8 * (hips.head[1] - Math.min(...feet.map((n) => b.by.get(n).head[1]))), low = (d) => [0, 1, 2].map((i) => (i === 1 ? -d : 0));
-      for (const [from, foot, most, gone] of [[at, at + ready * 0.72, 1, up + 0.03], [down - 0.02, down + 0.1, 1.15, down + 0.42]]) {
+      for (const [from, foot, most, gone] of [[at, at + ready * 0.72, 1, up + 0.03], [down, down + 0.1, 1.15, down + 0.42]]) {
         K.actsOn({ kind: "pose", p, at: from, o: { for: foot - from, hold: 0.02, fade: gone - foot - 0.02 }, set: { [hips.name]: { shift: low(deep * most) } } });
         p.reach("here", { at: Math.max(from, from === at ? at : down), hand: feet, for: 0.02, hold: (from === at ? up - 0.03 : gone) - from - 0.02, back: 0.06 });
       }

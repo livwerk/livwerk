@@ -1,6 +1,6 @@
 use crate::dirs::{cosine, ggx_normal, reflect, schlick};
 use crate::lamps::{Ready, ready};
-use crate::lobes::{Direct, Lobes, MIN_ALPHA, spec_albedo, vmul3, wider};
+use crate::lobes::{BLUNT, Direct, Lobes, MIN_ALPHA, spec_albedo, vmul3, wider};
 use crate::mat::Alpha;
 use crate::sampler::Smp as Rng;
 use crate::scene::{Kind, Scene, Surf};
@@ -80,7 +80,7 @@ impl<'a> Shot<'a> {
         let far = len(sub(self.sc.hi, self.sc.lo)) * 50.0 + 1e4;
         let mut out = Sample::default();
         let (mut thr, mut rgb) = ([1f32; 3], [0f32; 3]);
-        let mut pm = 0f32;
+        let (mut pm, mut spread) = (0f32, false);
         let mut gain = 1f32;
         let (mut bounce, mut skips) = (0, 0);
         let mut first: Option<f32> = None;
@@ -175,6 +175,7 @@ impl<'a> Shot<'a> {
             let (ng, n) = (ng, n);
             let albedo = [base[0], base[1], base[2]];
             let (rough, metal, coat) = self.sc.rough_metal_coat(&s);
+            let rough = if spread { rough.max(BLUNT) } else { rough };
             if bounce == 0 {
                 out.alpha = 1.0;
                 out.albedo = lerp(albedo, [1.0; 3], coat * schlick(0.04, fm::absf(dot(s.n, d)).min(1.0)));
@@ -270,10 +271,12 @@ impl<'a> Shot<'a> {
                     let out_lo = Lobes { env: m.env_gain, ..Lobes::diffuse(qn, [1.0; 3]) };
                     rgb = add(rgb, vmul3(thr, vmul3(diffuse, self.nee(q, &out_lo, true, r))));
                     thr = vmul3(thr, diffuse);
+                    spread = true;
                     d = cosine(qn, r);
                     o = q;
                     pm = out_lo.pdf(d);
                 } else {
+                    spread = true;
                     let back = m.thin > 0.0 && r.f32() < m.thin;
                     d = cosine(if back { mul(n, -1.0) } else { n }, r);
                     if sheen_on && !back {

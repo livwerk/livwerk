@@ -38,7 +38,8 @@ Inside event(2, () => { … }) at counts from 2 s, as for motion.
 ## titles and color
 
 ```
-title(text, { at, for, size: 0.06, place: "center" | "left" | "right" | "top" | "bottom" | [0.1, 0.4], align, color, fade, bold, spacing, leading, shadow })
+title(text, { at, for, size: 0.06, place: "center" | "left" | "right" | "top" | "bottom" | [0.1, 0.4], align, color, fade, bold, spacing, leading, shadow,
+  font: "fonts/YoungSerif-Regular.ttf" })   any TrueType file, path from the working folder
 caption(text, { at, for })     at the bottom with a soft shadow
 grade({ exposure, contrast: 1, saturation: 1, warmth: 0, tint: 0, shadows: [0, 0.01, 0.03], highlights, lift, gamma, gain, vignette, grain })
 ```
