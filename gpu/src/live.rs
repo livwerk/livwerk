@@ -3,7 +3,7 @@ use super::pack::{self, Packed};
 use super::run::device;
 use super::{Needs, Soup, shader_source};
 use engine_core_mesh::v::*;
-use engine_core_trace::{Coat, Frame, Scene, Shot};
+use engine_core_trace::{Frame, Scene, Shot, comb::Pose};
 use std::sync::OnceLock;
 use wgpu::util::DeviceExt;
 
@@ -32,6 +32,7 @@ pub struct Live {
     lamps: wgpu::Buffer,
     mats: wgpu::Buffer,
     pos: wgpu::Buffer,
+    env: wgpu::Buffer,
     rest: [wgpu::Buffer; 2],
     xf: wgpu::Buffer,
     pose: Vec<(u32, wgpu::BindGroup)>,
@@ -58,6 +59,8 @@ fn raw_xf(l: &[Xf]) -> Vec<u8> {
     f32s(&l.iter().flat_map(|x| [x.x, x.y, x.z, x.t]).flat_map(|v| [v[0], v[1], v[2], 0.0]).collect::<Vec<f32>>())
 }
 
+type Made<'a> = (&'a [wgpu::Buffer; 4], &'a wgpu::Buffer, u32);
+
 fn read_back(gpu: &crate::Gpu, src: &[wgpu::Buffer; 4]) -> Result<[Vec<u8>; 4], String> {
     let mut enc = gpu.device.create_command_encoder(&Default::default());
     let backs = src.each_ref().map(|s| {
@@ -81,10 +84,10 @@ impl Live {
         let dev = &gpu.device;
         let p: Packed = pack::pack(shot, soup, sc, w, h);
         let scope = dev.push_error_scope(wgpu::ErrorFilter::Validation);
-        let pelt = if soup.coats.is_empty() { None } else { Some(Pelt::new(gpu, soup.coats)?) };
+        let pelt = if soup.coats.is_empty() && soup.hair.is_empty() { None } else { Some(Pelt::new(gpu, soup.coats, soup.hair)?) };
         let storage = |label: &str, bytes: &[u8], extra: wgpu::BufferUsages| dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some(label), contents: bytes, usage: wgpu::BufferUsages::STORAGE | extra });
         let (none, dst) = (wgpu::BufferUsages::empty(), wgpu::BufferUsages::COPY_DST);
-        let pos = storage("gpu_trace.pos", &f32s(&p.pos), wgpu::BufferUsages::BLAS_INPUT | dst);
+        let pos = storage("gpu_trace.pos", &f32s(&p.pos), wgpu::BufferUsages::BLAS_INPUT | wgpu::BufferUsages::COPY_SRC | dst);
         let nrm = storage("gpu_trace.nrm", &f32s(&p.nrm), dst);
         let lamps = storage("gpu_trace.lamps", &f32s(&p.lamps), dst);
         let stirs = p.cuts[2] + p.cuts[3] > 0;
@@ -145,7 +148,7 @@ impl Live {
             let descriptors = geos.iter().map(|g| g.1.clone()).collect();
             Part { live: false, blas: dev.create_blas(&wgpu::CreateBlasDescriptor { label: Some("gpu_trace.kind"), flags: fast, update_mode: build }, wgpu::BlasGeometrySizeDescriptors::Triangles { descriptors }), geos }
         }));
-        let mut tlas = dev.create_tlas(&wgpu::CreateTlasDescriptor { label: Some("gpu_trace.tlas"), max_instances: 2 + (soup.copies.len() + soup.coats.len()) as u32, flags: fast, update_mode: build });
+        let mut tlas = dev.create_tlas(&wgpu::CreateTlasDescriptor { label: Some("gpu_trace.tlas"), max_instances: 2 + (soup.copies.len() + soup.coats.len() + soup.hair.len()) as u32, flags: fast, update_mode: build });
         for (i, c) in soup.copies.iter().enumerate() {
             let x = c.xf;
             tlas[flat + i] = Some(wgpu::TlasInstance::new(&parts[flat + c.kind as usize].blas, core::array::from_fn(|k| [x.x, x.y, x.z, x.t][k % 4][k / 4]), 2 + i as u32, 0xff));
@@ -188,7 +191,7 @@ impl Live {
             let entries: Vec<wgpu::BindGroupEntry> = l.iter().enumerate().map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect();
             ((verts - still - k * POSE_RUN).min(POSE_RUN).div_ceil(256), dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("gpu_trace.pose"), layout: &mover.get_bind_group_layout(0), entries: &entries }))
         }).collect();
-        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, back: { let mut l = vec![0; p.slot.len()]; p.slot.iter().enumerate().for_each(|(t, s)| l[*s as usize] = t as u32); l }, furry: soup.coats.iter().map(|c| c.obj + 1).collect(), slot: p.slot, params, lamps, mats: bufs[3].clone(), pos, rest, xf, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc), pelt, kind: needs.at() };
+        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, back: { let mut l = vec![0; p.slot.len()]; p.slot.iter().enumerate().for_each(|(t, s)| l[*s as usize] = t as u32); l }, furry: soup.coats.iter().map(|c| c.obj + 1).chain(soup.hair.iter().map(|h| h.0.obj + 1)).collect(), slot: p.slot, params, lamps, mats: bufs[3].clone(), pos, env: envs[0].clone(), rest, xf, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc), pelt, kind: needs.at() };
         live.build(gpu, false);
         crate::pipecache::flush();
         if let Some(e) = pollster::block_on(scope.pop()) {
@@ -210,10 +213,10 @@ impl Live {
         gpu.queue.submit([enc.finish()]);
     }
 
-    pub fn moved(&self, at: &[Xf], tris: &[crate::Tri], coats: &[std::sync::Arc<Coat>]) -> Result<(), String> {
+    pub fn moved(&self, at: &[Xf], tris: &[crate::Tri], poses: &[std::sync::Arc<Pose>]) -> Result<(), String> {
         let gpu = device()?;
-        if let Some(f) = self.pelt.as_ref().filter(|_| !coats.is_empty()) {
-            f.comb(gpu, coats)?;
+        if let Some(f) = self.pelt.as_ref().filter(|_| !poses.is_empty()) {
+            f.pose(gpu, poses)?;
         }
         gpu.queue.write_buffer(&self.xf, 0, &raw_xf(at)[..(at.len() * 64).min(self.xf.size() as usize)]);
         let mut l: Vec<(u32, usize)> = tris.iter().enumerate().map(|(i, t)| (self.slot[t.at as usize], i)).collect();
@@ -242,6 +245,30 @@ impl Live {
         gpu.queue.submit([enc.finish()]);
         self.build(gpu, self.parts.iter().any(|x| x.live));
         Ok(())
+    }
+
+    pub fn shape(&self) -> (&wgpu::Buffer, (u32, u32), Option<&wgpu::Buffer>) {
+        (&self.pos, (self.cuts[0] + self.cuts[1], self.cuts[2] + self.cuts[3]), self.pelt.as_ref().map(Pelt::points))
+    }
+
+    pub fn coats(&self) -> Vec<(u32, [u32; 2])> {
+        self.pelt.iter().flat_map(Pelt::spots).collect()
+    }
+
+    pub fn taken(&self) -> Made<'_> {
+        (&self.accs, &self.env, self.done)
+    }
+
+    pub fn place(&self, tri: u32) -> u32 {
+        self.slot.get(tri as usize).copied().unwrap_or(u32::MAX)
+    }
+
+    pub fn light(&self) -> Result<Vec<[f32; 4]>, String> {
+        let gpu = device()?;
+        let k = 1.0 / self.done.max(1) as f32;
+        let b = crate::film_kit::fetch(gpu, &[&self.accs[0]])?;
+        let f = |b: &[u8]| f32::from_le_bytes([b[0], b[1], b[2], b[3]]) * k;
+        Ok(b[0].chunks_exact(16).map(|p| [f(p), f(&p[4..]), f(&p[8..]), f(&p[12..])]).collect())
     }
 
     pub fn aim(&self, shot: &Shot) -> Result<(), String> {

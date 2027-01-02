@@ -20,10 +20,6 @@ pub fn refine(m: &mut Mesh, most: f32, limit: usize) {
     }
 }
 
-fn spread<T: Send>(few: bool, h: u32, f: &(dyn Fn(u32) -> T + Sync)) -> Vec<T> {
-    if few { (0..h).map(f).collect() } else { crate::par::rows(h, f) }
-}
-
 pub fn split(m: &mut Mesh, limit: usize, long: &dyn Fn(&Mesh, u32, u32) -> bool) -> Option<HashMap<(u32, u32), u32>> {
     let mut mids: HashMap<(u32, u32), u32> = HashMap::new();
     {
@@ -91,7 +87,9 @@ pub fn register(reg: &mut Registry) {
         let ids: Vec<String> = ids.into_iter().filter(|i| !skip.contains(i) && st.objs.peek(i).is_some_and(|o| o.mesh.nt() > 0 && !(apart && light(o)))).collect();
         let around: Vec<(&String, &crate::stage::Obj)> = st.objs.iter().filter(|x| !light(x.1) && !skip.contains(x.0) && (near.is_empty() || near.contains(x.0))).collect();
         let spare = if apart { 1500 } else { 3000 };
-        let how = format!("{:?}|{:?}|{:?}|{:?}|{apart}|{spare}", a["amount"], a["samples"], a["slack"], a["coarse"]);
+        let n = args::u(a, "samples", if apart { 56 } else { 20 }).clamp(4, 128);
+        let card = crate::shut::device(ids.iter().map(|i| st.objs[i].mesh.nv()).sum(), n);
+        let how = format!("{:?}|{:?}|{:?}|{:?}|{apart}|{spare}|{}", a["amount"], a["samples"], a["slack"], a["coarse"], card.as_deref().unwrap_or_default());
         if !around.iter().any(|x| x.1.mesh.nt() > 0) { return Ok(json!({"objects": 0})); }
         let wear = |k: &str| a["wear"][k].as_f64().unwrap_or(0.0) as f32;
         let keys = crate::shade_memo::keys(st, &ids, &around, &how, wear);
@@ -102,9 +100,9 @@ pub fn register(reg: &mut Registry) {
         }
         let none = crate::rays::Around::default().bare();
         let near = near.as_ref().unwrap_or(&none);
-        let bvh = &near.rays;
         let amount = args::f(a, "amount", 0.8).clamp(0.0, 1.0);
-        let n = args::u(a, "samples", if apart { 56 } else { 20 }).clamp(4, 128);
+        let fast = card.is_some();
+        let casts = [n, n.min(20)].map(|n| std::sync::LazyLock::new(move || crate::shut::Shut::new(near, n, false, fast)));
         let mut verts = 0;
         let own: Vec<(Mesh, engine_core_mesh::Xf)> = ids.iter().map(|id| Ok((st.obj(id)?.mesh.clone(), st.obj(id)?.places()[0]))).collect::<Result<_, engine_api::ApiError>>()?;
         let slack = args::f(a, "slack", 0.0);
@@ -118,25 +116,17 @@ pub fn register(reg: &mut Registry) {
             let (one, reach) = (local.size, local.reach);
             let edge = one / 45.0;
             let nt = mesh.nt();
-            let n = if apart && nt >= 60_000 { n.min(20) } else { n };
+            let cast = &casts[(apart && nt >= 60_000) as usize];
             let old: Vec<f32> = mesh.mats.iter().map(|k| a["wear"][k].as_f64().unwrap_or(0.0) as f32).collect();
             let cache = keys[i as usize].samples();
-            let shut = |p: V3, nn: V3| cache.at(p, nn, || {
-                let o = local.origin(p, nn);
-                let (t, b) = { let t = perp(nn); (t, cross(nn, t)) };
-                let mut open = 0f32;
-                for s in 0..n {
-                    let u = (s as f32 + 0.5) / n as f32;
-                    let ph = 2.399_963 * s as f32 + if apart { 0.0 } else { h01((p[0] * 7919.0) as i32, (p[1] * 7919.0) as i32, (p[2] * 7919.0) as i32, 7) * 6.283 };
-                    let r = fm::sqrtf(u);
-                    let d = norm(add(add(mul(t, r * fm::cosf(ph)), mul(b, r * fm::sinf(ph))), mul(nn, fm::sqrtf(1.0 - u))));
-                    open += bvh.hit(o, d, 0.0, reach).map_or(1.0, |h| (h.t / reach).min(1.0) * 0.8);
-                }
-                sm(0.08, 0.95, 1.0 - open / n as f32) * amount
-            });
             let few = mesh.nv() < 4096 && had.iter().filter(|h| h.is_none()).count() > 6;
+            let shut = |l: &[(V3, V3)]| cache.many(l, |l| {
+                let probes = l.iter().map(|(p, nn)| engine_core_trace::reel::Probe { o: local.origin(*p, *nn), n: *nn, reach, phase: if apart { 0.0 } else { h01((p[0] * 7919.0) as i32, (p[1] * 7919.0) as i32, (p[2] * 7919.0) as i32, 7) * 6.283 }, who: u32::MAX }).collect();
+                cast.open(probes, few).into_iter().map(|open| sm(0.08, 0.95, 1.0 - open) * amount).collect()
+            });
+            let bare = |w: &Mesh, v: usize| (w.pos[v], norm_or(w.nrm[v], Y));
             let ao = if !apart && nt < 60_000 && coarse < 20.0 && (amount > 0.0 || old.iter().any(|k| *k > 0.0)) {
-                adapt::refine(&mut mesh, place, &keys[i as usize], edge * coarse, nt * 2 + spare, &old, few, &shut)
+                adapt::refine(&mut mesh, place, &keys[i as usize], edge * coarse, nt * 2 + spare, &old, &shut)
             } else { Vec::new() };
             let tone = |p: V3, shut: f32, k: f32, conv: f32| -> [f32; 3] {
                 if k <= 0.0 {
@@ -161,7 +151,10 @@ pub fn register(reg: &mut Registry) {
             }
             let mut conv = if old.iter().any(|x| *x > 0.0) { crate::bake2::convexity_even(&w, (one * 0.02).max(1e-5), 1) } else { vec![0.0; mesh.nv()] };
             let vast = apart && nt >= 60_000 && worn.iter().all(|x| *x <= 0.0);
-            let mut col: Vec<[f32; 3]> = if vast { crate::dim::dims(&[(&w, reach)], &|_, v| shut(w.pos[v], norm_or(w.nrm[v], Y))).remove(0).into_iter().map(|s| [1.0 - s * 0.72, 1.0 - s * 0.75, 1.0 - s * 0.78]).collect() } else { spread(few, w.nv().div_ceil(512) as u32, &|r| (r as usize * 512..((r as usize + 1) * 512).min(w.nv())).map(|v| tone(w.pos[v], ao.get(v).copied().unwrap_or_else(|| shut(w.pos[v], norm_or(w.nrm[v], Y))), worn[v], conv[v])).collect::<Vec<_>>()).into_iter().flatten().collect() };
+            let mut col: Vec<[f32; 3]> = if vast { crate::dim::dims(&[(&w, reach)], &|_, l| shut(&l.iter().map(|v| bare(&w, *v)).collect::<Vec<_>>())).remove(0).into_iter().map(|s| [1.0 - s * 0.72, 1.0 - s * 0.75, 1.0 - s * 0.78]).collect() } else {
+                let rest = shut(&(ao.len().min(w.nv())..w.nv()).map(|v| bare(&w, v)).collect::<Vec<_>>());
+                ao.iter().take(w.nv()).chain(&rest).enumerate().map(|(v, s)| tone(w.pos[v], *s, worn[v], conv[v])).collect()
+            };
             if apart && nt < 60_000 && coarse < 20.0 {
                 let area: f32 = (0..w.nt()).map(|t| { let p = w.tri_pos(t); len(cross(sub(p[1], p[0]), sub(p[2], p[0]))) * 0.5 }).sum();
                 let thick = area / (3.1416 * one.max(1e-6));
@@ -176,14 +169,12 @@ pub fn register(reg: &mut Registry) {
                     edges.sort_unstable();
                     edges.dedup();
                     let fresh: Vec<(u32, u32)> = edges.iter().filter(|e| !seen.contains_key(e)).copied().collect();
-                    let got = spread(few, fresh.len().div_ceil(128) as u32, &|r| {
-                        fresh[r as usize * 128..((r as usize + 1) * 128).min(fresh.len())].iter().map(|(a, b)| {
-                            let (i, j) = (*a as usize, *b as usize);
-                            let p = mul(add(w.pos[i], w.pos[j]), 0.5);
-                            tone(p, shut(p, norm_or(add(w.nrm[i], w.nrm[j]), Y)), (worn[i] + worn[j]) * 0.5, (conv[i] + conv[j]) * 0.5)
-                        }).collect::<Vec<_>>()
-                    });
-                    seen.extend(fresh.iter().copied().zip(got.into_iter().flatten()));
+                    let spots: Vec<(V3, V3)> = fresh.iter().map(|(a, b)| (mul(add(w.pos[*a as usize], w.pos[*b as usize]), 0.5), norm_or(add(w.nrm[*a as usize], w.nrm[*b as usize]), Y))).collect();
+                    let dark = shut(&spots);
+                    for ((e, (p, _)), s) in fresh.iter().zip(&spots).zip(dark) {
+                        let (i, j) = (e.0 as usize, e.1 as usize);
+                        seen.insert(*e, tone(*p, s, (worn[i] + worn[j]) * 0.5, (conv[i] + conv[j]) * 0.5));
+                    }
                     let mut long: HashMap<(u32, u32), f32> = HashMap::new();
                     for t in 0..w.nt() {
                         let [a, b, c] = w.tri_pos(t);
@@ -264,11 +255,13 @@ pub fn register(reg: &mut Registry) {
         if around.is_empty() || units.len() < 2 && !whose.contains(&u32::MAX) {
             return Ok(json!({"objects": 0}));
         }
+        let card = crate::shut::device(units.iter().flatten().filter_map(|i| st.objs.peek(i)).map(|o| o.mesh.nv()).sum(), RAYS);
+        let how = format!("{RAYS}{}", card.as_deref().unwrap_or_default());
         let (mut todo, mut fresh) = (Vec::new(), Vec::new());
         for (k, id) in units.iter().enumerate().flat_map(|(k, l)| l.iter().map(move |i| (k as u32, i))) {
             let Some(ob) = st.objs.peek(id).filter(|o| o.inst.is_empty() && o.mesh.nv() > 0 && !sheer.contains(id)) else { continue };
             let boxes = spots.iter().filter(|b| whose[b.3 as usize] != k).copied();
-            let Some(area) = crate::shade_memo::touch(st, id, RAYS, boxes) else { continue };
+            let Some(area) = crate::shade_memo::touch(st, id, &how, boxes) else { continue };
             match crate::shade_memo::had(area.key) {
                 Some(d) => todo.push((id.clone(), d.1.iter().map(|x| x[0]).collect())),
                 None => {
@@ -280,24 +273,19 @@ pub fn register(reg: &mut Registry) {
         }
         let all = if fresh.is_empty() { None } else { crate::shade_memo::round(st, &around, |i| whose[i]) };
         let caches: Vec<_> = fresh.iter().map(|x| x.3.samples()).collect();
-        let shut = |j: usize, v: usize| {
+        let cast = all.as_ref().map(|all| crate::shut::Shut::new(all, RAYS, true, card.is_some()));
+        let shut = |j: usize, l: &[usize]| -> Vec<f32> {
             let (k, _, w, area) = &fresh[j];
-            let (p, reach) = (w.pos[v], area.local.reach);
-            let (Some(all), true) = (&all, area.possible(p)) else { return 0.0 };
-            let nn = norm_or(w.nrm[v], Y);
-            caches[j].at(p, nn, || {
-                let o = area.local.origin(p, nn);
-                let (t, b) = { let t = perp(nn); (t, cross(nn, t)) };
-                let mut open = 0f32;
-                for s in 0..RAYS {
-                    let u = (s as f32 + 0.5) / RAYS as f32;
-                    let ph = 2.399_963 * s as f32;
-                    let r = fm::sqrtf(u);
-                    let d = norm(add(add(mul(t, r * fm::cosf(ph)), mul(b, r * fm::sinf(ph))), mul(nn, fm::sqrtf(1.0 - u))));
-                    open += all.contact(o, d, reach, *k).map_or(1.0, |h| (h.t / reach).min(1.0) * 0.8);
-                }
-                sm(0.08, 0.95, 1.0 - open / RAYS as f32) * 0.8
-            })
+            let mut out = vec![0f32; l.len()];
+            let Some(cast) = &cast else { return out };
+            let some: Vec<usize> = (0..l.len()).filter(|i| area.possible(w.pos[l[*i]])).collect();
+            let spots: Vec<(V3, V3)> = some.iter().map(|i| (w.pos[l[*i]], norm_or(w.nrm[l[*i]], Y))).collect();
+            let got = caches[j].many(&spots, |l| {
+                let probes = l.iter().map(|(p, nn)| engine_core_trace::reel::Probe { o: area.local.origin(*p, *nn), n: *nn, reach: area.local.reach, phase: 0.0, who: *k }).collect();
+                cast.open(probes, false).into_iter().map(|open| sm(0.08, 0.95, 1.0 - open) * 0.8).collect()
+            });
+            some.iter().zip(got).for_each(|(i, v)| out[*i] = v);
+            out
         };
         let made = crate::dim::dims(&fresh.iter().map(|x| (&x.2, x.3.local.reach)).collect::<Vec<_>>(), &shut);
         for cache in caches { cache.save(); }

@@ -9,16 +9,9 @@ fn pair(a: usize, b: usize) -> Edge {
     (a.min(b), a.max(b))
 }
 
-fn sample<T: Send>(few: bool, count: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
-    super::spread(few, count.div_ceil(256) as u32, &|r| {
-        let start = r as usize * 256;
-        (start..(start + 256).min(count)).map(&f).collect::<Vec<_>>()
-    }).into_iter().flatten().collect()
-}
-
 pub(super) fn refine(
     mesh: &mut Mesh, place: Xf, area: &Area, step: f32, limit: usize,
-    wear: &[f32], few: bool, shut: &(dyn Fn(V3, V3) -> f32 + Sync),
+    wear: &[f32], shut: &dyn Fn(&[(V3, V3)]) -> Vec<f32>,
 ) -> Vec<f32> {
     let details = area.details(step);
     let mut classes = HashMap::new();
@@ -36,9 +29,9 @@ pub(super) fn refine(
             pos.push(place.point(mesh.pos[v]));
             normals.push(norm_or(place.normal(mesh.nrm[v]), Y));
         }
-        ao.extend(sample(few, mesh.nv() - start, |i| {
-            known.get(i).copied().flatten().unwrap_or_else(|| shut(pos[start + i], normals[start + i]))
-        }));
+        let lost: Vec<usize> = (start..mesh.nv()).filter(|v| known.get(v - start).copied().flatten().is_none()).collect();
+        let mut got = shut(&lost.iter().map(|v| (pos[*v], normals[*v])).collect::<Vec<_>>()).into_iter();
+        ao.extend((start..mesh.nv()).map(|v| known.get(v - start).copied().flatten().or_else(|| got.next()).unwrap_or(0.0)));
         if pass == 8 || mesh.nt() >= limit { break; }
         let group = |(a, b): Edge| pair(ids[a], ids[b]);
         let mut costs = HashMap::<Edge, usize>::new();
@@ -75,12 +68,11 @@ pub(super) fn refine(
         check.dedup();
         check.retain(|e| !scores.contains_key(&group(*e)));
         let fresh: Vec<_> = check.iter().copied().filter(|e| !probes.contains_key(e)).collect();
-        let values = sample(few, fresh.len(), |i| {
-            let (a, b) = fresh[i];
-            let p = mul(add(mesh.pos[a], mesh.pos[b]), 0.5);
-            let n = norm_or(mul(add(mesh.nrm[a], mesh.nrm[b]), 0.5), mesh.nrm[a]);
-            shut(place.point(p), norm_or(place.normal(n), Y))
-        });
+        let values = shut(&fresh.iter().map(|(a, b)| {
+            let p = mul(add(mesh.pos[*a], mesh.pos[*b]), 0.5);
+            let n = norm_or(mul(add(mesh.nrm[*a], mesh.nrm[*b]), 0.5), mesh.nrm[*a]);
+            (place.point(p), norm_or(place.normal(n), Y))
+        }).collect::<Vec<_>>());
         probes.extend(fresh.into_iter().zip(values));
         for e @ (a, b) in check {
             let error = (probes[&e] - 0.5 * (ao[a] + ao[b])).abs();

@@ -51,19 +51,15 @@ fn setup(a: &Value, cam: Camera) -> Setup {
 
 fn clean(fr: Frame, set: &Setup, view: Option<&crate::photo::View>, n: usize, keep: f32) -> Frame {
     let (w, h, depth, normal) = (fr.w, fr.h, fr.depth.clone(), fr.normal.clone());
-    let exposure = crate::reel_clean::exposure(&fr);
-    let held = crate::reel_clean::Held::new(fr, set.cam, vec![Xf::ID; n], set, view, 0, Vec::new(), &Default::default());
+    let scale = crate::reel_clean::exposure(&fr.rgb);
+    let held = crate::reel_clean::Held::new(fr, set.cam, vec![Xf::ID; n], set, view, Vec::new());
     let raw = held.fr.rgb.clone();
-    let smart = crate::gpu::guard(|| {
-        let g = crate::gpu::Filter::new(w, h, true)?;
-        g.put(0, &held.irr, &held.fr.depth, &held.fr.normal, &held.fr.id, &held.fr.albedo, &[])?;
-        crate::reel_clean::clean(&[&held], 0, 1.0, Some(&g), exposure)
-    });
-    let mut out = smart.unwrap_or_else(|_| {
-        let mut f = held.fr;
-        post::denoise(&mut f, 0.8, 0);
-        f
-    });
+    let smart = crate::gpu::still((w, h), &held.irr, &held.fr.normal, &held.fr.albedo, &held.behind, scale);
+    let mut out = held.fr;
+    match smart {
+        Ok(rgb) => out.rgb = rgb,
+        Err(_) => post::denoise(&mut out, 0.8, 0),
+    }
     (out.depth, out.normal) = (depth, normal);
     out.rgb.iter_mut().zip(raw).for_each(|(c, r)| *c = lerp(*c, r, keep));
     out

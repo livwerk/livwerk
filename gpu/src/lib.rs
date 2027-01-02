@@ -1,14 +1,23 @@
 #![cfg(not(target_arch = "wasm32"))]
-mod clean;
+mod cast;
 mod coat;
+mod film;
+mod film_kit;
+mod hair;
 mod live;
 mod net;
 mod pack;
 mod pass;
 mod pipecache;
 mod run;
+mod scan;
+mod skin;
 
-pub use clean::{Filter, Near, SLOTS, Whole};
+pub use engine_core_trace::reel::{Hair, Tri};
+pub use cast::{Copy3, Field};
+pub use film::Film;
+pub use net::{Still, still};
+pub use skin::{Grains, Sheet, sheet};
 pub use coat::bytes as coat_bytes;
 pub use live::Live;
 pub use pipecache::{notify, spent};
@@ -44,15 +53,9 @@ pub struct Soup<'a> {
     pub kinds: Vec<Kind<'a>>,
     pub copies: Vec<Copied>,
     pub coats: &'a [std::sync::Arc<Coat>],
+    pub hair: &'a [Hair],
     pub lo: V3,
     pub hi: V3,
-}
-
-#[derive(Clone, Copy)]
-pub struct Tri {
-    pub at: u32,
-    pub p: [[f32; 4]; 3],
-    pub n: [[f32; 4]; 3],
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -65,7 +68,7 @@ pub struct Needs {
 
 impl Needs {
     pub fn of(shot: &Shot, soup: &Soup, sc: &Scene) -> Needs {
-        Needs { fur: !soup.coats.is_empty(), sea: sc.mats.iter().any(|m| m.pool.is_some()), fog: shot.setup.fog.on(), floor: shot.catcher.is_some() }
+        Needs { fur: !soup.coats.is_empty() || !soup.hair.is_empty(), sea: sc.mats.iter().any(|m| m.pool.is_some()), fog: shot.setup.fog.on(), floor: shot.catcher.is_some() }
     }
 
     pub fn at(&self) -> usize {

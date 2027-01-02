@@ -10,7 +10,7 @@ use engine_core_trace::{Blas, Camera, Inst, Scene, scene::IDENT};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-pub use crate::gpu::Tri;
+pub use engine_core_trace::reel::Tri;
 
 fn v4(v: V3) -> [f32; 4] {
     [v[0], v[1], v[2], 0.0]
@@ -50,6 +50,7 @@ pub struct Cast<'a> {
     played: f32,
     boxes: Vec<(V3, V3)>,
     pub worn: Vec<crate::fur_cast::Worn>,
+    pub soft: Vec<usize>,
 }
 
 fn mix(a: &Xf, b: &Xf, k: f32) -> Xf {
@@ -113,7 +114,7 @@ impl<'a> Cast<'a> {
         }
         let skins = Skins::new(&mut sc, &ids, if drawn { &a["paints"] } else { &Value::Null });
         let draws = Draws::new(st, &ids, &a["draws"])?;
-        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, free, pools, sprays, wets, now: vec![Xf::ID; n], played: f32::NAN, boxes, worn: Vec::new() })
+        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, free, pools, sprays, wets, now: vec![Xf::ID; n], played: f32::NAN, boxes, worn: Vec::new(), soft: Vec::new() })
     }
 
     pub fn at(&self, t: f32) -> Vec<Xf> {
@@ -180,6 +181,9 @@ impl<'a> Cast<'a> {
         let fresh = self.played != t;
         let shapes = if fresh { self.shapes(t)? } else { BTreeMap::new() };
         self.played = t;
+        if fresh {
+            self.soft = (0..self.ids.len()).filter(|i| shapes.get(&self.ids[*i]).is_some_and(|s| s.0.len() == self.st.objs[&self.ids[*i]].mesh.nv())).collect();
+        }
         let mut out = Vec::new();
         for (i, p) in self.pools.iter().filter(|_| fresh) {
             let (pos, nrm) = p.skin(t, eye);
