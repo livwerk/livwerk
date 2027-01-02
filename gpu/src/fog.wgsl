@@ -1,3 +1,4 @@
+const FOG: bool = true;
 @group(0) @binding(21) var<storage, read> fogv: array<vec4f>;
 
 const FOG_STEPS: u32 = 32u;
@@ -103,7 +104,7 @@ fn fog_apply(o: vec3f, d: vec3f, first: f32, bg: bool, color: vec3f) -> vec3f {
         let dt = (s.y - s.x) / f32(FOG_VOL_STEPS);
         var plain = 0.0;
         var wispy = 0.0;
-        for (var k = 0u; k < FOG_VOL_STEPS; k++) {
+        for (var k = 0u; k < upto(FOG_VOL_STEPS); k++) {
             let p = o + d * (s.x + (f32(k) + jit) * dt);
             let oo = (p - at.xyz) / max(size.xyz, vec3f(1e-3));
             let prof = max(1.0 - dot(oo, oo), 0.0);
@@ -124,7 +125,7 @@ fn fog_apply(o: vec3f, d: vec3f, first: f32, bg: bool, color: vec3f) -> vec3f {
         var plain = 0.0;
         var lumpy = 0.0;
         let steps = select(FOG_STEPS, 6u, P.sea.y > 0.5);
-        for (var i = 0u; i < steps; i++) {
+        for (var i = 0u; i < upto(steps); i++) {
             let u0 = f32(i) / f32(steps);
             let u1 = f32(i + 1u) / f32(steps);
             let t0 = reach * u0 * u0;

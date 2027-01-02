@@ -64,18 +64,16 @@
   };
   K.groom = (secs) => {
     K.comb();
-    for (const p of coats) {
-      const { o, grown, told } = p.fur;
-      if (!grown || o.sway === false || p.fur.swayed === told + secs) continue;
-      const was = K.quiet;
-      K.quiet = true;
-      try {
-        API.forge.call("fur.sway", JSON.parse(JSON.stringify({ id: p.ids[0], secs, stiff: o.stiff, drag: o.drag, wind: K.air?.wind, gust: K.air?.gust, ...(secs > 0 ? K.sampled(0, secs, 30, true) : {}) })));
-      } finally {
-        K.quiet = was;
-      }
-      p.fur.swayed = told + secs;
+    const due = coats.filter(({ fur: f }) => f.grown && f.o.sway !== false && f.swayed !== f.told + secs);
+    if (!due.length) return;
+    const was = K.quiet;
+    K.quiet = true;
+    try {
+      API.forge.call("fur.sway", JSON.parse(JSON.stringify({ list: due.map((p) => ({ id: p.ids[0], stiff: p.fur.o.stiff, drag: p.fur.o.drag })), secs, wind: K.air?.wind, gust: K.air?.gust, ...(secs > 0 ? K.sampled(0, secs, 30, true) : {}) })));
+    } finally {
+      K.quiet = was;
     }
+    due.forEach((p) => { p.fur.swayed = p.fur.told + secs; });
   };
   K.furMark = () => coats.map((p) => p.fur.swayed ?? p.fur.told ?? "").join("");
   const season = K.season;

@@ -90,9 +90,10 @@ impl Shot<'_> {
                     let c = 1.0 / ql;
                     let pl = 1.0 / (fm::PIF * hx * hy * c * c * c);
                     let (fc, pm) = lo.eval(d);
-                    if any(fc) && !self.blocked(org(d), d, 1e9) {
-                        let w = mode.lamp_w(pl, pm);
-                        sum = add(sum, mul(vmul3(fc, *l0), profile(*focus, r2) * w / pl));
+                    if any(fc) {
+                        let (lit, through) = self.sheds(org(d), d, 1e9);
+                        let w = if through { 1.0 } else { mode.lamp_w(pl, pm) };
+                        sum = add(sum, mul(vmul3(vmul3(fc, lit), *l0), profile(*focus, r2) * w / pl));
                     }
                 }
                 Ready::Local { pos, e, range, radius, cos_cone, axis, shadow } => {
@@ -114,10 +115,11 @@ impl Shot<'_> {
                     let b = dot(to, v);
                     let disc = (b * b - (d2 - r2)).max(0.0);
                     let t = if inside { b + fm::sqrtf(disc) } else { b - fm::sqrtf(disc) };
-                    if !*shadow || !self.blocked(org(to), to, (t - 1e-3).max(1e-4)) {
+                    let (lit, through) = if *shadow { self.sheds(org(to), to, (t - 1e-3).max(1e-4)) } else { ([1.0; 3], false) };
+                    if any(lit) {
                         let kk = 2.0 * omc / r2.max(1e-12) * k;
-                        let w = if inside { 1.0 } else { mode.lamp_w(1.0 / (2.0 * fm::PIF * omc), pm) };
-                        sum = add(sum, mul(vmul3(fc, *e), kk * w));
+                        let w = if inside || through { 1.0 } else { mode.lamp_w(1.0 / (2.0 * fm::PIF * omc), pm) };
+                        sum = add(sum, mul(vmul3(vmul3(fc, lit), *e), kk * w));
                     }
                 }
             }
@@ -128,9 +130,10 @@ impl Shot<'_> {
         if let Some(env) = &self.setup.sky.map {
             if let Some((to, pl)) = env.sample(r.f32(), r.f32()) {
                 let (fc, pm) = lo.eval(to);
-                if any(fc) && !self.blocked(org(to), to, 1e9) {
-                    let w = mode.lamp_w(pl, pm);
-                    sum = add(sum, mul(vmul3(fc, mul(env.radiance(to), lo.env)), w / pl));
+                if any(fc) {
+                    let (lit, through) = self.sheds(org(to), to, 1e9);
+                    let w = if through { 1.0 } else { mode.lamp_w(pl, pm) };
+                    sum = add(sum, mul(vmul3(vmul3(fc, lit), mul(env.radiance(to), lo.env)), w / pl));
                 }
             }
         }

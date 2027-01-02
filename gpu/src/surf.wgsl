@@ -67,6 +67,10 @@ struct Lamp { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f }
 @group(0) @binding(12) var<storage, read> lamps: array<Lamp>;
 @group(0) @binding(22) var<storage, read> insts: array<Inst>;
 
+fn upto(n: u32) -> u32 {
+    return n + P.misc.y;
+}
+
 const X3 = vec3f(1.0, 0.0, 0.0);
 const Y3 = vec3f(0.0, 1.0, 0.0);
 const PI = 3.1415927;
