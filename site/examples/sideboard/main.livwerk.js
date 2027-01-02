@@ -30,8 +30,8 @@ const doors = [left, right].map((side, i) => side.face("front", mm(20)).fit(furn
 for (const side of [left, right]) side.inset({ front: mm(40) })
   .split({ along: "up", count: 2, divider: Panel("shelf") })
 
-const kick = Panel("kick", { size: [width - mm(36), mm(18)], thick: plinth })
-  .under(body.wall("bottom").bottom, { front: mm(190) })
+const kick = Panel("kick", { thick: plinth })
+  .between(body.wall("left").right, body.wall("right").left, { align: "bottom", gap: { front: mm(21), back: mm(401) } })
 
 scene.require(kick, { name: "no gap under the case", clearance: { to: body.wall("bottom"), max: mm(1) } })
 export default group("sideboard", [body, fronts, doors, kick])
