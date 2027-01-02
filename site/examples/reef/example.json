@@ -1,0 +1,16 @@
+{
+  "entry": "main.livwerk.js",
+  "order": 24,
+  "tags": [
+    "nature",
+    "modules",
+    "params"
+  ],
+  "cover": "cover.webp",
+  "text": {
+    "en": {
+      "title": "Coral reef",
+      "blurb": "Five kinds of coral, kelp, anemones, shells and rocks, all grown from a seed. Turn up the glow for the deep sea."
+    }
+  }
+}
