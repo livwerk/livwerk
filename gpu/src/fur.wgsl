@@ -101,7 +101,7 @@ fn fur_set(d: vec3f, color: vec3f, least: f32) {
     let far = 2.0 * sqrt(1.0 - sgt * sgt) / sqrt(max(1.0 - st * st / (FUR_ETA * FUR_ETA), 1e-4));
     let through = exp(-fur_absorb(color, bn) * far);
     let fr = fur_glass(ct * sqrt(1.0 - h * h));
-    fur.a[0] = vec3f(min(fr * f.feel.w * (1.0 + 1.8 * f.wet), 1.0));
+    fur.a[0] = vec3f(min(fr * f.feel.w * (1.0 + 1.5 * f.wet), 1.0));
     fur.a[1] = through * ((1.0 - fr) * (1.0 - fr));
     fur.a[2] = fur.a[1] * through * fr;
     fur.a[3] = fur.a[2] * through * fr / max(vec3f(1.0) - through * fr, vec3f(1e-3));

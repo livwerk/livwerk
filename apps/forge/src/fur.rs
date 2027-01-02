@@ -8,7 +8,6 @@ use engine_core_trace::Feel;
 
 pub const KNOTS: usize = 7;
 pub const MOST: usize = 900_000;
-const PER_CLUMP: usize = 34;
 
 #[derive(Clone, Debug)]
 pub struct Want {
@@ -205,7 +204,8 @@ pub fn grow(g: Ground, want: Want, mat: &str) -> Result<Fur, String> {
     if sown.is_empty() || reins.is_empty() {
         return Err("No strand is left: the mask or the parts in clear cover the whole surface".into());
     }
-    let (clumps, herds) = ((sown.len() / PER_CLUMP).max(1), (sown.len() / (PER_CLUMP * 3)).max(1));
+    let tufts = |size: f64| ((spread.area / (size * want.length as f64).powi(2)) as usize).clamp(1, sown.len());
+    let (clumps, herds) = (tufts(0.25), tufts(0.5));
     let tree = |l: &[(Anchor, V3, Mark, u32)]| Kd::new(&l.iter().map(|x| d3(x.1)).collect::<Vec<_>>());
     let (by_rein, by_clump, by_herd) = (tree(&reins), tree(&sown[..clumps]), tree(&sown[..herds]));
     let roots = crate::par::rows(sown.len().div_ceil(RUN) as u32, &|r| (r as usize * RUN..((r as usize + 1) * RUN).min(sown.len())).map(|i| {

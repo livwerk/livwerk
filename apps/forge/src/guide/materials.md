@@ -18,7 +18,7 @@ rough   0 mirror, 0.5 satin, 1 chalk
 metal   0 or 1
 coat    0 to 1 clear lacquer: car paint, glazed ceramic
 sheen   soft edge highlight for cloth
-glow    "#rrggbb" or { color, power }
+glow    brightness, 30 is a light bulb; or "#rrggbb", { color, power }; help light
 each    { color: 0.1 } varies the color from piece to piece
 ```
 

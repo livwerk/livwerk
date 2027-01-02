@@ -5,7 +5,7 @@
   const FIRST = { ball: "radius", box: "size", lathe: "profile", plate: "outline", slab: "outline", limb: "path", tube: "path", ribbon: "path", loft: "sections", sheet: "lines", fill: "edges", words: "text", cloth: "size", panel: "base", dent: "base", press: "outline", fruit: "outline" };
   K.first = FIRST;
   const fits = (t, v) => {
-    if (t === "*" || v === undefined) return true;
+    if (t === "*" || v === undefined || K.ghost && (v === K.ghost || Number.isNaN(v))) return true;
     if (t === "n") return typeof v === "number" && Number.isFinite(v);
     if (t === "s") return typeof v === "string";
     if (t === "b") return typeof v === "boolean";
@@ -40,7 +40,7 @@
     return row[b.length];
   };
   const near = K.nearWord = (w, list) => {
-    const sorted = (s) => [...s.toLowerCase()].sort().join(""), [best] = list.map((x) => [sorted(w) === sorted(x) ? 1 : apart(w.toLowerCase(), x.toLowerCase()), x]).sort((a, b) => a[0] - b[0]);
+    const sorted = (s) => [...s.toLowerCase()].sort().join(""), [best] = list.map((x) => [sorted(w) === sorted(x) && [...w].filter((c, i) => c.toLowerCase() !== x[i].toLowerCase()).length < 3 ? 1 : apart(w.toLowerCase(), x.toLowerCase()), x]).sort((a, b) => a[0] - b[0]);
     return best && best[0] <= Math.max(1, Math.floor(w.length / 3)) ? best[1] : list.find((x) => x.length > 2 && (w.startsWith(x) || x.startsWith(w)));
   };
   K.like = (w, list) => { const l = near(w, list); return l && l !== w ? " (did you mean " + l + "?)" : ""; };
@@ -48,7 +48,7 @@
     const odd = Object.keys(o ?? {}).filter((k) => !list.includes(k));
     if (odd.length) throw new Error(who + " does not recognize " + odd.map((k) => k + K.like(k, list)).join(", ") + ". " + options);
   };
-  const NOTE = { r: "radius", h: "height", w: "width", t: "thick", color: "mat: { color }", colour: "mat: { color }", rough: "mat: { rough }", metal: "mat: { metal }", material: "mat", position: "use .at([x, y, z]) for placement", at: "use .at([x, y, z]) for placement", rotation: "use spin or lean when placing", segments: "segs", bevel: "round", points: "path or outline", thickness: "thick or depth", closed: "loop", smooth: "curve: true" };
+  const NOTE = { r: "radius", h: "height", w: "width", t: "thick", color: "mat: { color }", colour: "mat: { color }", rough: "mat: { rough }", metal: "mat: { metal }", glow: "mat: { glow }", sheen: "mat: { sheen }", alpha: "mat: { alpha }", glass: "of: \"glass\"", material: "mat", position: "use .at([x, y, z]) for placement", at: "use .at([x, y, z]) for placement", rotation: "use spin or lean when placing", segments: "segs", bevel: "round", points: "path or outline", thickness: "thick or depth", closed: "loop", smooth: "curve: true" };
   K.vet = (title, name, o, skip = []) => {
     const def = defs[title];
     if (!def) return;
