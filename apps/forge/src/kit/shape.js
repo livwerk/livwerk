@@ -10,9 +10,9 @@
     if (!felt.has(key)) felt.set(key, call("sculpt.probe", ask).hits);
     return felt.get(key);
   };
-  const vec = (x, who) => {
+  const vec = (x, who, what = "a number or [width, height, depth] in meters") => {
     const v = typeof x === "number" ? [x, x, x] : x;
-    if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error(who + " expects a number or [width, height, depth] in meters");
+    if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error(who + " expects " + what + ", got " + JSON.stringify(x));
     return v;
   };
   const list = (x) => (Array.isArray(x) ? x : [x]);
@@ -183,8 +183,12 @@
     return { at: V.mix(p[i], p[i + 1] ?? p[i], k), along: V.norm(V.sub(p[i + 1] ?? p[i], p[i])), r: r.length > 1 ? API.lerp(r[j], r[j + 1], q - j) : r[0] };
   };
 
+  K.points = (l, who) => l.forEach((p, i) => {
+    if (Array.isArray(p) && (p.length !== 3 || !p.every(Number.isFinite))) throw new Error(who + " point " + (i + 1) + " needs three numbers [x, y, z], got " + JSON.stringify(p));
+  });
   const pathOf = (piece, raw) => {
     let done = null;
+    K.points(raw, K.say(piece) + " path");
     piece.raw = raw;
     piece.resetPath = () => { done = null; };
     const pinned = raw.some((x) => !Array.isArray(x));
@@ -193,7 +197,7 @@
     piece.path = () => {
       if (done) return done;
       const pts = raw.map((x) => {
-        if (Array.isArray(x)) return vec(x, K.say(piece) + " path");
+        if (Array.isArray(x)) return x;
         const a = K.spot(x, "mid0");
         return a.find(piece.parent).p;
       });

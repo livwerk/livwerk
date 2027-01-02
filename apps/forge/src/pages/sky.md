@@ -11,6 +11,7 @@ const hut = box("hut", { size: [3, 2.4, 4], mat: { color: "#e6dfd2", rough: 0.9 
 render("architecture", { sky, look: hut, from: { left: 30, up: 6 } })
 ```
 
+Night: air({ night: true }), with moon and stars. Evening: air({ sun: { left: 60, up: 6 } }).
 In a film: shot(4, { sky, look: hut }). sky(false) keeps the light and hides the sky behind the scene. Do not combine sky with key: the sun is the key light.
 
 ## options: what each one does

@@ -141,6 +141,7 @@ async function hunt(ask: Work): Promise<string | null> {
     let left: string | null = null
     try {
       await script({ ...ask, render: undefined, cold: true }, () => undefined)
+      realm.run('end\n')
     } catch (error) {
       left = text(error)
     }

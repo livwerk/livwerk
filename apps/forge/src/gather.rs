@@ -80,6 +80,17 @@ fn first_use(now: &Core, word: &str) -> Option<String> {
     })
 }
 
+fn given(s: &str) -> Vec<String> {
+    let odd = |c: char| !c.is_alphanumeric() && c != '_';
+    let open = |t: &str| {
+        let mut deep = 0;
+        t.char_indices().rev().find(|(_, c)| { deep += match c { ')' => 1, '(' => -1, _ => 0 }; deep == 0 && (*c == '(' || odd(*c)) }).map_or(0, |x| x.0)
+    };
+    let takes = s.match_indices("=>").map(|(i, _)| s[..i].trim_end()).map(|t| &t[open(t)..]);
+    let named = [("const ", "="), ("let ", "=;"), ("function ", ")")].into_iter().flat_map(|(k, end)| s.split(k).skip(1).filter_map(move |t| t.split(|c| end.contains(c)).next()));
+    takes.chain(named).flat_map(|t| t.split(odd)).filter(|w| w.starts_with(|c: char| c.is_alphabetic() || c == '_')).map(str::to_string).collect()
+}
+
 impl Hunt {
     pub fn new(now: &Core, first: &str, most: u64) -> Option<Hunt> {
         let caught = now.libs.sources.keys().any(|p| std::fs::read_to_string(p).is_ok_and(|s| s.contains("catch")));
@@ -116,9 +127,10 @@ impl Hunt {
         }).collect();
         all.sort();
         let bare = |s: &str| s.split_once(": ").map_or(s, |x| x.1).split('“').map(|x| x.split_once('”').map_or(x, |y| y.1)).collect::<String>();
+        let plain = |s: &str| bare(s).chars().filter(|c| !matches!(c, '0'..='9' | '-' | '.')).collect::<String>();
         let mut once: Vec<(u32, String, Vec<u32>)> = Vec::new();
         for (row, text) in all {
-            match once.iter_mut().find(|x| bare(&x.1) == bare(&text)) {
+            match once.iter_mut().find(|x| if x.0 == row { plain(&x.1) == plain(&text) } else { bare(&x.1).chars().take(200).eq(bare(&text).chars().take(200)) }) {
                 Some(x) => if row != x.0 && !x.2.contains(&row) { x.2.push(row) },
                 None => once.push((row, text, Vec::new())),
             }
@@ -152,10 +164,7 @@ impl Hunt {
             (false, n, near, msg)
         } else if let Some((lead, rest)) = head.split_once(" is not defined") {
             let n = lead.rsplit(' ').next().unwrap_or_default();
-            let near = like(n, now.libs.sources.keys().filter_map(|p| std::fs::read_to_string(p).ok()).flat_map(|s| {
-                let l: Vec<&str> = s.split(|c: char| !c.is_alphanumeric() && c != '_').filter(|w| !w.is_empty()).collect();
-                l.windows(2).filter(|w| matches!(w[0], "const" | "let" | "function")).map(|w| w[1].to_string()).collect::<Vec<_>>()
-            }).collect());
+            let near = like(n, now.libs.sources.keys().filter_map(|p| std::fs::read_to_string(p).ok()).flat_map(|s| given(&s)).collect());
             let msg = format!("{n} is not defined{}", if rest.is_empty() { told(&near, n) } else { rest.into() });
             (false, n, near, msg)
         } else if let Some((on, n)) = head.strip_suffix(" is not a function").and_then(|x| x.rsplit_once('.')) {
