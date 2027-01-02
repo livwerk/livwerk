@@ -32,8 +32,8 @@ const eye = (s) => {
   ]
 }
 const eyes = [eye(1), eye(-1)]
-const lid = (s) => cap("lid", R * 1.13, R * 1.06, 0, 90, { color: "#934413", rough: 0.9 }).pin([s * 0.0195, 0.1162, 0.0392], { by: [0, 0, 0], lean: { back: 58 }, ...loose })
-const lids = [lid(1), lid(-1)]
+const lid = (name, out, back) => [1, -1].map((s) => cap(name, R * out, R * 1.005, 0, 90, { color: "#b0501c", rough: 0.9 }).pin([s * 0.0195, 0.1162, 0.0392], { by: [0, 0, 0], lean: { back }, ...loose }))
+const lids = lid("lid", 1.06, 58), unders = lid("under lid", 1.03, 140)
 
 const upper = limb("upper beak", { path: [[0, 0.1085, 0.042], [0, 0.1086, 0.053], [0, 0.1052, 0.0628]], radius: [0.0082, 0.0062, 0.0012], flat: 0.75, mat: horn, ...loose })
 const lower = limb("lower beak", { path: [[0, 0.1032, 0.042], [0, 0.1018, 0.05], [0, 0.1022, 0.0568]], radius: [0.0061, 0.0046, 0.001], flat: 0.6, mat: horn, ...loose })
@@ -53,7 +53,7 @@ const ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 const near = (p, to, r) => 1 - ramp(r * 0.4, r, Math.hypot(Math.abs(p[0]) - to[0], p[1] - to[1], p[2] - to[2]))
 const down = fur(body, {
   name: "down", length: 0.0135, color: root, tip, fluff, comb: [0, -0.8, -0.35], lean: 0.45, clump: 0.3, frizz: 0.45, vary: 0.4, gap: 0.0004, seed: 4,
-  clear: [...eyes.map((e) => e[3]), ...lids, upper, lower, ...feet],
+  clear: [...eyes.map((e) => e[3]), upper, lower, ...feet],
   long: ({ at }) => 1 + 1.2 * near(at, [0, 0.147, 0.002], 0.014) - 0.45 * near(at, [0, 0.111, 0.05], 0.03),
   paint({ at, to }) {
     const bib = ramp(0.05, 0.75, to[2] - 0.35 * Math.abs(to[0]) + 0.15) * (1 - ramp(0.066, 0.118, at[1])), face = 0.55 * near(at, [0.008, 0.111, 0.05], 0.026)
@@ -63,10 +63,13 @@ const down = fur(body, {
 })
 const quills = { color: blend(root, "#7a3408", 0.35), tip: blend(tip, "#e8832a", 0.5), lean: 0.85, fluff: 0.3 * fluff + 0.1, clump: 0.55, vary: 0.35 }
 const plumes = wings.map((w, i) => fur(w, { ...quills, name: "plumes", length: 0.017, comb: [0, -0.35, -1], seed: 7 + i }))
-const fuzz = lids.map((l, i) => fur(l, { name: "lid fuzz", length: 0.0017, color: blend(root, tip, 0.25), tip: blend(root, tip, 0.6), lean: 0.8, fluff: 0.3, clump: 0.3, seed: 11 + i, mask: ({ at }) => (Math.hypot(...at) > R * 1.1 ? 1 : 0) }))
+const fuzz = lids.map((l, i) => fur(l, {
+  name: "lid fuzz", length: 0.0055, color: blend(root, "#e8603a", 0.3), tip: blend(tip, "#ff7a3c", 0.5), density: 3600, fluff: 0.5, lean: 0.6, clump: 0.08, frizz: 0.45, vary: 0.4, seed: 11 + i,
+  comb: [0, 0.3, 1], mask: ({ at }) => (Math.hypot(...at) > R * 1.02 && at[1] > R * 0.07 ? 1 : 0), long: ({ at }) => 0.5 + 0.5 * ramp(0.1, 0.7, at[1] / R),
+}))
 const fan = fur(tail, { ...quills, name: "tail fan", length: 0.022, comb: [0, 0.3, -1], lean: 0.7, seed: 9 })
 
-export const bird = group("bird", [body, ...eyes.flat(), ...lids, upper, lower, ...wings, tail, ...feet, down, ...plumes, ...fuzz, fan])
+export const bird = group("bird", [body, ...eyes.flat(), ...lids, ...unders, upper, lower, ...wings, tail, ...feet, down, ...plumes, ...fuzz, fan])
 const side = (n, s, i) => ({
   ["wing" + n]: { on: "chest", at: [s * 0.045, 0.084, 0.006], to: [s * 0.05, 0.046, -0.024], hold: wings[i] },
   ["leg" + n]: { on: "hips", at: [s * 0.018, 0.036, 0.004] },
@@ -76,7 +79,7 @@ const side = (n, s, i) => ({
 rig(bird, {
   hips: { at: [0, 0.046, -0.004] },
   chest: { on: "hips", at: [0, 0.07, 0], to: [0, 0.09, 0.004] },
-  head: { on: "chest", at: [0, 0.094, 0.007], to: [0, 0.145, 0.012], hold: eyes.flat() },
+  head: { on: "chest", at: [0, 0.094, 0.007], to: [0, 0.145, 0.012], hold: [...eyes.flat(), ...unders] },
   beak: { on: "head", at: [0, 0.1065, 0.038], to: [0, 0.1038, 0.0615], hold: upper },
   jaw: { on: "head", at: [0, 0.1045, 0.04], to: [0, 0.102, 0.057], hold: lower },
   tail1: { on: "hips", at: [0, 0.05, -0.04], to: [0, 0.056, -0.085], hold: tail },
@@ -85,7 +88,10 @@ rig(bird, {
 bird.sway(["tail1", "wingL", "wingR"], { beat: 3.4 })
 
 const many = (n, gap, at, move) => Array.from({ length: n }, (_, i) => move(at + i * gap))
-export const lidded = (at, amount = 1, hold = 0.03, time = 0.07) => pose(bird, { lidL: { front: 140 * amount }, lidR: { front: 140 * amount } }, { at, for: time, hold })
+export const lidded = (at, amount = 1, hold = 0.03, time = 0.07) => {
+  const front = Math.min(108, 140 * amount)
+  return pose(bird, { lidL: { front }, lidR: { front } }, { at, for: time, hold })
+}
 export const blink = (at, times = 1) => many(times, 0.26, at, (t) => lidded(t))
 export const fluffUp = (at, long = 0.8) => { bird.shake({ at, for: long, deg: 22 }); lidded(at, 0.9, long - 0.12) }
 export const shakeOff = (at, long = 0.9) => {
