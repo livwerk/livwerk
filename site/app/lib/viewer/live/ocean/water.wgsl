@@ -206,7 +206,7 @@ fn sea_caustic(p: vec3f, level: f32, sun: vec3f, tide: texture_2d_array<f32>, wr
     return mix(1.0, c * 0.86, smoothstep(0.02, 0.5, d)) * mix(1.0, 0.55, smoothstep(6.0, 40.0, d));
 }
 
-fn sea_dive(color: vec4f, spot: vec3f, eye: vec3f, level: f32, absorb: vec3f, tint: vec3f, sun: vec3f, beam: vec3f, zenith: vec3f, far: f32, jitter: f32, tide: texture_2d_array<f32>, wrap: sampler, sizes: vec3f) -> vec4f {
+fn sea_dive(color: vec4f, spot: vec3f, eye: vec3f, level: f32, absorb: vec3f, tint: vec3f, sun: vec3f, beam: vec3f, zenith: vec3f, far: f32, jitter: f32, time: f32) -> vec4f {
     let v = spot - eye;
     let d = v / max(length(v), 1e-4);
     var path = min(length(v), far);
@@ -218,21 +218,18 @@ fn sea_dive(color: vec4f, spot: vec3f, eye: vec3f, level: f32, absorb: vec3f, ti
     let phase = (1.0 - g * g) / pow(1.0 + g * g + 2.0 * g * dot(d, bent), 1.5) * 0.3;
     let body = tint / max(max(tint.r, tint.g), max(tint.b, 0.01)) * 0.2 + tint * 0.6;
     let look = exp(-absorb * deep * 0.5) * (0.8 + 0.6 * d.y);
-    var shaft = 0.0;
-    var total = 0.0;
-    let reach = min(path, 26.0);
-    for (var i = 0; i < 14; i++) {
-        let t = reach * (f32(i) + jitter) / 14.0;
+    var rays = 0.0;
+    let reach = min(path, 34.0);
+    for (var i = 0; i < 16; i++) {
+        let t = reach * (f32(i) + jitter) / 16.0;
         let p = eye + d * t;
         let down = max(level - p.y, 0.0);
         let q = p.xz + bent.xz / bent.y * down;
-        let s = textureSampleLevel(tide, wrap, q / sizes.y * 0.8, 4, 3.5).xy + textureSampleLevel(tide, wrap, q / sizes.x * 2.1, 3, 2.5).xy * 1.4;
-        let w = exp(-absorb.b * t) * exp(-down * absorb.g * 0.4);
-        shaft += smoothstep(0.0, 0.16, s.x + s.y) * w;
-        total += w;
+        let s = sea_noise(q * 0.16 + vec2f(time * 0.05, 0.0)) * 0.6 + sea_noise(q * 0.47 - vec2f(0.0, time * 0.11)) * 0.4;
+        rays += smoothstep(0.56, 0.8, s) * exp(-absorb.b * t - down * absorb.g * 0.25);
     }
-    let rays = shaft / max(total, 1e-3);
-    let light = body * (zenith * 1.5 + beam * max(sun.y, 0.0) * (0.1 + phase * (0.08 + 5.5 * rays * rays))) * look;
+    rays *= reach / 34.0 / 16.0;
+    let light = body * (zenith * 1.5 + beam * max(sun.y, 0.0) * (0.08 + phase * 0.05 + (0.6 + phase) * 4.0 * rays)) * look;
     return vec4f(color.rgb * gone + light * (1.0 - gone), color.a);
 }
 
