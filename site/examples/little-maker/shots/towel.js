@@ -43,7 +43,7 @@ export const cocoon = {
     const at = [cx - 0.06, 0, cz + 0.02], bird = Bird({ at, spin: 6 }), sheet = Sheet([at[0], 0.2, at[2]], 0.44)
     const hand = box("runner", { size: 0.004, mat: velvet }).center([at[0], 0.2, at[2] + 0.12], { float: true, through: true })
     go(sheet, { cloth: true, pin: { spot: [at[0], 0.2, at[2] + 0.12], by: hand, from: t + 0.5, until: 9 } })
-    keys(hand, { to: [[0, { up: 0 }], [t, { down: 0.1, front: 0.01 }], [t + 0.5, { down: 0.1, front: 0.01 }], [t + 0.64, { up: 0.03, back: 0.08 }], [t + 0.82, { down: 0.05, back: 0.19 }], [t + 1.9, { down: 0.06, back: 0.19 }]] })
+    keys(hand, { to: [[0, { up: 0 }], [t, { down: 0.1, front: 0.01 }], [t + 0.5, { down: 0.1, front: 0.01 }], [t + 0.64, { up: 0.03, back: 0.08 }], [t + 0.82, { down: 0.02, back: 0.2 }], [t + 1.3, { down: 0.02, back: 0.2 }], [t + 1.5, { down: 0.1, back: 0.24 }]] })
     keys(bird, { stretch: [[0, 0.78], [t, 0.78], [t + 0.14, 0.9], [t + 0.28, 0.76], [t + 0.42, 0.92], [t + 0.54, 0.72], [t + 0.68, 1.12], [t + 0.84, 1]], lean: [[t, { left: 0 }], [t + 0.14, { left: 12 }], [t + 0.32, { left: -12 }], [t + 0.5, { left: 0 }]] })
     bird.shake({ at: t + 0.9, for: 0.4, deg: 18 })
     bird.blink({ at: t + 1.38 })
@@ -55,7 +55,7 @@ export const cocoon = {
 export const idea = {
   name: "idea", secs: 1.2,
   play() {
-    Scene({ glass: false, drape: false })
+    Scene({ glass: false, drape: false, lamps: false })
     NoBird()
     return { look: [0, 0.42, 0], eye: [-0.2, 0.2, 0.66], lens: 46, to: { look: [0, 0.57, 0], eye: [-0.2, 0.3, 0.6] }, ease: "inout", sky: MORNING }
   },

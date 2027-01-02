@@ -40,11 +40,11 @@ export const hole = {
     Props()
     Works()
     Drape()
-    const bird = Bird({ at: [-0.33, 0.1, 0.17], spin: 125 })
-    livwerk.light.set({ name: "socket_light", position: [-0.02, 0.5, 0.35], radius: 0.01, range: 1.5, color: [1, 0.86, 0.6], intensity: 0.5, cone: 9, target: [-0.075, 0.257, 0.01] })
+    const bird = Bird({ at: [-0.236, 0.105, 0.18], spin: 130 })
+    livwerk.light.set({ name: "socket_light", position: [-0.02, 0.5, 0.35], radius: 0.01, range: 1.5, color: [1, 0.86, 0.6], intensity: 2.2, cone: 13, target: [-0.075, 0.257, 0.01] })
     keys("socket_light", { power: [[0, 0.2], [0.5, 0.2], [0.8, 1.6], [1.5, 1.1]] })
-    bird.tilt({ at: 0.55, to: "right", hold: 1.2 })
-    return { look: [-0.115, 0.24, 0], eye: [-0.3, 0.33, 0.72], lens: 50, to: { look: [-0.1, 0.247, 0], eye: [-0.27, 0.32, 0.64] }, ease: "inout", sky: MORNING }
+    bird.tilt({ at: 0.55, to: "right", hold: 1.2, deg: 30 })
+    return { look: [-0.1, 0.25, 0], eye: [-0.29, 0.31, 0.66], lens: 62, to: { look: [-0.09, 0.253, 0], eye: [-0.26, 0.3, 0.58] }, ease: "inout", sky: MORNING }
   },
 }
 

@@ -5,8 +5,9 @@ import { run } from "../../astronomical-clock/packages/clockwork/run.js"
 
 const stand = PLACE.show
 
-export function Scene({ secs = 12, glass = true, full = true, drape = true, crate = true } = {}) {
-  const { table } = Room()
+export function Scene({ secs = 12, glass = true, full = true, drape = true, crate = true, lamps = true } = {}) {
+  const { table, lights } = Room()
+  if (!lamps) keys(lights, { hide: [[0, 1]] })
   Props({ box: crate })
   if (drape) Drape()
   const clock = Works({ complete: true })
@@ -48,7 +49,7 @@ export const splash = {
   name: "splash", secs: 1, shutter: 0.2,
   play() {
     const { glass, table } = Scene({ full: false }), bird = Bird({ at: stand, spin: 24, wet: { at: 0.2, soak: 0.2 } })
-    tip(glass, -0.55, 92)
+    tip(glass, -0.86, 92)
     wet(table, { dry: 20 })
     burst([0.34, 0.235, 0.095], { at: 0.02, volume: 0.17, speed: 1.75, spread: 0.1, fine: 0.7, dir: { right: 0.72, front: 0.62, up: 0.5 } })
     bird.lookAt([0.32, 0.26, 0.15], { at: 0, for: 0.05, hold: 0.2 })
@@ -66,7 +67,6 @@ export const soaked = {
     WET(stand)
     keys(bird, { stretch: [[0, 0.88], [1.15, 0.86], [1.3, 1]] })
     bird.droop(0, 1.2)
-    bird.blink({ at: 0.55 })
     bird.shakeOff(1.22, 0.9)
     bird.flap(1.25, 5, 50)
     return { look: [stand[0], 0.1, stand[2]], eye: [stand[0] + 0.02, 0.115, stand[2] + 0.5], lens: 66, f: 4, to: { eye: [stand[0] + 0.02, 0.112, stand[2] + 0.43] }, sky: MORNING }
