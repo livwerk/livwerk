@@ -73,6 +73,11 @@ export class LiveStage {
     return !!this.player
   }
 
+  at(hour: number) {
+    this.live.hour = hour
+    this.live.touch()
+  }
+
   get moment() {
     return { time: this.player?.time ?? 0, secs: this.player?.secs ?? 0 }
   }

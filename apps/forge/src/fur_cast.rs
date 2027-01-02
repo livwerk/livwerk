@@ -65,7 +65,7 @@ pub fn skin(st: &Stage, f: &Fur, shapes: &Shapes, at: &dyn Fn(&str) -> Xf) -> Ve
 }
 
 pub fn coats(st: &Stage, l: &[Worn], shapes: &Shapes, at: &dyn Fn(&str) -> Xf, t: f32) -> Vec<Coat> {
-    l.iter().map(|w| w.fur.coat(&skin(st, &w.fur, shapes, at), t, &w.level, (w.mat, w.obj))).collect()
+    l.iter().map(|w| w.fur.coat(&skin(st, &w.fur, shapes, at), t, &w.level, (w.mat, w.obj), &w.fur.soak.as_ref().map_or_else(Vec::new, |s| s.at(t)))).collect()
 }
 
 pub fn tell(l: &[Worn], list: &[String]) -> engine_api::Value {

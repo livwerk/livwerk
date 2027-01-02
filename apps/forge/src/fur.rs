@@ -75,6 +75,7 @@ pub struct Fur {
     pub clumps: usize,
     pub herds: usize,
     pub sway: Option<std::sync::Arc<crate::fur_sway::Sway>>,
+    pub soak: Option<std::sync::Arc<crate::fur_soak::Soak>>,
 }
 
 pub fn d3(p: V3) -> [f64; 3] {
@@ -202,7 +203,7 @@ pub fn grow(g: Ground, want: Want, mat: &str) -> Result<Fur, String> {
     if sown.is_empty() || reins.is_empty() {
         return Err("No strand is left: the mask or the parts in clear cover the whole surface".into());
     }
-    let (clumps, herds) = ((sown.len() / PER_CLUMP).max(1), (sown.len() / (PER_CLUMP * 7)).max(1));
+    let (clumps, herds) = ((sown.len() / PER_CLUMP).max(1), (sown.len() / (PER_CLUMP * 3)).max(1));
     let tree = |l: &[(Anchor, V3, Mark, u32)]| Kd::new(&l.iter().map(|x| d3(x.1)).collect::<Vec<_>>());
     let (by_rein, by_clump, by_herd) = (tree(&reins), tree(&sown[..clumps]), tree(&sown[..herds]));
     let roots = crate::par::rows(sown.len().div_ceil(RUN) as u32, &|r| (r as usize * RUN..((r as usize + 1) * RUN).min(sown.len())).map(|i| {
@@ -223,7 +224,7 @@ pub fn grow(g: Ground, want: Want, mat: &str) -> Result<Fur, String> {
         Guide { long: m.long, comb: [dot(want.comb, s.x), dot(want.comb, s.y)] }
     }).collect();
     let of = |l: &[(Anchor, V3, Mark, u32)]| Ride::on(&g.rest, l.iter().map(|x| x.0).collect());
-    Ok(Fur { on: g.on, mat: mat.into(), ride: of(&sown), reins: of(&reins), roots, guides, clumps, herds, want, rest: g.rest, sway: None })
+    Ok(Fur { on: g.on, mat: mat.into(), ride: of(&sown), reins: of(&reins), roots, guides, clumps, herds, want, rest: g.rest, sway: None, soak: None })
 }
 
 impl Fur {
