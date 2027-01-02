@@ -23,7 +23,7 @@ const BOX = (() => {
 })()
 
 const BALL = (() => {
-  const rows = 6, cols = 10, pos = [[0, -1, 0]], tris = []
+  const rows = 4, cols = 7, pos = [[0, -1, 0]], tris = []
   for (let i = 1; i < rows; i++) for (let k = 0; k < cols; k++) { const a = (Math.PI * i) / rows, b = (2 * Math.PI * k) / cols; pos.push([Math.sin(a) * Math.sin(b), -Math.cos(a), Math.sin(a) * Math.cos(b)]) }
   const top = pos.push([0, 1, 0]) - 1, at = (i, k) => 1 + (i - 1) * cols + (k % cols)
   for (let k = 0; k < cols; k++) {
