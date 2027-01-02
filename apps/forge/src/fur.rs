@@ -214,7 +214,7 @@ pub fn grow(g: Ground, want: Want, mat: &str) -> Result<Fur, String> {
         let clump = if i < clumps { i as u32 } else { by_clump.knn(d3(*p), 1)[0].1 };
         let patch = 0.5 + 0.5 * noise::fbm(mul(*p, 1.0 / (want.length * 2.5)), 2, 2.0, 0.5, want.seed);
         let swell = 1.0 + 0.5 * want.ruffle * noise::fbm(mul(*p, 0.3 / want.length), 2, 2.0, 0.5, want.seed ^ 0x35);
-        let wisp = if at(0) > 0.95 { 1.18 + 1.1 * want.wisps * at(0x40) } else { 1.0 };
+        let wisp = if at(0) > 0.965 { 1.18 + 1.5 * want.wisps * at(0x40) } else { 1.0 };
         let long = m.long * swell * (1.0 - want.vary * (0.65 * at(1).powf(1.6) + 0.35 * patch)) * wisp;
         let lit = 1.0 + want.shade * (0.9 * (at(2) - 0.5) + 0.8 * (rnd(want.seed ^ 0x99, clump) - 0.5) + 0.5 * (patch - 0.5));
         let warm = want.shade * 0.25 * (at(3) - 0.5);

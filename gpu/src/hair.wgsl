@@ -176,8 +176,9 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) many:
     let own = min(q.clump * (0.45 + 1.1 * rnd(q.seed ^ 0xa3u, c)), 0.97);
     let free = select(1.0, 0.15, rnd(q.seed ^ 0xa4u, k) > 0.95);
     gather((q.herds + c) * n, roots[k].long, roots[c].long, vec2f(own * free, 1.15), vec2f(0.88 * min(damp * 2.2, 1.0) * (free + (1.0 - free) * damp), 2.6 - 2.25 * damp));
+    let slim = min(1.0, 1.4 / (roots[k].long * roots[k].long));
     for (var j = 0u; j < n; j++) {
-        pts[q.first + k * n + j] = vec4f(line[j], q.half * (1.0 - q.taper * (1.0 - 0.7 * damp) * up(f32(j) / f32(n - 1u), 1.6)));
+        pts[q.first + k * n + j] = vec4f(line[j], q.half * slim * (1.0 - q.taper * (1.0 - 0.7 * damp) * up(f32(j) / f32(n - 1u), 1.6)));
     }
     let old = tint[q.tint + k];
     tint[q.tint + k] = vec2u(old.x, (old.y & 0xffffffu) | u32(damp * 255.0) << 24u);

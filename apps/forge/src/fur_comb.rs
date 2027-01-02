@@ -173,7 +173,7 @@ impl Fur {
                 let own = (w.clump * (0.45 + 1.1 * rnd(w.seed ^ 0xa3, r.clump))).min(0.97);
                 let free = if rnd(w.seed ^ 0xa4, k as u32) > 0.95 { 0.15 } else { 1.0 };
                 c.gather(&mut l, r, (&lead[h * n..(h + 1) * n], &self.roots[h]), (own * free, 1.15), (0.88 * (wet * 2.2).min(1.0) * (free + (1.0 - free) * wet), 2.6 - 2.25 * wet));
-                out.extend(l.iter().zip(&thin).map(|(p, s)| [p[0], p[1], p[2], half * (1.0 - s * (1.0 - 0.7 * wet))]));
+                out.extend(l.iter().zip(&thin).map(|(p, s)| [p[0], p[1], p[2], half * (1.4 / (r.long * r.long)).min(1.0) * (1.0 - s * (1.0 - 0.7 * wet))]));
             }
             out
         }).concat();
