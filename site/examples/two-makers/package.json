@@ -1,6 +1,6 @@
 {
   "name": "two-makers",
   "private": true,
-  "workspaces": ["packages/*"],
+  "workspaces": ["../platform-shelter/packages/*"],
   "livwerk": { "entry": "./main.livwerk.js" }
 }
