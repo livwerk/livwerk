@@ -20,6 +20,8 @@ pub struct Want {
     pub frizz: f32,
     pub curl: f32,
     pub clump: f32,
+    pub wisps: f32,
+    pub ruffle: f32,
     pub lean: f32,
     pub droop: f32,
     pub comb: V3,
@@ -211,8 +213,9 @@ pub fn grow(g: Ground, want: Want, mat: &str) -> Result<Fur, String> {
         let at = |j: u32| rnd(want.seed ^ 0x2f1, k * 4 + j);
         let clump = if i < clumps { i as u32 } else { by_clump.knn(d3(*p), 1)[0].1 };
         let patch = 0.5 + 0.5 * noise::fbm(mul(*p, 1.0 / (want.length * 2.5)), 2, 2.0, 0.5, want.seed);
-        let stray = at(0) > 0.965;
-        let long = m.long * (1.0 - want.vary * (0.65 * at(1).powf(1.6) + 0.35 * patch)) * if stray { 1.18 } else { 1.0 };
+        let swell = 1.0 + 0.5 * want.ruffle * noise::fbm(mul(*p, 0.3 / want.length), 2, 2.0, 0.5, want.seed ^ 0x35);
+        let wisp = if at(0) > 0.95 { 1.18 + 1.1 * want.wisps * at(0x40) } else { 1.0 };
+        let long = m.long * swell * (1.0 - want.vary * (0.65 * at(1).powf(1.6) + 0.35 * patch)) * wisp;
         let lit = 1.0 + want.shade * (0.9 * (at(2) - 0.5) + 0.8 * (rnd(want.seed ^ 0x99, clump) - 0.5) + 0.5 * (patch - 0.5));
         let warm = want.shade * 0.25 * (at(3) - 0.5);
         let tone = |c: V3| engine_core_trace::coat::code([c[0] * lit * (1.0 + warm), c[1] * lit, c[2] * lit * (1.0 - warm)]);
@@ -221,7 +224,8 @@ pub fn grow(g: Ground, want: Want, mat: &str) -> Result<Fur, String> {
     }).collect::<Vec<Root>>()).into_iter().flatten().collect();
     let guides = reins.iter().map(|(a, _, m, _)| {
         let s = bare.seat(a, &g.rest.pos, &nrm);
-        Guide { long: m.long, comb: [dot(want.comb, s.x), dot(want.comb, s.y)] }
+        let stir = |k: u32| 1.3 * want.ruffle * noise::fbm(mul(s.t, 0.35 / want.length), 2, 2.0, 0.5, want.seed ^ k);
+        Guide { long: m.long, comb: [dot(want.comb, s.x) + stir(0x61), dot(want.comb, s.y) + stir(0x62)] }
     }).collect();
     let of = |l: &[(Anchor, V3, Mark, u32)]| Ride::on(&g.rest, l.iter().map(|x| x.0).collect());
     Ok(Fur { on: g.on, mat: mat.into(), ride: of(&sown), reins: of(&reins), roots, guides, clumps, herds, want, rest: g.rest, sway: None, soak: None })
