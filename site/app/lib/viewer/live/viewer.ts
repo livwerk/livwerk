@@ -29,6 +29,7 @@ export class LiveStage {
   private view = ''
   private replan?: ReturnType<typeof setTimeout>
   private epoch = 0
+  private air?: string
   private falls?: Falls
 
   constructor(host: HTMLElement, device: GPUDevice, private describe: (box?: T.Box3, weather?: Weather | null) => Setting, failed: (cause: unknown) => void) {
@@ -227,8 +228,9 @@ export class LiveStage {
     live.blocks.remove('model')
     const kept = old ? reuse(old, model) : new Set<T.Object3D>()
     this.model = model
-    const [was, now] = [old, model].map(m => JSON.stringify(m?.root.userData.livwerk?.air))
-    if (!old || fresh || was !== now) {
+    const air = JSON.stringify(model.root.userData.livwerk?.air)
+    if (!old || fresh || air !== this.air) {
+      this.air = air
       if (fresh) this.settings = { scope: 'All', anchor: '', radius: 1, detail: 'Full' }
       this.refresh()
     }
