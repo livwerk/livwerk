@@ -6,6 +6,7 @@ export const brand = {
   entry: 'main.livwerk.js',
   lock: 'livwerk.lock',
   site: 'https://livwerk.org',
+  repo: 'https://github.com/livwerk/livwerk',
   titleSuffix: 'Livwerk',
 }
 
