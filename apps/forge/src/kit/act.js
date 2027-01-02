@@ -39,8 +39,7 @@
       K.drop(list, later);
       return who;
     }
-    const odd = Object.keys(o).find((k) => !KEYS.includes(k));
-    if (odd) K.known(o, KEYS, "go");
+    K.known(o, KEYS, "go");
     list.forEach((p, i) => {
       const at = (o.at ?? 0) + K.since + i * (o.stagger ?? 0), len = o.for ?? (o.pop || o.hide ? 0.45 : o.every ? Infinity : 1), say = K.say(p) + " go";
       if (!Number.isFinite(at) || !(len > 0)) throw new Error("go at, for and stagger must be seconds (for must be positive)");

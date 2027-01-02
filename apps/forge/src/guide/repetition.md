@@ -1,3 +1,4 @@
+<!-- repeat; kit repeat; loop; array; the same thing many times; four legs -->
 # Repetition
 
 ```
@@ -11,6 +12,7 @@ scatter({ count, seed, radius }, (at, i) => …)  random, kept apart
 Return the piece. `at` holds placement options, not coordinates: `.on(top, at)` or `{ ...at, sink: 0.002 }`. `radius`: meters or a percentage of the target.
 
 ## circle: around and scatter on a surface
+<!-- ring; petals; spokes; scatter randomly -->
 
 ```js
 import { around, ball, box, cyl, rand, scatter } from "livwerk"
@@ -24,6 +26,7 @@ scatter({ count: 20, seed: 5, radius: "60%" }, (at, i) =>
 No surface to stand on: `[r * sind(deg), y, r * cosd(deg)]`.
 
 ## rails: spindles between two paths
+<!-- railing; spindles; fence; ladder -->
 
 ```js
 import { box, look, row, tube } from "livwerk"
@@ -38,6 +41,7 @@ row({ count: 11, between: [[sill.top.slide({ right: 0.28 }), sill.top.slide({ le
 Each path is `[start, end]` or a long piece. Both must run the same way.
 
 ## surface: spirals, rings and edges on a piece
+<!-- spiral; along an edge; lights around a tree -->
 
 ```js
 import { along, ball, lathe } from "livwerk"
@@ -50,6 +54,7 @@ along(tree, { path: "spiral", turns: 5, count: 60, offset: 0.008 }, (at, i) =>
 `path`: `"spiral"`, `"ring"`, `"edge"` or a list of points. Give `count` or `spacing`.
 
 ## crowd: hundreds to thousands of copies
+<!-- thousands of copies; field; forest; lawn of grass; audience -->
 
 Stores the geometry once and places instances. Use it from about a hundred copies.
 

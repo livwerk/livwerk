@@ -5,7 +5,6 @@
   const SUN = ["left", "right", "up", "down", "front", "back", "power", "tint"], CLOUDS = ["cover", "base", "height", "size", "density", "fray", "veil", "seed"], FOG = ["density", "base", "height", "patch"];
   const SEA = ["level", "height", "length", "chop", "foam", "tint", "clarity", "seed", "fish", "mantas"];
   const CLEAR = { cover: 0.38, base: 900, height: 1100, size: 2400, density: 1, fray: 0.35, veil: 0.35, seed: 0 }, MIST = { density: 0, base: 0, height: 12, patch: 0.5 };
-  const say = (o, keys, who) => { const odd = Object.keys(o).find((k) => !keys.includes(k)); if (odd) throw new Error(who + " does not recognize " + odd + ". Options: " + keys.join(", ")); };
   const num = (v, d, lo, hi, who) => {
     if (v === undefined) return d;
     if (!Number.isFinite(v) || v < lo || v > hi) throw new Error(who + " must be a number from " + lo + " to " + hi + ", got " + K.lit(v));
@@ -13,7 +12,7 @@
   };
   const group = (v, first, base, keys, who, caps = {}) => {
     const o = typeof v === "number" ? { [first]: v } : v ?? {};
-    say(o, keys, who);
+    K.known(o, keys, who);
     return Object.fromEntries(Object.entries(base).map(([k, d]) => [k, num(o[k], d, ...(caps[k] ?? [0, 1e5]), who + " " + k)]));
   };
   const hue = (c, who) => {
@@ -28,7 +27,7 @@
   };
   const aim = (sun, night, hour, rain) => {
     const { power, tint, ...way } = sun ?? {};
-    say(sun ?? {}, SUN, "air sun");
+    K.known(sun ?? {}, SUN, "air sun");
     const [azimuth, up] = Object.keys(way).length ? K.angles(way) : hour !== undefined ? clock(hour) : night ? [-40, 42] : [35, 38];
     return { azimuth, up, power: num(power, (night ? 0.5 : 5) * (1 - 0.6 * rain), 0, 100, "air sun power"), tint: tint === undefined ? (night ? [0.62, 0.76, 1] : [1, 1, 1]) : hue(tint, "air sun tint") };
   };
@@ -45,12 +44,12 @@
   };
   const read = (o) => {
     if (!K.isPlain(o)) throw new Error("air expects named settings: air({ sun: { left: 35, up: 30 }, clouds: 0.4, wind: { left: 4 } })");
-    say(o, TOP, "air");
+    K.known(o, TOP, "air");
     const night = !!o.night, rain = num(o.rain, 0, 0, 1, "air rain"), hour = num(o.hour, undefined, 0, 24, "air hour"), sun = aim(o.sun, night, hour, rain);
     if (o.wind !== undefined) API.wind(o.wind, K.air?.gust);
     const blow = K.air?.wind ?? [-3.8, 0, -1.4], speed = Math.hypot(blow[0], blow[2]);
     const sea = o.sea === undefined || o.sea === false ? null : typeof o.sea === "number" ? { level: o.sea } : o.sea === true ? {} : o.sea;
-    if (sea) say(sea, SEA, "air sea");
+    if (sea) K.known(sea, SEA, "air sea");
     const room = o.inside;
     if (room !== undefined && ![room?.at, room?.size].every((v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))) throw new Error("air inside is the box of a building: { at: [x, y, z] of the middle of its floor, size: [width, height, depth] }");
     return {

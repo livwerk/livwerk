@@ -1,3 +1,4 @@
+<!-- rope; chain; swing; string; hang from a rope; cut a rope -->
 # Ropes: ropes and chains that hang, swing and can be cut
 
 ```js

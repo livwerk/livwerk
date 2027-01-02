@@ -1,3 +1,4 @@
+<!-- characters; person; animal; bones; skeleton; rig; puppet -->
 # Characters: bones, clips, poses, faces
 
 
@@ -16,6 +17,7 @@ shot(2, { look: worm, frame: "full" })
 ```
 
 ## play: clips, layers, poses, faces
+<!-- walk; run; dance; expression -->
 
 ```
 play(hero, "walk", { at, for, loop: true | 3, speed, fade: 0.25, hold })     the next play fades over this one
@@ -31,6 +33,7 @@ face(hero, { smile: 1 }, { at, for })                  shapes from livwerk.shape
 - Walking in place: move the piece with go at the speed clip.gait returns.
 
 ## act: look, reach, grab, wave, blink, jump, sway
+<!-- look at; reach for; wave; smile; blink -->
 
 ```
 hero.lookAt(cup, { at: 0.5, hold: 2 })         head and neck turn, bones called eye… first; most: 70 degrees

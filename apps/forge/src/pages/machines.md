@@ -1,3 +1,4 @@
+<!-- gears; wheel; wheels; axle; drives; clockwork; something that turns -->
 # Machines: wheels, axles, gear trains
 
 `.hinge("axis")` turns a piece around its own axis without end. `.drives` links two of them; only the first is moved.

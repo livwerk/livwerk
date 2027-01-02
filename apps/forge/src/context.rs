@@ -2,11 +2,12 @@ use engine_api::{ApiError, Registry};
 use std::collections::BTreeMap;
 
 pub const TASKS: &[(&str, &[&str], u32)] = &[
-    ("simple object", &["guide", "ball box cyl .on"], 1000),
-    ("furniture with doors", &["guide", "placement", "joints hinge"], 1500),
-    ("remix a package", &["guide", "parts", "packages use", "parts derive"], 1600),
-    ("organic figure", &["guide", "booleans blend", "sculpt"], 1600),
-    ("product for the web", &["guide", "materials basic glass", "export files budget", ".state .toggle .onClick"], 1800),
+    ("simple object", &["guide"], 1250),
+    ("short film", &["guide", "matter moves"], 1550),
+    ("furniture with doors", &["guide", "joints hinge"], 1650),
+    ("remix a package", &["guide", "packages use", "parts derive"], 1700),
+    ("organic figure", &["guide", "booleans blend", "sculpt"], 1950),
+    ("product for the web", &["guide", "materials basic glass", "export files budget", ".state .toggle .onClick"], 1850),
 ];
 const LAST: &str = include_str!("pages/baseline.txt");
 
@@ -23,6 +24,13 @@ pub const fn measure(s: &str) -> (u32, u32) {
     let (b, mut i, mut sum, mut from, mut most) = (s.as_bytes(), 0, 0u32, 0u32, 0u32);
     while i < b.len() {
         let c = b[i];
+        if c == b'<' && i + 1 < b.len() && b[i + 1] == b'!' {
+            while i < b.len() && b[i] != b'\n' {
+                i += 1;
+            }
+            i += 1;
+            continue;
+        }
         if c == b'#' && i > 0 && b[i - 1] == b'\n' && i + 2 < b.len() && b[i + 1] == b'#' && b[i + 2] == b' ' {
             if sum - from > most {
                 most = sum - from;
