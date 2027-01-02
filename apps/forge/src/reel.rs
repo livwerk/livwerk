@@ -210,7 +210,7 @@ fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32)
     let eyes = Eyes::read(a)?;
     let n = (eyes.0.len() - 1).max(1);
     let mut cast = Cast::new(st, a)?;
-    cast.dress(&(0..=n).map(|f| eyes.at(f as f32)).collect::<Vec<Camera>>(), h, if args::b(a, "ai", true) { 0.8 } else { 1.3 });
+    cast.dress(&(0..=n).map(|f| eyes.at(f as f32)).collect::<Vec<Camera>>(), h);
     if cast.sc.tris() == 0 && cast.worn.is_empty() {
         return Err(ApiError::new("empty", "The scene is empty"));
     }
@@ -260,7 +260,7 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, mark: &str, a: &Value) 
         let eyes = Eyes::read(a)?;
         let many = (eyes.0.len() - 1).max(1);
         let mut cast = Cast::new(st, a)?;
-        cast.dress(&(0..=many).map(|f| eyes.at(f as f32)).collect::<Vec<Camera>>(), h, 1.3);
+        cast.dress(&(0..=many).map(|f| eyes.at(f as f32)).collect::<Vec<Camera>>(), h);
         return crate::style::reel::shoot(cast, set, a, &crate::style::reel::Take { size: (w, h), many, fps, from, eye: &|q| eyes.at(q) });
     }
     let Open { mut look, eyes, device, fallback } = open(st, set, view.is_none(), a, (w, h), true)?;
