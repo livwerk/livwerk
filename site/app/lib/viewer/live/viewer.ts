@@ -10,9 +10,12 @@ import { reuse } from '../reuse'
 import { type Weather, weatherIn } from './air/read'
 import { Falls } from './fall'
 import { Ground } from './land'
+import { Footing } from './footing'
+import { lampsIn } from './glow'
 import { lawn } from './lawn'
 import { Live, type Quality } from './live'
-import type { Setting } from './setting'
+import { Pilot } from './pilot'
+import type { Setting, Triple } from './setting'
 
 export class LiveStage {
   readonly live: Live
@@ -20,11 +23,13 @@ export class LiveStage {
   private model?: Model
   private display?: Display
   private player?: Player
+  private pilot?: Pilot
   private settings: DisplayOptions = { scope: 'All', anchor: '', radius: 1, detail: 'Full' }
   private selected = ''
   private view = ''
   private replan?: ReturnType<typeof setTimeout>
   private epoch = 0
+  private air?: string
   private falls?: Falls
 
   constructor(host: HTMLElement, device: GPUDevice, private describe: (box?: T.Box3, weather?: Weather | null) => Setting, failed: (cause: unknown) => void) {
@@ -41,6 +46,7 @@ export class LiveStage {
     this.live.onSetting = () => this.sow()
     this.live.alive = !matchMedia('(prefers-reduced-motion: reduce)').matches
     this.live.every(dt => {
+      if (this.pilot) return false
       this.live.focus = this.live.camera.position.distanceTo(this.controls.target)
       return this.controls.update(dt)
     }, -10)
@@ -95,7 +101,8 @@ export class LiveStage {
   }
 
   refresh() {
-    this.live.set(this.describe(this.model?.box, weatherIn(this.model?.root)))
+    const setting = this.describe(this.model?.box, weatherIn(this.model?.root))
+    this.live.set(setting.lamps.length || !this.model ? setting : { ...setting, lamps: lampsIn(this.model.root) })
     this.range()
   }
 
@@ -155,6 +162,27 @@ export class LiveStage {
     this.live.touch()
   }
 
+  get walking() {
+    return !!this.pilot
+  }
+
+  walk(on: boolean) {
+    const { live, model, controls } = this, { camera } = live
+    this.pilot?.dispose()
+    this.pilot = undefined
+    controls.enabled = !on
+    if (!on || !model) return this.look(this.view)
+    const footing = new Footing(model.root, model.operator?.parts ?? []), pilot = this.pilot = new Pilot(live), to = controls.target.clone().sub(camera.position).setY(0).normalize()
+    const box = live.setting.rooms, start = box ? new T.Vector3((box.low[0] + box.high[0]) / 2, 0, box.high[2] + 3) : camera.position.clone()
+    if (box) to.set(0, 0, -1)
+    const floor = footing.ground(start.x, start.z, (box?.low[1] ?? model.box.min.y) + 3)
+    start.y = (floor > -1e6 ? floor : start.y - 1.7) + 1.7
+    Object.assign(pilot, { land: footing, walking: true })
+    live.look(20)
+    pilot.face(start.toArray() as Triple, start.clone().addScaledVector(to, 5).toArray() as Triple)
+    live.canvas.focus()
+  }
+
   select(id: string) {
     this.selected = id
     if (!id || !this.model?.parts.has(id)) return
@@ -180,7 +208,7 @@ export class LiveStage {
   }
 
   pick(x: number, y: number) {
-    return this.controls.enabled ? picked(this.model, this.display, this.live.camera, this.live.canvas, x, y) : ''
+    return this.controls.enabled || this.pilot ? picked(this.model, this.display, this.live.camera, this.live.canvas, x, y) : ''
   }
 
   async load(data: ArrayBuffer, view: string, fresh: boolean) {
@@ -200,13 +228,15 @@ export class LiveStage {
     live.blocks.remove('model')
     const kept = old ? reuse(old, model) : new Set<T.Object3D>()
     this.model = model
-    const [was, now] = [old, model].map(m => JSON.stringify(m?.root.userData.livwerk?.air))
-    if (!old || fresh || was !== now) {
+    const air = JSON.stringify(model.root.userData.livwerk?.air)
+    if (!old || fresh || air !== this.air) {
+      this.air = air
       if (fresh) this.settings = { scope: 'All', anchor: '', radius: 1, detail: 'Full' }
       this.refresh()
     }
     await live.blocks.add('model', model.root, { box: model.box })
     this.sow()
+    if (this.pilot) this.walk(true)
     if (model.clips[0]) this.player = new Player(model, phase)
     if (!old || fresh || view !== this.view) this.look(view)
     activeView.value = { model, camera: live.camera, canvas: live.canvas, scene: live.scene, controls: this.controls, touch: () => live.touch() }
@@ -227,6 +257,7 @@ export class LiveStage {
   dispose() {
     if (this.live.disposed) return
     clearTimeout(this.replan)
+    this.pilot?.dispose()
     this.epoch++
     this.display?.dispose()
     this.controls.dispose()

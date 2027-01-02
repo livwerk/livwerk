@@ -1,14 +1,14 @@
 import * as T from 'three/webgpu'
-import type { Live } from '../live/live'
-import type { Point } from './format'
+import type { Live } from './live'
+import type { Triple } from './setting'
 
 const KEYS: Record<string, [number, number, number]> = { KeyW: [0, 0, 1], ArrowUp: [0, 0, 1], KeyS: [0, 0, -1], ArrowDown: [0, 0, -1], KeyA: [-1, 0, 0], ArrowLeft: [-1, 0, 0], KeyD: [1, 0, 0], ArrowRight: [1, 0, 0], KeyE: [0, 1, 0], KeyQ: [0, -1, 0] }
 
-export interface Flight { points: { eye: Point; look: Point }[]; seconds: number; loop?: boolean }
+export interface Flight { points: { eye: Triple; look: Triple }[]; seconds: number; loop?: boolean }
 
 export class Pilot {
   walking = false
-  land: { ground(x: number, z: number): number } | undefined
+  land: { ground(x: number, z: number, eye: number): number; push?(eye: T.Vector3): void } | undefined
   speed = 30
   private down = new Set<string>()
   private turn = { yaw: 0, pitch: 0 }
@@ -50,7 +50,7 @@ export class Pilot {
     this.off.push(live.every(dt => this.step(dt), -10))
   }
 
-  face(eye: Point, look: Point) {
+  face(eye: Triple, look: Triple) {
     const to = new T.Vector3(...look).sub(new T.Vector3(...eye)).normalize()
     this.live.camera.position.set(...eye)
     this.turn.pitch = Math.asin(T.MathUtils.clamp(to.y, -1, 1))
@@ -94,7 +94,8 @@ export class Pilot {
     const before = camera.position.clone()
     camera.position.addScaledVector(ahead, this.move.z * dt).addScaledVector(side, this.move.x * dt)
     camera.position.y += this.move.y * dt
-    const floor = this.land?.ground(camera.position.x, camera.position.z) ?? -Infinity
+    if (this.walking) this.land?.push?.(camera.position)
+    const floor = this.land?.ground(camera.position.x, camera.position.z, camera.position.y) ?? -Infinity
     if (floor > -1e6) camera.position.y = this.walking ? T.MathUtils.lerp(camera.position.y, floor + 1.7, Math.min(1, dt * 10)) : Math.max(camera.position.y, floor + 1)
     camera.updateMatrixWorld()
     return turned || before.distanceToSquared(camera.position) > 1e-8
@@ -110,8 +111,8 @@ export class Pilot {
       f.done()
     }
     k %= f.loop ? 1 : 2
-    const curve = (pick: (p: Flight['points'][number]) => Point) => new T.CatmullRomCurve3(f.points.map(p => new T.Vector3(...pick(p)))).getPoint(k)
-    this.face(curve(p => p.eye).toArray() as Point, curve(p => p.look).toArray() as Point)
+    const curve = (pick: (p: Flight['points'][number]) => Triple) => new T.CatmullRomCurve3(f.points.map(p => new T.Vector3(...pick(p)))).getPoint(k)
+    this.face(curve(p => p.eye).toArray() as Triple, curve(p => p.look).toArray() as Triple)
     return true
   }
 

@@ -281,6 +281,7 @@ impl Turned {
                 for s in 0..n {
                     let t = (s + 1) % n;
                     match (a.len(), b.len()) {
+                        (1, 1) => {}
                         (1, _) => tri(a[0], b[t], b[s]),
                         (_, 1) => tri(a[s], a[t], b[0]),
                         _ => {
