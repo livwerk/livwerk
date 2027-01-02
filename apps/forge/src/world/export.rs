@@ -18,7 +18,6 @@ use std::rc::Rc;
 use std::time::Instant;
 
 const BATCH: usize = 24;
-const RELIEF: usize = 4;
 
 #[derive(Default, Clone)]
 pub struct Ask {
@@ -146,9 +145,6 @@ pub fn export(js: &mut Js, core: &Shared, dir: &Path, ask: &Ask, again: &dyn Fn(
         (index.tiles, index.kinds) = (old.tiles.clone(), old.kinds.clone());
     }
     let (mut built, mut same, mut empty, mut spent, mut all) = (0, 0, 0, [0f64; 3], Kinds::new());
-    let across = plan["size"].as_f64().unwrap_or(1.0) / plan["cell"].as_f64().unwrap_or(1.0);
-    let wide = across as usize * RELIEF;
-    let mut low = vec![-9999i32; if whole { wide * wide } else { 0 }];
     for (k, some) in tiles.chunks(BATCH).enumerate() {
         let t1 = Instant::now();
         let list = specs(js, core, &world, some)?;
@@ -157,12 +153,6 @@ pub fn export(js: &mut Js, core: &Shared, dir: &Path, ask: &Ask, again: &dyn Fn(
         let need = names(list.iter());
         let kinds = job::kinds(&mut core.borrow_mut(), &world, &need, list.first().map_or(1024, |s| s.texture))?;
         spent[1] += t1.elapsed().as_secs_f64();
-        for s in list.iter().filter(|s| whole && s.at[0] == 0 && !s.empty) {
-            let [_, i, j] = s.at.map(|x| x as usize);
-            for (k, h) in s.low(RELIEF).into_iter().enumerate() {
-                low[(j * RELIEF + k / RELIEF) * wide + i * RELIEF + k % RELIEF] = h.floor() as i32;
-            }
-        }
         let t1 = Instant::now();
         looks.add(core.borrow().ctx.get::<Stage>(), &list, &kinds);
         let made = crate::par::rows(list.len() as u32, &|i| {
@@ -196,9 +186,12 @@ pub fn export(js: &mut Js, core: &Shared, dir: &Path, ask: &Ask, again: &dyn Fn(
             continue;
         }
         let lods = (0..k.lods.len()).map(|l| store.kind_files(&looks.st, k, l)).collect::<Result<Vec<_>, _>>()?;
-        let mut own = json!({"mark": mark, "wide": k.wide, "lods": lods});
+        let mut own = json!({"mark": mark, "wide": k.wide, "high": k.high, "lods": lods});
         if !k.moves.is_empty() {
             own["moves"] = json!((0..k.moves.len()).map(|m| store.kind_files(&looks.st, k, k.lods.len() + m).map(|mut j| { j["of"] = json!(k.moves[m].name); j })).collect::<Result<Vec<_>, _>>()?);
+        }
+        if k.sway {
+            own["sway"] = json!(true);
         }
         if n.ends_with(INSIDE) {
             own["inside"] = json!(true);
@@ -206,7 +199,6 @@ pub fn export(js: &mut Js, core: &Shared, dir: &Path, ask: &Ask, again: &dyn Fn(
         index.kinds.insert(n.clone(), own);
     }
     index.kinds.retain(|k, _| used.contains(k));
-    index.head["relief"] = if whole { json!({"cell": plan["size"].as_f64().unwrap_or(1.0) / wide as f64, "low": low}) } else { old.head["relief"].clone() };
     index.files = old.files;
     index.files.extend(store.files.lock().map(|f| f.clone()).unwrap_or_default());
     let text = index.write(dir).map_err(io)?;

@@ -1,4 +1,4 @@
-import { ball, go, keys, pose, pour, splash as burst, wet } from "livwerk"
+import { keys, pose, pour, splash as burst, wet } from "livwerk"
 import { Arm, Bird, Glass } from "../cast.js"
 import { Drape, MORNING, PLACE, Props, Room, WET, Works } from "../set.js"
 import { run } from "../../astronomical-clock/packages/clockwork/run.js"
@@ -64,19 +64,11 @@ export const soaked = {
     const { glass } = Scene(), bird = Bird({ at: stand, spin: 2, wet: { until: 1.3, dry: 3 } })
     tip(glass, -3, 92)
     WET(stand)
-    keys(bird, { stretch: [[0, 0.86], [1.15, 0.84], [1.3, 1]] })
-    pose(bird, { head: { front: 16 }, chest: { front: 8 } }, { at: 0, for: 0.05, hold: 1 })
-    bird.droop(0, 0.42, 1.14)
-    bird.droop(0.52, 0.5, 0.06)
-    const bead = ball("drip", { radius: 0.0035, mat: { color: "#b4dcec", rough: 0.02, clear: 0.85, ior: 1.33 } }).center([stand[0] + 0.004, 0.12, stand[2] + 0.052], { float: true, through: true })
-    keys(bead, { to: [[0.2, { up: 0 }], [0.7, { down: 0.008, front: 0.004 }], [0.95, { down: 0.01, front: 0.014 }], [1.12, { down: 0.11, front: 0.02 }]], hide: [[0, 0], [1.1, 0], [1.13, 1]] }, { ease: "in" })
-    bird.shake({ at: 1.2, for: 0.95, deg: 34, beat: 0.13 })
+    keys(bird, { stretch: [[0, 0.88], [1.15, 0.86], [1.3, 1]] })
+    bird.droop(0, 1.2)
+    bird.blink({ at: 0.55 })
+    bird.shakeOff(1.22, 0.9)
     bird.flap(1.25, 5, 50)
-    for (let i = 0; i < 30; i++) {
-      const a = i * 2.399, t = 1.28 + (i % 15) * 0.045, drop = ball("bead", { radius: 0.0022 + 0.0014 * (i % 3), mat: { color: "#b4dcec", rough: 0.02, clear: 0.85, ior: 1.33 } }).center([stand[0] + 0.045 * Math.sin(a), 0.07 + 0.06 * ((i * 5) % 7) / 7, stand[2] + 0.045 * Math.cos(a)], { float: true, through: true })
-      keys(drop, { hide: [[0, 1], [t - 0.001, 1], [t, 0]] }, { ease: "step" })
-      go(drop, { at: t, fall: true, push: { left: 0.9 * Math.sin(a), front: 0.9 * Math.cos(a), up: 0.5 } })
-    }
     return { look: [stand[0], 0.1, stand[2]], eye: [stand[0] + 0.02, 0.115, stand[2] + 0.5], lens: 66, f: 4, to: { eye: [stand[0] + 0.02, 0.112, stand[2] + 0.43] }, sky: MORNING }
   },
 }

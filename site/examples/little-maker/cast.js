@@ -1,6 +1,6 @@
 import { ball, box, cloth, cyl, group, keys, lathe, limb, look, pose, torus, tube, wet } from "livwerk"
 import Wheel from "../astronomical-clock/packages/clockwork/wheel.livwerk.js"
-import { bird, blink, chirp, lidded } from "../little-bird/main.livwerk.js"
+import { bird, blink, chirp, droop, lidded, shakeOff } from "../little-bird/main.livwerk.js"
 
 const loose = { float: true, through: true }
 export const brass = look({ color: "#d8a64c", metal: 1, rough: 0.25 }), velvet = look({ color: "#6d1626", rough: 0.95 }), oak = look({ color: "#7b4e2e", rough: 0.55 })
@@ -10,7 +10,8 @@ bird.blink = ({ at = 0, times = 1 } = {}) => { blink(at, times); return bird }
 bird.shake = (o) => { lidded(o.at, 0.9, (o.for ?? 0.8) - 0.12); return own.shake.call(bird, o) }
 bird.chirp = chirp
 bird.flap = (at, times = 3, wide = 62) => Array.from({ length: times }, (_, i) => pose(bird, { wingL: { left: wide }, wingR: { right: wide } }, { at: at + i * 0.17, for: 0.07, hold: 0.02 }))
-bird.droop = (at, amount, hold) => lidded(at, amount, hold, 0.04)
+bird.droop = droop
+bird.shakeOff = shakeOff
 
 export function Bird({ at = [0, 0, 0], spin = 0, wet: soak } = {}) {
   keys(bird, { to: [[0, { left: at[0], up: at[1], front: at[2] }]], spin: [[0, spin]] }, { about: [0, 0, 0] })

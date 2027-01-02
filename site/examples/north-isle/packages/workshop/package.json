@@ -1,0 +1,25 @@
+{
+  "name": "@livwerk/workshop",
+  "version": "1.0.0",
+  "license": "MIT",
+  "files": [
+    "*.js",
+    "LICENSE",
+    "SOURCES.md"
+  ],
+  "exports": {
+    "./window": "./window.livwerk.js",
+    "./door": "./door.livwerk.js",
+    "./workbench": "./workbench.livwerk.js",
+    "./shelf": "./shelf.livwerk.js",
+    "./stool": "./stool.livwerk.js",
+    "./pendant": "./pendant.livwerk.js",
+    "./lantern": "./lantern.livwerk.js",
+    "./tools": "./tools.livwerk.js",
+    "./jar": "./jar.livwerk.js",
+    "./room": "./room.livwerk.js",
+    "./house": "./house.livwerk.js",
+    "./curtain": "./curtain.livwerk.js",
+    "./glass": "./glass.livwerk.js"
+  }
+}

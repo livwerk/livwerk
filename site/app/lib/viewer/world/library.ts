@@ -1,19 +1,14 @@
 import * as T from 'three/webgpu'
-import { attribute, select, uniform } from 'three/tsl'
-import { grain } from '../live/shadow'
 import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import type { WorldIndex } from './format'
 import { type Bytes, type Doc, type MaterialDef, type Primitive, type TextureRef, imageOf, numbers } from './glb'
+import { PlacedCoat, PlacedStandard, copyMask, position, tileMask } from './placed'
 import { soil } from './soil'
 import type { Source } from './source'
 
 export interface Piece { geometry: T.BufferGeometry; material: T.MeshStandardNodeMaterial }
 export type Fading = 'tile' | 'copy' | 'ground'
 
-const noise = grain()
-type Float = T.Node<'float'>
-const own = uniform(1).onObjectUpdate(({ object }) => object?.userData.fade ?? 1)
-const shown = (f: Float) => select(f.greaterThanEqual(0), noise.lessThan(f), noise.greaterThanEqual(f.negate()))
 
 interface Held<X> { use: number; item: Promise<X>; done?: X; bytes: number; free(x: X): void }
 
@@ -22,6 +17,8 @@ export class Library {
   private textures = new Map<string, Held<T.Texture>>()
   private materials = new Map<string, Held<T.MeshStandardNodeMaterial>>()
   private sharp = new Map<string, Promise<void>>()
+  private solid = Object.assign(new PlacedStandard(), { positionNode: position })
+  private sheet = Object.assign(new PlacedStandard(), { side: T.DoubleSide, positionNode: position })
   gpu = 0
   lean = false
 
@@ -94,7 +91,7 @@ export class Library {
   private async make(doc: Doc, id: number, fading: Fading) {
     const def = doc.materials[id]!, pbr = def.pbrMetallicRoughness ?? {}, base = pbr.baseColorFactor ?? [1, 1, 1, 1], ext = def.extensions ?? {}
     const coat = ext.KHR_materials_clearcoat, clear = ext.KHR_materials_transmission
-    const m = coat ? new T.MeshPhysicalNodeMaterial() : new T.MeshStandardNodeMaterial()
+    const copy = fading === 'copy', m = coat ? copy ? new PlacedCoat() : new T.MeshPhysicalNodeMaterial() : copy ? new PlacedStandard() : new T.MeshStandardNodeMaterial()
     m.name = def.name ?? ''
     m.color.setRGB(base[0]!, base[1]!, base[2]!)
     m.metalness = pbr.metallicFactor ?? 1
@@ -106,7 +103,8 @@ export class Library {
     const glow = def.emissiveFactor, power = (ext.KHR_materials_emissive_strength?.emissiveStrength as number | undefined) ?? 1
     if (glow) m.emissive.setRGB(glow[0]!, glow[1]!, glow[2]!), m.emissiveIntensity = power
     if (coat && m instanceof T.MeshPhysicalNodeMaterial) Object.assign(m, { clearcoat: coat.clearcoatFactor ?? 0, clearcoatRoughness: coat.clearcoatRoughnessFactor ?? 0 })
-    m.maskNode = shown(fading === 'copy' ? attribute<'float'>('fade', 'float') : own)
+    m.maskNode = copy ? copyMask : tileMask
+    if (copy) m.positionNode = position
     const used: [string, boolean][] = []
     await Promise.all(this.slots(def).map(async ([slot, ref, color]) => {
       if (!ref) return
@@ -114,12 +112,13 @@ export class Library {
       used.push([first, color])
       const t = await this.texture(first, color)
       m[slot] = t
-      if (slot === 'roughnessMap') m.metalnessMap = t
+      if (slot === 'roughnessMap' && m.metalness) m.metalnessMap = t
       if (slot === 'normalMap') m.normalScale.setScalar(ref.scale ?? 1)
       if (first === small) (m.userData.sharp ??= []).push({ slot, file, small, color })
     }))
     m.userData.files = used
-    if (fading === 'ground') soil(m)
+    m.userData.gltfExtensions = ext
+    if (fading === 'ground') soil(m as T.MeshStandardNodeMaterial)
     return m
   }
 
@@ -135,7 +134,13 @@ export class Library {
     })
   }
 
+  async cast(doc: Doc, id: number) {
+    if (doc.materials[id]!.alphaMode === 'MASK') return this.material(doc, id, 'copy')
+    return doc.materials[id]!.doubleSided ? this.sheet : this.solid
+  }
+
   leave(m: T.Material) {
+    if (m === this.solid || m === this.sheet) return
     this.give(this.materials, m.userData.key)
   }
 
@@ -147,7 +152,7 @@ export class Library {
       const t = await this.texture(file, color)
       if (!this.materials.has(key)) return this.give(this.textures, file + (color ? '+' : ''))
       m[slot] = t
-      if (slot === 'roughnessMap') m.metalnessMap = t
+      if (slot === 'roughnessMap' && m.metalness) m.metalnessMap = t
       const files = m.userData.files as [string, boolean][], at = files.findIndex(f => f[0] === small && f[1] === color)
       if (at >= 0) files[at] = [file, color]
       this.give(this.textures, small + (color ? '+' : ''))
