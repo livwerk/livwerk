@@ -99,7 +99,7 @@
   },
   "problems": {
     "none": "No problems found.",
-    "wait": "Run the script to check it.",
+    "wait": "Not checked yet.",
     "fix": "Fix:"
   },
   "console": {

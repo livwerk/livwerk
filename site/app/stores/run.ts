@@ -36,6 +36,7 @@ export const useRun = defineStore('run', () => {
   const draftMs = shallowRef<RunResult['ms'] | null>(null)
   let session = 0
   let language = 'en'
+  let practice: Promise<unknown> | undefined
   const status = ref<ForgeStatus>({ stage: 'download', progress: 0 })
   const version = ref('')
   const running = ref(false)
@@ -164,6 +165,8 @@ export const useRun = defineStore('run', () => {
       if (mine === turn) progress.value = null
       if (sample) return { id: mine, ok: true, cancelled: false, error: null, ...sample, ms: { total: performance.now() - since.value, script: 0, sample: 1 } }
     }
+    await practice
+    if (mine !== turn) throw new Error('Superseded')
     const result = await host.run({
       files: project.files,
       entry: module || project.entry,
@@ -217,7 +220,7 @@ export const useRun = defineStore('run', () => {
       owner.value = epoch
       if (mode === 'run' && selected.value && !result.report.objects.some(o => o.id === selected.value)) selected.value = ''
       glb.value = result.glb
-      if (result.ms.sample) void rehearse().catch(() => undefined)
+      if (result.ms.sample) practice = rehearse().catch(() => undefined)
       return result
     } catch (e) {
       if (mine !== turn) return null
@@ -336,5 +339,5 @@ export const useRun = defineStore('run', () => {
   const warnings = computed<string[]>(() => (error.value ? [] : (checked.value?.warnings ?? [])))
   const booting = computed(() => ['download', 'boot'].includes(status.value.stage) && !version.value)
 
-  return { target, quality, phase, draftMs, preview, villa, gpuReady, progress, status, version, running, stale, since, glb, report, rough, error, ms, logs, selected, spot, types, owner, initialDirection, initialSheet, sheet, issues, warnings, booting, boot, start, live, soon, finest, render, stop, clear, shutdown, goto, gotoPart }
+  return { target, quality, phase, draftMs, preview, villa, gpuReady, progress, status, version, running, stale, since, glb, report, rough, error, ms, logs, selected, spot, types, owner, initialDirection, initialSheet, sheet, checked, issues, warnings, booting, boot, start, live, soon, finest, render, stop, clear, shutdown, goto, gotoPart }
 })

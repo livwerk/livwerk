@@ -4,7 +4,6 @@
   "type": "module",
   "scripts": {
     "dev": "nuxt dev",
-    "samples": "bun tools/samples.ts",
     "generate": "nuxt generate",
     "typecheck": "nuxt typecheck",
     "postinstall": "nuxt prepare"
