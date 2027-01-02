@@ -62,7 +62,7 @@
     for (const { p, o } of list) {
       const ids = [...new Set(under(p))], who = K.say(p);
       if (!ids.length) throw new Error(who + " was not built and cannot fall");
-      if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip, damp: o.damp, spring: o.spring, cells: o.fine === undefined ? undefined : Math.round(500 * o.fine) });
+      if (o.cloth || o.jelly) for (const id of ids) cloths.push({ id, jelly: !!o.jelly, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), hold: holds(o.pin, p), stiff: o.stiff, heavy: o.heavy, grip: o.grip, damp: o.damp, spring: o.spring, bounce: o.bounce, cells: o.fine === undefined ? undefined : Math.round(500 * o.fine) });
       else bodies.push({ ids, at: bake ? 0 : o.at, push: speed(o.push, who + " push"), turn: whirl(o, who), ...weight(p, o), pieces: o.break === true ? 24 : o.break, tough: o.tough, seed: o.seed, inner: o.inner === undefined ? undefined : K.paint(o.inner) });
     }
     K.sweepUp();

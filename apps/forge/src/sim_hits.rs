@@ -61,6 +61,10 @@ impl Hits {
         }
     }
 
+    pub fn rests(&self, h: RigidBodyHandle, v: V3) -> bool {
+        self.was.get(&h).is_none_or(|w| v[1] - w.0[1] > -4.9 * crate::sim::DT)
+    }
+
     pub fn after(&mut self, t: f32, w: &PhysicsWorld, cast: &Cast, lumps: &[Lump]) {
         let mut found = Vec::new();
         for p in w.contact_pairs().filter(|p| p.has_any_active_contact()) {

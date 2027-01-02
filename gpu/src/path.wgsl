@@ -251,8 +251,8 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
                         d = norm_or(d * eta + hn * (eta * c - sqrt(k)), vec3f(0.0));
                         o = s.p + ng * (-lift);
                         thr = thr * albedo;
-                        in_water = front && any3(m.g.xyz);
-                        inside = m.g.xyz;
+                        inside = max(inside + select(-m.g.xyz, m.g.xyz, front), vec3f(0.0));
+                        in_water = any3(inside);
                         veil = min(veil * 2u, 2u);
                         seek = seek || bounce == 0u;
                     }
@@ -360,6 +360,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
         let e = lobes_eval(lo, d);
         pm = e.pm;
         in_water = false;
+        inside = vec3f(0.0);
         bounce += 1u;
         if job == FROTH {
             continue;
