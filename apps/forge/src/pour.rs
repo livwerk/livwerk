@@ -5,11 +5,12 @@ use engine_core_mesh::Mesh;
 use engine_core_mesh::v::*;
 use engine_core_sim::jet::Jet;
 use engine_core_sim::skin::{Sheet, wrap};
+use engine_core_trace::reel::Fluid;
 use std::collections::BTreeMap;
 
 pub trait Flowing: Send + Sync {
     fn place(&self, t: f32, open: f32, first: u32, sink: V3) -> Vec<Tri>;
-    fn pace(&self, _t: f32) -> Option<Vec<[V3; 3]>> {
+    fn fluid(&self, _t: f32) -> Option<Fluid> {
         None
     }
 }
@@ -81,7 +82,7 @@ impl Pour {
         (from, gone)
     }
 
-    pub fn sheet(&self, t: f32, pace: bool) -> Sheet {
+    fn drops(&self, t: f32) -> (Vec<V3>, Vec<V3>, Vec<f32>, Vec<Option<f32>>) {
         let (mut x, mut v, who) = self.grains(t);
         let d = self.grain;
         let (from, gone) = self.aloft(t, &who);
@@ -99,20 +100,25 @@ impl Pour {
             let fresh = if self.layers[*id as usize] == u32::MAX { (1.0 - age * 6.0).clamp(0.0, 1.0) * 0.42 } else { 0.0 };
             d * ((0.24 + 0.34 * odd * odd + fresh) * (1.0 - near) + 0.64 * near)
         }).collect();
-        let mut s = wrap(&x, Some(&v[..]).filter(|_| pace), &size, d, self.cell);
+        (x, v, size, from)
+    }
+
+    fn tubes(&self, t: f32, from: &[Option<f32>], s: &mut Sheet) {
+        self.jets.iter().zip(from).filter_map(|(j, f)| Some((j, (*f)?))).for_each(|(jet, from)| jet.tube(t, from, s));
+    }
+
+    pub fn sheet(&self, t: f32) -> Sheet {
+        let (x, _, size, from) = self.drops(t);
+        let mut s = wrap(&x, &size, self.grain, self.cell);
         s.vel.resize(s.pos.len(), [0.0; 3]);
-        for (jet, from) in self.jets.iter().zip(from) {
-            if let Some(from) = from {
-                jet.tube(t, from, &mut s);
-            }
-        }
+        self.tubes(t, &from, &mut s);
         s
     }
 
     pub fn measure(&mut self) {
         let n = self.frames.len();
         let picks = n.min(10) as u32;
-        let most = (0..picks).map(|k| self.sheet(k as f32 * (n - 1) as f32 / (picks.max(2) - 1) as f32 / self.fps, false).tris.len()).max().unwrap_or(0);
+        let most = (0..picks).map(|k| self.sheet(k as f32 * (n - 1) as f32 / (picks.max(2) - 1) as f32 / self.fps).tris.len()).max().unwrap_or(0);
         self.slots = (most + most * 2 / 5 + 400) as u32;
     }
 
@@ -120,7 +126,7 @@ impl Pour {
         let mut m = Mesh::new();
         let k = m.mat(mat);
         if let Some(t) = still {
-            let s = self.sheet(t, false);
+            let s = self.sheet(t);
             s.pos.iter().zip(&s.nrm).for_each(|(p, n)| drop(m.push(*p, *n, [0.0; 2], [255; 4])));
             m.idx = s.tris.iter().flatten().copied().collect();
             m.tri_mat = vec![k; s.tris.len()];
@@ -164,16 +170,19 @@ impl Pour {
 
 impl Flowing for Pour {
     fn place(&self, t: f32, _open: f32, first: u32, sink: V3) -> Vec<Tri> {
-        let s = self.sheet(t, false);
+        let s = self.sheet(t);
         (0..self.slots).map(|k| match s.tris.get(k as usize) {
             Some(v) => flat(first + k, v.map(|i| s.pos[i as usize]), v.map(|i| s.nrm[i as usize])),
             None => flat(first + k, [sink; 3], [Y; 3]),
         }).collect()
     }
 
-    fn pace(&self, t: f32) -> Option<Vec<[V3; 3]>> {
-        let s = self.sheet(t, true);
-        Some((0..self.slots).map(|k| s.tris.get(k as usize).map_or([[0.0; 3]; 3], |v| v.map(|i| s.vel[i as usize]))).collect())
+    fn fluid(&self, t: f32) -> Option<Fluid> {
+        let (x, v, size, from) = self.drops(t);
+        let mut s = Sheet { pos: Vec::new(), nrm: Vec::new(), vel: Vec::new(), tris: Vec::new() };
+        self.tubes(t, &from, &mut s);
+        let tube = s.tris.iter().map(|v| [&s.pos, &s.nrm, &s.vel].map(|l| v.map(|i| l[i as usize]))).collect();
+        Some(Fluid { x, v, size, d: self.grain, cell: self.cell, tube })
     }
 }
 

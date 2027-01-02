@@ -1,4 +1,4 @@
-mod air; mod air_cloud; mod cmd_air; mod cmd_fur; mod fur; mod fur_cast; mod fur_comb; mod fur_soak; mod fur_sway; mod reel_coat; mod reel_trail; mod ride;
+mod air; mod air_cloud; mod cmd_air; mod cmd_fur; mod fur; mod fur_cast; mod fur_comb; mod fur_plan; mod fur_soak; mod fur_sway; mod reel_coat; mod ride;
 mod arap; mod args; mod ask; mod atlas; mod audit; mod audit_view; mod bake; mod bake2; mod bale; mod ballnrm; mod bite; mod blend; mod blend_anim;
 mod blend_assets; mod blend_attr; mod blend_bbone; mod blend_bbskin; mod blend_bones; mod blend_bpt; mod blend_check; mod blend_clips; mod blend_con;
 mod blend_conact; mod blend_concurve; mod blend_coneval; mod blend_contrack; mod blend_curve; mod blend_drv; mod blend_drveval; mod blend_expr;
@@ -21,7 +21,7 @@ mod glb_scene; mod glb_uv; mod gltf_in; mod goals; mod grid; mod grow;
 mod hand; mod heaven; mod hem; mod help; mod ik; mod imgfile;
 mod import; mod ink; mod inspect; mod kd; mod jslib; mod keep; mod kin; mod ktx; mod laid; mod lantern; mod layer_mask; mod lit; mod live; mod lock; mod lodgen; mod loft; mod low; mod lscm; mod manifold; mod mass; mod mate; mod mate_solve; mod mate_tell; mod mathop; mod measure; mod mip; mod mixer; mod model_in; mod morph; mod moss; mod motion; mod npz; mod obj; mod outro;
 mod pack; mod paint; mod patch; mod panel; mod par; mod photo; mod pkg; mod pkgs; mod plume; mod pool; mod pose; mod pour; mod press; mod print; mod project; mod project_fill; mod q; mod qstats;
-mod quad; mod rain; mod ray; mod rays; mod reel; mod reel_calm; mod reel_cast; mod reel_clean; mod reel_hit; mod reel_draw; mod reel_out; mod reel_skin; mod reel_watch; mod refcam;
+mod quad; mod rain; mod ray; mod rays; mod reel; mod reel_cast; mod reel_fast; mod reel_clean; mod reel_hit; mod reel_draw; mod reel_out; mod reel_skin; mod reel_watch; mod refcam;
 mod relief; mod remesh; mod retarget; mod retopo; mod rewrite; mod rig; mod rigfit; mod rim; mod rims; mod rise; mod rmesh; mod route; mod route_room; mod rt_clean; mod rt_consist; mod rt_dump;
 mod rt_extract; mod rt_feat; mod rt_field; mod rt_finish; mod rt_graph; mod rt_opt; mod rt_pure; mod rt_smooth; mod rt_sym; mod rt_thin; mod rt_uv;
 mod runout; mod scene; mod script; mod sdf; mod sections; mod seen; mod sel; mod selcolor; mod selfhit; mod serve; mod sew; mod sew_panel;
