@@ -1,6 +1,6 @@
 import { fluid, go, keys, pose, wet } from "livwerk"
 import { Arm, Bird, Glass } from "../cast.js"
-import { Drape, MORNING, PLACE, Props, Room, WET, Works } from "../set.js"
+import { Drape, MORNING, PLACE, Props, Room, Works } from "../set.js"
 import { run } from "../../astronomical-clock/packages/clockwork/run.js"
 
 const stand = PLACE.show
