@@ -2,16 +2,15 @@ use crate::args;
 use crate::photo::View;
 use crate::plume::{self, Now};
 use crate::reel_cast::{Cast, Slow, Tri};
-use crate::reel_clean::{Held, clean};
+use crate::reel_clean::clean;
 use crate::reel_skin::Lit;
-use crate::reel_coat::Fan;
 use crate::reel_fast::{self, Mark, Take};
 use crate::reel_out::{Enc, bright, bytes, paste, thumb};
-use crate::reel_trail::Trail;
 use crate::reel_watch::{Sight, Watch};
 use crate::stage::{Stage, Tex};
 use engine_api::{ApiError, Value, json};
 use engine_core_mesh::v::*;
+use engine_core_trace::reel::Keys;
 use engine_core_trace::{Camera, Frame, Setup, Shot, display};
 use std::collections::VecDeque;
 use std::time::Instant;
@@ -56,9 +55,7 @@ struct Look<'a> {
     lamps: usize,
     air: Vec<Now>,
     back: bool,
-    ruffles: bool,
-    hair: Vec<std::sync::Arc<engine_core_trace::Coat>>,
-    idx: std::collections::BTreeMap<u32, std::sync::Arc<Vec<u32>>>,
+    strength: f32,
     took: [f64; 2],
     lit: Lit,
 }
@@ -75,11 +72,8 @@ impl Look<'_> {
         match (&mut self.rig, fr) {
             (Rig::Fast(r), _) => r.take(&self.cast, &Take { set: &self.set, view, size: self.size, still }, (t, cam), air).map(Kept::Hard).map_err(|e| ApiError::new("gpu", e)),
             (_, Some(fr)) => {
-                let mut held = Held::new(fr, cam, self.cast.at(t), &self.set, view, air);
-                if !still {
-                    held.follow(Trail::of(&self.cast, t, if self.ruffles { &self.hair } else { &self.cast.sc.coats }, &mut self.idx)?);
-                }
-                Ok(Kept::Soft(Box::new(held)))
+                let fr = clean(fr, &cam, &self.set, view, if self.strength > 0.0 { self.strength } else { 0.0 });
+                Ok(Kept::Soft(Box::new(fr), Mark { slot: 0, cam, at: self.cast.at(t), air }))
             }
             _ => Err(ApiError::new("gpu", "The film lost a frame")),
         }
@@ -103,17 +97,14 @@ impl Look<'_> {
         }
         let t0 = Instant::now();
         let times: Vec<f32> = steps.iter().map(|s| s.0).collect();
-        let fan = if self.ruffles && !fast { Some(Fan::of(&times, |t| self.cast.coats(t))?) } else { None };
-        let hair = if self.ruffles && fast { Some(Fan::of(&times, |t| self.cast.poses(t))?) } else { None };
+        let keys = if fast { self.cast.keys(&times)? } else { Keys::default() };
+        if let Rig::Fast(r) = &mut self.rig {
+            r.live.keys(&keys).map_err(oops)?;
+        }
         self.took[0] += t0.elapsed().as_secs_f64();
         for (i, (t, cam)) in steps.iter().enumerate() {
             let t0 = Instant::now();
             let (at, changed, tris): (Vec<Xf>, bool, Vec<Tri>) = self.cast.step(*t, matches!(self.rig, Rig::Slow(_)), Some((cam, self.size.0 as f32 / self.size.1 as f32)))?;
-            let coats = fan.as_ref().map_or_else(Vec::new, |f| f.at(*t));
-            let poses = hair.as_ref().map_or_else(Vec::new, |f| f.at(*t));
-            if i == 0 {
-                self.hair = coats.clone();
-            }
             self.took[0] += t0.elapsed().as_secs_f64();
             self.set.cam = *cam;
             self.set.time = *t;
@@ -123,8 +114,8 @@ impl Look<'_> {
             match &mut self.rig {
                 Rig::Fast(reel_fast::Rig { live: l, film, slot, .. }) => {
                     let t0 = Instant::now();
-                    if changed || !tris.is_empty() || !poses.is_empty() {
-                        l.moved(&at, &tris, &poses).map_err(oops)?;
+                    if changed || !tris.is_empty() || !keys.is_empty() {
+                        l.moved(&at, &tris, keys.at(*t)).map_err(oops)?;
                     }
                     if let Some(f) = film.as_mut().filter(|_| i == 0) {
                         f.mark(l, *slot).map_err(oops)?;
@@ -138,7 +129,7 @@ impl Look<'_> {
                 }
                 Rig::Slow(s) => {
                     let mut sc = s.scene(&self.cast, &tris);
-                    sc.dress(if self.ruffles { &coats } else { &self.cast.sc.coats });
+                    sc.dress(&self.cast.coats(*t)?);
                     parts.push(engine_core_trace::frame::render(&Self::shot(&sc, &self.set, self.bounces, seed + i as u32 * 7919, self.back), self.size.0, self.size.1, each));
                 }
             }
@@ -171,7 +162,7 @@ struct Out {
 type Px = (Vec<u8>, Vec<u8>);
 
 enum Kept {
-    Soft(Box<Held>),
+    Soft(Box<Frame>, Mark),
     Hard(Mark),
 }
 
@@ -195,10 +186,7 @@ impl Out {
                 }
                 (film.frame(m.slot).map_err(oops)?, m.cam, &m.at, &m.air)
             }
-            (Kept::Soft(h), _) => {
-                let l: Vec<&Held> = l.iter().filter_map(|k| if let Kept::Soft(h) = k { Some(&**h) } else { None }).collect();
-                (clean(&l, mid, self.strength), h.cam, &h.at, &h.air)
-            }
+            (Kept::Soft(f, m), _) => (Frame::clone(f), m.cam, &m.at, &m.air),
             _ => return Err(oops("The film lost a frame".into())),
         };
         plume::paint(&mut fr, air, &cam, set, self.thumbs.len() as u32);
@@ -249,9 +237,9 @@ fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32)
     let fast = if args::s(a, "device", "auto") == "cpu" {
         Err("cpu requested".to_string())
     } else {
-        let hair = cast.hair(from)?;
+        let (hair, parts) = (cast.hair(from)?, cast.parts());
         crate::gpu::guard(|| {
-            let live = crate::gpu::live(&Look::shot(&cast.sc.sc, &set, bounces, 1, back), &cast.sc, &hair, &cast.live(), w, h)?;
+            let live = crate::gpu::live(&Look::shot(&cast.sc.sc, &set, bounces, 1, back), &cast.sc, &hair, &parts, &cast.live(), w, h)?;
             let film = if film { Some(Box::new(crate::gpu::Film::new(w, h, args::b(a, "ai", true))?)) } else { None };
             Ok((reel_fast::Rig { live: Box::new(live), film, slot: 0, scale: None }, crate::gpu::describe()?))
         })
@@ -259,12 +247,10 @@ fn open<'a>(st: &'a Stage, set: Setup, back: bool, a: &Value, (w, h): (u32, u32)
     let (rig, device, fallback) = match fast {
         Ok((r, d)) => (Rig::Fast(r), d, None),
         Err(e) => {
-            cast.sc.coats = cast.coats(from)?;
             (Rig::Slow(Box::new(Slow::new(&cast))), "cpu".to_string(), Some(format!("Using the CPU, which is much slower: {e}")))
         }
     };
-    let ruffles = cast.ruffles();
-    Ok(Open { look: Look { ruffles, hair: Vec::new(), idx: Default::default(), set, bounces, cast, rig, size: (w, h), lamps, air: Vec::new(), back, took: [0.0; 2], lit }, eyes, device, fallback })
+    Ok(Open { look: Look { strength: args::f(a, "denoise", 0.6), set, bounces, cast, rig, size: (w, h), lamps, air: Vec::new(), back, took: [0.0; 2], lit }, eyes, device, fallback })
 }
 
 pub fn probe(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Value, ApiError> {
@@ -295,7 +281,7 @@ pub fn shoot(st: &Stage, set: Setup, view: Option<View>, a: &Value) -> Result<Va
     let n = (eyes.0.len() - 1).max(1);
     let cast = &look.cast;
     let names = cast.ids.clone();
-    let still = st.plumes.is_empty() && eyes.still() && !cast.moving() && !look.ruffles && look.lit.idle() && !(look.set.fog.on() && look.set.fog.wind != [0.0; 3]);
+    let still = st.plumes.is_empty() && eyes.still() && !cast.moving() && look.lit.idle() && !(look.set.fog.on() && look.set.fog.wind != [0.0; 3]);
     let steps = if !still && shutter > 0.0 { args::u(a, "steps", 4).clamp(1, 16).min(spp) } else { 1 };
     let mut out = Out { enc: Enc::new(&path, w, h, fps, 12, false)?, hdr: if args::b(a, "hdr", false) { Some(Enc::new(&path.with_extension("hdr.mp4"), w, h, fps, 12, true)?) } else { None }, watch: Watch::new(cast, &args::strs(a, "subject"), fps), auto: a["meter"].as_f64().map(|x| x as f32), strength: args::f(a, "denoise", 0.6), picks: [n / 12, n / 2, n - 1 - n / 12], thumbs: Vec::new(), size: (w, h), cost: [0.0; 4], wide: args::u(a, "thumb", 384), style: a["style"].clone() };
     let fur = crate::fur_cast::tell(&cast.worn, &cast.ids);

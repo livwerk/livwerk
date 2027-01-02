@@ -32,12 +32,12 @@ impl Cast<'_> {
     fn traces(&self, t: f32) -> (Vec<[u32; 4]>, Vec<(u32, [V3; 3])>) {
         let mut kinds: Vec<[u32; 4]> = self.live().into_iter().map(|l| [RIGID | if l { LIVE } else { 0 }, 0, 0, 0]).collect();
         let mut flow = Vec::new();
-        for i in &self.soft {
-            let m = &self.st.objs[&self.ids[*i]].mesh;
-            let own = self.st.motions.get(&self.ids[*i]).and_then(|m| m.flow(t)).filter(|f| f.len() == m.nv());
-            kinds[*i][0] |= if own.is_some() { FLOW } else { SOFT };
+        for i in (0..self.ids.len()).filter(|i| self.pliant(*i)) {
+            let m = &self.st.objs[&self.ids[i]].mesh;
+            let own = self.st.motions.get(&self.ids[i]).and_then(|m| m.flow(t)).filter(|f| f.len() == m.nv());
+            kinds[i][0] |= if own.is_some() { FLOW } else { SOFT };
             if let Some(f) = own {
-                let (first, n) = self.sc.spans[*i];
+                let (first, n) = self.sc.spans[i];
                 flow.extend((0..n).map(|k| (first + k, m.tri(k as usize).map(|v| f[v]))));
             }
         }

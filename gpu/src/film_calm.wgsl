@@ -66,7 +66,7 @@ fn settled(j: u32, x: i32, y: i32) -> bool {
     return true;
 }
 
-fn read(j: u32, p: vec3f) -> vec4f {
+fn seen_from(j: u32, p: vec3f) -> vec4f {
     let cam = u.near[j];
     let d = p - cam.pos.xyz;
     let z = dot(d, cam.fwd.xyz);
@@ -147,7 +147,7 @@ fn calm(@builtin(global_invocation_id) g: vec3u) {
     var sum = vec4f(me.rgb, me.tone);
     var all = 1.0;
     for (var j = 0u; j < u.size.z; j++) {
-        let v = read(j, p);
+        let v = seen_from(j, p);
         if v.w >= 0.0 {
             sum += vec4f(clamp(v.xyz, mean - dev, mean + dev), v.w) * u.w[j];
             all += u.w[j];

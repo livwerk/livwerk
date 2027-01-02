@@ -9,6 +9,9 @@ fn ready() {
     if let Some(d) = crate::keep::dir_default() {
         livwerk_gpu::keep(d.join("pipes"));
     }
+    if crate::setting("DEVICE").is_some_and(|v| v == "soft") {
+        livwerk_gpu::software();
+    }
     livwerk_gpu::notify(|s| crate::voice::err(s));
 }
 
@@ -18,7 +21,7 @@ pub fn render(shot: &Shot, sc: &RScene, w: u32, h: u32, spp: u32) -> Result<(Fra
         ready();
         let s = &sc.soup;
         let (kinds, copies) = crowds(sc);
-        let soup = livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: &[], kinds, copies, coats: &sc.coats, hair: &[], lo: sc.lo, hi: sc.hi };
+        let soup = livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: &[], kinds, copies, coats: &sc.coats, hair: &[], parts: &[], lo: sc.lo, hi: sc.hi };
         livwerk_gpu::render(shot, &soup, &sc.sc, w, h, spp)
     }
     #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
@@ -80,13 +83,16 @@ impl Film {
 
 #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
 impl Live {
-    pub fn moved(&self, _: &[engine_core_mesh::v::Xf], _: &[engine_core_trace::reel::Tri], _: &[std::sync::Arc<engine_core_trace::comb::Pose>]) -> Result<(), String> {
+    pub fn moved(&self, _: &[engine_core_mesh::v::Xf], _: &[engine_core_trace::reel::Tri], _: engine_core_trace::reel::Blend) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
     pub fn aim(&self, _: &Shot) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
     pub fn repaint(&self, _: &[engine_core_trace::Mat]) -> Result<(), String> {
+        Err(NOT_BUILT.into())
+    }
+    pub fn keys(&mut self, _: &engine_core_trace::reel::Keys) -> Result<(), String> {
         Err(NOT_BUILT.into())
     }
     pub fn light(&self) -> Result<Vec<[f32; 4]>, String> {
@@ -103,18 +109,18 @@ impl Live {
     }
 }
 
-pub fn live(shot: &Shot, sc: &RScene, hair: &[engine_core_trace::reel::Hair], moves: &[bool], w: u32, h: u32) -> Result<Live, String> {
+pub fn live(shot: &Shot, sc: &RScene, hair: &[engine_core_trace::reel::Hair], parts: &[engine_core_trace::reel::Part], moves: &[bool], w: u32, h: u32) -> Result<Live, String> {
     #[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
     {
         let own = if sc.bvh.list.iter().any(|x| moves.get(x.obj as usize) == Some(&true)) { sc.flat(shot.setup.cam.pos) } else { None };
         let (kinds, copies) = if own.is_some() { Default::default() } else { crowds(sc) };
         let s = own.as_ref().unwrap_or(&sc.soup);
         ready();
-        Live::new(shot, &livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: moves, kinds, copies, coats: &[], hair, lo: sc.lo, hi: sc.hi }, &sc.sc, w, h)
+        Live::new(shot, &livwerk_gpu::Soup { pos: &s.pos, nrm: &s.nrm, uv: &s.uv, col: &s.col, mat: &s.mat, obj: &s.obj, live: moves, kinds, copies, coats: &[], hair, parts, lo: sc.lo, hi: sc.hi }, &sc.sc, w, h)
     }
     #[cfg(not(all(feature = "gpu", not(target_arch = "wasm32"))))]
     {
-        let _ = (shot, sc, hair, moves, w, h);
+        let _ = (shot, sc, hair, parts, moves, w, h);
         Err(NOT_BUILT.into())
     }
 }

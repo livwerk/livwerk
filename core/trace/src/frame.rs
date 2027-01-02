@@ -3,6 +3,7 @@ use crate::trace::{Sample, Shot};
 use engine_core_mesh::noise::{Rng, hash3};
 use engine_core_mesh::v::*;
 
+#[derive(Clone)]
 pub struct Frame {
     pub w: u32,
     pub h: u32,

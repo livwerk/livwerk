@@ -1,9 +1,10 @@
 use super::coat::Pelt;
 use super::pack::{self, Packed};
-use super::run::device;
+use super::run::{device, traced};
 use super::{Needs, Soup, shader_source};
 use engine_core_mesh::v::*;
-use engine_core_trace::{Frame, Scene, Shot, comb::Pose};
+use engine_core_trace::reel::{Blend, KEYS, Keys};
+use engine_core_trace::{Frame, Scene, Shot};
 use std::sync::OnceLock;
 use wgpu::util::DeviceExt;
 
@@ -35,6 +36,9 @@ pub struct Live {
     env: wgpu::Buffer,
     rest: [wgpu::Buffer; 2],
     xf: wgpu::Buffer,
+    skin: wgpu::Buffer,
+    mix: wgpu::Buffer,
+    many: u32,
     pose: Vec<(u32, wgpu::BindGroup)>,
     accs: [wgpu::Buffer; 4],
     parts: Vec<Part>,
@@ -80,7 +84,7 @@ fn read_back(gpu: &crate::Gpu, src: &[wgpu::Buffer; 4]) -> Result<[Vec<u8>; 4], 
 
 impl Live {
     pub fn new(shot: &Shot, soup: &Soup, sc: &Scene, w: u32, h: u32) -> Result<Live, String> {
-        let gpu = device()?;
+        let gpu = traced()?;
         let dev = &gpu.device;
         let p: Packed = pack::pack(shot, soup, sc, w, h);
         let scope = dev.push_error_scope(wgpu::ErrorFilter::Validation);
@@ -94,6 +98,17 @@ impl Live {
         let still = if stirs { (p.cuts[0] + p.cuts[1]) * 3 } else { 0 };
         let mine = p.cuts.iter().sum::<u32>() as usize * 12;
         let rest = [("gpu_trace.rest_pos", &p.pos), ("gpu_trace.rest_nrm", &p.nrm)].map(|(label, v)| storage(label, &f32s(if stirs { &v[still as usize * 4..mine] } else { &v[..12] }), dst));
+        let many = soup.parts.iter().map(|q| q.base + q.idx.iter().max().map_or(0, |v| v + 1)).max().unwrap_or(0);
+        let mut corner = vec![0u32; (p.cuts.iter().sum::<u32>() * 3 - still).max(1) as usize];
+        for q in soup.parts {
+            for (t, v) in q.idx.chunks_exact(3).enumerate() {
+                let at = (p.slot[q.first as usize + t] * 3).checked_sub(still).ok_or("A bending piece is not marked as moving")? as usize;
+                (0..3).for_each(|k| corner[at + k] = q.base + v[k] + 1);
+            }
+        }
+        let corner = storage("gpu_trace.corner", &u32s(&corner), none);
+        let skin = dev.create_buffer(&wgpu::BufferDescriptor { label: Some("gpu_trace.skin"), size: many.max(1) as u64 * 32 * KEYS as u64, usage: wgpu::BufferUsages::STORAGE | dst, mapped_at_creation: false });
+        let mix = dev.create_buffer(&wgpu::BufferDescriptor { label: Some("gpu_trace.mix"), size: 16, usage: wgpu::BufferUsages::UNIFORM | dst, mapped_at_creation: false });
         let insts = storage("gpu_trace.insts", &u32s(&p.insts), none);
         let objs = soup.obj.iter().max().map_or(1, |x| x + 1) as usize;
         let xf = storage("gpu_trace.xf", &raw_xf(&vec![Xf::ID; objs]), dst);
@@ -187,11 +202,11 @@ impl Live {
         let verts = p.cuts.iter().sum::<u32>() * 3;
         let pose = (0..(verts - still).div_ceil(POSE_RUN)).map(|k| {
             let q = dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("gpu_trace.poseq"), contents: &u32s(&[verts, still + k * POSE_RUN, still, 0]), usage: wgpu::BufferUsages::UNIFORM });
-            let l = [&q, &xf, &rest[0], &rest[1], &bufs[2], &pos, &nrm];
+            let l = [&q, &xf, &rest[0], &rest[1], &bufs[2], &pos, &nrm, &corner, &skin, &mix];
             let entries: Vec<wgpu::BindGroupEntry> = l.iter().enumerate().map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect();
             ((verts - still - k * POSE_RUN).min(POSE_RUN).div_ceil(256), dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("gpu_trace.pose"), layout: &mover.get_bind_group_layout(0), entries: &entries }))
         }).collect();
-        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, back: { let mut l = vec![0; p.slot.len()]; p.slot.iter().enumerate().for_each(|(t, s)| l[*s as usize] = t as u32); l }, furry: soup.coats.iter().map(|c| c.obj + 1).chain(soup.hair.iter().map(|h| h.0.obj + 1)).collect(), slot: p.slot, params, lamps, mats: bufs[3].clone(), pos, env: envs[0].clone(), rest, xf, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc), pelt, kind: needs.at() };
+        let live = Live { w, h, bounds: (soup.lo, soup.hi), bump: sc.bump, cuts: p.cuts, still, back: { let mut l = vec![0; p.slot.len()]; p.slot.iter().enumerate().for_each(|(t, s)| l[*s as usize] = t as u32); l }, furry: soup.coats.iter().map(|c| c.obj + 1).chain(soup.hair.iter().map(|h| h.0.obj + 1)).collect(), slot: p.slot, params, lamps, mats: bufs[3].clone(), pos, env: envs[0].clone(), rest, xf, skin, mix, many, pose, accs, parts, tlas, binds, pace: (1, 1), done: 0, sea: pack::sea(shot, sc), pelt, kind: needs.at() };
         live.build(gpu, false);
         crate::pipecache::flush();
         if let Some(e) = pollster::block_on(scope.pop()) {
@@ -213,11 +228,23 @@ impl Live {
         gpu.queue.submit([enc.finish()]);
     }
 
-    pub fn moved(&self, at: &[Xf], tris: &[crate::Tri], poses: &[std::sync::Arc<Pose>]) -> Result<(), String> {
+    pub fn keys(&mut self, l: &Keys) -> Result<(), String> {
         let gpu = device()?;
-        if let Some(f) = self.pelt.as_ref().filter(|_| !poses.is_empty()) {
-            f.pose(gpu, poses)?;
+        for (k, v) in l.skins.iter().enumerate() {
+            gpu.queue.write_buffer(&self.skin, k as u64 * self.many as u64 * 32, &crate::film_kit::raw(v.iter().copied()));
         }
+        if let Some(f) = &mut self.pelt {
+            l.poses.iter().enumerate().try_for_each(|(k, p)| f.key(gpu, k, p))?;
+        }
+        Ok(())
+    }
+
+    pub fn moved(&self, at: &[Xf], tris: &[crate::Tri], m: Blend) -> Result<(), String> {
+        let gpu = device()?;
+        if let Some(f) = &self.pelt {
+            f.pose(gpu, m);
+        }
+        gpu.queue.write_buffer(&self.mix, 0, &u32s(&[m.a as u32 * self.many, m.b as u32 * self.many, m.k.to_bits(), 0]));
         gpu.queue.write_buffer(&self.xf, 0, &raw_xf(at)[..(at.len() * 64).min(self.xf.size() as usize)]);
         let mut l: Vec<(u32, usize)> = tris.iter().enumerate().map(|(i, t)| (self.slot[t.at as usize], i)).collect();
         l.sort_unstable();

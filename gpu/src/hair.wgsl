@@ -1,4 +1,4 @@
-struct Q { strands: u32, segs: u32, clumps: u32, herds: u32, first: u32, tint: u32, seed: u32, stage: u32, length: f32, half: f32, taper: f32, fluff: f32, frizz: f32, curl: f32, clump: f32, wet: f32 }
+struct Q { strands: u32, segs: u32, clumps: u32, herds: u32, first: u32, tint: u32, seed: u32, stage: u32, length: f32, half: f32, taper: f32, fluff: f32, frizz: f32, curl: f32, clump: f32, wet: f32, skins: vec2u, lines: vec2u, k: f32 }
 struct Root { tri: vec3u, long: f32, w: vec3f, clump: u32, guide: vec3u, herd: u32, pull: vec3f, spare: u32 }
 
 @group(0) @binding(0) var<uniform> q: Q;
@@ -51,12 +51,25 @@ fn up(s: f32, e: f32) -> f32 {
     return pow(s, e);
 }
 
+fn on(i: u32) -> vec4f {
+    return mix(skin[q.skins.x + i], skin[q.skins.y + i], q.k);
+}
+
+fn up_at(i: u32) -> vec3f {
+    return mix(nrm[q.skins.x + i].xyz, nrm[q.skins.y + i].xyz, q.k);
+}
+
+fn rein(i: u32) -> vec3f {
+    return mix(reins[q.lines.x + i].xyz, reins[q.lines.y + i].xyz, q.k);
+}
+
 fn seat_of(r: Root) -> Seat {
-    let p = skin[r.tri.x].xyz * r.w.x + skin[r.tri.y].xyz * r.w.y + skin[r.tri.z].xyz * r.w.z;
-    let n = norm_or(nrm[r.tri.x].xyz * r.w.x + nrm[r.tri.y].xyz * r.w.y + nrm[r.tri.z].xyz * r.w.z, vec3f(0.0, 1.0, 0.0));
-    let e = skin[r.tri.y].xyz - skin[r.tri.x].xyz;
+    let p = on(r.tri.x) * r.w.x + on(r.tri.y) * r.w.y + on(r.tri.z) * r.w.z;
+    damp = max(q.wet, clamp(p.w, 0.0, 1.0));
+    let n = norm_or(up_at(r.tri.x) * r.w.x + up_at(r.tri.y) * r.w.y + up_at(r.tri.z) * r.w.z, vec3f(0.0, 1.0, 0.0));
+    let e = on(r.tri.y).xyz - on(r.tri.x).xyz;
     let x = norm_or(e - n * dot(e, n), perp(n));
-    return Seat(x, cross(n, x), n, p);
+    return Seat(x, cross(n, x), n, p.xyz);
 }
 
 fn whole(r: Root, j: u32) -> vec3f {
@@ -70,7 +83,7 @@ fn whole(r: Root, j: u32) -> vec3f {
     var s = vec3f(0.0);
     for (var g = 0u; g < 3u; g++) {
         let c = r.guide[g] * KNOTS;
-        s += (reins[c + k.x].xyz * by.x + reins[c + k.y].xyz * by.y + reins[c + k.z].xyz * by.z + reins[c + k.w].xyz * by.w) * r.pull[g];
+        s += (rein(c + k.x) * by.x + rein(c + k.y) * by.y + rein(c + k.z) * by.z + rein(c + k.w) * by.w) * r.pull[g];
     }
     return s;
 }
@@ -78,9 +91,7 @@ fn whole(r: Root, j: u32) -> vec3f {
 fn base(k: u32) {
     let r = roots[k];
     let seat = seat_of(r);
-    let own = skin[r.tri.x].w * r.w.x + skin[r.tri.y].w * r.w.y + skin[r.tri.z].w * r.w.z;
-    let wet = max(q.wet, clamp(own, 0.0, 1.0));
-    damp = wet;
+    let wet = damp;
     let dry = 1.0 - wet;
     let lock = vec3f(rnd(q.seed ^ 0xb7u, r.clump * 4u), rnd(q.seed ^ 0xb7u, r.clump * 4u + 1u), rnd(q.seed ^ 0xb7u, r.clump * 4u + 2u));
     let short = 1.0 - 0.38 * wet * lock.x;
@@ -129,14 +140,14 @@ fn base(k: u32) {
     }
 }
 
-fn gather(from: u32, mine: f32, other: f32, dry: vec2f, wet: vec2f) {
+fn gather(start: u32, mine: f32, other: f32, dry: vec2f, wet: vec2f) {
     let n = q.segs;
     let ratio = clamp(mine / max(other, 1e-3), 0.2, 1.6);
     for (var j = 0u; j <= n; j++) {
         let s = f32(j) / f32(n);
         let at = min(s * ratio * f32(n), f32(n) * 1.4);
         let i = min(u32(at), n - 1u);
-        let c = lead[from + i].xyz + (lead[from + i + 1u].xyz - lead[from + i].xyz) * (at - f32(i));
+        let c = lead[start + i].xyz + (lead[start + i + 1u].xyz - lead[start + i].xyz) * (at - f32(i));
         line[j] += (c - line[j]) * max(dry.x * up(s, dry.y), wet.x * up(s, wet.y));
     }
 }

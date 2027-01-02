@@ -1,7 +1,7 @@
 use super::live::{f32s, u32s};
 use super::hair::{self, Comb};
 use engine_core_trace::comb::Pose;
-use engine_core_trace::reel::Hair;
+use engine_core_trace::reel::{Blend, Hair};
 use engine_core_trace::{Coat, Feel, coat::TRIS};
 use std::sync::{Arc, OnceLock};
 use wgpu::util::DeviceExt;
@@ -93,15 +93,22 @@ impl Pelt {
             let blas = dev.create_blas(&wgpu::CreateBlasDescriptor { label: Some("fur.blas"), flags: wgpu::AccelerationStructureFlags::PREFER_FAST_TRACE, update_mode: wgpu::AccelerationStructureUpdateMode::Build }, wgpu::BlasGeometrySizeDescriptors::Triangles { descriptors: vec![size.clone()] });
             One { first, obj: c.obj, segs: c.segs, len: n, strands, index: from, size, blas, bind: dev.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("fur.pose"), layout: &pipe.get_bind_group_layout(0), entries: &entries }) }
         }).collect();
-        let me = Pelt { pts, verts, index: store("fur.index", &u32s(&index), wgpu::BufferUsages::BLAS_INPUT), tint, head: store("fur.head", &u32s(&head), none), list, comb };
-        me.spread(gpu);
+        let mut me = Pelt { pts, verts, index: store("fur.index", &u32s(&index), wgpu::BufferUsages::BLAS_INPUT), tint, head: store("fur.head", &u32s(&head), none), list, comb };
+        let poses: Vec<Pose> = hair.iter().map(|h| h.1.clone()).collect();
+        me.key(gpu, 0, &poses)?;
+        me.pose(gpu, Blend::default());
         Ok(me)
     }
 
-    pub fn pose(&self, gpu: &crate::Gpu, poses: &[Arc<Pose>]) -> Result<(), String> {
-        self.comb.as_ref().ok_or("This fur has no plan")?.pose(&gpu.queue, poses)?;
+    pub fn key(&mut self, gpu: &crate::Gpu, k: usize, poses: &[Pose]) -> Result<(), String> {
+        self.comb.as_mut().map_or(Ok(()), |c| c.key(&gpu.queue, k, poses))
+    }
+
+    pub fn pose(&self, gpu: &crate::Gpu, m: Blend) {
+        if let Some(c) = &self.comb {
+            c.aim(&gpu.queue, m);
+        }
         self.spread(gpu);
-        Ok(())
     }
 
     pub fn points(&self) -> &wgpu::Buffer {

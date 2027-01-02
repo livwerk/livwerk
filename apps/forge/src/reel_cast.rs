@@ -50,7 +50,6 @@ pub struct Cast<'a> {
     played: f32,
     boxes: Vec<(V3, V3)>,
     pub worn: Vec<crate::fur_cast::Worn>,
-    pub soft: Vec<usize>,
 }
 
 fn mix(a: &Xf, b: &Xf, k: f32) -> Xf {
@@ -114,7 +113,7 @@ impl<'a> Cast<'a> {
         }
         let skins = Skins::new(&mut sc, &ids, if drawn { &a["paints"] } else { &Value::Null });
         let draws = Draws::new(st, &ids, &a["draws"])?;
-        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, free, pools, sprays, wets, now: vec![Xf::ID; n], played: f32::NAN, boxes, worn: Vec::new(), soft: Vec::new() })
+        Ok(Cast { st, ids, sc, open: 0.0, tracks, plays, bent, skins, draws, driven, free, pools, sprays, wets, now: vec![Xf::ID; n], played: f32::NAN, boxes, worn: Vec::new() })
     }
 
     pub fn at(&self, t: f32) -> Vec<Xf> {
@@ -141,6 +140,15 @@ impl<'a> Cast<'a> {
         }
         self.draws.shape(self.st, t, &mut out);
         Ok(out)
+    }
+
+    pub fn damp(&self, i: usize, t: f32) -> Option<Vec<f32>> {
+        self.wets.iter().find(|w| w.0 == i).map(|w| w.1.at(t))
+    }
+
+    pub fn pliant(&self, i: usize) -> bool {
+        let own = self.bent.contains(&self.ids[i]) || self.driven.iter().any(|d| d.0 == i && !matches!(d.1.keys, crate::motion::Keys::Rigid(_))) || self.draws.names().any(|n| *n == self.ids[i]) || self.wets.iter().any(|w| w.0 == i);
+        own && self.sc.spans[i].1 as usize == self.st.objs[&self.ids[i]].mesh.nt()
     }
 
     pub fn streams(&self, t: f32) -> Vec<(usize, Vec<[V3; 3]>)> {
@@ -179,11 +187,8 @@ impl<'a> Cast<'a> {
         let next = self.at(t);
         let changed = next != self.now;
         let fresh = self.played != t;
-        let shapes = if fresh { self.shapes(t)? } else { BTreeMap::new() };
+        let shapes = if fresh && bake { self.shapes(t)? } else { BTreeMap::new() };
         self.played = t;
-        if fresh {
-            self.soft = (0..self.ids.len()).filter(|i| shapes.get(&self.ids[*i]).is_some_and(|s| s.0.len() == self.st.objs[&self.ids[*i]].mesh.nv())).collect();
-        }
         let mut out = Vec::new();
         for (i, p) in self.pools.iter().filter(|_| fresh) {
             let (pos, nrm) = p.skin(t, eye);
@@ -195,7 +200,10 @@ impl<'a> Cast<'a> {
         }
         for (i, x) in next.iter().enumerate() {
             let own = shapes.get(&self.ids[i]);
-            let damp = self.wets.iter().find(|w| w.0 == i && fresh).map(|w| w.1.at(t));
+            if !bake && self.pliant(i) {
+                continue;
+            }
+            let damp = self.damp(i, t).filter(|_| fresh);
             if own.is_none() && damp.is_none() && (!bake || *x == self.now[i]) {
                 continue;
             }

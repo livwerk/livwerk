@@ -49,13 +49,13 @@ fn setup(a: &Value, cam: Camera) -> Setup {
     Setup { cam, lamps, sky, backdrop: Backdrop::Gradient([0.0; 3], [0.0; 3]), fog, display: show, time: 0.0, open: 1.0 }
 }
 
-fn clean(fr: Frame, set: &Setup, view: Option<&crate::photo::View>, n: usize, keep: f32) -> Frame {
+fn clean(mut fr: Frame, set: &Setup, view: Option<&crate::photo::View>, keep: f32) -> Frame {
     let (w, h, depth, normal) = (fr.w, fr.h, fr.depth.clone(), fr.normal.clone());
     let scale = crate::reel_clean::exposure(&fr.rgb);
-    let held = crate::reel_clean::Held::new(fr, set.cam, vec![Xf::ID; n], set, view, Vec::new());
-    let raw = held.fr.rgb.clone();
-    let smart = crate::gpu::still((w, h), &held.irr, &held.fr.normal, &held.fr.albedo, &held.behind, scale);
-    let mut out = held.fr;
+    let split = crate::reel_clean::split(&mut fr, &set.cam, set, view);
+    let raw = fr.rgb.clone();
+    let smart = crate::gpu::still((w, h), &split.irr, &fr.normal, &fr.albedo, &split.behind, scale);
+    let mut out = fr;
     match smart {
         Ok(rgb) => out.rgb = rgb,
         Err(_) => post::denoise(&mut out, 0.8, 0),
@@ -206,7 +206,7 @@ fn shoot(st: &Stage, a: &Value) -> Result<(Tex, Value), ApiError> {
     };
     let traced = t0.elapsed().as_secs_f64();
     crate::voice::lap("成片:光线追踪");
-    let mut fr = clean(fr, &set, view.as_ref(), ids.len() + 1, ((spp as f32 - 96.0) / 480.0).clamp(0.0, 0.4));
+    let mut fr = clean(fr, &set, view.as_ref(), ((spp as f32 - 96.0) / 480.0).clamp(0.0, 0.4));
     if view.is_none() {
         behind(a, &mut fr, &set.cam);
     }

@@ -64,9 +64,4 @@ impl Pose {
         let skin = pos.iter().enumerate().map(|(i, p)| [p[0], p[1], p[2], soak.get(i).copied().unwrap_or(0.0)]).collect();
         Pose { skin, nrm: nrm.iter().map(|n| [n[0], n[1], n[2], 0.0]).collect(), reins: reins.flatten().map(|p| [p[0], p[1], p[2], 0.0]).collect(), wet }
     }
-
-    pub fn mix(&self, o: &Pose, k: f32) -> Pose {
-        let l = |a: &[[f32; 4]], b: &[[f32; 4]]| a.iter().zip(b).map(|(a, b)| core::array::from_fn(|j| a[j] + (b[j] - a[j]) * k)).collect();
-        Pose { skin: l(&self.skin, &o.skin), nrm: l(&self.nrm, &o.nrm), reins: l(&self.reins, &o.reins), wet: self.wet + (o.wet - self.wet) * k }
-    }
 }

@@ -1,5 +1,5 @@
 use super::live::u32s;
-use super::run::device;
+use super::run::{device, traced};
 use engine_core_mesh::v::*;
 use engine_core_trace::reel::Probe;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -33,7 +33,7 @@ fn flat(l: &[[V3; 3]]) -> Vec<u8> {
 
 impl Field {
     pub fn new(tris: &[[V3; 3]], owners: &[u32], forms: &[&[[V3; 3]]], list: &[Copy3], rays: u32, apart: bool) -> Result<Field, String> {
-        let gpu = device()?;
+        let gpu = traced()?;
         let dev = &gpu.device;
         let most = dev.limits().max_blas_primitive_count as usize;
         let room = dev.limits().max_buffer_size as usize;
