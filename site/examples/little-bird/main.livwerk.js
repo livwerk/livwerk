@@ -1,4 +1,4 @@
-import { ball, fur, go, group, lathe, limb, params, pose, rig, union } from "livwerk"
+import { ball, fur, go, group, lathe, limb, params, pose, rig, splash, union } from "livwerk"
 
 const { root, tip, fluff } = params({
   root: { value: "#c45b12", note: "Down near the skin" },
@@ -22,13 +22,13 @@ const R = 0.0088
 const eye = (s) => {
   const mid = [s * 0.0195, 0.1162, 0.0392]
   const set = (p) => p.pin(mid, { by: [0, 0, 0], lean: { front: 90 }, spin: s * 9, ...loose })
-  const light = (name, size, x, y) => { const z = Math.sqrt(1 - x * x - y * y), k = R * 0.94; return ball(name, { radius: size, mat: { color: "#ffffff", glow: { color: "#fff6e8", power: 2.2 } } }).center([mid[0] + k * x, mid[1] + k * y, mid[2] + k * z], loose) }
+  const light = (name, size, x, y) => { const z = Math.sqrt(1 - x * x - y * y), k = R * 0.9; return ball(name, { radius: size, mat: { color: "#ffffff", glow: { color: "#fff6e8", power: 2.2 } } }).center([mid[0] + k * x, mid[1] + k * y, mid[2] + k * z], loose) }
   return [
     ball("globe", { radius: R * 0.93, mat: { color: "#1d0c05", rough: 0.6, "spec.strength": 0.3 } }).center(mid, loose),
     set(cap("iris", R * 0.945, R * 0.9, 0, 56, { color: "#6e3410", rough: 0.45, on: { noise: [0.25, 3], color: "#b8722c", mix: 0.5 } })),
     set(cap("pupil", R * 0.955, R * 0.9, 0, 35, { color: "#050302", rough: 0.6, "spec.strength": 0 })),
     ball("cornea", { radius: R, mat: { color: "#ffffff", clear: 1, ior: 1.22, rough: 0 } }).center(mid, loose),
-    light("glint", 0.0012, 0.3, 0.46), light("spark", 0.0006, -0.36, -0.3),
+    light("glint", 0.0011, 0.3, 0.46), light("spark", 0.0006, -0.36, -0.3),
   ]
 }
 const eyes = [eye(1), eye(-1)]
@@ -63,9 +63,10 @@ const down = fur(body, {
 })
 const quills = { color: blend(root, "#7a3408", 0.35), tip: blend(tip, "#e8832a", 0.5), lean: 0.85, fluff: 0.3 * fluff + 0.1, clump: 0.55, vary: 0.35 }
 const plumes = wings.map((w, i) => fur(w, { ...quills, name: "plumes", length: 0.017, comb: [0, -0.35, -1], seed: 7 + i }))
+const fuzz = lids.map((l, i) => fur(l, { name: "lid fuzz", length: 0.0017, color: blend(root, tip, 0.25), tip: blend(root, tip, 0.6), lean: 0.8, fluff: 0.3, clump: 0.3, seed: 11 + i, mask: ({ at }) => (Math.hypot(...at) > R * 1.1 ? 1 : 0) }))
 const fan = fur(tail, { ...quills, name: "tail fan", length: 0.022, comb: [0, 0.3, -1], lean: 0.7, seed: 9 })
 
-export const bird = group("bird", [body, ...eyes.flat(), ...lids, upper, lower, ...wings, tail, ...feet, down, ...plumes, fan])
+export const bird = group("bird", [body, ...eyes.flat(), ...lids, upper, lower, ...wings, tail, ...feet, down, ...plumes, ...fuzz, fan])
 const side = (n, s, i) => ({
   ["wing" + n]: { on: "chest", at: [s * 0.045, 0.084, 0.006], to: [s * 0.05, 0.046, -0.024], hold: wings[i] },
   ["leg" + n]: { on: "hips", at: [s * 0.018, 0.036, 0.004] },
@@ -87,6 +88,16 @@ const many = (n, gap, at, move) => Array.from({ length: n }, (_, i) => move(at +
 export const lidded = (at, amount = 1, hold = 0.03, time = 0.07) => pose(bird, { lidL: { front: 140 * amount }, lidR: { front: 140 * amount } }, { at, for: time, hold })
 export const blink = (at, times = 1) => many(times, 0.26, at, (t) => lidded(t))
 export const fluffUp = (at, long = 0.8) => { bird.shake({ at, for: long, deg: 22 }); lidded(at, 0.9, long - 0.12) }
+export const shakeOff = (at, long = 0.9) => {
+  fluffUp(at, long)
+  let drops
+  many(Math.round(long * 9), 0.08, at + 0.1, (t) => [1, -1].forEach((s) => { drops = splash(s > 0 ? body.left : body.right, { at: t, volume: 0.0015, speed: 1.3, spread: 0.6, fine: 0.21, dir: { left: s, up: 0.5 }, ...(drops ? { into: drops } : { name: "drops" }) }) ?? drops }))
+}
+export const droop = (at, long = 1.4) => {
+  pose(bird, { chest: { front: 9 }, head: { front: 13 }, wingL: { right: 10 }, wingR: { left: 10 } }, { at, for: 0.35, hold: long - 0.35 })
+  lidded(at, 0.38, long - 0.1, 0.2)
+  bird.shake({ at: at + 0.4, for: long - 0.4, deg: 2.5 })
+}
 export const chirp = (at, times = 2) => many(times, 0.24, at, (t) => pose(bird, { jaw: { down: 24 }, head: { back: 7 } }, { at: t, for: 0.08, hold: 0.04 }))
 export const flap = (at, times = 3) => many(times, 0.17, at, (t) => pose(bird, { wingL: { left: 62 }, wingR: { right: 62 } }, { at: t, for: 0.07, hold: 0.02 }))
 export const take = (spot, at, hang = 0) => {

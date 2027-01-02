@@ -1,6 +1,7 @@
 pub mod bvh;
 pub mod coat;
 pub mod color;
+pub mod comb;
 pub mod dirs;
 pub mod display;
 pub mod env;
@@ -12,6 +13,7 @@ pub mod lobes;
 pub mod mat;
 pub mod par;
 pub mod post;
+pub mod reel;
 pub mod sampler;
 pub mod scene;
 pub mod setup;

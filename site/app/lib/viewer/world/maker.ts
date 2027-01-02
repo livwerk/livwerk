@@ -9,7 +9,7 @@ export interface Recipe { files: Record<string, string>; entry: string; vars: Re
 
 interface Plan { name: string; size: number; cell: number; step: number; top: number; seed: number; sea?: number; start?: { eye?: [number, number, number]; look?: [number, number, number] }; texture: number; boxes: [number, number, number, number, number][] }
 interface Named { err: number; tris: number; files: string[]; of?: string }
-interface Batch { tiles: (Omit<TileInfo, 'uses'> & { empty?: boolean })[]; lack: string[]; kinds: Record<string, { mark: string; wide: number; inside: boolean; lods: Named[]; moves: Named[] }>; files: [string, number, number, string | null][]; ms: number[] }
+interface Batch { tiles: (Omit<TileInfo, 'uses'> & { empty?: boolean })[]; lack: string[]; kinds: Record<string, { mark: string; wide: number; high: number; inside: boolean; sway: boolean; lods: Named[]; moves: Named[] }>; files: [string, number, number, string | null][]; ms: number[] }
 
 const FINE = 640, JOBS = Math.min(4, Math.max(2, (navigator.hardwareConcurrency >> 1) - 1))
 
@@ -59,6 +59,7 @@ export class RecipeSource implements Source {
   private start?: Omit<ToBuilder & { type: 'start' }, 'type' | 'world'>
   private hand?: Hand
   private file?: WorldFile
+  private opening?: Promise<WorldFile>
   private index_?: WorldIndex
   private shared = new Map<string, ArrayBuffer>()
   private jobs = new Set<string>()
@@ -91,9 +92,14 @@ export class RecipeSource implements Source {
     this.index_ = index
   }
 
-  async index() {
-    const [engine, sources] = await Promise.all([download(this.base, () => undefined, false), new Sources().update({ ...this.recipe.files }, () => true)])
-    this.start = { module: engine.module, kit: engine.kit, sources: sources!.sources, invalid: sources!.invalid, entry: this.recipe.entry, vars: this.recipe.vars }
+  index() {
+    return this.opening ??= this.begin()
+  }
+
+  private async begin() {
+    const [engine, sources] = await Promise.all([download(this.base, () => undefined), new Sources().update({ ...this.recipe.files }, () => true)])
+    this.start = { module: engine.module, shared: engine.threads > 1, kit: engine.kit, sources: sources!.sources, invalid: sources!.invalid, entry: this.recipe.entry, vars: this.recipe.vars }
+    if (this.closed) throw new DOMException('Closed', 'AbortError')
     this.hand = new Hand({ ...this.start, world: { export: true } })
     const plan = (await this.hand.ask({ op: 'open' })).ok as Plan
     const tiles = plan.boxes.map(([l, i, j, lo, hi]): TileInfo => {
@@ -164,7 +170,7 @@ export class RecipeSource implements Source {
       index.files.set(name, { bytes, gpu, small: small ?? undefined })
     }
     const ids = (l: Named) => ({ ...l, files: l.files.map(f => at.get(f)!) })
-    for (const [name, k] of Object.entries(kinds)) file.kinds[name] = { mark: k.mark, wide: k.wide, inside: k.inside, lods: k.lods.map(ids), moves: k.moves.map(m => ({ ...ids(m), of: m.of! })) } satisfies KindInfo
+    for (const [name, k] of Object.entries(kinds)) file.kinds[name] = { mark: k.mark, wide: k.wide, high: k.high, inside: k.inside, sway: k.sway, lods: k.lods.map(ids), moves: k.moves.map(m => ({ ...ids(m), of: m.of! })) } satisfies KindInfo
   }
 
   private make(kind: string) {

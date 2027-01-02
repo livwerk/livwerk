@@ -86,7 +86,7 @@ export class Ocean {
     material.colorNode = Fn(() => shade({
       ...common, spot: positionWorld, p, dx: dFdx(p), dy: dFdy(p), eye: cameraPosition, uv: screenUV, jitter: grain(), shore: coastLow, samp: holdLow,
       view: live.now, lens, under, depth, sun: heaven.toward, beam: heaven.beam, lit: (live.cover as unknown as T.Node<'vec4'>).x, absorb: this.absorb, tint: this.tint, foamy: float(sea.foam),
-      clear_tex: texture(clear), one: texture(domes[0]), two: texture(domes[1]), dome: sampler(domes[0]), flow: heaven.flow, turn: heaven.turn, ground: heaven.ground, stars: heaven.stars,
+      clear_tex: texture(clear), one: texture(domes[0]), two: texture(domes[1]), dome: sampler(domes[0]), flow: heaven.flow, turn: heaven.turn, ground: heaven.ground, stars: heaven.stars, even: heaven.even,
     }))() as unknown as T.Node<'vec4'>
     const a = live.now.mul(vec4(positionWorld, 1)), b = live.before.mul(vec4(positionWorld, 1))
     material.mrtNode = mrt({ normal: vec4(normalView, 0.1), velocity: vec4(a.xy.div(a.w).sub(b.xy.div(b.w)), 0, 1) })

@@ -31,7 +31,20 @@ const shareable = () => {
   }
 }
 
-export async function download(base: string, progress: (part: number) => void, parallel = true): Promise<{ threads: number; module: WebAssembly.Module; kit: string; version: Version }> {
+export interface Engine { threads: number; module: WebAssembly.Module; kit: string; version: Version }
+
+const engines = new Map<string, Promise<Engine>>()
+
+export function download(base: string, progress: (part: number) => void, parallel = true): Promise<Engine> {
+  const key = base + parallel, had = engines.get(key)
+  if (had) return had
+  const own = load(base, progress, parallel)
+  engines.set(key, own)
+  own.catch(() => engines.delete(key))
+  return own
+}
+
+async function load(base: string, progress: (part: number) => void, parallel: boolean): Promise<Engine> {
   const version = (await (await get(`${base}version.json`, { cache: 'no-cache' })).json()) as Version
   const kit = new URL(`${base}kit.js?v=${version.hash}`, location.href).href
   void fetch(kit).catch(() => undefined)

@@ -2,6 +2,19 @@ use crate::reel_cast::Cast;
 use engine_core_mesh::v::*;
 use engine_core_trace::{Camera, Frame};
 
+pub struct Sight<'a> {
+    pub w: u32,
+    pub h: u32,
+    pub id: &'a [u32],
+    pub depth: &'a [f32],
+}
+
+impl<'a> Sight<'a> {
+    pub fn of(f: &'a Frame) -> Sight<'a> {
+        Sight { w: f.w, h: f.h, id: &f.id, depth: &f.depth }
+    }
+}
+
 #[derive(Clone, Copy, Default)]
 struct One {
     luma: f32,
@@ -30,10 +43,16 @@ impl Watch {
         Watch { who: c.points(subject, 400), ids, coat, l: Vec::new(), fps }
     }
 
-    pub fn see(&mut self, f: &Frame, shown: &[V3], cam: &Camera, at: &[Xf]) {
-        let n = shown.len().max(1) as f32;
-        let l = |c: &V3| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-        let mut o = One { luma: shown.iter().map(l).sum::<f32>() / n, burnt: shown.iter().filter(|c| c.iter().all(|x| *x > 0.985)).count() as f32 / n, black: shown.iter().filter(|c| l(c) < 0.004).count() as f32 / n, ..Default::default() };
+    pub fn see(&mut self, f: &Sight, shown: impl Iterator<Item = V3>, cam: &Camera, at: &[Xf]) {
+        let n = f.id.len().max(1) as f32;
+        let (mut luma, mut burnt, mut black) = (0f32, 0u32, 0u32);
+        for c in shown {
+            let l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+            luma += l;
+            burnt += c.iter().all(|x| *x > 0.985) as u32;
+            black += (l < 0.004) as u32;
+        }
+        let mut o = One { luma: luma / n, burnt: burnt as f32 / n, black: black as f32 / n, ..Default::default() };
         let aspect = f.w as f32 / f.h as f32;
         let (mut front, mut inside, mut seen) = (0f32, 0f32, 0f32);
         let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
@@ -69,7 +88,7 @@ impl Watch {
             o.big = ((hi[0] - lo[0]) * 0.5).max((hi[1] - lo[1]) * 0.5);
             o.block = blocks.into_iter().filter(|(i, _)| !self.ids.contains(i)).max_by_key(|x| x.1).map(|x| x.0);
         }
-        o.near = f.depth.iter().zip(&f.id).filter(|(d, i)| **i > 0 && **d < 0.012).count() as f32 / n > 0.25;
+        o.near = f.depth.iter().zip(f.id).filter(|(d, i)| **i > 0 && **d < 0.012).count() as f32 / n > 0.25;
         self.l.push(o);
     }
 
