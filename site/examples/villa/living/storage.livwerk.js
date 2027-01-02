@@ -8,7 +8,7 @@ export const openShelf = () => {
   const add = (name, a, b, mat, round) => { const p = span(name, a, b, undefined, round); p.material = mat; parts.push(p) }
   add("kick", [-W / 2 + 0.05, 0, -D / 2 + 0.035], [W / 2 - 0.05, 0.06, D / 2 - 0.035], wood)
   add("line", [-W / 2 + 0.03, 0.06, -D / 2 + 0.015], [W / 2 - 0.03, 0.068, D / 2 - 0.015], brass, 0.001)
-  add("body", [-W / 2, 0.068, -D / 2], [W / 2, 0.432, D / 2], wood, 0.004)
+  add("body", [-W / 2, 0.068, -D / 2], [W / 2, 0.414, D / 2], wood, 0.004)
   for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
     const x = -W / 2 + (W / 4) * (i + 0.5), z = s * (D / 2 + 0.008)
     add("drawer", [x - W / 8 + 0.004, 0.078, z - 0.008], [x + W / 8 - 0.004, 0.422, z + 0.008], wood, 0.003)
@@ -29,7 +29,7 @@ export const console = () => {
   const add = (name, a, b, mat, round) => { const p = span(name, a, b, undefined, round); p.material = mat; parts.push(p) }
   for (const s of [-1, 1]) add("side", [s * 0.84 - 0.011, 0.13, -0.19], [s * 0.84 + 0.011, 0.68, 0.19], walnut.cut({ grain: "h" }).polish(0.2), 0.0025)
   for (const y of [0.139, 0.661]) add("deck", [-0.829, y - 0.011, -0.19], [0.829, y + 0.011, 0.19], wood, 0.0025)
-  add("stone", [-0.865, 0.672, -0.1975], [0.865, 0.69, 0.1975], whiteMarble.with({ seed: 61 }).cut({ w: 1.73, d: 0.395, mm: 1 }).polish(0.88), 0.003)
+  add("stone", [-0.865, 0.672, -0.1975], [0.865, 0.69, 0.1975], whiteMarble.with({ seed: 61 }).cut({ w: 1.73, h: 0.03, d: 0.395, mm: 1 }).polish(0.88), 0.003)
   parts.push(span("plinth", [-0.79, 0, -0.16], [0.79, 0.128, 0.14], paint.shadow))
   for (let i = 0; i < 48; i++) { const x = -0.8035 + i * 0.03419 + (i < 24 ? -0.0015 : 0.0015); add("slat", [x - 0.0107, 0.152, 0.166], [x + 0.0107, 0.648, 0.188], walnut.cut({ grain: "h" }).polish(0.2), 0.0022) }
   return group("console", parts)
@@ -40,8 +40,9 @@ export const bookRow = (name, long, seed, lean = true) => {
   const r = dice(seed), list = []
   let x = 0
   for (let i = 0; x < long; i++) {
-    const w = 0.15 + 0.04 * r(), h = 0.205 + 0.07 * r(), n = 90 + Math.floor(150 * r()), cover = fabric({ name: "cloth" + Math.floor(8 * r()), color: CLOTH[Math.floor(CLOTH.length * r())], thread: 0.7 }).cut(), b = book("book", { width: w, height: h, sheets: n, seed: seed * 40 + i, cover }), t = b.bounds().size[0]
-    if (x + t > long) break
+    const w = 0.15 + 0.04 * r(), h = 0.205 + 0.07 * r(), n = 90 + Math.floor(150 * r())
+    if (x + n * 0.00011 + 0.0048 > long) break
+    const cover = fabric({ name: "cloth" + Math.floor(8 * r()), color: CLOTH[Math.floor(CLOTH.length * r())], thread: 0.7 }).cut(), b = book("book", { width: w, height: h, sheets: n, seed: seed * 40 + i, cover }), t = b.bounds().size[0]
     list.push(b.at([x + t / 2, 0, -w / 2]))
     x += t + 0.001
   }

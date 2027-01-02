@@ -53,7 +53,7 @@ fn made(src: &str, libs: &crate::pkg::Libs, (vars, draft, keep): (&serde_json::M
     let mut js = crate::env::env(core.clone())?;
     crate::script::run_src(&mut js, &core, src).map_err(|e| format!("{kind}: {}", crate::runout::told(&core.borrow(), &e).msg))?;
     let mut c = core.borrow_mut();
-    let k = Kind::take(c.ctx.get_mut::<Stage>(), texture).map_err(|e| format!("{kind}: {}", e.msg))?;
+    let k = Kind::take(c.ctx.get_mut::<Stage>(), texture, false).map_err(|e| format!("{kind}: {}", e.msg))?;
     if k.lods.is_empty() { Err(format!("{kind} made no geometry. Return its parts, or build it with livwerk.mesh commands")) } else { Ok(k) }
 }
 

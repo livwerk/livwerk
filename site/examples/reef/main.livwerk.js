@@ -15,7 +15,7 @@ const wide = 2.7, n = 90, sand = (x, z) => 0.016 * Math.sin(z * 24 + 2.2 * Math.
 const pos = [], tris = []
 for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = (i / n) * 2 - 1, v = (j / n) * 2 - 1, x = wide * u * Math.sqrt(1 - (v * v) / 2), z = wide * 0.8 * v * Math.sqrt(1 - (u * u) / 2), rim = Math.max(Math.abs(u), Math.abs(v)) ** 24; pos.push([x, sand(x, z) - 0.12 * rim, z]) }
 for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; tris.push([a, a + n + 1, a + n + 2], [a, a + n + 2, a + 1]) }
-const bed = solid("sand", { pos, tris, float: true, mat: look({ name: "sea sand", color: "#d8c39a", rough: 0.95, two_sided: true, tile: 1, size: 1024, on: [{ noise: [2, 3.5], color: "#a98f66", mix: 0.5, bump: 0.25 }, { noise: [70, 110], color: "#e9dcc0", mix: 0.4 }] }) })
+const bed = solid("sand", { pos, tris, float: true, mat: look({ name: "sea sand", color: "#d8c39a", rough: 0.95, two_sided: true, tile: 1, size: 2048, on: [{ noise: [3.2, 5], color: "#a98f66", mix: 0.5, bump: 0.25 }, { noise: [70, 110], color: "#e9dcc0", mix: 0.4 }] }) })
 
 const on = (host, piece, left, front, sink = 0.03, follow = 0) => piece.on(host, { left, front, sink, follow, float: true, through: true })
 const big = on(bed, Rock({ size: 1.5, tall: 0.62, seed: seed + 2, detail: 2.5 }), 0.55, -0.55, 0.3, 0), low = on(bed, Rock({ size: 1.1, tall: 0.45, seed: seed + 5, growth: "#8c6a2f", detail: 2 }), -0.75, -0.25, 0.14, 0), far = on(bed, Rock({ size: 1.3, tall: 0.95, seed: seed + 9, detail: 0.8 }), -0.25, -1.25, 0.3, 0)

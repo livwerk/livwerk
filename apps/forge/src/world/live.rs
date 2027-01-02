@@ -42,6 +42,7 @@ impl Maker {
         let b = std::fs::read(dir.join(KIND)).map_err(|e| ApiError::new("io", e.to_string()))?;
         let k = Kind::read(&b).ok_or_else(|| ApiError::new("world", "Broken kind data"))?;
         self.kinds.insert(name.into(), Arc::new(k));
+        self.told.remove(name);
         Ok(Value::Null)
     }
 
@@ -84,7 +85,8 @@ impl Maker {
 }
 
 pub fn write_kind(core: &mut Core, dir: &Path, texture: u32) -> Result<Value, ApiError> {
-    let k = Kind::take(core.ctx.get_mut::<Stage>(), texture)?;
+    let quick = core.draft;
+    let k = Kind::take(core.ctx.get_mut::<Stage>(), texture, quick)?;
     if k.lods.is_empty() {
         return Err(ApiError::new("world", "This kind made no geometry"));
     }

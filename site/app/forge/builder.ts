@@ -8,7 +8,7 @@ import { seal } from './seal'
 import type { ForgeVar } from './types'
 
 export type ToBuilder =
-  | { type: 'start'; module: WebAssembly.Module; shared: boolean; kit: string; sources: [string, Blob][]; invalid: Ask['invalid']; entry: string; vars: Record<string, ForgeVar>; world: object }
+  | { type: 'start'; module: WebAssembly.Module; shared: boolean; kit: string; sources: [string, Blob][]; invalid: Ask['invalid']; entry: string; vars: Record<string, ForgeVar>; quick?: boolean; world: object }
   | { type: 'ask'; id: number; ask: object; give?: { name: string; bytes: ArrayBuffer }; want?: string }
 export type FromBuilder =
   | { type: 'started' }
@@ -32,11 +32,11 @@ async function start(m: ToBuilder & { type: 'start' }) {
   kernel = new Kernel(m.module, { scripts: realm.run, fault: error => (stack = text(error)), print: () => undefined }, null, m.shared ? sharedMemory() : undefined)
   realm.kernel = kernel
   seal(t => graph?.named(t) ?? t)
-  const got = kernel.boot({ threads: 1, entry: ROOT + m.entry, out: '/out', draft: false, detail: null, vars: m.vars })
+  const got = kernel.boot({ threads: 1, entry: ROOT + m.entry, out: '/out', draft: !!m.quick, detail: null, vars: m.vars })
   if (got.err !== undefined) throw new Error(got.err)
   for (const [name, bytes] of files) kernel.disk.write(ROOT + name, bytes)
   Object.assign(realm.vars, m.vars)
-  const first = kernel.start({ entry: ROOT + m.entry, vars: m.vars, preview: false, sketch: false, check: false, world: m.world })
+  const first = kernel.start({ entry: ROOT + m.entry, vars: m.vars, preview: false, sketch: !!m.quick, check: false, world: m.world })
   if (first.err !== undefined) throw new Error(first.err)
   graph = new Graph(kernel, ROOT + m.entry, m.invalid)
   const root = graph.build(first.ok.key, first.ok.text)

@@ -16,15 +16,16 @@ export default () => {
 }
 
 export const galleryRail = () => {
-  const y = storey, rail = (a, b) => {
+  const y = storey, parts = [], rail = (a, b) => {
     const lo = a.map((v, i) => Math.min(v, b[i])), hi = a.map((v, i) => Math.max(v, b[i])), pad = (d) => [[lo[0] - (lo[0] === hi[0] ? d : 0), 0, lo[1] - (lo[1] === hi[1] ? d : 0)], [hi[0] + (lo[0] === hi[0] ? d : 0), 0, hi[1] + (lo[1] === hi[1] ? d : 0)]], bar = (name, d, y0, y1, mat, round) => { const [p, q] = pad(d); return span(name, [p[0], y0, p[2]], [q[0], y1, q[2]], mat, round) }
     const long = Math.hypot(hi[0] - lo[0], hi[1] - lo[1]), n = Math.max(1, Math.round(long / 1.4)), flat = lo[1] === hi[1]
-    for (let i = 0; i < n; i++) { const t = (k) => (flat ? [lo[0] + (long * k) / n, lo[1]] : [lo[0], lo[1] + (long * k) / n]), p = t(i + 0.006), q = t(i + 0.994); span("railPane", flat ? [p[0], y + 0.04, p[1] - 0.001] : [p[0] - 0.001, y + 0.04, p[1]], flat ? [q[0], y + 1, q[1] + 0.001] : [q[0] + 0.001, y + 1, q[1]], paint.railGlass, 0) }
-    bar("railTop", 0.02, y + 1, y + 1.035, brass, 0.01)
-    bar("railShoe", 0.018, y, y + 0.05, brass, 0.003)
+    for (let i = 0; i < n; i++) { const t = (k) => (flat ? [lo[0] + (long * k) / n, lo[1]] : [lo[0], lo[1] + (long * k) / n]), p = t(i + 0.006), q = t(i + 0.994); parts.push(span("railPane", flat ? [p[0], y + 0.04, p[1] - 0.001] : [p[0] - 0.001, y + 0.04, p[1]], flat ? [q[0], y + 1, q[1] + 0.001] : [q[0] + 0.001, y + 1, q[1]], paint.railGlass, 0)) }
+    const end = long < 2 ? "End" : ""
+    parts.push(bar("railTop" + end, 0.02, y + 1, y + 1.035, brass, 0.01), bar("railShoe" + end, 0.018, y, y + 0.05, brass, 0.003))
   }
   rail([-4.88, -1], [2.9, -1])
   rail([4.5, -1], [5.88, -1])
   rail([2.9, -7.1], [2.9, -1])
   rail([4.5, -7.1], [4.5, -1])
+  return group("galleryRail", parts)
 }

@@ -10,7 +10,7 @@ export const rug = (name, w, d, { color = "#d6cbb8", edge = "#b9ab93" } = {}) =>
     const x = (u - 0.5) * w, z = (0.5 - v) * d, rim = min(1, min(min(u, 1 - u) * w, min(v, 1 - v) * d) / 0.012), carve = 1 - 0.32 * smooth(0.012, 0.0, abs(((x + 0.35 * sin(z * 2.2)) % 0.36 + 0.36) % 0.36 - 0.18))
     return [x + 0.004 * (noise(z * 9, 3) - 0.5), high * Math.sqrt(rim) * carve + 0.0035 * (noise(x * 46, z * 46) - 0.5) * rim, z + 0.004 * (noise(x * 9, 7) - 0.5)]
   }, { uv: (u, v) => [u * w, v * d], color: (u, v) => { const x = (u - 0.5) * w, z = (0.5 - v) * d, k = 0.86 + 0.18 * fbm(x * 3, z * 3, 1, 3); return [k, k, k] } })
-  const yarn = look({ name: name + "Wool", color, rough: 0.96, sheen: 0.12, on: [{ noise: [3.2, 5], color: edge, mix: 0.55, bump: 1.4 }, { noise: 420, color: edge, mix: 0.18 }] })
+  const yarn = look({ name: name + "Wool", color, rough: 0.96, sheen: 0.12, size: 2048, on: [{ noise: [4.1, 6], color: edge, mix: 0.55, bump: 1.4 }, { noise: 420, color: edge, mix: 0.18 }] })
   const hem = tube("hem", { path: [[-w / 2, 0.004, -d / 2], [w / 2, 0.004, -d / 2], [w / 2, 0.004, d / 2], [-w / 2, 0.004, d / 2]], section: 0.0045, loop: true, curve: false, mat: fabric({ name: "hem", color: edge, thread: 2 }).cut() })
   return group(name, [skin("pile", top, yarn, 80), hem])
 }
@@ -36,8 +36,8 @@ export const livingDrapes = (width) => [
   drape("sheerEast", { a: [5.62, 7.62], b: [0.5, 7.62], y0: 0.006, y1: 6.776, open: width, mat: sheer, seed: 8 }),
 ]
 export const diningDrapes = () => [
-  drape("diningWest", { a: [6.42, 7.62], b: [9.5, 7.62], y0: 0.006, y1: ceiling - 0.03, open: 0.6, mat: linenDrape, seed: 5 }),
-  drape("diningEast", { a: [12.6, 7.62], b: [9.5, 7.62], y0: 0.006, y1: ceiling - 0.03, open: 0.6, mat: linenDrape, seed: 6 }),
+  drape("diningWest", { a: [6.42, 7.62], b: [9.5, 7.62], y0: 0.006, y1: ceiling, open: 0.6, mat: linenDrape, seed: 5 }),
+  drape("diningEast", { a: [12.6, 7.62], b: [9.5, 7.62], y0: 0.006, y1: ceiling, open: 0.6, mat: linenDrape, seed: 6 }),
 ]
 
 export const throwBlanket = (name, mat, { w = 0.62, seat = 0.47, drop = 0.27, seed = 5 } = {}) => {
@@ -50,7 +50,7 @@ export const throwBlanket = (name, mat, { w = 0.62, seat = 0.47, drop = 0.27, se
     return [x, y + ny * h, z + nz * h]
   }
   const uv = (u, v) => [u * w, v * long], r = dice(seed), fringe = []
-  for (let i = 0; i < 70; i++) { const u = (i + 0.5) / 70, p = at(u, 1, 0.005), l = 0.06 + 0.025 * r(); fringe.push(limb("tassel", { path: [p, [p[0] + 0.004 * (r() - 0.5), p[1] - l * 0.5, p[2] + 0.003], [p[0] + 0.012 * (r() - 0.5), p[1] - l, p[2] + 0.004 * r()]], radius: [0.0022, 0.0028, 0.001], segs: 6, mat })) }
+  for (let i = 0; i < 70; i++) { const u = (i + 0.5) / 70, p = at(u, 1, 0.003), l = 0.06 + 0.025 * r(); fringe.push(limb("tassel", { path: [p, [p[0] + 0.004 * (r() - 0.5), p[1] - l * 0.5, p[2] + 0.003], [p[0] + 0.012 * (r() - 0.5), p[1] - l, p[2] + 0.004 * r()]], radius: [0.0028, 0.0028, 0.001], segs: 6, mat })) }
   return group(name, [skin("cloth", [grid(70, 60, (u, v) => at(u, v, 0.011), { uv, flip: true }), grid(70, 60, (u, v) => at(u, v, 0.001), { uv })], mat, 80), ...fringe])
 }
 void storey

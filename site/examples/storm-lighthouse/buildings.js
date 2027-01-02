@@ -31,7 +31,7 @@ export function beam(far = 70) {
       uv.push([i / segs, t])
       if (i < segs && j < rows) tris.push(n, n + segs + 1, n + segs + 2, n, n + segs + 2, n + 1)
     }
-    return solid("beam", { pos, uv, tris, crease: 180 }, { mat: look({ name: "light beam", color: "#fff0c8", rough: 1, alpha, glow: { color: "#ffe7b0", power: 0.12 }, two_sided: true }) }).pin([0, 0, 0], { by: "origin" })
+    return solid(long < 0.15 ? "beam core" : "beam", { pos, uv, tris, crease: 180 }, { mat: look({ name: "light beam", color: "#fff0c8", rough: 1, alpha, glow: { color: "#ffe7b0", power: 0.12 }, two_sided: true }) }).pin([0, 0, 0], { by: "origin" })
   })
   return go(group("beams", shells, { float: true, through: true }), { spin: 360, every: 14, about: "center" })
 }
