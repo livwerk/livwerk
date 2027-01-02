@@ -265,7 +265,7 @@ pub fn run(list: &[(&Fur, Air)], c: &Cast, secs: f32) -> Result<Vec<Sway>, ApiEr
             }
         }
         for (r, pos) in runs.iter_mut().zip(&skins) {
-            r.step(k, t, pos, &walls, &m.1, &crate::fur_cast::soak(c.st, r.f, t));
+            r.step(k, t, pos, &walls, &m.1, &r.f.soak.as_ref().map_or_else(Vec::new, |s| s.at(t)));
         }
     }
     Ok(runs.into_iter().map(|r| Sway { fps: FPS / KEEP as f32, unit: r.unit, keys: r.keys, most: r.most }).collect())

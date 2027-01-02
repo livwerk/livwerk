@@ -6,26 +6,9 @@ const UNDER: u32 = 3u;
 struct Sample { rgb: vec3f, alpha: f32, albedo: vec3f, normal: vec3f, depth: f32, id: u32 }
 
 fn shoot(sx0: f32, sy0: f32) -> Sample {
-    let aspect = P.cam_right.w;
-    let sx = sx0 - P.lens.x;
-    let sy = sy0 - P.lens.y;
-    var o = P.cam_pos.xyz;
-    var d = vec3f(0.0);
-    if P.cam_fwd.w >= 0.0 {
-        let h = P.cam_fwd.w;
-        o = P.cam_pos.xyz + (P.cam_right.xyz * (sx * h * aspect) + P.cam_up.xyz * (sy * h));
-        d = P.cam_fwd.xyz;
-    } else {
-        let th = P.cam_pos.w;
-        d = norm_or(P.cam_fwd.xyz + (P.cam_right.xyz * (sx * th * aspect) + P.cam_up.xyz * (sy * th)), vec3f(0.0));
-    }
-    if P.cam_up.w > 0.0 && P.cam_fwd.w < 0.0 {
-        let focus = o + d * (P.lens.z / max(dot(d, P.cam_fwd.xyz), 1e-6));
-        let a = 2.0 * PI * rnd();
-        let rr = P.cam_up.w * sqrt(rnd());
-        o = o + (P.cam_right.xyz * (rr * cos(a)) + P.cam_up.xyz * (rr * sin(a)));
-        d = norm_or(focus - o, vec3f(0.0));
-    }
+    let eye0 = eye_ray(sx0, sy0);
+    var o = eye0.o;
+    var d = eye0.d;
     let o0 = o;
     let d0 = d;
     var wet = false;
@@ -39,7 +22,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
         let port = head > 0.0 && P.grit.z > 0.0 && P.cam_fwd.w < 0.0;
         var eye = o;
         if port {
-            eye = P.cam_pos.xyz + norm_or(P.cam_fwd.xyz + (P.cam_right.xyz * (sx * P.cam_pos.w * aspect) + P.cam_up.xyz * (sy * P.cam_pos.w)), vec3f(0.0)) * head;
+            eye = P.cam_pos.xyz + eye0.to * head;
         }
         wet = sea_under(eye);
         if port {
@@ -66,6 +49,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
     var met = false;
     var veil = 0u;
     var spare = 0u;
+    var seek = false;
     loop {
         if bounce > P.dims.w + cross + spare {
             break;
@@ -114,19 +98,10 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
                 if P.flags.y != 0u {
                     rgb += thr * backdrop_at(d, (1.0 - sy0) * 0.5);
                 }
+            } else if seek && P.flags.y != 0u {
+                rgb += thr * backdrop_at(d, (1.0 - sy0) * 0.5);
             } else {
-                var wenv = 1.0;
-                if env_on() && pm != 0.0 {
-                    wenv = power(abs(pm), env_pdf(d));
-                }
-                if veil == 2u && env_on() {
-                    wenv = 0.0;
-                }
-                if shaded {
-                    rgb += thr * min(sky_rad(d) * gain, vec3f(4.0) + P.dome.xyz * 4.0);
-                } else if !met || !env_on() {
-                    rgb += thr * (sky_rad(d) * (gain * wenv) + select(lamps_seen(d, pm), vec3f(0.0), met || veil == 2u));
-                }
+                rgb += thr * sky_seen(d, pm, gain, met, veil, shaded);
             }
             break;
         }
@@ -190,6 +165,9 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
             job = HAIR;
             if bounce == 0u {
                 out = Sample(vec3f(0.0), 1.0, base.xyz, fur_face(), hit.t + head, s.obj + 1u);
+            } else if seek {
+                out.albedo = out.albedo * base.xyz;
+                seek = false;
             }
         } else {
             let front = dot(s.ng, d) < 0.0;
@@ -211,6 +189,11 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
             if bounce == 0u {
                 out.alpha = 1.0;
                 out.albedo = lerp3(albedo, vec3f(1.0), coat * schlick(0.04, min(abs(dot(s.n, d)), 1.0)));
+            } else if seek && m.e.x < 0.5 {
+                out.albedo = out.albedo * albedo;
+                seek = false;
+            }
+            if bounce == 0u {
                 out.normal = seen;
                 out.depth = hit.t + head;
                 out.id = s.obj + 1u;
@@ -221,10 +204,12 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
             lift = 1e-4 * (1.0 + length(s.p));
             let cos_in = clamp(-dot(n, d), 0.0, 1.0);
             gain = m.g.w;
-            if coat > 0.0 {
+            let edge = (1.0 - m.e.y) / (1.0 + m.e.y);
+            let glassy = front && coat <= 0.0 && m.e.x * (1.0 - metal) > 0.5 && !(wet && abs(m.e.y - SEA_N) < 0.02);
+            if coat > 0.0 || glassy {
                 let top = coat_normal(s, n, ng, d);
-                let take = coat * schlick(0.04, clamp(-dot(top, d), 0.0, 1.0));
-                let slick = max(m.b.z, 0.02);
+                let take = select(coat, m.e.x * (1.0 - metal), glassy) * schlick(select(0.04, edge * edge, glassy), clamp(-dot(top, d), 0.0, 1.0));
+                let slick = max(select(m.b.z, min(rough, 0.5), glassy), 0.02);
                 let away = coat_away(top, d, slick);
                 if !wet {
                     rgb += thr * coat_nee(s.p + ng * lift, top, ng, -d, slick, m.g.w * m.h.x, away) * take;
@@ -257,8 +242,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
                     let hn = ggx_normal(n, min(rough, 0.5));
                     let c = clamp(-dot(hn, d), 0.0, 1.0);
                     let k = 1.0 - eta * eta * (1.0 - c * c);
-                    let f0 = ((1.0 - ior) / (1.0 + ior)) * ((1.0 - ior) / (1.0 + ior));
-                    if k < 0.0 || rnd() < schlick(f0, c) {
+                    if k < 0.0 || (!glassy && rnd() < schlick(edge * edge, c)) {
                         d = refl(d, hn);
                         o = s.p + ng * lift;
                         veil = 0u;
@@ -269,6 +253,7 @@ fn shoot(sx0: f32, sy0: f32) -> Sample {
                         in_water = front && any3(m.g.xyz);
                         inside = m.g.xyz;
                         veil = min(veil * 2u, 2u);
+                        seek = seek || bounce == 0u;
                     }
                     pm = 0.0;
                     gain = m.g.w * m.h.x;

@@ -64,24 +64,8 @@ pub fn skin(st: &Stage, f: &Fur, shapes: &Shapes, at: &dyn Fn(&str) -> Xf) -> Ve
     out
 }
 
-pub fn soak(st: &Stage, f: &Fur, t: f32) -> Vec<f32> {
-    if !f.on.iter().any(|(id, _)| st.wets.contains_key(id)) {
-        return Vec::new();
-    }
-    let mut l: Vec<f32> = f.on.iter().flat_map(|(id, n)| st.wets.get(id).map(|w| w.at(t)).filter(|l| l.len() == *n).unwrap_or_else(|| vec![0.0; *n])).collect();
-    for _ in 0..3 {
-        let mut sum: Vec<(f32, f32)> = l.iter().map(|x| (*x, 1.0)).collect();
-        for t in f.rest.idx.chunks_exact(3) {
-            let all: f32 = t.iter().map(|v| l[*v as usize]).sum();
-            t.iter().for_each(|v| { let s = &mut sum[*v as usize]; *s = (s.0 + all / 3.0, s.1 + 1.0); });
-        }
-        l = sum.into_iter().map(|(s, n)| s / n).collect();
-    }
-    l
-}
-
 pub fn coats(st: &Stage, l: &[Worn], shapes: &Shapes, at: &dyn Fn(&str) -> Xf, t: f32) -> Vec<Coat> {
-    l.iter().map(|w| w.fur.coat(&skin(st, &w.fur, shapes, at), t, &w.level, (w.mat, w.obj), &soak(st, &w.fur, t))).collect()
+    l.iter().map(|w| w.fur.coat(&skin(st, &w.fur, shapes, at), t, &w.level, (w.mat, w.obj), &w.fur.soak.as_ref().map_or_else(Vec::new, |s| s.at(t)))).collect()
 }
 
 pub fn tell(l: &[Worn], list: &[String]) -> engine_api::Value {
