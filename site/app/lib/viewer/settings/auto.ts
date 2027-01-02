@@ -68,6 +68,7 @@ export function auto(given: T.Box3 | undefined, mood: Mood, paper: { top: string
     environment: 1,
     sun: { ...sun, at: from(-1.1, 1.3, 1.25), color: 0xffe9c8, power: 4.2, follow: true, levels: 3, reach: Math.max(reach, 8), depth: 200 },
     rooms: span < 60 ? { low: box.min.clone().subScalar(0.8).setY(box.min.y - 0.3).toArray() as Triple, high: box.max.clone().addScalar(0.8).toArray() as Triple } : null,
+    adapt: { low: 0.8, high: 7, key: 0.17 },
     turf: { color: 0x6f8a3a, dry: 0xa39a55, height: 0.13, density: 0.95 },
     fill: { sky: 0xffffff, ground: 0xffffff, power: 0 },
     haze: { color: 0xffffff, density: 0 },

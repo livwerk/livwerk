@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const { V } = K;
-  const TOP = ["sun", "haze", "ozone", "ground", "stars", "night", "clouds", "fog", "wind", "sea"];
+  const TOP = ["sun", "haze", "ozone", "ground", "stars", "night", "clouds", "fog", "wind", "sea", "rain", "thunder", "hour", "day"];
   const SUN = ["left", "right", "up", "down", "front", "back", "power", "tint"], CLOUDS = ["cover", "base", "height", "size", "density", "fray", "veil", "seed"], FOG = ["density", "base", "height", "patch"];
   const SEA = ["level", "height", "length", "chop", "foam", "tint", "clarity", "seed", "fish", "mantas"];
   const CLEAR = { cover: 0.38, base: 900, height: 1100, size: 2400, density: 1, fray: 0.35, veil: 0.35, seed: 0 }, MIST = { density: 0, base: 0, height: 12, patch: 0.5 };
@@ -22,11 +22,15 @@
     if (!m) throw new Error(who + " must be a color such as \"#ffe0b0\", got " + K.lit(c));
     return [0, 2, 4].map((i) => Math.round(Math.pow(parseInt(m[1].slice(i, i + 2), 16) / 255, 2.2) * 1e4) / 1e4);
   };
-  const aim = (sun, night) => {
+  const clock = (hour) => {
+    const { sind, cosd, atan2d, asind } = API, turn = (hour - 12) * 15, up = asind(sind(38) * sind(12) + cosd(38) * cosd(12) * cosd(turn));
+    return [-atan2d(-cosd(12) * sind(turn), cosd(12) * cosd(turn) * sind(38) - sind(12) * cosd(38)), up].map((v) => Math.round(v * 1e3) / 1e3);
+  };
+  const aim = (sun, night, hour, rain) => {
     const { power, tint, ...way } = sun ?? {};
     say(sun ?? {}, SUN, "air sun");
-    const [azimuth, up] = Object.keys(way).length ? K.angles(way) : night ? [-40, 42] : [35, 38];
-    return { azimuth, up, power: num(power, night ? 0.5 : 5, 0, 100, "air sun power"), tint: tint === undefined ? (night ? [0.62, 0.76, 1] : [1, 1, 1]) : hue(tint, "air sun tint") };
+    const [azimuth, up] = Object.keys(way).length ? K.angles(way) : hour !== undefined ? clock(hour) : night ? [-40, 42] : [35, 38];
+    return { azimuth, up, power: num(power, (night ? 0.5 : 5) * (1 - 0.6 * rain), 0, 100, "air sun power"), tint: tint === undefined ? (night ? [0.62, 0.76, 1] : [1, 1, 1]) : hue(tint, "air sun tint") };
   };
   const swell = (o, wind, speed) => {
     const height = num(o.height, Math.min(4, 0.12 + 0.018 * speed * speed), 0, 20, "air sea height"), long = num(o.length, Math.min(160, 6 + speed * 5), 0.5, 600, "air sea length");
@@ -42,21 +46,21 @@
   const read = (o) => {
     if (!K.isPlain(o)) throw new Error("air expects named settings: air({ sun: { left: 35, up: 30 }, clouds: 0.4, wind: { left: 4 } })");
     say(o, TOP, "air");
-    const night = !!o.night, sun = aim(o.sun, night);
+    const night = !!o.night, rain = num(o.rain, 0, 0, 1, "air rain"), hour = num(o.hour, undefined, 0, 24, "air hour"), sun = aim(o.sun, night, hour, rain);
     if (o.wind !== undefined) API.wind(o.wind, K.air?.gust);
     const blow = K.air?.wind ?? [-3.8, 0, -1.4], speed = Math.hypot(blow[0], blow[2]);
     const sea = o.sea === undefined || o.sea === false ? null : typeof o.sea === "number" ? { level: o.sea } : o.sea === true ? {} : o.sea;
     if (sea) say(sea, SEA, "air sea");
     return {
-      version: 1, sun, haze: num(o.haze, 1, 0, 50, "air haze"), ozone: num(o.ozone, 1, 0, 10, "air ozone"), ground: num(o.ground, 0.25, 0, 1, "air ground"), stars: num(o.stars, night ? 1 : 0, 0, 4, "air stars"),
-      clouds: group(o.clouds, "cover", night ? { ...CLEAR, cover: 0.22, veil: 0.2 } : CLEAR, CLOUDS, "air clouds", { cover: [0, 1], veil: [0, 1], fray: [0, 2], density: [0, 10] }),
-      fog: group(o.fog, "density", MIST, FOG, "air fog", { base: [-1e5, 1e5], density: [0, 5], patch: [0, 1] }),
+      version: 1, sun, rain, thunder: !!o.thunder, hour, day: num(o.day, undefined, 5, 86400, "air day"), haze: num(o.haze, 1, 0, 50, "air haze"), ozone: num(o.ozone, 1, 0, 10, "air ozone"), ground: num(o.ground, 0.25, 0, 1, "air ground"), stars: num(o.stars, night ? 1 : 0, 0, 4, "air stars"),
+      clouds: group(o.clouds, "cover", rain > 0 ? { ...CLEAR, cover: 0.8 + 0.2 * rain, density: 2.6, base: 600, height: 1500 } : night ? { ...CLEAR, cover: 0.22, veil: 0.2 } : CLEAR, CLOUDS, "air clouds", { cover: [0, 1], veil: [0, 1], fray: [0, 2], density: [0, 10] }),
+      fog: group(o.fog, "density", rain > 0 ? { ...MIST, density: Math.round(rain * 4) / 1000, height: 60 } : MIST, FOG, "air fog", { base: [-1e5, 1e5], density: [0, 5], patch: [0, 1] }),
       wind: { from: Math.round(Math.atan2(-blow[0], -blow[2]) * 180 / Math.PI * 100) / 100, speed: Math.round(speed * 100) / 100, gust: K.air?.gust ?? 0.4 },
       sea: sea && { level: num(sea.level, 0, -1e5, 1e5, "air sea level"), chop: num(sea.chop, 0.8, 0, 2, "air sea chop"), foam: num(sea.foam, 0.5, 0, 2, "air sea foam"), tint: hue(sea.tint ?? "#0d3d4a", "air sea tint"), clarity: num(sea.clarity, 6, 0.05, 100, "air sea clarity"), fish: num(sea.fish, 0, 0, 4000, "air sea fish"), mantas: num(sea.mantas, 0, 0, 12, "air sea mantas"), waves: swell(sea, blow, speed) },
     };
   };
   const dome = (now) => {
-    const { sea, wind, fog, ...seen } = now, text = JSON.stringify(seen);
+    const { sea, wind, fog, rain, thunder, hour, day, ...seen } = now, text = JSON.stringify(seen);
     let h = 0x811c9dc5, g = 0x1b873593;
     for (let i = 0; i < text.length; i++) { h = Math.imul(h ^ text.charCodeAt(i), 0x01000193); g = Math.imul(g ^ text.charCodeAt(i), 0x5bd1e995); }
     const dir = (engine.call("__out", null) ?? ".").replace(/\\/g, "/");

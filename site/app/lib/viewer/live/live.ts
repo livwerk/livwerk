@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import { uniform } from 'three/tsl'
+import { type Air, drift } from './air/air'
 import { Ambient } from './ambient/ambient'
 import { Hidden } from './batch/hidden'
 import { Blocks } from './blocks'
@@ -15,6 +16,7 @@ import { jig } from './shadow'
 import { Dome } from './sky'
 import { Governor, type Tier, grades } from './tier'
 import { type Tick, Ticks } from './ticks'
+import { Weather } from './weather'
 
 export type Quality = Tier | 'auto'
 
@@ -27,6 +29,7 @@ export class Live {
   readonly blocks: Blocks
   readonly post: Post
   private base: Setting
+  private told?: Setting
   private lights: Lights
   private dome: Dome
   private ticks: Ticks
@@ -52,6 +55,12 @@ export class Live {
   private turf: Turf | null = null
   private grown?: Meadow
   ocean?: Ocean
+  private weather?: Weather
+  readonly wind = uniform(new T.Vector4(0.7, 0.7, 1, 0))
+  readonly wet = uniform(0)
+  readonly bolt = uniform(0)
+  hour?: number
+  private aged = 0
   private coast: Coast | null = null
   private tides = 0
   ambient?: Ambient
@@ -79,7 +88,7 @@ export class Live {
     this.blocks = new Blocks(this)
     this.ticks = new Ticks(() => this.touch())
     this.lights = new Lights(this.scene)
-    this.dome = new Dome(this.scene, device, this.grade.sky)
+    this.dome = new Dome(this.scene, device, this.grade.sky, this.bolt as unknown as T.Node<'float'>)
     this.post = new Post(this)
     this.governor = new Governor(tier => this.step(tier), () => failed(new Error('GPU frame time is too high')))
     this.scene.add(this.blocks.group)
@@ -121,8 +130,30 @@ export class Live {
     this.rooms()
     this.looks.use(this.looks.style)
     this.post.rebuild()
+    this.weather?.dispose()
+    if (this.base !== this.told) this.hour = s.hour
+    this.told = this.base
+    this.weather = new Weather(this)
+    this.blow()
     this.look(this.lens)
     this.onSetting?.()
+  }
+
+  private blow() {
+    const { sky } = this.setting, [x, z] = sky.kind === 'air' ? drift(sky.wind) : [0.7, 0.7], long = Math.hypot(x, z)
+    this.wind.value.set(x / (long || 1), z / (long || 1), Math.min(3, long * 0.22), 0)
+  }
+
+  shine(sky: Air) {
+    if (!this.heaven) return
+    this.setting = { ...this.setting, sky }
+    this.heaven.set(sky)
+    this.lights.aim(sky, this.setting.sun.depth)
+    if (this.time - this.aged > 5 || this.time < this.aged) {
+      this.aged = this.time
+      this.ambient?.renew()
+    }
+    this.touch()
   }
 
   enclose(box: T.Box3 | null) {
@@ -312,6 +343,7 @@ export class Live {
     this.eye.hidden?.dispose()
     this.ambient?.dispose()
     this.grown?.dispose()
+    this.weather?.dispose()
     this.ocean?.dispose()
     this.ticks.clear()
     this.looks.dispose()
