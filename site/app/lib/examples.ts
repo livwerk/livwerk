@@ -15,9 +15,9 @@ export interface ExampleInfo {
 
 type Sheet = Omit<ExampleInfo, 'id'> & { cover?: string }
 
-const sheets = import.meta.glob<Sheet>('../../examples/*/example.json', { eager: true, import: 'default' })
-const covers = import.meta.glob<string>('../../examples/*/*.{webp,png,jpg}', { eager: true, import: 'default', query: '?url' })
-const sources = import.meta.glob<string>(['../../examples/*/**/*.{js,mjs,ts,json,md,txt,lock,svg}', '!../../examples/*/example.json'], { import: 'default', query: '?raw', exhaustive: true })
+const sheets = import.meta.glob<Sheet>(['../../examples/*/example.json', '!../../examples/{hidden}/**'], { eager: true, import: 'default' })
+const covers = import.meta.glob<string>(['../../examples/*/*.{webp,png,jpg}', '!../../examples/{hidden}/**'], { eager: true, import: 'default', query: '?url' })
+const sources = import.meta.glob<string>(['../../examples/*/**/*.{js,mjs,ts,json,md,txt,lock,svg}', '!../../examples/*/example.json', '!../../examples/{hidden}/**'], { import: 'default', query: '?raw', exhaustive: true })
 
 const root = '../../examples/'
 

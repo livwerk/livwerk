@@ -11,7 +11,9 @@ const KEEP = ['tris', 'size', 'params', 'issues', 'warnings', 'parts', 'note', '
 const home = (id: string) => join(root, 'examples', id)
 const even = (path: string) => readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
 
-export const ids = () => readdirSync(join(root, 'examples')).filter((id) => existsSync(join(home(id), 'example.json')) && !JSON.parse(readFileSync(join(home(id), 'example.json'), 'utf8')).world)
+const sheets = () => readdirSync(join(root, 'examples')).filter((id) => existsSync(join(home(id), 'example.json'))).map((id): [string, Json] => [id, JSON.parse(readFileSync(join(home(id), 'example.json'), 'utf8'))])
+export const ids = () => sheets().filter(([, s]) => !s.world && !s.hidden).map(([id]) => id)
+export const hidden = () => sheets().filter(([, s]) => s.hidden).map(([id]) => id)
 export const outdated = () => ids().filter((id) => held(id)?.source !== sourceOf(id))
 export const place = (id: string) => join(root, 'public', id === 'villa' ? 'villa-cache' : 'samples/' + id)
 

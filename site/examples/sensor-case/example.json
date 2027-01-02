@@ -1,5 +1,6 @@
 {
   "entry": "main.livwerk.js",
+  "hidden": true,
   "order": 15,
   "tags": [
     "params",

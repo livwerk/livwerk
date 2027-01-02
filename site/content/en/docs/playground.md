@@ -62,5 +62,5 @@ The gallery under **Examples** covers most of what these docs describe. Good one
 - [Vine clasp](/playground?example=vine-clasp): turn off the chains and change the leaf curl. Keep mesh detail at 1 while editing.
 - [Bookcase](/playground?example=bookcase): dividing a space.
 - [Desk lamp](/playground?example=desk-lamp): hinges.
-- [Cottage](/playground?example=cottage): doors and windows that fit their openings.
+- [Chest of drawers](/playground?example=drawer-chest): drawers that fit their openings, and handles you can swap.
 - [Tide lamp](/playground?example=tide-lamp): one model, three editions.
