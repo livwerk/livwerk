@@ -29,7 +29,7 @@ waterfall(name, { from, to, width, spread, seed }) drops a sheet of water from a
 ## growth: a tree that grows
 <!-- growth; sprout; a plant grows; time lapse -->
 
-Build the tree with ages, then let it sprout.
+Build the tree with ages, then let it sprout. The oak, birch and pine in @livwerk/trees have real leaves: sprout(Oak({ ages: 8 }), { for: 8 }).
 
 ```js
 import { livwerk, look, solid, sprout } from "livwerk"

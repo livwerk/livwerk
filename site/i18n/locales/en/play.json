@@ -78,7 +78,7 @@
     "badLink": "This share link is damaged or incomplete.",
     "badPart": "{name} could not be opened",
     "skipped": "Skipped files that aren’t text: {names}",
-    "drop": "Drop a ZIP or source files to open them"
+    "drop": "Drop a ZIP, source files or a splat scan (.ply, .splat) to open them"
   },
   "projects": {
     "title": "Projects",

@@ -1,6 +1,6 @@
 use crate::bite::{bite, graze};
 use crate::digest::{In, Pack, Sink};
-use crate::gap::gap;
+use crate::gap::{gap, within};
 use crate::solid::{Memo, Put};
 use engine_core_mesh::v::*;
 
@@ -293,6 +293,11 @@ fn far(a: &Put, b: &Put) -> bool {
 
 pub fn many(a: &Put, b: &Put, flush: f32) -> Option<Meet> {
     if far(a, b) { None } else { meet(a, b, flush) }
+}
+
+pub fn brush(a: &Put, b: &Put) -> Option<Meet> {
+    let tol = tol(a, b);
+    within(a, b, tol, tol).map(|g| Meet { at: mul(add(g.a, g.b), 0.5), thick: f32::INFINITY, ..Default::default() })
 }
 
 pub fn meet(a: &Put, b: &Put, flush: f32) -> Option<Meet> {

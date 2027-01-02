@@ -9,7 +9,7 @@ export const part = {
   ...WOOD,
 }
 
-export default ({ height: h, seed, lush, detail, windswept }) => {
+export default ({ height: h, seed, lush, detail, windswept, ages }) => {
   const { roll, both, between } = chance(seed), bend = both(0.014), away = both(0.02), lean = 0.34 * windswept
   const core = (t) => [(lean * t ** 1.6 + bend * Math.sin(t * 4)) * h, t * h, away * h * t]
   const stems = [{ path: [[0, -0.5, 0], [0, 0, 0], ...[0.18, 0.36, 0.54, 0.72, 0.88, 0.96].map(core)] }], crown = [], limbs = 19, start = roll() * 360
@@ -21,7 +21,7 @@ export default ({ height: h, seed, lush, detail, windswept }) => {
   }
   for (const [t, s] of [[0.99, 0.055], [0.94, 0.085]]) crown.push({ at: core(t), size: [s * h, 0.026 * h, s * h], hollow: 0 })
   return grow("pine", {
-    seed, height: h, detail, lush, stems, crown, points: 3200, kill: 0.02 * h, reach: 0.14 * h, base: 0.0235 * h, flare: 0.22, lobes: 0.04, open: 0.6, apart: 2, wander: 0.3, sag: 0.04, power: 2.05, taper: 0.6, thin: 0.01,
+    seed, height: h, detail, lush, ages, stems, crown, points: 3200, kill: 0.02 * h, reach: 0.14 * h, base: 0.0235 * h, flare: 0.22, lobes: 0.04, open: 0.6, apart: 2, wander: 0.3, sag: 0.04, power: 2.05, taper: 0.6, thin: 0.01,
     bark: bark({ color: "#8a6a50", dark: "#2a1d15", ridge: 64, length: 190, depth: 13, flake: 0.8, grey: 0.25 }).cut({ mm: 2.2 }).mat,
     tint: { base: [1, 1, 1], mottle: 0.2, layers: [{ y: [0.3 * h, 0.58 * h], color: [1.5, 0.92, 0.6], wave: [0.05 * h, 1.5] }] },
     leaf: { many: 15000, scale: 0.78, under: 0.02, up: 0.9, spread: 0.9, droop: 0.05 },

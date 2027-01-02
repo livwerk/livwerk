@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { activeView, sceneInfo, sceneStage } from '../active'
 import { Display, type DisplayOptions } from '../display'
+import { thickness } from '../cutout'
 import { type Model, boxOf, freeModel, makeLoader, readModel } from '../model'
 import { picked, sides, standing } from '../framing'
 import { operable } from '../operate'
@@ -132,19 +133,31 @@ export class LiveStage {
 
   look(name: string) {
     this.view = name
-    const { camera } = this.live, { views, lens } = this.live.setting
-    const view = views[name]
-    if (view) {
+    const { live } = this, { camera } = live, { views, lens } = live.setting
+    const view = views[name], box = live.cloud?.box ?? this.model?.box
+    if (view && !live.cloud) {
       camera.position.set(...view.eye)
       this.controls.target.set(...view.look)
       this.live.look(view.lens)
     } else {
       this.live.look(lens)
-      if (this.model) this.aim(this.model.box, sides[name] ?? sides.home!)
+      if (box) this.aim(box, sides[name] ?? sides.home!)
     }
     this.controls.update()
     this.live.cut = true
     this.live.touch()
+  }
+
+  async open(data: ArrayBuffer | null) {
+    const { live } = this, { readSplats } = await import('./splats')
+    if (live.disposed) return
+    const next = data ? readSplats(data) : undefined
+    live.cloud?.dispose()
+    live.cloud = next
+    this.range()
+    if (next) this.controls.maxDistance = Infinity
+    this.look(this.view)
+    return next?.count
   }
 
   private aim(box: T.Box3, dir: T.Vector3) {
@@ -218,7 +231,10 @@ export class LiveStage {
     const old = this.model
     model.root.traverse(o => {
       if (!(o instanceof T.Mesh)) return
-      for (const m of [o.material].flat()) if (m.map) m.map.anisotropy = live.grade.anisotropy
+      for (const m of [o.material].flat()) if (m.map) {
+        m.map.anisotropy = live.grade.anisotropy
+        if (m.alphaTest) m.opacityNode = thickness(m.map)
+      }
     })
     this.display?.dispose()
     const phase = fresh || !this.player?.secs ? 0 : this.player.time / this.player.secs
@@ -266,6 +282,7 @@ export class LiveStage {
       sceneInfo.value = null
     }
     if (activeView.value?.model === this.model) activeView.value = null
+    this.live.cloud?.dispose()
     this.live.dispose()
     if (this.model) freeModel(this.model)
   }

@@ -9,7 +9,7 @@ pub struct Solid {
     pub key: u128,
     pub tris: Vec<[V3; 3]>,
     pub from: Vec<u32>,
-    pub bvh: Bvh,
+    tree: std::sync::OnceLock<Bvh>,
     pub lo: V3,
     pub hi: V3,
     pub closed: bool,
@@ -39,7 +39,11 @@ impl Solid {
         }
         let solid = closed && vol.abs() > 1e-12;
         let mid = [0, 1, 2].map(|k| c[k] + if solid { vm[k] / vol } else { am[k] / area.max(1e-20) } as f32);
-        Solid { key, bvh: Bvh::build(&tris), tris, from, lo, hi, closed: solid, vol: vol as f32, area: area as f32, mid }
+        Solid { key, tree: Default::default(), tris, from, lo, hi, closed: solid, vol: vol as f32, area: area as f32, mid }
+    }
+
+    pub fn bvh(&self) -> &Bvh {
+        self.tree.get_or_init(|| Bvh::build(&self.tris))
     }
 
     pub fn moved(&self, x: &Xf) -> Solid {
@@ -57,7 +61,7 @@ impl Solid {
         let odd = |d: V3| {
             let (mut n, mut o) = (0, p);
             for _ in 0..96 {
-                let Some(h) = self.bvh.hit(o, d, 1e-6, f32::INFINITY) else { break };
+                let Some(h) = self.bvh().hit(o, d, 1e-6, f32::INFINITY) else { break };
                 n += 1;
                 o = madd(o, d, h.t + 1e-6);
             }
@@ -102,16 +106,16 @@ fn split(m: &Mesh, class: &[u32], near: &mut [u32], key: u128, range: std::ops::
         o.0.push(m.tri_pos(range.start + k));
         o.1.push((range.start + k) as u32);
     }
-    out.retain(|x| !x.0.is_empty());
     let size = |t: &[[V3; 3]]| { let (l, h) = span(t); dist(l, h) };
-    let most = out.iter().map(|x| size(&x.0)).fold(0f32, f32::max);
-    out.retain(|x| size(&x.0) > most * 0.04);
+    let mut out: Vec<_> = out.into_iter().filter(|x| !x.0.is_empty()).map(|x| (size(&x.0), x)).collect();
+    let most = out.iter().map(|x| x.0).fold(0f32, f32::max);
+    out.retain(|x| x.0 > most * 0.04);
     if out.len() > MANY {
-        out.sort_by(|a, b| size(&b.0).total_cmp(&size(&a.0)));
+        out.sort_by(|a, b| b.0.total_cmp(&a.0));
         let rest = out.split_off(MANY);
-        out.push((rest.iter().flat_map(|x| x.0.iter().copied()).collect(), rest.into_iter().flat_map(|x| x.1).collect(), false));
+        out.push((0.0, (rest.iter().flat_map(|x| x.1.0.iter().copied()).collect(), rest.into_iter().flat_map(|x| x.1.1).collect(), false)));
     }
-    out.into_iter().enumerate().map(|(k, (t, from, closed))| Solid::new(key ^ (k as u128 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15_F39C_C060_5CED_C835), t, from, closed)).collect()
+    out.into_iter().enumerate().map(|(k, (_, (t, from, closed)))| Solid::new(key ^ (k as u128 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15_F39C_C060_5CED_C835), t, from, closed)).collect()
 }
 
 pub fn outward(m: &mut Mesh) {
@@ -255,7 +259,7 @@ impl Put {
         len([0, 1, 2].map(|k| (self.lo[k] - o.hi[k]).max(o.lo[k] - self.hi[k]).max(0.0)))
     }
     pub fn hit(&self, o: V3, d: V3, tmin: f32, tmax: f32) -> Option<(f32, V3)> {
-        let h = self.s.bvh.hit(self.inv.point(o), self.inv.dir(d), tmin, tmax)?;
+        let h = self.s.bvh().hit(self.inv.point(o), self.inv.dir(d), tmin, tmax)?;
         let [a, b, c] = self.s.tris[h.tri as usize];
         Some((h.t, norm_or(self.x.dir(cross(sub(b, a), sub(c, a))), Y)))
     }

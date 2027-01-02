@@ -27,7 +27,7 @@ pub fn bite(a: &Put, b: &Put) -> Option<(f32, V3)> {
                 for t in [0.5, 0.2, 0.8] {
                     let mut p = o;
                     p[u] += s + (e - s) * t;
-                    let thick = [a, b].iter().fold(e - s, |m, c| c.s.bvh.nearest(c.inv.point(p), m * 0.5 / c.k).map_or(m, |h| h.2.sqrt() * c.k * 2.0));
+                    let thick = [a, b].iter().fold(e - s, |m, c| c.s.bvh().nearest(c.inv.point(p), m * 0.5 / c.k).map_or(m, |h| h.2.sqrt() * c.k * 2.0));
                     if thick > best.0 && a.within(p) && b.within(p) {
                         best = (thick, p);
                     }

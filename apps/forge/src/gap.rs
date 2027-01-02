@@ -73,7 +73,11 @@ fn tris(a: &[V3; 3], b: &[V3; 3], best: &mut f32) -> Option<(V3, V3)> {
 }
 
 pub fn gap(a: &Put, b: &Put, most: f32) -> Option<Gap> {
-    let (na, nb) = (&a.s.bvh.bvh, &b.s.bvh.bvh);
+    within(a, b, most, 0.0)
+}
+
+pub fn within(a: &Put, b: &Put, most: f32, enough: f32) -> Option<Gap> {
+    let (na, nb) = (&a.s.bvh().bvh, &b.s.bvh().bvh);
     if na.items.is_empty() || nb.items.is_empty() {
         return None;
     }
@@ -90,13 +94,13 @@ pub fn gap(a: &Put, b: &Put, most: f32) -> Option<Gap> {
         (0..3).map(|k| { let d = (n.lo[k] - c[k] - e[k]).max(c[k] - e[k] - n.hi[k]).max(0.0); d * d }).sum::<f32>()
     };
     let wide = |i: u32| { let n = &na.nodes[i as usize]; let d = sub(n.hi, n.lo); d[0].max(d[1]).max(d[2]) };
-    let mut best = (most / a.k).powi(2).max(1e-18);
+    let (mut best, enough) = ((most / a.k).powi(2).max(1e-18), (enough / a.k).powi(2));
     let mut out: Option<(V3, V3, u32, u32)> = None;
     let root = shell(0);
     let mut stack = vec![(0u32, 0u32, root, low(0, root))];
     let mut left = 4_000_000usize;
     while let Some((i, j, box_b, d)) = stack.pop() {
-        if d > best || best <= 0.0 || left == 0 {
+        if d > best || out.is_some() && best <= enough || left == 0 {
             continue;
         }
         left -= 1;
