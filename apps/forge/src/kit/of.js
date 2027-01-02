@@ -15,10 +15,10 @@
       const close = typeof like === "string" && K.nearWord(like, Object.keys(rows));
       throw new Error(who + " of expects the name of a material, or one to start from and what differs: of: { like: \"rubber\", density: 900 }, got " + K.lit(x) + (close ? ". Did you mean " + close + "?" : "") + " Known: " + Object.keys(rows).join(", "));
     }
-    const early = Object.keys(own).find((k) => later.includes(k)), { mat, skin, ...base } = row(rows[like]), nums = { ...base }, look = {};
+    const early = Object.keys(own).find((k) => later.includes(k)), { mat, skin, with: how, ...base } = row(rows[like]), nums = { ...base }, look = {};
     if (early) throw new Error(who + " of: " + early + " is not simulated yet. Leave it out");
     for (const [k, v] of Object.entries(own)) (numbers[k] ? nums : look)[k] = numbers[k] ? number(k, v, who) : v;
-    return { name: like, ...nums, tinted: { ...skin, ...look }, look: () => (skin ? { ...skin, ...look } : API.mat[mat](look)) };
+    return { name: like, ...nums, tinted: { ...skin, ...look }, look: () => (skin ? { ...skin, ...look } : API.mat[mat]({ ...how, ...look })) };
   };
   K.madeOf = (p, { of, ...o }) => {
     const m = K.stuff(of, K.say(p));
