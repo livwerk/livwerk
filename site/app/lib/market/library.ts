@@ -3,12 +3,12 @@ import { key, type Release } from './card'
 
 const sources = import.meta.glob<string>([
   '../../../examples/tide-lamp/*.livwerk.js',
-  '../../../examples/platform-shelter/packages/tideline/*.livwerk.js',
+  '../../../examples/drawer-chest/{chest,bar-pull}.livwerk.js',
 ], { query: '?raw', import: 'default', eager: true })
 
 export function samples() {
   const files = Object.fromEntries(Object.entries(sources).map(([p, code]) => [p.split('/').pop()!, code]))
-  return ['bench', 'lamp', 'moon-dial'].map(id => {
+  return ['chest', 'lamp', 'moon-dial'].map(id => {
     const entry = id + '.livwerk.js'
     return bundle({ entry, files }, entry, '@starter/' + id, '1.0.0', 'UNLICENSED')
   })

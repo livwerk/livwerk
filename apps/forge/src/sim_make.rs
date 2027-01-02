@@ -172,7 +172,7 @@ impl<'a> World<'a> {
                     let tile = st.tiles.get(&mat).map_or(1.0, |t| t[0].abs().max(1e-3));
                     let focus = b["focus"].is_array().then(|| num(b, "focus"));
                     let each = if ids.len() > 1 { (n as f32 * dist(m.bounds().0, m.bounds().1) / dist(lo, hi)).ceil().max(2.0) as usize } else { n };
-                    for (k, s) in crate::frac::shatter(m, each, focus, args::u(b, "seed", 1), &mat, tile).into_iter().enumerate() {
+                    for (k, s) in crate::frac::shatter(id, m, each, focus, args::u(b, "seed", 1), &mat, tile)?.into_iter().enumerate() {
                         let (l, h) = s.bounds();
                         let name = format!("{id}.shard.{k}");
                         let c = mul(add(l, h), 0.5);

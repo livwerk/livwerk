@@ -227,11 +227,12 @@ pub fn register(reg: &mut Registry) {
         let c = cutter(&m, a, &mat)?;
         let crease = args::f(a, "crease", 40.0);
         let into = args::s(a, "into", "").to_string();
+        let cut = |op| crate::boolean::boolean(&format!("Breaking {id}"), &m, &c, op, crease);
         if !into.is_empty() {
-            let off = crate::boolean::boolean(&m, &c, crate::boolean::Op::Intersect, crease);
+            let off = cut(crate::boolean::Op::Intersect)?;
             st.objs.insert(into.clone(), Obj::new(off));
         }
-        let r = crate::boolean::boolean(&m, &c, crate::boolean::Op::Subtract, crease);
+        let r = cut(crate::boolean::Op::Subtract)?;
         if r.nt() == 0 {
             return Err(ApiError::bad_args("Everything was cut away").hint("normal points to the side to remove; at is a point on the cut"));
         }
