@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { brand } from './app/brand'
 import { defaultLocale, messageParts, siteLocales } from './i18n/registry'
 import { docRoutes } from './modules/docs/read'
+import { hidden } from './tools/samples'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 
@@ -44,6 +45,7 @@ export default defineNuxtConfig({
     prerender: { crawlLinks: true, failOnError: !process.env.SITE_DRAFT, routes: docRoutes(root) },
   },
   vite: {
+    plugins: [{ name: 'hidden-examples', enforce: 'pre', transform: (code, id) => id.endsWith('/app/lib/examples.ts') ? code.replaceAll('{hidden}', '{' + hidden().join() + '}') : undefined }],
     worker: { format: 'es', rolldownOptions: { output: { entryFileNames: '_nuxt/workers/[name]-[hash].js' } } },
     build: { chunkSizeWarningLimit: 6000, assetsInlineLimit: 0 },
   },
