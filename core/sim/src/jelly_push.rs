@@ -35,6 +35,19 @@ impl Jelly {
         if self.kick.or(self.bounce).is_none() {
             return;
         }
+        if let Some(give) = self.bounce {
+            let (pace, [was, hit]) = (self.pace()[1], self.fall);
+            let down = sums.iter().enumerate().any(|(w, s)| s.0 > 0.0 && whose.get(w).copied().flatten().is_none());
+            self.fall = match (down, hit > 0.0) {
+                (true, false) => [pace, (-was).max(0.0)],
+                (true, true) if pace.abs() < 0.03 => [pace, 0.0],
+                (false, true) => {
+                    self.v.iter_mut().for_each(|v| v[1] += give * hit - pace);
+                    [give * hit, 0.0]
+                }
+                _ => [pace, hit],
+            };
+        }
         for (w, k) in whose.iter().enumerate().filter_map(|(w, k)| Some((w, (*k)?))) {
             let [low, top, high] = self.deep[w];
             let b = &mut bodies[k];
