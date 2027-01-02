@@ -308,14 +308,6 @@ impl Bridge for ForgeBridge {
             Err(e) => json!({"err": e.to_json()}).to_string(),
         }
     }
-    fn blob_put(&mut self, _id: &str, _bytes: Vec<u8>) {}
-    fn blob_take(&mut self, _id: &str) -> Option<Vec<u8>> {
-        None
-    }
-    fn read_file(&mut self, path: &str) -> Result<Vec<u8>, String> {
-        crate::fence::read(Path::new(path)).map_err(|e| e.msg)?;
-        std::fs::read(path).map_err(|e| format!("Cannot read {path}: {e}"))
-    }
     fn module(&mut self, spec: &str, from: &Path) -> Option<Result<(PathBuf, String), String>> {
         self.0.borrow_mut().libs.module(spec, from)
     }
@@ -340,9 +332,6 @@ impl Bridge for ForgeBridge {
     }
     fn shelf(&mut self) -> String {
         include_str!("jslib.js").into()
-    }
-    fn info(&mut self) -> String {
-        "forge".into()
     }
     fn log(&mut self, text: &str) {
         if !text.starts_with("[script] Unhandled Promise rejection") {

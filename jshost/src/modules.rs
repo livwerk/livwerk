@@ -1,6 +1,6 @@
-use crate::{bridge, describe, failure, library, string, throw};
+use crate::{bridge, describe, failure, library, string, throw, tidy};
 use std::collections::HashMap;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 #[derive(Default)]
 pub(crate) struct Modules {
@@ -30,18 +30,6 @@ pub(crate) unsafe extern "C" fn meta(context: v8::Local<v8::Context>, module: v8
             f.call(scope, this, &[to.into(), own]);
         }
     }
-}
-
-pub fn tidy(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for part in path.components() {
-        match part {
-            Component::CurDir => {}
-            Component::ParentDir => drop(out.pop()),
-            other => out.push(other),
-        }
-    }
-    out
 }
 
 pub(crate) fn module_at<'s>(scope: &mut v8::PinScope<'s, '_>, path: &Path) -> Option<v8::Local<'s, v8::Module>> {
