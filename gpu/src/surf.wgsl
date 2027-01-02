@@ -194,7 +194,7 @@ fn base_at(s: Surf) -> vec4f {
         c = vec4f(c.xyz + (pats[u32(m.h.y) + i].a.xyz - c.xyz) * k, c.w);
     }
     let wet = wet_at(s);
-    if wet > 0.0 && m.a.w < 0.5 {
+    if wet > 0.0 && rmc(s).y < 0.5 {
         c = vec4f(pow(max(c.xyz, vec3f(0.0)), vec3f(1.0 + 0.45 * wet)) * (1.0 - 0.38 * wet), c.w);
     }
     return c;
