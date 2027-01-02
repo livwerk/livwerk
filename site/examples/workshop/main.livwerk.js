@@ -1,4 +1,4 @@
-import { furniture, mat as materials, mm, params } from "livwerk"
+import { budget, furniture, mat as materials, mm, params } from "livwerk"
 import Blocks from "@livwerk/workshop/blocks"
 import Books from "@livwerk/workshop/books"
 import Curtain from "@livwerk/workshop/curtain"
@@ -12,11 +12,13 @@ import Shelf from "@livwerk/workshop/shelf"
 import Tools from "@livwerk/workshop/tools"
 import Workbench from "@livwerk/workshop/workbench"
 
-const { width, lamps, curtain } = params({
+const { width, lamps, curtain, detail } = params({
   width: { value: 5.2, min: 4.8, max: 7, unit: "m", note: "Width of the room" },
   lamps: { value: 14, min: 0, max: 40, note: "Light of the lamps" },
   curtain: { value: 0.32, min: 0.15, max: 1, note: "1 closes the curtain" },
+  detail: { value: 0.35, min: 0.1, max: 1, note: "1 for close-ups of the things on the bench" },
 })
+budget({ file: "18MB" })
 const depth = 3.6, back = -depth / 2, x = (width - 0.3) / 4
 Room({ width, depth, windows: 2 })
 export const bench = Workbench({ width: 2, depth: 0.85 }).at([x - 0.05, 0, back + 0.46])
@@ -27,9 +29,9 @@ for (const at of [x + 0.5, x - 0.6]) Pendant({ drop: 0.56, power: lamps }).pin([
 
 const top = bench.inner("bench top")
 export const on = ([left, up, front]) => [x - 0.05 + left, 0.9 + up, back + 0.48 + front]
-GearBox().at(on([-0.52, 0, 0.12]), { spin: -14 })
-Books().at(on([-0.195, 0, 0.035]))
-Cushion().at(on([-0.3, 0, 0.27]))
+GearBox({ detail }).at(on([-0.52, 0, 0.12]), { spin: -14 })
+Books({ detail }).at(on([-0.195, 0, 0.035]))
+Cushion({ detail }).at(on([-0.3, 0, 0.27]))
 export const water = Glass({ fill: 0.82 }).on(Blocks().at(on([0.372, 0, 0.055])))
 Jar({ goods: "balls", fill: 0.6, radius: 0.05, seed: 9 }).on(top, { left: 0.86, back: 0.22 })
 Jar({ goods: "pins", fill: 0.5, height: 0.1, seed: 4 }).on(top, { left: 0.76, back: 0.1 })

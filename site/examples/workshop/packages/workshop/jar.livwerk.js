@@ -6,6 +6,7 @@ export const part = {
   name: "Parts jar",
   provide: "goods.jar",
   note: "Glass jar with a lid, filled with brass balls, pins or nothing",
+  error: 0.3,
   params: {
     radius: { value: 0.045, min: 0.025, max: 0.12, unit: "m" },
     height: { value: 0.13, min: 0.06, max: 0.35, unit: "m" },
@@ -24,7 +25,7 @@ export default ({ radius: r, height: h, fill, goods, seed }) => {
   const size = goods === "balls" ? r * 0.17 : r * 0.07, top = w * 2 + fill * neck * 0.86, list = []
   for (let y = w * 2 + size, k = 0; y < top; y += size * (goods === "balls" ? 1.62 : 2.3), k++) {
     const rings = goods === "balls" ? [0.42, 0.78] : [0.2, 0.45]
-    for (const [j, q] of rings.entries()) { const far = (r - w - size) * q / 0.78 * (goods === "balls" ? 1 : 0.9), n = Math.max(1, Math.floor((2 * Math.PI * far) / (size * (goods === "balls" ? 2.1 : 9)))); for (let i = 0; i < n; i++) { const a = ((i + 0.5 * (k % 2)) / n) * 2 * Math.PI + 0.3 * rand(seed + k * 7 + j); list.push({ at: [Math.sin(a) * far, y, Math.cos(a) * far], radius: size, size: [r * 0.72, size * 1.6, size * 1.6], axes: turned(goods === "pins" ? 360 * rand(seed + k * 31 + i * 3 + j) : 0) }) } }
+    for (const [j, q] of rings.entries()) { if (!j && y + size * 2.4 < top) continue; const far = (r - w - size) * q / 0.78 * (goods === "balls" ? 1 : 0.9), n = Math.max(1, Math.floor((2 * Math.PI * far) / (size * (goods === "balls" ? 2.1 : 9)))); for (let i = 0; i < n; i++) { const a = ((i + 0.5 * (k % 2)) / n) * 2 * Math.PI + 0.3 * rand(seed + k * 7 + j); list.push({ at: [Math.sin(a) * far, y, Math.cos(a) * far], radius: size, size: [r * 0.72, size * 1.6, size * 1.6], axes: turned(goods === "pins" ? 360 * rand(seed + k * 31 + i * 3 + j) : 0) }) } }
   }
   return group("jar", [
     lathe("glass", { profile: pots, mat: { ...glass, ior: 1.45, clear: 0.95 } }), ...(list.length && fill ? [goods === "balls" ? beads("beads", list, brass) : boxes("pins", list, iron)] : []),
