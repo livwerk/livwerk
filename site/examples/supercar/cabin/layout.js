@@ -1,7 +1,7 @@
 import { cosd, sind } from "livwerk"
-import { sideX } from "../shape/section.js"
-import { Z, steps, doorBack } from "../body/skins.js"
-import { spline } from "../shape/math.js"
+import { sideX } from "@livwerk/bodywork/shape/section"
+import { Z, steps, doorBack } from "@livwerk/bodywork/body/skins"
+import { spline } from "@livwerk/bodywork/shape/math"
 
 export const DRIVE = -1
 export const SEAT = { x: 0.37, y: 0.19, s: 1.285, recline: 36 }

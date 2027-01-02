@@ -1,8 +1,8 @@
 import { box, cosd, group, plate, ribbon, sheet, sind, solid, tube } from "livwerk"
-import { steps } from "../body/skins.js"
-import { spline } from "../shape/math.js"
+import { steps } from "@livwerk/bodywork/body/skins"
+import { spline } from "@livwerk/bodywork/shape/math"
 import { seatPt, BELT } from "./layout.js"
-import { noise, mesh, grid } from "../shape/strand.js"
+import { noise, mesh, grid } from "@livwerk/bodywork/shape/strand"
 import { welt } from "./stitching.js"
 import { sew } from "./dash.js"
 

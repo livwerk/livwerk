@@ -8,6 +8,7 @@
   API.render = (look, o = {}) => {
     if (!LOOKS[look] && !K.styles.has(look)) throw new Error("Unknown preset " + look + ". Available: " + [...Object.keys(LOOKS), ...K.styles.keys()].join(", "));
     K.known(o, [...K.VIEW, ...OWN], "render");
+    if ([o.eye, o.look].every((v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))) API.forge.call("air.set", { start: { eye: o.eye, look: o.look, lens: o.lens ?? 50 } });
     list.push({ look, o });
   };
   const amount = (o, k) => {

@@ -1,7 +1,7 @@
 "use strict";
 (() => {
-  const { V, Point, Spot } = K, { rows, numbers, later } = K.matters;
-  const SOFT = 0.2, ties = [], lets = new Map();
+  const { V, Fr, Point, Spot } = K, { rows, numbers, later } = K.matters;
+  const SOFT = 0.4, ties = [], lets = new Map();
   const row = ({ like, ...own }) => (like ? { ...row(rows[like]), ...own } : own);
   const number = (k, v, who) => {
     const [lo, hi, unit, seen] = numbers[k];
@@ -21,28 +21,32 @@
     return { name: like, ...nums, tinted: { ...skin, ...look }, look: () => (skin ? { ...skin, ...look } : API.mat[mat](look)) };
   };
   K.madeOf = (p, { of, ...o }) => {
-    const m = p.of = K.stuff(of, K.say(p));
+    const m = K.stuff(of, K.say(p));
+    p.of = m.thin && !(of.soft >= 0) ? { ...m, soft: 0, drape: m.soft } : m;
     if (m.viscosity !== undefined) throw new Error(K.say(p) + " cannot be made of " + m.name + ", a liquid. Use pour, splash or fluid(cup, { of: \"" + m.name + "\" })");
-    if (m.soft >= SOFT) p.afloat = true;
+    if (p.of.soft >= SOFT) p.afloat = true;
     p.phys = Object.freeze({ density: m.density, friction: m.grip, bounce: m.bounce ?? 0 });
     return { ...o, mat: o.mat ?? m.look() };
   };
   const soft = (p) => p.of && (p.woven || p.of.soft >= SOFT);
   const mine = (p) => K.flat(p).flatMap(K.leavesOf).filter(soft);
+  K.softOnly = (who) => { const l = K.flat(typeof who === "string" ? [] : who).flatMap(K.leavesOf); return l.length > 0 && l.every(soft); };
   const shown = () => K.all.filter((p) => p.of && !p.hidden && p.ids && K.leaf(p));
   K.softs = () => shown().filter((p) => soft(p) && !p.spent && !K.rigged(p)).map((p) => {
     const m = p.of, held = K.heldUntil(p), pin = ties.filter((t) => t.p === p).map(({ spot, by, since, until }) => ({ spot, by, from: since, until }));
-    const o = { at: held, ...lets.get(p), pin, stiff: 1 - m.soft, grip: m.grip };
-    return { p, o: p.woven ? { ...o, cloth: true, heavy: m.density * m.thin / 0.22 } : { ...o, jelly: true, heavy: m.density / 1000 } };
+    const o = { at: held, ...lets.get(p), pin, stiff: 1 - (p.woven && m.drape || m.soft), grip: m.grip };
+    return { p, o: p.woven ? { ...o, cloth: true, heavy: m.density * m.thin / 0.22 } : { ...o, jelly: true, heavy: m.density / 1000, bounce: m.bounce ?? 0 } };
   }).filter(({ o }) => Number.isFinite(o.at));
   K.brittle = (p) => (p.of?.breaks ? { break: 30, tough: p.of.breaks / 1.3 } : {});
   K.spend = () => shown().forEach((p) => { p.spent = true; });
   K.drinks = () => shown().filter((p) => p.of.soak > 0);
   K.letGo = (p, { at, push, turn }) => {
     const l = mine(p);
+    K.turnover();
     l.forEach((q) => { lets.set(q, { at, push, turn }); ties.forEach((t) => { if (t.p === q) t.until = Math.min(t.until ?? at, at); }); });
     return l.length > 0 && l.length === K.leavesOf(p).length;
   };
+  const side = K.sideOf = (spot) => (spot instanceof Spot && spot.end === undefined && !spot.sky && !spot.turns.length && !Object.keys(spot.off).length ? { dir: V.norm(Fr.dir(spot.piece.world(), spot.d)) } : null);
   K.fasten = (spot, by, since, until) => {
     const [p] = K.leavesOf(spot.piece);
     if (!soft(p)) return null;
@@ -56,8 +60,8 @@
       Object.assign(this, { piece: spot.piece, spot, t });
     }
     find(space) {
-      const { p, n } = this.spot.find(null), { lo, hi } = K.box(this.piece), size = V.sub(hi, lo), a = [0, 1, 2].filter((k) => Math.abs(n[k]) < 0.7).sort((i, j) => size[j] - size[i])[0];
-      return new Point(p.map((x, k) => (k === a ? lo[k] + size[k] * this.t : x)), n).find(space);
+      const n = side(this.spot)?.dir ?? this.spot.find(null).n, { lo, hi } = K.box(this.piece), size = V.sub(hi, lo), a = [0, 1, 2].filter((k) => Math.abs(n[k]) < 0.7).sort((i, j) => size[j] - size[i])[0];
+      return new Point(lo.map((x, k) => x + size[k] * (k === a ? this.t : Math.abs(n[k]) < 0.7 ? 0.5 : n[k] > 0 ? 1 : 0)), n).find(space);
     }
   }
   Spot.prototype.along = function (t) {

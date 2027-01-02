@@ -1,8 +1,8 @@
 import { both, box, cosd, cyl, group, lathe, panel, plate, sheet, sind, slab, solid, torus, tube } from "livwerk"
-import { spline } from "../shape/math.js"
-import { steps, Z } from "../body/skins.js"
-import { honeycomb, slab2 } from "../body/honeycomb.js"
-import { tailPlan, axle } from "../shape/profile.js"
+import { spline } from "@livwerk/bodywork/shape/math"
+import { steps, Z } from "@livwerk/bodywork/body/skins"
+import { honeycomb, slab2 } from "@livwerk/bodywork/body/honeycomb"
+import { tailPlan, axle } from "@livwerk/bodywork/shape/profile"
 
 const plan = (x) => tailPlan(Math.min(0.99, Math.abs(x)))
 const twinPath = (r) => [
