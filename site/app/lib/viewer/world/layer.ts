@@ -33,7 +33,7 @@ export class Layer {
     try {
       const bin = await this.library.bytes(this.file)
       lap('read')
-      const made = await Promise.all(doc.meshes[at]!.primitives.map(async p => [await this.library.geometry(doc, p, () => bin), await this.library.material(doc, p.material, 'copy')] as const))
+      const made = await Promise.all(doc.meshes[at]!.primitives.map(async p => [await this.library.geometry(doc, p, () => bin), await (this.role === 'cast' ? this.library.cast(doc, p.material) : this.library.material(doc, p.material, 'copy'))] as const))
       this.library.drop(this.file)
       lap('decode')
       if (!alive() || this.live.disposed) {

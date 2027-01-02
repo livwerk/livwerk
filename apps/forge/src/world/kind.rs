@@ -34,6 +34,7 @@ pub struct Kind {
     pub texs: BTreeMap<String, Arc<Tex>>,
     pub lods: Vec<Lod>,
     pub wide: f32,
+    pub high: f32,
     pub mark: u128,
 }
 
@@ -279,7 +280,7 @@ impl Kind {
         let mut h = Hash::default();
         self.put(&mut h);
         self.mark = h.end();
-        self.wide = self.lods.first().map_or(0.0, |l| { let (lo, hi) = l.mesh.bounds(); dist(lo, hi) });
+        (self.wide, self.high) = self.lods.first().map_or((0.0, 0.0), |l| { let (lo, hi) = l.mesh.bounds(); (dist(lo, hi), hi[1] - lo[1]) });
     }
 
     pub fn pick(&self, err: f32) -> usize {

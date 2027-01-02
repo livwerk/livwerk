@@ -62,7 +62,7 @@ export class Copies {
         const l = layer(info.lods[i]!, i)
         return { layer: new Layer(this.live, this.library, this.turns, 'world/cast/' + name + '/' + i, name + '~' + (i + 1), l.file, 0, 'cast', () => this.casts.touch()), from, to }
       }
-      const casts = info.inside || info.wide < 0.8 ? [] : least ? [cast(near, 0, 40)] : near === far ? [cast(near, 0, 420)] : [cast(near, 0, 45), cast(far, 45, 420)]
+      const casts = info.inside || info.wide < 0.8 || info.high < 0.3 ? [] : least ? [cast(near, 0, 40)] : near === far ? [cast(near, 0, 420)] : [cast(near, 0, 45), cast(far, 45, 420)]
       k = { name, info, casts, batches: new Set(), unit: 1, mid: new T.Vector3(), lods: info.lods.map(layer), moves: (info.moves ?? []).map((m, i) => layer(m, info.lods.length + i)) }
       this.kinds.set(name, k)
       this.rearrange(k)
@@ -163,7 +163,7 @@ export class Copies {
   }
 
   update(eye: T.Vector3, px: number, tau: number, dt: number) {
-    const recast = this.casts.due(eye, dt)
+    this.casts.step(eye, dt, () => [...this.kinds.values()].filter(k => k.batches.size && k.casts.length).map(k => () => this.casts.fill(k.casts, k.batches, k.info.wide, ROW, this.anchor)))
     const { camera } = this.live, ball = new T.Sphere()
     this.cone.setFromProjectionMatrix(this.seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth)
     this.anchor.set(Math.round(eye.x / 64) * 64, 0, Math.round(eye.z / 64) * 64)
@@ -172,7 +172,7 @@ export class Copies {
     for (const k of this.kinds.values()) {
       for (const l of k.lods) l.begin()
       for (const l of k.moves) l.begin()
-      const wide = k.info.wide, end = wide * px / SPECK
+      const wide = k.info.wide, end = Math.max(k.info.high, wide * 0.12) * px / SPECK
       for (const b of k.batches) {
         const whole = b.fade()
         if (whole === 0) continue
@@ -226,9 +226,7 @@ export class Copies {
       })
       for (const l of k.moves) this.draws += l.flush(this.anchor)
       if (k.batches.size) for (const c of k.casts) this.load(k, c.layer)
-      if (recast && k.casts.length) this.casts.fill(k.casts, k.batches, wide, ROW, this.anchor)
     }
-    if (recast) this.casts.done()
   }
 
   pick(ray: T.Ray): Hit | null {

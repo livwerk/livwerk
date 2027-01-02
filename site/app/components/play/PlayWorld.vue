@@ -19,6 +19,9 @@ let show: WorldShow | undefined
 let early: Early | undefined
 let timer: ReturnType<typeof setInterval> | undefined
 let turn = 0
+let built = ''
+
+const recipe = () => JSON.stringify([files.project.files, files.project.entry, files.project.vars])
 
 function close() {
   turn++
@@ -29,11 +32,23 @@ function close() {
   most = part.value = 0
   ready.value = false
 }
+function first() {
+  const own = () => (run.report?.worlds as Sketch[] | undefined)?.[0]
+  return new Promise<Sketch | undefined>(done => {
+    if (run.report) return done(own())
+    const off = watch(() => run.report, now => {
+      if (!now) return
+      off()
+      done(own())
+    })
+  })
+}
 async function open() {
   const old = show ?? early, eye = old?.live.camera.position.clone(), look = eye && old!.live.camera.getWorldDirection(eye.clone()).multiplyScalar(50).add(eye)
   close()
   problem.value = ''
   const mine = turn, project = files.project
+  built = recipe()
   const fail = (cause: unknown) => {
     if (mine !== turn) return
     close()
@@ -47,15 +62,15 @@ async function open() {
     source.trouble = e => { problem.value = e instanceof Error ? e.message : String(e) }
     source.index().catch(() => undefined)
     const made = await WorldShow.open(host.value, source, fail, {
-      budget: 700, loads: 4, sketch: (run.report?.worlds as Sketch[] | undefined)?.[0], begun: view => {
+      budget: 700, loads: 4, sketch: first(), begun: view => {
         if (mine !== turn) return view.live.dispose()
         early = view
-        if (eye && look) view.pilot.face(eye.toArray(), look.toArray())
         ready.value = true
       },
     })
     if (mine !== turn) return made.dispose()
     show = made
+    if (eye && look) made.pilot.face(eye.toArray(), look.toArray())
     ready.value = true
     timer = setInterval(() => {
       if (!show) return
@@ -79,7 +94,7 @@ function look() {
   if (view) on!.pilot.face(view.eye, view.look)
 }
 
-watch(() => run.report, () => void open())
+watch(() => run.report, now => { if (now && recipe() !== built) void open() })
 onMounted(() => void open())
 onBeforeUnmount(close)
 defineExpose({ look, focus: look, picture: () => show?.live.picture() })

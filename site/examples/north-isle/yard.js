@@ -115,7 +115,7 @@ export const flowers = (color, seed) => () => {
     const r = 0.75 * Math.sqrt(rand(seed + i * 3)), a = 360 * rand(seed + i * 7), h = 0.24 + 0.2 * rand(seed + i), x = sind(a) * r, z = cosd(a) * r, n = stem[0].length
     stem[0].push([x - 0.004, 0, z], [x + 0.004, 0, z], [x + 0.02, h, z + 0.02])
     stem[1].push([n, n + 1, n + 2])
-    const m = head[0].length, s = 0.022 + 0.012 * rand(seed + i * 5)
+    const m = head[0].length, s = 0.013 + 0.007 * rand(seed + i * 5)
     for (let k = 0; k < 5; k++) head[0].push([x + 0.02 + sind(k * 72) * s, h + 0.006, z + 0.02 + cosd(k * 72) * s])
     head[0].push([x + 0.02, h - 0.004, z + 0.02])
     for (let k = 0; k < 5; k++) head[1].push([m + k, m + (k + 1) % 5, m + 5])

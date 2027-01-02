@@ -84,7 +84,7 @@ export const isle = world("north-isle", {
     lane: lanes.map((path, i) => ({ path, width: [4.2, 3.4][i], rough: 0.14, look: { color: "#857a66", rough: 0.96 } })),
     path: paths.map((p) => ({ ...p, rough: 0.22 })),
     garden,
-    stream: { type: "river", path: [[-360, -260], [-500, 120], [-330, 430], [-240, 760], [-90, 1060], [40, 1360], [90, 1760]], width: 7, depth: 1.4, rough: 0.2, look: { color: "#33504f", rough: 0.12 } },
+    stream: { type: "river", path: [[-360, -260], [-500, 120], [-330, 430], [-240, 760], [-90, 1060], [40, 1360], [90, 1760]], width: 7, depth: 1.4, shoulder: 21, rough: 0.2, look: { color: "#33504f", rough: 0.12 } },
     wall: [
       { type: "line", path: [[vx - 260, vz - 40], [vx - 130, vz + 70], [vx - 40, vz + 190]], kind: "stones", every: 2.2 },
       { type: "line", path: [[vx + 190, vz - 40], [vx + 330, vz + 60], [vx + 260, vz + 210]], kind: "fence", every: 2.4 },

@@ -21,6 +21,7 @@ export interface TileInfo {
 
 export interface KindInfo {
   wide: number
+  high: number
   mark: string
   inside?: boolean
   lods: { err: number; tris: number; files: number[] }[]

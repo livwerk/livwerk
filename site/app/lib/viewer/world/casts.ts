@@ -11,6 +11,7 @@ export class Casts {
   private at = new T.Vector3(NaN)
   private wait = 0
   private stale = false
+  private line: (() => void)[] = []
 
   constructor(private live: Live) {}
 
@@ -18,13 +19,18 @@ export class Casts {
     this.stale = true
   }
 
-  due(eye: T.Vector3, dt: number) {
+  step(eye: T.Vector3, dt: number, jobs: () => (() => void)[]) {
     this.wait -= dt
-    if (this.wait > 0 || !(this.stale || !(eye.distanceTo(this.at) < STEP))) return false
-    this.wait = REST
-    this.stale = false
-    this.at.copy(eye)
-    return true
+    if (!this.line.length) {
+      if (this.wait > 0 || !(this.stale || !(eye.distanceTo(this.at) < STEP))) return
+      this.wait = REST
+      this.stale = false
+      this.at.copy(eye)
+      this.line = jobs()
+    }
+    const end = performance.now() + 1.5
+    while (this.line.length && performance.now() < end) this.line.pop()!()
+    if (!this.line.length) this.live.shade(new T.Box3().setFromCenterAndSize(this.at, new T.Vector3(900, 900, 900)))
   }
 
   fill(list: Cast[], batches: Iterable<Batch>, wide: number, row: number, anchor: T.Vector3) {
@@ -45,7 +51,4 @@ export class Casts {
     }
   }
 
-  done() {
-    this.live.shade(new T.Box3().setFromCenterAndSize(this.at, new T.Vector3(900, 900, 900)))
-  }
 }

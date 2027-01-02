@@ -22,6 +22,7 @@ export class Library {
   private textures = new Map<string, Held<T.Texture>>()
   private materials = new Map<string, Held<T.MeshStandardNodeMaterial>>()
   private sharp = new Map<string, Promise<void>>()
+  private solid = new T.MeshStandardNodeMaterial({ side: T.DoubleSide })
   gpu = 0
   lean = false
 
@@ -135,7 +136,13 @@ export class Library {
     })
   }
 
+  async cast(doc: Doc, id: number) {
+    if (doc.materials[id]!.alphaMode === 'MASK') return this.material(doc, id, 'copy')
+    return this.solid
+  }
+
   leave(m: T.Material) {
+    if (m === this.solid) return
     this.give(this.materials, m.userData.key)
   }
 

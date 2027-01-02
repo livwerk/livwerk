@@ -43,23 +43,24 @@ export class WorldShow {
     }
   }
 
-  static async open(host: HTMLElement, source: Source, failed: (cause: unknown) => void, { sketch: given, begun, ...options }: Options & { sketch?: Sketch; begun?: (view: Early) => void } = {}) {
+  static async open(host: HTMLElement, source: Source, failed: (cause: unknown) => void, { sketch: given, begun, ...options }: Options & { sketch?: Promise<Sketch | undefined>; begun?: (view: Early) => void } = {}) {
     const device = await connect(false)
     const live = new Live(host, device, auto(undefined, 'day', { top: '#ffffff', low: '#ffffff', dark: false }), failed)
     try {
       await live.init()
-      const sketch = given ?? (await source.index()).world.sketch, pilot = new Pilot(live), draft = sketch && new Draft(sketch)
-      const settle = (place: Place) => {
+      const pilot = new Pilot(live), settle = (place: Place) => {
         const setting = outdoor(place), view = setting.views.start!
         live.set(setting)
         live.look(setting.lens)
         pilot.face(view.eye, view.look)
       }
+      settle({ size: 4096, high: 100 })
+      begun?.({ live, pilot })
+      const index = source.index().then(f => f.world.sketch), sketch = await Promise.race([index, given?.then(s => s ?? index) ?? index]), draft = sketch && new Draft(sketch)
       if (draft) {
         pilot.land = draft
         settle({ ...sketch, high: sketch.high.reduce((a, b) => Math.max(a, b), 10) / 10 })
         await live.blocks.add('world/draft', draft.mesh, { compile: true, batch: false })
-        begun?.({ live, pilot })
       }
       const world = await World.open(live, source, options)
       if (live.disposed) {
