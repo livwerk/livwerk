@@ -27,8 +27,8 @@ export default ({ width, height, depth, cols, rows, sill, color }) => {
   const sash = (side) => {
     const x = side * (room[0] / 2 - gap - w / 2)
     const pieces = region("sash", { size: [w, h, d], center: [x, mid, z] }).fit(building.window("sash", { frame: s, depth: d, rows, columns: cols, bar: mm(18), glass: mm(4), mat: skin, pane: glass }))
-    const pull = side < 0 ? [cyl("rose", { radius: mm(11), height: mm(4), round: mm(1), mat: brass }).lay("front").center([x - side * (s - w) / 2, mid, z - d / 2 - mm(1.5)]), limb("latch", { path: [[x - side * (s - w) / 2, mid, z - d / 2 - mm(3)], [x - side * (s - w) / 2, mid, z - d / 2 - mm(22)], [x - side * (s - w) / 2, mid - mm(62), z - d / 2 - mm(26)]], radius: [mm(5), mm(5), mm(6.5)], mat: brass })] : []
-    const pins = [-1, 1].map((k) => cyl("hinge", { radius: mm(6), height: mm(60), round: mm(2), mat: brass }).center([side * (room[0] / 2 - gap), mid + k * h * 0.36, depth / 2]))
+    const pull = side < 0 ? [cyl("rose", { segs: 16, radius: mm(11), height: mm(4), round: mm(1), mat: brass }).lay("front").center([x - side * (s - w) / 2, mid, z - d / 2 - mm(1.5)]), limb("latch", { path: [[x - side * (s - w) / 2, mid, z - d / 2 - mm(3)], [x - side * (s - w) / 2, mid, z - d / 2 - mm(22)], [x - side * (s - w) / 2, mid - mm(62), z - d / 2 - mm(26)]], radius: [mm(5), mm(5), mm(6.5)], mat: brass })] : []
+    const pins = [-1, 1].map((k) => cyl("hinge", { segs: 12, radius: mm(6), height: mm(60), round: mm(2), mat: brass }).center([side * (room[0] / 2 - gap), mid + k * h * 0.36, depth / 2]))
     return [group(side > 0 ? "left sash" : "right sash", [pieces, ...pull]).hinge(side > 0 ? "left" : "right", [0, 105]), ...pins]
   }
   return group("window", [...sides, ...ends, ...ledge, ...[1, -1].flatMap(sash)]).measure("clear", sides[0].right, sides[1].left)
