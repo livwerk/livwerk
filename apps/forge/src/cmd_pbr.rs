@@ -79,38 +79,6 @@ fn done(id: &str, tile: f32, n: usize, m: usize) -> Value {
     json!({"id": id, "tile": tile, "size": [n, m], "textures": names})
 }
 
-fn seamless(m: &mut Maps, band: f32) {
-    let go = |n: usize, m: usize, f: &mut dyn FnMut(usize, usize, usize, f32)| {
-        let b = ((n as f32 * band) as usize).clamp(2, n / 2);
-        for y in 0..m {
-            for x in 0..b {
-                f(y, x, n - b + x, (x as f32 + 0.5) / b as f32);
-            }
-        }
-        n - b
-    };
-    let lum: Vec<f32> = m.c.iter().map(|c| 0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2]).collect();
-    let (w, h) = (m.n, m.m);
-    let blend = |a: f32, b: f32, t: f32| { let k = ((t - 0.5) * 2.4 + (b - a) * 2.0 * (1.0 - (t * 2.0 - 1.0).abs()) + 0.5).clamp(0.0, 1.0); k * k * (3.0 - 2.0 * k) };
-    let mut put: Vec<(usize, usize, f32)> = Vec::new();
-    let nw = go(w, h, &mut |y, x, o, t| put.push((y * w + x, y * w + o, blend(lum[y * w + o], lum[y * w + x], t))));
-    let mix = |m: &mut Maps, put: &[(usize, usize, f32)]| for &(i, j, k) in put {
-        m.c[i] = lerp(m.c[j], m.c[i], k);
-        m.h[i] = m.h[j] + (m.h[i] - m.h[j]) * k;
-        m.r[i] = m.r[j] + (m.r[i] - m.r[j]) * k;
-        m.metal[i] = m.metal[j] + (m.metal[i] - m.metal[j]) * k;
-    };
-    mix(m, &put);
-    let lum: Vec<f32> = m.c.iter().map(|c| 0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2]).collect();
-    put.clear();
-    let nh = go(h, w, &mut |x, y, o, t| put.push((y * w + x, o * w + x, blend(lum[o * w + x], lum[y * w + x], t))));
-    mix(m, &put);
-    let cut = |v: &[f32]| -> Vec<f32> { (0..nh).flat_map(|y| v[y * w..y * w + nw].to_vec()).collect() };
-    (m.h, m.r, m.metal) = (cut(&m.h), cut(&m.r), cut(&m.metal));
-    m.c = (0..nh).flat_map(|y| m.c[y * w..y * w + nw].to_vec()).collect();
-    (m.n, m.m) = (nw, nh);
-}
-
 fn from_image(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     let id = args::s(a, "id", "").to_string();
     let t = match st.texs.get(args::s(a, "tex", "")) {
@@ -156,26 +124,30 @@ fn from_image(st: &mut Stage, a: &Value) -> Result<Value, ApiError> {
     let rough = h.iter().map(|x| r1 + (r0 - r1) * x).collect();
     let metal = args::f(a, "metal", 0.0).clamp(0.0, 1.0);
     let mut k = Maps { n, m, metal: vec![metal; n * m], way: Vec::new(), h, c, r: rough };
+    let g = args::floats(a, "grow");
+    let times = [g.first(), g.get(1).or(g.first())].map(|x| x.copied().unwrap_or(1.0).clamp(0.5, 16.0));
     if args::b(a, "seamless", true) {
-        seamless(&mut k, args::f(a, "band", 0.2).clamp(0.02, 0.5));
+        crate::quilt::grow(&mut k, times, args::f(a, "patch", 0.35).clamp(0.05, 0.9), args::u(a, "seed", 1));
     }
-    let tile = args::pos(a, "tile", 1.0)?;
+    let tile = args::pos(a, "tile", 1.0)? * k.n as f32 / n as f32;
     let ty = tile * k.m as f32 / k.n as f32;
     store(st, &id, &k, [tile, ty], args::f(a, "relief", tile * 0.012).max(0.0), args::f(a, "ao", 0.8).max(0.0));
     Ok(done(&id, tile, k.n, k.m))
 }
 
 pub fn register(reg: &mut Registry) {
-    reg.command("tex.from_image", "从一张图(照片、AI 生的材质图)推出一整套材质:先抹掉大块的明暗不匀(flatten),再从明暗推高度、法线、粗糙、凹处,边上融成无缝,挂好成同名材质。正对着拍、光线均匀的图最好", |ctx, a| from_image(stage(ctx), a))
+    reg.command("tex.from_image", "从一张图(照片、AI 生的材质图)推出一整套材质:先抹掉大块的明暗不匀(flatten),再从明暗推高度、法线、粗糙、凹处,拼成无缝(可以比原图大),挂好成同名材质。正对着拍、光线均匀的图最好", |ctx, a| from_image(stage(ctx), a))
         .arg("id", "string", "材质名(也是四张贴图名的开头)")
         .opt("path", "string", "无", "图片文件(PNG / JPG …);和 tex 二选一")
         .opt("tex", "string", "无", "已经读进来的贴图名")
         .opt("tile", "number", "1", "这张图横着是多少米")
         .opt("size", "number", "2048", "最长边至多多少像素")
-        .opt("seamless", "boolean", "true", "边上融成无缝(图会小一圈);false = 原样(招牌、画、已经无缝的图)")
-        .opt("band", "number", "0.2", "融边占图的几成")
+        .opt("seamless", "boolean", "true", "用图里的小块重新拼成四边无缝的一张;false = 原样(招牌、画、已经无缝的图)")
+        .opt("grow", "number | [number, number]", "1", "拼出来比原图大几倍:小样拼成大片,看不出重复。每米的像素不变")
+        .opt("patch", "number", "0.35", "每小块占原图短边的几成:砖、格子要比一个花样大,细碎的纹理小些更不重样")
+        .opt("seed", "number", "1", "换一种拼法")
         .opt("flatten", "number", "0.7", "抹掉大块明暗不匀的程度(0 … 1)")
-        .opt("relief", "number", "tile 的 1.2%", "高低差多少米")
+        .opt("relief", "number", "拼完后一张图宽的 1.2%", "高低差多少米")
         .opt("detail", "number", "0.5", "高度偏细节(1)还是偏大块(0)")
         .opt("invert", "boolean", "false", "亮的地方是凹的")
         .opt("rough", "number | [number, number]", "[0.65, 0.95]", "粗糙度:[高处, 低处]")
