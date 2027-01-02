@@ -3,7 +3,7 @@ import { cameraPosition, float, instanceIndex, positionGeometry, smoothstep, uni
 import type { Air } from './air/air'
 import type { Live } from './live'
 
-const RAIN = 9000
+const RAIN = 22000
 const drop = wgslFn(`fn rain_place(i: f32, eye: vec3f, corner: vec2f, time: f32, wind: vec4f, much: f32) -> vec3f {
   let h = fract(sin(vec4f(i * 12.9898, i * 78.233, i * 37.719, i * 4.581)) * 43758.5453);
   if (h.w > much) { return vec3f(eye.x, eye.y - 500.0, eye.z); }
@@ -12,7 +12,7 @@ const drop = wgslFn(`fn rain_place(i: f32, eye: vec3f, corner: vec2f, time: f32,
   let p = eye + (fract(h.xyz + (fall * time - eye) / box) - 0.5) * box;
   let d = normalize(fall);
   let side = normalize(cross(d, eye - p));
-  return p + side * corner.x * 0.0035 * (1.0 + length(eye - p) * 0.12) + d * corner.y * 0.32;
+  return p + side * corner.x * 0.0016 * (1.0 + length(eye - p) * 0.3) + d * corner.y * 0.32;
 }`)
 
 const DEG = Math.PI / 180
@@ -73,8 +73,9 @@ export class Weather {
     g.instanceCount = Math.round(RAIN * Math.sqrt(live.grade.grass))
     Object.assign(material, { name: 'rain', transparent: true, depthWrite: false, lights: false, fog: false, side: T.DoubleSide })
     material.positionNode = drop({ i: float(instanceIndex), eye: cameraPosition, corner, time: live.clock, wind: live.wind, much: this.much }) as unknown as T.Node<'vec3'>
-    const zenith = heaven.look(uniform(new T.Vector3(0, 1, 0)) as unknown as T.Node<'vec3'>), q = varying(corner)
-    material.colorNode = vec4(vec3(zenith).mul(1.5).add(vec3(heaven.beam as unknown as T.Node<'vec3'>).mul(0.12)), smoothstep(1, 0.2, q.x.abs()).mul(smoothstep(0, 0.3, q.y)).mul(smoothstep(1, 0.6, q.y)).mul(0.3))
+    const near = smoothstep(0.7, 3.5, varying(material.positionNode as unknown as T.Node<'vec3'>).sub(cameraPosition).length())
+    const q = varying(corner)
+    material.colorNode = vec4(heaven.even.mul(1.3).add(vec3(heaven.beam as unknown as T.Node<'vec3'>).mul(0.12)), smoothstep(1, 0.2, q.x.abs()).mul(smoothstep(0, 0.3, q.y)).mul(smoothstep(1, 0.6, q.y)).mul(near).mul(0.2))
     this.mesh = new T.Mesh(g, material)
     Object.assign(this.mesh, { name: 'rain', frustumCulled: false, renderOrder: 30, raycast: () => {} })
     live.scene.add(this.mesh)

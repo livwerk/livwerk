@@ -55,6 +55,11 @@ export function drift(wind: Air['wind']): [number, number] {
 
 const RAY = [5.802e-3, 13.558e-3, 33.1e-3], OZONE = [0.65e-3, 1.881e-3, 0.085e-3]
 
+export const veiled = ({ cover, density }: Air['clouds']) => {
+  const k = Math.min(1, Math.max(0, (cover - 0.55) / 0.4)) * Math.min(1, density)
+  return 1 - 0.94 * k * k * (3 - 2 * k)
+}
+
 export function sunlight(air: Air): Triple {
   const mu = Math.sin(Math.max(air.sun.up, -4) * RAD), r = 6360.05, far = -r * mu + Math.sqrt(r * r * (mu * mu - 1) + 6460 ** 2)
   const depth = [0, 0, 0]
@@ -65,6 +70,6 @@ export function sunlight(air: Air): Triple {
     for (let k = 0; k < 3; k++) depth[k]! += dt * (RAY[k]! * Math.exp(-h / 8) + 4.44e-3 * air.haze * Math.exp(-h / 1.2) + OZONE[k]! * air.ozone * Math.max(0, 1 - Math.abs(h - 25) / 15))
     t = next
   }
-  const dusk = Math.min(1, Math.max(0, (air.sun.up + 1) / 2))
+  const dusk = Math.min(1, Math.max(0, (air.sun.up + 1) / 2)) * veiled(air.clouds)
   return depth.map((d, k) => Math.exp(-d) * air.sun.tint[k]! * air.sun.power * dusk) as Triple
 }

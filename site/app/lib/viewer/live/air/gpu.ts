@@ -8,7 +8,7 @@ import noiseCode from './noise.wgsl?raw'
 
 const FLAT = 'rgba16float', SLOT = 256, BLOCK = 128, TURNS = 128, FIELD = 1024, SIDE = 128, FADE = 24, HASTE = 16
 const USE = 4 | 8 | 1, UNIFORM = 64 | 8, COMPUTE = 4
-const ENV = [1024, 512] as const
+const ENV = [1024, 512] as const, DOME = [4096, 640] as const
 
 const turnAt = (k: number, side: number) => {
   let x = 0, y = 0
@@ -20,10 +20,10 @@ const turnAt = (k: number, side: number) => {
   return [x + side, y] as const
 }
 
-function wrap(texture: GPUTexture, mapping?: T.Texture['mapping']) {
+function wrap(texture: GPUTexture, mapping?: T.Texture['mapping'], filter: T.MagnificationTextureFilter = T.LinearFilter) {
   const t = new T.ExternalTexture(texture as unknown as ConstructorParameters<typeof T.ExternalTexture>[0])
   Object.assign(t, { image: { width: texture.width, height: texture.height }, type: T.HalfFloatType, colorSpace: T.NoColorSpace, generateMipmaps: false })
-  t.magFilter = t.minFilter = T.LinearFilter
+  t.magFilter = t.minFilter = filter
   t.wrapS = T.RepeatWrapping
   if (mapping) t.mapping = mapping
   return t
@@ -49,10 +49,11 @@ export class AirGPU {
   readonly sky: T.Texture
   readonly domes: [T.Texture, T.Texture]
   readonly env: T.Texture
+  readonly even: T.Texture
   readonly noise: T.Texture
   ready = false
 
-  constructor(private device: GPUDevice, readonly size: [number, number]) {
+  constructor(private device: GPUDevice) {
     const make = (label: string, w: number, h: number, format: GPUTextureFormat = FLAT, depth = 1) => {
       const t = device.createTexture({ label, size: [w, h, depth], dimension: depth > 1 ? '3d' : '2d', format, usage: USE })
       this.made.push(t)
@@ -60,10 +61,11 @@ export class AirGPU {
     }
     const trans = make('air trans', 256, 64), multi = make('air multi', 32, 32), sky = make('air clear', 512, 256)
     const body = make('air body', SIDE, SIDE, 'rgba8unorm', SIDE), field = make('air field', FIELD, FIELD, 'rgba8unorm')
-    const domes = [make('air dome 0', ...size), make('air dome 1', ...size)] as const, env = make('air env', ...ENV)
-    this.sky = wrap(sky)
-    this.domes = [wrap(domes[0]), wrap(domes[1])]
+    const domes = [make('air dome 0', ...DOME), make('air dome 1', ...DOME)] as const, env = make('air env', ...ENV)
+    this.sky = wrap(sky, undefined, T.NearestFilter)
+    this.domes = [wrap(domes[0]), wrap(domes[1], undefined, T.NearestFilter)]
     this.env = wrap(env, T.EquirectangularReflectionMapping)
+    this.even = wrap(env, undefined, T.NearestFilter)
     this.noise = Object.assign(wrap(body), { isData3DTexture: true, image: { width: SIDE, height: SIDE, depth: SIDE }, type: T.UnsignedByteType, wrapR: T.RepeatWrapping, wrapT: T.RepeatWrapping })
     const sampler = (edge: GPUAddressMode) => device.createSampler({ addressModeU: edge, addressModeV: edge, addressModeW: edge, magFilter: 'linear', minFilter: 'linear' })
     const hold = sampler('clamp-to-edge'), around = sampler('repeat')
@@ -120,7 +122,7 @@ export class AirGPU {
     const [wx, wz] = drift(air.wind), at = Math.max(born, 0)
     const f = new Float32Array(SLOT / 4), n = new Uint32Array(f.buffer)
     f.set([d[0] / long, up / long, d[2] / long, sun.power, air.haze, air.ozone, air.ground, 0, c.cover, c.base, c.height, c.size, c.density, 0, c.veil, c.fray, -wx * at + c.seed * 7013, -wz * at - c.seed * 3301])
-    n.set(this.size, 20)
+    n.set(DOME, 20)
     f.set([0, 1 - 0.6 * c.cover, this.cloudy ? 1 : 0.5, 0, ...sun.tint, 0], 24)
     return f
   }
@@ -149,7 +151,7 @@ export class AirGPU {
         this.born[back] = clock
       }
       const many = this.hurry ? HASTE : 1
-      for (let i = k; i < Math.min(k + many, TURNS); i++) turns.push(turnAt(i >> 1, (i & 1) * this.size[0] / 2))
+      for (let i = k; i < Math.min(k + many, TURNS); i++) turns.push(turnAt(i >> 1, (i & 1) * DOME[0] / 2))
       this.step += many
       if (!this.cloudy) { turns = []; this.step = FADE + TURNS }
     } else if (this.step < FADE) this.step++
@@ -174,7 +176,7 @@ export class AirGPU {
       go('air', 'air', [64, 32], 0)
     }
     if (field) go('field', 'field', [FIELD / 8, FIELD / 8], turns.length ? 1 : 0)
-    turns.forEach((_, i) => go('dome', 'dome' + back, [Math.ceil(this.size[0] / 128), Math.ceil(this.size[1] / 64)], i + 1))
+    turns.forEach((_, i) => go('dome', 'dome' + back, [Math.ceil(DOME[0] / 128), Math.ceil(DOME[1] / 64)], i + 1))
     const turned = done && (this.hurry || this.envOld || this.ready)
     if (done) {
       this.front = back

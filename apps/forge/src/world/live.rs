@@ -70,7 +70,7 @@ impl Maker {
             let lods = (0..k.lods.len() + k.moves.len()).map(|l| self.store.kind_files(&self.looks.st, k, l)).collect::<Result<Vec<_>, _>>()?;
             let (lods, moves) = lods.split_at(k.lods.len());
             let moves: Vec<Value> = moves.iter().zip(&k.moves).map(|(j, m)| { let mut j = j.clone(); j["of"] = json!(m.name); j }).collect();
-            fresh.insert(n.clone(), json!({"mark": "", "wide": k.wide, "lods": lods, "moves": moves, "inside": n.ends_with(INSIDE)}));
+            fresh.insert(n.clone(), json!({"mark": "", "wide": k.wide, "high": k.high, "lods": lods, "moves": moves, "inside": n.ends_with(INSIDE), "sway": k.sway}));
         }
         self.told.extend(fresh.keys().cloned());
         let files = self.store.files.lock().map(|f| f.iter().map(|(n, s)| json!([n, s.bytes, s.gpu, s.small])).collect::<Vec<_>>()).unwrap_or_default();

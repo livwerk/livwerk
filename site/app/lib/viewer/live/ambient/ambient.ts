@@ -120,7 +120,7 @@ export class Ambient {
   }
 
   private run(names: string[], dir: T.Vector3, weight: number, area = 0) {
-    const { device, renderer, heaven } = this.live, beam = heaven!.beam.value, wall = new T.Color(this.live.setting.bounce.color)
+    const { device, renderer, heaven } = this.live, beam = heaven!.beam.value, wall = new T.Color(this.live.setting.rooms?.wall ?? 0xffffff)
     wall.multiplyScalar(1 / Math.max(0.01, (wall.r + wall.g + wall.b) / 3))
     const view = new T.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)
     device.queue.writeBuffer(this.ask, 0, new Float32Array([...this.low.value.toArray(), 0, this.cell.value, ...this.counts, ...dir.toArray(), weight, beam.r, beam.g, beam.b, area, ...view.elements, heaven!.ground.value.r, heaven!.ground.value.g, heaven!.ground.value.b, 0, wall.r, wall.g, wall.b, 0]))

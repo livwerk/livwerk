@@ -1,7 +1,6 @@
 import * as T from 'three/webgpu'
 import type { Live } from '../live/live'
 import type { Point } from './format'
-import type { World } from './stream'
 
 const KEYS: Record<string, [number, number, number]> = { KeyW: [0, 0, 1], ArrowUp: [0, 0, 1], KeyS: [0, 0, -1], ArrowDown: [0, 0, -1], KeyA: [-1, 0, 0], ArrowLeft: [-1, 0, 0], KeyD: [1, 0, 0], ArrowRight: [1, 0, 0], KeyE: [0, 1, 0], KeyQ: [0, -1, 0] }
 
@@ -9,6 +8,7 @@ export interface Flight { points: { eye: Point; look: Point }[]; seconds: number
 
 export class Pilot {
   walking = false
+  land: { ground(x: number, z: number): number } | undefined
   speed = 30
   private down = new Set<string>()
   private turn = { yaw: 0, pitch: 0 }
@@ -16,7 +16,7 @@ export class Pilot {
   private flight?: Flight & { from: number; done: () => void }
   private off: (() => void)[] = []
 
-  constructor(private live: Live, private world: World) {
+  constructor(private live: Live) {
     const { canvas } = live
     canvas.tabIndex = 0
     const on = <K extends keyof HTMLElementEventMap>(name: K, run: (e: HTMLElementEventMap[K]) => void, options?: AddEventListenerOptions) => {
@@ -94,7 +94,7 @@ export class Pilot {
     const before = camera.position.clone()
     camera.position.addScaledVector(ahead, this.move.z * dt).addScaledVector(side, this.move.x * dt)
     camera.position.y += this.move.y * dt
-    const floor = this.world.ground(camera.position.x, camera.position.z)
+    const floor = this.land?.ground(camera.position.x, camera.position.z) ?? -Infinity
     if (floor > -1e6) camera.position.y = this.walking ? T.MathUtils.lerp(camera.position.y, floor + 1.7, Math.min(1, dt * 10)) : Math.max(camera.position.y, floor + 1)
     camera.updateMatrixWorld()
     return turned || before.distanceToSquared(camera.position) > 1e-8

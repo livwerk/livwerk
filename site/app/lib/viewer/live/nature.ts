@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
-import { Fn, attribute, cameraPosition, float, materialColor, materialRoughness, max, mix, mx_noise_float, normalWorld, output, positionGeometry, positionLocal, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
+import { Fn, attribute, bumpMap, cameraPosition, float, materialColor, materialRoughness, max, mix, mx_noise_float, normalWorld, normalWorldGeometry, output, positionGeometry, positionLocal, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
 import type { Live } from './live'
+import { sunlit } from './shadow'
 
 type Num = T.Node<'float'>
 type Tri = T.Node<'vec3'>
@@ -20,8 +21,8 @@ function once<X extends T.Node>(live: Live, key: string, make: () => X): X {
 }
 
 export function natural(source: T.Material, mesh: T.Mesh, live: Live): T.Material | undefined {
-  const sway = !!mesh.geometry.attributes._sway, leaf = through(source), { heaven } = live, rain = !!live.setting.rain && !source.transparent
-  if (!sway && !(leaf && heaven) && !rain) return undefined
+  const sway = !!mesh.geometry.attributes._sway, leaf = through(source), { heaven } = live, rain = !!live.setting.rain && !source.transparent, soil = source.name === 'terrain'
+  if (!sway && !(leaf && heaven) && !rain && !soil) return undefined
   const library = live.renderer.library as unknown as { fromMaterial(m: T.Material): T.MeshStandardNodeMaterial | null }
   const made = library.fromMaterial(source)
   if (!made) return undefined
@@ -41,17 +42,27 @@ export function natural(source: T.Material, mesh: T.Mesh, live: Live): T.Materia
   if (leaf && heaven) {
     const color = new T.Color(...(leaf.diffuseTransmissionColorFactor ?? [1, 1, 1])), amount = (leaf.diffuseTransmissionFactor ?? 0.4) * 2
     made.outputNode = once(live, ['leaf', amount, ...color.toArray()].join(), () => {
-      const view = cameraPosition.sub(positionWorld).normalize(), sun = heaven.toward as unknown as Tri, shade = (live.cover as unknown as T.Node<'vec4'>).x
+      const view = cameraPosition.sub(positionWorld).normalize(), sun = heaven.toward as unknown as Tri
       const back = normalWorld.dot(sun).negate().max(0).mul(0.6).add(max(view.dot(sun.negate()), 0).pow(4).mul(0.9)).add(0.06)
-      const glow = (materialColor as unknown as T.Node<'vec4'>).rgb.mul(uniform(color) as unknown as Tri).mul(heaven.beam as unknown as Tri).mul(back).mul(shade).mul(amount * 0.5)
+      const glow = (materialColor as unknown as T.Node<'vec4'>).rgb.mul(uniform(color) as unknown as Tri).mul(heaven.beam as unknown as Tri).mul(back).mul(sunlit).mul(amount * 0.5)
       return vec4(output.rgb.add(glow), output.a)
     })
   }
+  if (soil) {
+    const p = positionWorld, far = smoothstep(260, 20, cameraPosition.sub(p).length()), steep = smoothstep(0.82, 0.62, normalWorldGeometry.y)
+    const layer = p.y.mul(2.3).add(mx_noise_float(p.mul(0.23)).mul(3)).sin().mul(0.5).add(0.5)
+    const coarse = mx_noise_float(p.mul(vec3(0.9, 1.7, 0.9))), fine = mx_noise_float(p.mul(5.3)), dust = mx_noise_float(p.mul(21))
+    const rock = coarse.mul(0.5).add(layer.mul(0.35)).add(fine.mul(0.28)), dirt = fine.mul(0.3).add(dust.mul(0.25))
+    const shade = mix(dirt, rock, steep).mul(far.mul(0.75).add(0.25))
+    made.colorNode = once(live, 'soil', () => vec4((materialColor as unknown as T.Node<'vec4'>).rgb.mul(shade.mul(0.75).add(1)), 1))
+    made.normalNode = once(live, 'soil normal', () => bumpMap(mix(dirt.mul(0.035), rock.mul(0.32), steep).mul(far), float(1)) as unknown as Tri)
+  }
   if (rain) {
-    const wet = live.wet as unknown as Num, up = smoothstep(0.1, 0.9, normalWorld.y), pool = smoothstep(0.05, 0.4, mx_noise_float(positionWorld.xz.mul(0.35))).mul(up)
+    const wet = live.wet as unknown as Num, up = smoothstep(0.1, 0.9, normalWorld.y), pool = smoothstep(0.05, 0.4, mx_noise_float(positionWorld.xz.mul(0.35))).mul(soil ? smoothstep(0.985, 0.999, normalWorldGeometry.y).mul(0.3) : up), key = soil ? 'wet soil' : 'wet'
+    const dry = (made.colorNode ?? materialColor) as unknown as T.Node<'vec4'>
     const much = wet.mul(up.mul(0.6).add(0.4))
-    made.roughnessNode = once(live, 'wet rough', () => mix(materialRoughness, mix(float(0.22), float(0.04), pool), much.mul(0.85)) as unknown as Num)
-    made.colorNode = once(live, 'wet color', () => vec4((materialColor as unknown as T.Node<'vec4'>).rgb.mul(mix(float(1), float(0.58), much)), 1))
+    made.roughnessNode = once(live, key + ' rough', () => mix(materialRoughness, mix(float(soil ? 0.5 : 0.22), float(0.04), pool), much.mul(0.85)) as unknown as Num)
+    made.colorNode = once(live, key + ' color', () => vec4(dry.rgb.mul(mix(float(1), float(0.58), much)), 1))
   }
   return made
 }
