@@ -47,7 +47,7 @@ pub fn see(core: &mut Core, dir: &Path, o: &Opts, report: &mut Value, clock: &mu
     let mut j = json!({"back": crate::measure::backs::check(&sc, &ids, st, core.keep.as_ref())?});
     clock.lap("backs");
     let mut found = if o.check { crate::ask::list(st, core.draft, &None) } else { Vec::new() };
-    found.retain(|i| core.film.is_none() || i.0.kind != "Hidden");
+    found.retain(|i| core.film.is_none() || !["Hidden", "Above the ground"].contains(&i.0.kind));
     if o.check {
         j["issues"] = crate::ask::tell(&found, 30, &core.lines);
         clock.lap("audit");

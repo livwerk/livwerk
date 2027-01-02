@@ -1,4 +1,4 @@
-<!-- organic; sculpting; face; statue; muscles; body -->
+<!-- organic; sculpting; face; statue; muscles; body; ears and a face; head of an animal -->
 # Sculpting: organic forms, strokes, hands, folds, hair
 
 1. Block out with union(…, { blend }) from balls and limbs: help booleans blend. Keep head, hands and clothes separate.

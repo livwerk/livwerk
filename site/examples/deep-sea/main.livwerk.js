@@ -1,4 +1,4 @@
-import { air, crowd, land, params, rand } from "livwerk"
+import { air, crowd, land, params, rand, render } from "livwerk"
 import Anemone from "@livwerk/reef/anemone"
 import Coral from "@livwerk/reef/coral"
 import Rock from "@livwerk/reef/rock"
@@ -20,7 +20,7 @@ const bed = land("seabed", {
   shape: "valley", size: 130, cells: 220, height: 15, seed: seed + 1, erode: 0.5, rough: 0.5, sea: -50,
   rock: "#6b6257", grass: "#d6c193", sand: "#dcc99c",
 })
-air({
+const sky = air({
   hour: P.hour, clouds: 0.25, wind: { right: 5 },
   sea: { level: P.deep, height: 0.8, clarity: P.clear, tint: "#0a5f7d", fish: P.fish, mantas: 3 },
 })
@@ -57,3 +57,6 @@ scatter("anemones", [(detail) => Anemone({ size: 0.34, seed, glow, detail }), (d
 scatter("kelp", [0, 1, 2].map((i) => (detail) => Weed({ size: 5 + i * 1.6, many: 3, seed: seed + i, detail })), 90, (r) => { const [x, z] = near(r, 56); return Math.hypot(x, z) > 9 && Math.sin(x * 0.13 + seed) + Math.sin(z * 0.11) > 0.35 && { at: [x, tall(x, z) - 0.05, z], scale: Math.min(0.6 + 0.7 * r(4), (P.deep - tall(x, z)) / 9) } })
 scatter("eelgrass", [0, 1].map((i) => (detail) => Weed({ kind: "grass", size: 0.7, many: 5, color: i ? "#6d9440" : "#4f7a3c", seed: seed + 20 + i, detail })), 320, (r) => { const [x, z] = near(r, 30); return Math.sin(x * 0.5 + 2) + Math.sin(z * 0.43 + seed) > 0.5 && steep(x, z) < 0.5 && { at: [x, tall(x, z) - 0.02, z], scale: 0.5 + 0.9 * r(4) } })
 scatter("starfish", [(detail) => Starfish({ seed, size: 0.26, detail }), (detail) => Starfish({ seed: seed + 3, size: 0.18, color: "#45589a", dots: "#d9def5", detail }), (detail) => Urchin({ seed, size: 0.2, detail })], 60, (r) => { const [x, z] = around(r, 1.8); return steep(x, z) < 0.35 && { at: [x, tall(x, z), z], scale: 0.8 + 0.6 * r(4) } })
+
+const floor = tall(0, 13)
+render("architecture", { sky, name: "deep-sea", eye: [2, floor + 2.4, 13], look: [-1, floor + 2.6, 0], lens: 24, size: [1600, 900], spp: 192 })

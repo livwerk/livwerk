@@ -385,7 +385,7 @@ pub fn closest(name: &str, more: impl Iterator<Item = String>) -> Vec<String> {
             }
             row = next;
         }
-        if a.iter().all(|c| b.contains(c)) && a.len() == b.len() { row[b.len()].min(1) } else { row[b.len()] }
+        if a.len() == b.len() && a.iter().all(|c| b.contains(c)) && a.iter().zip(&b).filter(|(x, y)| x != y).count() < 3 { row[b.len()].min(1) } else { row[b.len()] }
     };
     let piece = defs.iter().find(|r| symbol(r) == "Piece").into_iter().flat_map(|r| members(r)).map(|m| format!(".{}", symbol(m)));
     let tail = |n: &str| if bare.contains('.') { n.len() } else { n.rfind('.').map_or(0, |i| i + 1) };

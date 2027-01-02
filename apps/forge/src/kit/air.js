@@ -28,7 +28,7 @@
   const aim = (sun, night, hour, rain) => {
     const { power, tint, ...way } = sun ?? {};
     K.known(sun ?? {}, SUN, "air sun");
-    const [azimuth, up] = Object.keys(way).length ? K.angles(way) : hour !== undefined ? clock(hour) : night ? [-40, 42] : [35, 38];
+    const [azimuth, up] = Object.keys(way).length ? K.angles(way, "air sun") : hour !== undefined ? clock(hour) : night ? [-40, 42] : [35, 38];
     return { azimuth, up, power: num(power, (night ? 0.5 : 5) * (1 - 0.6 * rain), 0, 100, "air sun power"), tint: tint === undefined ? (night ? [0.62, 0.76, 1] : [1, 1, 1]) : hue(tint, "air sun tint") };
   };
   const swell = (o, wind, speed) => {
@@ -83,8 +83,17 @@
     K.quiet = quiet;
     const p = K.make("sea", "mesh", { id: raw, get box() { return [[-1, level - 1, -1], [1, level, 1]]; } }, { mat: { mat: "sea" }, float: true, through: true });
     p.own = true;
+    K.sea = { p, now };
     return p.pin([0, 0, 0], { by: "origin" });
   };
+  K.stir = (fine) => {
+    if (!K.sea?.p.ids) return "";
+    const { p, now } = K.sea;
+    API.forge.call("mat.set", { name: "sea spray", color: "#e9eff0", set: { "surf.rough": 0.6 } });
+    API.forge.call("sim.sea", { id: p.ids[0], air: now, fine });
+    return JSON.stringify([now.sea, now.wind]);
+  };
+  K.dry = () => K.sea?.p.ids && API.forge.call("sim.sea", { id: K.sea.p.ids[0], off: true });
   API.air = (o = {}) => {
     const now = read(o);
     API.forge.call("air.set", { air: now });

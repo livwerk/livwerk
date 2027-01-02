@@ -38,6 +38,11 @@
   const placed = (l) => PLACE.some((k) => l[k] !== undefined), tiled = (l) => TILE.includes(l.shape) && !placed(l);
   const lin = (c) => (typeof c === "string" ? [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2) : c);
   K.linear = (c, who) => lin(color(c, who));
+  const shine = (glow, own = "#ffffff") => {
+    if (Array.isArray(glow) && glow.length === 2) throw new Error("glow now takes named arguments. Use glow: " + K.lit({ color: glow[0], power: glow[1] }));
+    const { temperature, color: c = temperature ? K.kelvin(temperature) : own, power = 3 } = plain(glow) ? glow : { color: glow };
+    return lin(color(c, "glow")).map((x) => x * power);
+  };
   const hush = (fn) => {
     const quiet = K.quiet;
     K.quiet = true;
@@ -67,9 +72,7 @@
     for (const [k, to] of Object.entries(TINT)) if (spec[k] !== undefined) set[to] = k === "sheen" && typeof spec[k] === "number" ? [spec[k], spec[k], spec[k]] : lin(color(spec[k], k));
     if (spec.aniso && flat.some((l) => ["weave", "fiber"].includes(l.shape))) set["surf.aniso_map"] = 1;
     if (spec.glow !== undefined) {
-      if (Array.isArray(spec.glow) && spec.glow.length === 2) throw new Error("glow now takes named arguments. Use glow: " + K.lit({ color: spec.glow[0], power: spec.glow[1] }));
-      const { temperature, color: c = temperature && K.kelvin(temperature), power = 3 } = plain(spec.glow) ? spec.glow : { color: spec.glow };
-      set["surf.emit_rgb"] = lin(color(c, "glow")).map((x) => x * power);
+      set["surf.emit_rgb"] = shine(spec.glow, spec.color);
     }
     for (const k of Object.keys(spec)) if (k.includes(".")) set[k] = spec[k];
     const px = spec.size ?? (K.near ? Math.min(2048, K.side ?? 2048) : undefined);
@@ -156,6 +159,7 @@
   };
   const nameOf = (spec, over) => spec.name ?? [over, spec.kind, spec.image, typeof spec.color === "string" ? spec.color : "", ...(spec.kind ? [] : [].concat(spec.on ?? [])).map((l) => SHAPES.find((s) => l?.[s] !== undefined) ?? "")].filter(Boolean).join(" ");
   K.surface = (spec, over) => {
+    if (spec.stock && spec.how) throw new Error("A ready material cannot be spread with ...; give it options instead: mat.linen({ color: \"#ead9b8\" })");
     K.known(spec, [...SPEC, ...Object.keys(spec).filter((k) => k.includes("."))], "mat", "Options: " + SPEC.filter((k) => !["one", "kind", ...Object.keys(ONLY)].includes(k)).join(", "));
     if (spec.kind === undefined) {
       const no = Object.keys(ONLY).find((k) => spec[k] !== undefined);
@@ -163,6 +167,8 @@
       [].concat(spec.on ?? []).forEach((l, i) => { open(l, i); layer(l, i); });
     }
     if (spec.color !== undefined) spec = { ...spec, color: color(spec.color, "mat") };
+    if (spec.glow === true || typeof spec.glow === "number") spec = { ...spec, glow: { color: spec.color ?? "#ffffff", power: spec.glow === true ? 3 : spec.glow } };
+    if (spec.glow !== undefined) shine(spec.glow, spec.color);
     if (spec.each !== undefined && !(plain(spec.each) && Object.entries(spec.each).every(([k, v]) => ["color", "rough"].includes(k) && v >= 0 && v < 1))) throw new Error("Use look each: { color: 0.1, rough: 0.1 } for per-part shade and roughness variation");
     const all = [].concat(spec.on ?? []);
     if (spec.game !== undefined && !(plain(spec.game) && Object.values(spec.game).every((v) => [v].flat().every(Number.isFinite)))) throw new Error("Use look game: { \"weave.size\": 0.0012 } with game shader parameter names and numeric values or arrays");
@@ -211,6 +217,7 @@
     if (K.stockOf(m)) return K.clad(null, m).mat;
     if (typeof m === "function" && m.asMat) return m.asMat().mat;
     if (typeof m?.mat === "string") return m.mat;
+    if (plain(m) && "color" in m && m.color === undefined) throw new Error("mat color is undefined. Picking from a list? It may be shorter than the index: colors[i % colors.length]");
     if (plain(m)) return K.surface(m).mat;
     if (typeof m !== "string") throw new Error("Specify material as an object: " + HOW);
     if (!named(m)) words(m);

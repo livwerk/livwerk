@@ -239,7 +239,7 @@ pub fn world(sh: &Shot, box_: (V3, V3), bump: bool, w: u32, h: u32, cuts: [u32; 
     match sea {
         Some(s) => {
             let k = &s.pool;
-            p.params.extend([f(k.level), f(1.0), f(k.port), f(k.reach)]);
+            p.params.extend([f(k.level), f(k.span.max(1.0)), f(k.port), f(k.reach)]);
             p.params.extend(v4(add(s.absorb, k.scatter), k.ripple));
             p.params.extend(v4(k.scatter, set.open));
             p.params.extend(v4(s.sky, k.way));

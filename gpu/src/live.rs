@@ -107,7 +107,7 @@ impl Live {
             storage("gpu_trace.env_px", &f32s(&p.env_px), none),
             storage("gpu_trace.env_rows", &f32s(&p.env_rows), none),
             storage("gpu_trace.env_cols", &f32s(&p.env_cols), none),
-            storage("gpu_trace.fogv", &f32s(&p.fogv), none),
+            storage("gpu_trace.fogv", &f32s(&p.fogv), dst),
         ];
         let params = dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("gpu_trace.params"), contents: &u32s(&p.params), usage: wgpu::BufferUsages::UNIFORM | dst });
         let fast = wgpu::AccelerationStructureFlags::PREFER_FAST_TRACE;

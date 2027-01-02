@@ -15,11 +15,12 @@ a.shift({ up: 0.01 })       nudge afterwards
 ```
 
 ## relation: spots on round and flat faces, bridges
-<!-- spots; eyes on a head; something on a round surface -->
+<!-- spots; eyes on a head; something on a round surface; tilt; lean; slanted -->
 
 - Curved things sink in slightly so they touch; `{ sink: 0 }` meets exactly.
 - `left`, `right`: the viewer's. A character's own: `ownLeft`, `ownRight`.
 - Move a spot first: `.turn({ left: 22, up: 12 })` in degrees on round things, `.slide({ up: "40%" })` on flat ones.
+- `lean: { right: 20 }` tips the top to the right, so the right side ends lower.
 - `.tip`, `.root`, `.along(0.5)` are exact points of long pieces and ignore offsets.
 - Bridge two pieces with a `tube` whose path is `[a.tip, b.tip]`.
 

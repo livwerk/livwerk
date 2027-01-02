@@ -1,5 +1,6 @@
 use crate::mixer::Mixer;
 use crate::motion::Motion;
+use crate::pool::Water;
 use crate::reel_draw::Draws;
 use crate::reel_skin::Skins;
 use crate::scene::{RScene, Soup};
@@ -44,7 +45,7 @@ pub struct Cast<'a> {
     draws: Draws,
     driven: Vec<(usize, Arc<Motion>)>,
     free: BTreeMap<usize, f32>,
-    pools: Vec<(usize, Arc<crate::pool::Pool>)>,
+    pools: Vec<(usize, Arc<dyn Water>)>,
     sprays: Vec<(usize, Arc<dyn crate::pour::Flowing>)>,
     wets: Vec<(usize, Arc<crate::pour::Wet>)>,
     now: Vec<Xf>,
@@ -99,14 +100,19 @@ impl<'a> Cast<'a> {
         let boxes = ids.iter().map(|i| st.objs[i].bounds()).collect();
         let driven = ids.iter().enumerate().filter_map(|(i, k)| Some((i, st.motions.get(k)?.clone()))).collect();
         let own = |l: &dyn Fn(&String) -> bool| ids.iter().enumerate().filter(|(_, k)| l(k)).map(|(i, _)| i).collect::<Vec<usize>>();
-        let pools: Vec<(usize, Arc<crate::pool::Pool>)> = own(&|k| st.pools.contains_key(k)).into_iter().map(|i| (i, st.pools[&ids[i]].clone())).collect();
+        let pools: Vec<(usize, Arc<dyn Water>)> = own(&|k| st.pools.contains_key(k)).into_iter().map(|i| (i, st.pools[&ids[i]].clone())).collect();
         let sprays: Vec<(usize, Arc<dyn crate::pour::Flowing>)> = own(&|k| st.sprays.contains_key(k)).into_iter().map(|i| (i, st.sprays[&ids[i]].clone())).collect();
         let wets: Vec<(usize, Arc<crate::pour::Wet>)> = own(&|k| st.wets.contains_key(k)).into_iter().map(|i| (i, st.wets[&ids[i]].clone())).collect();
         let skin = |sc: &RScene, i: usize| if !drawn { None } else { sc.soup.mat.get(sc.spans[i].0 as usize).map(|m| *m as usize) };
         for (i, p) in &pools {
             if let Some(k) = skin(&sc, *i) {
-                (sc.sc.mats[k].pool, sc.sc.mats[k].absorb, sc.sc.mats[k].sheer) = (Some(p.look), p.absorb, true);
+                let (look, absorb) = p.look();
+                (sc.sc.mats[k].pool, sc.sc.mats[k].absorb, sc.sc.mats[k].sheer) = (Some(look), absorb, true);
             }
+        }
+        if drawn {
+            let wet: Vec<usize> = pools.iter().map(|p| p.0).chain(own(&|k| st.sprays.contains_key(k))).collect();
+            pools.iter().for_each(|(_, p)| p.settle(&sc, &wet));
         }
         for (i, _) in &sprays {
             if let Some(k) = skin(&sc, *i) {
@@ -142,6 +148,28 @@ impl<'a> Cast<'a> {
         }
         self.draws.shape(self.st, t, &mut out);
         Ok(out)
+    }
+
+    pub fn mist(&self, t: f32, eye: V3) -> Vec<engine_core_trace::FogVol> {
+        self.pools.iter().flat_map(|(_, p)| p.mist(t, eye)).collect()
+    }
+
+    pub fn sunk(&mut self, set: &mut engine_core_trace::Setup) -> Option<V3> {
+        let mut deep = None;
+        for (i, p) in &self.pools {
+            let (look, absorb) = p.look();
+            let hue: V3 = [0, 1, 2].map(|k| look.scatter[k] / absorb[k].max(1e-4));
+            let m = &mut self.sc.sc.mats[self.sc.soup.mat[self.sc.spans[*i].0 as usize] as usize];
+            m.base = [1.0; 4];
+            let Some(down) = p.level().map(|l| l - set.cam.pos[1]).filter(|d| *d > 0.0) else { continue };
+            m.casts = false;
+            let dim = absorb.map(|a| (-a * down * 0.6).exp());
+            let light = set.sky.env.iter().fold([0.3; 3], |s, c| vmax(s, *c));
+            (set.fog.density, set.fog.color) = ((absorb[0] + absorb[1] + absorb[2]) / 3.0, [0, 1, 2].map(|k| hue[k] * light[k] * dim[k] * 2.0));
+            set.lamps.iter_mut().for_each(|l| if let engine_core_trace::Lamp::Dir { rgb, .. } = l { *rgb = [0, 1, 2].map(|k| rgb[k] * dim[k]) });
+            deep = Some(set.fog.color);
+        }
+        deep
     }
 
     pub fn damp(&self, i: usize, t: f32) -> Option<Vec<f32>> {
@@ -332,21 +360,25 @@ impl<'a> Cast<'a> {
 
 type Tree = Arc<engine_core_trace::bvh::Bvh>;
 
+type Dye = BTreeMap<u32, [[u8; 4]; 3]>;
+
 type Own = ([V3; 3], [V3; 3], [f32; 3]);
 
 pub struct Slow {
     still: Option<(Arc<Soup>, Tree, Vec<Tree>)>,
     tris: BTreeMap<u32, Own>,
     live: Vec<bool>,
+    wet: Vec<Option<V3>>,
+    dye: Dye,
 }
 
-fn part(s: &Soup, keep: impl Fn(usize) -> bool, own: &BTreeMap<u32, Own>) -> Soup {
+fn part(s: &Soup, keep: impl Fn(usize) -> bool, own: &BTreeMap<u32, Own>, dye: &Dye) -> Soup {
     let l: Vec<usize> = (0..s.pos.len()).filter(|g| keep(*g)).collect();
     Soup {
         pos: l.iter().map(|g| own.get(&(*g as u32)).map_or(s.pos[*g], |x| x.0)).collect(),
         nrm: l.iter().map(|g| own.get(&(*g as u32)).map_or(s.nrm[*g], |x| x.1)).collect(),
         uv: l.iter().map(|g| s.uv[*g]).collect(),
-        col: l.iter().map(|g| own.get(&(*g as u32)).filter(|x| x.2 != [0.0; 3]).map_or(s.col[*g], |x| [0, 1, 2].map(|k| { let c = s.col[*g][k]; let d = |v: u8| (v as f32 * (1.0 - 0.5 * x.2[k])) as u8; [d(c[0]), d(c[1]), d(c[2]), c[3]] }))).collect(),
+        col: l.iter().map(|g| if let Some(c) = dye.get(&(*g as u32)) { *c } else { own.get(&(*g as u32)).filter(|x| x.2 != [0.0; 3]).map_or(s.col[*g], |x| [0, 1, 2].map(|k| { let c = s.col[*g][k]; let d = |v: u8| (v as f32 * (1.0 - 0.5 * x.2[k])) as u8; [d(c[0]), d(c[1]), d(c[2]), c[3]] })) }).collect(),
         mat: l.iter().map(|g| s.mat[*g]).collect(),
         obj: l.iter().map(|g| s.obj[*g]).collect(),
     }
@@ -354,15 +386,21 @@ fn part(s: &Soup, keep: impl Fn(usize) -> bool, own: &BTreeMap<u32, Own>) -> Sou
 
 impl Slow {
     pub fn new(c: &Cast) -> Slow {
-        Slow { still: None, tris: BTreeMap::new(), live: c.live() }
+        Slow { still: None, tris: BTreeMap::new(), live: c.live(), wet: (0..c.ids.len()).map(|i| c.pools.iter().find(|p| p.0 == i).map(|p| { let (l, a) = p.1.look(); [0, 1, 2].map(|k| (l.scatter[k] / a[k].max(1e-4) * 0.7).min(1.0)) })).collect(), dye: Dye::new() }
     }
 
     pub fn scene(&mut self, c: &Cast, new: &[Tri]) -> Scene {
-        new.iter().for_each(|t| drop(self.tris.insert(t.at, (t.p.map(v3), t.n.map(v3), t.n.map(|n| n[3])))));
         let s = &c.sc.soup;
+        for t in new {
+            let hue = self.wet[s.obj[t.at as usize] as usize];
+            if let Some(c) = hue {
+                self.dye.insert(t.at, t.n.map(|n| { let q = lerp(c, [0.8; 3], (n[3] / 65536.0).floor() / 255.0).map(|x| (x * 255.0) as u8); [q[0], q[1], q[2], 255] }));
+            }
+            self.tris.insert(t.at, (t.p.map(v3), t.n.map(v3), if hue.is_some() { [0.0; 3] } else { t.n.map(|n| n[3]) }));
+        }
         let crowd = &c.sc.bvh;
         let (still, tree, kinds) = self.still.get_or_insert_with(|| {
-            let g = Arc::new(part(s, |g| !self.live[s.obj[g] as usize], &BTreeMap::new()));
+            let g = Arc::new(part(s, |g| !self.live[s.obj[g] as usize], &BTreeMap::new(), &Dye::new()));
             let b = Blas::new(g.clone());
             (g, b.bvh, crowd.protos.iter().map(|p| Blas::new(p.soup.clone()).bvh).collect())
         });
@@ -371,7 +409,7 @@ impl Slow {
             blas.push(Blas { geo: still.clone(), bvh: tree.clone() });
         }
         if self.live.iter().any(|x| *x) {
-            blas.push(Blas::new(Arc::new(part(s, |g| self.live[s.obj[g] as usize], &self.tris))));
+            blas.push(Blas::new(Arc::new(part(s, |g| self.live[s.obj[g] as usize], &self.tris, &self.dye))));
         }
         let mut inst: Vec<Inst> = (0..blas.len()).map(|i| Inst::at(i as u32, IDENT, 0, [1.0; 3], 0)).collect();
         let first = blas.len() as u32;
