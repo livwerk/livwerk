@@ -11,6 +11,7 @@ pub struct Node {
     pub n: u32,
 }
 
+#[derive(Clone)]
 pub struct Bvh {
     pub nodes: Vec<Node>,
     pub items: Vec<u32>,

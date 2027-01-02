@@ -143,7 +143,7 @@ onMounted(async () => {
     device = await connect(run.villa)
     if (retired || !host.value) return device.destroy()
     const box = host.value
-    stage = new Make(box, device, bounds => describe(scene.value, prefs.saved.light as typeof choices[number], bounds, box, mode.value === 'dark' || night.value, prefs.saved.cinema), failed)
+    stage = new Make(box, device, (bounds, weather) => describe(scene.value, prefs.saved.light as typeof choices[number], bounds, box, mode.value === 'dark' || night.value, prefs.saved.cinema, weather), failed)
     stage.live.onTier = now => { tier.value = now }
     await stage.init()
     if (retired || !stage) return

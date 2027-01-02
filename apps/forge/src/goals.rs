@@ -34,7 +34,7 @@ impl Span {
 }
 
 enum What {
-    Reach { chain: Vec<usize>, grip: V3, pull: f32, root: Option<usize>, pole: Option<V3> },
+    Reach { chain: Vec<usize>, grip: V3, pull: f32, root: Option<usize>, pole: Option<V3>, bow: bool },
     Look { bones: Vec<(usize, f32)>, most: f32, front: V3 },
 }
 
@@ -68,14 +68,14 @@ impl Goal {
         } else {
             let end = bone(rig, args::s(x, "bone", ""))?;
             let tip = args::b(x, "tip", false);
-            let mut chain = ik::chain_of(rig, end, args::u(x, "bones", 2) as usize);
+            let mut chain = if x["chain"].is_array() { args::strs(x, "chain").iter().map(|n| bone(rig, n)).collect::<Result<Vec<_>, _>>()? } else { ik::chain_of(rig, end, args::u(x, "bones", 2) as usize) };
             if tip {
                 body = with_tip(rig, end);
                 chain.push(rig.bones.len());
             }
             let root = match x["root"].as_str() { Some(r) => Some(bone(rig, r)?), None => None };
             let grip = if tip || x["grip"] == false { [0.0; 3] } else { rig.rest_world()[end].inverse().unwrap_or(Xf::ID).point(rig.bones[end].tail) };
-            What::Reach { chain, grip, pull: args::f(x, "pull", 0.0), root, pole: if x["pole"].is_array() { Some(args::v3(x, "pole", Y)?) } else { None } }
+            What::Reach { chain, grip, pull: args::f(x, "pull", 0.0), root, pole: if x["pole"].is_array() { Some(args::v3(x, "pole", Y)?) } else { None }, bow: args::b(x, "bow", false) }
         };
         Ok(Goal { rig: name, span: Span::read(x), rows: Rows::read(x), what, body })
     }
@@ -114,11 +114,11 @@ impl Goal {
         }
         let n = local.len();
         match &self.what {
-            What::Reach { chain, pole, .. } => {
+            What::Reach { chain, pole, bow, .. } => {
                 let mut l = self.grown(local);
                 let at = self.body.world(&l);
                 let end = at[chain[chain.len() - 1]].t;
-                let to = lerp(end, self.goal(&at, t), w);
+                let to = lerp(end, self.goal(&at, t), if *bow { 1.0 } else { w });
                 let (a, c) = (at[chain[0]].t, end);
                 let knee = at[chain[chain.len() / 2]].t;
                 let span = sub(c, a);
@@ -126,7 +126,11 @@ impl Goal {
                 let hint = pole.map(|p| add(knee, mul(norm_or(p, Z), len(span)))).or_else(|| (len(off) > len(span) * 0.03).then(|| add(knee, mul(norm(off), len(span)))));
                 ik::reach(&self.body, &mut l, chain, to, hint, true);
                 l.truncate(n);
-                *local = l;
+                if *bow {
+                    local.iter_mut().zip(&l).for_each(|(a, b)| a.1 = q::slerp(a.1, b.1, w));
+                } else {
+                    *local = l;
+                }
             }
             What::Look { bones, most, front } => {
                 let rest = self.body.rest_world();

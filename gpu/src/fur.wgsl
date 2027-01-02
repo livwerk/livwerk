@@ -152,15 +152,21 @@ fn one_lamp(lo: Lobes) -> u32 {
     return min(u32(rnd() * f32(P.flags.z)), P.flags.z - 1u);
 }
 
-fn fur_step(s: Surf, d: vec3f, tone: vec3f, env: f32, bounce: u32) -> FurStep {
+fn fur_lobes(d: vec3f, tone: vec3f, env: f32, bounce: u32) -> Lobes {
     fur_set(d, tone, select(0.08, 0.55, bounce > 0u));
-    var r: FurStep;
-    r.n = norm_or(fur.w + fiber.off * (0.5 / max(fiber.r, 1e-9)), fur.w);
     var lo = lobes_diffuse(fur.w, vec3f(0.0));
     lo.sr = select(-1.0, -2.0, bounce > 0u);
     lo.thin = 0.5;
     lo.env = env;
-    r.rgb = nee(s.p, lo, true);
+    lo.a = fur.lift;
+    return lo;
+}
+
+fn fur_face() -> vec3f {
+    return norm_or(fur.w + fiber.off * (0.5 / max(fiber.r, 1e-9)), fur.w);
+}
+
+fn fur_turn() -> vec3f {
     var u = rnd();
     let x = rnd();
     let y = rnd();
@@ -180,11 +186,5 @@ fn fur_step(s: Surf, d: vec3f, tone: vec3f, env: f32, bounce: u32) -> FurStep {
         let e = clamp(z * (2.0 * k - 1.0) + 1.0 - k, 1e-6, 1.0 - 1e-6);
         phi = fur.bend[p] + clamp(-fur.s * log(1.0 / e - 1.0), -PI, PI);
     }
-    r.d = normalize(fur.t * si + fur.w * (ci * cos(phi)) + fur.z * (ci * sin(phi)));
-    let e = fur_eval(r.d);
-    r.ok = e.pm > 1e-8;
-    r.w = e.fc / max(e.pm, 1e-8);
-    r.pm = e.pm;
-    r.o = s.p + r.d * fur.lift;
-    return r;
+    return normalize(fur.t * si + fur.w * (ci * cos(phi)) + fur.z * (ci * sin(phi)));
 }

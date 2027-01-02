@@ -78,6 +78,12 @@ pub struct Patch {
     pub ride: Ride,
 }
 
+impl Patch {
+    pub fn seat(&self, pos: &[V3]) -> Xf {
+        self.ride.at(pos, &self.ride.normals(pos))[0]
+    }
+}
+
 type Kept = (String, u128, V3, Arc<Patch>);
 
 static KEPT: Mutex<Vec<Kept>> = Mutex::new(Vec::new());
